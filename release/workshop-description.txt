@@ -18,8 +18,7 @@
 [/list]
 在「查看或撤回指令」里可以看她做到哪一步、在等什么，也可以撤回自己发出的指令。
 
-房主在世界的服务器模组栏启用。所有玩家都需要加载本模组。有洞穴的世界请在两个分片都启用；整个世界共用一位奶奶。项目原创代码采用 MIT 许可。
-[url=https://github.com/FieldDiTian/autonomous-wickerbottom]GitHub 源码和使用说明[/url]
+订阅后，房主在世界的「服务器模组」栏启用。所有玩家都需要加载本模组。有洞穴的世界请在地表和洞穴都启用，两个分片共用一位奶奶。
 
 [h1]Autonomous Wickerbottom[/h1]
 Build a Fire Pit where you want her to live. Leave tools, food and books at home and Wickerbottom will use them to look after the camp. She needs food and light just like a player. She can put a job on hold to get out of danger.
@@ -41,7 +40,7 @@ Prototype two items at a Prestihatitator. Each recipe takes one of each ingredie
 [/list]
 Open View or cancel order to check her progress, see why she’s waiting or recall an order you gave her.
 
-Enable the mod in the world’s Server Mods tab. All players need it. In worlds with caves, enable it on both shards. The surface and caves share one Wickerbottom. The original project code is open source under the MIT License.
-[url=https://github.com/FieldDiTian/autonomous-wickerbottom]Source code and instructions on GitHub[/url]
+After subscribing, enable the mod in the world’s Server Mods tab. All players need it. In worlds with caves, enable it on both shards. The surface and caves share one Wickerbottom.
 
-角色和原版游戏素材来自 Klei Entertainment。Game characters and stock game assets are by Klei Entertainment. [url=https://github.com/FieldDiTian/autonomous-wickerbottom/blob/main/ASSET-NOTICES.md]美术署名 / Artwork credits[/url] · [url=https://support.klei.com/hc/en-us/articles/360029880791-Player-Creation-Guidelines]Klei Player Creation Guidelines[/url]
+模组内附 MIT 许可的 Lua 源码。角色和原版素材来自 Klei Entertainment，美术署名见随模组附带的 ASSET-NOTICES.md。
+The download includes the Lua source under the MIT license. Game characters and stock assets are by Klei Entertainment. Artwork credits are in ASSET-NOTICES.md. [url=https://support.klei.com/hc/en-us/articles/360029880791-Player-Creation-Guidelines]Klei Player Creation Guidelines[/url]

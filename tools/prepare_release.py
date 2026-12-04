@@ -1,6 +1,7 @@
 """Prepare the GitHub source tree, local-install ZIP and private Steam upload."""
 
 import argparse
+import json
 import re
 import shutil
 import stat
@@ -36,6 +37,8 @@ def collect(folder, patterns):
             relative = path.relative_to(folder)
             if any(name.startswith(".") for name in relative.parts) and pattern != ".gitignore":
                 continue
+            if any(re.search(r" [0-9]+$", Path(name).stem) for name in relative.parts):
+                raise ValueError(f"Numbered sync copy in release inputs: {relative}. Resolve the duplicate before building.")
             if not path.is_file() or path.resolve() != path:
                 raise ValueError(f"Expected a regular file in the project: {relative}")
             files[relative.as_posix()] = path
@@ -61,29 +64,68 @@ def write_zip(path, files, prefix):
             archive.writestr(entry, source.read_bytes())
 
 
-def workshop_id(manifest, requested):
-    previous = 0
-    if manifest.exists():
-        text = manifest.read_text(encoding="utf-8-sig")
-        match = re.search(r'(?im)^\s*"publishedfileid"\s*"(\d+)"', text)
-        if not match:
-            raise ValueError(f"Cannot read the publishedfileid in {manifest}")
-        previous = int(match[1])
+def workshop_id(output, requested):
+    ids = set()
+    for directory in {output, ROOT / "dist"}:
+        manifest = directory / "workshop-item.vdf"
+        if manifest.exists():
+            text = manifest.read_text(encoding="utf-8-sig")
+            match = re.search(r'(?im)^\s*"publishedfileid"\s*"(\d+)"', text)
+            if not match or not re.search(r'(?im)^\s*"appid"\s*"322330"', text):
+                raise ValueError(f"Cannot identify a DST Workshop item in {manifest}")
+            ids.add(int(match[1]))
+        receipt = directory / "steam-private-item.json"
+        if receipt.exists():
+            record = json.loads(receipt.read_text(encoding="utf-8"))
+            if not isinstance(record, dict) or record.get("app_id") != 322330 or not isinstance(record.get("item"), int):
+                raise ValueError(f"Invalid DST Workshop receipt: {receipt}")
+            ids.add(record["item"])
     if requested is not None and (requested <= 0 or requested >= 2**64):
         raise ValueError("--published-file-id must be a positive Steam item ID")
-    if requested and previous and requested != previous:
-        raise ValueError(f"Manifest already belongs to Workshop item {previous}")
-    return requested or previous
+    if requested:
+        ids.add(requested)
+    ids.discard(0)
+    if len(ids) > 1:
+        raise ValueError(f"Conflicting Workshop item IDs: {sorted(ids)}")
+    return next(iter(ids), 0)
 
 
 def vdf_quote(value):
     return '"' + str(value).replace('\\', '\\\\').replace('"', '\\"') + '"'
 
 
-def build(published_id):
-    dist = ROOT / "dist"
+def verify_workshop(directory, archive_path, runtime):
+    expected = set(runtime)
+    actual = set()
+    for path in directory.rglob("*"):
+        if path.is_symlink():
+            raise ValueError(f"Unexpected symlink in upload folder: {path}")
+        if path.is_file():
+            actual.add(path.relative_to(directory).as_posix())
+    if expected != actual:
+        extra, missing = sorted(actual - expected), sorted(expected - actual)
+        raise ValueError(f"Workshop folder differs from release inputs. Extra: {extra[:5]}; missing: {missing[:5]}. "
+                         "Rebuild with --output-dir outside your cloud-sync folders.")
+    with ZipFile(archive_path) as archive:
+        if sorted(archive.namelist()) != sorted(f"{MOD}/{name}" for name in expected):
+            raise ValueError("Install ZIP file list differs from the Workshop inputs")
+        for name in expected:
+            data = archive.read(f"{MOD}/{name}")
+            if data != runtime[name].read_bytes() or data != (directory / name).read_bytes():
+                raise ValueError(f"Workshop folder, install ZIP and source disagree: {name}")
+
+
+def build(published_id, dist, verify_only):
+    dist = dist.expanduser().resolve()
+    if dist == ROOT or dist in ROOT.parents or any(
+        folder == dist or folder in dist.parents for folder in (ROOT / MOD, ROOT / "tools", ROOT / "playtest", ROOT / "release")
+    ):
+        raise ValueError("--output-dir must be separate from the source inputs")
     runtime = collect(ROOT / MOD, MOD_PATTERNS)
-    source = collect(ROOT, SOURCE_PATTERNS)
+    patterns = list(SOURCE_PATTERNS)
+    if any((ROOT / "release/gallery").glob("*.jpg")):
+        patterns.append("release/gallery/*.jpg")
+    source = collect(ROOT, patterns)
     source.update({f"{MOD}/{name}": path for name, path in runtime.items()})
     runtime.update({name: source[name] for name in NOTICES})
     info = runtime["modinfo.lua"].read_text(encoding="utf-8")
@@ -91,18 +133,22 @@ def build(published_id):
     if not version:
         raise ValueError("Expected a three-part version in modinfo.lua")
     stem = f"{MOD}-{version[1]}"
+    if verify_only:
+        verify_workshop(dist / "workshop", dist / f"{stem}.zip", runtime)
+        print(f"Verified {len(runtime)} files against the install ZIP and source: {dist / 'workshop'}")
+        return
     description = source[DESCRIPTION].read_text(encoding="utf-8").strip()
     if not description or len(description.encode("utf-8")) > 8000:
         raise ValueError("Workshop description must be between 1 and 8000 UTF-8 bytes")
     if not 0 < source[PREVIEW].stat().st_size < 1024**2:
         raise ValueError("Workshop preview must be smaller than 1 MiB")
-    dist.mkdir(exist_ok=True)
+    dist.mkdir(parents=True, exist_ok=True)
     manifest = dist / "workshop-item.vdf"
     fields = {
         "appid": "322330",
-        "publishedfileid": workshop_id(manifest, published_id),
+        "publishedfileid": workshop_id(dist, published_id),
         "contentfolder": str(dist / "workshop"),
-        "previewfile": str(source[PREVIEW]),
+        "previewfile": str(dist / "github" / PREVIEW),
         "visibility": "2",
         "title": "Autonomous Wickerbottom · 自主维克巴顿",
         "description": description,
@@ -114,17 +160,19 @@ def build(published_id):
         copy_files(stage / "workshop", runtime)
         write_zip(stage / f"{stem}.zip", runtime, MOD)
         write_zip(stage / f"{stem}-source.zip", source, stem)
+        verify_workshop(stage / "workshop", stage / f"{stem}.zip", runtime)
         lines = [f"    {vdf_quote(key)} {vdf_quote(value)}" for key, value in fields.items()]
         (stage / manifest.name).write_text('"workshopitem"\n{\n' + "\n".join(lines) + "\n}\n", encoding="utf-8")
         for name in ("github", "workshop"):
             current = dist / name
-            if current.is_symlink() or (current / ".git").exists():
+            if current.is_symlink() or (current / ".git").exists() or (current.exists() and not manifest.exists()):
                 raise ValueError(f"Expected a generated staging directory at {current}")
         for artifact in sorted(stage.iterdir()):
             current = dist / artifact.name
             if current.is_dir():
                 current.rename(stage / f".previous-{artifact.name}")
             artifact.replace(current)
+    verify_workshop(dist / "workshop", dist / f"{stem}.zip", runtime)
     print(f"{len(runtime)} Workshop files, {len(source)} source files")
     print(f"Manual install: {dist / (stem + '.zip')}")
     print(f"Source: {dist / (stem + '-source.zip')}")
@@ -134,7 +182,10 @@ def build(published_id):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--published-file-id", type=int, help="Steam item ID when rebuilding an existing item in a fresh checkout")
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "dist", help="Local build directory (default: dist)")
+    parser.add_argument("--verify-only", action="store_true", help="Compare the existing Workshop tree with the install ZIP and runtime sources")
+    args = parser.parse_args()
     try:
-        build(parser.parse_args().published_file_id)
+        build(args.published_file_id, args.output_dir, args.verify_only)
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")

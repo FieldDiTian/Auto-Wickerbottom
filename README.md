@@ -65,3 +65,14 @@ To dismiss her, stand beside her, pick up the Guide on your cursor, hold Force A
 ## 开源许可 / License
 
 项目原创代码采用 MIT 许可。Original project code is available under the MIT License. [LICENSE](LICENSE) · [美术与游戏素材说明 / Asset notices](ASSET-NOTICES.md)
+
+## 维护者打包 / Building a release
+
+在仓库根目录运行下面两条命令。第一条在同步盘外生成源码、安装包和私人工坊上传目录，第二条在上传前逐个核对文件。已有工坊记录会沿用原物品 ID。从全新的克隆更新现有物品时，在第一条命令末尾加上 `--published-file-id` 和物品 ID。
+
+Run these commands from the repository root to build outside synced folders and compare the Workshop files with the install ZIP and source. The manifest keeps the recorded Workshop ID and sets visibility to private. When updating an existing item from a fresh clone, append `--published-file-id` and the item ID to the first command.
+
+```sh
+python3 tools/prepare_release.py --output-dir "$HOME/Library/Application Support/WickerbottomRelease"
+python3 tools/prepare_release.py --output-dir "$HOME/Library/Application Support/WickerbottomRelease" --verify-only
+```
