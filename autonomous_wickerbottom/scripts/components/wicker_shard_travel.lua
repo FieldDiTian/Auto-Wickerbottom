@@ -1,0 +1,493 @@
+-- One stock player record moves on Klei's shard transaction queue. The source
+-- checkpoints the empty world and its outbox before the other shard can spawn
+-- the player. A receiver acknowledges only after its own world snapshot.
+local TRANSFER="autonomous_wickerbottom/player/1"
+local function here() return tostring(TheShard:GetShardId()) end
+local function cave(inst) return inst:HasTag("cave") end
+local function sid(inst) return inst.meta.session_identifier end
+
+local Travel=Class(function(self,inst)
+    self.inst=inst
+    self.epoch,self.durable=0,0
+    self.owner=not cave(inst) and Shard_IsMaster() and here() or SHARDID.MASTER
+    self.peers={}
+end)
+
+function Travel:OwnsPlayer()
+    return self.owner==here()
+end
+
+-- The master is the only shard that can allocate the first actor. A cave
+-- ritual announces its saved request; the master's normal checkpointed
+-- transaction grants that cave the right to create the stock player there.
+function Travel:HasSummoned()
+    local s=self.inst.components.wicker_survivor
+    return self.dismissing or self.summoned==true or s.actor~=nil or s.record~=nil or self.incoming~=nil or self.firstSpawn~=nil
+        or self.summoned==nil and self.epoch>0 and not self.vacancy
+end
+
+function Travel:AllowTestSpawn()
+    return Shard_IsMaster() and self:OwnsPlayer() and not self.vacancy and not self:HasSummoned()
+end
+
+local function validPoint(x,z)
+    return type(x)=="number" and type(z)=="number" and math.abs(x)<65536 and math.abs(z)<65536
+end
+
+function Travel:TrySummon(point)
+    if not point or not validPoint(point.x,point.z) or self:HasSummoned() or self.summonRequest then return false end
+    if Shard_IsMaster() then
+        if not self:OwnsPlayer() then return false end
+        if self.vacancy then self.epoch=self.epoch+1 end
+        self.summoned,self.firstSpawn=true,point
+        self:Land()
+        -- The caller is still settling native burning/consumption of the paper.
+        if self.durable<self.epoch then self.inst:DoTaskInTime(0,function() self:RequestCheckpoint() end) end
+    elseif cave(self.inst) and self.inst.components.shardtransactionsteps then
+        self.summonRequest=point
+        self.requestVacancy=self.vacancy or 0
+        self:Hello()
+        return false,"pending"
+    else
+        return false
+    end
+    return true
+end
+
+local function finishRequest(self,accepted)
+    local request=self.summonRequest
+    local ok=not self.onSummonResult or request and self.onSummonResult(request,accepted)~=false
+    self.summonRequest,self.requestVacancy,self.denied=nil,nil,nil
+    return ok
+end
+
+local function denyRequest(self)
+    if not self.summonRequest then return end
+    if self.initialReady and self.spawn then finishRequest(self,false) else self.denied=true end
+end
+
+local function vacate(self,epoch)
+    self.epoch,self.vacancy,self.summoned=epoch,epoch,false
+    self.owner=Shard_IsMaster() and here() or SHARDID.MASTER
+    self.trip,self.incoming,self.arrival,self.firstSpawn,self.outbox=nil,nil,nil,nil,nil
+    self.requested,self.sentAt,self.leaving=nil,nil,nil
+    self.inst.components.wicker_survivor:ForgetResident()
+end
+
+local function release(self)
+    local session=self.masterSession or self.arrival and self.arrival.sessionid
+    local master=self:Peer(SHARDID.MASTER)
+    vacate(self,self.epoch+1)
+    if cave(self.inst) then
+        -- The master can grant another actor only after the cave has saved
+        -- the absence and all of the actual drops in the same world snapshot.
+        self.outbox={epoch=self.epoch,to=SHARDID.MASTER,destSession=session or master and master.session,vacated=true,
+            preferredDishes=self.inst.components.wicker_survivor.preferredDishes or {}}
+    end
+    self:RequestCheckpoint()
+end
+
+-- Recover held construction/bundling items before counting and dropping the
+-- inventory. These are the resident-only parts of the native OnDespawn path.
+-- OnDespawn itself can also empty a follower's inventory under world settings.
+local function prepareDismiss(actor,dropFn)
+    actor:ClearBufferedAction()
+    if actor.sleepingbag then
+        actor.sleepingbag.components.sleepingbag:DoWakeUp(true)
+        actor.sleepingbag=nil
+    end
+    actor:OnWakeUp()
+    local c=actor.components
+    c.rider:ActualDismount()
+    c.bundler:StopBundling()
+    c.constructionbuilder:StopConstruction()
+    c.locomotor:StopMoving()
+    c.locomotor:Clear()
+    return dropFn(actor)
+end
+
+function Travel:Dismiss(actor,dropFn)
+    local resident=self.inst.components.wicker_survivor
+    if self.dismissing or not self:OwnsPlayer() or not actor or resident.actor~=actor or not actor:IsValid()
+        or type(dropFn)~="function" then return false end
+    self.dismissing=true
+    local ok,result=pcall(prepareDismiss,actor,dropFn)
+    if not ok or result==false then
+        self.dismissing=nil
+        if not ok then error(result) end
+        return false
+    end
+    if self.onDismiss then
+        local visible,reason=pcall(self.onDismiss,actor)
+        if not visible then print("[Wickerbot] dismissal effect failed",reason) end
+    end
+    actor:Remove()
+    release(self)
+    self.dismissing=nil
+    self:Hello()
+    return true
+end
+
+function Travel:Portal()
+    return self.arrival and GetMigrationPortalFromMigrationData(self.arrival) or nil
+end
+
+function Travel:Peer(id)
+    local p=self.peers[tostring(id)]
+    if p and GetTime()-p.at<=14 and Shard_IsWorldAvailable(tostring(id)) and
+        (cave(self.inst) and tostring(id)==SHARDID.MASTER and not p.cave or
+        not cave(self.inst) and Shard_IsMaster() and p.cave) then return p end
+end
+
+function Travel:HasCave()
+    if not cave(self.inst) then
+        for id in pairs(self.peers) do if self:Peer(id) then return true end end
+    end
+    return false
+end
+
+local function recall(self,trip)
+    if not trip or trip.recalled then return end
+    trip.recalled=true
+    trip.stop=trip.stop or "issuer recalled expedition"
+    local actor=self.inst.components.wicker_survivor.actor
+    if actor and actor.PushEvent then actor:PushEvent("wicker_order_changed") end
+end
+
+function Travel:RecallOrder(id)
+    if self.trip and self.trip.orderId==id then recall(self,self.trip) end
+    -- The origin keeps its order while the cave owns the player. Repeat the
+    -- same request on our presence heartbeat if either shard disconnects.
+    self:Hello()
+end
+
+local function paired(self,v)
+    local m=v and v:IsValid() and v.components.worldmigrator
+    local peer=m and m:IsBound() and self:Peer(m.linkedWorld)
+    return peer and peer.portals[tostring(m.receivedPortal)]==tostring(m.id) and m or nil
+end
+
+function Travel:CanEnter(v)
+    if not self:OwnsPlayer() or self.leaving or self.durable<self.epoch then return false end
+    if not v or (cave(self.inst) and v.prefab~="cave_exit" or not cave(self.inst) and v.prefab~="cave_entrance_open") then return false end
+    local m=paired(self,v)
+    return m and v:HasTag("migrator") and m:IsActive() and not m:IsFull() or false
+end
+
+function Travel:CanOpen(v)
+    if not self:OwnsPlayer() or cave(self.inst) or not v or v.prefab~="cave_entrance" then return false end
+    local m=paired(self,v)
+    return m and not m.disabledsources:Get() and v.components.workable and v.components.workable:CanBeWorked() or false
+end
+
+-- Announce only ports paired with this neighbour, never landmarks on a remote
+-- map. The bot still has to find the surface entrance and walk to its mouth.
+function Travel:Hello()
+    if not self.sendHello or not self.inst.meta then return end
+    for id in pairs(Shard_GetConnectedShards()) do
+        local links={}
+        for _,v in ipairs(ShardPortals or {}) do
+            local m=v.components.worldmigrator
+            if (v.prefab=="cave_exit" or v.prefab=="cave_entrance_open" or v.prefab=="cave_entrance")
+                and m and m:IsBound() and tostring(m.linkedWorld)==tostring(id) then
+                links[tostring(m.id)]=tostring(m.receivedPortal)
+            end
+        end
+        local request=not self.denied and self.summonRequest
+        local o=self.inst.components.wicker_survivor.playerOrder
+        local trip=self.trip
+        local peer=self:Peer(id)
+        local recalled=o and o.kind=="bulbs" and o.cancel and self.owner==tostring(id) and o.id
+            or trip and trip.recalled and cave(self.inst) and trip.orderId
+        local destination
+        if recalled and cave(self.inst) then destination=self.arrival and self.arrival.sessionid
+        elseif recalled then destination=o.awaySession or (self.outbox and self.outbox.destSession) or (peer and peer.session) end
+        self.sendHello(tostring(id),sid(self.inst),cave(self.inst),self.durable,self.owner,json.encode(links),
+            self:HasSummoned() and self.durable>=self.epoch or false,request and request.x or false,request and request.z or false,
+            peer and peer.session==destination and recalled or false,destination or "",
+            self.vacancy and self.durable>=self.vacancy and self.vacancy or 0,self.requestVacancy or 0,
+            request and request.ritual and request.ritual.key or "")
+    end
+end
+
+function Travel:Hear(id,session,isCave,epoch,owner,ports,summoned,x,z,recallId,destination,vacancy,requestVacancy,requestKey)
+    if type(session)~="string" or type(epoch)~="number" or type(ports)~="string" then return end
+    local ok,links=pcall(json.decode,ports)
+    if not ok or type(links)~="table" then return end
+    id=tostring(id)
+    self.peers[id]={at=GetTime(),session=session,cave=isCave,portals=links}
+    if type(recallId)=="number" and destination==sid(self.inst) and owner==self.owner and epoch==self.epoch and self:Peer(id) then
+        if cave(self.inst) and self:OwnsPlayer() and self.arrival and self.arrival.sessionid==session
+            and self.trip and self.trip.orderId==recallId then
+            recall(self,self.trip)
+        elseif Shard_IsMaster() and self.owner==id then
+            local o=self.inst.components.wicker_survivor.playerOrder
+            if o and o.id==recallId and (not o.awaySession or o.awaySession==session) then o.cancel=true end
+        end
+    end
+    if Shard_IsMaster() and isCave and self:Peer(id) and validPoint(x,z)
+        and (requestVacancy or 0)==(self.vacancy or 0) and self:OwnsPlayer() and not self:HasSummoned() then
+        self.summoned,self.epoch,self.owner=true,self.epoch+1,id
+        self.requested,self.sentAt=nil,nil
+        self.outbox={epoch=self.epoch,to=id,destSession=session,masterSession=sid(self.inst),vacancy=self.vacancy,
+            firstSpawn={x=x,z=z,requestKey=requestKey or ""},preferredDishes=self.inst.components.wicker_survivor.preferredDishes or {}}
+        self:RequestCheckpoint()
+    elseif cave(self.inst) and id==SHARDID.MASTER and self:Peer(id) then
+        self.masterSession=session
+        if type(vacancy)=="number" and vacancy>(self.vacancy or 0) and vacancy>=self.epoch then
+            -- The master had exclusive ownership or received the previous
+            -- cave's durably cleared record. Retire any older local snapshot.
+            local old=self.inst.components.wicker_survivor.actor
+            if old and old:IsValid() then old:Remove() end
+            vacate(self,vacancy)
+        end
+        if self.summonRequest and (self.requestVacancy or 0)<(self.vacancy or 0) then denyRequest(self) end
+        if summoned and epoch>=self.epoch and epoch>(self.vacancy or -1) then
+            self.summoned=true
+            if owner~=here() then denyRequest(self) end
+        end
+    end
+    local out=self.outbox
+    if out and id==out.to and session==out.destSession and epoch>=out.epoch and
+        (owner==id or out.vacated and type(vacancy)=="number" and vacancy>=out.epoch) then
+        self.outbox=nil
+    end
+end
+
+function Travel:RequestCheckpoint()
+    if self.durable>=self.epoch then return end
+    local t=GetTime()
+    if not self.requested or t-self.requested>12 then
+        self.requested=t
+        self.inst:PushEvent("ms_save")
+    end
+end
+
+local function canMigrate(self,actor,portal,trip)
+    if actor:HasTag("playerghost") then
+        return cave(self.inst) and self:Portal()==portal and trip.phase=="returning"
+    end
+    local o=self.inst.components.wicker_survivor.playerOrder
+    local recalledAtHome=not cave(self.inst) and trip.orderId and o and o.id==trip.orderId and o.cancel
+    return not recalledAtHome and not actor.components.health:IsDead() and not actor.components.rider:IsRiding()
+end
+
+function Travel:UsePortal(actor,portal,trip)
+    if not trip or trip.kind~="bulbs" or not self:CanEnter(portal) or
+        actor~=self.inst.components.wicker_survivor.actor or not canMigrate(self,actor,portal,trip) then return false,"NODESTINATION" end
+    local m=portal.components.worldmigrator
+    local dest=tostring(m.linkedWorld)
+    local peer=self:Peer(dest)
+    local migration={worldid=here(),portalid=m.id,sessionid=sid(self.inst)}
+    self.leaving=true
+    portal:PushEvent("migration_activate",{doer=actor})
+    -- Leave the original stategraph and BufferedAction enough time to deliver
+    -- their result. A shutdown before this callback still owns the live actor.
+    self.inst:DoTaskInTime(0,function()
+        self.leaving=nil
+        if not actor:IsValid() or not canMigrate(self,actor,portal,trip) or not self:CanEnter(portal)
+            or self:Peer(dest).session~=peer.session then
+            if actor:IsValid() and actor.sg.currentstate.name=="migrate" then actor.sg:GoToState("idle") end
+            return
+        end
+        actor:OnDespawn(migration)
+        actor.migration=migration
+        local record=actor:GetSaveRecord()
+        local s=self.inst.components.wicker_survivor
+        if not cave(self.inst) and s.playerOrder and s.playerOrder.id==trip.orderId then
+            s.playerOrder.awaySession=peer.session
+            trip.orderUser=s.playerOrder.user
+        end
+        self.epoch=self.epoch+1
+        self.owner=dest
+        self.outbox={epoch=self.epoch,to=dest,destSession=peer.session,migration=migration,player=record,trip=trip,
+            preferredDishes=s.preferredDishes or {}}
+        self.trip,self.arrival,self.requested=nil,nil,nil
+        if s.machine then
+            -- Chores and their entity references belong to this shard. The
+            -- expedition itself continues from the portable trip and inventory.
+            local tasks=s.machine:Save()
+            tasks.paused.bulb_expedition,tasks.paused.survive_ghost=nil,nil
+            if tasks.current and (tasks.current.id=="bulb_expedition" or tasks.current.id=="survive_ghost") then
+                tasks.current=nil
+            end
+            s.taskState,s.subjectsResolved=tasks,true
+        end
+        s.actor,s.machine,s.record,s.pendingRefs,s.worldEntities=nil,nil,nil,nil,nil
+        actor:Remove()
+        print("[Wickerbot] SHARD departure",self.epoch,here(),dest,m.id)
+        self:RequestCheckpoint()
+    end)
+    return true
+end
+
+function Travel:Receive(payload)
+    local d=payload.data
+    if not d or type(d.epoch)~="number" then return false end
+    local origin=tostring(payload.originshardid)
+    local grant=d.firstSpawn
+    if grant then
+        if origin~=SHARDID.MASTER or not cave(self.inst) or d.epoch<1
+            or not validPoint(grant.x,grant.z) then return false end
+    elseif d.vacated then
+        if not Shard_IsMaster() or origin==here() then return false end
+    elseif not d.player or d.player.prefab~="wickerbottom" or not d.trip or d.trip.kind~="bulbs" then
+        return false
+    end
+    if d.destSession~=sid(self.inst) then
+        -- A regenerated world cannot accept its predecessor's actor. Dispose
+        -- of this queue entry; the sender retains its checkpointed outbox.
+        return true
+    end
+    if d.epoch<self.epoch then return true end
+    if d.epoch==self.epoch then return self.durable>=d.epoch end
+    if self.owner~=origin or self.inst.components.wicker_survivor.actor or self.incoming or self.firstSpawn then return false end
+    if d.preferredDishes then self.inst.components.wicker_survivor.preferredDishes=d.preferredDishes end
+    if d.vacated then
+        vacate(self,d.epoch)
+        self:RequestCheckpoint()
+        return false
+    end
+    self.epoch,self.owner=d.epoch,here()
+    if not grant then denyRequest(self) end
+    self.summoned,self.firstSpawn=true,grant
+    self.vacancy=d.vacancy or self.vacancy
+    if cave(self.inst) then self.masterSession=d.masterSession or d.migration and d.migration.sessionid or self.masterSession end
+    self.trip,self.arrival,self.incoming=d.trip,d.migration,d.player
+    local o=self.inst.components.wicker_survivor.playerOrder
+    if not cave(self.inst) and o and self.trip and o.id==self.trip.orderId then
+        if self.trip.recalled then o.cancel=true end
+        o.awaySession=nil
+    end
+    self.outbox,self.requested=nil,nil
+    self:Land()
+    self:RequestCheckpoint()
+    return false
+end
+
+function Travel:Land()
+    if not self.spawn or not self.initialReady then return end
+    if self.denied then finishRequest(self,false) end
+    if self.firstSpawn then
+        local point=self.firstSpawn
+        if cave(self.inst) and not point.paid then
+            local request=self.summonRequest
+            -- Old grants predate paper escrow. New grants identify the exact
+            -- pending local paper even when two rituals used the same spot.
+            local legacy=not request and point.requestKey==nil
+            local key=request and request.ritual and request.ritual.key or ""
+            local match=request and (point.requestKey==nil or point.requestKey==key)
+                and (self.requestVacancy or 0)==(self.vacancy or 0)
+                and math.abs(request.x-point.x)<.01 and math.abs(request.z-point.z)<.01
+            if not legacy and (not match or not finishRequest(self,true)) then
+                if self.summonRequest then finishRequest(self,false) end
+                release(self)
+                return
+            end
+            point.paid=true
+            if request then point.ritual=request.ritual end
+        end
+        if self.onGroundBurn and point.ritual and point.ritual.kind=="drop" and point.burnRemaining~=0 then
+            if self.burnEnds then return end
+            local delay=self.onGroundBurn(point.ritual,point.burnRemaining)
+            self.burnEnds=GetTime()+delay
+            self.inst:DoTaskInTime(delay,function()
+                self.burnEnds=nil
+                if self.firstSpawn==point then
+                    point.burnRemaining=0
+                    self:Land()
+                end
+            end)
+            return
+        end
+        self.firstSpawn=nil
+        self.spawn(nil,nil,nil,point)
+        return
+    end
+    if not self.incoming then return end
+    local portal=self:Portal()
+    if not portal or not portal:IsValid() then return end
+    local record=self.incoming
+    self.spawn(record,portal,self.arrival)
+    self.incoming=nil
+    print("[Wickerbot] SHARD arrival",self.epoch,here(),portal.prefab,portal.components.worldmigrator.id)
+end
+
+function Travel:Poll()
+    self:Land()
+    if self.durable<self.epoch then self:RequestCheckpoint();return end
+    local out=self.outbox
+    local peer=out and self:Peer(out.to)
+    if not peer then return end
+    if out.vacated and not out.destSession then out.destSession=peer.session end
+    if peer.session~=out.destSession then return end
+    local bus=self.inst.components.shardtransactionsteps
+    local rows=bus:GetShardTransactions(out.to)
+    for _,row in pairs(rows) do
+        if type(row)=="table" and row.transactiontype==TRANSFER and row.data and row.data.epoch==out.epoch then return end
+    end
+    if not self.sentAt or GetTime()-self.sentAt>=10 then
+        self.sentAt=GetTime()
+        bus:CreateTransaction(out.to,TRANSFER,out)
+    end
+end
+
+function Travel:Start(spawn,sendHello,onDismiss,onSummonResult,onGroundBurn)
+    self.spawn,self.sendHello,self.onDismiss,self.onSummonResult=spawn,sendHello,onDismiss,onSummonResult
+    self.onGroundBurn=onGroundBurn
+    if not self.inst.components.shardtransactionsteps then return end
+    local bus=self.inst.components.shardtransactionsteps
+    local native=bus.HandleTransactionFinalization
+    bus.HandleTransactionFinalization=function(b,p)
+        if p.transactiontype==TRANSFER then return self:Receive(p) end
+        return native(b,p)
+    end
+    -- Associate the engine's *completed* write with the exact snapshot
+    -- containing this transfer. A scheduled or overlapping save is insufficient.
+    local original=ShardGameIndex.SaveCurrent
+    local function save(index,cb,shutdown)
+        local marker={}
+        local previous=self.serializing
+        self.serializing=marker
+        local function finished(...)
+            if marker.epoch==self.epoch then self.durable=marker.epoch end
+            if cb then cb(...) end
+        end
+        local result=original(index,finished,shutdown)
+        self.serializing=previous
+        return result
+    end
+    ShardGameIndex.SaveCurrent=save
+    self.inst:ListenForEvent("onremove",function()
+        if ShardGameIndex.SaveCurrent==save then ShardGameIndex.SaveCurrent=original end
+    end)
+    self.inst:DoPeriodicTask(3,function() self:Hello() end,0)
+    self.inst:DoPeriodicTask(.5,function() self:Poll() end,0)
+end
+
+function Travel:OnSave()
+    if self.serializing then self.serializing.epoch=self.epoch end
+    if self.firstSpawn and self.burnEnds then
+        self.firstSpawn.burnRemaining=math.max(0,self.burnEnds-GetTime())
+    end
+    return {epoch=self.epoch,owner=self.owner,trip=self.trip,arrival=self.arrival,incoming=self.incoming,outbox=self.outbox,
+        summoned=self.summoned,firstSpawn=self.firstSpawn,summonRequest=self.summonRequest,
+        vacancy=self.vacancy,requestVacancy=self.requestVacancy,masterSession=self.masterSession,denied=self.denied}
+end
+
+function Travel:OnLoad(data)
+    if not data then return end
+    self.epoch=data.epoch or 0
+    self.durable=self.epoch
+    self.owner=data.owner or SHARDID.MASTER
+    -- An offline surface has shard id "0"; enabling caves gives that same
+    -- saved surface id "1". A resident owned by a secondary must stay there.
+    if Shard_IsMaster() and not cave(self.inst) and (self.owner==SHARDID.INVALID or self.owner==SHARDID.MASTER) then
+        self.owner=here()
+    end
+    self.trip,self.arrival,self.incoming,self.outbox=data.trip,data.arrival,data.incoming,data.outbox
+    self.summoned,self.firstSpawn,self.summonRequest=data.summoned,data.firstSpawn,data.summonRequest
+    self.vacancy,self.requestVacancy,self.masterSession,self.denied=data.vacancy,data.requestVacancy,data.masterSession,data.denied
+end
+
+return Travel

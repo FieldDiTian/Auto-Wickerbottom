@@ -1,0 +1,286 @@
+local Knowledge=require("wicker_knowledge")
+local Dark=require("wicker_dark")
+local Equipped=require("wicker_equipped_light")
+local Spare=require("wicker_spare_gear")
+local Rain={}
+
+local function proof(item)
+    local c=item and item.prefab~="torch" and item.components.waterproofer
+    return c and c:GetEffectiveness() or 0
+end
+
+local function exposed(actor)
+    local c=actor.components
+    return TheWorld.state.israining and not c.rainimmunity
+end
+
+local function severe(actor)
+    return actor.components.moisture:GetMoisturePercent()>.42 or actor.components.temperature:GetCurrent()<12
+end
+
+-- The umbrella and Eyebrella also have native summer insulation. Temperature
+-- delta includes local heat, shade, carried stones and other cooling effects.
+function Rain.NeedsWornCover(actor,item)
+    if exposed(actor) or TheWorld.state.isacidraining then return true end
+    local t=actor.components.temperature
+    local ins=item.components.insulator
+    return ins and ins:IsType(SEASONS.SUMMER) and t.overheattemp
+        and (t:GetCurrent()>=t.overheattemp or t:GetCurrent()+(t.delta or 0)>=t.overheattemp)
+end
+
+function Rain.HoldShelter(actor)
+    local under=actor.components.sheltered
+    return under and (under.sheltered or under.presheltered) and exposed(actor)
+        and actor.components.moisture:GetWaterproofness()<1 and severe(actor) and actor.components.hunger:GetPercent()>.35
+end
+
+-- A routine tool may borrow the umbrella hand during light rain. Once soaking
+-- or cold, keep its cover and let work that does not need that slot continue.
+function Rain.KeepCover(actor,worn,tool)
+    if not worn or not tool.components.tool or proof(worn)<=proof(tool) or not exposed(actor) or not severe(actor) then return false end
+    local remaining=proof(tool)
+    for _,v in pairs(actor.components.inventory.equipslots) do
+        if v~=worn then remaining=remaining+proof(v) end
+    end
+    return remaining<1
+end
+
+local function workTool(h)
+    local work=h.workTool
+    if not work or not work.item:IsValid() or not work.target:IsValid() or not h:available(work.target) then return end
+    local survivor=TheWorld.components.wicker_survivor
+    local machine=survivor and survivor.machine
+    if not machine then return end
+    -- Consider temporarily makes prepare_survival current. After it starts
+    -- the incumbent is still the same paused record, through fetch and EQUIP.
+    local current=machine.current
+    if current~=work.task and (current and current.id~="prepare_survival"
+        or machine.paused[work.task.id]~=work.task) then return end
+    local w=work.target.components.workable
+    local c=work.item.components
+    if w and w:CanBeWorked() and w:GetWorkAction()==work.action and c.tool and c.tool:CanDoAction(work.action)
+        and c.inventoryitem:GetGrandOwner()==h.actor and not c.inventoryitem.islockedinslot
+        and not c.equippable:IsRestricted(h.actor) and (not work.valid or work.valid()) then return work.item end
+end
+
+local function slotOpen(actor,slot,item)
+    local worn=actor.components.inventory:GetEquippedItem(slot)
+    if not worn or worn==item then return true end
+    local c=worn.components
+    return not c.container and not c.equippable.preventunequipping and not c.inventoryitem.islockedinslot
+end
+
+local function freeForTeam(h,item,outside)
+    local keep=h:reserved(item.prefab)
+    return keep==0 or (h:counts()[item.prefab] or 0)+(outside and 1 or 0)>keep
+end
+
+local function accessibleStock(h,item)
+    if not freeForTeam(h,item) then return false end
+    local owner=item.components.inventoryitem.owner
+    return owner and h:available(owner) and (not Dark.RequiresLight(h.actor) or Dark.CanReachWithLight(h.actor,owner:GetPosition()))
+end
+
+local function fuel(item)
+    local f=item.components.fueled
+    if not f then return math.huge end
+    return not f:IsEmpty() and f.currentfuel/math.max(.01,f.rate*f.rate_modifiers:Get()) or 0
+end
+
+local function wardrobe(h,home,lights)
+    local actor,items=h.actor,{}
+    local inv=actor.components.inventory
+    local function add(v,held,loose)
+        local eq=v.components.equippable
+        if not eq or not (lights[v.prefab] or proof(v)>0) or eq:IsRestricted(actor)
+            or not h:available(v) or not slotOpen(actor,eq.equipslot,v) then return end
+        local worn=inv:GetEquippedItem(eq.equipslot)==v
+        if not worn and v.components.inventoryitem.islockedinslot then return end
+        if not worn and not freeForTeam(h,v,loose) then return end
+        if not held and not loose and (inv:CanAcceptCount(v,1)<1 or not accessibleStock(h,v)) then return end
+        local lamp=lights[v.prefab] and fuel(v)>0
+        if lamp or proof(v)>0 then
+            items[#items+1]={v=v,slot=eq.equipslot,worn=worn,held=held,source=held and 1 or loose and 2 or 3,lamp=lamp,
+                active=worn and lamp and Equipped.Active(actor,v)}
+        end
+    end
+    for _,v in ipairs(inv:FindItems(function(v) return v.components.equippable~=nil end)) do add(v,true) end
+    if home then h:eachStock(function(v,held) if not held then add(v,false) end end) end
+    Spare.Each(h,function(v) return (lights[v.prefab] and fuel(v)>0 or proof(v)>0) and 1 end,function(v) add(v,false,true) end)
+    return items
+end
+
+function Rain.HoldAtLight(actor)
+    if not exposed(actor) or not Dark.RequiresLight(actor) or Equipped.Active(actor) then return false end
+    return Dark.AtRainRefuge(actor)
+end
+
+local function preference(row)
+    local name=row.v.prefab
+    if name=="umbrella" then return 3 end
+    if name=="eyebrellahat" then return 2 end
+    return 1
+end
+
+local function preferCover(row,other,light,otherLight)
+    if not other then return true end
+    local rank,otherRank=preference(row),preference(other)
+    local strong=rank>1 or proof(row.v)>=TUNING.WATERPROOFNESS_HUGE
+    local otherStrong=otherRank>1 or proof(other.v)>=TUNING.WATERPROOFNESS_HUGE
+    if strong~=otherStrong then return strong end
+    local source=math.max(row.source,light and light.source or 1)
+    local otherSource=math.max(other.source,otherLight and otherLight.source or 1)
+    if source~=otherSource then return source<otherSource end
+    if rank~=otherRank then return rank>otherRank end
+    local level=proof(row.v)+(row.worn and .004 or row.held and .002 or 0)
+    local otherLevel=proof(other.v)+(other.worn and .004 or other.held and .002 or 0)
+    if level~=otherLevel then return level>otherLevel end
+    return row.v.GUID<other.v.GUID
+end
+
+local function partner(items,cover,keepHand)
+    local best,score
+    for _,r in ipairs(items) do
+        if r.lamp and r.slot~=cover.slot and (not keepHand or r.slot~=EQUIPSLOTS.HANDS) and (not r.worn or r.active) then
+            local value=-16*r.source+(r.v.prefab~="torch" and 8 or 0)+(r.active and 2 or 0)
+                +math.min(fuel(r.v),240)/241
+            if not best or value>score or value==score and r.v.GUID<best.v.GUID then best,score=r,value end
+        end
+    end
+    return best
+end
+
+local function coveredAtWork(inv,tool,cover,lamp)
+    local total=proof(tool)+proof(cover.v)+(lamp and proof(lamp.v) or 0)
+    for slot,v in pairs(inv.equipslots) do
+        if slot~=EQUIPSLOTS.HANDS and slot~=cover.slot and (not lamp or slot~=lamp.slot) then total=total+proof(v) end
+    end
+    return total>=1
+end
+
+local function change(row)
+    return row.held and "equip" or row.source==2 and "pickup" or "fetch",row.v
+end
+
+local function leavesTorchMaterials(actor,recipe,hasPortable)
+    if hasPortable(actor) then return true end
+    local torch=GetValidRecipe("torch")
+    local mod=actor.components.builder.ingredientmod
+    local keep={}
+    for _,ing in ipairs(torch and torch.ingredients or {}) do
+        keep[ing.type]=math.max(1,RoundBiasedUp(ing.amount*mod))
+    end
+    for _,ing in ipairs(recipe.ingredients) do
+        if keep[ing.type] and not actor.components.inventory:Has(ing.type,keep[ing.type]+math.max(1,RoundBiasedUp(ing.amount*mod))) then
+            return false
+        end
+    end
+    return true
+end
+
+function Rain.Plan(h,home,lights,hasPortable)
+    local a=h.actor
+    if not exposed(a) then return end
+    h.rainObservation={home=home,portable=hasPortable}
+    local inv=a.components.inventory
+    local items=wardrobe(h,home,lights)
+    local night=Dark.RequiresLight(a)
+    local cover,lamp,stationaryCover,refuge
+    local tool=workTool(h)
+    local workCover,workLamp
+    for _,r in ipairs(items) do
+        local p=proof(r.v)
+        -- A lamp may contribute its native waterproofness while lighting the
+        -- pair. Never put it on to solve a rain task by itself.
+        if p>0 and not lights[r.v.prefab] then
+            if tool and r.slot~=EQUIPSLOTS.HANDS then
+                local light=night and partner(items,r,true) or nil
+                if (not night or light) and (not severe(a) or coveredAtWork(inv,tool,r,light)) and preferCover(r,workCover,light,workLamp) then
+                    workCover,workLamp=r,light
+                end
+            end
+            if not (tool and r.slot==EQUIPSLOTS.HANDS and (not severe(a) or not Rain.KeepCover(a,r.v,tool))) then
+                local source=night and partner(items,r) or nil
+                if not night or source then
+                    if preferCover(r,cover,source,lamp) then cover,lamp=r,source end
+                elseif preferCover(r,stationaryCover) then
+                    stationaryCover=r
+                end
+            end
+        end
+    end
+    if workCover then cover,lamp=workCover,workLamp end
+    -- Seek fixed light only if no combination leaves the actor free to work.
+    if not cover and stationaryCover then
+        refuge=Dark.RainRefuge(h)
+        if refuge then cover=stationaryCover end
+    end
+    if cover then
+        if night and not lamp and not refuge.here then return "refuge",refuge end
+        if lamp and not lamp.active then
+            local old=inv:GetEquippedItem(cover.slot)
+            if not cover.worn and not (old and lights[old.prefab]) and Equipped.Active(a) then return change(cover) end
+            return change(lamp)
+        end
+        if not cover.worn then return change(cover) end
+        if night and not lamp then return "hold_light",refuge end
+        return
+    end
+    if not night and slotOpen(a,EQUIPSLOTS.HANDS) and a.components.moisture:GetWaterproofness()<1 then
+        local current=proof(inv:GetEquippedItem(EQUIPSLOTS.HANDS))
+        for _,name in ipairs({"umbrella","grass_umbrella"}) do
+            local level=name=="umbrella" and TUNING.WATERPROOFNESS_HUGE or TUNING.WATERPROOFNESS_MED
+            local recipe=GetValidRecipe(name)
+            if recipe and level>current and not h:held(name) and a.components.builder:HasIngredients(recipe)
+                and leavesTorchMaterials(a,recipe,hasPortable) and Knowledge.Plan(h,name,true) then return "craft",name end
+        end
+    end
+    if severe(a) then return Rain.HoldShelter(a) and "hold" or "shelter" end
+end
+
+function Rain.Work(h,kind,item,lights)
+    local seen=h.rainObservation
+    local function same()
+        if not seen then return false end
+        local home=seen.home
+        if home and h.currentHome then home=h.currentHome() end
+        local action,nextItem=Rain.Plan(h,home,lights,seen.portable)
+        return action==kind and nextItem==item
+    end
+    if kind=="equip" then
+        local function valid()
+            if not exposed(h.actor) or not item:IsValid() or seen and not same() then return false end
+            local eq=item.components.equippable
+            if not slotOpen(h.actor,eq.equipslot,item) or eq:IsRestricted(h.actor) then return false end
+            local worn=h.actor.components.inventory:GetEquippedItem(eq.equipslot)
+            if not lights[item.prefab] and Dark.NeedsEquippedLight(h.actor,worn,item) then
+                return Dark.AtRainRefuge(h.actor)==true
+            end
+            return not lights[item.prefab] or Dark.RequiresLight(h.actor) and fuel(item)>0
+        end
+        return h:inventoryAction(item,ACTIONS.EQUIP,valid,lights[item.prefab] and "EQUIP_RAIN_LIGHT" or "EQUIP_RAIN_GEAR")
+    elseif kind=="pickup" then
+        return Spare.Work(h,item,same,"PICK_UP_RAIN_GEAR")
+    elseif kind=="fetch" then
+        local inv=h.actor.components.inventory
+        local _,carried=inv:Has(item.prefab,1)
+        local function valid()
+            if not exposed(h.actor) or not item:IsValid() or not accessibleStock(h,item) then return false end
+            return same() and not inv:FindItem(function(v)
+                return v.prefab==item.prefab and h:available(v) and not v.components.inventoryitem.islockedinslot
+                    and (not lights[v.prefab] or fuel(v)>0)
+            end)
+        end
+        return h:fetch(item.prefab,carried+1,valid,function(v) return v==item end)
+    elseif kind=="craft" then
+        return Knowledge.Craft(h,item,true,same)
+    elseif kind=="refuge" then
+        return Dark.WorkRainRefuge(h,item)
+    elseif kind=="hold_light" then
+        return false,"staying in fixed light during rain",2,"dark_light"
+    elseif kind=="hold" then
+        return false,"waiting under rain cover",3,"rain_shelter"
+    end
+end
+
+return Rain

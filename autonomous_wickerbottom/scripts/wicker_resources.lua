@@ -1,0 +1,661 @@
+-- Home resource chores use the same loaded tools, recipes and action picker as a player.
+local Knowledge = require("wicker_knowledge")
+local Pasture = require("wicker_pasture")
+local PigField = require("wicker_pig_field")
+local Village = require("wicker_pig_village")
+local Bait = require("wicker_pig_bait")
+local Hunt = require("wicker_werepig_hunt")
+local LightFuel = require("wicker_light_fuel")
+local Drying = require("wicker_drying")
+local HomeFood = require("wicker_home_food")
+local Birds = require("wicker_bird_harvest")
+local Fishing = require("wicker_shore_fishing")
+local WaterTree = require("wicker_watertree")
+local Materials = require("wicker_materials")
+local Resources = {}
+
+local targets = {log=12, charcoal=4, flint=8, rocks=8, cutgrass=12, twigs=12,
+    lightbulb=6, poop=4, fig=4, glommerfuel=1, dug_grass=1, dug_sapling=1,
+    dug_berrybush=1, dug_berrybush2=1, dug_berrybush_juicy=1}
+local transplant = {grass="dug_grass",sapling="dug_sapling",berrybush="dug_berrybush",
+    berrybush2="dug_berrybush2",berrybush_juicy="dug_berrybush_juicy"}
+local fuelTrees = {evergreen=true, evergreen_sparse=true, deciduoustree=true, twiggytree=true}
+local vegetablePriority = {petals_evil=5, petals=4, foliage=4, spoiled_food=3, lightbulb=2}
+local TOOL = {DIG="shovel", CHOP="axe", MINE="pickaxe"}
+local BASE_RADIUS, SEARCH_RADIUS = 28, 72
+local OMIT = {"INLIMBO","FX","NOCLICK","decor","outofreach"}
+local RESOURCE_TAGS = {"_inventoryitem","CHOP_workable","DIG_workable","MINE_workable","pickable","barren","tree","pig"}
+
+Resources.Stock = {feather_crow=true,feather_robin=true,feather_robin_winter=true,feather_canary=true,
+    fishmeat=true,fishmeat_small=true,fishmeat_cooked=true,fishmeat_small_cooked=true,honey=true,rock_avocado_fruit=true,rock_avocado_fruit_ripe=true,treegrowthsolution=true, pinecone=true, acorn=true, twigs=true, lightbulb=true}
+for name in pairs(Drying.Food) do Resources.Stock[name]=true end
+Resources.Stock.meat,Resources.Stock.pigskin=true,true
+Resources.Stock.rock_avocado_fruit_sprout=true
+for prefab in pairs(targets) do Resources.Stock[prefab]=true end
+
+local function units(item)
+    return item.components.stackable and item.components.stackable:StackSize() or 1
+end
+
+local function heldCount(h, name)
+    local _,n=h.actor.components.inventory:Has(name,1)
+    return n
+end
+
+local function deficit(h,s,name)
+    return h:target(name,targets[name] or 0) - (s.counts[name] or 0)
+end
+
+-- The soil planner already subtracts usable soil nutrients and fertilizer.
+-- A separate player stock target may ask for dung even without a farm.
+local manureGap=require("wicker_farm_nutrients").ManureSupplyGap
+local function villageGap(h,counts) return require("wicker_farm_nutrients").VillageSupplyGap(h,counts) end
+function Resources.StoneBait(h,s)
+    local observed=setmetatable({counts=h:counts()},{__index=s})
+    return Village.StoneBait(h,observed,villageGap(h,observed.counts))
+end
+
+local function isGroundItem(v)
+    return v.components.inventoryitem and not v.components.inventoryitem.owner and not v:IsInLimbo()
+end
+
+local function canBurn(h,s,tree)
+    if not tree:IsValid() or not fuelTrees[tree.prefab] or not tree:HasTag("canlight")
+        or tree:HasAnyTag("fire","burnt","stump") or tree:GetPosition():DistSq(s.home)<(BASE_RADIUS+8)^2
+        or not TheWorld.state.isday or TheWorld.state.israining or s.hounds then return false end
+    local source=tree.components.propagator
+    if not source then return false end
+    local radius=source.propagaterange*(TheWorld.state.isspring and TUNING.SPRING_FIRE_RANGE_MOD or 1)+4
+    local x,y,z=tree.Transform:GetWorldPosition()
+    for _,v in ipairs(TheSim:FindEntities(x,y,z,radius,nil,{"INLIMBO","FX"})) do
+        if v~=tree and v~=h.actor and (v.components.burnable or v.components.propagator or
+            v:HasTag("structure") or v:HasTag("player")) then return false end
+    end
+    return true
+end
+
+local function nearDanger(pos, actor, except)
+    local radius=SpringCombatMod(TUNING.PIG_TARGET_DIST)+2
+    for _,v in ipairs(TheSim:FindEntities(pos.x,0,pos.z,radius,{"_combat"},{"INLIMBO","playerghost"})) do
+        if v~=actor and v~=except and not (v.components.health and v.components.health:IsDead()) and ((v:HasTag("werepig") or v:HasTag("hostile")) or
+            v.components.combat and v.components.combat.target==actor or
+            v.prefab=="beefalo" and v:HasTag("scarytoprey")) then return true end
+    end
+    return false
+end
+
+local function retreatPoint(h,pig)
+    local pos=pig:GetPosition()
+    local start=h.actor:GetPosition()
+    local range=SpringCombatMod(TUNING.PIG_TARGET_DIST)+6
+    local angle=math.atan2(start.z-pos.z,start.x-pos.x)
+    for _,delta in ipairs({0,.65,-.65,1.3,-1.3,2,-2,math.pi}) do
+        local pt=pos+Vector3(range*math.cos(angle+delta),0,range*math.sin(angle+delta))
+        if TheWorld.Map:IsPassableAtPoint(pt:Get()) and not TheWorld.Map:IsPointNearHole(pt) and
+            TheWorld.Pathfinder:IsClear(pos.x,0,pos.z,pt.x,0,pt.z,{ignorewalls=false}) and
+            not nearDanger(pt,h.actor) and PigField.ClearExit(h,pig,pt) then return pt end
+    end
+end
+
+function Resources.Remember(h,home,danger)
+    Pasture.Remember(h,home,danger)
+    Village.Remember(h,home,danger)
+    Village.ArmEncounter(h,home,danger,nearDanger,retreatPoint)
+    if home and not danger then LightFuel.Remember(h) end
+end
+
+local function veggie(item,pig)
+    return item.components.edible and item.components.edible.foodtype==FOODTYPE.VEGGIE and pig.components.eater:CanEat(item)
+end
+
+local function hasPendingMeat(pig)
+    local inventory=pig.components.inventory
+    return inventory and inventory:FindItem(function(item)
+        return item.prefab=="monstermeat" or item.prefab=="cookedmonstermeat"
+    end)~=nil
+end
+
+-- A trader can accept meat even while the server has suspended its brain.
+-- A gift is only worthwhile when this animal can run its own eating action.
+local function activePig(pig)
+    local sleeper=pig.components.sleeper
+    return not pig:IsAsleep() and not (sleeper and sleeper:IsAsleep())
+end
+
+-- Once the trader accepts food it belongs to the pig's native inventory.
+-- A watch can spend six seconds near that pig, never a trip solely to wait.
+-- An unchanged hibernating animal stays ineligible even after a world reload.
+local PIG_WATCH_SECONDS=6
+local function meatState(pig)
+    local inv=pig.components.inventory
+    if not inv then return end
+    local _,raw=inv:Has("monstermeat",1)
+    local _,cooked=inv:Has("cookedmonstermeat",1)
+    if raw+cooked>0 then return raw.."/"..cooked.."/"..(pig.components.werebeast.triggeramount or 0) end
+end
+
+local function watches(owner)
+    owner.pigWaits=owner.pigWaits or setmetatable({}, {__mode="k"})
+    return owner.pigWaits
+end
+
+local function watchPending(h,pig)
+    local ledger=watches(TheWorld.components.wicker_survivor)
+    local state=meatState(pig)
+    if not state then ledger[pig]=nil; return false,false end
+    local near=h.actor:IsNear(pig,12)
+    local t,awake=GetTime(),activePig(pig)
+    local rec=ledger[pig]
+    if not rec or rec.meat~=state or awake and not rec.awake then
+        rec={meat=state,awake=awake,untilTime=near and t+PIG_WATCH_SECONDS or t}
+        ledger[pig]=rec
+    end
+    rec.awake=awake
+    if not near then rec.untilTime=math.min(rec.untilTime,t) end
+    local waiting=near and t<rec.untilTime
+    if not waiting and not rec.reported then
+        rec.reported=true
+        print(string.format("[Wickerbot] PIG_PENDING target=%d native_meat=%s; leaving this pig for other tasks",pig.GUID,state))
+    end
+    return true,waiting
+end
+
+function Resources.SavePigWaits(owner)
+    local rows,refs={},{}
+    for v,rec in pairs(owner.pigWaits or {}) do
+        if v:IsValid() and v.components.werebeast and meatState(v) then
+            rows[#rows+1]={guid=v.GUID,meat=rec.meat,awake=rec.awake,
+                remaining=math.max(0,rec.untilTime-GetTime()),reported=rec.reported}
+            refs[#refs+1]=v.GUID
+        end
+    end
+    return rows,refs
+end
+
+function Resources.RestorePigWaits(owner,rows,newents)
+    owner.pigWaits=nil
+    for _,rec in ipairs(rows or {}) do
+        local saved=newents and newents[rec.guid]
+        local pig=saved and saved.entity
+        if pig and pig:IsValid() and pig.prefab=="pigman" and pig.components.werebeast then
+            watches(owner)[pig]={meat=rec.meat,awake=rec.awake,reported=rec.reported,
+                untilTime=GetTime()+math.min(PIG_WATCH_SECONDS,math.max(0,rec.remaining or 0))}
+        end
+    end
+end
+
+local pigSteps={pig_meat=true,pig_bait=true,lead_pig=true,pack_pig_bait=true,wait_pig=true,withdraw=true}
+local function subject(kind,entity)
+    return (pigSteps[kind] and "werepig" or kind).."/"..entity.GUID
+end
+
+function Resources.Subject(plan)
+    if plan.stockSite then return plan.stockSite end
+    if plan.kind=="pasture" then return "pasture/"..plan.site.key end
+    return subject(plan.kind,plan.entity)
+end
+
+local function groundBait(pig)
+    local x,y,z=pig.Transform:GetWorldPosition()
+    local amount=0
+    for _,v in ipairs(TheSim:FindEntities(x,y,z,9,{"_inventoryitem"},OMIT)) do
+        if isGroundItem(v) and veggie(v,pig) then amount=amount+units(v) end
+    end
+    return amount
+end
+
+local function meatRemaining(pig)
+    local trigger=pig.components.werebeast
+    return trigger.triggerlimit and trigger.triggerlimit-(trigger.triggeramount or 0) or 0
+end
+
+local function manurePlan(h,s,pig,trip)
+    if pig.prefab~="pigman" or not pig.components.werebeast then return end
+    local gap=trip and math.max(0,trip.batch-trip.eaten) or s.manureGap or manureGap(h,s.counts)
+    if pig.components.werebeast:IsInWereState() and (gap>0 or h.manurePig==pig) then
+        if h.actor:IsNear(pig,SpringCombatMod(TUNING.PIG_TARGET_DIST)+2) then
+            return {kind="withdraw",reason="leave werepig feeding range",urgency=92,seconds=5}
+        end
+        return
+    end
+    if gap<=0 or PigField.Unavailable(h,s,pig) or nearDanger(pig:GetPosition(),h.actor) then return end
+    local pending,waiting=watchPending(h,pig)
+    if pending then
+        return waiting and {kind="wait_pig",reason="wait for pig to eat its accepted meat",urgency=58,seconds=2} or nil
+    end
+    if not activePig(pig) then return end
+    local ground=trip and Village.Ground(trip,pig) or groundBait(pig)
+    if trip and ground==0 and next(trip.bait) then
+        local point=PigField.Rejoin(h,s,pig,trip,nearDanger)
+        if point then return {kind="lead_pig",point=point,urgency=74,seconds=4,reason="guide pig back to the paid feeding site"} end
+    end
+    local wanted=trip and math.max(0,trip.batch-trip.eaten) or math.min(4,gap)
+    if wanted<=0 then return end
+    local bait,quality,baitAvailable=nil,-math.huge,0
+    local selected
+    if trip then
+        local rows,_,packed=Bait.Stock(h,s.counts,3,pig,math.max(0,trip.batch-trip.dropped),true)
+        local viable=ground+math.min(trip.batch-trip.dropped,packed)
+        if viable<=0 or viable<wanted and (trip.given or 0)==0 then return end
+        wanted=math.min(wanted,viable)
+        for _,r in ipairs(rows) do if r.held then selected=r;break end end
+        if selected then bait,baitAvailable=selected.name,math.min(selected.units,trip.batch-trip.dropped) end
+    else h:eachStock(function(item)
+        local name=item.prefab
+        local available=(s.counts[name] or 0)-h:reserved(name)
+        if name=="lightbulb" then available=Bait.Spare(h,s.counts,name)
+            if not Bait.Eligible(h,item,8,pig) then return end end
+        if available>0 and veggie(item,pig) and not item:HasTag("preparedfood") then
+            local perish=item.components.perishable
+            local q=vegetablePriority[name] or (perish and not perish:IsFresh() and 1) or 0
+            if q>quality or q==quality and name<(bait or name) then
+                bait,quality,baitAvailable=name,q,available
+            end
+        end
+    end) end
+    if not trip and ground+baitAvailable<wanted then return end
+    local remaining=meatRemaining(pig)
+    if remaining<=0 then return end
+    local food,fetchCount,total=nil,0,0
+    for _,name in ipairs({"monstermeat","cookedmonstermeat"}) do
+        local available=math.max(0,(s.counts[name] or 0)-h:reserved(name))
+        total=total+available
+        if available>0 and (not food or not h:held(food) and h:held(name)) then
+            food,fetchCount=name,math.min(remaining,available)
+        end
+    end
+    local exactMeat
+    if trip then
+        local rows,_,carried=Bait.Meat(h,s.counts,4,pig)
+        if (trip.given or 0)>=4 then return end
+        total=carried
+        for _,r in ipairs(rows) do if r.held then exactMeat,food,fetchCount=r.item,r.name,math.min(r.units,remaining);break end end
+    end
+    if total<remaining then return end
+    local leader=PigField.Leader(pig)
+    local urgency=leader==h.actor and 64 or 47
+    -- Carry the vegetables before leading an already recruited pig away from
+    -- storage. Only ground food within the native search range counts later.
+    if not trip and leader==h.actor and ground<wanted and bait and heldCount(h,bait)<wanted-ground then
+        return {kind="pack_pig_bait",item=bait,count=wanted-ground,urgency=urgency,seconds=4,
+            reason="bring vegetable feed before leading pig to open ground"}
+    end
+    if leader==h.actor or remaining==1 then
+        local unsafe=PigField.Unsafe(h,s,pig,retreatPoint)
+        if unsafe then
+            if leader~=h.actor then return end
+            local point=PigField.Next(h,s,pig,nearDanger,trip and Village.TripSite())
+            if not point then return end
+            return {kind="lead_pig",point=point,urgency=urgency,seconds=5,
+                reason="lead recruited pig to open ground",fieldReason=unsafe}
+        end
+    end
+    if remaining>1 or ground>=wanted then
+        return {kind="pig_meat",item=food,exact=exactMeat,count=fetchCount,remaining=remaining,reason="feed monster meat for manure",urgency=urgency,seconds=5}
+    end
+    if ground<wanted and bait then
+        return {kind="pig_bait",item=bait,exact=selected and selected.item,count=math.min(wanted-ground,baitAvailable),
+            reason="leave vegetable feed for manure",urgency=urgency,seconds=5}
+    end
+end
+
+local function materialScan(h,s)
+    if not h.resourceScan or h.resourceOrigin:DistSq(s.home)>1 or GetTime()>=h.nextResourceScan then
+        h.resourceOrigin,h.nextResourceScan=s.home,GetTime()+3
+        h.resourceScan=TheSim:FindEntities(s.home.x,0,s.home.z,SEARCH_RADIUS,nil,OMIT,RESOURCE_TAGS)
+    end
+    return h.resourceScan
+end
+
+local function barrenTransplant(v)
+    local pickable=v:IsValid() and v.components.pickable
+    return transplant[v.prefab] and pickable and pickable.transplanted and pickable:IsBarren()
+        and pickable:CanBeFertilized()
+end
+
+local gardenFertilizers={"spoiled_food","poop","guano","compost"}
+local function gardenFertilizer(h,counts)
+    for _,name in ipairs(gardenFertilizers) do
+        if (counts[name] or 0)>h:reserved(name) then return name end
+    end
+end
+
+function Resources.Observe(h,s)
+    if not s.home then return end
+    local best,score
+    local function offer(v,kind,item,urgency,seconds,reason,extra)
+        local distance=math.sqrt(h.actor:GetDistanceSqToInst(v))
+        if (kind=="bird_harvest" or kind=="shore_fishing") and v.components.inventoryitem and v.components.inventoryitem:GetGrandOwner()==h.actor then
+            distance=extra.point and h.actor:GetPosition():Dist(extra.point) or 0
+        end
+        if kind=="lead_pig" or kind=="light_fuel" and extra.point then distance=h.actor:GetPosition():Dist(extra.point) end
+        local recent,following
+        if pigSteps[kind] and v==h.manurePig then
+            recent=h.pigGiftAt and GetTime()-h.pigGiftAt<2 and h.actor:IsNear(v,8) and activePig(v)
+            following=PigField.Leader(v)==h.actor and (v.components.werebeast.triggeramount or 0)>0
+            if recent or following then urgency=math.max(urgency,79) end
+        end
+        local value=urgency-distance/8
+        if s.resourceSubject and (extra and extra.stockSite or subject(kind,v))==s.resourceSubject then value=value+6 end
+        if not score or value>score or value==score and v.GUID<best.entity.GUID then
+            score=value
+            best=extra or {}
+            best.entity,best.distance,best.kind,best.item=v,distance,kind,item
+            best.urgency,best.seconds,best.reason=urgency,seconds,reason
+            best.stayAtSite=pigSteps[kind] or best.fishingHere or best.surfaceBatch~=nil or nil
+            best.observeHere,best.following=recent or best.fishingHere,following
+        end
+    end
+    local bulbOrder=h.playerOrder and h.playerOrder.kind=="bulbs"
+    local light
+    if bulbOrder then
+        light=LightFuel.Observe(h,s,h.nearby or {})
+        if light and light.item=="lightbulb" then s.orderedBulbs=light end
+    end
+    Pasture.Remember(h,s.home)
+    s.manureGap=manureGap(h,s.counts)
+    local villageNeed=villageGap(h,s.counts)
+    s.pigStoneBait=Village.StoneBait(h,s,villageNeed)
+    local village=Village.Observe(h,s,villageNeed,manurePlan,nearDanger,retreatPoint)
+    if h.playerOrder and h.playerOrder.kind=="manure" then s.orderedVillage=village end
+    if village and Village.Trip() then return village end
+    local orderedPasture=h.playerOrder and h.playerOrder.kind=="pasture_manure"
+    local pasture=not orderedPasture and Pasture.Observe(h,s,s.manureGap)
+    if pasture and (pasture.penTransit or TheWorld.components.wicker_survivor.pastures.trip) then return pasture end
+    local craftable={}
+    local usable={}
+    local function hasTool(action,target)
+        -- Harder workables can require a stronger tool. Reuse eligibility
+        -- only across targets with the same native tough-work requirement.
+        local w=target.components.workable
+        local tough=w.tough and not h.actor:HasTag("toughworker")
+        local key=action..(tough and "/tough" or "/normal")
+        if usable[key]==nil then usable[key]=Knowledge.FindTool(h,ACTIONS[action],target)~=nil end
+        if usable[key] then return true end
+        local name=TOOL[action]
+        if tough then return false end
+        if craftable[name]==nil then craftable[name]=Knowledge.Plan(h,name)~=nil end
+        return craftable[name]
+    end
+    local area=materialScan(h,s)
+    local hunt=Hunt.Observe(h,s,area,retreatPoint,nearDanger)
+    if hunt then offer(hunt.entity,hunt.kind,hunt.item,hunt.urgency,hunt.seconds,hunt.reason,hunt) end
+    -- The pig can cross the home scan boundary while naturally following.
+    -- Keep observing the same visible animal without searching distant mobs.
+    local seen=h.manurePig
+    if seen and seen:IsValid() and h.actor:IsNear(seen,24) and h:available(seen) then
+        local option=manurePlan(h,s,seen)
+        if option then offer(seen,option.kind,option.item,option.urgency,option.seconds,option.reason,option) end
+    end
+    local birds=Birds.Observe(h,s)
+    if birds then offer(birds.entity,birds.kind,birds.item,birds.urgency,birds.seconds,birds.reason,birds) end
+    local fishing=Fishing.Observe(h,s)
+    if fishing then offer(fishing.entity,fishing.kind,fishing.item,fishing.urgency,fishing.seconds,fishing.reason,fishing) end
+    HomeFood.Observe(h,s,offer)
+    WaterTree.Observe(h,s,area,offer)
+    if not bulbOrder then light=LightFuel.Observe(h,s,area) end
+    if light then offer(light.entity,light.kind,light.item,light.urgency,light.seconds,light.reason,light) end
+    local rack=Drying.Observe(h,s)
+    if rack then offer(rack.entity,rack.kind,rack.item,rack.urgency,rack.seconds,rack.reason,rack) end
+    local pendingCoal=0
+    for _,tree in ipairs(area) do
+        if tree:IsValid() and fuelTrees[tree.prefab] and (tree:HasTag("burnt") or tree:HasTag("fire"))
+            and not tree:HasTag("stump") then pendingCoal=pendingCoal+1 end
+    end
+    for _,v in ipairs(area) do
+        if v:IsValid() and not v:IsInLimbo() and h:available(v) then
+            local name,pos=v.prefab,v:GetPosition()
+            local atBase=pos:DistSq(s.home)<=BASE_RADIUS^2
+            local gap=deficit(h,s,name)
+            if targets[name] and name~="poop" and name~="lightbulb" and gap>0 and isGroundItem(v)
+                and Materials.LocalDrop(h.actor,s.home,v) and h.actor.components.inventory:CanAcceptCount(v,1)>0
+                and not nearDanger(pos,h.actor) then
+                offer(v,"pickup",name,64,2,"collect "..name)
+            elseif name=="pigman" then
+                if v~=seen or not h.actor:IsNear(v,24) then
+                    local option=manurePlan(h,s,v)
+                    if option then offer(v,option.kind,option.item,option.urgency,option.seconds,option.reason,option) end
+                end
+            elseif atBase and barrenTransplant(v) then
+                local fertilizer=gardenFertilizer(h,s.counts)
+                if fertilizer then offer(v,"feed_transplant",fertilizer,63,4,"fertilize barren home "..name) end
+            elseif not s.full then
+                local workable=v.components.workable
+                local work=workable and workable:CanBeWorked() and workable:GetWorkAction()
+                if not atBase and transplant[name] and work==ACTIONS.DIG and not v:HasTag("withered")
+                    and deficit(h,s,transplant[name])>0 and hasTool("DIG",v) then
+                    offer(v,"DIG",transplant[name],41,6,"dig wild "..name.." for replanting")
+                elseif fuelTrees[name] and work==ACTIONS.CHOP and v:HasTag("burnt") and deficit(h,s,"charcoal")>0 and hasTool("CHOP",v) then
+                    offer(v,"CHOP","charcoal",60,4,"collect charcoal from burnt tree")
+                elseif not atBase and fuelTrees[name] and not v:HasTag("fire") then
+                    if work==ACTIONS.DIG and v:HasTag("stump") and deficit(h,s,"log")>0 and hasTool("DIG",v) then
+                        offer(v,"DIG","log",52,3,"dig stump for wood")
+                    elseif work==ACTIONS.CHOP and deficit(h,s,"log")>0 and hasTool("CHOP",v) then
+                        offer(v,"CHOP","log",45,8,"chop tree for wood")
+                    elseif work==ACTIONS.CHOP and deficit(h,s,"charcoal")>pendingCoal and hasTool("CHOP",v) and canBurn(h,s,v)
+                        and (h:held("torch") or (s.counts.torch or 0)>0 or Knowledge.Plan(h,"torch")) then
+                        offer(v,"light","charcoal",42,8,"burn isolated tree for charcoal")
+                    end
+                elseif not atBase and v:HasTag("boulder") and work==ACTIONS.MINE and hasTool("MINE",v)
+                    and (deficit(h,s,"flint")>0 or deficit(h,s,"rocks")>0) then
+                    offer(v,"MINE","rocks",44,8,"mine wild boulder for stone and flint")
+                elseif not atBase and v.components.pickable and v.components.pickable:CanBePicked() then
+                    local product=v.components.pickable.product
+                    if (product=="twigs" or product=="cutgrass") and deficit(h,s,product)>0 then
+                        offer(v,"pick",product,49,3,"harvest "..product)
+                    end
+                end
+            end
+        end
+    end
+    for _,item in pairs(h.actor.components.inventory.itemslots) do
+        if string.sub(item.prefab,1,4)=="dug_" and Resources.Stock[item.prefab] then
+            for _,chest in ipairs(h.stores) do
+                if chest:IsValid() and h:available(chest) and not chest.components.container:IsOpenedByOthers(h.actor)
+                    and chest.components.container:CanAcceptCount(item,1)>0 then
+                    offer(chest,"store",item.prefab,75,4,"deliver "..item.prefab.." to player")
+                end
+            end
+        end
+    end
+    if village and not (pasture and (pasture.kind=="pickup" or pasture.penTransit)) and
+        (not score or village.urgency-math.min(12,village.roundTrip/16)>score) then return village end
+    if pasture then
+        local priority=pasture.urgency-math.min(9,pasture.distance/12)
+        if not score or priority>score then return pasture end
+    end
+    return best
+end
+
+local function storePlant(h,chest,name)
+    local inv=h.actor.components.inventory
+    return h:atContainer(chest,function()
+        for slot,item in pairs(inv.itemslots) do
+            if item.prefab==name then
+                local n=chest.components.container:CanAcceptCount(item,units(item))
+                if n>0 then
+                    local before=heldCount(h,name)
+                    inv:MoveItemFromCountOfSlot(slot,chest,n)
+                    return heldCount(h,name)<before
+                end
+            end
+        end
+        return false
+    end,function() return heldCount(h,name)>0 end,"STORE_"..name)
+end
+
+function Resources.Work(h,s,plan)
+    if not plan then return false end
+    if plan.kind=="pig_village" then
+        local gap=villageGap(h,h:counts())
+        local acted,reason,delay,signal=Village.Work(h,s,plan,gap,nearDanger,retreatPoint)
+        if (plan.stage=="prepare" or plan.stage=="select_pig") and signal=="village" then
+            local nextStep=Village.Observe(h,s,gap,manurePlan,nearDanger,retreatPoint)
+            if nextStep and nextStep.stage~=plan.stage then return Resources.Work(h,s,nextStep) end
+        end
+        return acted,reason,delay,signal
+    end
+    if plan.kind=="werepig_hunt" or plan.kind=="werepig_loot" then return Hunt.Work(h,s,plan,retreatPoint,manureGap,nearDanger) end
+    if plan.kind=="honey" or plan.kind=="stone_fruit" then return HomeFood.Work(h,s,plan) end
+    if plan.kind=="bird_harvest" then return Birds.Work(h,s,plan) end
+    if plan.kind=="shore_fishing" then return Fishing.Work(h,s,plan) end
+    if plan.kind=="water_tree" then return WaterTree.Work(h,s,plan) end
+    if plan.kind=="drying_rack" then return Drying.Work(h,s,plan) end
+    if plan.kind=="light_fuel" then return LightFuel.Work(h,s,plan) end
+    if plan.kind=="pasture" then return Pasture.Work(h,s,plan) end
+    if plan.kind=="pen_exit" then return Pasture.LeavePen(h,plan) end
+    if not plan.entity:IsValid() or not h:available(plan.entity) then return false end
+    local v,kind,name=plan.entity,plan.kind,plan.item
+    if kind=="store" then return storePlant(h,v,name) end
+    if kind=="pickup" then
+        if name=="poop" then return Pasture.Collect(h,plan) end
+        return h:pickup(v,function()
+            return Materials.LocalDrop(h.actor,s.home,v) and not nearDanger(v:GetPosition(),h.actor)
+                and (not Materials.IsStaple(name) or (h:counts()[name] or 0)<h:target(name,targets[name]))
+        end)
+    elseif kind=="pick" then
+        return h:action(v,ACTIONS.PICK,nil,function() return v.components.pickable and v.components.pickable:CanBePicked() end)
+    elseif TOOL[kind] then
+        return h:work(v,ACTIONS[kind],TOOL[kind])
+    elseif kind=="light" then
+        if not canBurn(h,s,v) then return false end
+        local torch=h:held("torch")
+        if not torch then return h:fetch("torch",1) or h:craft("torch") end
+        return h:action(v,ACTIONS.LIGHT,torch,function() return canBurn(h,s,v) end,
+            function() return v:IsValid() and (v:HasTag("burnt") or v.components.burnable and v.components.burnable:IsBurning()) end)
+    elseif kind=="feed_transplant" then
+        local function stillNeeded()
+            return barrenTransplant(v) and (h:counts()[name] or 0)>h:reserved(name)
+        end
+        if not stillNeeded() then return false end
+        local item=h:held(name)
+        if not item then return h:fetch(name,1,stillNeeded) end
+        local function recovered() return v:IsValid() and not v.components.pickable:IsBarren() end
+        return h:action(v,ACTIONS.FERTILIZE,item,stillNeeded,recovered)
+    elseif kind=="withdraw" then
+        local point=retreatPoint(h,v)
+        return point and h:walkOut(v,point)
+    elseif pigSteps[kind] then
+        local trip=plan.village and Village.Trip()
+        if plan.village and (not trip or trip.pig~=v) then return false end
+        if h.manurePig~=v then h.pigGiftAt=nil end
+        h.manurePig=v
+        local function report(reason,a)
+            if reason then
+                if a then a.reason=reason end
+                if h.pigDeferWhy~=reason or h.pigDeferTarget~=v then
+                    print(string.format("[Wickerbot] PIG_DEFER target=%d stage=%s cause=%s",v.GUID,kind,reason))
+                    h.pigDeferWhy,h.pigDeferTarget=reason,v
+                end
+            end
+            return reason==nil
+        end
+        local function blocked()
+            local why=PigField.Unavailable(h,s,v)
+            if why then return why end
+            if v.components.werebeast:IsInWereState() then return "pig has already transformed" end
+            if nearDanger(v:GetPosition(),h.actor) then return "hostile near pig" end
+            if kind~="wait_pig" then
+                if not activePig(v) then return "pig is not active to eat" end
+                if hasPendingMeat(v) then return "pig already holds meat" end
+                if meatRemaining(v)<=0 then return "pig has reached the transformation threshold" end
+            end
+        end
+        local reason=blocked()
+        if reason then report(reason); return false,reason,1,"pig_activity" end
+        if kind=="wait_pig" then
+            local _,waiting=watchPending(h,v)
+            if not waiting then return false,"no further local observation of this pig is needed",1,"pig_activity" end
+            return false,"waiting for pig to eat accepted meat",1,"pig_activity"
+        end
+        if kind=="lead_pig" then
+            local function following(a)
+                return report(blocked() or (PigField.Leader(v)~=h.actor and "pig no longer follows actor" or nil)
+                    or (nearDanger(plan.point,h.actor) and "route toward hostile" or nil),a)
+            end
+            return h:walkOut(v,plan.point,following)
+        end
+        local function stocked()
+            local counts=h:counts()
+            local available=(counts[name] or 0)-h:reserved(name)
+            if trip or name=="lightbulb" then available=Bait.Spare(h,counts,name) end
+            if trip and kind=="pig_bait" and plan.exact then available=Bait.Allowance(h,counts,plan.exact) end
+            return available,trip and math.max(0,trip.batch-trip.eaten) or math.min(4,manureGap(h,counts))
+        end
+        local function canFeed(a)
+            local why=blocked()
+            if not why then
+                local available,wanted=stocked()
+                if wanted<=0 then why="manure target met"
+                elseif available<=0 then why="food used or reserved"
+                elseif kind=="pig_bait" or kind=="pig_meat" and meatRemaining(v)==1 then
+                    why=PigField.Unsafe(h,s,v,retreatPoint)
+                    if not why and kind=="pig_meat" then
+                        local staged=trip and Village.Ground(trip,v) or groundBait(v)
+                        if trip and trip.given>=3 and staged>0 then
+                            local _,left=Bait.Stock(h,h:counts(),3,v,math.max(0,trip.batch-trip.dropped),true)
+                            wanted=math.min(wanted,staged+left)
+                        end
+                        if staged<wanted then why="vegetables no longer in feeding range" end
+                    end
+                end
+            end
+            return report(why,a)
+        end
+        if not canFeed() then return false,h.pigDeferWhy,1,"pig_activity" end
+        if kind=="pack_pig_bait" then return h:fetch(name,plan.count,canFeed) end
+        local item=plan.exact or h:held(name)
+        if plan.exact and (not item:IsValid() or item.components.inventoryitem:GetGrandOwner()~=h.actor) then return false end
+        if not item and trip then return false,"packed supplies changed",1,"pig_activity" end
+        if not item then return h:fetch(name,plan.count,canFeed) end
+        if kind=="pig_meat" then
+            local before=heldCount(h,name)
+            local function accepted(a)
+                if not canFeed(a) then return false end
+                local trader,e=v.components.trader,item.components.edible
+                if not (trader and e and e:GetHealth(v)<0) then return report("meat no longer triggers werebeast",a) end
+                local able,why=trader:AbleToAccept(item,h.actor,1)
+                if not able then return report("native trader unavailable: "..(why or "disabled"),a) end
+                if not trader:WantsToAccept(item,h.actor,1) then return report("native trader does not want this meat",a) end
+                return true
+            end
+            -- A targeted GIVE lets the native locomotor track a pig that walks
+            -- while the actor approaches, as it does for ordinary player input.
+            if h:action(v,ACTIONS.GIVE,item,accepted,function()
+                local given=heldCount(h,name)<before
+                if given then
+                    h.pigDeferWhy,h.pigGiftAt=nil,GetTime(); watchPending(h,v)
+                end
+                return given
+            end) then return true end
+            if accepted() then report("game offered no GIVE for this pig and food") end
+            return false,h.pigDeferWhy,1,"pig_activity"
+        end
+        local drop=PigField.DropPoint(h,v,trip)
+        if not drop then return false,"no safe vegetable drop position within native feeding range" end
+        local action=h.findAction(h.actor.components.playeractionpicker:GetPointActions(drop,item,false),ACTIONS.DROP)
+        if not action then return false,"game offered no DROP for vegetable feed" end
+        local before=heldCount(h,name)
+        local stack=units(item)
+        action.options.wholestack=stack<=plan.count
+        action.validfn=function(a)
+            if not canFeed(a) then return false end
+            local available,wanted=stocked()
+            local quantity=action.options.wholestack and units(item) or 1
+            if v:GetPosition():DistSq(drop)>9^2 then return report("pig moved away from the drop position",a) end
+            if (trip or name=="lightbulb") and not Bait.Eligible(h,item,3,v) then return report("bait no longer suitable",a) end
+            local staged=trip and Village.Ground(trip,v) or groundBait(v)
+            if quantity>math.min(available,wanted-staged,trip and trip.batch-trip.dropped or math.huge) then return report("vegetable quantity changed",a) end
+            return veggie(item,v)
+        end
+        action:AddSuccessAction(function()
+            action.wickerEffect=heldCount(h,name)<before
+        end)
+        if trip then Village.ArmDrop(h,v,item,action) end
+        h.submit(action,function() h:failed(v) end)
+        return true
+    end
+    return false
+end
+
+return Resources

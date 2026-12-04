@@ -1,0 +1,181 @@
+local Knowledge = require("wicker_knowledge")
+local Spare = require("wicker_spare_gear")
+local Repair = {}
+
+local function subject(item)
+    if not item:IsValid() then return false end
+    local c=item.components
+    local f=c.fueled
+    if not f or f.maxfuel<=0 or f.no_sewing or
+        f.fueltype~=FUELTYPE.USAGE and f.secondaryfueltype~=FUELTYPE.USAGE then return false end
+    local slot=c.equippable and c.equippable.equipslot
+    return item.prefab=="heatrock" or slot and (slot==EQUIPSLOTS.HEAD or slot==EQUIPSLOTS.BODY
+        or c.insulator or c.waterproofer)
+end
+
+local function usableBy(actor,item)
+    local c=item.components
+    return c.inventoryitem and not c.inventoryitem.islockedinslot
+        and (not c.linkeditem or not c.linkeditem:GetOwnerUserID() or c.linkeditem:GetOwnerUserID()==actor.userid)
+        and (not c.equippable or not c.equippable:IsRestricted(actor))
+end
+
+local function currentSeason(c)
+    local s=TheWorld.state
+    if c.waterproofer and (s.israining or s.isspring) then return true end
+    local insulation,season
+    if c.insulator then insulation,season=c.insulator:GetInsulation() end
+    return insulation and insulation>0 and
+        (s.iswinter and season==SEASONS.WINTER or s.issummer and season==SEASONS.SUMMER)
+end
+
+local function gear(h)
+    local actor=h.actor
+    local inv=actor.components.inventory
+    h.nextRepairCheck=nil
+    if not inv or not inv.FindItems then return end
+    local items=inv:FindItems(subject)
+    local healthy={}
+    for _,item in ipairs(items) do
+        if item.components.fueled:GetPercent()>=.5 and usableBy(actor,item) then healthy[item.prefab]=true end
+    end
+    local choice,priority
+    for _,item in ipairs(items) do
+        local c=item.components
+        if usableBy(actor,item) and c.inventoryitem:GetGrandOwner()==actor then
+            local f=c.fueled
+            local left=f:GetPercent()
+            local stone=item.prefab=="heatrock"
+            local worn=c.equippable and inv:GetEquippedItem(c.equippable.equipslot)==item
+            local inSeason=stone and (TheWorld.state.iswinter or TheWorld.state.issummer) or currentSeason(c)
+            local threshold=stone and math.min(.25,2/TUNING.HEATROCK_NUMUSES) or (worn or inSeason) and .30 or .15
+            if worn and f.consuming and left>threshold then
+                local rate=f.rate*f.rate_modifiers:Get()
+                if rate>0 then
+                    local deadline=GetTime()+(f.currentfuel-f.maxfuel*threshold)/rate
+                    h.nextRepairCheck=math.min(h.nextRepairCheck or deadline,deadline)
+                end
+            end
+            if left<=threshold and item:HasTag("needssewing") and h:available(item)
+                and (worn or not healthy[item.prefab]) then
+                local urgent=worn or inSeason or left<=(stone and 1/TUNING.HEATROCK_NUMUSES or .10)
+                local score=(urgent and 4 or 0)+(worn and 2 or 0)+(inSeason and 1 or 0)+(1-left)
+                if not priority or score>priority or score==priority and item.GUID<choice.item.GUID then
+                    choice={item=item,urgent=urgent==true,reason="repair "..item.prefab.." at "..math.floor(100*left+.5).."% wear remaining"}
+                    priority=score
+                end
+            end
+        end
+    end
+    return choice
+end
+
+local function charges(item)
+    if not item:IsValid() then return 0 end
+    local c=item.components
+    return c.finiteuses and c.finiteuses:GetUses() or c.stackable and c.stackable:StackSize() or 0
+end
+
+local function unsafe(actor)
+    local c=actor.components
+    local hounds=TheWorld.components.hounded
+    return actor:HasTag("playerghost") or c.health and c.health:IsDead()
+        or c.combat and c.combat.target~=nil or actor.sg and actor.sg:HasStateTag("hit")
+        or hounds and (hounds:GetWarning() or hounds:GetAttacking())
+        or require("wicker_dark").Unsafe(actor)
+end
+
+function Repair.Plan(h,home)
+    local plan=gear(h)
+    if not plan or unsafe(h.actor) then return end
+    local actor=h.actor
+    local f=plan.item.components.fueled
+    local counts
+    local function availableUnits(name,extra)
+        local reserved=h:reserved(name)
+        if reserved<=0 then return true end
+        counts=counts or h:counts()
+        return (counts[name] or 0)+(extra or 0)>reserved
+    end
+    local function value(kit,ground)
+        if not kit:IsValid() or not kit.components.sewing or not usableBy(actor,kit) or charges(kit)<=0
+            or not h:available(kit) then return end
+        local c=kit.components
+        if not availableUnits(kit.prefab,ground and (c.stackable and c.stackable:StackSize() or 1) or 0) then return end
+        local perUse=c.sewing.repair_value
+        local gain=math.min(perUse,f.maxfuel-f.currentfuel)
+        if gain>0 and gain>=.7*math.min(perUse,f.maxfuel) then return gain end
+    end
+    local inv=actor.components.inventory
+    local best,score
+    local function consider(kit)
+        local n=value(kit)
+        if n and (not best or n>score or n==score and kit.GUID<best.GUID) then best,score=kit,n end
+    end
+    for _,kit in ipairs(inv:FindItems(function(v) return v.components.sewing~=nil end)) do consider(kit) end
+    local function step(kind,kit,source)
+        plan.kind,plan.kit=kind,kit
+        plan.distance=source and math.sqrt(actor:GetDistanceSqToInst(source)) or 0
+        plan.eta=(kind=="craft_kit" and 6 or 3)+plan.distance/math.max(1,actor.components.locomotor:GetRunSpeed())
+        return plan
+    end
+    if best then return step("sew",best) end
+    local loose=Spare.Find(h,function(kit) return value(kit,true) end)
+    if loose then return step("pickup_kit",loose,loose) end
+    local atHome=home and actor:GetDistanceSqToPoint(home)<=28^2
+    if atHome then
+        h:eachStock(function(kit,held)
+            if not held and kit.components.sewing and inv:CanAcceptCount(kit,1)>0
+                and require("wicker_dark").WorkAccess(actor,kit.components.inventoryitem.owner) then consider(kit) end
+        end)
+        if best then return step("fetch_kit",best,best.components.inventoryitem.owner) end
+    end
+    -- Both vanilla tools restore the same amount. Winona's recipe is only
+    -- proposed when the current builder and the loaded recipe allow it.
+    for _,name in ipairs({"sewing_kit","sewing_tape"}) do
+        local first=availableUnits(name,1) and Knowledge.Plan(h,name,not atHome,true)
+        if first then
+            local source=first.station
+            if first.kind=="fetch" then
+                h:eachStock(function(ingredient,held)
+                    if not source and not held and ingredient.prefab==first.prefab then source=ingredient.components.inventoryitem.owner end
+                end)
+            end
+            plan.name,plan.onHand=name,not atHome
+            return step("craft_kit",nil,source)
+        end
+    end
+end
+
+function Repair.Work(h,home,requested)
+    if not requested or not requested.item then return false end
+    local item,kit=requested.item,requested.kit
+    local function stillNeeded()
+        local p=Repair.Plan(h,home)
+        return p and p.kind==requested.kind and p.item==item and p.kit==kit and p.name==requested.name and p.onHand==requested.onHand
+    end
+    if not stillNeeded() then return false end
+    if requested.kind=="pickup_kit" then
+        return Spare.Work(h,kit,stillNeeded,"PICK_UP_SEWING_KIT")
+    elseif requested.kind=="fetch_kit" then
+        local _,held=h.actor.components.inventory:Has(kit.prefab,1)
+        return h:fetch(kit.prefab,held+1,stillNeeded,function(v) return v==kit end)
+    elseif requested.kind=="craft_kit" then
+        return Knowledge.Craft(h,requested.name,requested.onHand,stillNeeded,true)
+    end
+    local before,uses
+    local function valid()
+        if not stillNeeded() then return false end
+        before,uses=item.components.fueled.currentfuel,charges(kit)
+        return true
+    end
+    return h:action(item,ACTIONS.SEW,kit,valid,function(act)
+        if not item:IsValid() or not item.components.fueled or not before or not uses then return false end
+        local after,remaining=item.components.fueled.currentfuel,charges(kit)
+        act.wickerRepair={prefab=item.prefab,tool=kit.prefab,before=before,after=after,gain=after-before,
+            usesBefore=uses,usesAfter=remaining}
+        return after>before and uses-remaining==1
+    end,"REPAIR_GEAR")
+end
+
+return Repair

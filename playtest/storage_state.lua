@@ -1,0 +1,484 @@
+-- The real House selects inventory/overflow slots and issues a native RUMMAGE
+-- followed by MoveItemFromCountOfSlot. Simulate changes before that callback.
+package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
+package.loaded.wicker_meals={NeedsFood=function() end,Observe=function() end,IsReady=function() return false end}
+package.loaded.wicker_resources={Stock={log=true,poop=true,rocks=true,lightbulb=true}}
+package.loaded.wicker_farm={}
+package.loaded["prefabs/farm_plant_defs"]={PLANT_DEFS={}}
+local House=require("wicker_housework")
+local Storage=require("wicker_storage")
+TUNING={PERISH_FRESH=.5,PERISH_STALE=.2,STACK_SIZE_SMALLITEM=20}
+ACTIONS={RUMMAGE={id="RUMMAGE"}}
+local now=0
+function GetTime() return now end
+TheWorld={state={isday=true},HasTag=function() return false end,
+    components={wicker_hearth={reserves={},targets={}},wicker_survivor={}}}
+local guid=0
+local function point(x,z)
+    return {x=x,z=z,DistSq=function(a,b) return (a.x-b.x)^2+(a.z-b.z)^2 end,
+        Dist=function(a,b) return math.sqrt(a:DistSq(b)) end}
+end
+function Vector3(x,y,z) return point(x,z) end
+local function obj(id)
+    guid=guid+1
+    return {prefab=id,GUID=guid,components={},tags={},pos=point(0,0),GetPosition=function(self) return self.pos end,
+        HasTag=function(self,t) return self.tags[t] end,
+        IsValid=function(self) return not self.removed end}
+end
+local function item(id,n,options)
+    local i=obj(id); i.count=n or 1
+    i.components.inventoryitem={}
+    if n then
+        i.components.stackable={maxsize=20,CanStackWith=function(_,v)return v.prefab==id end,StackSize=function() return i.count end,RoomLeft=function() return 20-i.count end}
+    end
+    for k,v in pairs(options or {}) do i.components[k]=v end
+    return i
+end
+local function box(owner,n,accept)
+    local b={slots={},numslots=n,inst=owner,itemtestfn=accept,canbeopened=true}
+    function b:GetNumSlots() return self.numslots end
+    function b:GetItemInSlot(slot) return self.slots[slot] end
+    function b:CanTakeItemInSlot(v,slot)
+        return (self.inst.components.inventory==self or not v.components.inventoryitem.canonlygoinpocket)
+            and (not self.itemtestfn or self.itemtestfn(v))
+    end
+    function b:CanAcceptCount(v,wanted)
+        if not self:CanTakeItemInSlot(v,nil) then return 0 end
+        local space=0
+        for i=1,self.numslots do
+            local x=self.slots[i]
+            if not x then space=space+20
+            elseif x.prefab==v.prefab and x.components.stackable then space=space+x.components.stackable:RoomLeft() end
+        end
+        return math.min(wanted,space)
+    end
+    function b:IsOpenedByOthers() return self.claimed end
+    function b:IsOpenedBy(who) return self.open==who end
+    function b:Close() self.open=nil end
+    function b:put(v,slot)
+        if not slot then for i=1,self.numslots do if not self.slots[i] then slot=i; break end end end
+        assert(slot and not self.slots[slot]); self.slots[slot]=v; v.components.inventoryitem.owner=owner
+    end
+    function b:MoveItemFromCountOfSlot(slot,to,wanted,actor)
+        local src=self.slots[slot]
+        local dst=to.components.inventory or to.components.container
+        if not src or not to.components.inventory and not dst:IsOpenedBy(actor or self.inst) then return end
+        if self.inst.components.inventory~=self then assert(actor,"backpack requires its native opener") end
+        local amount=math.min(src.count,dst:CanAcceptCount(src,wanted))
+        if amount<=0 then return end
+        local left=amount
+        for i=1,dst.numslots do
+            local dest=dst.slots[i]
+            if dest and dest.prefab==src.prefab and dest.components.stackable then
+                local part=math.min(left,dest.components.stackable:RoomLeft())
+                dest.count=dest.count+part; left=left-part
+            end
+        end
+        if left>0 and amount==src.count and left==amount then
+            self.slots[slot]=nil; dst:put(src)
+        else
+            if left>0 then
+                local part=item(src.prefab,left)
+                for _,key in ipairs({"perishable","edible","cookable"}) do part.components[key]=src.components[key] end
+                for tag,value in pairs(src.tags) do part.tags[tag]=value end
+                dst:put(part)
+            end
+            src.count=src.count-amount
+            if src.count==0 then self.slots[slot]=nil; src.removed=true end
+        end
+        self.moves=(self.moves or 0)+1
+    end
+    return b
+end
+local function store(id,n,accept)
+    local s=obj(id)
+    s.components.container=box(s,n,accept)
+    return s
+end
+local function setup(mainSlots,bagSlots)
+    local actor=obj("wickerbottom")
+    actor.IsNear=function() return true end
+    actor.GetDistanceSqToInst=function() return 4 end
+    actor.components.eater={PrefersToEat=function(_,v) return v.components.edible end}
+    actor.components.locomotor={GetRunSpeed=function()return 6 end}
+    local inv=box(actor,mainSlots)
+    actor.components.inventory=inv; inv.itemslots=inv.slots; inv.equipslots={}
+    local bag=bagSlots and store("backpack",bagSlots).components.container
+    function inv:GetOverflowContainer() return bag end
+    local primaryAccept=inv.CanAcceptCount
+    function inv:CanAcceptCount(v,n)
+        local primary=primaryAccept(self,v,n)
+        return math.min(n,primary+(bag and bag:CanAcceptCount(v,n-primary) or 0))
+    end
+    function inv:Has(id,need)
+        local n=0
+        for _,source in ipairs({self,bag}) do for _,v in pairs(source.slots) do if v.prefab==id then n=n+v.count end end end
+        return n>=need,n
+    end
+    local h
+    h=House.new(actor,function(a) h.actionInFlight=a end,function(list,wanted)
+        for _,a in ipairs(list) do if a.action==wanted then return a end end
+    end)
+    actor.components.playeractionpicker={GetSceneActions=function(_,target)
+        local a={target=target,action=ACTIONS.RUMMAGE,success={},failed={}}
+        function a:AddSuccessAction(f) self.success[#self.success+1]=f end
+        function a:AddFailAction(f) self.failed[#self.failed+1]=f end
+        return {a}
+    end}
+    h.stores,h.nearby,h.materialHome={},{},point(0,0)
+    return h,inv,bag
+end
+local function finish(h)
+    local a=assert(h.actionInFlight); h.actionInFlight=nil
+    if not a.validfn() then return false end
+    a.target.components.container.open=h.actor
+    for _,fn in ipairs(a.success) do fn() end
+    assert(a.wickerContainerTransfer)()
+    return a.wickerEffect
+end
+local function edible(gain)
+    return {GetHunger=function() return gain end,GetHealth=function() return 1 end,GetSanity=function() return 0 end}
+end
+local function n(inv,id) return select(2,inv:Has(id,1)) end
+local function round(h)
+    assert(h:deposit())
+    return finish(h)
+end
+do
+    local house,pockets=setup(1)
+    local paper=item("wicker_summoning_papyrus")
+    assert(not house:available(paper) and not house:pickup(paper) and not house:fetch(paper.prefab,1))
+    pockets:put(paper)
+    assert(not house:counts()[paper.prefab] and Storage.PackSurplus(house,paper.prefab)==0)
+end
+do
+    local house,pockets=setup(5)
+    local function stone(temp)
+        return item("heatrock",nil,{temperature={GetCurrent=function()return temp end}})
+    end
+    local warm,cold=stone(52),stone(6)
+    pockets:put(warm);pockets:put(cold)
+    pockets:put(item("sewing_kit",nil,{sewing={}}))
+    assert(Storage.PackSurplus(house,"sewing_kit")==0)
+    for _,season in ipairs({"winter","summer"}) do
+        TheWorld.state.iswinter,TheWorld.state.issummer=season=="winter",season=="summer"
+        local excess,rows=Storage.PackSurplus(house,"heatrock")
+        assert(excess==1)
+        for _,r in ipairs(rows) do
+            if r.id=="heatrock" then assert((r.keep==1)==(r.item==(season=="winter" and warm or cold))) end
+        end
+    end
+    TheWorld.state.iswinter,TheWorld.state.issummer=false,false
+    TheWorld.components.wicker_hearth.reserves.sewing_kit=1
+    assert(Storage.PackSurplus(house,"sewing_kit")==1)
+    TheWorld.components.wicker_hearth.reserves.sewing_kit=nil
+end
+-- A full primary inventory still has an available worn backpack. When both
+-- fill, an existing twig stack can merge, while a new prefab needs an empty slot.
+local h,inv,bag=setup(2,2)
+inv:put(item("minerhat",nil,{equippable={}}))
+inv:put(item("twigs",19))
+bag:put(item("log",3))
+assert(h:freeSlots()==1 and h:canReceive("meatballs"))
+bag:put(item("lantern",nil,{equippable={}}))
+assert(h:freeSlots()==0 and h:canReceive("twigs") and not h:canReceive("meatballs"))
+local fridge=store("icebox",2,function(v) return v.components.perishable~=nil end)
+local first,alternate=store("treasurechest",2),store("dragonflychest",3)
+h.stores={fridge,first,alternate}
+h.needsFodder=true
+assert(h:deposit() and h.actionInFlight.target==first)
+local signature=Storage.Signature(h)
+first.components.container.claimed=true
+assert(signature~=Storage.Signature(h) and not finish(h))
+assert(h:deposit() and h.actionInFlight.target==alternate)
+alternate.removed=true
+assert(not finish(h) and n(inv,"log")==3)
+local replacement=store("treasurechest",2)
+h.stores[#h.stores+1]=replacement
+assert(round(h) and h:freeSlots()==1 and n(inv,"log")==0 and bag.moves==1)
+assert(n(inv,"twigs")==19 and n(inv,"lantern")==1 and n(inv,"minerhat")==1)
+-- Newly equipped backpacks cannot be debited through the old component handle.
+h,inv,bag=setup(1,1); inv:put(item("torch")); bag:put(item("log",6))
+local newChest=store("treasurechest",2); h.stores={newChest}
+assert(h:deposit())
+local old=bag; bag=box(obj("backpack"),2)
+inv.GetOverflowContainer=function() return bag end
+assert(not finish(h) and old.slots[1].count==6 and not newChest.components.container.slots[1])
+-- Capacity may be spread across several almost-full compatible chests.
+h,inv=setup(1); inv:put(item("log",5))
+first,alternate=store("treasurechest",1),store("treasurechest",1)
+first.components.container:put(item("log",18)); alternate.components.container:put(item("log",17))
+h.stores={first,alternate}
+assert(round(h) and n(inv,"log")>0 and h:freeSlots()==0)
+assert(round(h) and n(inv,"log")==0 and h:freeSlots()==1)
+-- Planned rations, active exchange baseline and collected rewards must survive
+-- even while the actor is filling every slot and the destination has room.
+h,inv,bag=setup(4,3); newChest=store("treasurechest",9); h.stores={newChest}
+local food=item("jerky",4,{edible=edible(25)}); food.tags.preparedfood=true; inv:put(food)
+inv:put(item("goldnugget",2)); inv:put(item("bird_egg",1)); inv:put(item("lightbulb",2))
+bag:put(item("lantern")); bag:put(item("rocks",6)); bag:put(item("minerhat"))
+TheWorld.components.wicker_hearth.reserves.rocks=6
+TheWorld.components.wicker_survivor.exchange={id="gold_trade",phase="offering",beforeInput=1,input="bird_egg",received=2}
+h.tripFood={jerky=4}
+assert(round(h) and n(inv,"rocks")==0 and newChest.components.container.slots[1].count==6)
+assert(n(inv,"jerky")==4 and n(inv,"bird_egg")==1 and n(inv,"goldnugget")==2 and n(inv,"lightbulb")==2)
+assert(not h:deposit())
+TheWorld.components.wicker_survivor.exchange=nil
+-- Only duplicate tools are stowed. Keep the best available tool, including
+-- one already equipped. Recompute the exact trade item at container-open time.
+h,inv,bag=setup(2,2); newChest=store("treasurechest",6); h.stores={newChest}
+local function axe(uses) return item("axe",nil,{tool={},equippable={},finiteuses={GetPercent=function() return uses end}}) end
+local best,bad=axe(.9),axe(.1); inv:put(best); bag:put(bad); inv:put(item("torch")); bag:put(item("lantern"))
+assert(round(h) and n(inv,"axe")==1 and inv:GetItemInSlot(1)==best and h:freeSlots()==1)
+local payload=item("bird_egg",1)
+bag:put(payload); assert(h:deposit()); h.pendingTrade={item=payload}
+assert(not finish(h) and n(inv,"bird_egg")==1)
+-- A genuinely pocket-only target needs a free primary slot even with space
+-- in the backpack. Free a compatible primary slot and wake that blocked task.
+h,inv,bag=setup(1,2); newChest=store("treasurechest",2); h.stores={newChest}
+inv:put(item("twigs",8)); bag:put(item("rocks",2))
+local required=item("pocket_only"); required.components.inventoryitem.canonlygoinpocket=true
+assert(h:freeSlots()==1 and h:needRoom(required))
+assert(round(h) and inv:GetItemInSlot(1)==nil and n(inv,"rocks")==2 and not h:needRoom(required))
+-- Without a working light, preserve the carried ingredients for one native
+-- torch. All three stacks are otherwise eligible for the same shared chest.
+h,inv=setup(3)
+inv:put(item("twigs",2)); inv:put(item("cutgrass",2)); inv:put(item("log",4))
+h.stores={store("treasurechest",3)}
+h.actor.components.builder={ingredientmod=1}
+RoundBiasedUp=math.ceil
+GetValidRecipe=function(id)
+    assert(id=="torch")
+    return {ingredients={{type="twigs",amount=2},{type="cutgrass",amount=2}}}
+end
+assert(round(h) and n(inv,"log")==0 and n(inv,"twigs")==2 and n(inv,"cutgrass")==2)
+assert(not h:deposit())
+-- The real run repeatedly returned the first piece of grass to the chest
+-- before another twig could be found. An incomplete recipe still has value.
+for _,equipped in ipairs({false,true}) do
+    h,inv=setup(3)
+    h.actor.components.builder={ingredientmod=1}
+    if equipped then inv.equipslots.hands=item("torch") end
+    inv:put(item("cutgrass",1)); h.stores={store("treasurechest",3)}
+    assert(not h:deposit() and n(inv,"cutgrass")==1)
+    inv:put(item("twigs",4))
+    assert(round(h) and n(inv,"twigs")==2 and n(inv,"cutgrass")==1)
+    assert(not h:deposit())
+end
+-- Returning from an outing with a team-requested item and several free
+-- slots. The old store can remain a valid entity while somebody moves it.
+GetValidRecipe=nil
+function Class(init)
+    local cls={}; cls.__index=cls
+    return setmetatable(cls,{__call=function(_,...) local v=setmetatable({},cls); init(v,...); return v end})
+end
+local Hearth=require("components/wicker_hearth")
+local Decision=require("wicker_decision")
+local hearth=Hearth()
+local a,b,c=obj("firepit"),obj("firepit"),obj("firepit")
+b.pos,c.pos=point(100,0),point(200,0)
+hearth:Claim(a); hearth:Claim(b); hearth:Claim(b)
+assert(hearth:GetHome()==a.pos)
+hearth:SetReserve("sewing_tape",3)
+local data,refs=hearth:OnSave()
+assert(#refs==2 and refs[1]==a.GUID and refs[2]==b.GUID)
+local newA,newB=obj("firepit"),obj("firepit")
+newA.pos,newB.pos=a.pos,b.pos
+local resumed=Hearth()
+resumed:OnLoad(data)
+resumed:LoadPostPass({[a.GUID]={entity=newA},[b.GUID]={entity=newB}},data)
+assert(resumed:GetHome()==a.pos and resumed.firepit==newA)
+local legacy=Hearth()
+legacy:LoadPostPass({[52]={entity=newB}},{id=52})
+assert(legacy:GetHome()==b.pos and legacy.firepit==newB)
+local missing=Hearth()
+missing:LoadPostPass({[a.GUID]={entity=obj("campfire")},[b.GUID]={entity=newB}},data)
+assert(missing:GetHome()==b.pos)
+TheWorld.components.wicker_hearth=resumed
+h,inv=setup(6)
+local tape=item("sewing_tape",5)
+inv:put(tape)
+inv:put(item("meatballs",2,{edible=edible(60)})); h.tripFood={meatballs=2}
+local outgoing=store("treasurechest",3)
+local atB,atC=store("treasurechest",3),store("treasurechest",3)
+atB.pos,atC.pos=point(105,0),point(197,0)
+TheSim={FindEntities=function(_,x,y,z,r)
+    local visible={}
+    for _,v in ipairs({outgoing,atB,atC}) do
+        if v:IsValid() and v.pos:DistSq(point(x,z))<=r*r then visible[#visible+1]=v end
+    end
+    return visible
+end}
+h.currentHome=function() return resumed:GetHome() end
+local function rankStorage()
+    local home=h.currentHome()
+    h:scan(home)
+    local plan=home and Storage.Plan(h,{})
+    local choices=Decision.Rank({home=home,speed=5,homeDistance=0,foodSeconds=200,surplus=plan~=nil,storage=plan})
+    return choices[1] and choices[1].id
+end
+assert(rankStorage()=="store" and h:deposit() and h.actionInFlight.target==outgoing)
+outgoing.pos=point(70,0)
+assert(not finish(h) and n(inv,"sewing_tape")==5 and not outgoing.components.container.slots[1])
+-- A previously opened store must also pass the live range/anchor test on
+-- the synchronous path, even when the actor could stand right beside it.
+outgoing.components.container.open=h.actor
+assert(not h:atContainer(outgoing,function() error("delivered outside the base") end))
+outgoing.pos=point(1,0)
+outgoing.components.container.open=nil
+assert(rankStorage()=="store" and h:deposit())
+newA.removed=true
+assert(resumed:GetHome()==b.pos and not finish(h) and n(inv,"sewing_tape")==5)
+assert(rankStorage()=="store" and h:deposit() and h.actionInFlight.target==atB)
+newB.removed=true
+assert(not finish(h) and not resumed:GetHome() and not rankStorage())
+assert(n(inv,"sewing_tape")==5 and not h:deposit())
+resumed:Claim(c)
+assert(rankStorage()=="store" and h:deposit() and h.actionInFlight.target==atC)
+assert(finish(h) and n(inv,"sewing_tape")==0 and atC.components.container.slots[1].count==5)
+assert(n(inv,"meatballs")==2)
+assert(h:counts().sewing_tape==5 and resumed.reserves.sewing_tape==3)
+assert(not rankStorage() and not h:deposit() and inv.moves==1)
+print("PASS ordered player-built firepit refs, moved chest, temporary loss of home and one delivery after relocation")
+print("PASS native pack/backpack storage, slot constraints, canceled transfers, route food, active exchange, tools and actual freed slots")
+
+-- Put acceptable ingredients in the salt box even with a nearer, empty fridge.
+-- The native container filter also distinguishes cracked from whole stone fruit.
+local function food(name)
+    return item(name,6,{edible=edible(0),perishable={GetPercent=function()return .6 end}})
+end
+for _,name in ipairs({"meat","monstermeat","potato","eggplant","cave_banana","berries","rock_avocado_fruit_ripe","red_cap"}) do
+    h,inv=setup(3)
+    local raw=food(name); inv:put(raw)
+    local cold=store("icebox",2,function(v)return v.components.perishable~=nil end)
+    local salt=store("saltbox",1,function(v)return v.prefab==name end)
+    local old=food(name); old.count=19
+    salt.components.container:put(old)
+    h.stores={store("treasurechest",4),cold,salt}
+    assert(h:deposit() and h.actionInFlight.target==salt and finish(h))
+    assert(n(inv,name)==5 and salt.components.container.slots[1].count==20)
+    assert(h:deposit() and h.actionInFlight.target==cold)
+    salt.components.container.slots[1].count=15
+    assert(not finish(h),"a reopened salt-box slot changes the pending destination")
+    assert(h:deposit() and h.actionInFlight.target==salt)
+    salt.removed=true
+    assert(not finish(h) and n(inv,name)==5)
+    assert(h:deposit() and h.actionInFlight.target==cold and finish(h))
+end
+h,inv=setup(3)
+local dish=food("meatballs"); dish.tags.preparedfood=true; inv:put(dish)
+local chest,cold,salt=store("treasurechest",2),store("icebox",2),store("saltbox",2,function()return false end)
+h.stores={chest,cold,salt}
+assert(h:deposit() and h.actionInFlight.target==cold and finish(h))
+local stone=item("rock_avocado_fruit",4);inv:put(stone)
+cold.components.container.itemtestfn=function(v)return v.components.perishable~=nil end
+assert(h:deposit() and h.actionInFlight.target==chest and finish(h))
+print("PASS salt box before fridge, partial stacks, changing capacity, cooked food and whole stone fruit")
+
+-- A teammate's raw ingredients are already in the refrigerator. Transfer
+-- only the space available in salt, then re-observe both stores after loading.
+local relocate=require("wicker_food_storage")
+h,inv=setup(5)
+cold,salt=store("icebox",2),store("saltbox",1)
+h.stores={cold,salt}
+local meat=item("monstermeat",6,{cookable={},perishable={GetPercent=function()return .4 end}})
+cold.components.container:put(meat)
+salt.components.container:put(item("monstermeat",18))
+TheWorld.components.wicker_hearth.reserves.monstermeat=2
+TheWorld.components.wicker_survivor.saltTransfer=nil
+local take=assert(relocate.Observe(h))
+assert(take.stage=="take" and take.count==2 and relocate.Work(h,take) and finish(h))
+assert(n(inv,"monstermeat")==2 and meat.count==4)
+local saved={}
+for k,v in pairs(TheWorld.components.wicker_survivor.saltTransfer) do
+    assert(type(v)=="number" or type(v)=="string")
+    saved[k]=v
+end
+TheWorld.components.wicker_survivor.saltTransfer=saved
+local deliver=assert(relocate.Observe(h))
+assert(deliver.entity==salt and relocate.Work(h,deliver))
+TheWorld.components.wicker_hearth.reserves.monstermeat=5
+assert(not finish(h),"teammate's new reserve invalidates the old salt transfer")
+deliver=assert(relocate.Observe(h))
+assert(deliver.entity==cold and deliver.count==1 and relocate.Work(h,deliver) and finish(h))
+deliver=assert(relocate.Observe(h))
+assert(deliver.entity==salt and deliver.count==1 and relocate.Work(h,deliver) and finish(h))
+assert(relocate.Work(h,relocate.Observe(h))=="completed" and not relocate.Observe(h))
+assert(n(inv,"monstermeat")==0 and meat.count==5 and salt.components.container.slots[1].count==19)
+print("PASS refrigerator to salt box, restored cargo, revised team reservation, two-sided transfer counts")
+h,inv=setup(6)
+cold=store("icebox",3);chest=store("treasurechest",4);salt=store("saltbox",3)
+h.stores={chest,salt,cold}
+TheWorld.components.wicker_hearth.reserves.lightbulb=0
+TheWorld.components.wicker_survivor.saltTransfer=nil
+local bulb=item("lightbulb",10,{edible=edible(0),perishable={GetPercent=function() return .72 end}})
+inv:put(bulb)
+assert(h:deposit() and h.actionInFlight.target==cold and finish(h),"fresh bulbs should first go to the home icebox")
+local warmBulbs=item("lightbulb",4,{edible=edible(0),perishable={GetPercent=function() return .55 end}})
+chest.components.container:put(warmBulbs)
+local takeBulbs=assert(relocate.Observe(h))
+assert(takeBulbs.mode=="icebox" and takeBulbs.entity==chest and relocate.Work(h,takeBulbs) and finish(h))
+local coldJob=assert(relocate.Observe(h))
+assert(coldJob.cold and coldJob.entity==cold and relocate.Work(h,coldJob) and finish(h))
+assert(relocate.Work(h,relocate.Observe(h))=="completed" and not relocate.Observe(h))
+assert(n(inv,"lightbulb")==0 and require("wicker_storage").CountIn(cold.components.container,"lightbulb")==14)
+print("PASS fresh and exposed lightbulbs reach the home refrigerator by counted native container transfers")
+h,inv=setup(3)
+local old=item("petals",20,{perishable={GetPercent=function()return .25 end}})
+local newer=item("petals",20,{perishable={GetPercent=function()return .75 end}})
+inv:put(old);inv:put(newer)
+local village={trip={pack={petals=30}}}
+TheWorld.components.wicker_survivor.pigVillage=village
+local free,rows=Storage.PackSurplus(h,"petals")
+assert(free==10)
+for _,r in ipairs(rows) do
+    assert(r.keep==(r.item==old and 20 or 10),"cargo must hold the older flower stack first")
+end
+village.trip.back="return"
+assert(Storage.PackSurplus(h,"petals")==40)
+
+-- At home a small harvest can go directly into cold storage. A crop seed
+-- is cookable in vanilla but must still be routed to the fridge.
+for _,name in ipairs({"seeds","dragonfruit_seeds","potato"}) do
+    h,inv=setup(5)
+    local seed=name~="potato"
+    local crop=item(name,1,{cookable={},edible=edible(9),perishable={GetPercent=function()return .64 end}})
+    crop.tags[seed and "deployedfarmplant" or "weighable_OVERSIZEDVEGGIES"]=true
+    local ice,brine,plain=store("icebox",3),store("saltbox",3),store("treasurechest",3)
+    h.stores={plain,brine,ice}
+    inv:put(crop)
+    local dest=seed and ice or brine
+    assert(h:deposit() and h.actionInFlight.target==dest and finish(h))
+    assert(n(inv,name)==0 and Storage.CountIn(dest.components.container,name)==1)
+    local spare=item(name,3,{cookable={},edible=edible(9),perishable=crop.components.perishable})
+    spare.tags=crop.tags
+    plain.components.container:put(spare)
+    local take=assert(relocate.Observe(h))
+    assert(take.entity==plain and relocate.Work(h,take) and finish(h))
+    local put=assert(relocate.Observe(h))
+    assert(put.entity==dest and relocate.Work(h,put) and finish(h))
+    assert(relocate.Work(h,relocate.Observe(h))=="completed" and not relocate.Observe(h))
+end
+print("PASS single harvested crop to salt, typed and random seeds to fridge, and misplaced chest stock corrected")
+
+-- Modified or older containers may already hold seeds in salt storage.
+h,inv=setup(4)
+local oldSalt,fridge=store("saltbox",2),store("icebox",2)
+h.stores={oldSalt,fridge}
+local seed=item("seeds",4,{cookable={},edible=edible(9),perishable={GetPercent=function()return .52 end}})
+seed.tags.deployedfarmplant=true
+oldSalt.components.container:put(seed)
+local misplaced=assert(relocate.Observe(h))
+assert(misplaced.entity==oldSalt and relocate.Work(h,misplaced) and finish(h))
+local correction=assert(relocate.Observe(h))
+assert(correction.entity==fridge and relocate.Work(h,correction) and finish(h))
+assert(Storage.CountIn(fridge.components.container,"seeds")==4)
+
+local pickedHoe=item("golden_farm_hoe",nil,{equippable={equipslot="hands"}})
+local worn
+local pack={Has=function() return false,0 end,GetEquippedItem=function() return worn end}
+assert(Storage.PickupGain(pack,pickedHoe,0)==0)
+worn=pickedHoe
+assert(Storage.PickupGain(pack,pickedHoe,0)==1,"native pickup put the exact tool directly in her hand")
+worn=item("golden_farm_hoe")
+assert(Storage.PickupGain(pack,pickedHoe,0)==0,"a different player's tool cannot settle the pickup")

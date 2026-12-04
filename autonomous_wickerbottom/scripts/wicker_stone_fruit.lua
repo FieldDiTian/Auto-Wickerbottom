@@ -1,0 +1,328 @@
+-- Stone fruit has no spoil clock until mined. A single native hit can open
+-- multiple units in a stack, and the result of each unit is random.
+local Knowledge=require("wicker_knowledge")
+local Pantry=require("wicker_stone_pantry")
+local Stone={Pantry=Pantry.Inspect,BaitAvailable=Pantry.BaitAvailable}
+local shell,ripe,sprout="rock_avocado_fruit","rock_avocado_fruit_ripe","rock_avocado_fruit_sprout"
+local outputs={[ripe]=true,[sprout]=true,rocks=true}
+local excludes={"INLIMBO","FX","NOCLICK","outofreach","fire"}
+local function size(v) return v.components.stackable and v.components.stackable:StackSize() or 1 end
+local function loose(v)
+    return v:IsValid() and not v:IsInLimbo() and v.components.inventoryitem and not v.components.inventoryitem.owner
+end
+local function safe(h,v) return require("wicker_foraging").SafeAt(h.actor,v:GetPosition()) end
+local function groundAt(p,r)
+    return TheSim:FindEntities(p.x,0,p.z,r,{"_inventoryitem"},excludes)
+end
+
+-- on_mine uses SpawnPrefab/LaunchAt directly, without lootdropper events.
+-- Snapshot only during this actor's native MINE and resolve it at finishedwork,
+-- before a later harvest or a second hit could be mistaken for this one.
+local function settled(h,hit)
+    if h.stoneHit~=hit then return end
+    h.stoneHit,h.stoneTarget=nil,nil
+    local left=hit.source:IsValid() and size(hit.source) or 0
+    local used=hit.n-left
+    if used<=0 then return end
+    if hit.pie then require("wicker_dragonpie").Opened(h,hit.pie,used) end
+    local gained,total={},0
+    local looseOutput
+    for _,v in ipairs(groundAt(hit.p,5)) do
+        if outputs[v.prefab] and loose(v) then
+            local delta=size(v)-(hit.counts[v] or 0)
+            if delta>0 then
+                total=total+delta
+                gained[v.prefab]=(gained[v.prefab] or 0)+delta
+                if not hit.counts[v] and v.prefab=="rocks" then looseOutput=v end
+            end
+        end
+    end
+    local attributed=total==used
+    local job=hit.job
+    if job and job.active then
+        job.opened=job.opened+used
+        if attributed then
+            job.produced=job.produced+(gained[ripe] or 0)
+            job.rocks=job.rocks+(gained.rocks or 0)
+            job.sprouts=job.sprouts+(gained[sprout] or 0)
+        end
+    end
+    h.stoneOutput=attributed and looseOutput or nil
+    local name=attributed and next(gained) or nil
+    print(string.format("[Wickerbot] STONE_FRUIT opened=%d result=%s flesh=%d rocks=%d sprouts=%d",
+        used,name and (next(gained,name) and "mixed" or name) or "unconfirmed",gained[ripe] or 0,gained.rocks or 0,gained[sprout] or 0))
+end
+
+local function watch(h)
+    local attached=h.actor._wickerStoneHouse~=nil
+    h.actor._wickerStoneHouse=h
+    if attached then return end
+    h.actor:ListenForEvent("working",function(actor,data)
+        local h=actor._wickerStoneHouse
+        local v=data and data.target
+        h.stoneHit=nil
+        if v~=h.stoneTarget or not v or not loose(v) or size(v)>(h.stoneLimit or 1) then return end
+        local p=v:GetPosition()
+        local counts={}
+        for _,item in ipairs(groundAt(p,5)) do if outputs[item.prefab] then counts[item]=size(item) end end
+        local hit={source=v,p=p,n=size(v),counts=counts,job=h.stoneJob,pie=h.stonePie}
+        h.stoneHit=hit
+        -- A partial hit does not emit finishedwork. The native BufferedAction
+        -- succeeds after on_mine has launched loot and consumed its real stack.
+        local action=actor.GetBufferedAction and actor:GetBufferedAction()
+        if action and action.target==v and action.action==ACTIONS.MINE then
+            action:AddSuccessAction(function() settled(h,hit) end)
+        end
+    end)
+    h.actor:ListenForEvent("finishedwork",function(actor,data)
+        local h=actor._wickerStoneHouse
+        local hit=h.stoneHit
+        if hit and data.target==hit.source and data.action==ACTIONS.MINE then settled(h,hit) end
+    end)
+end
+
+local function immediateFood(h,stat)
+    if stat~="hunger" then return false end
+    local meals=require("wicker_meals")
+    local available={}
+    h:eachStock(function(v,held)
+        local ii=v.components.inventoryitem
+        if not ii or ii.islockedinslot or not h:available(v) or not (held or ii.owner and h:available(ii.owner)
+            and h.actor.components.inventory:CanAcceptCount(v,1)>0) then return end
+        if v.prefab~=shell and meals.SafeFood(h.actor,v) and v.components.edible:GetHunger(h.actor)>0 then
+            available[v.prefab]=(available[v.prefab] or 0)+size(v)
+        end
+    end)
+    for name,n in pairs(available) do if n>h:reserved(name) then return false end end
+    for _,pot in ipairs(h.nearby or {}) do
+        if meals.PendingServings(h,pot)>0 then
+            local st=pot.components.stewer
+            if st:IsDone() or st:GetTimeToCook()+4<meals.HungerSeconds(h.actor) then return false end
+        end
+    end
+    return true
+end
+
+local function shortage(h,s,pantry)
+    local have=s.counts[ripe] or 0
+    local explicit=math.max(h:target(ripe,0),h:reserved(ripe))-have
+    if not pantry.hasSalt and explicit>0 then return explicit,"requested fresh stone fruit" end
+    if not pantry.hasSalt and (s.pigStoneBait or 0)>0 then return s.pigStoneBait,"fresh vegetable needed for the current werepig" end
+    if immediateFood(h,s.need) then return 1,"stone fruit for immediate hunger" end
+    if s.kitchen then
+        local n=require("wicker_meals").StoneIngredientGap(h,s.need)
+        if n>0 then return n,"missing fresh vegetable for a verified crock-pot meal" end
+    end
+    if pantry.missing>0 then return pantry.missing,"replenish usable stone fruit in the salt box",true end
+    return 0
+end
+
+local function isBait(v)
+    local village=package.loaded.wicker_pig_village
+    return village and village.IsBait and village.IsBait(v)
+end
+
+local function observe(h,s,live,preview,pieGap,rolls,pot)
+    local candidate,raw,pile,single
+    local shells={}
+    local looseCount=0
+    local function nearer(v,previous)
+        return not previous or h.actor:GetDistanceSqToInst(v)<h.actor:GetDistanceSqToInst(previous)
+    end
+    local area=live and groundAt(s.home,28) or h.nearby or {}
+    for _,v in ipairs(area) do
+        if (v.prefab==ripe or v.prefab==shell or v.prefab==sprout or v==h.stoneOutput) and loose(v)
+            and v:GetPosition():DistSq(s.home)<=28^2 and h:available(v) and not isBait(v) and safe(h,v) then
+            if v.prefab==ripe and (not pieGap or require("wicker_dragonpie").LooseUsable(h,v,pot)) and nearer(v,raw) then raw=v
+            elseif v.prefab==shell then
+                looseCount=looseCount+size(v)
+                shells[#shells+1]=v
+                if size(v)==1 and nearer(v,single) then single=v
+                elseif size(v)>1 and nearer(v,pile) then pile=v end
+            elseif (v.prefab==sprout or v==h.stoneOutput) and nearer(v,candidate) then candidate=v end
+        end
+    end
+    local function plan(stage,v,item,priority,reason)
+        return {stage=stage,entity=v,item=item,urgency=priority,reason=reason,
+            stockSite=string.format("food/%.1f/%.1f",s.home.x,s.home.z)}
+    end
+    if raw and h:canReceive(ripe) then return plan("pickup",raw,ripe,78,"collect already opened stone fruit") end
+    if not pieGap and candidate and h:canReceive(candidate.prefab) then return plan("pickup",candidate,candidate.prefab,68,"store the stone-fruit byproduct") end
+    local toSalt,pantry
+    if not pieGap then
+        pantry=Pantry.Inspect(h,s.home)
+        local load=math.min(pantry.stack,pantry.room,math.max(0,pantry.target-pantry.usable))
+        if pantry.row and pantry.usable<pantry.target then
+            local p=plan("salt",pantry.dest,ripe,71,"put fresh stone fruit in the salt box")
+            p.row=pantry.row
+            p.count=math.min(pantry.deposit,pantry.target-pantry.usable)
+            -- Finish a load across successive ground piles or source chests.
+            -- The deposit remains available if a safe next action cannot be found.
+            local moreStored=pantry.source and pantry.outside>0
+            if not pantry.collect and not moreStored or pantry.fullStack or pantry.carried>=load then return p end
+            toSalt=p
+        end
+        if pantry.source and pantry.outside>0 and pantry.carried<load then
+            local p=plan("move_raw",pantry.source,ripe,61,"preserve existing fruit before opening more shells")
+            p.count=math.min(pantry.outside,pantry.sourceCount,load-pantry.carried)
+            return p
+        end
+    end
+    local stock=s.counts[shell] or 0
+    if stock+looseCount==0 then return toSalt end
+    if pieGap and ((rolls or math.huge)<=0 or stock+looseCount-h:reserved(shell)<pieGap) then return end
+    local gap,reason,batch
+    if pieGap then gap,reason=pieGap,"stone-fruit flesh for the next dragonpie"
+    else gap,reason,batch=shortage(h,s,pantry) end
+    local limit=math.min(pieGap and rolls or (batch and pantry.stack or 1),gap,stock+looseCount-h:reserved(shell))
+    if limit>0 and not raw and h:canReceive(ripe) and TUNING.ROCK_FRUIT_LOOT.RIPE_CHANCE>0 and
+        (Knowledge.FindTool(h,ACTIONS.MINE,single or pile) or Knowledge.Plan(h,"pickaxe")) then
+        local function process(stage,v,count)
+            local p=plan(stage,v,ripe,batch and 58 or 74,reason)
+            p.batch,p.limit,p.count=batch,limit,count
+            return p
+        end
+        local target
+        for _,v in ipairs(shells) do
+            if size(v)<=limit and nearer(v,target) then target=v end
+        end
+        if target then return process("mine",target) end
+        if pile and h.actor.components.inventory:CanAcceptCount(pile,size(pile))>=size(pile) then
+            return process("take",pile)
+        end
+        local held,source
+        local takeCount=0
+        h:eachStock(function(v,carried)
+            if v.prefab~=shell or v.components.inventoryitem.islockedinslot or not h:available(v) then return end
+            if carried then
+                if not held or size(v)<=limit and (size(held)>limit or size(v)>size(held)) then held=v end
+            else
+                local owner=v.components.inventoryitem.owner
+                local c=owner and h:available(owner) and owner.components.container
+                if not c or c.readonlycontainer or c.canbeopened==false or c:IsOpenedByOthers(h.actor) then return end
+                local n=math.min(limit,size(v))
+                n=math.min(n,h.actor.components.inventory:CanAcceptCount(v,n))
+                if n>takeCount then source,takeCount=owner,n end
+            end
+        end)
+        if stock>h:reserved(shell) then
+            if held then
+                if pile then
+                    if not preview then h:needRoom(pile) end
+                    return toSalt
+                end
+                return process("drop",held,size(held)<=limit and size(held) or 1)
+            end
+            if source then return process("fetch",source,takeCount) end
+        end
+    end
+    if pieGap then return end
+    if toSalt then return toSalt end
+    local whole=single or pile
+    if whole and h:canReceive(shell) then return plan("store",whole,shell,49,"store intact stone fruit for later use") end
+end
+
+-- A pack with every slot occupied can still receive additional flesh in a
+-- partial stack. Keep the current batch out of housekeeping's generic RUMMAGE.
+function Stone.Staging(h,incoming)
+    local owner=TheWorld.components.wicker_survivor
+    local job=owner and owner.stonePantry
+    local home=h.materialHome
+    if incoming or not job or not job.active or not home or job.x~=home.x or job.z~=home.z then return false end
+    local p=observe(h,{home=home,counts=h:counts()},false,true)
+    return p and (p.batch or p.stage=="move_raw" or p.stage=="pickup") or false
+end
+
+function Stone.ForPie(h,s,gap,live,rolls,pot)
+    if gap<=0 then return end
+    local p=observe(h,s,live,true,gap,rolls,pot)
+    if p then p.forPie=true end
+    return p
+end
+
+function Stone.Observe(h,s,offer)
+    local p=observe(h,s,false)
+    if p then offer(p.entity,"stone_fruit",p.item,p.urgency,3,p.reason,p) end
+end
+
+function Stone.Work(h,s,plan)
+    watch(h)
+    local v=plan.entity
+    local function needed()
+        if not s.home then return false end
+        local fresh=setmetatable({home=s.home,counts=h:counts(),kitchen=s.kitchen,
+            pigStoneBait=0,need=require("wicker_meals").NeedsFood(h.actor) or false},{__index=s})
+        if (s.pigStoneBait or 0)>0 then
+            local resources=require("wicker_resources")
+            fresh.pigStoneBait=resources.StoneBait and resources.StoneBait(h,fresh) or 0
+        end
+        local new
+        if plan.forPie then
+            local gap,rolls,pot=require("wicker_dragonpie").Missing(h,fresh)
+            new=Stone.ForPie(h,fresh,gap,true,rolls,pot)
+        else new=observe(h,fresh,true) end
+        if not new or new.stage~=plan.stage or new.entity~=v or new.batch~=plan.batch then return end
+        if plan.stage=="salt" then
+            if new.row.item~=plan.row.item or new.row.src~=plan.row.src or new.row.slot~=plan.row.slot then return end
+        elseif plan.count and new.count<plan.count then return end
+        return new
+    end
+    if not needed() then return false end
+    local job
+    if plan.batch then
+        job=Pantry.Start(h,s.home,Pantry.Inspect(h,s.home))
+        if not job then return false end
+    end
+    if plan.stage=="mine" then
+        h.stonePie=plan.forPie and s.home or nil
+        h.stoneTarget,h.stoneLimit,h.stoneJob=v,plan.limit,job
+        return h:work(v,ACTIONS.MINE,"pickaxe",function() return loose(v) and size(v)<=plan.limit and needed() end)
+    elseif plan.stage=="salt" then
+        return h:atContainer(v,function()
+            local current=needed()
+            if not current then return false end
+            local r=current.row
+            local moved=require("wicker_storage").Put(h,r.src,r.slot,r.item,v,current.count)
+            if moved>0 then print("[Wickerbot] STONE_FRUIT salted="..moved) end
+            return moved>0
+        end,needed,"SALT_STONE_FRUIT")
+    elseif plan.stage=="move_raw" then
+        local _,before=h.actor.components.inventory:Has(ripe,1)
+        return h:fetch(ripe,before+plan.count,needed,function(item)
+            return item.components.inventoryitem.owner==v and size(item)>=plan.count
+                and not item.components.inventoryitem.islockedinslot and Pantry.Useful(h,item)
+        end)
+    elseif plan.stage=="fetch" then
+        return h:fetch(shell,plan.count,needed,function(item)
+            return item.components.inventoryitem.owner==v and size(item)>=plan.count and not item.components.inventoryitem.islockedinslot
+        end)
+    elseif plan.stage~="drop" then
+        return h:pickup(v,needed,nil,plan.stage=="pickup" and "COLLECT_STONE_FRUIT_OUTPUT" or "STORE_WHOLE_STONE_FRUIT")
+    end
+    local pt=h.actor:GetPosition()
+    if pt:DistSq(s.home)>24^2 then return h:homeward(s.home) end
+    local function canPlace()
+        return needed() and v:IsValid() and v.components.inventoryitem:GetGrandOwner()==h.actor
+            and (plan.count==1 or size(v)==plan.count) and not v.components.inventoryitem.islockedinslot
+            and TheWorld.Map:IsPassableAtPoint(pt:Get())
+            and not TheWorld.Map:IsPointNearHole(pt) and require("wicker_foraging").SafeAt(h.actor,pt)
+    end
+    if not canPlace() then return false end
+    local picker=h.actor.components.playeractionpicker
+    local action=h.findAction(picker:GetPointActions(pt,v,false),ACTIONS.DROP)
+        or h.findAction(picker:GetPointActions(pt,v,true),ACTIONS.DROP)
+    if not action then return false end
+    local native=action.validfn
+    action.options.wholestack=plan.count>1 and size(v)==plan.count
+    action.validfn=function(a) return (not native or native(a)) and canPlace() end
+    action.wickerStep=plan.count>1 and "SET_DOWN_STONE_FRUIT_BATCH" or "SET_DOWN_ONE_STONE_FRUIT"
+    local _,before=h.actor.components.inventory:Has(shell,1)
+    action:AddSuccessAction(function()
+        local _,after=h.actor.components.inventory:Has(shell,1)
+        action.wickerEffect=after==before-plan.count
+    end)
+    h.submit(action)
+    return true
+end
+
+return Stone

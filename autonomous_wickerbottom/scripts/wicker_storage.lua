@@ -1,0 +1,466 @@
+local Storage={RADIUS=28}
+local lights={torch=true,lantern=true,minerhat=true,molehat=true,yellowamulet=true,lighter=true}
+local feeds={beefalofeed=1,twigs=4}
+local function units(item) return item.components.stackable and item.components.stackable:StackSize() or 1 end
+
+-- Native PICKUP can equip the target directly into an empty slot.
+-- Inventory:Has counts pack slots, the active item and overflow storage.
+function Storage.PickupGain(inv,item,before)
+    local _,count=inv:Has(item.prefab,1)
+    local eq=item:IsValid() and item.components.equippable
+    if eq and inv:GetEquippedItem(eq.equipslot)==item then return units(item) end
+    return count-before
+end
+
+function Storage.IsPlayerSupply(prefab)
+    return prefab=="wicker_summoning_papyrus"
+end
+
+function Storage.FreeSlots(actor)
+    local inv=actor.components.inventory
+    local free=0
+    for _,src in ipairs({inv,inv:GetOverflowContainer()}) do
+        for i=1,src:GetNumSlots() do if not src:GetItemInSlot(i) then free=free+1 end end
+    end
+    return free
+end
+
+-- The native output entity may not exist yet. Existing stock supplies a
+-- real representative for slot filters and stacking, without creating loot.
+function Storage.CanReceive(h,prefab)
+    local inv=h.actor.components.inventory
+    local sample
+    local allowed=false
+    h:eachStock(function(item)
+        if item.prefab==prefab and not item.components.inventoryitem.islockedinslot then
+            sample=item
+            if not allowed and inv:CanAcceptCount(item,1)>0 then allowed=true end
+        end
+    end)
+    if sample then return allowed end
+    for _,item in ipairs(h.nearby or {}) do
+        if item.prefab==prefab and item:IsValid() and item.components.inventoryitem then return inv:CanAcceptCount(item,1)>0 end
+    end
+    for i=1,inv:GetNumSlots() do if not inv:GetItemInSlot(i) then return true end end
+    local bag=inv:GetOverflowContainer()
+    if bag and not bag.readonlycontainer and not bag.itemtestfn then
+        for i=1,bag:GetNumSlots() do if not bag:GetItemInSlot(i) then return true end end
+    end
+    return false
+end
+
+local function locations(h)
+    local inv=h.actor.components.inventory
+    local rows={}
+    for _,src in ipairs({inv,inv:GetOverflowContainer()}) do
+        for slot=1,src:GetNumSlots() do
+            local item=src:GetItemInSlot(slot)
+            if item and not Storage.IsPlayerSupply(item.prefab) and item.components.inventoryitem and not item.components.inventoryitem.islockedinslot then
+                local p=item.components.perishable
+                local uses=item.components.finiteuses
+                rows[#rows+1]={item=item,id=item.prefab,n=units(item),src=src,slot=slot,keep=0,
+                    quality=uses and uses:GetPercent() or p and p:GetPercent() or 1}
+            end
+        end
+    end
+    return rows
+end
+
+-- Native generic and typed seeds share deployedfarmplant. Fresh harvests
+-- carry the oversized-produce weighing tag even at their ordinary size.
+local function seed(item) return item:HasTag("deployedfarmplant") end
+local function farmFood(item) return item:HasTag("weighable_OVERSIZEDVEGGIES") end
+Storage.IsFarmSeed=seed
+
+local function protect(h,rows)
+    local need,toolKept={},{}
+    local torches,otherLight=0,false
+    local function observeLight(item)
+        if lights[item.prefab] and (not item.components.fueled or not item.components.fueled:IsEmpty()) then
+            if item.prefab=="torch" then torches=torches+1 else otherLight=true end
+        end
+    end
+    local function hold(id,n) if id then need[id]=math.max(need[id] or 0,n or 0) end end
+    for id,n in pairs(h.tripFood or {}) do hold(id,n) end
+    local state=TheWorld.components.wicker_survivor
+    local order=state and state.playerOrder
+    if order and order.material then hold(order.material,order.remaining) end
+    local pasture=state and state.pastures and state.pastures.trip
+    if order and order.kind=="pasture_manure" and pasture and pasture.orderId==order.id then
+        hold("poop",pasture.picked)
+    end
+    local trade=state and state.exchange
+    if trade then
+        if trade.phase=="offering" or trade.phase=="outbound" then hold(trade.input,trade.beforeInput or 1) end
+        hold(trade.id=="gold_trade" and "goldnugget" or "bird_egg",trade.received)
+    end
+    local pending=h.pendingTrade
+    if pending and pending.item then hold(pending.item.prefab,1) end
+    for id,n in pairs(feeds) do if h.needsFodder then hold(id,n) end end
+    if h.mealSearch and h.mealSearch.plan then
+        local recipe={}
+        for _,id in ipairs(h.mealSearch.plan) do recipe[id]=(recipe[id] or 0)+1 end
+        for id,n in pairs(recipe) do hold(id,n) end
+    end
+    for _,item in pairs(h.actor.components.inventory.equipslots) do
+        observeLight(item)
+        if item.components.tool then toolKept[item.prefab]=true end
+        if item.prefab=="minerhat" or item.prefab=="lantern" then hold("lightbulb",2) end
+    end
+    table.sort(rows,function(a,b)
+        if a.quality~=b.quality then return a.quality>b.quality end
+        return a.item.GUID<b.item.GUID
+    end)
+    local edible={}
+    local stone,thermalValue
+    for _,r in ipairs(rows) do
+        local item,c=r.item,r.item.components
+        observeLight(item)
+        if pending and pending.item==item then r.keep=1 end
+        if r.id=="sewing_kit" and c.sewing and (not c.finiteuses or c.finiteuses:GetUses()>0)
+            and h:reserved(r.id)==0 then hold(r.id,1) end
+        if r.id=="heatrock" and c.temperature and h:reserved(r.id)==0 then
+            local value=c.temperature:GetCurrent()
+            if TheWorld.state.issummer then value=-value
+            elseif not TheWorld.state.iswinter then value=c.fueled and c.fueled:GetPercent() or 0 end
+            if not stone or value>thermalValue then stone,thermalValue=r,value end
+        end
+        if lights[r.id] or c.book or item:HasTag("irreplaceable") or c.inventoryitem.canonlygoinpocket then r.keep=r.n
+        elseif c.tool then
+            if not toolKept[r.id] then r.keep=r.n; toolKept[r.id]=true end
+        elseif c.equippable or c.healer or c.container then r.keep=r.n end
+        if r.id=="minerhat" or r.id=="lantern" then hold("lightbulb",2) end
+        if c.edible and h.actor.components.eater:PrefersToEat(item) and c.edible:GetHealth(h.actor)>=0
+            and c.edible:GetSanity(h.actor)>=0 then
+            r.gain=c.edible:GetHunger(h.actor)
+            if r.gain>0 and not (h.materialHome and (seed(item) or farmFood(item))) then edible[#edible+1]=r end
+        end
+    end
+    if stone then stone.keep=1 end
+    if not otherLight and torches<2 and GetValidRecipe then
+        local torch=GetValidRecipe("torch")
+        for _,ingredient in ipairs(torch and torch.ingredients or {}) do
+            local n=math.max(1,RoundBiasedUp(ingredient.amount*h.actor.components.builder.ingredientmod))
+            -- Keep the grass already fetched while searching for the missing
+            -- twigs. Native crafting may put the first torch directly in hand.
+            hold(ingredient.type,n)
+        end
+    end
+    -- Protect travel rations by prefab and use the freshest carried units first.
+    -- All items remaining in a shared chest still count toward the team's reserves.
+    for _,r in ipairs(rows) do need[r.id]=math.max(0,(need[r.id] or 0)-r.keep) end
+    for _,r in ipairs(rows) do
+        local n=math.min(r.n-r.keep,need[r.id] or 0)
+        r.keep=r.keep+n
+        need[r.id]=(need[r.id] or 0)-n
+    end
+    -- Keep two useful emergency servings across the pack, including the route
+    -- food already retained. Keeping two of *every* food can fill both bags.
+    local meals=2
+    for _,r in ipairs(edible) do meals=meals-r.keep end
+    table.sort(edible,function(a,b)
+        if a.gain~=b.gain then return a.gain>b.gain end
+        if a.quality~=b.quality then return a.quality>b.quality end
+        return a.item.GUID<b.item.GUID
+    end)
+    for _,r in ipairs(edible) do
+        if meals<=0 then break end
+        local n=math.min(meals,r.n-r.keep)
+        r.keep,meals=r.keep+n,meals-n
+    end
+    local cargo=require("wicker_pig_bait").HeldCargo(h)
+    if cargo then
+        for _,r in ipairs(rows) do r.keep=math.min(r.n,r.keep+(cargo[r.item] or 0)) end
+    end
+end
+
+-- Use the same two meal, travel, recipe and trade protections when moving
+-- ingredients between stores. A preview row is never inserted in the game.
+function Storage.PackSurplus(h,id,extra,quantity)
+    local rows=locations(h)
+    if extra then
+        local perish=extra.components.perishable
+        rows[#rows+1]={item=extra,id=id,n=quantity,keep=0,quality=perish and perish:GetPercent() or 1}
+    end
+    protect(h,rows)
+    local total=0
+    for _,r in ipairs(rows) do if r.id==id then total=total+r.n-r.keep end end
+    return total,rows
+end
+
+function Storage.AtHome(h,store,expected)
+    if not store:IsValid() or store:HasTag("INLIMBO") or store:HasTag("burnt") or store:HasTag("fire") then return false end
+    local home=h.materialHome
+    if h.currentHome then home=h.currentHome() end
+    if not home then return false end
+    if expected and home:DistSq(expected)>1 then return false end
+    return store:GetPosition():DistSq(home)<=Storage.RADIUS^2
+end
+
+local function usable(h,store)
+    if not Storage.AtHome(h,store,h.materialHome) then return end
+    local c=store:IsValid() and store.components.container
+    return c and c.canbeopened~=false and not c.readonlycontainer and h:available(store) and not c:IsOpenedByOthers(h.actor) and c
+end
+local function room(c,item,n)
+    if not c:CanTakeItemInSlot(item,nil) then return 0 end
+    return math.min(n,c:CanAcceptCount(item,n))
+end
+
+-- A capacity retry can depend on where the empty slot is: pocket-only items
+-- still cannot enter an empty backpack. Recheck the candidate's exact slot.
+local function capacity(h)
+    local item=h.spaceFor
+    if item and (not item:IsValid() or item.components.inventoryitem.owner~=h.spaceOwner or h.actor.components.inventory:CanAcceptCount(item,1)>0) then
+        h.spaceFor=nil
+        item=nil
+    end
+    return item
+end
+
+local function preservedFood(item)
+    local c=item.components
+    return item:HasTag("saltbox_valid") or c.perishable and (c.edible~=nil or c.cookable~=nil)
+end
+
+local function candidates(h,known)
+    local rows=locations(h)
+    protect(h,rows)
+    local incoming=capacity(h)
+    local pressure=incoming~=nil or Storage.FreeSlots(h.actor)==0
+    local state=TheWorld.components.wicker_survivor
+    local transfer=not pressure and state and state.saltTransfer
+    local holding=0
+    if transfer and transfer.count>0 and h.materialHome and transfer.x==h.materialHome.x and transfer.z==h.materialHome.z then
+        local _,n=h.actor.components.inventory:Has(transfer.name,1)
+        holding=math.min(transfer.count,math.max(0,n-transfer.base))
+    end
+    local keep={}
+    local stagingStone
+    for _,r in ipairs(rows) do
+        local item=r.item
+        if holding>0 and r.id==transfer.name then
+            local n=math.min(holding,r.n-r.keep)
+            r.keep,holding=r.keep+n,holding-n
+        end
+        if state and state.stonePantry and state.stonePantry.active
+            and (r.id=="rock_avocado_fruit" or r.id=="rock_avocado_fruit_ripe" and require("wicker_stone_pantry").Useful(h,item)) then
+            if stagingStone==nil then stagingStone=require("wicker_stone_fruit").Staging(h,incoming) end
+            if stagingStone then r.keep=r.n end
+        end
+        local knownStock=known[r.id] or preservedFood(item) or item:HasTag("preparedfood") or h:target(r.id,0)>0 or h:reserved(r.id)>0
+        local duplicate=item.components.tool and r.keep==0
+        if r.n>r.keep and (knownStock or duplicate or pressure) then
+            r.canFree=r.keep==0 and (not incoming or r.src:CanTakeItemInSlot(incoming,r.slot))
+            r.rank=(pressure and r.canFree and 10 or 0)+(knownStock and 3 or duplicate and 2 or 0)
+            keep[#keep+1]=r
+        end
+    end
+    table.sort(keep,function(a,b)
+        if a.rank~=b.rank then return a.rank>b.rank end
+        if a.quality~=b.quality then return a.quality<b.quality end
+        if a.n~=b.n then return a.n<b.n end
+        return a.item.GUID<b.item.GUID
+    end)
+    return keep,pressure,stagingStone
+end
+
+local function storageRoute(h,store)
+    local pos=store:GetPosition()
+    local home=h.materialHome
+    return string.format("storage/%d,%d/%s/%d,%d",math.floor(home.x/4),math.floor(home.z/4),
+        store.prefab,math.floor(pos.x/2),math.floor(pos.z/2))
+end
+
+local function accessCost(h,store)
+    local distance=math.sqrt(h.actor:GetDistanceSqToInst(store))
+    local move=h.actor.components.locomotor
+    local travel=distance/(move and math.max(1,move:GetRunSpeed()) or 6)
+    local model=TheWorld.components.wicker_experience
+    local handling,blocked=4,0
+    if model and model.enabled then
+        local route=storageRoute(h,store)
+        handling=model:Predict(route,"handling",handling,2)
+        blocked=model:Predict(route,"contested",blocked,2)
+    end
+    return travel+handling+blocked*(travel+3),travel
+end
+
+local function saltbox(store) return store.prefab=="saltbox" or store:HasTag("saltbox") end
+
+local function destination(h,item,count,filter)
+    local food,isSeed=preservedFood(item),seed(item)
+    local best,quantity,rank,total=nil,0,-1,0
+    local bestCost=math.huge
+    for _,store in ipairs(h.stores or {}) do
+        local c=usable(h,store)
+        local allowed=not filter and not (isSeed and saltbox(store))
+            or filter=="salt" and saltbox(store) or filter=="ordinary" and not saltbox(store)
+            or filter=="icebox" and store.prefab=="icebox"
+        local n=c and allowed and room(c,item,count) or 0
+        if n>0 and item.prefab=="rock_avocado_fruit_ripe" and saltbox(store) then
+            local _,space=require("wicker_stone_pantry").Slot(c,item)
+            n=math.min(n,space)
+        end
+        if n>0 then
+            local priority=0
+            if (item.prefab=="lightbulb" or isSeed) and store.prefab=="icebox" then priority=3
+            elseif food and not isSeed then
+                if saltbox(store) then priority=2
+                elseif store.prefab=="icebox" or store:HasTag("fridge") then priority=1 end
+            end
+            total=total+n
+            if priority>rank or priority==rank and n>=quantity then
+                local cost=accessCost(h,store)
+                if priority>rank or n>quantity or cost<bestCost then
+                    best,quantity,rank,bestCost=store,n,priority,cost
+                end
+            end
+        end
+    end
+    return best,quantity,total
+end
+
+function Storage.Plan(h,known)
+    local rows,pressure,stagingStone=candidates(h,known)
+    local partial
+    for _,r in ipairs(rows) do
+        local count=r.n-r.keep
+        local best,bestCount,sum=destination(h,r.item,count)
+        if best then
+            local plan={entity=best,item=r.item,source=r.src,slot=r.slot,count=bestCount,stoneStaging=stagingStone or nil,
+                freesSlot=r.canFree and bestCount>=r.n,makesRoom=r.canFree and sum>=r.n,
+                distance=math.sqrt(h.actor:GetDistanceSqToInst(best))}
+            if not pressure or plan.makesRoom then return plan end
+            partial=partial or plan
+        end
+    end
+    return partial
+end
+
+-- Include hinges that change eligibility even when team totals remain constant:
+-- the pack slot, the remaining room in each chest stack, and another opener.
+function Storage.Signature(h)
+    local hash=17
+    local function add(n) hash=(hash*131+n)%2147483647 end
+    local function scan(c)
+        add(c:GetNumSlots())
+        for slot=1,c:GetNumSlots() do
+            local item=c:GetItemInSlot(slot)
+            if item then add(slot); add(item.GUID); add(units(item)) end
+        end
+    end
+    local inv=h.actor.components.inventory
+    scan(inv)
+    local bag=inv:GetOverflowContainer()
+    if bag then scan(bag) end
+    for _,store in ipairs(h.stores or {}) do
+        add(store.GUID)
+        local c=usable(h,store)
+        if c then add(1); scan(c) else add(0) end
+    end
+    return hash
+end
+
+local function countIn(c,id)
+    local n=0
+    for slot=1,c:GetNumSlots() do
+        local v=c:GetItemInSlot(slot)
+        if v and v.prefab==id then n=n+units(v) end
+    end
+    return n
+end
+
+Storage.Usable=usable
+Storage.Room=room
+Storage.IsSalt=saltbox
+Storage.Destination=destination
+Storage.AccessCost=accessCost
+Storage.CountIn=countIn
+
+function Storage.Put(h,src,slot,item,store,n)
+    local inv,c=h.actor.components.inventory,usable(h,store)
+    if not c or not item:IsValid() or src~=inv and src~=inv:GetOverflowContainer() or src:GetItemInSlot(slot)~=item then return 0 end
+    local order=h.playerOrder
+    local ordered=order and order.kind=="bulbs" and item.prefab=="lightbulb" and store.prefab=="icebox" and order.remaining>0
+    if ordered then n=math.min(n,order.remaining) end
+    n=room(c,item,math.min(n,units(item)))
+    if n<=0 then return 0 end
+    local id=item.prefab
+    local _,before=inv:Has(id,1)
+    local stored=countIn(c,id)
+    local to,space,_,mixed
+    if id=="rock_avocado_fruit_ripe" and saltbox(store) then
+        to,space,_,mixed=require("wicker_stone_pantry").Slot(c,item)
+        if not to then return 0 end
+        n=math.min(n,space)
+    end
+    if mixed then
+        if inv:GetActiveItem() or not c:IsOpenedBy(h.actor) then return 0 end
+        src:TakeActiveItemFromCountOfSlot(slot,math.min(n,space),h.actor)
+        if inv:GetActiveItem() then
+            if c:GetItemInSlot(to) then c:AddAllOfActiveItemToSlot(to,h.actor)
+            else c:PutAllOfActiveItemInSlot(to,h.actor) end
+            if inv:GetActiveItem() then inv:ReturnActiveItem() end
+        end
+    elseif src==inv then inv:MoveItemFromCountOfSlot(slot,store,n)
+    else src:MoveItemFromCountOfSlot(slot,store,n,h.actor) end
+    local _,after=inv:Has(id,1)
+    local moved=before-after
+    if moved<=0 or countIn(c,id)-stored~=moved then return 0 end
+    if ordered then
+        order.remaining=math.max(0,order.remaining-moved)
+    end
+    if order and order.kind=="pasture_manure" and id=="poop" and (order.pastureDue or 0)>0 then
+        local credited=math.min(moved,order.pastureDue)
+        order.pastureDue=order.pastureDue-credited
+        order.pastureStored=(order.pastureStored or 0)+credited
+    end
+    return moved
+end
+
+function Storage.Deposit(h,known)
+    local plan=Storage.Plan(h,known)
+    if not plan then return false,"no shared storage can accept pack surplus",8,"storage" end
+    local item,store,src,slot=plan.item,plan.entity,plan.source,plan.slot
+    local id=item.prefab
+    local model=TheWorld.components.wicker_experience
+    local route=model and storageRoute(h,store)
+    local started=GetTime()
+    local _,travel=accessCost(h,store)
+    local dispatched,learned=false,false
+    local function movable()
+        local c=usable(h,store)
+        local inv=h.actor.components.inventory
+        if dispatched and not learned and model and store:IsValid() and store.components.container
+            and store.components.container:IsOpenedByOthers(h.actor) then
+            model:RecordMetric(route,"contested",1)
+            learned=true
+        end
+        if not c or src~=inv and src~=inv:GetOverflowContainer() or src:GetItemInSlot(slot)~=item then return 0 end
+        local list=candidates(h,known)
+        for _,r in ipairs(list) do
+            if r.item==item then
+                local preferred,n=destination(h,item,r.n-r.keep)
+                return preferred==store and n or 0
+            end
+        end
+        return 0
+    end
+    dispatched=h:atContainer(store,function()
+        local n=movable()
+        if n<=0 then return false end
+        local moved=Storage.Put(h,src,slot,item,store,n)
+        if moved<=0 then return false end
+        if model and not learned then
+            model:RecordMetric(route,"handling",math.max(0,GetTime()-started-travel))
+            model:RecordMetric(route,"contested",0)
+            learned=true
+        end
+        print(string.format("[Wickerbot] HOUSEWORK STORE %s x%d in %s",id,moved,store.prefab))
+        return true
+    end,function() return movable()>0 end,"STORE_"..id)
+    return dispatched
+end
+
+return Storage

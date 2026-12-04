@@ -1,0 +1,199 @@
+-- lua playtest/campfire_meals.lua [unpacked DST scripts directory]
+-- The optional directory runs the installed COOK action and both native
+-- components on the fixture inventory as well as the planner and EAT checks.
+package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
+local function yes() return true end
+local function no() return false end
+local function now() return 0 end
+GetTime=now
+local inv={items={}}
+local h,actor,raw,fire,room,pending,lit,reach,spawned
+local reserves={}
+ACTIONS={COOK={id="COOK"},EAT={id="EAT"}}
+FOODTYPE={VEGGIE="VEGGIE",MEAT="MEAT"}
+TUNING={PERISH_FRESH=.5,PERISH_STALE=.2,HEALING_TINY=1,HEALING_SMALL=3,CALORIES_SMALL=12.5,CALORIES_MED=25,SANITY_MED=15,PERISH_MED=4800}
+VEGGIES={berries={cooked_health=1,cooked_hunger=12.5,cooked_perishtime=120}}
+TheWorld={state={isday=true}}
+local queryCount=0
+TheSim={FindEntities=function(_,x,_,z,r,tags)
+    assert(tags[1]=="cooker");queryCount=queryCount+1;return {fire}
+end}
+local native=arg[1] or os.getenv("DST_SCRIPTS")
+local Cooker,Cookable
+if native then
+    dofile(native.."/class.lua")
+    Cooker=dofile(native.."/components/cooker.lua")
+    Cookable=dofile(native.."/components/cookable.lua")
+    local fp=assert(io.open(native.."/actions.lua","rb"));local src=fp:read("*a");fp:close()
+    local body=assert(src:match("(ACTIONS%.COOK%.fn = function%(act%).-\nend)[\r\n]+ACTIONS%."))
+    assert(loadstring(body))()
+    ProfileStatsAdd=function() end
+end
+package.loaded.cooking={}
+package.loaded.wicker_kitchen={fresh=function(v) return v.components.perishable:GetPercent() end,Eating=function() end}
+package.loaded.wicker_dark={SafeApproach=function() return reach end}
+package.loaded.wicker_rations={PerishRate=function()return 1 end}
+local Meals=require("wicker_meals")
+local Roast=require("wicker_roasting")
+local Vec={}
+Vec.__index=Vec
+local function pos(x) return setmetatable({x=x,y=0,z=0},Vec) end
+function Vec:Dist(q) return math.abs(self.x-q.x) end
+function Vec:Get() return self.x,0,0 end
+function Vec.__add(a,b) return pos(a.x+b.x) end
+function Vec.__sub(a,b) return pos(a.x-b.x) end
+function Vec.__mul(a,n) return pos(a.x*n) end
+local seq=0
+local function food(name,product,gain,sanity,fresh,n)
+    seq=seq+1
+    local v={GUID=seq,prefab=name,components={},pos=pos(0),IsValid=function(self)return not self.gone end,
+        HasTag=no,AddTag=function() end,Remove=function(self)self.gone=true end}
+    v.Transform={SetPosition=function() end}
+    local c=v.components
+    c.inventoryitem={owner=actor,GetGrandOwner=function(ii) return ii.owner end}
+    c.edible={GetHunger=function() return gain end,GetHealth=now,GetSanity=function()return sanity end}
+    c.perishable={fresh=fresh,GetPercent=function(p)return p.fresh end,SetPercent=function(p,f)p.fresh=f end}
+    c.stackable={num=n or 1,StackSize=function(st)return st.num end}
+    if product then c.cookable=Cookable and Cookable(v) or {};c.cookable.product=product end
+    return v
+end
+function SpawnPrefab(id)
+    spawned=food(id,nil,id=="cookedmeat" and 25 or 12.5,0,1)
+    if id=="green_cap_cooked" then
+        spawned.components.edible={GetHealth=function() return -1 end,GetHunger=now,GetSanity=function() return 15 end}
+    end
+    return spawned
+end
+function inv:Has(id,n)
+    local count=0
+    for _,item in ipairs(self.items) do if item:IsValid() and item.prefab==id then count=count+item.components.stackable.num end end
+    return count>=n,count
+end
+function inv:FindItem(fn)
+    for _,item in ipairs(self.items) do if item:IsValid() and fn(item) then return item end end
+end
+function inv:RemoveItem(item)
+    assert(item.components.stackable.num==1)
+    item.components.inventoryitem.owner=nil
+    return item
+end
+function inv:GiveItem(item)
+    item.components.inventoryitem.owner=actor
+    table.insert(self.items,item)
+end
+local function reset()
+    h,actor,pending,room,lit,reach,spawned,reserves={},nil,nil,true,true,true,nil,{}
+    inv.items={}
+    actor={components={inventory=inv,locomotor={GetRunSpeed=function()return 5 end}},GetPosition=function()return pos(0) end,HasTag=no}
+    actor.components.health={currenthealth=120,GetPercentWithPenalty=yes,GetMaxWithPenalty=function()return 120 end}
+    actor.components.health.GetPercentWithPenalty=function()return 1 end
+    actor.components.sanity={GetPercentWithPenalty=function()return 1 end}
+    actor.components.hunger={current=35,max=100,GetPercent=function(s)return s.current/s.max end,
+        burnrate=1,hungerrate=.2,burnratemodifiers={Get=function()return 1 end},hurtrate=1}
+    actor.components.eater={preferseating={FOODTYPE.VEGGIE,FOODTYPE.MEAT},PrefersToEat=yes}
+    actor.components.playeractionpicker={GetInventoryActions=function(_,v)return {{action=ACTIONS.EAT,item=v,AddFailAction=function()end,
+        AddSuccessAction=function(a,fn) a.success=fn end}} end}
+    fire={GUID=17,prefab="campfire",components={},IsValid=yes,GetPosition=function()return pos(7)end,
+        HasTag=function(_,t)return t=="campfire" end,AddTag=function()end}
+    fire.components.fueled={currentfuel=50,rate=1,consuming=true,IsEmpty=function(s)return s.currentfuel<=0 end,
+        rate_modifiers={Get=function()return 1 end}}
+    fire.components.burnable={IsBurning=function()return lit end}
+    fire.components.cooker=Cooker and Cooker(fire) or {CanCook=yes}
+    h.actor=actor
+    h.available=yes
+    function h:reserved(id)return reserves[id] or 0 end
+    function h:canReceive()return room end
+    function h:eachStock(fn)for _,x in ipairs(inv.items)do if x:IsValid() then fn(x,true)end end end
+    function h:action(t,action,x,valid,confirm,step)
+        assert(t==fire and action==ACTIONS.COOK and x)
+        if not valid() then return false end
+        pending={action=action,item=x,valid=valid,confirm=confirm,step=step}
+        return true
+    end
+    h.findAction=function(list,id)assert(list[1].action==id);return list[1] end
+    h.submit=function(a)pending=a end
+end
+reset()
+assert(Roast.SourceSignal(h)=="" and queryCount==0)
+local young=food("berries","berries_cooked",9,0,.9)
+raw=food("berries","berries_cooked",6,0,.4)
+inv.items={young,raw}
+assert(Roast.SourceSignal(h)=="17")
+assert(Meals.EatWithoutHome(h) and pending.item==raw and pending.step=="ROAST_FOOD")
+lit=false
+assert(not pending.valid() and Roast.SourceSignal(h)=="","fire extinguished en route")
+lit=true;reach=false
+assert(not pending.valid(),"route interrupted before cooking")
+reach=true;reserves.berries=2
+assert(not pending.valid(),"last raw ingredients now reserved")
+reserves={}
+assert(pending.valid())
+if native then
+    assert(ACTIONS.COOK.fn({target=fire,doer=actor,invobject=raw}))
+    assert(math.abs(spawned.components.perishable:GetPercent()-.7)<.001,"native roasting refreshes this ingredient")
+else
+    raw:Remove();inv:GiveItem(SpawnPrefab("berries_cooked"))
+end
+assert(pending.confirm(),"raw debit and merged or received product must both be visible")
+assert(Meals.EatWithoutHome(h) and pending.action==ACTIONS.EAT and pending.item==spawned and pending.validfn(),
+    "cooked food is already available, do not roast a second piece")
+actor.components.hunger.current=99
+assert(not pending.validfn(),"do not eat if the deficit clears before the EAT frame")
+
+reset()
+raw=food("meat","cookedmeat",25,-10,.6)
+inv.items={raw}
+assert(Roast.CanGather(h,raw),"roastable ground meat with an existing safe cooker is a food source")
+assert(Meals.EatWithoutHome(h) and pending.action==ACTIONS.COOK)
+reach=false
+assert(not Roast.CanGather(h,raw) and not Meals.EatWithoutHome(h),"no raw-meat meal or unsafe cooker detour")
+reach=true
+raw.components.perishable.perishremainingtime=.5
+assert(not Meals.EatWithoutHome(h),"raw meat would already be rot when she arrives")
+raw.components.perishable.perishremainingtime=80
+fire.components.fueled.currentfuel=.2
+assert(not Meals.EatWithoutHome(h),"fire burns out before a roast can finish")
+fire.components.fueled.currentfuel=50
+reserves.cookedmeat=1
+assert(not Meals.EatWithoutHome(h),"would only produce a reserved portion")
+reserves={}
+raw.components.stackable.num=2
+room=false
+assert(not Meals.EatWithoutHome(h),"do not cook a multi-stack into a full pack")
+room=true
+assert(Meals.EatWithoutHome(h) and not pending.confirm(),"an action without observed inventory changes did not settle")
+raw:Remove();inv:GiveItem(food("monstermeat","cookedmonstermeat",18,-15,.8))
+assert(not Meals.EatWithoutHome(h),"cooked monster meat still harms Wickerbottom")
+
+reset()
+raw=food("berries","berries_cooked",9,0,.7)
+inv.items={raw}
+actor.components.hunger.current=.01
+assert(Meals.EatWithoutHome(h) and pending.action==ACTIONS.EAT,"eat available safe food now when starving")
+
+reset()
+actor.components.hunger.current=99
+local sanity={current=150,GetMaxWithPenalty=function() return 250 end,GetPercentWithPenalty=function(stat) return stat.current/250 end}
+actor.components.sanity=sanity
+h.bookSanityTarget=170.5
+raw=food("green_cap","green_cap_cooked",12.5,-50,.75)
+inv.items={raw}
+assert(not Meals.SanityFood(actor,raw) and not Meals.SafeFood(actor,raw))
+assert(Meals.NeedsFood(actor)==nil and Meals.NeedsFood(actor,h)=="sanity")
+assert(Meals.EatWithoutHome(h) and pending.action==ACTIONS.COOK and pending.item==raw)
+h.bookSanityTarget=nil;assert(not pending.valid(),"the book no longer helps any targets")
+h.bookSanityTarget=170.5;reserves.green_cap=1;assert(not pending.valid())
+reserves={};assert(pending.valid())
+if native then assert(ACTIONS.COOK.fn({target=fire,doer=actor,invobject=raw}))
+else raw:Remove();inv:GiveItem(SpawnPrefab("green_cap_cooked")) end
+assert(pending.confirm() and not Meals.SafeFood(actor,spawned) and Meals.SanityFood(actor,spawned))
+assert(Meals.EatWithoutHome(h) and pending.item==spawned and pending.wickerStep=="EAT_SANITY_FOOD")
+actor.components.health.currenthealth=78;assert(not pending.validfn(),"one HP cost would cross recovery threshold")
+actor.components.health.currenthealth=120;assert(pending.validfn())
+pending.success();assert(not pending.wickerEffect,"a success callback alone gives no sanity receipt")
+sanity.current=165;actor.components.health.currenthealth=119;spawned:Remove();pending.success()
+assert(pending.wickerEffect and Meals.NeedsFood(actor,h)=="sanity","a book can need more than one real serving")
+assert(Meals.PredictedGain(actor,{sanity=15,health=-3,hunger=25,foodtype=FOODTYPE.VEGGIE},"sanity",1)==15)
+assert(not Meals.PredictedGain(actor,{sanity=15,health=-3,hunger=25,foodtype=FOODTYPE.VEGGIE},"hunger",1))
+h.bookSanityTarget=nil;assert(not Meals.NeedsFood(actor,h))
+print(native and "PASS field meals with installed native COOK and cookable/cooker" or "PASS field meals and interrupted fire cooking")

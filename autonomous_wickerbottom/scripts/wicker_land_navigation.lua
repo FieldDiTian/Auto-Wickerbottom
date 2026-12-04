@@ -1,0 +1,285 @@
+-- IsPassableAtPoint includes visual shore overhangs. Walk on physical land
+-- tiles (including docks), or on the actor's own platform.
+local Nav={}
+local TILE=4
+local LIMIT=400
+local NO_ROUTE="no walkable land route"
+
+local function platform(actor)
+    return actor.GetCurrentPlatform and actor:GetCurrentPlatform()
+end
+
+local function onLand(map,x,z,deck)
+    return map:IsAboveGroundAtPoint(x,0,z) or deck and map:GetPlatformAtPoint(x,0,z)==deck
+end
+
+local function footing(map,x,z,r,deck)
+    return onLand(map,x,z,deck) and onLand(map,x-r,z,deck) and onLand(map,x+r,z,deck)
+        and onLand(map,x,z-r,deck) and onLand(map,x,z+r,deck)
+        and map:IsPassableAtPoint(x,0,z) and not map:IsPointNearHole(Vector3(x,0,z))
+end
+
+-- A segment may start on the wrong side of the graphics overhang when the
+-- actor is already stuck. Permit only a short, passable exit onto solid land.
+function Nav.Leg(actor,a,b,checkWalls)
+    local map=TheWorld.Map
+    local deck=platform(actor)
+    local r=math.min(.45,actor.GetPhysicsRadius and actor:GetPhysicsRadius(.45) or .45)
+    local dx,dz=b.x-a.x,b.z-a.z
+    local length=math.sqrt(dx*dx+dz*dz)
+    if checkWalls and not TheWorld.Pathfinder:IsClear(a.x,0,a.z,b.x,0,b.z,
+        deck and {allowocean=true,ignorewalls=false} or actor.components.locomotor.pathcaps or {}) then return false end
+    if not map.IsAboveGroundAtPoint then return map:IsPassableAtPoint(b.x,0,b.z) end
+    local n=math.max(1,math.ceil(length))
+    local grounded,centerOnGround=false,false
+    for i=0,n do
+        local t=i/n
+        local x,z=a.x+t*dx,a.z+t*dz
+        if footing(map,x,z,r,deck) then
+            grounded,centerOnGround=true,true
+        elseif grounded or i==n or t*length>1.5 or not map:IsPassableAtPoint(x,0,z) then
+            return false
+        else
+            local land=onLand(map,x,z,deck)
+            if centerOnGround and not land then return false end
+            centerOnGround=land
+        end
+    end
+    return true
+end
+
+function Nav.Surface(p)
+    local map=TheWorld.Map
+    if not map:IsPassableAtPoint(p:Get()) or map:IsPointNearHole(p) then return nil end
+    local deck=map:GetPlatformAtPoint(p:Get())
+    if deck then return deck end
+    if not map.IsAboveGroundAtPoint or map:IsAboveGroundAtPoint(p:Get()) then return false end
+end
+
+-- One unobstructed land/deck leg and, if necessary, one stock platform hop.
+-- A boat on the far side of open water is not a walking route.
+function Nav.Connected(actor,p,to)
+    local origin=actor:GetPosition()
+    local from=actor:GetCurrentPlatform() or false
+    local dist=origin:Dist(p)
+    if dist<.2 then return from==to end
+    local delta=(p-origin)*(1/dist)
+    local caps=actor.components.locomotor.pathcaps or {}
+    if not TheWorld.Pathfinder:IsClear(origin.x,0,origin.z,p.x,0,p.z,
+        (from or to) and {allowocean=true,ignorewalls=caps.ignorewalls} or caps) then return false end
+    if from==to then return Nav.Leg(actor,origin,p) end
+    local loco=actor.components.locomotor
+    if not loco.allow_platform_hopping or not actor.components.embarker or
+        to and not loco:IsValidDestinationPlatform(from or nil,to) then return false end
+    local hop=loco:GetHopDistance(loco:GetSpeedMultiplier())
+    if from and from.components.walkableplatform.max_hop_distance then
+        hop=math.min(hop,from.components.walkableplatform.max_hop_distance)
+    end
+    local last=origin
+    for d=.5,dist+.499,.5 do
+        local q=origin+delta*math.min(d,dist)
+        local at=Nav.Surface(q)
+        if at~=from then
+            -- Preview the native edge scan without advancing its hop-delay bookkeeping.
+            local ok,_,_,platform=loco:ScanForPlatformInDir_Internal(from or nil,TheWorld.Map,last.x,last.z,
+                delta.x,delta.z,hop/.5,nil,.5,true,false)
+            return ok and (platform or false)==to
+        end
+        last=q
+    end
+    return false
+end
+
+local function nativeReach(actor,action,target)
+    if action.arrivedist then return action.arrivedist end
+    local native=action.action
+    local radius=target and actor:GetPhysicsRadius(0)+target:GetPhysicsRadius(0)+.15 or .15
+    if action.distance and target then return math.max(radius,action.distance) end
+    radius=math.max(radius,action.distance or 0)
+    local extra=native.extra_arrive_dist
+    if extra then
+        local dest={inst=target,GetPoint=function()
+            if target then return target.Transform:GetWorldPosition() end
+            return action:GetActionPoint():Get()
+        end}
+        radius=radius+(extra(actor,dest,action,radius) or 0)
+    end
+    return math.max(radius,native.mindistance or 0)
+end
+
+local function closeEnough(a,b,d) return a:DistSq(b)<=d*d end
+
+local function usableGoals(actor,goal,reach)
+    local goals={}
+    local map=TheWorld.Map
+    local r=math.min(.45,actor:GetPhysicsRadius(.45))
+    local deck=platform(actor)
+    if footing(map,goal.x,goal.z,r,deck) then goals[1]=goal end
+    if reach<=.2 then return goals end
+    local from=actor:GetPosition()
+    local angle=math.atan2(from.z-goal.z,from.x-goal.x)
+    for i=0,15 do
+        local theta=angle+math.ceil(i/2)*(i%2==1 and -1 or 1)*math.pi/8
+        local x,z=goal.x+(reach-.10)*math.cos(theta),goal.z+(reach-.10)*math.sin(theta)
+        if footing(map,x,z,r,deck) then goals[#goals+1]=Vector3(x,0,z) end
+    end
+    return goals
+end
+
+local function visible(actor,a,p) return Nav.Leg(actor,a,p,true) end
+local dirs={{1,0},{0,1},{-1,0},{0,-1}}
+local function tileKey(x,z) return x.."/"..z end
+
+-- A bounded A* on four-connected land tiles. Four-connected edges cannot
+-- slip diagonally between two ocean tiles. The returned path is smoothed with
+-- native line-of-sight and a footprint check before each submitted waypoint.
+local function search(actor,start,goals)
+    local gx,gz=goals[1].x,goals[1].z
+    local x0,_,z0=TheWorld.Map:GetTileCenterPoint(start.x,0,start.z)
+    local function priority(x,z,g) return g+math.sqrt((x-gx)^2+(z-gz)^2) end
+    local queue,best={},{}
+    local function insert(ix,iz,p,g,parent)
+        local k=tileKey(ix,iz)
+        if best[k] and best[k]<=g then return end
+        best[k]=g
+        queue[#queue+1]={x=ix,z=iz,p=p,g=g,f=priority(p.x,p.z,g),parent=parent,key=k}
+    end
+    for ix=-1,1 do for iz=-1,1 do
+        local p=Vector3(x0+TILE*ix,0,z0+TILE*iz)
+        if visible(actor,start,p) then insert(ix,iz,p,math.sqrt(start:DistSq(p))) end
+    end end
+    for _=1,LIMIT do
+        if #queue==0 then return end
+        local idx=1
+        for i=2,#queue do if queue[i].f<queue[idx].f then idx=i end end
+        local node=queue[idx]
+        queue[idx]=queue[#queue]
+        queue[#queue]=nil
+        if best[node.key]==node.g then
+            for _,goal in ipairs(goals) do
+                if closeEnough(node.p,goal,7) and visible(actor,node.p,goal) then
+                    local path={goal}
+                    while node do table.insert(path,1,node.p); node=node.parent end
+                    return path
+                end
+            end
+            for _,dir in ipairs(dirs) do
+                local ix,iz=node.x+dir[1],node.z+dir[2]
+                local cost=node.g+TILE
+                local k=tileKey(ix,iz)
+                if not best[k] or cost<best[k] then
+                    local p=Vector3(x0+TILE*ix,0,z0+TILE*iz)
+                    if visible(actor,node.p,p) then insert(ix,iz,p,cost,node) end
+                end
+            end
+        end
+    end
+end
+
+local function nextPoint(actor,path,from)
+    for i=#path,1,-1 do
+        if not closeEnough(from,path[i],.25) and closeEnough(from,path[i],28) and visible(actor,from,path[i]) then
+            return path[i]
+        end
+    end
+end
+
+-- Food and water planners need the length of both legs before committing.
+-- Nearby banks share the tile search; every concrete leg is rechecked for
+-- the exact endpoints, and the caller still checks animals, light and time.
+function Nav.Itinerary(actor,from,to)
+    if not TheWorld.Map.GetTileCenterPoint or Nav.Leg(actor,from,to) then return end
+    local now=GetTime()
+    local memo=actor._wickerCoastalTrips
+    if not memo or now>=memo.expires then
+        memo={expires=now+12,paths={}}
+        actor._wickerCoastalTrips=memo
+    end
+    local key=tileKey(math.floor(from.x/TILE),math.floor(from.z/TILE))..">"..
+        tileKey(math.floor(to.x/TILE),math.floor(to.z/TILE))
+    local path=memo.paths[key]
+    if path==nil then
+        if memo.at~=now then memo.at,memo.searched=now,0 end
+        if memo.searched>=2 then return end
+        memo.searched=memo.searched+1
+        path=search(actor,from,{to}) or false
+        memo.paths[key]=path
+    end
+    if not path then return end
+    local origin,index=from,1
+    local result={}
+    while index<=#path do
+        local found
+        for i=#path,index,-1 do
+            local point=i==#path and to or path[i]
+            if closeEnough(origin,point,28) and visible(actor,origin,point) then
+                result[#result+1]=point
+                origin,index,found=point,i+1,true
+                break
+            end
+        end
+        if not found then return end
+    end
+    return result
+end
+
+local function fails(cache,from,dest,task)
+    cache.failure={from=from,dest=dest,task=task,expires=GetTime()+16}
+    return nil,NO_ROUTE
+end
+
+function Nav.Plan(actor,a,cache)
+    cache=cache or {}
+    local map=TheWorld.Map
+    local id=a.action.id
+    local target=a.target
+    local dest=target and target:IsValid() and target:GetPosition() or a:GetActionPoint()
+    if not dest or not map.IsAboveGroundAtPoint or not map.GetTileCenterPoint then return end
+    if a.action.instant or a.action.do_not_locomote or a.options and (a.options.instant or a.options.do_not_locomote)
+        or a.distance==math.huge or actor:HasTag("playerghost") then return end
+    local ii=target and target.components.inventoryitem
+    if target==actor or ii and ii:GetGrandOwner()==actor then return end
+    -- The fishing rod explicitly checks cast range at the shore, and the
+    -- water-tree workflow previews native platform hops before dispatch.
+    if id:match("^OCEAN_FISHING_") then return end
+    local from=actor:GetPosition()
+    local reach=id=="WALKTO" and 0 or nativeReach(actor,a,target)
+    if reach>0 and closeEnough(from,dest,reach) and Nav.Leg(actor,from,from) then return end
+    if Nav.Leg(actor,from,dest) then return end
+
+    local key=a.wickerStep or id
+    if map.GetPlatformAtPoint then
+        local to=Nav.Surface(dest)
+        if to~=nil and (platform(actor) or to) and Nav.Connected(actor,dest,to) then return end
+    end
+    local fail=cache.failure
+    if fail and fail.task==key and fail.expires>GetTime() and closeEnough(fail.dest,dest,1)
+        and closeEnough(fail.from,from,3) then return nil,NO_ROUTE end
+    local goals=usableGoals(actor,dest,reach)
+    if #goals==0 then return fails(cache,from,dest,key) end
+    if a.wickerRetreat or a.wickerDuelTarget then
+        -- Their planners rank complete threat-checked legs. A waypoint
+        -- around the bay might put the actor between the chaser and the sea.
+        return fails(cache,from,dest,key)
+    end
+    local saved=cache.route
+    if saved and saved.task==key and closeEnough(saved.dest,dest,.35) and saved.expires>GetTime() then
+        local p=nextPoint(actor,saved.path,from)
+        if p then return p end
+    end
+    for _,p in ipairs(goals) do
+        if visible(actor,from,p) then return p end
+    end
+    local path=search(actor,from,goals)
+    if path then
+        local p=nextPoint(actor,path,from)
+        if p then
+            cache.route={path=path,dest=dest,task=key,expires=GetTime()+45}
+            return p
+        end
+    end
+    return fails(cache,from,dest,key)
+end
+
+Nav.NoRoute=NO_ROUTE
+return Nav

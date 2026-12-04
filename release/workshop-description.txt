@@ -1,0 +1,47 @@
+[h1]让维克巴顿来帮你看家[/h1]
+你来摆锅、冰箱、书架和箱子，奶奶会用家里的东西干活。她会挨饿、掉理智，也会受伤。遇险时，她先顾自己，安全后再回去把活做完。
+
+[h2]第一次召唤[/h2]
+在基地放一个石头火堆。到灵子分解器旁，分别制作两件物品，每种材料各一个。
+[list]
+[*][b]维克巴顿奇点[/b]需要噩梦燃料、莎草纸和告密的心。把奇点丢在地上，纸烧尽后，奶奶就来了。
+[*][b]维克巴顿指南[/b]需要噩梦燃料、莎草纸和羽毛笔。在物品栏右键打开，选工作，再像麦斯威尔召唤仆从那样选地面位置。
+[/list]
+
+[h2]可以交代她做什么[/h2]
+[list]
+[*]点火龙果安排锄地、浇水、播种或照料。指定作物时，在奶奶身边选好种子和数量，再圈出田地。
+[*]想吃火龙果派，就在做饭页加进「当前任务」，她会用现有食材做一锅放进冰箱。想让她自己优先吃这道菜，就加进「奶奶的菜单」。常做的菜可以点星收藏。
+[*]把书放上书架，点轮盘里的书本，选择书和朗读位置。她会留下最后一次使用次数，读完把书放回架上。
+[*]圈出树林让她砍树、捡木头、铲树桩，也可以圈矿区开采。粪肥菜单可以选喂疯猪、去草原捡便便，或指定一片田施肥。
+[*]指定要存进冰箱的荧光果数量，安排战斗准备，或给家里的皮弗娄牛选择驯化方向。
+[/list]
+在「查看或撤回指令」里可以看她做到哪一步、在等什么，也可以撤回自己发出的指令。
+
+房主在世界的服务器模组栏启用。所有玩家都需要加载本模组。有洞穴的世界请在两个分片都启用；整个世界共用一位奶奶。项目原创代码采用 MIT 许可。
+[url=https://github.com/FieldDiTian/autonomous-wickerbottom]GitHub 源码和使用说明[/url]
+
+[h1]Autonomous Wickerbottom[/h1]
+Build a Fire Pit where you want her to live. Leave tools, food and books at home and Wickerbottom will use them to look after the camp. She needs food and light just like a player. She can put a job on hold to get out of danger.
+
+[h2]Summoning her[/h2]
+Prototype two items at a Prestihatitator. Each recipe takes one of each ingredient.
+[list]
+[*][b]Wickerbottom Singularity[/b] takes Nightmare Fuel, Papyrus and a Telltale Heart. Drop the paper on the ground. It burns away and Wickerbottom appears.
+[*][b]Wickerbottom Guide[/b] takes Nightmare Fuel, Papyrus and a Feather Pencil. Right-click it in your inventory to open the wheel. Ground orders use the same aiming controls as Maxwell’s shadow servants.
+[/list]
+
+[h2]Giving orders[/h2]
+[list]
+[*]Open the dragon fruit to till, water, sow or tend a field. For a specific crop, choose the seeds and quantity while beside her, then mark the plot.
+[*]For a Dragonpie to share, add it to Current task in the cookbook. She’ll cook a batch with the available ingredients and put it in the Ice Box. Add it to Wickerbottom’s menu to make it one of her own preferred meals. Star dishes to keep them handy.
+[*]Put books on the Bookcase, choose one from the wheel and mark where you want her to read. She saves the last use and puts the book back to recharge.
+[*]Mark trees to fell or rocks to mine. She gathers the logs and digs the stumps. The manure menu lets you send her to feed a werepig, collect manure on the savanna or fertilize a field.
+[*]Order a quantity of light bulbs for the Ice Box, ask her to prepare for combat, or pick a training tendency for the home beefalo.
+[/list]
+Open View or cancel order to check her progress, see why she’s waiting or recall an order you gave her.
+
+Enable the mod in the world’s Server Mods tab. All players need it. In worlds with caves, enable it on both shards. The surface and caves share one Wickerbottom. The original project code is open source under the MIT License.
+[url=https://github.com/FieldDiTian/autonomous-wickerbottom]Source code and instructions on GitHub[/url]
+
+角色和原版游戏素材来自 Klei Entertainment。Game characters and stock game assets are by Klei Entertainment. [url=https://github.com/FieldDiTian/autonomous-wickerbottom/blob/main/ASSET-NOTICES.md]美术署名 / Artwork credits[/url] · [url=https://support.klei.com/hc/en-us/articles/360029880791-Player-Creation-Guidelines]Klei Player Creation Guidelines[/url]

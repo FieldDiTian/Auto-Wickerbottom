@@ -1,0 +1,7 @@
+<Atlas>
+  <Texture filename="wickerbottom_folio_rim.tex" />
+  <Elements>
+    <Element name="wickerbottom_folio_rim.tex" u1="0" u2="0.625" v1="0.375" v2="1" />
+    <Element name="wickerbottom_harvest_twigs.tex" u1="0.671875" u2="0.984375" v1="0.578125" v2="0.890625" />
+  </Elements>
+</Atlas>

@@ -1,0 +1,573 @@
+-- The native USESPELLBOOK wheel runs on the client. Area orders commit only
+-- when the issuing player actually performs the stock ground CASTAOE action.
+local Quill = {}
+local Target = require("wicker_quill_target")
+local namespace = "wicker_player_orders"
+-- A colon cannot be part of a recipe ID. Empty string means clear the menu.
+-- The game's mod RPC transport decodes a boolean false as a nil argument.
+local noDietChange = ":"
+local function wheelAtlas()
+    return "images/wickerbottom_folio_rim.xml"
+end
+
+-- The native wheel starts at twelve o'clock and proceeds clockwise.
+local commands = {
+    {"farm_menu", "农务", "Farm work", "dragonfruit.tex"},
+    {"harvest", "采收这片作物", "Harvest this area", "wickerbottom_harvest_twigs.tex", wheelAtlas},
+    {"cook", "做饭与自用菜单", "Cooking and meals", "meatballs.tex"},
+    {"beefalo_menu", "照料皮弗娄牛", "Train a beefalo", "beef_bell.tex"},
+    {"manure_menu", "粪肥", "Manure", "poop.tex"},
+    {"bulbs", "补充荧光果", "Restock light bulbs", "lightbulb.tex"},
+    {"axe_menu", "开采、砍伐和挖掘", "Mining, chopping and digging", "axe.tex"},
+    {"battle", "做好战斗准备", "Prepare for combat", "spear.tex"},
+    {"read_menu", "读书", "Read a book", "book_silviculture.tex"},
+    {"manage_menu", "查看或撤回指令", "View or cancel order", "papyrus.tex"},
+}
+local needsPoint = Target.Kinds
+local dollOutfit = {
+    beef_body="beefalo_body_doll", beef_head="beefalo_head_doll", beef_horn="beefalo_horn_doll",
+    beef_feet="beefalo_feet_doll", beef_tail="beefalo_tail_doll",
+}
+local function beefalo(tendency, saddle, outfit)
+    return {bank="beefalo", build="beefalo_domesticated", hide={"HEAT"},
+        override=tendency and "beefalo_personality_"..tendency, saddle=saddle, outfit=outfit}
+end
+local submenus = {
+    manage_menu = {
+        {"status", "查看当前指令和进度", "View current order and progress", "wicker_order_lens.tex", atlas="images/wicker_order_lens.xml"},
+        {"cancel", "撤回我发出的指令", "Cancel my order", "close.tex", atlas="images/global_redux.xml", tint={1,.23,.24,1}},
+    },
+    farm_menu = {
+        {"till", "锄这片田", "Till this area", "golden_farm_hoe.tex"},
+        {"water", "给这片作物浇水", "Water these crops", "wateringcan.tex"},
+        {"plant", "播种指定作物", "Sow chosen seeds", "dragonfruit_seeds.tex"},
+        {"tend", "照料这片作物", "Tend these crops", "friendlyfruitfly.png", GetMinimapAtlas},
+    },
+    axe_menu = {
+        {"mine", "开采矿物", "Mine this area", "pickaxe.tex"},
+        {"chop", "砍这片树", "Chop trees here", "axe.tex"},
+        {"dig", "挖掘", "Dig this area", "shovel.tex"},
+    },
+    beefalo_menu = {
+        {"beefalo", "战牛", "Ornery", beefalo("ornery","saddle_war"), choice="ornery"},
+        {"beefalo", "行牛", "Rider", beefalo("docile","saddle_race"), choice="rider"},
+        {"beefalo", "宠物牛", "Pudgy", beefalo("pudgy",nil,dollOutfit), choice="pudgy"},
+        {"beefalo", "普通牛", "Default", beefalo(), choice="default"},
+    },
+    manure_menu = {
+        {"manure", "喂疯猪换便便", "Feed a werepig for manure", {bank="pigman",build="pig_build",hide={"hat","ARM_carry_up","ARM_carry"}}},
+        {"pasture_manure", "去草原捡便便", "Collect manure on the savanna", {bank="beefalo",build="beefalo_build",hide={"HEAT"}}},
+        {"fertilize", "给这片作物施肥", "Fertilize crops here", "fertilizer.tex"},
+    },
+}
+local api
+local function label(zh, en)
+    return LOC.GetLocaleCode():sub(1, 2) == "zh" and zh or en
+end
+
+local function isQuillOf(inst, player)
+    return type(inst) == "table" and inst.prefab == "wicker_command_quill" and inst:IsValid()
+        and inst.components.inventoryitem and inst.components.inventoryitem:GetGrandOwner() == player
+end
+
+local function feedback(player, text)
+    if player and player.userid and text then
+        api.SendModRPCToClient(api.GetClientModRPC(namespace, "feedback"), player.userid, text)
+    end
+end
+
+local function orderArgs(player,kind,quantity,book,item)
+    local args = {}
+    if kind == "bulbs" or kind == "plant" or kind == "manure" then
+        if type(quantity) ~= "number" or quantity < 1 or quantity > 2147483647 or quantity ~= math.floor(quantity)
+            or (kind == "bulbs" and quantity > 999) then
+            return nil,"数量无效。 / Invalid quantity."
+        end
+        args.quantity = quantity
+    end
+    if kind == "plant" or kind == "manure" then
+        if type(item) ~= "table" or not item.IsValid or not item:IsValid() or not item.components.inventoryitem
+            or item.components.inventoryitem:GetGrandOwner() ~= player then
+            return nil,"物资已不在你的背包里。 / The selected stack is no longer in your pack."
+        end
+        args.item = item
+        if kind=="plant" then
+            if type(book)~="number" or book<1 or book~=math.floor(book) then
+                return nil,"请先在奶奶身旁选种 / Choose seeds beside Wickerbottom first"
+            end
+            args.seedToken=book
+        end
+    elseif kind == "cook" then
+        args.dishes = require("wicker_command_recipes").Decode(book)
+        if not args.dishes then return nil,"请选择至少一道料理 / Select at least one dish" end
+    elseif kind == "read" then
+        if type(book) ~= "string" or not require("wicker_books").Rules[book] then
+            return nil,"请选择可用的魔法书 / Choose a supported spellbook"
+        end
+        args.book = book
+    elseif kind == "beefalo" and book and book ~= "" then
+        args.tendency = book
+    end
+    return args
+end
+
+local function commit(player,quill,kind,args,pos)
+    if not isQuillOf(quill,player) then return false end
+    if needsPoint[kind] then
+        if not pos or not Target.ValidPoint(pos.x,pos.z) then return false end
+        args.x,args.z = pos.x,pos.z
+    end
+    local ok,message = require("wicker_player_orders").Issue(player,quill,kind,args)
+    feedback(player,message)
+    return ok
+end
+
+local function issue(player,quill,kind,quantity,book,x,z,item)
+    if not player or not isQuillOf(quill,player) or type(kind)~="string" or needsPoint[kind] then return end
+    local args,reason = orderArgs(player,kind,quantity,book,item)
+    if not args then return feedback(player,reason) end
+    return commit(player,quill,kind,args)
+end
+
+local function aim(player,quill,kind,quantity,book,x,z,item)
+    if not player or not isQuillOf(quill,player) or not needsPoint[kind] then return end
+    quill._wickerAim = nil
+    if not Target.ValidPoint(x,z) then return end
+    local args,reason = orderArgs(player,kind,quantity,book,item)
+    if not args then return feedback(player,reason) end
+    Target.Stage(player,quill,kind,args,x,z)
+end
+
+local function supplies(player,quill,kind,ticket)
+    if not player or type(ticket)~="number" then return end
+    local slots=require("wicker_player_orders").SupplyList(player,quill,kind)
+    if slots then
+        api.SendModRPCToClient(api.GetClientModRPC(namespace,"supply_list"),player.userid,ticket,kind,slots)
+    end
+end
+
+local function prepareSeeds(player,quill,ticket,item,count)
+    if not player or not player.userid or type(ticket)~="number" then return end
+    local token,reason=require("wicker_player_orders").PrepareSeeds(player,quill,item,count)
+    api.SendModRPCToClient(api.GetClientModRPC(namespace,"seed_ready"),player.userid,ticket,token or 0,reason or "")
+end
+
+local function visibleBooks(player, quill, ticket)
+    if not player or not player.userid or not isQuillOf(quill,player) or type(ticket) ~= "number" then return end
+    local world = TheWorld.components
+    local actor = world.wicker_survivor and world.wicker_survivor.actor
+    local eligible, names = {}, {}
+    local books = require("wicker_books")
+    if actor and actor:IsValid() then
+        local function inspect(src)
+            if not src then return end
+            for slot = 1, src:GetNumSlots() do
+                local item = src:GetItemInSlot(slot)
+                if item and not item.components.inventoryitem.islockedinslot and books.HasSpareUse(item) then
+                    eligible[item.prefab] = true
+                end
+            end
+        end
+        local inventory = actor.components.inventory
+        inspect(inventory)
+        inspect(inventory:GetOverflowContainer())
+        local home = world.wicker_hearth and world.wicker_hearth:GetHome()
+        if home then
+            local radius = require("wicker_storage").RADIUS
+            for _, station in ipairs(TheSim:FindEntities(home.x,0,home.z,radius,{"structure"},{"INLIMBO","burnt","fire"})) do
+                if station.prefab == "bookstation" then inspect(station.components.container) end
+            end
+        end
+    end
+    -- The shelf determines whether she can read now. The catalog covers every
+    -- loaded vanilla spellbook, including a legacy copy preserved in a save.
+    for name in pairs(books.Rules) do
+        if Prefabs==nil or Prefabs[name] then names[#names+1]=name end
+    end
+    table.sort(names)
+    local ranges,ready={},{}
+    for i,name in ipairs(names) do
+        ranges[i]=tostring(books.Rules[name].range)
+        if eligible[name] then ready[#ready+1]=name end
+    end
+    api.SendModRPCToClient(api.GetClientModRPC(namespace,"book_list"), player.userid, ticket,
+        table.concat(names,","),table.concat(ranges,","),table.concat(ready,","))
+end
+
+local function visibleDishes(player,quill,ticket)
+    if not player or not player.userid or not isQuillOf(quill,player) or type(ticket)~="number" then return end
+    local open=player._wickerCookbook
+    if not open or open.ticket~=ticket or open.guide~=quill then
+        player._wickerCookbook={guide=quill,ticket=ticket}
+    end
+    local recipes=require("wicker_command_recipes")
+    local state=TheWorld.components.wicker_survivor
+    local pages=recipes.CatalogPages(recipes.Available(),state and state.preferredDishes)
+    for i,page in ipairs(pages) do
+        api.SendModRPCToClient(api.GetClientModRPC(namespace,"dish_list"),player.userid,ticket,i,#pages,
+            table.concat(page.ids,","),table.concat(page.diet,","),table.concat(page.stats,","))
+    end
+end
+
+local function validateDiet(wire,baseline)
+    local state=TheWorld.components.wicker_survivor
+    local travel=TheWorld.components.wicker_shard_travel
+    if not state or travel and (not travel:OwnsPlayer() or travel.leaving or travel.incoming or travel.outbox and not state.actor) then
+        return nil,"请在奶奶所在的分片设置菜单 / Set her menu on her current shard"
+    end
+    local recipes=require("wicker_command_recipes")
+    local available=recipes.Catalog(recipes.Available())
+    local selected=wire=="" and {} or recipes.Selection(recipes.Decode(wire),available)
+    if not selected then return nil,"菜单中有无效料理 / Unavailable dish in the menu" end
+    -- A second player may have edited the same shared menu while the book was open.
+    local previous,unavailable={},{}
+    for _,id in ipairs(state.preferredDishes or {}) do
+        local dest=available[id] and previous or unavailable
+        dest[#dest+1]=id
+    end
+    table.sort(previous)
+    local current=table.concat(previous,",")
+    if baseline~=current then
+        return nil,"菜单已更新，请核对后再确定 / Her menu changed. Review it and confirm again.",current
+    end
+    if #selected>0 then
+        for _,id in ipairs(unavailable) do selected[#selected+1]=id end
+    end
+    return selected
+end
+
+local function saveDiet(selected)
+    TheWorld.components.wicker_survivor.preferredDishes=selected
+    return #selected==0 and "已清空奶奶的菜单 / Her menu was cleared" or "已保存奶奶的菜单 / Her menu was saved"
+end
+
+-- Older open books can finish a diet-only edit through their existing handler.
+local function setDiet(player,quill,wire,baseline)
+    if not player or not player.userid or player:HasTag("playerghost") or not isQuillOf(quill,player) then return end
+    local selected,reason=validateDiet(wire,baseline)
+    feedback(player,selected and saveDiet(selected) or reason)
+end
+
+local function submitCookbook(player,quill,ticket,orderWire,dietWire,baseline,attempt)
+    if not player or not player.userid or type(ticket)~="number" then return end
+    local function reply(ok,message,latest)
+        api.SendModRPCToClient(api.GetClientModRPC(namespace,"cookbook_result"),player.userid,ticket,
+            ok and "ok" or "error",message,latest or noDietChange,attempt)
+    end
+    local open=player._wickerCookbook
+    if not open or open.ticket~=ticket or open.guide~=quill or not isQuillOf(quill,player) or player:HasTag("playerghost") then
+        return reply(false,"请重新打开自己的指南 / Reopen your Guide")
+    end
+    if dietWire==nil or dietWire==false then dietWire=noDietChange end
+    if open.receipt then
+        if open.orderWire==orderWire and open.dietWire==dietWire then return reply(true,open.receipt) end
+        return reply(false,"这本食谱已提交，请重开指南 / This cookbook was submitted. Reopen the Guide.")
+    end
+    local menu,reason,latest
+    if dietWire~=noDietChange then
+        menu,reason,latest=validateDiet(dietWire,baseline)
+        if not menu then return reply(false,reason,latest) end
+    end
+    -- One server callback commits both drafts. Issue validates and commits the
+    -- fridge order synchronously before the already validated menu is assigned.
+    local message
+    if orderWire~="" then
+        local dishes=require("wicker_command_recipes").Decode(orderWire)
+        if not dishes then return reply(false,"料理列表无效 / Invalid dish list") end
+        local ok
+        ok,message=require("wicker_player_orders").Issue(player,quill,"cook",{dishes=dishes})
+        if not ok then return reply(false,message) end
+    elseif not menu then
+        return reply(false,"请先选菜 / Choose a dish first")
+    end
+    if menu then
+        local saved=saveDiet(menu)
+        message=message and (saved.." · "..message) or saved
+    end
+    open.receipt,open.orderWire,open.dietWire=message,orderWire,dietWire
+    reply(true,message)
+end
+
+local function send(quill, kind, args)
+    args = args or {}
+    if kind=="supplies" then
+        api.SendModRPCToServer(api.GetModRPC(namespace,kind),quill,args.kind,args.ticket)
+        return
+    elseif kind=="prepare_seeds" then
+        api.SendModRPCToServer(api.GetModRPC(namespace,kind),quill,args.ticket,args.item,args.quantity)
+        return
+    elseif kind=="cancel_seeds" then
+        api.SendModRPCToServer(api.GetModRPC(namespace,kind),quill,args.seedToken)
+        return
+    end
+    if kind=="cookbook_submit" then
+        api.SendModRPCToServer(api.GetModRPC(namespace,kind),quill,args.ticket,table.concat(args.dishes,","),
+            args.diet and table.concat(args.diet,",") or noDietChange,args.baseline,args.attempt)
+        return
+    end
+    if kind=="diet" then
+        api.SendModRPCToServer(api.GetModRPC(namespace,"diet"),quill,table.concat(args.dishes,","),args.baseline)
+        return
+    end
+    if needsPoint[kind] and TheWorld.ismastersim then
+        -- A listen-server's own CASTAOE can begin in this same input callback.
+        aim(ThePlayer,quill,kind,args.quantity,args.seedToken or args.book,args.x,args.z,args.item)
+    else
+        local rpc = needsPoint[kind] and "aim" or "issue"
+        api.SendModRPCToServer(api.GetModRPC(namespace,rpc), quill, kind, args.quantity or 0,
+            kind=="cook" and table.concat(args.dishes,",") or args.seedToken or args.book or args.tendency or "", args.x or 0, args.z or 0, args.item)
+    end
+end
+
+local function catalog(quill, ticket)
+    api.SendModRPCToServer(api.GetModRPC(namespace,"dishes"), quill, ticket)
+end
+
+local GuideAnimation = require("wicker_guide_animation")
+-- Stock sprite size and centering offsets in unscaled wheel-button coordinates.
+local iconDrop = 3
+local iconFit = {
+    till = {67, 0, 6},
+    plant = {63, -4, 1},
+    water = {69, -4, 0},
+    tend = {73, -6, 3},
+    harvest = {81, 0, 5},
+    cook = {72, -2, 10},
+    beefalo_menu = {75, -1, 4},
+    farm_menu = {78, -2, 5},
+    mine = {76, -1, 5},
+    dig = {76, -1, 5},
+    manure_menu = {77, -3, 15},
+    fertilize = {73, 0, 5},
+    bulbs = {101, -2, 9},
+    chop = {82, -1, 9},
+    battle = {61, -1, 2},
+    read = {79, -3, 2},
+    manage_menu = {69, -2, 6},
+    status = {82, 0, 3},
+    cancel = {70, 0, 3},
+}
+
+-- The idle builds include invisible equipment symbols in GetVisualBB().
+-- Position their visible silhouettes relative to the feet in this frozen pose.
+local portraitFit={
+    pigman={scale=.24,x=1,y=-40},
+    beefalo={scale=.118,x=-2,y=-31},
+}
+iconFit.axe_menu = iconFit.chop
+iconFit.read_menu = iconFit.read
+
+local function creaturePortrait(parent,model)
+    local UIAnim=require("widgets/uianim")
+    local portrait=parent:AddChild(UIAnim())
+    portrait:SetFacing(model.saddle and FACING_RIGHT or FACING_DOWN)
+    local anim=portrait:GetAnimState()
+    anim:SetBank(model.bank)
+    anim:SetBuild(model.build)
+    if model.override then anim:AddOverrideBuild(model.override) end
+    if model.outfit then
+        require("components/skinner_beefalo")
+        SetBeefaloSkinsOnAnim(anim,model.outfit)
+    end
+    if model.saddle then anim:OverrideSymbol("swap_saddle",model.saddle,"swap_saddle") end
+    anim:SetPercent("idle_loop",0)
+    for _,symbol in ipairs(model.hide) do anim:Hide(symbol) end
+    local fit=portraitFit[model.bank]
+    portrait:SetScale(fit.scale)
+    portrait:SetPosition(fit.x,fit.y)
+    portrait:SetClickable(false)
+end
+
+local function wheelButton(row)
+    local kind, icon = row[1], row[4]
+    local getAtlas = row[5] or GetInventoryItemAtlas
+    local title = label(row[2],row[3])
+    local training = kind=="beefalo"
+    local entry = {
+        label=title, atlas=wheelAtlas(), normal="wickerbottom_folio_rim.tex",
+        widget_scale=training and .80 or .50, hit_radius=68,
+        postinit=function(button)
+            if type(icon)=="table" then
+                creaturePortrait(button.image,icon)
+            else
+                local fit = iconFit[kind]
+                local Image = require("widgets/image")
+                local item = button.image:AddChild(Image(row.atlas or getAtlas(icon), icon))
+                if row.tint then item:SetTint(unpack(row.tint)) end
+                item:SetSize(fit[1], fit[1])
+                item:SetPosition(fit[2], fit[3] - iconDrop)
+                item:SetClickable(false)
+            end
+            if training then
+                local Text = require("widgets/text")
+                local caption = button:AddChild(Text(CHATFONT_OUTLINE,30,title))
+                caption:SetPosition(0,-82)
+                caption:SetClickable(false)
+            end
+            button:SetImageNormalColour(1, 1, 1, 1)
+            button:SetFocusScale(1.05, 1.05, 1)
+        end,
+    }
+    if training then
+        entry.onfocus = function()
+            entry.widget:MoveTo(entry.pos,entry.focus_pos,.1)
+            return true -- this button already displays its name
+        end
+    end
+    return entry
+end
+
+local bookNotes = {
+    book_moon={" · 全地表"," · Entire surface"},
+    book_rain={" · 分片天气与局部湿田"," · Shard weather and local watering"},
+    book_fish={" · 鱼群生成中心"," · School spawn centers"},
+}
+local function bookCommands()
+    local rows = {}
+    for i,id in ipairs(require("wicker_book_catalog").Ordered) do
+        if Prefabs[id] then
+            local title = STRINGS.NAMES[id:upper()] or id
+            rows[#rows+1] = {"read", title, title, id..".tex", choice=id, catalogIndex=i}
+        end
+    end
+    return rows
+end
+
+-- Opening a library shows the full catalog immediately. Refresh stock labels
+-- from this shard without delaying a click or filtering out absent books.
+local libraryTicket, openLibrary = 0, nil
+local function refreshLibrary(ticket, names, ranges, ready)
+    if not openLibrary or ticket ~= libraryTicket or not ThePlayer or not ThePlayer.HUD then return end
+    local stocked = {}
+    for id in (ready or ""):gmatch("[^,]+") do stocked[id] = true end
+    local bookRanges = {}
+    local nextRange = ranges:gmatch("[^,]+")
+    for id in names:gmatch("[^,]+") do bookRanges[id] = tonumber((nextRange())) end
+    openLibrary.quill._wickerBookRanges = bookRanges
+    local wheel = ThePlayer.HUD.controls.spellwheel
+    for _,child in ipairs(openLibrary.items) do
+        child.label = child.description .. (stocked[child.book] and "" or label("（待备书）", " (awaiting a copy)"))
+        if wheel.selected_label._currentwidget == child.widget then wheel.selected_label:SetString(child.label) end
+    end
+end
+
+local function attachMenu(button, parent, rows, inst, index, casts)
+    local wheel = inst.components.spellbook
+    local children = {}
+    local radius = parent=="beefalo_menu" and 136 or 92
+    if parent=="read_menu" then radius = math.max(92, #rows*11) end
+    button.nestedwheel = {name="wicker_"..parent:gsub("_menu$",""),items=children,r=radius,f=radius+5}
+    for i,row in ipairs(rows) do
+        local kind, choice = row[1], row.choice
+        local child = wheelButton(row)
+        children[#children+1] = child
+        if kind=="read" then
+            child.book,child.title = choice,child.label
+            local note = bookNotes[choice]
+            child.description = child.title .. (note and label(unpack(note)) or "")
+            child.label = child.description
+        end
+        local spellId = index
+        if needsPoint[kind] then
+            -- Leave a gap after the root array. Use the full catalog position so
+            -- filtering a missing prefab never changes the IDs of later books.
+            spellId = index + #commands*(1 + (row.catalogIndex or i))
+            casts[spellId] = {wickerOrder=kind, book=choice, onselect=function(quill)
+                Target.Select(quill,child.title or child.label)
+            end}
+        end
+        child.execute = function()
+            wheel:SelectSpell(spellId)
+            wheel:SetSpellName(child.title or child.label)
+            require("wicker_quill_dialogs").Choose(inst,kind,send,catalog,choice)
+        end
+    end
+    if parent=="read_menu" then
+        local draw = button.postinit
+        button.postinit = function(widget)
+            draw(widget)
+            local nativeClick = widget.onclick
+            widget.onclick = function(...)
+                nativeClick(...)
+                libraryTicket = libraryTicket+1
+                openLibrary = {quill=inst,items=children}
+                api.SendModRPCToServer(api.GetModRPC(namespace,"books"),inst,libraryTicket)
+            end
+        end
+    end
+end
+
+function Quill.Configure(inst)
+    inst:AddComponent("spellbook")
+    Target.Configure(inst,commit)
+    local wheel = inst.components.spellbook
+    wheel:SetRadius(148)
+    wheel:SetFocusRadius(153)
+    -- SpellBook:SelectSpell indexes this table by ID. The native HUD enumerates
+    -- its array to draw the ten root buttons; submenu cast records stay off the wheel.
+    local casts = {}
+    local items = setmetatable({}, {__index=casts})
+    for i,row in ipairs(commands) do
+        local kind = row[1]
+        local button = wheelButton(row)
+        items[i] = button
+        button.wickerOrder = needsPoint[kind] and kind or nil
+        button.onselect = function(quill) Target.Select(quill,button.label) end
+        local rows = kind=="read_menu" and bookCommands() or submenus[kind]
+        if rows then
+            attachMenu(button,kind,rows,inst,i,casts)
+        else
+            button.execute = function(quill)
+                require("wicker_quill_dialogs").Choose(quill,kind,send,catalog)
+            end
+        end
+    end
+    wheel:SetItems(items)
+    wheel.opensound = "dontstarve/common/together/book_maxwell/use"
+    wheel.closesound = "dontstarve/common/together/book_maxwell/close"
+    if not TheNet:IsDedicated() then
+        wheel:SetOnOpenFn(function(book)
+            require("wicker_quill_dialogs").Reset()
+            GuideAnimation.SetIcon(book, true)
+        end)
+        wheel:SetOnCloseFn(function(book)
+            if openLibrary and openLibrary.quill==book then openLibrary=nil end
+            GuideAnimation.SetIcon(book, false)
+        end)
+    end
+end
+
+function Quill.Register(env)
+    api = env
+    env.AddComponentPostInit("playercontroller",Target.Bind)
+    env.AddModRPCHandler(namespace,"aim",aim)
+    env.AddModRPCHandler(namespace,"issue",issue)
+    env.AddModRPCHandler(namespace,"supplies",supplies)
+    env.AddModRPCHandler(namespace,"prepare_seeds",prepareSeeds)
+    env.AddModRPCHandler(namespace,"cancel_seeds",function(player,quill,token)
+        require("wicker_player_orders").CancelSeeds(player,quill,token)
+    end)
+    env.AddClientModRPCHandler(namespace,"supply_list",function(ticket,kind,slots)
+        require("wicker_quill_dialogs").SupplyList(ticket,kind,slots)
+    end)
+    env.AddClientModRPCHandler(namespace,"seed_ready",function(ticket,token,message)
+        require("wicker_quill_dialogs").SeedReady(ticket,token,message)
+    end)
+    env.AddModRPCHandler(namespace,"books",visibleBooks)
+    env.AddModRPCHandler(namespace,"dishes",visibleDishes)
+    env.AddModRPCHandler(namespace,"diet",setDiet)
+    env.AddModRPCHandler(namespace,"cookbook_submit",submitCookbook)
+    env.AddClientModRPCHandler(namespace,"feedback",function(message)
+        if type(message) == "string" then ChatHistory:OnSystemMessage(message) end
+    end)
+    env.AddClientModRPCHandler(namespace,"book_list",refreshLibrary)
+    env.AddClientModRPCHandler(namespace,"dish_list",function(ticket,index,total,data,diet,stats)
+        require("wicker_quill_dialogs").DishList(ticket,index,total,data,diet,stats)
+    end)
+    env.AddClientModRPCHandler(namespace,"cookbook_result",function(ticket,ok,message,latest,attempt)
+        if ok=="ok" then ok=true elseif ok=="error" or ok==nil then ok=false end
+        if latest==noDietChange then latest=nil end
+        require("wicker_quill_dialogs").CookbookResult(ticket,ok,message,latest,attempt)
+    end)
+end
+return Quill

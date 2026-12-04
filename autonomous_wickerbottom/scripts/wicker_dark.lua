@@ -1,0 +1,420 @@
+local Forage=require("wicker_foraging")
+local EquippedLight=require("wicker_equipped_light")
+local Dark={}
+Dark.Portable={minerhat=true,lantern=true,torch=true,yellowamulet=true,molehat=true}
+local lamps={"INLIMBO","burnt","outofreach"}
+local storage={treasurechest=true,icebox=true,saltbox=true}
+
+local function workingLight(item)
+    local f=item and item.components.fueled
+    return item and Dark.Portable[item.prefab] and (not f or not f:IsEmpty())
+end
+
+-- A tool action may travel beyond the campfire before its next observation.
+-- Preserve light on the actor throughout the action, including on cave trips.
+function Dark.NeedsEquippedLight(actor,worn,replacement)
+    if not workingLight(worn) or workingLight(replacement) or not Dark.RequiresLight(actor) then return false end
+    for _,v in pairs(actor.components.inventory.equipslots) do
+        if v~=worn and workingLight(v) and EquippedLight.Active(actor,v) then return false end
+    end
+    return true
+end
+
+function Dark.Unsafe(actor)
+    local grue=actor.components.grue
+    if grue then
+        -- Native enterlight, nightvision and area immunity stop this timer,
+        -- including in caves while the surface clock still says daytime.
+        return grue.level~=nil and not actor:IsInLight()
+    end
+    return TheWorld.state.isnight and not actor:IsInLight()
+end
+
+local function lightAt(q)
+    -- The player's LightWatcher uses .075 for entering light and .05 for
+    -- entering darkness. Prefer a destination inside the illuminated area.
+    return TheSim:GetLightAtPoint(q.x,0,q.z,.09)>=.09
+end
+
+-- Probe outside all carried emitters. The light from the item about to be
+-- stowed must not count as the daylight that makes the action safe.
+local function independentLight(actor)
+    local extent=math.max(unpack(TUNING.TORCH_RADIUS))
+    for _,v in pairs(actor.components.inventory.equipslots) do
+        local fx=v._light
+        if type(fx)=="table" and fx.Light then extent=math.max(extent,fx.Light:GetCalculatedRadius()) end
+    end
+    extent=extent+3
+    local pos=actor:GetPosition()
+    return lightAt(pos) and lightAt(pos+Vector3(extent,0,0)) and lightAt(pos-Vector3(extent,0,0))
+        and lightAt(pos+Vector3(0,0,extent)) and lightAt(pos-Vector3(0,0,extent))
+end
+
+function Dark.Moonlit(actor)
+    local state=TheWorld.state
+    return state.isnight and state.isfullmoon and not TheWorld:HasTag("cave")
+        and actor:IsInLight() and independentLight(actor)
+end
+
+function Dark.RequiresLight(actor)
+    if TheWorld:HasTag("cave") then return true end
+    if TheWorld.state.isnight then return not Dark.Moonlit(actor) end
+    if not actor:IsInLight() then return true end
+    -- An eclipse or a local patch of darkness can be hidden by the lamp
+    -- in the slot the next tool or umbrella needs.
+    return EquippedLight.Active(actor) and not independentLight(actor) or false
+end
+
+function Dark.Daylight(actor,nightWindow)
+    local state=TheWorld.state
+    return not state.isnight and (state.isday or state.isdusk) and not TheWorld:HasTag("cave")
+        and nightWindow()>8 and independentLight(actor)
+end
+
+-- Builder's builditem event fires before it auto-equips the product. Record
+-- the subsequent native transitions so a vanished torch has a traceable end.
+function Dark.TrackTorch(item)
+    if item.prefab~="torch" or item._wickerTorchTracked then return end
+    item._wickerTorchTracked=true
+    local function trace(event,owner)
+        local f=item.components.fueled
+        print(string.format("[Wickerbot] TORCH guid=%s event=%s owner=%s fuel=%.1f",
+            tostring(item.GUID),event,owner and owner.prefab or "-",f and f.currentfuel or 0))
+    end
+    local function owner() return item.components.inventoryitem and item.components.inventoryitem.owner end
+    trace("observed",owner())
+    item:ListenForEvent("equipped",function(_,data) trace("equipped",data.owner) end)
+    item:ListenForEvent("unequipped",function(_,data) trace("unequipped",data.owner) end)
+    item:ListenForEvent("onputininventory",function(_,owner) trace("stored",owner) end)
+    item:ListenForEvent("ondropped",function() trace("dropped") end)
+    item:ListenForEvent("onremove",function()
+        local f=item.components.fueled
+        trace(f and f:IsEmpty() and "depleted" or "removed",owner())
+    end)
+end
+
+local function reachable(actor,q,stayLit)
+    local p=actor:GetPosition()
+    if not TheWorld.Map:IsPassableAtPoint(q:Get()) or TheWorld.Map:IsPointNearHole(q)
+        or not TheWorld.Pathfinder:IsClear(p.x,0,p.z,q.x,0,q.z,actor.components.locomotor.pathcaps or {}) then return false end
+    local steps=math.max(1,math.ceil(p:Dist(q)/(stayLit and 2 or 6)))
+    for i=1,steps do
+        local pt=p+(q-p)*(i/steps)
+        if not Forage.SafePoint(actor,pt) or stayLit and not lightAt(pt) then return false end
+    end
+    return true
+end
+
+function Dark.WalkToLight(house,within)
+    local actor=house.actor
+    local p=actor:GetPosition()
+    local candidates={}
+    local function add(q)
+        local d=p:DistSq(q)
+        if d>0.36 and (not within or d<=within*within) and lightAt(q) then candidates[#candidates+1]={pt=q,dist=d} end
+    end
+    -- Probe the facing edge of any live emitter. Many lights are children
+    -- with FX/NOCLICK tags and their parent structures occupy the centre.
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,48,nil,lamps)) do
+        if v.Light and v.Light:IsEnabled() then
+            local q=v:GetPosition()
+            local toward=p-q
+            if toward:LengthSq()>0 then
+                local unit=toward:GetNormalized()
+                for _,r in ipairs({4.5,2.5,1}) do add(q+unit*r) end
+            end
+            add(q)
+        end
+    end
+    -- Light shafts and some attached emitters contribute to the native light
+    -- field without a selectable light entity at the destination.
+    for _,r in ipairs({2,4,8,14,22,32}) do
+        for i=0,11 do
+            local a=i*math.pi/6
+            add(p+Vector3(r*math.cos(a),0,r*math.sin(a)))
+        end
+    end
+    table.sort(candidates,function(a,b) return a.dist<b.dist end)
+    for _,spot in ipairs(candidates) do
+        local q=spot.pt
+        local key=string.format("night_light/%d/%d",math.floor(q.x),math.floor(q.z))
+        if house:available(key) and reachable(actor,q) then
+            local act=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,q)
+            act.wickerStep="REACH_LIGHT"
+            local best,last=math.sqrt(spot.dist),GetTime()
+            act.validfn=function()
+                local dist=actor:GetPosition():Dist(q)
+                if dist<best-.25 then best,last=dist,GetTime() end
+                if not lightAt(q) or not reachable(actor,q) or dist>1 and GetTime()-last>1.5 then
+                    if not act.wickerCancelled then house:failed(key) end
+                    return false
+                end
+                return true
+            end
+            act:AddSuccessAction(function() act.wickerEffect=actor:IsInLight() or lightAt(actor:GetPosition()) end)
+            local function failed() if not act.wickerCancelled then house:failed(key) end end
+            act:AddFailAction(failed)
+            house.submit(act,failed)
+            return true
+        end
+    end
+end
+
+function Dark.NearbyLamp(h,seconds,stayLit,limit,needed)
+    if needed and not needed() then return end
+    local actor,inv=h.actor,h.actor.components.inventory
+    local p=actor:GetPosition()
+    local grue=actor.components.grue
+    local time=grue and grue.level~=nil and grue.nextHitTime or 5
+    local radius=math.min(limit or 24,math.max(4,(time-1)*actor.components.locomotor:GetRunSpeed()))
+    local found=TheSim:FindEntities(p.x,0,p.z,radius,nil,lamps,{"_inventoryitem","structure"})
+    table.sort(found,function(a,b)
+        local looseA,looseB=a.components.inventoryitem~=nil,b.components.inventoryitem~=nil
+        if looseA~=looseB then return looseA end
+        return actor:GetDistanceSqToInst(a)<actor:GetDistanceSqToInst(b)
+    end)
+    local function usable(v)
+        local ii=v:IsValid() and v.components.inventoryitem
+        if not ii or ii.islockedinslot or not h:available(v) or seconds(v)<=0 or inv:CanAcceptCount(v,1)<=0
+            or needed and not needed() then return false end
+        local keep=h:reserved(v.prefab)
+        return keep==0 or (h:counts()[v.prefab] or 0)+(not ii.owner and 1 or 0)>keep
+    end
+    for _,v in ipairs(found) do
+        if usable(v) and not v.components.inventoryitem.owner then
+            local function free()
+                return usable(v) and require("wicker_spare_gear").Unclaimed(h,v) and reachable(actor,v:GetPosition(),stayLit)
+            end
+            if free() and h:pickup(v,free) then return true end
+        elseif storage[v.prefab] and h:available(v) and reachable(actor,v:GetPosition(),stayLit) then
+            local c=v.components.container
+            if c and not c:IsOpenedByOthers(actor) then
+                for i=1,c:GetNumSlots() do
+                    local item=c:GetItemInSlot(i)
+                    if item and usable(item) then
+                        local function valid() return v:IsValid() and usable(item) and c:GetItemInSlot(i)==item
+                            and not c:IsOpenedByOthers(actor) and reachable(actor,v:GetPosition(),stayLit) end
+                        if h:atContainer(v,function()
+                            if not valid() then return false end
+                            c:MoveItemFromCountOfSlot(i,actor,1,actor)
+                            return item:IsValid() and item.components.inventoryitem:GetGrandOwner()==actor
+                        end,valid,"WITHDRAW_LIGHT") then return true end
+                    end
+                end
+            end
+        end
+    end
+end
+
+local refugeTags={"structure","campfire","staffstar","daylight"}
+local hearth={firepit=true,campfire=true,coldfirepit=true,coldfire=true}
+local mushroomLamp={mushroom_light=true,mushroom_light2=true}
+local star={stafflight=true,staffcoldlight=true}
+local refugeRange,refugeReserve=24,20
+
+local function fuelSeconds(f)
+    if not f or f.currentfuel<=0 then return 0 end
+    local rate=f.rate*f.rate_modifiers:Get()
+    return rate>0 and f.currentfuel/rate or math.huge
+end
+
+local function lampSeconds(source)
+    local container=source.components.container
+    if not container then return 0 end
+    local seconds=math.huge
+    local powered=false
+    for _,item in pairs(container.slots) do
+        if item:HasTag("lightbattery") or item:HasTag("spore") or item:HasTag("lightcontainer") then
+            powered=true
+            local p=item.components.perishable
+            if p then
+                local rate=require("wicker_rations").PerishRate(source,item,source)
+                if rate>0 then seconds=math.min(seconds,(p.perishremainingtime or 0)/rate) end
+            end
+        end
+    end
+    -- The first battery to perish may shrink the current pool of light.
+    return powered and seconds or 0
+end
+
+function Dark.HearthRadius(source)
+    -- GetLargestLightRadius() also counts sleeping FX. An equipped torch
+    -- can light the same spot in a dedicated world where those FX are asleep.
+    local largest=0
+    local burnable=source.components.burnable
+    if not burnable or not burnable:IsBurning() then return 0 end
+    for _,fx in ipairs(burnable.fxchildren or {}) do
+        local fire=fx.components and fx.components.firefx
+        local emitter=fire and fire.light or fx
+        if emitter and emitter:IsValid() and not emitter:IsAsleep() and emitter.Light and emitter.Light:IsEnabled() then
+            largest=math.max(largest,emitter.Light:GetCalculatedRadius())
+        end
+    end
+    return largest
+end
+
+local function fixedLight(actor,source,minimum)
+    if not source:IsValid() or source:HasTag("burnt") or source:HasTag("smolder") then return end
+    local c=source.components
+    local temp,heater=actor.components.temperature,c.heater
+    if temp and heater then
+        local body,heat=temp:GetCurrent(),heater:GetHeat(actor)
+        if heat and (body<=5 and heat<body and heater:IsEndothermic()
+            or body>=temp.overheattemp-5 and heat>body and heater:IsExothermic()) then return end
+    end
+    local radius,seconds
+    if hearth[source.prefab] then
+        if not (c.burnable and c.burnable:IsBurning() and c.fueled and c.fueled.consuming) then return end
+        radius=Dark.HearthRadius(source)
+        seconds=fuelSeconds(c.fueled) -- includes the native rain burn rate
+    elseif source.Light and source.Light:IsEnabled() and not source:IsAsleep() then
+        if star[source.prefab] and not source._killed then
+            seconds=c.timer and c.timer:GetTimeLeft("extinguish")
+        elseif source.prefab=="booklight" and source.persists and source.kill_task then
+            seconds=GetTaskRemaining(source.kill_task)
+        elseif (mushroomLamp[source.prefab] or source:HasTag("lantern_post")) and not (c.burnable and c.burnable:IsBurning()) then
+            seconds=lampSeconds(source)
+        end
+        if seconds then radius=source.Light:GetCalculatedRadius() end
+    end
+    if radius and radius>0 and seconds and seconds>=(minimum or refugeReserve) then
+        -- Use only the inner half of this particular emitter's native radius.
+        -- The aggregate field can also contain the hand torch about to be stowed.
+        return math.min(refugeRange,radius*.5),seconds
+    end
+end
+
+function Dark.FixedLightAt(actor,pos,minimum,previous)
+    if not actor:IsInLight() or not lightAt(pos) then return end
+    if previous then
+        local radius,seconds=fixedLight(actor,previous,minimum)
+        if radius and pos:DistSq(previous:GetPosition())<=radius*radius then return previous,seconds end
+    end
+    for _,source in ipairs(TheSim:FindEntities(pos.x,0,pos.z,refugeRange,nil,lamps,refugeTags)) do
+        local radius,seconds=fixedLight(actor,source,minimum)
+        if radius and pos:DistSq(source:GetPosition())<=radius*radius then return source,seconds end
+    end
+end
+
+local function fixedAt(actor,pos)
+    if Forage.SafePoint(actor,pos) then return Dark.FixedLightAt(actor,pos) end
+end
+
+function Dark.OtherFixedLight(actor,except,seconds)
+    if not actor:IsInLight() then return false end
+    local pos=actor:GetPosition()
+    for _,source in ipairs(TheSim:FindEntities(pos.x,0,pos.z,refugeRange,nil,lamps,refugeTags)) do
+        if source~=except then
+            local radius,life=fixedLight(actor,source,math.min(seconds,refugeReserve))
+            if radius and life>=seconds and pos:DistSq(source:GetPosition())<=radius*radius then return true end
+        end
+    end
+    return false
+end
+
+function Dark.AtRainRefuge(actor)
+    return fixedAt(actor,actor:GetPosition())~=nil
+end
+
+local function litApproach(actor,point,time)
+    for _,item in pairs(actor.components.inventory.equipslots) do
+        if workingLight(item) and EquippedLight.Active(actor,item)
+            and fuelSeconds(item.components.fueled)>time+2 then return reachable(actor,point,false) end
+    end
+    return actor:IsInLight() and reachable(actor,point,true)
+end
+
+function Dark.SafeApproach(actor,point,seconds)
+    if Dark.RequiresLight(actor) then return litApproach(actor,point,seconds) end
+    return reachable(actor,point,false)
+end
+
+function Dark.CanReachWithLight(actor,point)
+    local seconds=actor:GetPosition():Dist(point)/math.max(.1,actor.components.locomotor:GetRunSpeed())
+    return litApproach(actor,point,seconds)
+end
+
+-- A hungry actor in firelight may use a nearby fridge. Check the walk to
+-- its interaction side, including the dark space between two lit endpoints.
+function Dark.WorkAccess(actor,target,point)
+    if not TheWorld.state.isnight and not TheWorld:HasTag("cave") then return true end
+    local vision=actor.components.playervision
+    if vision and vision:HasNightVision() or Dark.Moonlit(actor) then return true end
+    local origin=actor:GetPosition()
+    point=target and target:GetPosition() or point
+    if not point then return true end
+    local distance=origin:Dist(point)
+    local radius=target and target:GetPhysicsRadius(0)+actor:GetPhysicsRadius(0)+.2 or .1
+    if distance<=radius then return actor:IsInLight() end
+    local edge=point+(origin-point)*(radius/distance)
+    local seconds=2*(distance-radius)/math.max(.1,actor.components.locomotor:GetRunSpeed())+4
+    if litApproach(actor,edge,seconds) then return true end
+    for _,item in ipairs(actor.components.inventory:FindItems(workingLight)) do
+        local eq=item.components.equippable
+        if eq and not eq:IsEquipped() and not eq:IsRestricted(actor) and fuelSeconds(item.components.fueled)>seconds+2 then
+            return false,item
+        end
+    end
+    return false
+end
+
+local function refugeKey(source) return "rain_refuge/"..tostring(source.GUID) end
+
+function Dark.RainRefuge(house)
+    local actor=house.actor
+    local p=actor:GetPosition()
+    local source,seconds=fixedAt(actor,p)
+    if source then return {source=source,point=p,here=true,distance=0,seconds=seconds} end
+    local best
+    local speed=math.max(.1,actor.components.locomotor:GetRunSpeed())
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,refugeRange,nil,lamps,refugeTags)) do
+        local radius,life=fixedLight(actor,v)
+        if radius and house:available(refugeKey(v)) then
+            local center=v:GetPosition()
+            local towards=p-center
+            if towards:LengthSq()>0 then
+                local u=towards:GetNormalized()
+                -- Stand off the structure, leaving room for the stock WALKTO
+                -- stopping distance. Try either side if the nearest spot is blocked.
+                local offset=math.max(v:GetPhysicsRadius(0)+.25,math.min(4,radius*.58))
+                for _,angle in ipairs({0,math.pi/3,-math.pi/3,math.pi}) do
+                    local ca,sa=math.cos(angle),math.sin(angle)
+                    local q=center+Vector3(u.x*ca-u.z*sa,0,u.x*sa+u.z*ca)*offset
+                    local dist=p:Dist(q)
+                    local eta=dist/speed
+                    if offset<radius and (not best or dist<best.distance) and life>=refugeReserve+eta and lightAt(q)
+                        and litApproach(actor,q,eta) then
+                        best={source=v,point=q,here=false,distance=dist,seconds=life}
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+
+function Dark.WorkRainRefuge(house,plan)
+    if not plan or plan.here then return false end
+    local actor,source,point=house.actor,plan.source,plan.point
+    local key=refugeKey(source)
+    local function valid()
+        local radius,seconds=fixedLight(actor,source)
+        if not radius or point:DistSq(source:GetPosition())>radius*radius or not lightAt(point) then return false end
+        local eta=actor:GetPosition():Dist(point)/math.max(.1,actor.components.locomotor:GetRunSpeed())
+        return seconds>=refugeReserve+eta and litApproach(actor,point,eta)
+    end
+    if not house:available(key) or not valid() then return false end
+    local act=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,point)
+    act.wickerStep="REACH_RAIN_LIGHT"
+    act.validfn=valid
+    act:AddSuccessAction(function()
+        act.wickerEffect=Dark.AtRainRefuge(actor)
+        if not act.wickerEffect then house:failed(key) end
+    end)
+    local function failed() if not act.wickerCancelled then house:failed(key) end end
+    act:AddFailAction(failed)
+    house.submit(act,failed)
+    return true
+end
+
+return Dark

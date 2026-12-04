@@ -1,0 +1,15 @@
+<Atlas>
+  <Texture filename="wicker_guide_turn.tex" />
+  <Elements>
+    <Element name="wicker_command_book.tex" u1="0.001953125" u2="0.248046875" v1="0.751953125" v2="0.998046875" />
+    <Element name="wicker_command_book_open.tex" u1="0.251953125" u2="0.498046875" v1="0.751953125" v2="0.998046875" />
+    <Element name="wicker_guide_turn_1.tex" u1="0.501953125" u2="0.748046875" v1="0.751953125" v2="0.998046875" />
+    <Element name="wicker_guide_turn_2.tex" u1="0.751953125" u2="0.998046875" v1="0.751953125" v2="0.998046875" />
+    <Element name="wicker_guide_turn_3.tex" u1="0.001953125" u2="0.248046875" v1="0.501953125" v2="0.748046875" />
+    <Element name="wicker_guide_turn_4.tex" u1="0.251953125" u2="0.498046875" v1="0.501953125" v2="0.748046875" />
+    <Element name="wicker_guide_turn_5.tex" u1="0.501953125" u2="0.748046875" v1="0.501953125" v2="0.748046875" />
+    <Element name="wicker_guide_turn_6.tex" u1="0.751953125" u2="0.998046875" v1="0.501953125" v2="0.748046875" />
+    <Element name="wicker_guide_turn_7.tex" u1="0.001953125" u2="0.248046875" v1="0.251953125" v2="0.498046875" />
+    <Element name="wicker_guide_turn_8.tex" u1="0.251953125" u2="0.498046875" v1="0.251953125" v2="0.498046875" />
+  </Elements>
+</Atlas>

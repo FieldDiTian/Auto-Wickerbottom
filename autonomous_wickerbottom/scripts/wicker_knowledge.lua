@@ -1,0 +1,382 @@
+-- Query the live server registries and collections; never spawn sample items.
+local Knowledge = {}
+local Materials=require("wicker_materials")
+Knowledge.Products=require("wicker_yields").Describe
+
+function Knowledge.Recipes(product)
+    local result = {}
+    for name, data in pairs(AllRecipes) do
+        if (not product or data.product == product) and GetValidRecipe(name) then
+            result[#result+1] = data
+        end
+    end
+    table.sort(result, function(a,b) return a.name < b.name end)
+    return result
+end
+
+function Knowledge.CookingRecipes(cooker)
+    return require("cooking").recipes[cooker]
+end
+
+-- A target means a scene/use/equipped action. A point means an action at
+-- that position (optionally under the target). Neither means an inventory action.
+function Knowledge.Actions(actor, item, target, point)
+    local picker = actor.components.playeractionpicker
+    local result, seen = {}, {}
+    if not picker or item and not item:IsValid() or target and not target:IsValid() then return result end
+    local equipped = item and item.components.equippable and
+        actor.components.inventory:GetEquippedItem(item.components.equippable.equipslot) == item
+    local function collect(list)
+        for _, action in ipairs(list) do
+            if not seen[action.action] and action:IsValid() then
+                result[#result+1], seen[action.action] = action, true
+            end
+        end
+    end
+    for _, right in ipairs({false, true}) do
+        if point then
+            if item then collect(picker:GetPointActions(point, item, right, target)) end
+        elseif target then
+            if item then
+                if equipped then collect(picker:GetEquippedItemActions(target, item, right)) end
+                collect(picker:GetUseItemActions(target, item, right))
+            else
+                collect(picker:GetSceneActions(target, right))
+            end
+        elseif item then
+            collect(picker:GetInventoryActions(item, right))
+        end
+    end
+    return result
+end
+
+-- Forecast the ordinary DoToolWork / FiniteUses paths. Several modded
+-- hooks (and the native lunar crystal recoil callback) mutate the world, so
+-- observations never invoke effect callbacks. The actual hit still runs them.
+local function toolStats(actor,item,action,target)
+    if not item or not item:IsValid() then return end
+    local c=item.components
+    local tool,eq,f=c.tool,c.equippable,c.finiteuses
+    if not tool or not tool:CanDoAction(action) or not eq or eq:IsRestricted(actor)
+        or c.inventoryitem and c.inventoryitem.islockedinslot or item:HasTag("usesdepleted") then return end
+    local left=f and f:GetUses() or math.huge
+    if left<=0 then return end
+    local work=target and target.components.workable
+    if target and (not target:IsValid() or not work or not work:CanBeWorked() or work:GetWorkAction()~=action) then return end
+    if work and work.tough and not actor:HasTag("toughworker") and not tool:CanDoToughWork() then return end
+    local power=work and tool:GetEffectiveness(action) or 1
+    local multiplier=actor.components.workmultiplier
+    if multiplier then power=power*multiplier:GetMultiplier(action) end
+    if power<=0 then return end
+    local needed=work and work:GetWorkLeft() or 1
+    -- WorkedBy_Internal finishes a remaining unit (or less) in one hit.
+    local hits=math.ceil(math.max(0,needed-1)/power)
+    if needed-hits*power>=.01 then hits=hits+1 end
+    hits=math.max(1,hits)
+    local cost=f and f.consumption[action] or 0
+    local efficient=actor.components.efficientuser
+    if efficient then cost=cost*(efficient:GetMultiplier(action) or 1) end
+    -- Native tools with a fraction of a use left still deliver the last hit.
+    local remaining=cost>0 and math.ceil(left/cost) or math.huge
+    local special=c.fueled or c.hunger or f and f.modifyuseconsumption
+    local total=f and f.total or 1
+    return {finish=remaining>=hits,loss=hits*cost/math.max(total,1),hits=hits,
+        fraction=f and f:GetPercent() or 1,special=special~=nil and special~=false}
+end
+
+local function preferable(a,b)
+    if not b then return true end
+    if a.finish~=b.finish then return a.finish end
+    if a.held~=b.held then return a.held end
+    if a.ground~=b.ground then return a.ground end
+    if a.special~=b.special then return not a.special end
+    if math.abs(a.loss-b.loss)>.000001 then return a.loss<b.loss end
+    if a.hits~=b.hits then return a.hits<b.hits end
+    if a.fraction~=b.fraction then return a.fraction<b.fraction end
+    if a.inHand~=b.inHand then return a.inHand end
+    if a.distance~=b.distance then return a.distance<b.distance end
+    return a.item.GUID<b.item.GUID
+end
+
+function Knowledge.ToolUsable(house,item,action,target)
+    if not toolStats(house.actor,item,action,target) then return false end
+    local keep=house:reserved(item.prefab)
+    if keep<=0 then return true end
+    local n=0
+    local function count(v)
+        if v.prefab==item.prefab and not v:HasTag("usesdepleted") then n=n+1 end
+    end
+    house:eachStock(count)
+    for _,v in pairs(house.actor.components.inventory.equipslots) do count(v) end
+    if not item.components.inventoryitem.owner then n=n+1 end
+    return n>keep
+end
+
+function Knowledge.FindTool(house,action,target)
+    local actor=house.actor
+    local inv=actor.components.inventory
+    local hand=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
+    local best,blocked
+    local function consider(item,held,ground)
+        local candidate=toolStats(actor,item,action,target)
+        if not candidate or not house:available(item) then return end
+        if house:reserved(item.prefab)>0 and not Knowledge.ToolUsable(house,item,action,target) then return end
+        if not held and inv:CanAcceptCount(item,1)<=0 then blocked=blocked or item; return end
+        candidate.item,candidate.held,candidate.inHand,candidate.ground=item,held,item==hand,ground==true
+        local owner=item.components.inventoryitem.owner
+        local location=not held and (owner or item)
+        candidate.distance=location and actor:GetDistanceSqToInst(location) or 0
+        if preferable(candidate,best) then best=candidate end
+    end
+    if hand then consider(hand,true) end
+    house:eachStock(consider)
+    if house.materialSources and not (best and best.held and best.finish) then
+        Materials.EachGroundTool(house,action,function(v) consider(v,false,true) end)
+    end
+    if best then
+        local ground=best.ground and {kind="material_pickup",prefab=best.item.prefab,entity=best.item}
+        return best.item,best.held,ground
+    end
+    return nil,nil,nil,blocked
+end
+
+local function copy(t)
+    local b = {}
+    for k,v in pairs(t) do b[k] = v end
+    return b
+end
+
+local function eligible(item) return not item:HasTag("nocrafting") end
+
+local function stock(house)
+    local counts,carried = {},{}
+    local function count(item,held)
+        if eligible(item) then
+            local n = item.components.stackable and item.components.stackable:StackSize() or 1
+            counts[item.prefab] = (counts[item.prefab] or 0) + n
+            if held then carried[item.prefab]=(carried[item.prefab] or 0)+n end
+        end
+    end
+    house:eachStock(count)
+    local active = house.actor.components.inventory:GetActiveItem()
+    if active then count(active,true) end
+    for name,n in pairs(counts) do counts[name] = n-house:reserved(name) end
+    return counts,carried
+end
+
+-- A station contributes bonuses exactly in the BONUS_TECH disciplines.
+-- Other disciplines (for example a station-specific currency) are not boosted.
+local function treesAt(builder, machine)
+    local tree = copy(machine.components.prototyper.trees)
+    local definitions = require("techtree")
+    for _, kind in ipairs(definitions.BONUS_TECH) do
+        local key = string.lower(kind)
+        tree[kind] = (tree[kind] or 0) + (builder[definitions.AVAILABLE_TECH_BONUS[kind] or key.."_bonus"] or 0)
+            + (builder[definitions.AVAILABLE_TECH_TEMPBONUS[kind] or key.."_tempbonus"] or 0)
+    end
+    return tree
+end
+
+local function stationGrants(station, recipe)
+    local maker = station and station.components.craftingstation
+    return maker and maker:KnowsRecipe(recipe.name) and (maker:GetRecipeCraftingLimit(recipe.name) or 1)>0
+end
+
+local function materialsAt(recipe, trees)
+    for _,v in ipairs(recipe.tech_ingredients) do
+        if not IsTechIngredient(v.type) or v.type:sub(-9) ~= "_material"
+            or (trees[v.type:sub(1,-10):upper()] or 0) < v.amount then return false end
+    end
+    return true
+end
+
+local function recipeSkin(actor, recipe)
+    if recipe.unlocks_from_skin and actor.userid and actor.userid ~= "" then
+        for _,skin in ipairs(PREFAB_SKINS[recipe.product] or {}) do
+            if ValidateRecipeSkinRequest(actor.userid, recipe.product, skin) then return skin end
+        end
+    end
+end
+
+local function access(house, recipe)
+    local builder = house.actor.components.builder
+    if recipe.product and recipe.product:sub(1,5)=="book_" and require("wicker_books").Rules[recipe.product] then return false end
+    if recipe.placer or not builder:CanLearn(recipe.name) then return false end
+    if recipe.getlimitedrecipecount and recipe:getlimitedrecipecount(house.actor) <= 0 then return false end
+    if recipe.unlocks_from_skin and not recipeSkin(house.actor, recipe) then return false end
+    local known = builder:KnowsRecipe(recipe)
+    local current = builder.current_prototyper
+    if (known or CanPrototypeRecipe(recipe.level, builder.accessible_tech_trees))
+        and (not recipe.manufactured or current and current:IsValid() and current.components.prototyper and (stationGrants(current, recipe)
+            or CanPrototypeRecipe(recipe.level, current.components.prototyper.trees)))
+        and materialsAt(recipe, builder.accessible_tech_trees)
+        and builder.station_recipes[recipe.name] ~= 0 then return true end
+    for _,station in ipairs(house.nearby or {}) do
+        local proto = station:IsValid() and station.components.prototyper
+        if proto and station ~= current and house:available(station) and station:HasTag("prototyper")
+            and not station:HasOneOfTags(builder.exclude_tags)
+            and (not proto.restrictedtag or house.actor:HasTag(proto.restrictedtag))
+            and (not proto.overridecanuseprototyper or proto:CanUsePrototyper(house.actor)) then
+            local trees = treesAt(builder, station)
+            local granted = stationGrants(station, recipe)
+            if (known or granted or CanPrototypeRecipe(recipe.level, trees))
+                and (not recipe.manufactured or granted or CanPrototypeRecipe(recipe.level, proto.trees))
+                and materialsAt(recipe, trees) then return true, station end
+        end
+    end
+    return false
+end
+
+-- Product aliases added by mods and alternate vanilla recipes share an index
+-- only within the current simulation tick. Event/game-mode validity is checked
+-- when an entry is used.
+local index, indexTime, registry
+local function alternatives(product)
+    local now = GetTime()
+    if now ~= indexTime or AllRecipes ~= registry then
+        index, indexTime, registry = {}, now, AllRecipes
+        for name,r in pairs(AllRecipes) do
+            if r.product and r.product ~= name then
+                local names = index[r.product] or {}
+                index[r.product] = names
+                names[#names+1] = name
+            end
+        end
+        for _, names in pairs(index) do table.sort(names) end
+    end
+    local result = {}
+    local literal = GetValidRecipe(product)
+    if literal and literal.product == product then result[1] = literal end
+    for _,name in ipairs(index[product] or {}) do
+        local r = GetValidRecipe(name)
+        if r then result[#result+1] = r end
+    end
+    return result
+end
+
+-- Plan the complete bill of materials before suggesting the first action.
+-- Each recipe branch owns a ledger so a rejected alternative consumes nothing.
+local function resolve(house, recipe, runs, state, path, done)
+    if path[recipe.product] then return nil, "recipe_cycle:"..recipe.product end
+    local allowed, station = access(house, recipe)
+    if not allowed then return nil, "recipe_unavailable:"..recipe.name end
+    local actor, builder = house.actor, house.actor.components.builder
+    local start = {left=copy(state.left), carried=state.carried, character=copy(state.character), first=state.first}
+    path = copy(path)
+    path[recipe.product] = true
+    for _,ing in ipairs(recipe.character_ingredients) do
+        local cost = (start.character[ing.type] or 0) + runs*ing.amount
+        if not builder:HasCharacterIngredient({type=ing.type,amount=cost}) then return nil, "character_ingredient:"..ing.type end
+        start.character[ing.type] = cost
+    end
+
+    local function required(ing)
+        return math.max(1, RoundBiasedUp(ing.amount*builder.ingredientmod))
+    end
+    local function finish(plan)
+        if not plan.first then
+            for _,ing in ipairs(recipe.ingredients) do
+                local amount = required(ing)
+                -- Inventory:Has(...,true) includes opened chests. Opening the
+                -- source must not cancel the withdrawal before it transfers.
+                local held=state.carried[ing.type] or 0
+                if held<amount then
+                    local _, raw = actor.components.inventory:Has(ing.type, amount)
+                    plan.first = {kind="fetch", recipe=recipe, prefab=ing.type, total=raw+amount-held}
+                    break
+                end
+            end
+            if not plan.first then plan.first = {kind=station and "station" or "craft", recipe=recipe, station=station} end
+        end
+        return done(plan)
+    end
+
+    local function ingredient(i, plan)
+        local ing = recipe.ingredients[i]
+        if not ing then return finish(plan) end
+        local name, each = ing.type, required(ing)
+        local amount = ing.amount > 0 and each*runs or each
+        local available = plan.left[name] or -house:reserved(name)
+        local deficit = amount-available
+        if deficit <= 0 then
+            if ing.amount > 0 then plan.left[name] = available-amount end
+            return ingredient(i+1, plan)
+        end
+        -- Validate the remaining bill inside each alternative. Two branches
+        -- may both work alone while only one leaves materials for the next item.
+        for _,candidate in ipairs(alternatives(name)) do
+            local output = candidate.override_numtogive_fn and candidate.override_numtogive_fn(candidate, actor) or candidate.numtogive
+            if output and output > 0 then
+                local n = math.ceil(deficit/output)
+                local completed = resolve(house, candidate, n, plan, path, function(filled)
+                    local left = filled.left[name] or -house:reserved(name)
+                    filled.left[name] = left+n*output-(ing.amount > 0 and amount or 0)
+                    return ingredient(i+1, filled)
+                end)
+                if completed then return completed end
+            end
+        end
+        return nil, "missing:"..name
+    end
+    return ingredient(1, start)
+end
+
+local function complete(plan) return plan end
+
+function Knowledge.Plan(house, name, onHandOnly)
+    local literal = GetValidRecipe(name)
+    local candidates = literal and literal.product ~= name and {literal} or alternatives(name)
+    local reason = "no_recipe:"..name
+    if #candidates == 0 then return nil, reason end
+    local counts,carried=stock(house)
+    local state = {left=counts, carried=carried, character={}}
+    for _, recipe in ipairs(candidates) do
+        local planned, why = resolve(house, recipe, 1, state, {}, complete)
+        if planned and (not onHandOnly or planned.first.kind=="craft" and planned.first.recipe==recipe) then return planned.first end
+        reason = why or reason
+    end
+    return nil, reason
+end
+
+function Knowledge.Craft(house, name, onHandOnly, neededFor)
+    local function plan()
+        if not neededFor or neededFor() then return Knowledge.Plan(house,name,onHandOnly) end
+    end
+    local step = plan()
+    if not step then return false end
+    if step.kind == "fetch" then
+        local function needed()
+            local fresh = plan()
+            return fresh and fresh.kind == "fetch" and fresh.prefab == step.prefab and fresh.total == step.total
+        end
+        return house:fetch(step.prefab, step.total, needed, eligible)
+    elseif step.kind == "station" then
+        local position = step.station:GetPosition()
+        local heading = step.station:GetAngleToPoint(house.actor.Transform:GetWorldPosition()) * DEGREES
+        local offset = FindWalkableOffset(position, heading, math.min(1.5, TUNING.RESEARCH_MACHINE_DIST/2), 12, false, false)
+        return offset ~= nil and house:walkOut(step.station,position+offset,function()
+            local fresh=plan()
+            return fresh and (fresh.kind=="craft" or fresh.kind=="station" and fresh.station==step.station)
+        end)
+    end
+    local actor, recipe = house.actor, step.recipe
+    local builder = actor.components.builder
+    if not actor.components.inventory:IsOpenedBy(actor) or not builder:HasIngredients(recipe) then return false end
+    local skin = recipeSkin(actor, recipe)
+    if recipe.canbuild and not recipe.canbuild(recipe, actor, actor:GetPosition(), nil, builder.current_prototyper, skin) then return false end
+    builder:MakeRecipeFromMenu(recipe, skin)
+    local act = actor:GetBufferedAction() or actor.components.locomotor.bufferedaction
+    if not act or act.action ~= ACTIONS.BUILD or act.recipe ~= recipe.name then return false end
+    act.wickerStep = "craft_"..recipe.name
+    if not recipe.manufactured then act.wickerExpectedProduct=recipe.product end
+    local nativeValid = act.validfn
+    act.validfn = function(action)
+        if nativeValid and not nativeValid(action) then return false end
+        local fresh = plan()
+        return fresh ~= nil and fresh.kind == "craft" and fresh.recipe == recipe and builder:HasIngredients(recipe)
+    end
+    house.submit(act, nil, true)
+    return true
+end
+
+return Knowledge
