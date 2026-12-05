@@ -197,3 +197,14 @@ assert(Meals.PredictedGain(actor,{sanity=15,health=-3,hunger=25,foodtype=FOODTYP
 assert(not Meals.PredictedGain(actor,{sanity=15,health=-3,hunger=25,foodtype=FOODTYPE.VEGGIE},"hunger",1))
 h.bookSanityTarget=nil;assert(not Meals.NeedsFood(actor,h))
 print(native and "PASS field meals with installed native COOK and cookable/cooker" or "PASS field meals and interrupted fire cooking")
+
+reset()
+actor.components.hunger.current=1
+actor.components.sanity.current,actor.components.sanity.max=80,250
+raw=food("green_cap","green_cap_cooked",12.5,-50,.9)
+inv:GiveItem(raw)
+package.loaded.wicker_rations={EatCarried=no}
+assert(Meals.EatCarriedInDanger(h) and pending.item==raw and pending.validfn(),
+    "eat a carried green cap when starvation is imminent during a retreat")
+reserves.green_cap=1
+assert(not pending.validfn(),"honor a newly reserved serving before the native bite")

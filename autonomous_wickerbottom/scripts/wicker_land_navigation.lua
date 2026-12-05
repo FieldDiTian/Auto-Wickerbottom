@@ -120,7 +120,10 @@ local function usableGoals(actor,goal,reach)
     local angle=math.atan2(from.z-goal.z,from.x-goal.x)
     for i=0,15 do
         local theta=angle+math.ceil(i/2)*(i%2==1 and -1 or 1)*math.pi/8
-        local x,z=goal.x+(reach-.10)*math.cos(theta),goal.z+(reach-.10)*math.sin(theta)
+        -- WALKTO may finish .15 units short. Leave room for that stop
+        -- inside the range of the original action at the edge of the bank.
+        local radius=math.max(0,reach-.30)
+        local x,z=goal.x+radius*math.cos(theta),goal.z+radius*math.sin(theta)
         if footing(map,x,z,r,deck) then goals[#goals+1]=Vector3(x,0,z) end
     end
     return goals
@@ -133,7 +136,8 @@ local function tileKey(x,z) return x.."/"..z end
 -- A bounded A* on four-connected land tiles. Four-connected edges cannot
 -- slip diagonally between two ocean tiles. The returned path is smoothed with
 -- native line-of-sight and a footprint check before each submitted waypoint.
-local function search(actor,start,goals)
+local function search(actor,start,goals,canWalk)
+    canWalk=canWalk or visible
     local gx,gz=goals[1].x,goals[1].z
     local x0,_,z0=TheWorld.Map:GetTileCenterPoint(start.x,0,start.z)
     local function priority(x,z,g) return g+math.sqrt((x-gx)^2+(z-gz)^2) end
@@ -146,7 +150,7 @@ local function search(actor,start,goals)
     end
     for ix=-1,1 do for iz=-1,1 do
         local p=Vector3(x0+TILE*ix,0,z0+TILE*iz)
-        if visible(actor,start,p) then insert(ix,iz,p,math.sqrt(start:DistSq(p))) end
+        if canWalk(actor,start,p) then insert(ix,iz,p,math.sqrt(start:DistSq(p))) end
     end end
     for _=1,LIMIT do
         if #queue==0 then return end
@@ -157,7 +161,7 @@ local function search(actor,start,goals)
         queue[#queue]=nil
         if best[node.key]==node.g then
             for _,goal in ipairs(goals) do
-                if closeEnough(node.p,goal,7) and visible(actor,node.p,goal) then
+                if closeEnough(node.p,goal,7) and canWalk(actor,node.p,goal) then
                     local path={goal}
                     while node do table.insert(path,1,node.p); node=node.parent end
                     return path
@@ -169,7 +173,7 @@ local function search(actor,start,goals)
                 local k=tileKey(ix,iz)
                 if not best[k] or cost<best[k] then
                     local p=Vector3(x0+TILE*ix,0,z0+TILE*iz)
-                    if visible(actor,node.p,p) then insert(ix,iz,p,cost,node) end
+                    if canWalk(actor,node.p,p) then insert(ix,iz,p,cost,node) end
                 end
             end
         end
@@ -187,22 +191,24 @@ end
 -- Food and water planners need the length of both legs before committing.
 -- Nearby banks share the tile search; every concrete leg is rechecked for
 -- the exact endpoints, and the caller still checks animals, light and time.
-function Nav.Itinerary(actor,from,to)
-    if not TheWorld.Map.GetTileCenterPoint or Nav.Leg(actor,from,to) then return end
+function Nav.Itinerary(actor,from,to,checkWalls,canWalk,profile)
+    if not TheWorld.Map.GetTileCenterPoint then return end
+    if canWalk and canWalk(actor,from,to) or not canWalk and Nav.Leg(actor,from,to,checkWalls) then return end
+    canWalk=canWalk or visible
     local now=GetTime()
     local memo=actor._wickerCoastalTrips
     if not memo or now>=memo.expires then
         memo={expires=now+12,paths={}}
         actor._wickerCoastalTrips=memo
     end
-    local key=tileKey(math.floor(from.x/TILE),math.floor(from.z/TILE))..">"..
+    local key=(profile or "land")..":"..tileKey(math.floor(from.x/TILE),math.floor(from.z/TILE))..">"..
         tileKey(math.floor(to.x/TILE),math.floor(to.z/TILE))
     local path=memo.paths[key]
     if path==nil then
         if memo.at~=now then memo.at,memo.searched=now,0 end
         if memo.searched>=2 then return end
         memo.searched=memo.searched+1
-        path=search(actor,from,{to}) or false
+        path=search(actor,from,{to},canWalk) or false
         memo.paths[key]=path
     end
     if not path then return end
@@ -212,7 +218,7 @@ function Nav.Itinerary(actor,from,to)
         local found
         for i=#path,index,-1 do
             local point=i==#path and to or path[i]
-            if closeEnough(origin,point,28) and visible(actor,origin,point) then
+            if closeEnough(origin,point,28) and canWalk(actor,origin,point) then
                 result[#result+1]=point
                 origin,index,found=point,i+1,true
                 break

@@ -132,7 +132,7 @@ function Ghost.Work(house)
     if acted~=nil then return acted,reason,delay,signal end
     local hearth=TheWorld.components.wicker_hearth
     local function rescueBase()
-        return house.currentHome and house.currentHome() or hearth and (hearth:GetHome() or hearth.lastHome)
+        return house.currentHome and house.currentHome() or hearth and hearth:GetHome()
     end
     local home=rescueBase()
     if home and actor:GetPosition():DistSq(home)>6^2 then

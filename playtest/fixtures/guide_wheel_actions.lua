@@ -38,7 +38,7 @@ world:PushEvent("ms_forceprecipitation",false)
 actor.Physics:Teleport(mark.x-1,0,mark.z)
 player.Physics:Teleport(mark.x,0,mark.z-4)
 for _,v in ipairs(TheSim:FindEntities(mark.x,0,mark.z,17,nil,{"INLIMBO"},{"CHOP_workable","MINE_workable","DIG_workable"})) do v:Remove() end
-hearth:Claim(place("firepit",-4,2))
+hearth:SetHome(place("firepit",-4,2):GetPosition())
 for _,name in ipairs({"twigs","cutgrass","rocks","flint","charcoal","poop","lightbulb","pigskin","goldnugget","berries","seeds","log"}) do hearth:SetTarget(name,0) end
 local inv=actor.components.inventory
 give(inv,"pickaxe");give(inv,"shovel");give(inv,"axe");give(inv,"meat_dried",5);give(inv,"lantern")

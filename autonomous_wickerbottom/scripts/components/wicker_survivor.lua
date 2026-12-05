@@ -49,11 +49,11 @@ function Survivor:Record(event,task,reason,observation)
     if self.pastures and self.pastures.trip and task.id=="resources" and (event=="failed" or event=="interrupted") then
         self.pastures.trip.interrupted=true
     end
-    if self.exchange and self.exchange.id==task.id and (event=="failed" or event=="interrupted") then
+    if self.exchange and (self.exchange.id==task.id or self.exchange.forGold and task.id=="gold_trade") and (event=="failed" or event=="interrupted") then
         local changeRoute=self.exchange.id=="gold_trade" and
             require("wicker_trade_routes").Interrupted(self,task,event,reason,observation)
         self.exchange.disrupted=true
-        if self.exchange.phase=="outbound" and reason~="world_reload" and not changeRoute then self.exchange.cancelCause=reason end
+        if self.exchange.phase=="outbound" and event=="failed" and not changeRoute then self.exchange.cancelCause=reason end
         if event=="interrupted" and reason~="world_reload" and self.exchange.phase=="offering" and self.actor then
             local _,carried=self.actor.components.inventory:Has(self.exchange.input,1)
             if carried>=self.exchange.beforeInput then self.exchange=nil end
@@ -93,6 +93,7 @@ end
 -- world knowledge, history and monotonic order IDs; discard the old player's
 -- interruptions, personal claims and pending action receipts on both shards.
 function Survivor:ForgetResident()
+    self.offline,self.moveOrder=nil,nil
     if self.playerOrder then self.lastPlayerOrder="指令因遣散结束 / Order ended on dismissal" end
     self.actor,self.machine,self.taskState,self.record=nil,nil,nil,nil
     self.worldEntities,self.pendingRefs,self.subjectsResolved,self.playerOrder=nil,nil,nil,nil
@@ -120,7 +121,7 @@ function Survivor:OnSave()
     for _,id in ipairs(pigRefs) do combined[#combined+1]=id end
     local village,villageRefs=PigVillage.Save(self)
     for _,id in ipairs(villageRefs or {}) do combined[#combined+1]=id end
-    return {preferredDishes=self.preferredDishes,playerOrder=self.playerOrder,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
+    return {offline=self.offline,moveOrder=self.moveOrder,preferredDishes=self.preferredDishes,playerOrder=self.playerOrder,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
         player=record,references=refs,history=self.history,incidents=self.incidents,reading=self.reading,
         timberSites=self.timberSites,bookLoans=BookShelf.Save(self),bookHarvest=self.bookHarvest,bookHarvestSerial=self.bookHarvestSerial,saltTransfer=self.saltTransfer,stonePantry=self.stonePantry,
         meals=self.meals,retreat=self.retreat,pastures=self.pastures,bulbPatches=self.bulbPatches,surfaceBulbs=self.surfaceBulbs,
@@ -131,6 +132,8 @@ function Survivor:OnSave()
 end
 
 function Survivor:OnLoad(data)
+    self.offline=data and data.offline
+    self.moveOrder=data and data.moveOrder
     self.preferredDishes=data and data.preferredDishes or {}
     self.playerOrder=data and data.playerOrder
     self.playerOrderSerial=data and data.playerOrderSerial

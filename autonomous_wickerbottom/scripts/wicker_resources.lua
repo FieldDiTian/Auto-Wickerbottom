@@ -313,7 +313,7 @@ local function barrenTransplant(v)
         and pickable:CanBeFertilized()
 end
 
-local gardenFertilizers={"spoiled_food","poop","guano","compost"}
+local gardenFertilizers={"spoiled_food","rottenegg","poop","guano","compost"}
 local function gardenFertilizer(h,counts)
     for _,name in ipairs(gardenFertilizers) do
         if (counts[name] or 0)>h:reserved(name) then return name end
@@ -322,7 +322,7 @@ end
 
 function Resources.Observe(h,s)
     if not s.home then return end
-    local best,score
+    local best,score,bestCommitted
     local function offer(v,kind,item,urgency,seconds,reason,extra)
         local distance=math.sqrt(h.actor:GetDistanceSqToInst(v))
         if (kind=="bird_harvest" or kind=="shore_fishing") and v.components.inventoryitem and v.components.inventoryitem:GetGrandOwner()==h.actor then
@@ -336,9 +336,12 @@ function Resources.Observe(h,s)
             if recent or following then urgency=math.max(urgency,79) end
         end
         local value=urgency-distance/8
-        if s.resourceSubject and (extra and extra.stockSite or subject(kind,v))==s.resourceSubject then value=value+6 end
-        if not score or value>score or value==score and v.GUID<best.entity.GUID then
-            score=value
+        local same=s.resourceSubject and (extra and extra.stockSite or subject(kind,v))==s.resourceSubject
+        if same then value=value+6 end
+        local committed=same and h.chore and h.chore.id=="resources" or false
+        if bestCommitted and not committed then return end
+        if not score or committed and not bestCommitted or value>score or value==score and v.GUID<best.entity.GUID then
+            score,bestCommitted=value,committed
             best=extra or {}
             best.entity,best.distance,best.kind,best.item=v,distance,kind,item
             best.urgency,best.seconds,best.reason=urgency,seconds,reason
@@ -406,6 +409,7 @@ function Resources.Observe(h,s)
         if v:IsValid() and not v:IsInLimbo() and h:available(v) then
             local name,pos=v.prefab,v:GetPosition()
             local atBase=pos:DistSq(s.home)<=BASE_RADIUS^2
+            local berryPlot=(name=="berrybush" or name=="berrybush2" or name=="berrybush_juicy") and pos:DistSq(s.home)<=48^2
             local gap=deficit(h,s,name)
             if targets[name] and name~="poop" and name~="lightbulb" and gap>0 and isGroundItem(v)
                 and Materials.LocalDrop(h.actor,s.home,v) and h.actor.components.inventory:CanAcceptCount(v,1)>0
@@ -416,9 +420,16 @@ function Resources.Observe(h,s)
                     local option=manurePlan(h,s,v)
                     if option then offer(v,option.kind,option.item,option.urgency,option.seconds,option.reason,option) end
                 end
-            elseif atBase and barrenTransplant(v) then
+            elseif (atBase or berryPlot) and barrenTransplant(v) then
                 local fertilizer=gardenFertilizer(h,s.counts)
-                if fertilizer then offer(v,"feed_transplant",fertilizer,63,4,"fertilize barren home "..name) end
+                if fertilizer then
+                    local restoreFruit=berryPlot and not TheWorld.state.iswinter
+                        and (s.counts.berries or 0)+2*(s.counts.berries_juicy or 0)<8
+                    if not restoreFruit or require("wicker_foraging").SafePoint(h.actor,pos) then
+                        offer(v,"feed_transplant",fertilizer,restoreFruit and 84 or 63,4,"fertilize barren home "..name,
+                            {restoreFruit=restoreFruit})
+                    end
+                end
             elseif not s.full then
                 local workable=v.components.workable
                 local work=workable and workable:CanBeWorked() and workable:GetWorkAction()

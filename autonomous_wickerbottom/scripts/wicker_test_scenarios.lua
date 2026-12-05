@@ -53,7 +53,7 @@ local function homeAnchor(world)
     local site=world.components.wicker_test_site
     if site and site.resolveHome then return site.resolveHome() end
     local hearth=world.components.wicker_hearth
-    if hearth and hearth:GetHome() then return hearth:GetHome(),hearth.firepit end
+    if hearth and hearth:GetHome() then return hearth:GetHome() end
 end
 local function site(r,radius)
     local world=TheWorld
@@ -282,8 +282,8 @@ function Scenarios.Start(name)
     end
     local needsRevival=a:HasTag("playerghost") or a.components.health:IsDead() or a:HasTag("reviving")
     if name~="wet_return" and needsRevival then return reject("actor is already dead or reviving") end
-    local home,pit=homeAnchor(w)
-    if not home then return reject("home stone firepit missing") end
+    local home=homeAnchor(w)
+    if not home then return reject("home origin missing") end
     local r={actor=a,name=name,home=home,id=(w._wickerScenarioCount or 0)+1,active=true,handlers={},
         start=GetTime(),survivor=survivor,last=survivor.history[#survivor.history]}
     if name=="wet_return" then
@@ -291,7 +291,7 @@ function Scenarios.Start(name)
         if not r.site then return reject("no open homeward approach") end
     end
     w._wickerScenarioCount,w._wickerScenario=r.id,r
-    log(r,"HOME",string.format("center=%.1f,%.1f firepit=%d",home.x,home.z,pit.GUID))
+    log(r,"HOME",string.format("center=%.1f,%.1f",home.x,home.z))
     if w._wickerPerformance then
         r.previousMark=w._wickerPerformance.scenario
         r.metricMark=name.."_"..r.id

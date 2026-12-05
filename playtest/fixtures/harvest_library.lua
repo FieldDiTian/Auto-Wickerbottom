@@ -42,7 +42,7 @@ w:PushEvent("ms_setclocksegs",{day=16,dusk=0,night=0})
 w:PushEvent("ms_setphase","day")
 w:PushEvent("ms_forceprecipitation",false)
 local pit=place("firepit",0,-3)
-hearth:Claim(pit)
+hearth:SetHome(pit:GetPosition())
 for _,name in ipairs({"log","cutgrass","dug_sapling","dug_grass","dug_berrybush","twigs","rocks","flint",
     "charcoal","lightbulb","poop","fig","glommerfuel","preparedfood","pigskin","goldnugget","meat","berries",
     "seeds","rock_avocado_fruit_ripe"}) do hearth:SetTarget(name,0) end

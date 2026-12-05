@@ -10,15 +10,16 @@ local function warning()
     local w=TheWorld.components.hounded
     return w and (w:GetWarning() or w:GetAttacking())
 end
-local function localRoute(h,goal)
+local function localRoute(h,goal,sight)
     local actor=h.actor
     local from=actor:GetPosition()
-    if from:DistSq(goal)>24^2 then return false,"outside local sight" end
+    sight=sight or 24
+    if from:DistSq(goal)>sight^2 then return false,"outside local sight" end
     if not TheWorld.Pathfinder:IsClear(from.x,0,from.z,goal.x,0,goal.z,actor.components.locomotor.pathcaps or {}) then
         return false,"obstructed path"
     end
     local delta=goal-from
-    local hazards=TheSim:FindEntities(from.x,0,from.z,24,nil,{"INLIMBO","FX","playerghost"},{"hostile","tentacle","fire","werepig","_combat"})
+    local hazards=TheSim:FindEntities(from.x,0,from.z,sight,nil,{"INLIMBO","FX","playerghost"},{"hostile","tentacle","fire","werepig","_combat"})
     for _,v in ipairs(hazards) do
         local c=v.components.combat
         local enemy=v:HasTag("hostile") or v:HasTag("werepig") or v:HasTag("tentacle") or c and c.target==actor
@@ -30,8 +31,9 @@ local function localRoute(h,goal)
             if (from+delta*u):DistSq(v:GetPosition())<9^2 then return false,"hazard on approach" end
         end
     end
-    for n=1,4 do
-        local p=from+delta*(n/4)
+    local steps=math.max(4,math.ceil(math.sqrt(from:DistSq(goal))/6))
+    for n=1,steps do
+        local p=from+delta*(n/steps)
         if not TheWorld.Map:IsAboveGroundAtPoint(p:Get()) or not TheWorld.Map:IsPassableAtPoint(p:Get())
             or TheWorld.Map:IsPointNearHole(p) then return false,"impassable terrain" end
     end

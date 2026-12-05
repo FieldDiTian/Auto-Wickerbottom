@@ -18,6 +18,8 @@ function BufferedAction(actor,target,act,item,point) return {action=act,point=po
 local home=Vector3(0,0,0)
 local pos=home
 local actor={GetPosition=function() return pos end,components={locomotor={GetRunSpeed=function() return 6 end},inventory={equipslots={}}}}
+local fullness=1
+actor.components.hunger={GetPercent=function() return fullness end}
 local action
 local house={actor=actor,submit=function(a) action=a end}
 local assets={}
@@ -78,6 +80,13 @@ local options=D.Rank({raid=plan,crisisHunger=true,speed=6,homeDistance=0,foodSec
 assert(#options==2 and options[1].id=="giant_raid" and options[2].id=="emergency_ration")
 assert(D.Preempt({id="self_meal",tier=4},options[1],"travel"))
 assert(D.Rank({raid=plan,danger="fire",speed=6,homeDistance=0})[1].id=="survive_fire")
+local forage=require("wicker_foraging")
+local raidFood=forage.RaidRation
+local checked=false
+forage.RaidRation=function(h,raid) checked=h==house and raid==plan;return checked end
+fullness=.10
+assert(R.Work(house,plan) and checked,"look for a permitted food run before starving near the defended base")
+forage.RaidRation,fullness=raidFood,1
 assert(R.Work(house,plan) and action.action==ACTIONS.WALKTO and action.point:Dist(home)>15)
 for _,v in ipairs(assets) do assert(action.point:Dist(v.pos)>8) end
 passable=false

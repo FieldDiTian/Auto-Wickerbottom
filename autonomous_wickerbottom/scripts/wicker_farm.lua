@@ -450,7 +450,18 @@ function Farm.TillPoint(h,p,needed,label)
         return h:fetch(hoe.prefab,held+1,stillNeeded,function(item) return item==hoe end)
     end
     if source=="held" then
-        return h:point(p,hoe,ACTIONS.TILL,needed,function()
+        local a=h.actor
+        local machine=TheWorld.components.wicker_survivor.machine
+        if machine and machine.current then
+            h.workTool={item=hoe,point=p,action=ACTIONS.TILL,task=machine.current,valid=needed}
+        end
+        local inv=a.components.inventory
+        if inv:GetEquippedItem(EQUIPSLOTS.HANDS)~=hoe then
+            return h:inventoryAction(hoe,ACTIONS.EQUIP,stillNeeded,"EQUIP_FARM_HOE")
+        end
+        return h:point(p,hoe,ACTIONS.TILL,function()
+            return inv:GetEquippedItem(EQUIPSLOTS.HANDS)==hoe and needed()
+        end,function()
             return at(inspect(p).holes,p)~=nil
         end,label)
     end

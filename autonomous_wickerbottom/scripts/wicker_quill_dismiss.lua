@@ -8,7 +8,7 @@ local function nearby(player, actor)
         and CanEntitySeeTarget(player, actor)
 end
 
-local function dropPossessions(actor)
+function Dismiss.DropPossessions(actor)
     local inv = actor.components.inventory
     if not inv then return false end
     local items = {}
@@ -35,13 +35,12 @@ local function perform(act)
     local inv=player and player:IsValid() and player.components.inventory
     if not TheWorld.ismastersim or not inv or not player:HasTag("player") or not player.userid or player.userid==""
         or IsEntityDeadOrGhost(player) or player==actor or not nearby(player,actor)
-        or not guide or not guide:IsValid() or guide.prefab~="wicker_command_quill"
-        or not guide.components.inventoryitem or guide.components.inventoryitem:GetGrandOwner()~=player then return false end
+        or not require("wicker_guide_inventory").HeldBy(guide,player) then return false end
     local bag=inv:GetOverflowContainer()
     if inv:GetActiveItem()~=guide and not inv:GetItemSlot(guide) and not (bag and bag:GetItemSlot(guide)) then return false end
     local world=TheWorld.components
     return world.wicker_survivor and world.wicker_survivor.actor==actor and world.wicker_shard_travel
-        and world.wicker_shard_travel:Dismiss(actor,dropPossessions) or false
+        and world.wicker_shard_travel:Dismiss(actor,Dismiss.DropPossessions) or false
 end
 
 function Dismiss.Register(env)

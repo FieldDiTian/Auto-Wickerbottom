@@ -41,7 +41,7 @@ local function place(name,pos)
     local v=assert(SpawnPrefab(name));v.Transform:SetPosition(pos:Get());return v
 end
 local perpendicular=Vector3(-direction.z,0,direction.x)
-hearth:Claim(place("firepit",origin-perpendicular*2))
+hearth:SetHome(place("firepit",origin-perpendicular*2):GetPosition())
 for _,key in ipairs({"log","dug_sapling","dug_grass","dug_berrybush","dug_berrybush2","dug_berrybush_juicy",
     "twigs","rocks","flint","charcoal","cutgrass","lightbulb","poop","fig","glommerfuel","preparedfood",
     "pigskin","goldnugget","meat","berries","seeds","rock_avocado_fruit_ripe"}) do hearth:SetTarget(key,0) end

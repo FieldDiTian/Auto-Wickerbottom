@@ -13,6 +13,8 @@ ShadowRitual.Register(env)
 require("wicker_command_area").Configure(GetModConfigData)
 require("wicker_quill_ui").Register(env)
 require("wicker_quill_dismiss").Register(env)
+require("wicker_pack").Register(env)
+require("wicker_brightshade").Register(AddPrefabPostInit)
 AddComponentPostInit("inventory", require("wicker_guide_inventory").RestoreLegacySlot)
 AddPrefabPostInit("nutrients_overlay",require("wicker_field_moisture").Track)
 local Driver = require("wicker_driver")
@@ -36,6 +38,10 @@ local function addWorldComponents(inst)
         require("wicker_pig_village").WatchStackable(stackable)
         require("wicker_light_fuel").TrackWorld(inst)
         inst:AddComponent("wicker_hearth")
+        inst:AddComponent("wicker_guide_registry")
+        inst.components.wicker_guide_registry.send=function(id,...)
+            SendModRPCToShard(GetShardModRPC("wicker_unique_guide","registry"),id,...)
+        end
         inst:AddComponent("wicker_survivor")
         inst:AddComponent("wicker_experience")
         inst.components.wicker_experience.enabled=learning==true
@@ -46,10 +52,38 @@ end
 AddPrefabPostInit("forest",addWorldComponents)
 AddPrefabPostInit("cave",addWorldComponents)
 
+AddShardModRPCHandler("wicker_unique_guide","registry",function(sender,...)
+    local registry=G.TheWorld and G.TheWorld.components.wicker_guide_registry
+    if registry then registry:Receive(sender,...) end
+end)
+AddComponentPostInit("builder",function(builder)
+    local native=builder.MakeRecipeFromMenu
+    builder.MakeRecipeFromMenu=function(self,recipe,skin)
+        if recipe and recipe.name=="wicker_guide" and not G.Shard_IsMaster() then
+            local registry=G.TheWorld.components.wicker_guide_registry
+            if registry then registry:RequestCraft(self,function() native(self,recipe,skin) end) end
+            return
+        end
+        return native(self,recipe,skin)
+    end
+end)
+
 local shardNS="autonomous_wickerbottom"
 AddShardModRPCHandler(shardNS,"presence",function(id,...)
     local travel=G.TheWorld and G.TheWorld.components.wicker_shard_travel
     if travel then travel:Hear(id,...) end
+end)
+-- Only the shard that validated possession of the Guide can send this RPC.
+-- Ground casts and material handovers still run beside their actual targets.
+AddShardModRPCHandler(shardNS,"guide_control",function(id,kind,userid,session)
+    if (kind~="status" and kind~="cancel") or G.TheWorld.meta.session_identifier~=session then return end
+    local orders=require("wicker_player_orders")
+    local ok,message=orders.Control(kind)
+    if ok==nil then ok,message=orders.NoOrder(kind) end
+    SendModRPCToShard(GetShardModRPC(shardNS,"guide_reply"),G.tostring(id),userid,message)
+end)
+AddShardModRPCHandler(shardNS,"guide_reply",function(_,userid,message)
+    SendModRPCToClient(GetClientModRPC("wicker_player_orders","feedback"),userid,message)
 end)
 -- Stock player actions, distance checks and the migrate stategraph still run.
 -- Only this sessionless actor uses the world's persistent shard transfer.
@@ -85,15 +119,6 @@ AddPrefabPostInit("poop",function(inst)
 end)
 AddPrefabPostInit("pighouse",function(inst)
     if G.TheWorld.ismastersim then require("wicker_werepig_hunt").TrackHut(inst) end
-end)
-
-AddPrefabPostInit("firepit", function(inst)
-    if G.TheWorld.ismastersim then
-        inst:ListenForEvent("onbuilt", function(_, data)
-            local site = G.TheWorld.components.wicker_hearth
-            if site and data and data.builder and data.builder:HasTag("player") then site:Claim(inst) end
-        end)
-    end
 end)
 
 local function gateReplication(actor, world)
@@ -157,6 +182,13 @@ AddSimPostInit(function()
     if profileTest then Driver.EnablePerformance(world) end
     if testObserver then require("wicker_test_observer").Install(world) end
     local travel=world.components.wicker_shard_travel
+    travel.forwardGuide=function(player,kind)
+        if travel:OwnsPlayer() then return false end
+        local peer=travel:Peer(travel.owner)
+        if not peer then return false end
+        SendModRPCToShard(GetShardModRPC(shardNS,"guide_control"),travel.owner,kind,player.userid,peer.session)
+        return true
+    end
     local survivor=world.components.wicker_survivor
     -- Keep the complete native new-player sequence (loadout, stats, skin,
     -- skill tree), changing its first spawn point for this actor alone.
@@ -232,7 +264,7 @@ AddSimPostInit(function()
         if travel.incoming or travel.firstSpawn then travel:Land()
         else
             local fixture=mode=="smoke" or mode=="home" or testAutoSummon
-            if survivor.record or (fixture and travel:AllowTestSpawn()) then spawn() end
+            if not survivor.offline and (survivor.record or fixture and travel:AllowTestSpawn()) then spawn() end
         end
     end)
 end)

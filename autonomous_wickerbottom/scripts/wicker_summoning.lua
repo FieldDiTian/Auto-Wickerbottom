@@ -74,6 +74,7 @@ function Ritual.Invoke(source,paper,kind)
     local travel=TheWorld.components.wicker_shard_travel
     local point=travel and Ritual.Position(source)
     if not point then return false end
+    point.origin={x=rite.x,z=rite.z}
     if not fuel then
         rite.key=tostring(paper.GUID).."/"..tostring(GetTime())
         point.ritual=rite
@@ -87,7 +88,7 @@ function Ritual.Invoke(source,paper,kind)
         return true
     elseif reason=="pending" then
         if not fuel then
-            if kind=="adorn" then
+            if kind=="adorn" or kind=="guide" then
                 paper.components.inventoryitem:RemoveFromOwner(true)
                 paper.Transform:SetPosition(point.x,0,point.z)
             end
@@ -119,8 +120,10 @@ function Ritual.Register(env)
     STRINGS.NAMES.WICKER_GUIDE = label("维克巴顿指南", "Wickerbottom Guide")
     STRINGS.NAMES.WICKER_COMMAND_QUILL = STRINGS.NAMES.WICKER_GUIDE
     STRINGS.NAMES.WICKER_SUMMONING_PAPYRUS = STRINGS.NAMES.WICKER_SINGULARITY
-    STRINGS.RECIPE_DESC.WICKER_SINGULARITY = label("用这张附魔纸召唤维克巴顿。", "Summon Wickerbottom with this enchanted sheet.")
-    STRINGS.RECIPE_DESC.WICKER_GUIDE = label("打开这本附魔书，给维克巴顿下达指令。", "Open this enchanted book to give Wickerbottom orders.")
+    STRINGS.RECIPE_DESC.WICKER_SINGULARITY = label("释放奇点召唤维克巴顿，并将此地设为她的家。", "Release it to summon Wickerbottom and set her home here.")
+    STRINGS.RECIPE_DESC.WICKER_GUIDE = label("全世界只有一本。持书者可以指挥维克巴顿。", "One per world. Its holder commands Wickerbottom.")
+    STRINGS.CHARACTERS.GENERIC.ACTIONFAIL.BUILD.WICKER_GUIDE_EXISTS=label(
+        "世界里已经有一本指南，或者有人正在制作。","There is already a Guide, or someone is making it.")
     local describe = STRINGS.CHARACTERS.GENERIC.DESCRIBE
     describe.WICKER_COMMAND_QUILL = label("在物品栏右键翻开指南，下达指令。", "Right-click the Guide in your inventory to give orders.")
     describe.WICKER_SUMMONING_PAPYRUS = label("放在地上，在石头火堆或龙鳞火炉中烧掉，或用它装饰建筑，即可召唤奶奶。",
@@ -133,6 +136,7 @@ function Ritual.Register(env)
     env.AddRecipe2("wicker_guide", {
         Ingredient("nightmarefuel", 1), Ingredient("papyrus", 1), Ingredient("featherpencil", 1),
     }, TECH.MAGIC_TWO, {product="wicker_command_quill", description="wicker_guide",
+        canbuild=function(_,player) return TheWorld.components.wicker_guide_registry:CanCraft(player.components.builder) end,
         atlas="images/inventoryimages/wicker_command_book.xml", image="wicker_command_book.tex"}, {"MAGIC"})
 
     local action = env.AddAction("WICKER_ADORN", label("装饰并召唤维克巴顿", "Adorn and summon Wickerbottom"), decorate)

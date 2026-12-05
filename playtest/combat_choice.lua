@@ -13,7 +13,7 @@ EQUIPSLOTS={HANDS="hands",HEAD="head",BODY="body"}
 ACTIONS={ATTACK={id="ATTACK"},EQUIP={id="EQUIP"}}
 TheWorld={state={},HasTag=no,Pathfinder={IsClear=yes}}
 local visible,items={},{}
-TheSim={FindEntities=function() return visible end}
+TheSim={GetLightAtPoint=function() return 1 end,FindEntities=function() return visible end}
 local guid=0
 local function entity(name,x)
     guid=guid+1

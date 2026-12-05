@@ -1,5 +1,11 @@
 local GuideInventory = {}
 
+function GuideInventory.HeldBy(book,player)
+    return player~=nil and type(book)=="table" and book.IsValid and book:IsValid() and book.prefab=="wicker_command_quill"
+        and book._wickerGuideActive==true and book.components.inventoryitem
+        and book.components.inventoryitem:GetGrandOwner()==player
+end
+
 -- Inventory:OnLoad calls Equip on every saved equipment record. A Guide from
 -- an earlier version is now an ordinary item. Load everything else first so
 -- its owner's backpack and cursor slot are restored before placing the Guide.

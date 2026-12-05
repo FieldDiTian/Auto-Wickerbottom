@@ -35,6 +35,11 @@ local function sunlight()
     end
     return true
 end
+local function hotSun()
+    local p=actor:GetPosition()
+    return w.state.issummer and sunlight() and not w.state.israining
+        and GetTemperatureAtXZ(p.x,p.z)>=actor.components.temperature.overheattemp
+end
 local function begin(index)
     local spec=trials[index]
     if not spec then
@@ -44,6 +49,8 @@ local function begin(index)
     end
     r={index=index,name=spec[1],need=spec[2],phase="weather",start=GetTime()}
     w:PushEvent("ms_setseason",r.need=="sun" and "summer" or "autumn")
+    -- Summer's first morning can still be cool. Stage sustained ambient heat.
+    if r.need=="sun" then w.net.components.worldtemperature:SetTemperatureMod(0,82) end
     w:PushEvent("ms_setphase",r.need=="dawn" and "night" or "day")
     if r.need=="dawn" then w:PushEvent("ms_setmoonphase",{moonphase="new",iswaxing=true}) end
     w:PushEvent("ms_forceprecipitation",r.need=="rain")
@@ -65,7 +72,7 @@ actor:ListenForEvent("unequip",function(_,data)
     local stow=machine.pending and machine.pending.name=="STOW_UNUSED_GEAR" and step and step.trace.guid==r.item.GUID
     if not native and not stow then r.error="replaced or removed without its own native UNEQUIP"; return end
     if r.need=="dawn" and not sunlight() or r.need=="rain" and w.state.israining
-        or r.need=="sun" and actor.components.temperature:IsOverheating() then
+        or r.need=="sun" and hotSun() then
         r.error="removed while protection was required"
         return
     end
@@ -80,11 +87,15 @@ local function poll()
     if now-r.start>85 then return failure("timeout") end
     if actor.components.health:IsDead() or actor:HasTag("playerghost") then return failure("actor died") end
     if r.phase=="weather" then
+        -- A forced night phase fades from daylight over several seconds.
+        -- Establish an actual dark control before jumping the clock near dawn.
+        local p=actor:GetPosition()
         local ready=r.need=="dawn" and w.state.isnight and not w.state.israining
+                and TheSim:GetLightAtPoint(p.x+22,0,p.z,.05)<.05
             or r.need=="rain" and w.state.israining and w.state.isday
-            or r.need=="sun" and w.state.issummer and sunlight() and not w.state.israining
+            or r.need=="sun" and hotSun()
         if not ready then return end
-        if r.need=="sun" then actor.components.temperature:SetTemperature(actor.components.temperature.overheattemp+9) end
+        if r.need=="sun" then actor.components.temperature:SetTemperature(actor.components.temperature.overheattemp-3) end
         r.item=assert(SpawnPrefab(r.name))
         local fuel=r.item.components.fueled
         inv:GiveItem(r.item)
@@ -103,8 +114,7 @@ local function poll()
         if not worn() then return failure("discarded protection during control period") end
         local protected=r.need=="dawn" and w.state.isnight and actor:IsInLight()
             or r.need=="rain" and w.state.israining and actor.components.moisture:GetWaterproofness()>.5
-            or r.need=="sun" and not w.state.israining and w.state.issummer and sunlight()
-                and actor.components.temperature:IsOverheating() and r.item.components.insulator:IsType(SEASONS.SUMMER)
+            or r.need=="sun" and hotSun() and r.item.components.insulator:IsType(SEASONS.SUMMER)
         if not protected then
             if now-r.equipped>3 then return failure("protection control could not be established") end
             r.since=nil
@@ -118,6 +128,7 @@ local function poll()
         r.phase="release"
         if r.need=="rain" then w:PushEvent("ms_forceprecipitation",false) end
         if r.need=="sun" then
+            w.net.components.worldtemperature:SetTemperatureMod(1,0)
             w:PushEvent("ms_setseason","autumn")
             actor.components.temperature:SetTemperature(22)
         end

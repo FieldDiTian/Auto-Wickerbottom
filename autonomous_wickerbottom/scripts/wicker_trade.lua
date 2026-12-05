@@ -22,6 +22,8 @@ function Trade.Remember(h)
     local view=h.kingSight
     if view and GetTime()<view.untilTime and at:DistSq(view.at)<9
         and (not view.king or view.king:IsValid() and h.actor:IsNear(view.king,SIGHT)) then return view.king end
+    local home=h.currentHome and h.currentHome() or h.materialHome
+    if home then Trade.FoodCage(h,home) end
     local king,distance
     for _,v in ipairs(TheSim:FindEntities(at.x,0,at.z,SIGHT,{"king"},EXCLUDE)) do
         if v.prefab=="pigking" and v:IsValid() then
@@ -81,7 +83,7 @@ local function safeJourney(h,home,destination,lane)
     return Routes.Daylight(total),eta,total
 end
 
-local function offer(h,s,recipient,id,place,outing)
+local function offer(h,s,recipient,id,place,outing,forFood)
     local kind=KINDS[id]
     local destination=place or recipient:GetPosition()
     local dist=h.actor:GetPosition():Dist(destination)
@@ -101,7 +103,7 @@ local function offer(h,s,recipient,id,place,outing)
         if not food then return end
         if kind.input then
             if v.prefab~=kind.input then return end
-        elseif not MEAT[v.prefab] or food:GetPercent()>.5 then return end
+        elseif not MEAT[v.prefab] or not forFood and food:GetPercent()>.5 then return end
         if recipient then
             if not canGive(h,recipient,v) then return end
         elseif not v.components.tradable or (v.components.tradable.goldvalue or 0)<=0 then return end
@@ -134,6 +136,40 @@ local function offer(h,s,recipient,id,place,outing)
         end
     end
     return prep
+end
+
+-- Remember a live caged bird while working around the camp. Only meat the
+-- native trader actually accepts can be counted as a source of meals.
+function Trade.FoodCage(h,home)
+    local a=h.actor
+    local function usable(v)
+        if not v or not v:IsValid() or v.prefab~="birdcage" or v:GetPosition():DistSq(home)>72^2 or not h:available(v) then return end
+        local bird=v.components.occupiable and v.components.occupiable:GetOccupant()
+        return bird and not bird:HasTag("bird_mutant") and not bird:HasTag("bird_mutant_rift")
+    end
+    if usable(h.foodCage) then return h.foodCage end
+    if h.nextCageScan and h.nextCageScan>GetTime() then return end
+    local p=a:GetPosition()
+    h.nextCageScan=GetTime()+3
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,48,{"cage"},EXCLUDE)) do
+        if usable(v) then h.foodCage=v;return v end
+    end
+end
+
+function Trade.FoodExchange(h,s)
+    local cage=Trade.FoodCage(h,s.home)
+    if not cage or not require("wicker_dark").WorkAccess(h.actor,cage) then return end
+    local plan=offer(h,s,cage,"bird_trade",nil,nil,true)
+    if plan then
+        plan.forFood,plan.tier,plan.urgency,plan.reason=true,4,92,"feed the caged bird for a personal meal"
+        return plan
+    end
+end
+
+function Trade.FoodInput(h,home,item)
+    if not MEAT[item.prefab] then return false end
+    local cage=Trade.FoodCage(h,home)
+    return cage and canGive(h,cage,item)
 end
 
 function Trade.Observe(h,s)
@@ -171,29 +207,34 @@ function Trade.Observe(h,s)
             eta=trip.lane and Routes.Estimate(h,s.home,Vector3(trip.x,0,trip.z),trip.lane,true)
                 or dist/math.max(1,h.actor.components.locomotor:GetRunSpeed())
         end
-        return {id=trip.id,reason=trip.phase,stage=trip.phase,distance=dist,lane=trip.lane,
-            tier=trip.phase=="return" and 2 or 3,urgency=87,eta=eta,
+        return {id=trip.id,forGold=trip.forGold,forFood=trip.forFood,reason=trip.phase,stage=trip.phase,distance=dist,lane=trip.lane,
+            tier=trip.forFood and 4 or trip.phase=="return" and 2 or 3,urgency=trip.forFood and 94 or 87,eta=eta,
             signal=trip.phase.."/"..(trip.phase=="await_reward" and dist<=SIGHT and loose(KINDS[trip.id].output,trip.x,trip.z) or 0)}
     end
     if not s.home or s.need then
         if scouting then return survey() end
         return
     end
-    local wantsEggs=(s.counts.bird_egg or 0)<h:target("bird_egg",2)
+    local eggs=s.counts.bird_egg or 0
+    local keep=math.max(h:reserved("bird_egg"),h:target("bird_egg",2))
+    local wantsEggs=eggs<h:target("bird_egg",2)
     local delays=state.exchangeRetry or {}
-    if (wantsEggs or wantsGold) and (delays.bird_trade or 0)<=time()
+    local known=state.pigKing
+    if not scouting and wantsGold and eggs>keep and known and (not king or h:available(king)) and (delays.gold_trade or 0)<=time() then
+        local nextLeg=offer(h,s,king,"gold_trade",Vector3(known.x,0,known.z))
+        if nextLeg then return nextLeg end
+    end
+    if (wantsEggs or wantsGold and eggs<=keep) and (delays.bird_trade or 0)<=time()
         and ((s.counts.monstermeat or 0)>0 or (s.counts.cookedmonstermeat or 0)>0) then
         for _,v in ipairs(h.nearby) do
             if v.prefab=="birdcage" and h:available(v) then
                 local plan=offer(h,s,v,"bird_trade")
-                if plan then return plan end
+                if plan then
+                    plan.forGold=wantsGold and known~=nil and eggs>=keep and not scouting
+                    return plan
+                end
             end
         end
-    end
-    if scouting then return survey() end
-    if wantsGold and (delays.gold_trade or 0)<=time() and (s.counts.bird_egg or 0)>math.max(h:reserved("bird_egg"),h:target("bird_egg",2)) then
-        local known=state.pigKing
-        if known and (not king or h:available(king)) then return offer(h,s,king,"gold_trade",Vector3(known.x,0,known.z)) end
     end
     return survey()
 end
@@ -214,6 +255,7 @@ local function finish(state,trip,ok,reason)
     state.lastExchange=trip
     trip.outcome=reason
     state.exchange=nil
+    if ok and trip.forGold then return "continue",reason end
     return ok and "completed" or "failed",reason
 end
 
@@ -322,7 +364,7 @@ function Trade.Work(h,s,plan)
     if not plan.carried then
         local function eligible(x)
             if v and not canGive(h,v,x) then return false end
-            return plan.id=="bird_trade" and x.components.perishable:GetPercent()<=.5
+            return plan.id=="bird_trade" and (plan.forFood or x.components.perishable:GetPercent()<=.5)
                 or plan.id=="gold_trade" and x.components.tradable and (x.components.tradable.goldvalue or 0)>0 and enoughTime(h.actor,x,plan.eta)
         end
         local function needed()
@@ -356,7 +398,7 @@ function Trade.Work(h,s,plan)
         return Routes.Walk(h,trip,false,s.home,villageApproach(h,trip),valid)
     end
     local p=v:GetPosition()
-    local trip={id=plan.id,x=p.x,z=p.z,input=item.prefab,expected=kind.output=="goldnugget" and item.components.tradable.goldvalue or 1,
+    local trip={id=plan.id,forGold=plan.forGold,forFood=plan.forFood,x=p.x,z=p.z,input=item.prefab,expected=kind.output=="goldnugget" and item.components.tradable.goldvalue or 1,
         beforeInput=bag(h,item.prefab),beforeOutput=bag(h,kind.output),beforeGround=loose(kind.output,p.x,p.z),received=0,spent=0,
         leftHome=s.homeDistance<=8,freshness=item.components.perishable:GetPercent(),
         lifeRemaining=item.components.perishable.perishremainingtime,startedAt=time(),offeredAt=time(),phase="offering"}

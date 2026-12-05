@@ -2,7 +2,7 @@
 你来摆锅、冰箱、书架和箱子，奶奶会用家里的东西干活。她会挨饿、掉理智，也会受伤。遇险时，她先顾自己，安全后再回去把活做完。
 
 [h2]第一次召唤[/h2]
-在基地放一个石头火堆。到灵子分解器旁，分别制作两件物品，每种材料各一个。
+在你想建家的位置释放奇点，这里就是奶奶的家园原点。到灵子分解器旁，分别制作两件物品，每种材料各一个。
 [list]
 [*][b]维克巴顿奇点[/b]需要噩梦燃料、莎草纸和告密的心。把奇点丢在地上，纸烧尽后，奶奶就来了。
 [*][b]维克巴顿指南[/b]需要噩梦燃料、莎草纸和羽毛笔。在物品栏右键打开，选工作，再像麦斯威尔召唤仆从那样选地面位置。
@@ -16,12 +16,12 @@
 [*]圈出树林让她砍树、捡木头、铲树桩，也可以圈矿区开采。粪肥菜单可以选喂疯猪、去草原捡便便，或指定一片田施肥。
 [*]指定要存进冰箱的荧光果数量，安排战斗准备，或给家里的皮弗娄牛选择驯化方向。
 [/list]
-在「查看或撤回指令」里可以看她做到哪一步、在等什么，也可以撤回自己发出的指令。
+在「查看或撤回指令」里可以看她做到哪一步、在等什么，持书人也可以撤回上一位玩家发出的指令。地表和洞穴共用一本指南。
 
 订阅后，房主在世界的「服务器模组」栏启用。所有玩家都需要加载本模组。有洞穴的世界请在地表和洞穴都启用，两个分片共用一位奶奶。
 
 [h1]Autonomous Wickerbottom[/h1]
-Build a Fire Pit where you want her to live. Leave tools, food and books at home and Wickerbottom will use them to look after the camp. She needs food and light just like a player. She can put a job on hold to get out of danger.
+Release the Singularity where you want her home to be. Leave tools, food and books at home and Wickerbottom will use them to look after the camp. She needs food and light just like a player. She can put a job on hold to get out of danger.
 
 [h2]Summoning her[/h2]
 Prototype two items at a Prestihatitator. Each recipe takes one of each ingredient.
@@ -38,7 +38,7 @@ Prototype two items at a Prestihatitator. Each recipe takes one of each ingredie
 [*]Mark trees to fell or rocks to mine. She gathers the logs and digs the stumps. The manure menu lets you send her to feed a werepig, collect manure on the savanna or fertilize a field.
 [*]Order a quantity of light bulbs for the Ice Box, ask her to prepare for combat, or pick a training tendency for the home beefalo.
 [/list]
-Open View or cancel order to check her progress, see why she’s waiting or recall an order you gave her.
+Open View or cancel order to check her progress, see why she’s waiting or cancel the previous holder’s order. The surface and caves share one Guide.
 
 After subscribing, enable the mod in the world’s Server Mods tab. All players need it. In worlds with caves, enable it on both shards. The surface and caves share one Wickerbottom.
 

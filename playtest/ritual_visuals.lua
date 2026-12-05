@@ -35,6 +35,7 @@ local travel={}
 TheWorld={components={wicker_shard_travel=travel},DoTaskInTime=function(self,_,fn) self.release=fn end}
 function ritual.Position() return {x=5,z=8} end
 function travel:TrySummon(point)
+    assert(point.origin.x==5 and point.origin.z==9 and point.z==8)
     self.point=point
     if self.result and point.ritual and point.ritual.kind=="drop" then
         assert(ritual.GroundBurn(point.ritual)==ritual.BURN_SECONDS)

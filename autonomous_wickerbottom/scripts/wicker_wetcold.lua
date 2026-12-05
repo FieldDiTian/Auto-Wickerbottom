@@ -1,7 +1,7 @@
 local Forage=require("wicker_foraging")
 local Cold={}
 local lights={minerhat=true,molehat=true,torch=true,lantern=true,yellowamulet=true}
-local heatSources={campfire=true,firepit=true,stafflight=true}
+local heatSources={campfire=true,firepit=true,stafflight=true,dragonflyfurnace=true}
 local PATH={ignorewalls=false,ignorecreep=true,allowocean=false}
 
 -- Temperature.rate is the native degrees/second after insulation and wetness.
@@ -31,7 +31,7 @@ local function clothing(h)
         local worn=inv:GetEquippedItem(v.components.equippable.equipslot)
         if v~=worn and not v.components.inventoryitem.islockedinslot and not (worn and
             (worn.components.container or worn.components.equippable.preventunequipping or
-            not TheWorld.state.isday and lights[worn.prefab])) then
+            lights[worn.prefab] and not TheWorld.state.isday and not require("wicker_dark").Moonlit(a))) then
             local benefit=insulation(v,a)-insulation(worn,a)
             if benefit>gain then best,gain=v,benefit end
         end
@@ -103,12 +103,33 @@ local function approach(actor,target,stop,sources)
     end
 end
 local function reason(h)
+    if h.rewarming then
+        if h.actor.components.temperature:GetCurrent()<16 then return "recover body heat before leaving the fire" end
+        h.rewarming=nil
+    end
     if Cold.Risk(h.actor) then return "wet and cooling toward freezing" end
 end
-local function work(h,home)
+local function work(h,home,refuel)
     local a=h.actor
+    local function warmUp()
+        h.rewarming=true
+        local t=a.components.temperature
+        if t:GetCurrent()<16 and (t.rate or 0)>.05 and (t.delta or 0)>1 then
+            if a.components.hunger:GetPercent()<.26 and require("wicker_meals").EatCarriedInDanger(h) then return true end
+            return "continue"
+        end
+        return false,"warming at the heat source",1,"temperature"
+    end
     local coat=clothing(h)
     if coat then return h:inventoryAction(coat,ACTIONS.EQUIP) end
+    if TheWorld.state.israining and a.components.moisture:GetWaterproofness()<1 then
+        local hand=a.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
+        local umbrella=h:held("umbrella") or h:held("grass_umbrella")
+        if umbrella and hand~=umbrella and not (hand and (hand.components.equippable.preventunequipping
+            or lights[hand.prefab] and not TheWorld.state.isday)) and not umbrella.components.equippable:IsRestricted(a) then
+            return h:inventoryAction(umbrella,ACTIONS.EQUIP)
+        end
+    end
     local origin=a:GetPosition()
     local sources=coldSources(a)
     local destination=escapeCold(a,sources,home)
@@ -119,9 +140,17 @@ local function work(h,home)
     for _,v in ipairs(fires) do
         if destination then break end
         if warm(v,a) then
-            if a:IsNear(v,3.5) then return false,"warming at the heat source",1,"temperature" end
+            if a:IsNear(v,3.5) then return warmUp() end
             destination=approach(a,v:GetPosition(),2.8,sources)
             if destination then label,heater="WET_COLD_SEEK_HEAT",v; break end
+        end
+    end
+    if not destination and home and refuel then
+        local function needsHeat() return a.components.temperature:GetCurrent()<16 end
+        local action,resting=require("wicker_climate").SeekSource(h,home,"cold",needsHeat,refuel)
+        if action then return true end
+        if resting then
+            return warmUp()
         end
     end
     if not destination and home then destination=approach(a,home,2.8,sources); label="WET_COLD_RETURN" end
@@ -139,14 +168,19 @@ function Cold.Install(survival)
     local base=survival._wickerBeforeWetCold or {reason=survival.PreparationReason,work=survival.Prepare}
     base.emergency=base.emergency or survival.Emergency
     survival._wickerBeforeWetCold=base
-    survival.PreparationReason=function(h,home) return reason(h) or base.reason(h,home) end
+    survival.PreparationReason=function(h,home)
+        local cold=reason(h)
+        if cold then return cold,true end
+        return base.reason(h,home)
+    end
     survival.Prepare=function(h,home,light,climate)
-        if Cold.Risk(h.actor) and not light then return work(h,home) end
+        if reason(h) and (not light or h.rewarming and h.actor:IsInLight()) then return work(h,home,survival.UseFuel) end
         return base.work(h,home,light,climate)
     end
     survival.Emergency=function(h,why,threat,home)
         if why=="cold" then
-            local acted,reason,delay,signal=work(h,home)
+            if survival.UseFuel then h.rewarming=true end
+            local acted,reason,delay,signal=work(h,home,survival.UseFuel)
             if acted or reason=="warming at the heat source" then return acted,reason,delay,signal end
         end
         return base.emergency(h,why,threat,home)

@@ -18,7 +18,13 @@ function M.Signal(actor,s)
         parts[#parts+1]=name.."="..amount
     end
     parts[#parts+1]=(not s.lightSeconds or s.lightSeconds>0) and "portable light" or "no charged light"
-    if s.danger=="dark" or s.danger=="cold" or s.danger=="hot" then
+    local pursuedInDark=s.danger=="pursuit" and require("wicker_dark").Unsafe(actor)
+    if s.danger=="pursuit" then parts[#parts+1]=pursuedInDark and "pursued in dark" or "pursued in light" end
+    if s.danger=="cold" or s.danger=="hot" then
+        local t=actor.components.temperature
+        parts[#parts+1]="temperature band "..math.floor(t:GetCurrent()/5)
+    end
+    if pursuedInDark or s.danger=="dark" or s.danger=="cold" or s.danger=="hot" then
         for _,v in ipairs(TheSim:FindEntities(pos.x,0,pos.z,15,nil,exclude,nearby)) do
             if portable[v.prefab] or v:HasTag("campfire") or v:HasTag("staffstar") or v:HasTag("lightsource") then
                 local fuel,burn=v.components.fueled,v.components.burnable

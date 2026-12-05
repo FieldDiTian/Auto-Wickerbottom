@@ -29,48 +29,49 @@ function Spare.Unclaimed(h,item)
     return true
 end
 
-function Spare.Ground(h,item)
+function Spare.Ground(h,item,radius)
     if not Spare.Unclaimed(h,item) or not h:available(item) then return false end
     local actor=h.actor
     local target=item:GetPosition()
-    if actor:GetDistanceSqToInst(item)>16^2 or not Route.LocalRoute(h,target)
+    radius=radius or 16
+    if actor:GetDistanceSqToInst(item)>radius^2 or not Route.LocalRoute(h,target,math.max(radius,24))
         or not require("wicker_dark").WorkAccess(actor,item) then return false end
     local start=actor:GetPosition()
     local speed=math.max(1,actor.components.locomotor:GetRunSpeed())
     local reach={}
-    for _,v in ipairs(TheSim:FindEntities(start.x,0,start.z,16+Pond.MaxRange(),nil,{"INLIMBO","playerghost"},{"frog","mosquito"})) do
+    for _,v in ipairs(TheSim:FindEntities(start.x,0,start.z,radius+Pond.MaxRange(),nil,{"INLIMBO","playerghost"},{"frog","mosquito"})) do
         if Pond.Kind(v) and Pond.SegmentThreat(v,start,target,0,speed,reach) then return false end
     end
     return true
 end
 
-function Spare.Each(h,score,visit)
+function Spare.Each(h,score,visit,radius)
     local a=h.actor
     if not a.Transform then return end
     local p=a:GetPosition()
-    for _,item in ipairs(TheSim:FindEntities(p.x,0,p.z,16,{"_inventoryitem"},{"INLIMBO","NOCLICK","FX"})) do
+    for _,item in ipairs(TheSim:FindEntities(p.x,0,p.z,radius or 16,{"_inventoryitem"},{"INLIMBO","NOCLICK","FX"})) do
         if item:IsValid() and equipment(item) and item.components.inventoryitem and not item.components.inventoryitem.owner then
             local value=score(item)
-            if value and value>0 and a.components.inventory:CanAcceptCount(item,1)>0 and Spare.Ground(h,item) then
+            if value and value>0 and a.components.inventory:CanAcceptCount(item,1)>0 and Spare.Ground(h,item,radius) then
                 visit(item,value)
             end
         end
     end
 end
 
-function Spare.Find(h,score)
+function Spare.Find(h,score,radius)
     local best,bestValue,bestDistance=nil,0,math.huge
     Spare.Each(h,score,function(item,value)
         local d=h.actor:GetDistanceSqToInst(item)
         if value>bestValue or value==bestValue and (d<bestDistance or d==bestDistance and item.GUID<best.GUID) then
             best,bestValue,bestDistance=item,value,d
         end
-    end)
+    end,radius)
     return best
 end
 
-function Spare.Work(h,item,needed,label)
-    local function valid() return item:IsValid() and Spare.Ground(h,item) and (not needed or needed()) end
+function Spare.Work(h,item,needed,label,radius)
+    local function valid() return item:IsValid() and Spare.Ground(h,item,radius) and (not needed or needed()) end
     if not valid() then return false end
     return h:pickup(item,valid,nil,label or "PICK_UP_SPARE_GEAR")
 end

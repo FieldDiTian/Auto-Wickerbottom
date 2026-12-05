@@ -82,6 +82,11 @@ local function protect(h,rows)
     end
     local function hold(id,n) if id then need[id]=math.max(need[id] or 0,n or 0) end end
     for id,n in pairs(h.tripFood or {}) do hold(id,n) end
+    if h.nightHearth and h.nightHearth:IsValid() then
+        hold("log",require("wicker_climate").WoodGoal())
+        if h.campFuel and h.campFuel~="log" then hold(h.campFuel,8) end
+    end
+    if h.fishedPond then hold("pondfish",6) end
     local state=TheWorld.components.wicker_survivor
     local order=state and state.playerOrder
     if order and order.material then hold(order.material,order.remaining) end
@@ -137,14 +142,19 @@ local function protect(h,rows)
         end
     end
     if stone then stone.keep=1 end
-    if not otherLight and torches<2 and GetValidRecipe then
+    local settled=h.materialHome and TheWorld.state.season
+    if not otherLight and (settled or torches<2) and GetValidRecipe then
         local torch=GetValidRecipe("torch")
         for _,ingredient in ipairs(torch and torch.ingredients or {}) do
             local n=math.max(1,RoundBiasedUp(ingredient.amount*h.actor.components.builder.ingredientmod))
             -- Keep the grass already fetched while searching for the missing
             -- twigs. Native crafting may put the first torch directly in hand.
-            hold(ingredient.type,n)
+            hold(ingredient.type,settled and 2*n or n)
         end
+    end
+    if TheWorld.state.iswinter and GetValidRecipe then
+        local grass=require("wicker_survival").WinterCampGrass(h.actor)
+        if grass>0 then hold("cutgrass",(need.cutgrass or 0)+grass) end
     end
     -- Protect travel rations by prefab and use the freshest carried units first.
     -- All items remaining in a shared chest still count toward the team's reserves.
@@ -154,19 +164,26 @@ local function protect(h,rows)
         r.keep=r.keep+n
         need[r.id]=(need[r.id] or 0)-n
     end
-    -- Keep two useful emergency servings across the pack, including the route
-    -- food already retained. Keeping two of *every* food can fill both bags.
     local meals=2
-    for _,r in ipairs(edible) do meals=meals-r.keep end
+    local hunger=h.actor.components.hunger
+    local calories=0
+    if h.foodSearchSince and hunger then
+        calories=hunger.hungerrate*hunger.burnrate*hunger.burnratemodifiers:Get()*TUNING.TOTAL_DAY_TIME
+    end
+    for _,r in ipairs(edible) do
+        meals=meals-r.keep
+        calories=calories-r.gain*r.keep
+    end
     table.sort(edible,function(a,b)
         if a.gain~=b.gain then return a.gain>b.gain end
         if a.quality~=b.quality then return a.quality>b.quality end
         return a.item.GUID<b.item.GUID
     end)
     for _,r in ipairs(edible) do
-        if meals<=0 then break end
-        local n=math.min(meals,r.n-r.keep)
+        if meals<=0 and calories<=0 then break end
+        local n=math.min(math.max(meals,math.ceil(calories/r.gain)),r.n-r.keep)
         r.keep,meals=r.keep+n,meals-n
+        calories=calories-n*r.gain
     end
     local cargo=require("wicker_pig_bait").HeldCargo(h)
     if cargo then

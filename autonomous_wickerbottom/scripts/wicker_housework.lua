@@ -139,7 +139,12 @@ function House:inventoryAction(item, wanted, valid, label)
             if Dark.NeedsEquippedLight(self.actor,worn,item) and
                 not (label=="EQUIP_RAIN_GEAR" and Dark.AtRainRefuge(self.actor)) then return false end
             local machine=TheWorld.components.wicker_survivor.machine
-            if not (machine and machine.current and machine.current.tier==5) and Rain.KeepCover(self.actor,worn,item) then return false end
+            if not (machine and machine.current and machine.current.tier==5) then
+                if Rain.KeepCover(self.actor,worn,item) then return false end
+                local head=self.actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HEAD)
+                if item.components.tool and worn and (worn.prefab=="umbrella" or worn.prefab=="grass_umbrella")
+                    and not (head and head.prefab=="eyebrellahat") and require("wicker_climate").NeedsCover(self,worn) then return false end
+            end
         end
         return true
     end
@@ -313,10 +318,11 @@ end
 
 function House:pickup(item, needed, collected, label)
     if not item:IsValid() or Storage.IsPlayerSupply(item.prefab) or not item.components.inventoryitem then return false end
+    if item==self.chillingAtPit and TheWorld.state.issummer and label~="RECOVER_CHILLED_STONE" then return false end
     local fieldPickup=label=="COLLECT_VILLAGE_MANURE" or label=="RECOVER_VILLAGE_BAIT" or label=="COLLECT_WEREPIG_LOOT"
     local inventory, prefab = self.actor.components.inventory, item.prefab
     local function collectable()
-        return item:IsValid() and (fieldPickup or not require("wicker_pig_village").IsFieldStock(item))
+        return item:IsValid() and not (item.prefab=="pondfish" and not item.persists) and (fieldPickup or not require("wicker_pig_village").IsFieldStock(item))
             and not Giants.LeaveMixed(TheWorld.components.wicker_hearth,item) and not item.components.inventoryitem.owner
             and not item:IsInLimbo() and TheWorld.Map:IsAboveGroundAtPoint(item.Transform:GetWorldPosition())
             and inventory:CanAcceptCount(item, 1) > 0 and (not needed or needed())
@@ -416,7 +422,12 @@ function House:scan(home)
     local actor = self.actor
     local center = home or actor:GetPosition()
     self.nearby = TheSim:FindEntities(center.x, 0, center.z, home and Storage.RADIUS or 12, nil, EXCLUDE)
-    table.sort(self.nearby, function(a,b) return actor:GetDistanceSqToInst(a) < actor:GetDistanceSqToInst(b) end)
+    local bound=self.chore and self.chore.binding
+    local guid=bound and bound.guid
+    table.sort(self.nearby,function(a,b)
+        if guid and (a.GUID==guid or b.GUID==guid) then return a~=b and a.GUID==guid end
+        return actor:GetDistanceSqToInst(a)<actor:GetDistanceSqToInst(b)
+    end)
     self.stores = {}
     if not home then return end
     local cold,dry,chests={},{},{}
@@ -450,6 +461,8 @@ function House:observe(home)
         return {entity=v, distance=math.sqrt(actor:GetDistanceSqToInst(v))}
     end
     local feedInPot, freePot, doneMeal = nil, false, false
+    local bound=self.chore and self.chore.binding
+    local focus=bound and bound.guid
     local ripePriority=-1
     local potStates={}
     local Feed=require("wicker_beefalo_feed")
@@ -482,7 +495,7 @@ function House:observe(home)
             if v:HasTag("tendable_farmplant") and not v:HasTag("weed") and not Farm.ManagedPlant(home,v) then
                 local growing=v.components.growable
                 local left=growing and growing.targettime and math.max(0,growing.targettime-GetTime())
-                if not s.plant or (left or math.huge)<(s.plant.stageLeft or math.huge) then
+                if not s.plant or s.plant.entity.GUID~=focus and (left or math.huge)<(s.plant.stageLeft or math.huge) then
                     s.plant=target(v)
                     s.plant.stageLeft=left
                 end
@@ -502,7 +515,7 @@ function House:observe(home)
                 -- Keep an immediately needed food harvest available to survival.
                 local fieldCrop=crop and Farm.ManagedPlant(home,v)
                 if room and needed and (not fieldCrop or need=="hunger") and (home or food)
-                    and priority>ripePriority then
+                    and priority>ripePriority and (not s.ripe or s.ripe.entity.GUID~=focus) then
                     ripePriority=priority
                     s.ripe=target(v)
                     s.ripe.food,s.ripe.crop,s.ripe.product,s.ripe.staple=not not food,crop,product,staple

@@ -85,6 +85,18 @@ local function guide()
     inst.entity:SetPristine()
     if not TheWorld.ismastersim then return inst end
     inventoryItem(inst, "wicker_command_book", GuideAnimation.atlas)
+    local registry=TheWorld.components.wicker_guide_registry
+    inst.onPreBuilt=function(book,builder) registry:Built(book,builder.components.builder) end
+    inst.OnSave=function(book,data)
+        book._wickerGuideKey=book._wickerGuideKey or registry:NewKey()
+        data.wickerGuideKey=book._wickerGuideKey
+        local owner=book.components.inventoryitem:GetGrandOwner()
+        if owner and not owner._wickerDeletingSession then book._wickerSavedInPack=GetTick() end
+    end
+    inst.OnLoad=function(book,data) book._wickerGuideKey=data and data.wickerGuideKey end
+    inst:ListenForEvent("wrappeditem",function(book) book._wickerStored=true end)
+    inst:ListenForEvent("onremove",function(book) registry:Removed(book) end)
+    inst:DoTaskInTime(0,function(book) registry:Track(book) end)
     return inst
 end
 

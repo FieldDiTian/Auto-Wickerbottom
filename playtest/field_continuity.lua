@@ -54,7 +54,7 @@ package.loaded.wicker_resources={Observe=noop,Remember=noop}
 package.loaded.wicker_rations={Plan=function()return {kind="ready"} end}
 package.loaded.wicker_retreat={Observe=noop,Result=noop}
 package.loaded.wicker_survival={Danger=function()return danger end,LightSupply=zero,NightWindow=function()return 200,20 end,
-    PreparationReason=noop,TripClimate=noop,HoldShelter=no,HoldNightLight=no,ObserveSanity=noop,Emergency=function()return false end}
+    PreparationReason=noop,TripClimate=noop,HoldShelter=no,HoldNightLight=no,ObserveSanity=noop,FieldWarmth=no,Emergency=no}
 package.loaded.wicker_housework={}
 package.loaded.wicker_emergency_observation={Signal=function()return "cold" end}
 package.loaded.wicker_beefalo_feed={}
@@ -152,7 +152,10 @@ assert(queued and queued.id=="GIVE","native progress wakes the same pig immediat
 resolved()
 plan.kind="wait_pig";plan.observeHere=nil
 tick()
-assert(queued and queued.target==grass,"ordinary work resumes when the local observation window expires")
+assert(not queued,"keep the committed animal job while its native result is pending")
+plan=nil
+tick()
+assert(queued and queued.target==grass,"ordinary work resumes when the animal job is no longer applicable")
 print("PASS short pig handoff holds ordinary departures and wakes on native change")
 
 -- A deadline on another tilled tile can beat the current plot's next plant.
@@ -171,8 +174,7 @@ assert(offer().entity==farPlant,"an imminent growth-stage change may interrupt r
 print("PASS an earlier native growth deadline can change plots")
 
 
--- Now exercise that change during native travel through Brain:Tick. It may
--- cancel a long approach to the first plot before its interaction starts.
+-- The next step can use the new field observation once the current trip settles.
 resolved()
 resources.Observe=noop
 local actorPos=Vector3(-16,0,0)
@@ -184,9 +186,9 @@ tick()
 assert(queued.target==nearPlant and m.phase=="travel")
 local walking=m.pending.token
 tick(6)
-assert(m.pending.token~=walking and queued.target==farPlant and m.current.binding.site=="1,0",
-    "the approaching native stage deadline must wake and interrupt a long trip to another plot")
-print("PASS actual deadline interrupts a different native approach through Brain:Tick")
+assert(m.pending.token==walking and queued.target==nearPlant,
+    "a new farm deadline cannot cancel an already issued trip to the first plant")
+print("PASS native approach finishes before another plant can claim the actor")
 
 -- The live run tended four carrots on each of two adjacent tiles. Moving
 -- to the fifth carrot must keep the first four native results and run ID.
@@ -224,15 +226,15 @@ assert(count("farm","selected")==1 and count("farm","retired")==0 and count("far
 dry=false
 local manure=0
 world.farming_manager.GetTileNutrients=function(_,x) return 100,100,x==0 and manure or 100 end
-resolved();tick()
+assert(not queued,"unrelated harvest must wait for the committed plot");tick()
 assert(h.farmStatus=="blocked" and m.paused.farm and count("farm","completed")==0,"still missing a specific nutrient")
 manure=100
 local rot=plant(304);rot.HasTag=function(_,tag) return tag=="farm_plant" or tag=="farm_plant_killjoy" end
 table.insert(first,rot)
-resolved();tick()
+assert(not queued,"unrelated harvest must wait for the committed plot");tick()
 assert(h.farmStatus=="blocked" and m.paused.farm and count("farm","completed")==0,"rotten crop has no usable shovel")
 table.remove(first)
-resolved();danger="cold";tick()
+assert(not queued);danger="cold";tick()
 assert(count("farm","completed")==0 and m.paused.farm,"danger must not certify field completion")
 danger=nil;tick()
 assert(count("farm","selected")==1 and count("farm","retired")==0 and count("farm","completed")==1)
@@ -353,6 +355,7 @@ assert(offered[1].id=="farm" and offered[2].id=="close_pen" and offered[2].score
 snapshot.danger="cold"
 assert(rank(snapshot,"farm")[1].id=="survive_cold")
 local captured,claimed
+local baseAction=h.action
 h.action=function(_,target,id,_,needed,settled,label)
     assert(target==nearestRipe and id==ACTIONS.PICK and needed() and label=="HARVEST_FIELD_CROP")
     captured={ready=needed,settled=settled};return true
@@ -374,3 +377,40 @@ assert(offer().action=="unload" and offer().continuing)
 room=true;contents[8]={}
 assert(offer().entity==remoteDeadline and not offer().continuing and h.farmStatus=="clear")
 print("PASS one-tile paths, bounded farm visit, nearest ripe plant, confirmed field loot and full-pack unloading")
+
+-- Dispatch a normal book order while an unrelated harvest is active. An order
+-- waiting for its supplies owns the actor until it finishes or is withdrawn.
+brain:StopMovement()
+h.action=baseAction
+local mayWork
+local order={kind="till",id=742}
+local nativeObserve=h.observe
+function h:observe(...)
+    local result=nativeObserve(self,...)
+    result.field=nil
+    return result
+end
+world.wicker_survivor.playerOrder=nil
+actor.components.health.GetPercentWithPenalty=function()return 1 end
+package.loaded.wicker_player_orders={Work=function()
+    if mayWork then return submit(nil,"TILL") end
+    return false,"assigned field has no usable hoe",2,"order_inputs"
+end}
+m=Machine.new(GetTime,record)
+brain.machine,queued=m,nil
+tick()
+assert(queued and queued.target==grass and m:Chore()==m.current)
+local picking=m.current.run
+world.wicker_survivor.playerOrder=order
+brain.orderChanged=true
+tick()
+assert(not queued and m.paused.player_order and m:Chore().run==picking)
+tick(3)
+assert(not queued and m:Chore().run==picking,"a waiting Guide order must not release the interrupted harvest")
+mayWork=true; tick(3)
+assert(queued.id=="TILL" and m.current.id=="player_order")
+resolved()
+world.wicker_survivor.playerOrder=nil
+tick()
+assert(queued.target==grass and m.current.run==picking)
+print("PASS held Guide interrupts a normal action, waits for tools, performs tilling and releases the original harvest")

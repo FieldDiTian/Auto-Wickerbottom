@@ -4,6 +4,7 @@ local Retreat = {}
 local Nav=require("wicker_land_navigation")
 local Raid = require("wicker_raid")
 local Pond = require("wicker_pond_threat")
+local Shade = require("wicker_brightshade")
 local GRACE = 8
 local EXCLUDE = {"INLIMBO","FX","NOCLICK","playerghost"}
 local SCAN = {"_combat","fire","tentacle","trap","structure","player","beefalo"}
@@ -83,6 +84,15 @@ local function sight(house,threat,pondEscape)
     local function hazard(entity,radius)
         scene.hazards[#scene.hazards+1]={pos=entity:GetPosition(),radius=radius}
     end
+    -- Burrowing vine segments can have NOCLICK and are absent from SCAN.
+    local shadeThreat
+    Shade.VisitNearby(p,48,function(v,r)
+        hazard(v,r)
+        if v==threat then
+            shadeThreat=v
+            scene.chasers[#scene.chasers+1]=v:GetPosition()
+        end
+    end)
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,48,nil,EXCLUDE,SCAN)) do
         if v~=actor and v:IsValid() then
             local c=v.components
@@ -97,7 +107,7 @@ local function sight(house,threat,pondEscape)
                 scene.giants[#scene.giants+1]=v:GetPosition()
                 hazard(v,18)
             end
-            if alive and c.combat and (c.combat.target==actor or v==threat)
+            if alive and v~=shadeThreat and (v==threat or c.combat and c.combat.target==actor)
                 and not (c.sleeper and c.sleeper:IsAsleep()) and not (c.freezable and c.freezable:IsFrozen()) then
                 scene.chasers[#scene.chasers+1]=v:GetPosition()
             elseif alive and v:HasTag("hound") and not v:HasTag("pet_hound") then
@@ -124,7 +134,7 @@ local function sight(house,threat,pondEscape)
         for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,34,nil,{"INLIMBO"})) do
             local prop=v.components.propagator
             if v~=actor and prop and prop.spreading and prop.damages and prop.heatoutput>0 then
-                local fire={pos=v:GetPosition(),radius=math.min(prop.damagerange,prop.propagaterange)*spring}
+                local fire={pos=v:GetPosition(),radius=math.min(prop.damagerange,prop.propagaterange)*spring,fire=true}
                 scene.hazards[#scene.hazards+1]=fire
                 scene.fires[#scene.fires+1]=fire
             end
@@ -153,7 +163,11 @@ local function corridor(scene,p,from)
     end
     for _,v in ipairs(scene.hazards) do
         local at=a:Dist(v.pos)
-        if nearestToSegment(a,p,v.pos)<math.min(v.radius,at)-.15 or p:Dist(v.pos)<math.min(v.radius,at+.3) then return false end
+        -- In a spreading base fire, escaping one burning structure may mean
+        -- passing closer to another already touching the survivor.
+        if not (scene.leavingFlames and v.fire and at<=v.radius+.1) then
+            if nearestToSegment(a,p,v.pos)<math.min(v.radius,at)-.15 or p:Dist(v.pos)<math.min(v.radius,at+.3) then return false end
+        end
     end
     for _,v in ipairs(scene.chasers) do
         if nearestToSegment(a,p,v)<math.min(5,a:Dist(v))-.25 then return false end
@@ -259,11 +273,14 @@ local function choose(house,mode,home,scene,state)
             local gap=fireClearance(scene,p)
             if gap<fireClearance(scene,here)+.5 then return end
             local exits=fireExits(scene,p)
-            if exits<2 then return end
+            if exits<(scene.leavingFlames and 1 or 2) then return end
             score=4*math.min(3,gap)+.3*exits+math.min(6,clearance(scene.chasers,p))
         elseif mode=="escape" then
             local gain=clearance(scene.chasers,p)-clearance(scene.chasers,here)
-            if gain<.6 then return end
+            if scene.escapeToLight then
+                if d/speed+1>=scene.fireSprint or TheSim:GetLightAtPoint(p.x,0,p.z,.09)<.09
+                    or clearance(scene.chasers,p)<math.min(5,clearance(scene.chasers,here)) then return end
+            elseif gain<.6 then return end
             score=2*gain-math.min(3,nearby(scene.protected,p,8))*3+math.min(2,nearby(scene.traps,p,5))*2
             for _,v in ipairs(scene.inhabitants) do
                 if nearestToSegment(here,p,v)<math.min(TUNING.HOUND_TARGET_DIST,here:Dist(v))-.3 then score=score-18 end
@@ -308,6 +325,14 @@ local function choose(house,mode,home,scene,state)
     local radii=mode=="shelter" and {8,17,25} or mode=="pond" and {4,8,14,22}
         or (mode=="escape" or mode=="raid") and {24,14,8,4} or {12,7,3.5}
     if mode=="escape" then
+        local fire=scene.escapeToLight and house.nightHearth
+        if fire and fire:IsValid() then
+            local q=fire:GetPosition()
+            for i=0,7 do
+                local angle=i*math.pi/4
+                consider(Vector3(q.x+2*math.cos(angle),0,q.z+2*math.sin(angle)))
+            end
+        end
         local closest,dist
         for _,p in ipairs(scene.chasers) do
             local d=here:Dist(p)
@@ -334,6 +359,19 @@ local function choose(house,mode,home,scene,state)
     return best
 end
 
+function Retreat.BackAtCamp(house,home)
+    if not home then return false end
+    local pos=house.actor:GetPosition()
+    if pos:DistSq(home)<=5^2 then return true end
+    local range=require("wicker_storage").RADIUS
+    if pos:DistSq(home)>range^2 then return false end
+    for _,store in ipairs(house.stores or {}) do
+        if store:IsValid() and pos:DistSq(store:GetPosition())<=4^2 and store:GetPosition():DistSq(home)<=range^2 then return true end
+    end
+    local fire=house.nightHearth
+    return fire and fire:IsValid() and pos:DistSq(fire:GetPosition())<=3^2 and fire:GetPosition():DistSq(home)<=range^2
+end
+
 function Retreat.Observe(house,s)
     local owner=TheWorld.components.wicker_survivor
     local warning=wave()
@@ -348,7 +386,10 @@ function Retreat.Observe(house,s)
     if now()<st.lastDanger+GRACE then
         return {id="retreat_recover",tier=4,urgency=88,eta=2,reason="check the area after danger",home=s.home,hold=true}
     end
-    if s.home and house.actor:GetPosition():DistSq(s.home)>5^2 then
+    if s.home and not Retreat.BackAtCamp(house,s.home) then
+        -- Once the warning and its grace period have ended, a hungry resident
+        -- must be able to look for food along the return route.
+        if s.foodUrgent then return end
         return {id="retreat_recover",tier=3,urgency=80,eta=2,reason="return to the current hearth after escaping",home=s.home}
     end
     owner.retreat=nil
@@ -425,12 +466,14 @@ local function walk(house,leg,home,threat)
         nextCheck=GetTime()+.4
         local scene=sight(house,threat,leg.mode=="pond")
         if leg.darkUntil then scene.fireSprint=leg.darkUntil-GetTime() end
+        scene.leavingFlames=leg.leavingFlames
+        if leg.lightGoal and TheSim:GetLightAtPoint(leg.point.x,0,leg.point.z,.09)<.09 then return false end
         if (leg.mode=="shelter" and exposure(scene,leg.point,home)<0)
             or (leg.mode=="pond" and scene.here:DistSq(leg.point)>2^2 and Pond.Observe(house.actor)
                 and not Pond.Gain(scene.pondAnimals,scene.here,leg.point,leg.between))
             or (leg.mode=="raid" and Raid.Exposure(scene,leg.point,home)<Raid.Exposure(scene,scene.here,home)-.3)
             or (leg.mode=="return" and (wave() or #scene.chasers>0))
-            or (leg.mode=="escape" and #scene.chasers>0 and clearance(scene.chasers,leg.point)<clearance(scene.chasers,scene.here)-.5)
+            or (leg.mode=="escape" and not leg.lightGoal and #scene.chasers>0 and clearance(scene.chasers,leg.point)<clearance(scene.chasers,scene.here)-.5)
             or (leg.mode=="fire" and fireClearance(scene,leg.point)<0 and fireClearance(scene,leg.point)<fireClearance(scene,scene.here))
             or not corridor(scene,leg.point) then
             leg.changed=true
@@ -518,6 +561,11 @@ function Retreat.FireEscape(house,home,allowDarkSprint)
         scene.fireSprint=actor:IsInLight() and 5 or grue and grue.nextHitTime
     end
     local leg=choose(house,"fire",home,scene,st)
+    if not leg and fireClearance(scene,scene.here)<=0 then
+        scene.leavingFlames=true
+        leg=choose(house,"fire",home,scene,st)
+        if leg then leg.leavingFlames=true end
+    end
     if leg then
         if scene.fireSprint then leg.darkUntil=GetTime()+scene.fireSprint end
         return walk(house,leg,home)
@@ -542,6 +590,19 @@ function Retreat.Escape(house,threat,home)
     local st=episode()
     st.lastDanger=now()
     local scene=sight(house,threat)
+    if #scene.chasers>0 and TheWorld.state.isnight and scene.light<=0 and not house.actor:IsInLight() then
+        local grue=house.actor.components.grue
+        scene.fireSprint=grue and grue.nextHitTime
+        if scene.fireSprint and scene.fireSprint>2 then
+            scene.escapeToLight=true
+            local litLeg=choose(house,"escape",home,scene,st)
+            if litLeg then
+                litLeg.lightGoal,litLeg.darkUntil=true,GetTime()+scene.fireSprint
+                return walk(house,litLeg,home,threat)
+            end
+            scene.escapeToLight,scene.fireSprint=nil,nil
+        end
+    end
     local leg=#scene.chasers>0 and choose(house,"escape",home,scene,st)
     if leg then return walk(house,leg,home,threat) end
     return false,"no clear escape corridor",1,"retreat"
@@ -554,12 +615,21 @@ function Retreat.Work(house,plan)
     if plan.id=="giant_raid" then
         local leaving,why,delay,signal=exitEnclosure(house,plan,scene,st)
         if leaving~=nil then return leaving,why,delay,signal end
+        local bossDistance=plan.boss and plan.boss:IsValid() and scene.here:DistSq(plan.boss:GetPosition()) or math.huge
+        local clearOfBoss=#scene.chasers==0 and scene.here:DistSq(plan.center)>65^2 and bossDistance>50^2
+        -- A passive giant may stand between the survivor and camp for hours.
+        -- Each food route still checks its entire approach against the boss.
+        local hungry=#scene.chasers==0 and bossDistance>20^2 and house.actor.components.hunger:GetPercent()<.35
+        if (clearOfBoss or hungry) and require("wicker_foraging").RaidRation(house,plan) then return true end
         if Raid.Exposure(scene,scene.here,plan.center)>=0 and #scene.chasers==0 then
+            if require("wicker_survival").RaidSupplies(house,plan) then return true end
             return false,"holding clear of the giant and base",1,"retreat"
         end
+        if #scene.chasers==0 and bossDistance>20^2 and require("wicker_survival").RaidSupplies(house,plan,true) then return true end
         local leg=choose(house,"raid",plan.center,scene,st)
         if leg then st.raid.detour=nil else leg=raidDetour(house,scene,plan.center,st) end
         if leg then return walk(house,leg,plan.center) end
+        if #scene.chasers==0 and require("wicker_survival").RaidSupplies(house,plan) then return true end
         return false,"waiting for an open and lit giant escape route",1,"retreat"
     end
     if #scene.chasers>0 then
@@ -568,9 +638,14 @@ function Retreat.Work(house,plan)
         if escape then return walk(house,escape,plan.home) end
         return false,"pursuers block the escape routes",1,"retreat"
     end
+    local hunger=house.actor.components.hunger
+    if hunger and hunger:GetPercent()<.35 and (plan.id=="hound_shelter" or plan.id=="retreat_recover") then
+        if require("wicker_meals").CampRation(house) then return true end
+        if require("wicker_foraging").ShelterRation(house,function(point) return corridor(scene,point) end) then return true end
+    end
     if plan.hold then return false,"watching for renewed pursuit",1,"retreat" end
     local mode=plan.id=="hound_shelter" and "shelter" or "return"
-    if mode=="return" and (not plan.home or scene.here:DistSq(plan.home)<=25) then
+    if mode=="return" and (not plan.home or Retreat.BackAtCamp(house,plan.home)) then
         TheWorld.components.wicker_survivor.retreat=nil
         return "completed","reached home after retreat"
     end

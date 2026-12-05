@@ -4,6 +4,9 @@ local f=assert(loadfile("playtest/meals_state.lua"))("fixture")
 local function yes() return true end
 local function no() return false end
 local function noop() end
+AllRecipes={}  -- This isolated kitchen has no craftable tools.
+function GetValidRecipe(id) return AllRecipes[id] end
+EQUIPSLOTS={HANDS="hands",HEAD="head",BODY="body"}
 function Class(init)
     local cls={}; cls.__index=cls
     return setmetatable(cls,{__call=function(_,...) local v=setmetatable({},cls); init(v,...); return v end})

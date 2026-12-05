@@ -48,7 +48,7 @@ function map:GetEntitiesOnTileAtPoint(x,y,z)
     return list
 end
 map.CanTillSoilAtPoint=no; map.IsPassableAtPoint=yes
-TheWorld={ismastersim=true,Map=map,state={},components={wicker_hearth={farmPlans={active={}}},
+TheWorld={ismastersim=true,Map=map,state={},components={wicker_survivor={},wicker_hearth={farmPlans={active={}}},
     farming_manager={IsSoilMoistAtPoint=function(_,x,y,z)return (moisture[map:GetTileCoordsAtPoint(x,y,z)] or 0)>0 end}}}
 TheSim={}
 function TheSim:FindEntities(x,y,z,r,must,cant,one)

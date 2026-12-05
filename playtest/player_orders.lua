@@ -53,6 +53,7 @@ local function player(name)
 end
 local wilson=player("Wilson")
 local quill=item("wicker_command_quill",1)
+quill._wickerGuideActive=true
 wilson.components.inventory:GiveItem(quill)
 local other=player("Willow")
 local second=item("wicker_command_quill",1)
@@ -140,7 +141,11 @@ assert(not issue("plant",{item=seeds,quantity=4,x=10,z=0}))
 assert(select(2,pack:Has("dragonfruit_seeds"))==4)
 assert(not Orders.Issue(other,second,"cancel",{}))
 assert(not Orders.Issue(other,quill,"status",{}))
-assert(issue("status"));assert(issue("cancel"))
+assert(issue("status"))
+other.components.inventory:GiveItem(wilson.components.inventory:RemoveItem(quill))
+assert(not issue("cancel") and not state.playerOrder.cancel)
+assert(Orders.Issue(other,quill,"cancel",{}) and state.playerOrder.cancel)
+wilson.components.inventory:GiveItem(other.components.inventory:RemoveItem(quill))
 assert(Orders.Work({}, {},state.playerOrder)=="completed" and state.playerOrder==nil)
 assert(not plant(token),"a completed handoff cannot be replayed")
 assert(select(2,pack:Has("dragonfruit_seeds"))==4 and seeds.components.stackable.n==8)
@@ -194,4 +199,18 @@ for _,tendency in ipairs({"ornery","rider","pudgy","default"}) do
     assert(Orders.Work({}, {},state.playerOrder)=="completed" and picked==tendency)
 end
 print("PASS Guide leaf admission, ground coordinates, pasture recall, selected book and four saved training goals")
-print("PASS quill admission, exact backpack split, capacity, duplicate, cancel ownership, quotas, danger and resume")
+assert(issue("battle"))
+local outgoing=state.playerOrder
+other.components.inventory:GiveItem(wilson.components.inventory:RemoveItem(quill))
+assert(not Orders.Issue(other,quill,"bulbs",{quantity=-1}) and not outgoing.cancel)
+assert(Orders.Issue(other,quill,"bulbs",{quantity=60}))
+assert(outgoing.cancel and outgoing.nextOrder.remaining==60 and state.playerOrder==outgoing)
+assert(Orders.Work({}, {},outgoing)=="completed" and state.playerOrder.user==other.userid)
+assert(Orders.Issue(other,quill,"cancel",{}) and Orders.Work({}, {},state.playerOrder)=="completed")
+state.moveOrder={user=wilson.userid,x=2,z=3}
+assert(Orders.Issue(other,quill,"cancel",{}) and not state.moveOrder)
+local recalled
+TheWorld.components.wicker_shard_travel={trip={orderId=92,orderUser=wilson.userid},RecallOrder=function(_,id) recalled=id end}
+assert(not issue("cancel") and not recalled)
+assert(Orders.Issue(other,quill,"cancel",{}) and recalled==92)
+print("PASS Guide handover, replacement, move cancellation, cave recall, quotas and interruption recovery")

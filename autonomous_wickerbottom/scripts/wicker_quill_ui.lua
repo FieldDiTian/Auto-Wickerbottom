@@ -35,7 +35,10 @@ end
 local submenus = {
     manage_menu = {
         {"status", "查看当前指令和进度", "View current order and progress", "wicker_order_lens.tex", atlas="images/wicker_order_lens.xml"},
-        {"cancel", "撤回我发出的指令", "Cancel my order", "close.tex", atlas="images/global_redux.xml", tint={1,.23,.24,1}},
+        {"cancel", "撤回当前指令", "Cancel current order", "close.tex", atlas="images/global_redux.xml", tint={1,.23,.24,1}},
+        {"move", "走到指定地点", "Move to point", "cane.tex"},
+        {"online", "召唤奶奶（玩家上线）", "Summon Wickerbottom (log in)", "lifeinjector.tex"},
+        {"offline", "奶奶下线（身上物品会掉落）", "Log out and drop belongings", "bedroll_straw.tex"},
     },
     farm_menu = {
         {"till", "锄这片田", "Till this area", "golden_farm_hoe.tex"},
@@ -66,8 +69,7 @@ local function label(zh, en)
 end
 
 local function isQuillOf(inst, player)
-    return type(inst) == "table" and inst.prefab == "wicker_command_quill" and inst:IsValid()
-        and inst.components.inventoryitem and inst.components.inventoryitem:GetGrandOwner() == player
+    return require("wicker_guide_inventory").HeldBy(inst,player)
 end
 
 local function feedback(player, text)
@@ -198,7 +200,7 @@ local function visibleDishes(player,quill,ticket)
     if not player or not player.userid or not isQuillOf(quill,player) or type(ticket)~="number" then return end
     local open=player._wickerCookbook
     if not open or open.ticket~=ticket or open.guide~=quill then
-        player._wickerCookbook={guide=quill,ticket=ticket}
+        player._wickerCookbook={guide=quill,ticket=ticket,generation=quill._wickerAimGeneration}
     end
     local recipes=require("wicker_command_recipes")
     local state=TheWorld.components.wicker_survivor
@@ -255,7 +257,8 @@ local function submitCookbook(player,quill,ticket,orderWire,dietWire,baseline,at
             ok and "ok" or "error",message,latest or noDietChange,attempt)
     end
     local open=player._wickerCookbook
-    if not open or open.ticket~=ticket or open.guide~=quill or not isQuillOf(quill,player) or player:HasTag("playerghost") then
+    if not open or open.ticket~=ticket or open.guide~=quill or open.generation~=quill._wickerAimGeneration
+        or not isQuillOf(quill,player) or player:HasTag("playerghost") then
         return reply(false,"请重新打开自己的指南 / Reopen your Guide")
     end
     if dietWire==nil or dietWire==false then dietWire=noDietChange end
@@ -344,6 +347,9 @@ local iconFit = {
     battle = {61, -1, 2},
     read = {79, -3, 2},
     manage_menu = {69, -2, 6},
+    move = {74, 0, 4},
+    online = {70, 0, 3},
+    offline = {70, 0, 3},
     status = {82, 0, 3},
     cancel = {70, 0, 3},
 }

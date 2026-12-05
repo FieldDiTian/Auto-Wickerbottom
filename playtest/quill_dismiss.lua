@@ -12,6 +12,7 @@ local issuer=entity("wilson",0,{player=true})
 local actor=entity("wickerbottom",2,{player=true,wicker_autonomous_survivor=true})
 local ordinary=entity("wickerbottom",1,{player=true})
 local guide=entity("wicker_command_quill")
+guide._wickerGuideActive=true
 local ownedBy=issuer
 guide.components.inventoryitem={GetGrandOwner=function()return ownedBy end}
 guide.replica.inventoryitem={IsGrandOwner=function(_,v)return v==ownedBy end}

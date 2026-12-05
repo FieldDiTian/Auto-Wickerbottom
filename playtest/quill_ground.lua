@@ -118,7 +118,7 @@ Quill.Register({
     SendModRPCToServer=function(name,...) rpcs[#rpcs+1]={name=name,args={...}} end
 })
 local owns = function(_,p) return p==player end
-quill={prefab="wicker_command_quill",components={inventoryitem={GetGrandOwner=function() return player end}},
+quill={prefab="wicker_command_quill",_wickerGuideActive=true,components={inventoryitem={GetGrandOwner=function() return player end}},
     replica={inventoryitem={IsGrandOwner=owns,IsHeldBy=owns}},IsValid=yes,events={},tags={},OnUsedAsItem=noop}
 function quill:ListenForEvent(event,fn) self.events[event]=fn end
 function quill:AddTag(tag) self.tags[tag]=true end
@@ -153,6 +153,20 @@ for _,code in ipairs({"zh","en"}) do
     end
 end
 local wheel = quill.components.spellbook
+do
+    local function noop() end
+    local button={image={AddChild=function(_,child) return child end},SetImageNormalColour=noop,SetFocusScale=noop}
+    local old=package.loaded["widgets/image"]
+    package.loaded["widgets/image"]=function(atlas,tex)
+        assert(atlas and type(tex)=="string")
+        return {SetSize=function(_,w,h) assert(type(w)=="number" and w>0 and h==w) end,
+            SetTint=noop,SetPosition=function(_,x,y) assert(type(x)=="number" and type(y)=="number") end,SetClickable=noop}
+    end
+    local manage=wheel.items[10]
+    manage.postinit(button)
+    for _,child in ipairs(manage.nestedwheel.items) do child.postinit(button) end
+    package.loaded["widgets/image"]=old
+end
 local function choose(index,child)
     wheel:OpenSpellBook(player)
     local parent=wheel.items[index]

@@ -34,8 +34,29 @@ local function validPoint(x,z)
     return type(x)=="number" and type(z)=="number" and math.abs(x)<65536 and math.abs(z)<65536
 end
 
+-- Some old surface saves contain the original summon flag but no character
+-- record on either shard. Epoch zero predates any transfer. Only an explicit
+-- paid Singularity may replace that missing resident after load has settled.
+function Travel:MissingOriginal()
+    local s=self.inst.components.wicker_survivor
+    return self.initialReady and Shard_IsMaster() and self:OwnsPlayer() and self.epoch==0
+        and self.summoned==true and not (s.actor or s.record or s.offline or self.trip or self.firstSpawn
+            or self.leaving or self.outbox or self.incoming or self.dismissing)
+end
+
 function Travel:TrySummon(point)
-    if not point or not validPoint(point.x,point.z) or self:HasSummoned() or self.summonRequest then return false end
+    if not point or not validPoint(point.x,point.z) or self.summonRequest then return false end
+    -- A resident from a pre-origin save can claim her first home with a
+    -- fresh Singularity. No character is spawned or moved in this case.
+    local hearth=self.inst.components.wicker_hearth
+    local s=self.inst.components.wicker_survivor
+    if point.origin and self.initialReady and self:OwnsPlayer() and (s.actor or s.record)
+        and hearth and not hearth:GetHome() and not (self.trip or self.incoming or self.outbox or self.leaving or self.firstSpawn or self.dismissing) then
+        hearth:SetHome(point.origin)
+        if point.ritual and point.ritual.kind=="drop" and self.onGroundBurn then self.onGroundBurn(point.ritual) end
+        return true
+    end
+    if self:HasSummoned() and not (point.origin and self:MissingOriginal()) then return false end
     if Shard_IsMaster() then
         if not self:OwnsPlayer() then return false end
         if self.vacancy then self.epoch=self.epoch+1 end
@@ -71,6 +92,7 @@ local function vacate(self,epoch)
     self.owner=Shard_IsMaster() and here() or SHARDID.MASTER
     self.trip,self.incoming,self.arrival,self.firstSpawn,self.outbox=nil,nil,nil,nil,nil
     self.requested,self.sentAt,self.leaving=nil,nil,nil
+    if self.inst.components.wicker_hearth then self.inst.components.wicker_hearth:SetHome(nil) end
     self.inst.components.wicker_survivor:ForgetResident()
 end
 
@@ -104,6 +126,50 @@ local function prepareDismiss(actor,dropFn)
     c.locomotor:StopMoving()
     c.locomotor:Clear()
     return dropFn(actor)
+end
+
+function Travel:SetOnline(online,player)
+    local s=self.inst.components.wicker_survivor
+    if online and self.initialReady and (not self:HasSummoned() or self:MissingOriginal()) then
+        local inventory=player.components.inventory
+        local paper=inventory:FindItem(function(v) return v.prefab=="wicker_summoning_papyrus" end)
+        if not paper then return false,"首次召唤需要一张维克巴顿奇点 / Carry a Singularity for the first summon" end
+        if require("wicker_summoning").Invoke(player,paper,"guide") then
+            return true,"已请求召唤奶奶 / Summon requested"
+        end
+        return false,"此处暂时无法召唤 / Cannot summon here yet"
+    end
+    if not self.initialReady or not self:OwnsPlayer() or self.leaving or self.incoming or self.firstSpawn
+        or self.dismissing or self.trip then
+        return false,"请等奶奶完成分片行程 / Wait for her shard trip to finish"
+    end
+    if online then
+        if s.actor and s.actor:IsValid() then return true,"奶奶已在线 / Already online" end
+        if not s.offline or not s.record then return false,"请先召唤奶奶 / Summon her first" end
+        self.spawn()
+        if not s.actor then return false,"无法恢复奶奶 / Could not restore Wickerbottom" end
+        s.offline=nil
+        return true,"奶奶已上线 / Wickerbottom is online"
+    end
+    if s.offline then return true,"奶奶已下线 / Already offline" end
+    local actor=s.actor
+    if not actor or not actor:IsValid() then return false,"本分片没有奶奶 / No resident on this shard" end
+    if not prepareDismiss(actor,require("wicker_quill_dismiss").DropPossessions) then
+        return false,"有物品暂时无法掉落 / An item cannot be dropped yet"
+    end
+    actor.components.inventory:CloseAllChestContainers()
+    local record,refs=actor:GetSaveRecord()
+    if not record then return false,"无法保存奶奶 / Could not save Wickerbottom" end
+    s.savedBookLoans=require("wicker_book_shelf").Save(s)
+    s.savedFaunaHeld=require("wicker_fauna_claims").Save(s).held
+    s.taskState=s.machine and s.machine:Save() or s.taskState
+    s.record,s.pendingRefs,s.worldEntities=record,refs,{}
+    for _,guid in ipairs(refs or {}) do
+        if Ents[guid] then s.worldEntities[guid]={entity=Ents[guid]} end
+    end
+    s.offline,s.actor,s.machine=true,nil,nil
+    actor:Remove()
+    return true,"奶奶已下线，随身物品已掉落 / Offline, belongings dropped"
 end
 
 function Travel:Dismiss(actor,dropFn)
@@ -385,7 +451,7 @@ function Travel:Land()
                 return
             end
             point.paid=true
-            if request then point.ritual=request.ritual end
+            if request then point.ritual,point.origin=request.ritual,request.origin end
         end
         if self.onGroundBurn and point.ritual and point.ritual.kind=="drop" and point.burnRemaining~=0 then
             if self.burnEnds then return end
@@ -401,6 +467,8 @@ function Travel:Land()
             return
         end
         self.firstSpawn=nil
+        local hearth=self.inst.components.wicker_hearth
+        if hearth then hearth:SetHome(point.origin or point.ritual or point) end
         self.spawn(nil,nil,nil,point)
         return
     end
@@ -451,6 +519,11 @@ function Travel:Start(spawn,sendHello,onDismiss,onSummonResult,onGroundBurn)
         self.serializing=marker
         local function finished(...)
             if marker.epoch==self.epoch then self.durable=marker.epoch end
+            local registry=self.inst.components.wicker_guide_registry
+            if registry and marker.guideKey then
+                registry.durableKey,registry.durableShard=marker.guideKey,marker.guideShard
+                registry.saveRequested=nil
+            end
             if cb then cb(...) end
         end
         local result=original(index,finished,shutdown)

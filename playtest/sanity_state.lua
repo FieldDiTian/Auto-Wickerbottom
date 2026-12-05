@@ -2,7 +2,7 @@
 package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
 local function yes() return true end
 local function no() return false end
-TUNING={SANITY_DAPPERNESS=1,DAPPERNESS_TINY=.015,DAPPERNESS_MED=.1,HEALING_TINY=1,HEALING_SMALL=3}
+TUNING={SEG_TIME=30,SANITY_DAPPERNESS=1,DAPPERNESS_TINY=.015,DAPPERNESS_MED=.1,HEALING_TINY=1,HEALING_SMALL=3}
 ACTIONS={PICK={},EQUIP={}}
 EQUIPSLOTS={HEAD="head",BODY="body",HANDS="hands"}
 local point={}; point.__index=point
@@ -25,7 +25,7 @@ local function entity(name,x,tags)
     entities[#entities+1]=v
     return v
 end
-TheSim={FindEntities=function(_,x,_,z,r,tags,omit,one)
+TheSim={GetLightAtPoint=function() return 1 end,FindEntities=function(_,x,_,z,r,tags,omit,one)
     local found={}
     for _,v in ipairs(entities) do
         local accept=v.live and v.pt:Dist(p(x,z))<=r

@@ -48,12 +48,12 @@ def installed_game():
     raise RuntimeError("找不到 Steam 游戏和专用服。Set DST_APP to the installed game .app.")
 
 
-def free_port(exclude=(), locks=None, cache=None, *, use_requested=True):
+def free_port(exclude=(), locks=None, cache=None, *, use_requested=True, span=3):
     requested = os.environ.get("DST_TEST_PORT") if use_requested else None
     if requested and (not requested.isdigit() or not 10998 <= int(requested) <= 11018):
         raise RuntimeError("DST_TEST_PORT must be between 10998 and 11018.")
     for port in ([int(requested)] if requested else [11013, 11016, *range(10998, 11019)]):
-        ports = range(port, port + 3)
+        ports = range(port, port + span)
         if any(p in exclude for p in ports):
             continue
         with ExitStack() as stack, ExitStack() as reserved:

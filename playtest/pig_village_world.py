@@ -37,7 +37,7 @@ if not test(start) then
     for _,n in ipairs(TheWorld.topology.nodes) do if test(Vector3(n.x,0,n.y)) then break end end
 end
 assert(home and site,"no clear 86-unit village fixture")
-local pit=place("firepit",home); h:Claim(pit)
+local pit=place("firepit",home); h:SetHome(pit:GetPosition())
 local chest=place("treasurechest",home+Vector3(2,0,1))
 local pig=place("pigman",site+Vector3(0,0,2))
 local king=place("pigking",site+Vector3(2,0,-2))

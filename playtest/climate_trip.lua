@@ -25,7 +25,7 @@ TUNING={SEG_TIME=30,TOTAL_DAY_TIME=480,INSULATION_SMALL=60,INSULATION_MED=120}
 TheWorld={state={temperature=-15,isday=true},HasTag=no,Pathfinder={IsClear=yes}}
 function GetTemperatureAtXZ(x) return x>50 and (TheWorld.state.override or TheWorld.state.temperature) or TheWorld.state.temperature end
 local sources={}
-TheSim={FindEntities=function()local result={};for _,v in ipairs(sources) do result[#result+1]=v end;return result end}
+TheSim={GetLightAtPoint=function() return 1 end,FindEntities=function()local result={};for _,v in ipairs(sources) do result[#result+1]=v end;return result end}
 local home=Vector3(0,0,0)
 local serial=0
 local function entity(name,x)
@@ -91,8 +91,26 @@ local fire=entity("firepit",16)
 fire.components.heater={GetHeat=function()return 85 end,IsExothermic=yes,GetHeatRadiusCutoff=function()return 10 end}
 sources={fire}
 assert(Climate.Work(h,home,winter,no) and issued.source==fire and issued.p.x<16 and issued.valid())
+for _,name in ipairs({"dragonflyfurnace","stafflight"}) do
+    fire.prefab=name
+    assert(Climate.Work(h,home,winter,no) and issued.source==fire and issued.valid(),name)
+end
 clear=false;assert(not issued.valid(),"a newly unsafe approach cannot continue")
 clear=true;fire.IsValid=no;assert(not issued.valid(),"the heat source was removed")
+local nearbyFurnace=entity("dragonflyfurnace",2)
+nearbyFurnace.components.heater=fire.components.heater
+t.current,t.rate=71,1
+sources={nearbyFurnace}
+assert(Climate.LeaveExposure(h,true) and issued.p:Dist(nearbyFurnace:GetPosition())>10 and issued.valid())
+t.rate,t.current=-1,60;assert(not issued.valid(),"stop escaping once temperature has recovered and is falling")
+nearbyFurnace.prefab="lava_pond"
+nearbyFurnace.components.propagator={spreading=true,damages=true,damagerange=5}
+t.current,t.rate=82,-.01
+assert(not Climate.StationaryHeater(nearbyFurnace) and Climate.LeaveExposure(h,true) and issued.valid(),"escape a harmful heater even at a hot equilibrium")
+local iceFire=entity("coldfirepit",1)
+iceFire.components.heater={GetHeat=function() return -25 end,IsEndothermic=yes,GetHeatRadiusCutoff=function() return 8 end}
+t.current=-1;sources={iceFire}
+assert(Climate.LeaveExposure(h,false) and issued.p:Dist(iceFire:GetPosition())>8 and issued.valid())
 slots.head=nil;sources={}
 TheWorld.state.temperature=77;t.current=46
 local summer=assert(Climate.Trip(h,home,60));assert(summer.direction=="hot")
@@ -158,3 +176,136 @@ bag={};loose.components.inventoryitem.owner=box
 assert(Climate.Work(h,home,winter,no) and issued.name==coat.prefab and issued.valid())
 bag={given};assert(not issued.valid(),"a direct gift cancels fetching the less effective coat")
 print("PASS thermal clothing follows carried, safe ground, then storage and reacts to received equipment")
+
+TUNING.STARTING_TEMP=35
+ACTIONS.UNEQUIP={}
+function h:inventoryAction(item,action,valid)
+    assert(action==ACTIONS.UNEQUIP)
+    issued={item=item,valid=valid}
+    return valid()
+end
+function t:IsFreezing() return self.current<0 end
+slots.head=given
+TheWorld.state.temperature,t.current,t.rate=-10,76,-.077
+assert(Climate.ShedInsulation(h,true) and issued.item==given)
+t.current=69;assert(not issued.valid(),"stop stripping once native heat damage has ended")
+t.current=76;slots.head.components.inventoryitem.islockedinslot=true
+assert(not Climate.ShedInsulation(h,true))
+slots.head=hat
+TheWorld.state.temperature,t.current,t.rate=80,-4,.15
+assert(Climate.ShedInsulation(h,false) and issued.item==hat)
+TheWorld.state.temperature=-10;assert(not issued.valid(),"keep the garment if the surrounding air changes")
+print("PASS stow opposite-season insulation during native thermal damage and recheck on arrival")
+
+-- Native cold fire pits carry the fuel themselves and the heat on a fire FX.
+-- Recall a previously seen pit from the other side of the kitchen.
+local pit=entity("coldfirepit",55)
+local burning=false
+pit.components.burnable={IsBurning=function()return burning end}
+pit.components.fueled={currentfuel=0,rate=1,rate_modifiers={Get=function()return 1 end},
+    IsEmpty=function(self)return self.currentfuel==0 end}
+h.summerPit=nil
+pos=home;sources={pit};clear=true;TheWorld.state.isnight=false
+local function refuel(_,target,_,_,demand,inspect)
+    assert(target==pit and inspect and demand()>0)
+    return true
+end
+assert(Climate.SeekSource(h,home,"hot",yes,refuel,true) and h.summerPit==pit)
+pos=Vector3(54,0,0);clear=false
+assert(Climate.SeekSource(h,home,"hot",yes,refuel,true),
+    "an unlit hearth already within reach can receive fuel when its approach becomes unsafe")
+clear=true
+pos=Vector3(-18,0,0);sources={};burning=true;pit.components.fueled.currentfuel=120
+assert(Climate.SeekSource(h,home,"hot",yes,no) and issued.source==pit and issued.valid())
+burning=false;assert(not issued.valid(),"a remembered fire must still be burning")
+print("PASS rediscover the unlit summer pit, then return to its live fire beyond local sight")
+
+local campRecipe={name="campfire"}
+function GetValidRecipe(name) if name=="campfire" then return campRecipe end end
+pos=home
+TheWorld.state.isday,TheWorld.state.season=true,"winter"
+a.components.hunger={GetPercent=function() return .8 end}
+local buffered,spent=false,0
+a.components.builder={
+    IsBuildBuffered=function(_,name) return name=="campfire" and buffered end,
+    KnowsRecipe=function(_,recipe) return recipe==campRecipe end,
+    BufferBuild=function(_,name) assert(name=="campfire"); buffered=true;spent=spent+1 end,
+}
+local kitPlan={kind="fetch",prefab="log",total=2}
+package.loaded.wicker_knowledge.PlanPlacement=function(_,recipe) assert(recipe==campRecipe);return kitPlan end
+assert(Survival.PackFireKit(h,home) and issued.name=="log" and issued.valid())
+kitPlan={kind="craft",recipe=campRecipe}
+assert(not issued.valid() and Survival.PackFireKit(h,home) and spent==1)
+assert(not Survival.PackFireKit(h,home) and spent==1)
+print("PASS fetch the missing campfire ingredients and buffer the native recipe exactly once")
+
+TheWorld.state.season="summer"
+campRecipe={name="coldfire"}
+function GetValidRecipe(name) if name=="coldfire" then return campRecipe end end
+buffered=false
+a.components.builder.IsBuildBuffered=function(_,name) return name=="coldfire" and buffered end
+a.components.builder.BufferBuild=function(_,name) assert(name=="coldfire"); buffered=true;spent=spent+1 end
+kitPlan={kind="craft",recipe=campRecipe}
+assert(Survival.PackFireKit(h,home) and not Survival.PackFireKit(h,home) and spent==2)
+print("PASS prebuild the native endothermic fire for summer travel")
+
+local torchRecipe={name="torch",ingredients={{type="cutgrass",amount=2},{type="twigs",amount=2}}}
+function GetValidRecipe(id) return id=="torch" and torchRecipe end
+function RoundBiasedUp(n) return math.floor(n+.5) end
+a.components.builder.ingredientmod=1
+a.components.builder.KnowsRecipe=function(_,r) return r==torchRecipe end
+Survival.NightWindow=function() return 60,120 end
+h.counts=function() return {cutgrass=5,twigs=8} end
+h.reserved=function(_,name) return name=="cutgrass" and 2 or 0 end
+local held={}
+inv.Has=function(_,name,n) return (held[name] or 0)>=n,held[name] or 0 end
+bag={}
+local material,amount=Survival.TorchStock(h,home)
+assert(material=="cutgrass" and amount==3)
+held.cutgrass=3
+material,amount=Survival.TorchStock(h,home)
+assert(material=="twigs" and amount==4)
+held.twigs=4
+assert(not Survival.TorchStock(h,home))
+held.twigs=nil;TheWorld.state.isnight=true
+assert(not Survival.TorchStock(h,home),"at night the distant chest is no longer a safe place to get twigs")
+print("PASS carry ingredients for two emergency torches, preserve shared reserves, stop fetching at night")
+TheWorld.state.iswinter=true
+TUNING.MED_FUEL=60
+assert(Climate.WoodGoal()==18)
+TheWorld.state.iswinter=false
+assert(Climate.WoodGoal()==5)
+print("PASS budget two winter days of fuel using the native log fuel value")
+
+pos=Vector3(40,0,0);sources={};t.current=0;t.rate=-.5
+TheWorld.state.isday=true;TheWorld.state.isnight=false
+GetValidRecipe=function(name) return name=="campfire" and campRecipe end
+local builder=a.components.builder
+builder.KnowsRecipe=yes
+builder.IsBuildBuffered=yes
+local placed,building=nil,nil
+ACTIONS.BUILD={id="BUILD"}
+a.GetBufferedAction=function() return building end
+builder.MakeRecipeAtPoint=function(_,recipe,point)
+    assert(recipe==campRecipe)
+    placed=point
+    building={action=ACTIONS.BUILD}
+end
+TheWorld.Map.CanDeployRecipeAtPoint=function(_,point) return pos:DistSq(point)>=5^2 end
+h.submit=function(action) assert(action==building) end
+assert(Survival.FieldWarmth(h,home) and placed and pos:Dist(placed)>=5,
+    "use a real buffered campfire on reachable open ground outside a crowded placement ring")
+TheWorld.state.iswinter=true
+campRecipe.ingredients={{type="cutgrass",amount=3},{type="log",amount=2}}
+assert(Survival.WinterCampGrass(a)==6,"carry grass for two extra field fires besides torch ingredients")
+local field=entity("campfire",60)
+field.components.burnable={IsBurning=yes}
+field.components.fueled={currentfuel=185,maxfuel=200}
+h.fieldFire=field
+sources={}
+function a:IsNear(v,r) return self:GetDistanceSqToInst(v)<=r*r end
+local forage=package.loaded.wicker_foraging
+forage.SafeLeg=yes
+forage.FieldRoute=function() error("a clear field-fire approach needs no detour") end
+assert(Survival.FieldWarmth(h,home) and issued.source==field and issued.valid(),
+    "return to the still-burning field campfire on a clear direct leg")

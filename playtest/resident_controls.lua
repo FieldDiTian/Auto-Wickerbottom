@@ -1,0 +1,84 @@
+-- Offline exercise of the same scene action and server RPCs the client uses.
+package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
+local native=assert(os.getenv("DST_SCRIPTS") or arg[1],"supply the installed DST scripts directory")
+package.path=package.path..";"..native.."/?.lua"
+dofile(native.."/class.lua")
+local function yes() return true end
+local function no() return false end
+local function noop() end
+local function player(bot)
+    local p={components={},replica={},IsValid=yes,IsNear=yes,userid=bot and "" or "issuer",
+        HasTag=function(_,tag) return bot and tag=="wicker_autonomous_survivor" end,
+        GetPosition=function() return {x=0,z=0} end,
+        DoPeriodicTask=function(_,_,fn) return {Cancel=noop,run=fn} end}
+    local inv={itemslots={},equipslots={},GetNumSlots=function()return 3 end,GetActiveItem=noop,
+        GetOverflowContainer=noop,CanAcceptCount=function(_,_,n)return n end,CanTakeItemInSlot=yes,CloseAllChestContainers=noop}
+    function inv:GetItemInSlot(i) return self.itemslots[i] end
+    function inv:RemoveItem(v)
+        for i,x in pairs(self.itemslots) do if x==v then self.itemslots[i]=nil;v.owner=nil;v.components.inventoryitem.owner=nil;return v end end
+    end
+    function inv:GiveItem(v) self.itemslots[1]=v;v.owner=p;v.components.inventoryitem.owner=p end
+    p.components.inventory,p.replica.inventory=inv,inv
+    p.components.playercontroller={IsControlPressed=no}
+    return p,inv
+end
+local user,bag=player(false)
+local bot,pack=player(true)
+local owner={actor=bot}
+TheWorld={ismastersim=true,HasTag=no,components={wicker_survivor=owner}}
+CanEntitySeeTarget=yes
+IsEntityDeadOrGhost=no
+package.loaded["languages/loc"]={GetLocaleCode=function()return "en" end}
+local handlers,actions={},{}
+local ticket,wire,collect
+function ActionHandler()return {} end
+require("wicker_pack").Register({
+    AddAction=function(id,_,fn)local a={fn=fn};actions[id]=a;return a end,
+    AddComponentAction=function(_,_,fn)collect=fn end,AddStategraphActionHandler=noop,
+    AddModRPCHandler=function(_,id,fn)handlers[id]=fn end,AddClientModRPCHandler=noop,
+    GetClientModRPC=function(_,id)return id end,SendModRPCToClient=function(_,_,t,w)ticket,wire=t,w end,
+})
+local candidates={}
+collect(bot,user,candidates,true)
+assert(candidates[1]==actions.WICKER_PACK and candidates[1].rmb)
+local function item(id,name)
+    local v={GUID=id,prefab=name,IsValid=yes,components={inventoryitem={}}}
+    v.components.inventoryitem.GetGrandOwner=function()return v.owner end
+    return v
+end
+local twig=item(501,"twigs");pack:GiveItem(twig)
+assert(actions.WICKER_PACK.fn({doer=user,target=bot}) and wire:find("twigs"))
+handlers.transfer(user,ticket,1,1,1,400);assert(twig.owner==bot)
+handlers.transfer(user,ticket,1,1,1,501);assert(twig.owner==user and not pack:GetItemInSlot(1))
+handlers.transfer(user,ticket,1,1,1,501);assert(twig.owner==user)
+handlers.transfer(user,ticket,2,1,1,501);assert(twig.owner==bot and not bag:GetItemInSlot(1))
+user.IsNear=no
+handlers.transfer(user,ticket,1,1,1,501);assert(twig.owner==bot and wire=="")
+user.IsNear=yes
+local tool=item(502,"axe");tool.owner=bot;tool.components.inventoryitem.owner=bot;pack.equipslots.hands=tool
+local drops={}
+function pack:DropItem(v)
+    if self.equipslots.hands==v then self.equipslots.hands=nil else self:RemoveItem(v) end
+    v.owner=nil;drops[#drops+1]=v
+end
+bot.ClearBufferedAction=noop;bot.OnWakeUp=noop;bot.Remove=function(self)self.removed=true end
+bot.components.locomotor={StopMoving=noop,Clear=noop}
+bot.components.rider={ActualDismount=noop};bot.components.bundler={StopBundling=noop}
+bot.components.constructionbuilder={StopConstruction=noop}
+bot.GetSaveRecord=function()
+    assert(not next(pack.itemslots) and not next(pack.equipslots))
+    return {data={hp=41,inventory={}},x=8,z=15},{}
+end
+TheShard={GetShardId=function()return "1" end};Shard_IsMaster=yes
+local tr=require("components/wicker_shard_travel")(TheWorld)
+tr.initialReady,tr.summoned=true,true
+tr.spawn=function()assert(owner.offline and owner.record.data.hp==41);owner.actor=player(true);owner.record=nil end
+tool.components.inventoryitem.islockedinslot=true
+assert(not tr:SetOnline(false,user) and not owner.offline and #drops==0)
+tool.components.inventoryitem.islockedinslot=false
+assert(tr:SetOnline(false,user) and owner.offline and not owner.actor and bot.removed)
+assert(#drops==2 and tr:HasSummoned() and owner.record.data.hp==41)
+assert(tr:SetOnline(false,user) and #drops==2)
+assert(tr:SetOnline(true,user) and owner.actor and not owner.offline and #drops==2)
+assert(not next(owner.actor.components.inventory.itemslots))
+print("PASS right-click, server inventory, stale/distant transfers, single logout drop, same resident on login")

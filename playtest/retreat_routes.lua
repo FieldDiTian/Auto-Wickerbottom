@@ -127,4 +127,28 @@ TheWorld.components.wicker_survivor.retreat={}
 assert(K.Observe(h,{}).hold)
 advance(9)
 assert(not K.Observe(h,{}) and not TheWorld.components.wicker_survivor.retreat)
+here=Vector3(22,0,0)
+TheWorld.components.wicker_survivor.retreat={}
+assert(K.Observe(h,{home=home,foodUrgent=true}).hold)
+advance(9)
+assert(not K.Observe(h,{home=home,foodUrgent=true}) and TheWorld.components.wicker_survivor.retreat)
+assert(plan().id=="retreat_recover","resume the walk home after eating")
+h.stores={{IsValid=function() return true end,GetPosition=function() return Vector3(21,0,0) end}}
+assert(not plan() and not TheWorld.components.wicker_survivor.retreat,
+    "arrival at a home chest releases the survivor to eat, warm up or prepare for night")
+h.stores=nil
+here=home
+assert(not plan())
+-- A NOCLICK vine between the resident and her work is absent from the
+-- normal combat search. Its registered prefab still supplies an escape vector.
+local hooks={}
+require("wicker_brightshade").Register(function(name,fn) hooks[name]=fn end)
+TUNING.LUNARTHRALL_PLANT_VINE_ATTACK_RANGE=4
+TheWorld.ismastersim=true
+local vine=ent(here.x+2,here.z,"lunarthrall_plant_vine",{lunarthrall_plant_segment=true,NOCLICK=true})
+vine.IsInLimbo=function() return false end
+vine.ListenForEvent=function() end
+hooks[vine.prefab](vine)
+assets={}
+assert(K.Escape(h,vine,home) and action.point:Dist(vine:GetPosition())>6)
 print("PASS warning through wave release, shelter hold, attribution, reload, safe return, darkness and herd protection")

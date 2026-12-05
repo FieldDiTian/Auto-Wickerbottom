@@ -445,6 +445,21 @@ house.available=function(_,target)return target~=store end
 assert(not nearHome(),"an unavailable chest cannot displace the working fallback")
 print("PASS work-tool rain cover: chopping, mining, chest withdrawal, scheduler preemption, fallback and resumed work")
 
+do
+    local machine,_,_,hoe,work=job("axe",true)
+    local rainHat=item("eyebrellahat")
+    local handCover=item("umbrella")
+    assert(work())
+    ACTIONS.TILL={id="TILL"}
+    hoe.components.tool=nil
+    hoe.components.farmtiller={}
+    house.workTool={item=hoe,point=actor:GetPosition(),action=ACTIONS.TILL,task=machine.current,valid=yes}
+    assert(select(2,nearHome())==rainHat,
+        "a live tilling task keeps the hoe hand available and seeks head protection")
+    assert(Rain.KeepCover(actor,handCover,hoe),
+        "when the head slot is unprotected the tiller must respect severe rain")
+end
+
 -- A teammate can hand over cover while the actor is on her way to an item.
 -- Use native-shaped loose inventory items and the regular route/ownership guard.
 local function rainyGround(name)

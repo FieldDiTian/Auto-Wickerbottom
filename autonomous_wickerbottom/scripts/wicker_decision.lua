@@ -21,9 +21,11 @@ end
 
 function Decision.Rank(s, active, predict, travelCost)
     local options = {}
+    s.choreObserved=nil
     local tripSupplies={}
     local gardenReady,carriedPriority
     local function add(id, tier, urgency, seconds, cost, goal, reason, target)
+        if s.chore and id==s.chore.id then s.choreObserved=true end
         local travel = target and target.distance or 0
         if s.holdShelter and tier<4 and id~="prepare_survival" and not (id=="bulb_expedition" and target.tripActive)
             and (not target or travel>2) then return end
@@ -39,7 +41,7 @@ function Decision.Rank(s, active, predict, travelCost)
         if outing and s.tripClimate then
             local risk=s.tripClimate(roundTrip,target)
             if risk then
-                if id~="food_storage" then tripSupplies[#tripSupplies+1]={tier=tier,urgency=urgency,climate=risk} end
+                if id~="food_storage" then tripSupplies[#tripSupplies+1]={id=id,tier=tier,urgency=urgency,climate=risk} end
                 return
             end
         end
@@ -49,7 +51,7 @@ function Decision.Rank(s, active, predict, travelCost)
                 local needed=math.max(inDark,lightUse or 0)+6
                 if s.lightSeconds<needed then
                     if id=="food_storage" then return end
-                    tripSupplies[#tripSupplies+1]={tier=tier,light=needed}
+                    tripSupplies[#tripSupplies+1]={id=id,tier=tier,light=needed}
                     return
                 end
             end
@@ -61,7 +63,7 @@ function Decision.Rank(s, active, predict, travelCost)
             end
             if plan.kind~="ready" then
                 if id=="food_storage" then return end
-                tripSupplies[#tripSupplies+1]={tier=tier,urgency=urgency,rations=plan}
+                tripSupplies[#tripSupplies+1]={id=id,tier=tier,urgency=urgency,rations=plan}
                 return
             end
         elseif tier<=2 and not returning and id~="return_home" and s.foodSeconds<=eta+homeward+8 then
@@ -88,12 +90,19 @@ function Decision.Rank(s, active, predict, travelCost)
         if s.crisisHunger then add("emergency_ration",4,95,1,"carried food","avoid starvation","eat from pack while sheltering") end
         return rank(options,active)
     end
+    if s.moveOrder and not (s.retreat and s.retreat.id~="retreat_recover") then
+        add("force_move",s.commandSurvival and 3.5 or 4.5,100,1,"walking","reach the marked point","player marked a destination",s.moveOrder)
+        if not s.commandSurvival then return rank(options,active) end
+    end
     local care=s.beefaloCare
-    if care and care.mounted then
+    if care and care.mounted and not s.retreat and not s.commandSurvival then
         -- The pen visit is at most one native growth tick. Before another
         -- job starts walking, return the animal to the ground where it lives.
         add("care_beefalo",3,85,1,"riding time","finish the home training session",care.kind,care)
         return rank(options,active)
+    end
+    if s.flingomatic then
+        add("flingomatic",3,84,3,"fuel or building supplies","protect home from summer fires",s.flingomatic.kind,s.flingomatic)
     end
     if s.treatment and not s.danger and not s.retreat then
         local p=s.treatment
@@ -106,13 +115,13 @@ function Decision.Rank(s, active, predict, travelCost)
     if s.prepare then
         add("prepare_survival", 3, 75, 4, "clothing, light or fuel", "secure survival supplies", s.prepare)
     end
-    if s.retreat then
+    if s.retreat and (s.retreat.id~="retreat_recover" or not s.playerOrder) then
         local r=s.retreat
         add(r.id,r.tier,r.hold and 60 or r.urgency,r.eta,"travel to safety","reach a safe position",r.reason,r)
         -- Urgent personal needs can still be met while sheltering.
         return rank(options,active)
     end
-    if s.playerOrder and not s.commandSurvival then
+    if s.playerOrder and not s.moveOrder then
         add("player_order",3.5,98,2,"command supplies","perform the player's quill order",
             s.playerOrder.kind,s.playerOrder)
     end
@@ -149,7 +158,7 @@ function Decision.Rank(s, active, predict, travelCost)
         if e.id=="scout_pig_king" then
             add(e.id,e.tier,e.urgency,e.eta,"daylight and travel rations",e.forManure and
                 "locate a pig village and return home" or "locate the Pig King and return home",e.reason,e)
-        else add(e.id,e.tier,e.urgency,e.eta,"one tradable item","receive "..(e.id=="gold_trade" and "gold" or "an egg"),e.reason,e) end
+        else add(e.forGold and "gold_trade" or e.id,e.tier,e.urgency,e.eta,"one tradable item","receive "..((e.forGold or e.id=="gold_trade") and "gold" or "an egg"),e.reason,e) end
     end
     if s.home then
         if s.pen then add("close_pen", 2, 96, 2, "gate", "secure the open pen", "gate opened by bot") end
@@ -159,7 +168,7 @@ function Decision.Rank(s, active, predict, travelCost)
                 "one portion of steamed twigs","feed the training beefalo",
                 string.format("training meal due at %.0f%% hunger",threshold*100),s.cow)
         end
-        if care then add("care_beefalo",1,care.kind=="brush" and 65 or 50,care.kind=="mount" and 12 or 4,
+        if care and not care.mounted then add("care_beefalo",1,care.kind=="brush" and 65 or 50,care.kind=="mount" and 12 or 4,
             care.kind=="brush" and "one brush use" or "saddle and training time","advance home beefalo domestication",care.kind,care) end
         if s.plant then add("tend", 2, 72 + (s.plant.stageLeft and 16/(1+s.plant.stageLeft/20) or 0), 2, "time", "tend this growth stage", "plant needs attention", s.plant) end
         if s.ripe then add("harvest", s.need=="hunger" and s.ripe.food and 3 or (s.ripe.crop or s.ripe.staple) and 2 or 1,
@@ -171,7 +180,7 @@ function Decision.Rank(s, active, predict, travelCost)
         end
         if s.resources then
             local r=s.resources
-            local tier=r.kind=="withdraw" and 3 or (r.penTransit or r.following or r.observeHere) and 2 or 1
+            local tier=r.kind=="withdraw" and 3 or (r.restoreFruit or r.penTransit or r.following or r.observeHere) and 2 or 1
             add("resources",tier,r.urgency,r.seconds or 4,
                 "materials or tool wear","maintain home resources",r.reason,r)
         end
@@ -218,14 +227,21 @@ function Decision.Rank(s, active, predict, travelCost)
     -- have to wait for us to cook rations for a different, lower-tier outing.
     local tripLight,rations,rationPriority,climatePriority
     local gearTier,rationTier=1,1
+    local function neededForJob(need)
+        if s.playerOrder or s.moveOrder or s.orderedCaveTrip then
+            return need.id=="player_order" or need.id=="force_move" or need.id=="bulb_expedition" and s.orderedCaveTrip
+        end
+        return not s.chore or need.id==s.chore.id or s.chore.tripGoal==need.id
+            or s.chore.id=="prepare_survival" and not need.rations
+    end
     for _,need in ipairs(tripSupplies) do
-        if not gardenReady or need.tier>=2 then
+        if neededForJob(need) and (not gardenReady or need.tier>=2 or s.chore) then
             if need.rations then rationTier=3 else gearTier=3 end
         end
     end
     s.requiredClimate=nil
     for _,need in ipairs(tripSupplies) do
-        if not gardenReady or need.tier>=2 or (need.rations and rationTier or gearTier)==1 then
+        if neededForJob(need) and (s.chore or not gardenReady or need.tier>=2 or (need.rations and rationTier or gearTier)==1) then
             if need.light then tripLight=math.max(tripLight or 0,need.light) end
             if need.climate and (not climatePriority or need.urgency>climatePriority) then
                 s.requiredClimate,climatePriority=need.climate,need.urgency
@@ -264,23 +280,63 @@ function Decision.MayStart(s,option)
             and option.id~="care_beefalo" and option.id~="store" and option.id~="return_home"
             and option.id~="retreat_recover" and option.id~="hound_shelter" then return false end
     end
-    return not (s.resources and s.resources.observeHere and option.tier==1 and option.id~="resources")
+    return not (s.resources and s.resources.observeHere and option.tier==1 and option.id~="resources" and not option.continues)
 end
 
--- An action already animating can finish before ordinary work gets reconsidered.
--- Danger and newly urgent survival needs interrupt immediately.
-function Decision.Preempt(current, nextTask, phase)
-    if not current or not nextTask then return false end
-    -- A native growth deadline can interrupt a long household approach.
-    -- Give an interaction already within reach its chance to settle.
-    if phase=="travel" and current.tier<=2 and nextTask.id=="farm" and nextTask.target and nextTask.target.deadlineDue then
-        if current.id~="farm" or current.binding and current.binding.site~=nextTask.target.plot then return true end
+-- Scores select the next chore. Once a worker has issued a native step,
+-- only immediate needs and the Guide may take the actor away from it.
+function Decision.Precedence(s,o)
+    local id=o.id
+    if id:match("^survive_") then return 6 end
+    if id=="giant_raid" or id=="hound_shelter" or id=="emergency_ration" then return 5 end
+    if id=="player_order" or id=="force_move" or id=="bulb_expedition" and s.orderedCaveTrip then return 4 end
+    if id=="forage_supplies" and o.target and o.target.nativeHarvest and s.foodUrgent
+        and not s.thermalDeadline and s.untilDark and s.untilDark>(o.target.roundTrip or 0)+6 then return 5 end
+    if id=="prepare_survival" and (s.thermalDeadline or s.hearthDeadline) then return 5 end
+    if id=="repair_gear" and o.target and o.target.summerStone and not s.foodUrgent
+        and not s.hearthDeadline and not s.thermalDeadline and not s.holdShelter and not s.playerOrder and not s.moveOrder then
+        -- Take a nearby kit when passing its chest on the way to the pond.
+        return (o.target.kind=="sew" or (o.target.distance or math.huge)<=10) and 4 or 3
     end
-    if current.id==nextTask.id then return false end
-    if phase=="travel" and current.tier==1 and (current.id=="gather" or current.id=="harvest" or current.id=="resources")
-        and (nextTask.id=="farm" or nextTask.id=="harvest" and nextTask.target and nextTask.target.staple) then return true end
-    if current.id=="food_storage" and phase=="travel" and (nextTask.tier>=2 or nextTask.id=="farm") then return true end
-    return nextTask.tier==5 or nextTask.id=="hound_shelter" or nextTask.id=="giant_raid" or nextTask.tier>=3 and nextTask.tier>current.tier
+    if id=="retreat_recover" then return 3 end
+    if id=="resources" and o.target and o.target.restoreFruit and not s.foodUrgent and s.need~="health"
+        and not s.playerOrder and not s.moveOrder and not s.holdShelter and not s.hearthDeadline and not s.thermalDeadline then
+        -- A routine appetite signal can persist for days while the pantry is empty.
+        -- Revive a reachable bush while there is daylight for both legs of the trip.
+        local distance=o.target.distance or math.huge
+        if distance<=36 and s.untilDark and s.untilDark>24+2*distance/math.max(1,s.speed) then return 4 end
+    end
+    if id=="forage_supplies" and o.target and o.target.reserveFish then return 3 end
+    if id=="bird_trade" and o.target and o.target.forFood then return 4 end
+    if s.foodUrgent and s.need=="hunger" and (id=="self_meal" or id=="forage_supplies") then return 4 end
+    if id=="self_meal" or id=="treat_injury" or id=="recover_sanity" and s.need=="sanity"
+        or id=="forage_supplies" and s.need=="hunger" then return s.commandSurvival and 5 or 3 end
+    if id=="prepare_survival" and (s.holdNightLight or s.holdShelter or s.localExposure
+        or s.untilDark and s.untilDark<=8 and (s.lightSeconds or 0)<8) then return 3 end
+    if id=="read_book" and o.target and o.target.entity and o.target.entity.prefab=="book_fire" and o.target.point then return 3 end
+    return 0
+end
+
+function Decision.Sequence(s,options,chore)
+    -- Preserve the ranker's ordering among eligible new jobs and emergencies.
+    for index,o in ipairs(options) do
+        o.priority=Decision.Precedence(s,o)
+        o.rank=index
+        o.continues=chore and chore.id==o.id and
+            (not chore.binding or not o.binding or chore.binding.guid==o.binding.guid and
+            (chore.binding.round or chore.binding.site)==(o.binding.round or o.binding.site))
+    end
+    table.sort(options,function(a,b)
+        local ap=a.priority>0 and a.priority or a.continues and 2 or 0
+        local bp=b.priority>0 and b.priority or b.continues and 2 or 0
+        return ap>bp or ap==bp and a.rank<b.rank
+    end)
+end
+
+function Decision.Preempt(current,nextTask)
+    if not current or not nextTask or current.id==nextTask.id then return false end
+    local priority=nextTask.priority or Decision.Precedence({},nextTask)
+    return priority>0 and priority>(current.priority or Decision.Precedence({},current))
 end
 
 return Decision

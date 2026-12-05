@@ -37,9 +37,11 @@ local function gear(h)
     local items=inv:FindItems(subject)
     local healthy={}
     for _,item in ipairs(items) do
-        if item.components.fueled:GetPercent()>=.5 and usableBy(actor,item) then healthy[item.prefab]=true end
+        if item.components.fueled:GetPercent()>=.5 and usableBy(actor,item) then
+            healthy[item.prefab]=(healthy[item.prefab] or 0)+1
+        end
     end
-    local choice,priority
+    local choice,priority,travelStone
     for _,item in ipairs(items) do
         local c=item.components
         if usableBy(actor,item) and c.inventoryitem:GetGrandOwner()==actor then
@@ -48,6 +50,9 @@ local function gear(h)
             local stone=item.prefab=="heatrock"
             local worn=c.equippable and inv:GetEquippedItem(c.equippable.equipslot)==item
             local inSeason=stone and (TheWorld.state.iswinter or TheWorld.state.issummer) or currentSeason(c)
+            if stone and TheWorld.state.issummer and left<1 and (healthy[item.prefab] or 0)<=(left>=.5 and 1 or 0) then
+                travelStone=item
+            end
             local threshold=stone and math.min(.25,2/TUNING.HEATROCK_NUMUSES) or (worn or inSeason) and .30 or .15
             if worn and f.consuming and left>threshold then
                 local rate=f.rate*f.rate_modifiers:Get()
@@ -60,14 +65,16 @@ local function gear(h)
                 and (worn or not healthy[item.prefab]) then
                 local urgent=worn or inSeason or left<=(stone and 1/TUNING.HEATROCK_NUMUSES or .10)
                 local score=(urgent and 4 or 0)+(worn and 2 or 0)+(inSeason and 1 or 0)+(1-left)
+                if stone and TheWorld.state.issummer and left<=1/TUNING.HEATROCK_NUMUSES then score=score+3 end
                 if not priority or score>priority or score==priority and item.GUID<choice.item.GUID then
-                    choice={item=item,urgent=urgent==true,reason="repair "..item.prefab.." at "..math.floor(100*left+.5).."% wear remaining"}
+                    choice={item=item,urgent=urgent==true,summerStone=stone and TheWorld.state.issummer,
+                        reason="repair "..item.prefab.." at "..math.floor(100*left+.5).."% wear remaining"}
                     priority=score
                 end
             end
         end
     end
-    return choice
+    return choice,travelStone
 end
 
 local function charges(item)
@@ -86,9 +93,13 @@ local function unsafe(actor)
 end
 
 function Repair.Plan(h,home)
-    local plan=gear(h)
-    if not plan or unsafe(h.actor) then return end
+    local plan,stone=gear(h)
     local actor=h.actor
+    if not plan then
+        if not stone or not home or not TheWorld.state.isday or actor:GetDistanceSqToPoint(home)>28^2 then return end
+        plan={item=stone,packKit=true,summerStone=true,urgent=true,reason="pack a sewing kit for the next thermal-stone cycle"}
+    end
+    if unsafe(actor) then return end
     local f=plan.item.components.fueled
     local counts
     local function availableUnits(name,extra)
@@ -103,6 +114,7 @@ function Repair.Plan(h,home)
         local c=kit.components
         if not availableUnits(kit.prefab,ground and (c.stackable and c.stackable:StackSize() or 1) or 0) then return end
         local perUse=c.sewing.repair_value
+        if plan.packKit then return math.min(perUse,f.maxfuel) end
         local gain=math.min(perUse,f.maxfuel-f.currentfuel)
         if gain>0 and gain>=.7*math.min(perUse,f.maxfuel) then return gain end
     end
@@ -119,7 +131,10 @@ function Repair.Plan(h,home)
         plan.eta=(kind=="craft_kit" and 6 or 3)+plan.distance/math.max(1,actor.components.locomotor:GetRunSpeed())
         return plan
     end
-    if best then return step("sew",best) end
+    if best then
+        if plan.packKit then return end
+        return step("sew",best)
+    end
     local loose=Spare.Find(h,function(kit) return value(kit,true) end)
     if loose then return step("pickup_kit",loose,loose) end
     local atHome=home and actor:GetDistanceSqToPoint(home)<=28^2
@@ -130,6 +145,7 @@ function Repair.Plan(h,home)
         end)
         if best then return step("fetch_kit",best,best.components.inventoryitem.owner) end
     end
+    if plan.packKit then return end
     -- Both vanilla tools restore the same amount. Winona's recipe is only
     -- proposed when the current builder and the loaded recipe allow it.
     for _,name in ipairs({"sewing_kit","sewing_tape"}) do

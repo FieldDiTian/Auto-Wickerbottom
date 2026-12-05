@@ -37,7 +37,8 @@ package.loaded.wicker_trade.Remember=noop
 local history=require("wicker_history")
 history.Pack=function() return bag end
 history.Key=function(option) return option.id end
-package.loaded.wicker_meals={Estimate=function(_,id,default) return default end}
+package.loaded.wicker_meals={Estimate=function(_,id,default) return default end,
+    EatCarriedInDanger=function() return bag.meatballs and native("EAT") end}
 package.loaded.wicker_dragonpie={Observe=noop}
 package.loaded.wicker_resources={Remember=noop}
 local attempts,books=0,0
@@ -52,7 +53,7 @@ package.loaded.wicker_survival={
     end,
 }
 package.loaded.wicker_books={Emergency=function() books=books+1; return false end}
-package.loaded.wicker_rations={EatCarried=function() return bag.meatballs and native("EAT") end}
+package.loaded.wicker_rations={EatCarried=package.loaded.wicker_meals.EatCarriedInDanger}
 local failedRoute
 package.loaded.wicker_retreat={Result=function(_,action,ok) if action.wickerRetreat and not ok then failedRoute=action.wickerRetreat end end}
 local Brain=require("wicker_brain")

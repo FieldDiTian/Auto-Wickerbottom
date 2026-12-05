@@ -45,7 +45,7 @@ world:PushEvent("ms_setclocksegs",{day=16,dusk=0,night=0})
 world:PushEvent("ms_setphase","day")
 world:PushEvent("ms_forceprecipitation",false)
 actor.Physics:Teleport(origin:Get())
-hearth:Claim(place("firepit",0,-3))
+hearth:SetHome(place("firepit",0,-3):GetPosition())
 for _,name in ipairs({"log","cutgrass","dug_sapling","dug_grass","dug_berrybush","rocks","flint","charcoal","lightbulb",
     "poop","fig","glommerfuel","preparedfood","pigskin","goldnugget","meat","berries","seeds","rock_avocado_fruit_ripe"}) do hearth:SetTarget(name,0) end
 hearth:SetTarget("twigs",1)

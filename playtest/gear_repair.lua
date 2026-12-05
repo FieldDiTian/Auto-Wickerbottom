@@ -214,4 +214,25 @@ assert(field and field.kind=="craft_kit" and field.onHand)
 assert(Repair.Work(h,nil,field))
 slots={sewing("sewing_kit",1,actor)}
 assert(not guard(),"an incoming kit cancels the wilderness craft")
+actor.x=0
+TheWorld.state.isday,TheWorld.state.issummer=true,true
+stone.components.fueled.currentfuel=87.5
+contents,slots,stores={stone},{},{sewing("sewing_kit",2,chest)}
+contents[2]=garment("heatrock",nil,1,100)
+assert(not plan(),"two usable stones can share the camp kit")
+contents[2]=nil
+local packing=begin()
+assert(packing.kind=="fetch_kit" and packing.packKit and packing.item==stone)
+local packed=stores[1]
+packed.components.inventoryitem.owner=actor
+stores,slots={},{packed}
+assert(not guard() and not plan(),"a packed kit waits until the stone actually needs sewing")
+local wornUmbrella=garment("umbrella","hands",.12,2880)
+wornUmbrella.components.waterproofer={}
+worn.hands=wornUmbrella
+stone.components.fueled.currentfuel=12.5
+assert(plan().item==stone and plan().summerStone,"a worn umbrella must not hide the last cycle of the only summer stone")
+worn.hands=nil
+stone.components.fueled.currentfuel=25
+assert(begin().kind=="sew" and finish(2400,1))
 print("PASS native sewing receipts, wear deadlines, seasonal and ordinary clothes, gifts, interruptions and reserves")

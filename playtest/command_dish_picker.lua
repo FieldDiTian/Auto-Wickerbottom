@@ -4,7 +4,7 @@ LOC={GetLocaleCode=function() return "en" end}
 STRINGS={NAMES={MEATBALLS="Meatballs",DRAGONPIE="Dragonpie",SPECIAL="Chef Special"}}
 ThePlayer={HUD={},userid="one",HasTag=function() return false end}
 local other={HUD={},userid="two",HasTag=ThePlayer.HasTag}
-local guide={prefab="wicker_command_quill",IsValid=function() return true end,
+local guide={prefab="wicker_command_quill",_wickerGuideActive=true,IsValid=function() return true end,
     components={inventoryitem={GetGrandOwner=function() return ThePlayer end}},
     replica={inventoryitem={IsGrandOwner=function(_,p) return p==ThePlayer end}}}
 TheWorld={components={wicker_survivor={preferredDishes={"special"}}}}

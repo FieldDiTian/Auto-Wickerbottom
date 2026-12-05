@@ -1,0 +1,86 @@
+{
+  "spring": {
+    "repo": "zhufree/DST-save-game",
+    "revision": "0e7c4c932627ab05e81894f66f9dbbe16705c459",
+    "folder": "Cluster_7",
+    "cave_id": "23764906",
+    "shards": {
+      "Master": {
+        "session": "653470AC34EB4341",
+        "generation": "0000000193",
+        "sha256": {
+          "shardindex": "e972c6f96085f445f1c9074ed0a7de74ae408084302f65f3acca0ca662cec7b0",
+          "session/653470AC34EB4341/0000000193": "fe28d47887cf5b9cd36f0e0457e04f9c898b5dd998883fb69aff0c683d94382c",
+          "session/653470AC34EB4341/0000000193.meta": "773d999f2cab51f8981c1f8d28dc3b14a08e1b4bd0a9f4e17e6e2d8b95140a94"
+        },
+        "clean_index_sha256": "16c86c90866b1b73ef69eddcfcef7808de3ba57613a008f15e0ecb4409b04bce"
+      },
+      "Caves": {
+        "session": "5B31714E202FE344",
+        "generation": "0000000193",
+        "sha256": {
+          "shardindex": "909e9237b20e783a4126fbe20c8ec1d1e86cc9b7701e5621270b940a72199dbe",
+          "session/5B31714E202FE344/0000000193": "d88e7c5e75d5c3e1fa36f9f822ab69d0a1ed35916c3885575a40bf66c401280d",
+          "session/5B31714E202FE344/0000000193.meta": "1241125cfa3cf96ff880b4d34cff7bc78dbd2cd63ba258f79125ec8c941f6096"
+        },
+        "clean_index_sha256": "8ca3bc86de189410cc81c4754fa350623ebaf952e5dc653570b3200240789b7b"
+      }
+    }
+  },
+  "summer": {
+    "repo": "QiaoKes/dont-starve",
+    "revision": "880d0bfd4e99bca43ca53c9bb9a86a00a5e5c706",
+    "folder": "DoNotStarveTogether/DoNotStarveTogether/Cluster_1",
+    "cave_id": "3154093985",
+    "shards": {
+      "Master": {
+        "session": "15B51825DBCE9515",
+        "generation": "0000000135",
+        "sha256": {
+          "shardindex": "ea518797a07d33fbc2ac40f6207892df3eb023aff4be0b30ac840e7d4594385e",
+          "session/15B51825DBCE9515/0000000135": "e5ce13e5295b03a2aeeed2e0938cc8faa1a37a43721a22bc447447e6cbf3152c",
+          "session/15B51825DBCE9515/0000000135.meta": "39e118334fec031c406fac77850dc2eda08a2fee89530d42ae558b06b64cca18"
+        },
+        "clean_index_sha256": "fb12cf634a341d6925fc23cc529dc4765e992058fe4e5f6d73046761e6c48268"
+      },
+      "Caves": {
+        "session": "53AE3F6190414F7D",
+        "generation": "0000000135",
+        "sha256": {
+          "shardindex": "3e6fd32370ef551a7ad945dcc43b0af2d09880bf8b8b5e2914b3cf0cf1505f82",
+          "session/53AE3F6190414F7D/0000000135": "7d22317d199a09bc316fb3e0551063d795c6e7dccc07ba9e277a737d93ccabe1",
+          "session/53AE3F6190414F7D/0000000135.meta": "8d19afd0c88c408c25aa94b91946fb89bbd82b860f95cc968e6cd7773104665d"
+        },
+        "clean_index_sha256": "d19e57081ae7080b8d6f34caf0e9fee32e85bcb5c8b04e1ece14fa6f92e9c7fe"
+      }
+    }
+  },
+  "winter": {
+    "repo": "shulingWarm/dont_starve_save",
+    "revision": "65351a7c4ce4525d9c606873021ef0ba3fb08661",
+    "folder": "",
+    "cave_id": "1137196188",
+    "shards": {
+      "Master": {
+        "session": "DFD9AEF31961C5F5",
+        "generation": "0000000281",
+        "sha256": {
+          "shardindex": "ca47af72438bf6ce1c04c306b2cc2be9c5e089a404361db82065dc85b2d55c35",
+          "session/DFD9AEF31961C5F5/0000000281": "b248108f41e9b97e8f7df64e6f52bafcc5ea1a5f92bba2c750fbeb8915efc694",
+          "session/DFD9AEF31961C5F5/0000000281.meta": "34ff48c102b17a19dfa82fee51408785b587e4bd1e25dd71b741382dbae94da3"
+        },
+        "clean_index_sha256": "18d849ed053bc25cfbab343bd8cd4324836b397d95611f717cf636ec923c7930"
+      },
+      "Caves": {
+        "session": "BFC4F28F1884859B",
+        "generation": "0000000281",
+        "sha256": {
+          "shardindex": "eb04bebe158e6a7d04305a118d9bd5a7123704ffc54cb8ea9dea1aa7cee653d9",
+          "session/BFC4F28F1884859B/0000000281": "6bfb482fe2d41124892fe6f5c72df3e3831bd4f1d13c168a8a24db8c0b974ccf",
+          "session/BFC4F28F1884859B/0000000281.meta": "8246109ab28f458a6ae688114b58b9e7478bc87a985540a7013cd176b304ab78"
+        },
+        "clean_index_sha256": "99a4d0028d145e9e88e44cb28542b2e2f64ae5fdeea8ed50795100223bf716f3"
+      }
+    }
+  }
+}

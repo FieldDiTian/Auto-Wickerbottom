@@ -324,6 +324,8 @@ local function trip(h,s,v,method,site)
     local clock=TheWorld.net and TheWorld.net.components.clock
     local untilNight=not TheWorld.state.isnight and clock and clock:GetTimeUntilPhase("night")
     local night=TheWorld:HasTag("cave") or TheWorld.state.isnight or not untilNight or seconds>=untilNight
+    local dark=require("wicker_dark")
+    if dark.BrightNightForecast() and (not TheWorld.state.isnight or dark.Moonlit(actor)) then night=false end
     if method=="catch" and clock and out*1.4+2>=clock:GetTimeUntilPhase("day") then return end
     local light
     if night then

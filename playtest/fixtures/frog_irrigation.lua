@@ -31,7 +31,7 @@ local offset=Vector3(-dir.z,0,dir.x)
 local function place(name,p)
     local v=assert(SpawnPrefab(name));v.Transform:SetPosition(p:Get());return v
 end
-local home=place("firepit",centre-offset*3);hearth:Claim(home)
+local home=place("firepit",centre-offset*3);hearth:SetHome(home:GetPosition())
 for _,key in ipairs({"preparedfood","log","twigs","cutgrass","rocks","flint","charcoal","lightbulb","dug_grass","dug_sapling","dug_berrybush","dug_berrybush2","dug_berrybush_juicy","fig","glommerfuel","goldnugget","pigskin","meat","poop"}) do hearth:SetTarget(key,0) end
 a.Physics:Teleport(centre:Get())
 local p=centre+offset*4

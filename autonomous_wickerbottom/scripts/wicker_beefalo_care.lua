@@ -143,7 +143,7 @@ local function mounted(h,s,cow)
         end
         local safe=not session.interrupted and not s.hounds and not s.need and not s.prepare and not s.treatment
             and not s.retreat and TheWorld.state.isday and not Pen.UnsafeCow(cow)
-        local working=safe and not (h.playerOrder or s.playerOrder) and not (s.field and s.field.urgent)
+        local working=safe and not (h.playerOrder or s.playerOrder)
             and mode==session.method and GetTime()<session.untilTime and pos:DistSq(session.point)<=14^2
         if working and mode=="rider" and Forage.SafePoint(h.actor,pos) then
             return {entity=cow,kind="ride_wait",mounted=true,distance=0}
@@ -162,7 +162,7 @@ local function mounted(h,s,cow)
     local onSite=session and session.cow==cow and not session.interrupted and
         h.actor:GetPosition():DistSq(session.point)<4 and GetTime()<=session.untilTime
     local endRide=not onSite or cow.components.domesticatable:IsDomesticated()
-        or GetTime()>=session.untilTime or not TheWorld.state.isday or s.hounds or s.need
+        or GetTime()>=session.untilTime or not TheWorld.state.isday or s.hounds or s.need or h.playerOrder or s.playerOrder
         or (s.counts.beefalofeed or 0)>h:reserved("beefalofeed") or s.feedPotState=="ready"
         or Pen.UnsafeCow(cow) or not Forage.SafePoint(h.actor,h.actor:GetPosition())
     if onSite and dom>session.before then

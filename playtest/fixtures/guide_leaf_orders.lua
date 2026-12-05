@@ -179,12 +179,22 @@ return function(ui)
     number(80);ui.flush("issue")
     local bulbOrder=check("bulbs",{quantity=80,remaining=80})
     local manage=ui.wheel.items[10]
-    assert(manage.nestedwheel.name=="wicker_manage" and #manage.nestedwheel.items==2 and not manage.execute)
+    assert(manage.nestedwheel.name=="wicker_manage" and #manage.nestedwheel.items==5 and not manage.execute)
     ui.choose(10,1);ui.flush("issue")
     assert(state.playerOrder==bulbOrder and messages[#messages]:find("0/80",1,true))
+    ground(10,3)
+    assert(state.moveOrder.x==ui.cursor.x and state.moveOrder.z==ui.cursor.z and state.playerOrder==bulbOrder)
+    ui.choose(10,2);ui.flush("issue")
+    assert(not state.moveOrder and not bulbOrder.cancel)
+    local travel=TheWorld.components.wicker_shard_travel
+    local switched
+    TheWorld.components.wicker_shard_travel={SetOnline=function(_,enabled) switched=enabled;return true,"ok" end}
+    ui.choose(10,5);ui.flush("issue");assert(switched==false)
+    ui.choose(10,4);ui.flush("issue");assert(switched==true)
+    TheWorld.components.wicker_shard_travel=travel
     run("bulbs","Waiting for a home hearth")
     ui.choose(10,2);ui.flush("issue")
-    assert(not state.playerOrder and messages[#messages]:find("Only the issuer",1,true))
+    assert(not state.playerOrder and messages[#messages]:find("No active order",1,true))
 
     ui.choose(3);ui.flush("dishes")
     assert(#active.rows==2 and active.options.onConfirm({"dragonpie"},{"meatballs"}))

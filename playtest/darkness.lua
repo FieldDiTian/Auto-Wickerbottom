@@ -17,7 +17,8 @@ local now=0
 function GetTime()return now end
 local dark=require("wicker_dark")
 local craft=false
-package.loaded.wicker_knowledge={Craft=function(_,name,now) assert(name=="torch" and now); return craft end}
+package.loaded.wicker_knowledge={Craft=function(_,name,now) assert(name=="torch" and now); return craft end,
+    Plan=function(_,name,onHand) return name=="torch" and onHand and craft and {kind="craft"} or nil end}
 local forage=package.loaded.wicker_foraging
 forage.TorchMaterial=no
 local survival=require("wicker_survival")
@@ -54,7 +55,7 @@ TheSim={GetLightAtPoint=function(_,x,_,z) return illumination(x,z) and .3 or 0 e
         end
         return list
     end}
-TheWorld={state={isnight=true},components={},Pathfinder={IsClear=yes},
+TheWorld={state={isnight=true},components={},Pathfinder={IsClear=yes},HasTag=no,
     Map={IsAboveGroundAtPoint=yes,IsPassableAtPoint=yes,IsPointNearHole=no}}
 local inv={equipslots={},Has=no,CanAcceptCount=function()return 1 end}
 function inv:FindItems(fn)
@@ -91,6 +92,15 @@ assert(dark.WalkToLight(h))
 illumination=no; assert(not action.validfn(),"destination faded before arrival")
 illumination=function(x,z)return x>=7 and x<=12 and math.abs(z)<3 end
 TheWorld.Pathfinder.IsClear=no; assert(not dark.WalkToLight(h))
+-- The lit patch is behind an obstacle but there is time for two short legs.
+TheWorld.Pathfinder.IsClear=function(_,x,_,z,u,_,v) return v>2.9 end
+local fieldRoute=forage.FieldRoute
+forage.FieldRoute=function(_,_,q) return {Vector3(3,0,3),q} end
+assert(dark.WalkToLight(h) and action.point.z==3 and action.validfn())
+grue.nextHitTime=1
+assert(not dark.WalkToLight(h),"the detour exceeds the native darkness timer")
+grue.nextHitTime=6
+forage.FieldRoute=fieldRoute
 TheWorld.Pathfinder.IsClear=yes; here=dest; action.succeed()
 assert(action.wickerEffect and not dark.Unsafe(actor))
 here=Vector3(0,0,0); illumination=no
@@ -120,6 +130,7 @@ assert(survival.Prepare(h,nil,true),"preserve and craft the torch before feeding
 TUNING.TORCH_RADIUS={2,3,4,5}
 ACTIONS.UNEQUIP={id="UNEQUIP"}
 function GetGameModeProperty() return false end
+EQUIPSLOTS={HANDS="hands",HEAD="head",BODY="body"}
 TheWorld.HasTag=no
 torch.components.inventoryitem.cangoincontainer=true
 inv.equipslots.hands=torch
@@ -139,7 +150,8 @@ inv.CanAcceptCount=function() return 0 end
 assert(not action.validfn(),"a full pack must not drop the torch")
 inv.CanAcceptCount=function() return 1 end
 TheWorld.HasTag=yes
-assert(not action.validfn(),"surface dusk cannot authorize stowing a cave light")
+assert(action.validfn(),"an independently illuminated cave area permits stowing")
+illumination=no;assert(not action.validfn(),"a dark cave still requires the lamp");illumination=yes
 TheWorld.HasTag=no
 TheWorld.state.timeinphase=.98
 assert(not action.validfn(),"keep the torch during the transition into darkness")
@@ -196,8 +208,15 @@ inv.equipslots.hands=nil
 assert(not action.validfn(),"first stow expired")
 assert(survival.Prepare(h,nil) and action.validfn())
 TheWorld.HasTag=yes
-assert(not action.validfn(),"do not remove a miner hat underground")
-TheWorld.HasTag=no;inv.equipslots={}
+illumination=function(x,z) return x*x+z*z<25 end
+assert(not action.validfn(),"do not remove the only source of cave light")
+TheWorld.HasTag=no
+illumination=yes
+TheWorld.state={isnight=true,timeinphase=.5,moonphase="new"}
+TheWorld.net={components={clock={GetTimeUntilPhase=function() return 50 end}}}
+assert(not action.validfn(),"a wide pool of firelight must not stow the travelling lamp on an ordinary night")
+TheWorld.net=nil
+inv.equipslots={}
 print("PASS paired daylight gear, idle umbrellas, rain returning and native summer insulation")
 -- Leave the cold hearth alone through every lit twilight tick. At night
 -- ration the missing burn time, then recheck at the native animation frame.
@@ -223,6 +242,44 @@ local function wood(id,n)
 end
 local log=wood("log",90)
 local sticks=wood("twigs",15)
+sticks.components.edible={GetHunger=function() return 5 end}
+actor.components.eater={PrefersToEat=no}
+actor.components.hunger={GetPercent=function() return .2 end}
+items={sticks}
+assert(survival.UseFuel(h,pit,false,true,function() return 15 end,true),
+    "a hungry Wickerbottom can use cattle roughage as fuel")
+actor.components.eater.PrefersToEat=yes
+assert(not survival.UseFuel(h,pit,false,true,function() return 15 end,true),
+    "reserve genuine food for a hungry resident")
+actor.components.eater.PrefersToEat=no
+do
+    local nitre=wood("nitre",60)
+    nitre.components.fuel.fueltype="chemical"
+    items={nitre}
+    local fire=pit.components.fueled
+    fire.secondaryfueltype="chemical"
+    assert(survival.UseFuel(h,pit,false,true,function() return 55 end,true),
+        "endothermic pits accept their native chemical fuel")
+    fire.secondaryfueltype=nil
+    assert(not survival.UseFuel(h,pit,false,true,function() return 55 end,true),
+        "an ordinary wood fire cannot use nitre")
+    items={sticks}
+end
+do
+    local recipe,has,each,fetch,counts=GetValidRecipe,inv.Has,h.eachStock,h.fetch,h.counts
+    function GetValidRecipe() return {ingredients={{type="twigs",amount=2}}} end
+    function RoundBiasedUp(n) return math.ceil(n) end
+    actor.components.builder={ingredientmod=1}
+    inv.Has=function(_,id,n) return id=="twigs" and n<=1,1 end
+    h.counts=function() return {twigs=148} end
+    h.eachStock=function(_,visit) visit(sticks,false) end
+    h.fetch=function(_,id,total,valid,eligible)
+        return id=="twigs" and total==10 and valid() and eligible(sticks)
+    end
+    assert(survival.UseFuel(h,pit,true,true,function() return 60 end),
+        "fetch enough fuel for repeated top-ups plus two torch twigs even when only one is carried")
+    GetValidRecipe,inv.Has,h.eachStock,h.fetch,h.counts=recipe,has,each,fetch,counts
+end
 items={log,sticks};illumination=no
 world={pit};h.nearby={pit}
 local function neverFuel(state)
@@ -273,7 +330,33 @@ torch.components.equippable={IsEquipped=no,IsRestricted=no}
 items={torch}
 local access,needed=dark.WorkAccess(actor,fridge)
 assert(not access and needed==torch,"equip the pocket torch before leaving the firelight")
+local light=require("wicker_equipped_light")
+local active=light.Active
+local worn=ent("torch",0)
+worn.components.fueled=torch.components.fueled
+worn.components.equippable={IsEquipped=yes,IsRestricted=no}
+inv.equipslots={hands=worn}
+light.Active=function(_,item) return item==worn end
+TheWorld.Pathfinder.IsClear=no
+access,needed=dark.WorkAccess(actor,fridge)
+assert(not access and not needed,"a blocked route must not swap two adequate torches")
+TheWorld.Pathfinder.IsClear=yes
+light.Active=active
+inv.equipslots={}
 items={}
 illumination=yes
 assert(dark.WorkAccess(actor,fridge),"a lit corridor permits a trip even without a torch")
 print("PASS native darkness/immunity, held and dropped lamp, immediate torch, alternate lit patch, failed routes, darkness wait")
+
+-- A celestial storm locks the surface moon to full even outside its storm nodes.
+TheWorld.HasTag=no;TheWorld.state={isnight=true,moonphase="full",timeinphase=.5}
+TheWorld.net={components={clock={GetTimeUntilPhase=function()return 30 end}}}
+inv.equipslots={};illumination=yes
+assert(not dark.RequiresLight(actor) and select(2,survival.NightWindow(actor))==0)
+TheWorld.state.moonphase="new"
+assert(not dark.RequiresLight(actor) and select(2,survival.NightWindow(actor))==0,"independent area light on an ordinary night")
+illumination=no
+assert(dark.RequiresLight(actor) and select(2,survival.NightWindow(actor))==30)
+TheWorld.state.moonphase="full";TheWorld.HasTag=yes
+assert(dark.RequiresLight(actor),"surface moonlight cannot illuminate a dark cave")
+print("PASS local light, fading emitters, bright storm nights and dark caves")

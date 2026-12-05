@@ -45,6 +45,7 @@ local function status(o)
         n=n.." 已入冰箱 / chilled"
         if o.awaySession then n=n.." · 洞穴行程中 / On cave expedition" end
     end
+    if o.nextOrder then n=n.." · 接下来 / Next: "..label[o.nextOrder.kind] end
     return "#"..o.id.." "..label[o.kind]..n..(o.message and (" · "..o.message) or "")
 end
 local function wake(actor)
@@ -53,8 +54,7 @@ end
 local function ownsGuide(player,quill)
     local inv=valid(player) and player.components.inventory
     return inv and player.userid and player.userid~="" and not player:HasTag("playerghost")
-        and valid(quill) and quill.prefab=="wicker_command_quill" and quill.components.inventoryitem
-        and quill.components.inventoryitem:GetGrandOwner()==player
+        and require("wicker_guide_inventory").HeldBy(quill,player)
         and (slotOf(inv,quill) or inv:GetActiveItem()==quill or inv:IsItemEquipped(quill))
 end
 local function usableActor(actor,travel)
@@ -95,15 +95,21 @@ local function clearSeedIntent(player)
         player._wickerSeedIntent=nil
     end
 end
+-- A new holder can replace the previous holder's work. Keep a paid handover
+-- associated with its accepted order until the outgoing worker finishes cleanup.
+local function mayReplace(o,player)
+    return not o or not o.nextOrder and (o.cancel or o.user~=player.userid)
+end
+
 function Orders.PrepareSeeds(player,quill,item,n)
-    if not ownsGuide(player,quill) then return nil,"请使用自己的指南 / Use your own Guide" end
+    if not ownsGuide(player,quill) then return nil,"请先拿到指南 / Hold the Guide first" end
     clearSeedIntent(player)
     local owner=state()
     local actor=owner and owner.actor
     if not usableActor(actor,TheWorld.components.wicker_shard_travel) or not player:IsNear(actor,6) then
         return nil,"请带着种子走到奶奶身旁 / Stand beside Wickerbottom with the seeds"
     end
-    if owner.playerOrder then return nil,"已有指令 / Already assigned · "..status(owner.playerOrder) end
+    if not mayReplace(owner.playerOrder,player) then return nil,"已有指令 / Already assigned · "..status(owner.playerOrder) end
     if not eligible("plant",item) then return nil,"请选择指定作物的种子 / Choose seeds for a specific crop" end
     local ok,reason=checkStack(player.components.inventory,item,n)
     if not ok then return nil,reason end
@@ -143,41 +149,79 @@ local function handover(player,actor,item,n)
     return true,n
 end
 
-function Orders.Issue(player,quill,kind,args)
+function Orders.NoOrder(kind)
+    if kind=="status" then return true,state().lastPlayerOrder or "没有待办指令 / No active order" end
+    return false,"没有可撤回的指令 / No active order to cancel"
+end
+
+function Orders.Control(kind)
     local owner=state()
-    if not owner or not ownsGuide(player,quill) then
-        return false,"请使用自己的维克巴顿指南 / Use your own Wickerbottom Guide"
-    end
     local o,actor=owner.playerOrder,owner.actor
     local travel=TheWorld.components.wicker_shard_travel
     local remote=not o and travel and travel.trip and travel.trip.orderId and travel.trip
     if kind=="status" then
+        if owner.offline then return true,"奶奶已下线 / Wickerbottom is offline" end
+        if owner.moveOrder then return true,owner.moveOrder.message or "正在前往指定点 / Moving to the marked point" end
         if remote then
             return true,string.format("#%d %s · %d/%d · %s",remote.orderId,label.bulbs,remote.picked or 0,remote.goal,
                 remote.recalled and "已召回 / Recalled" or "本趟洞穴采集 / This cave trip")
         end
-        return true,o and status(o) or owner.lastPlayerOrder or "没有待办指令 / No active order"
-    end
-    if kind=="cancel" then
-        if remote and remote.orderUser==player.userid then
+        if o then return true,status(o) end
+    elseif kind=="cancel" then
+        if owner.moveOrder then
+            owner.moveOrder=nil
+            wake(actor)
+            return true,"移动指令已撤回 / Move cancelled"
+        end
+        if remote then
             travel:RecallOrder(remote.orderId)
             return true,"正在从洞穴返回 / Returning from the caves"
         end
-        if not o or o.user~=player.userid then return false,"只有发令人可以取消当前指令 / Only the issuer can cancel their active order" end
+        if not o then return end
+        o.nextOrder=nil
         o.cancel=true
         o.message="正在收尾 / Finishing the current step"
         if o.kind=="bulbs" and travel then travel:RecallOrder(o.id) end
         wake(actor)
         return true,status(o)
     end
+end
+
+function Orders.Issue(player,quill,kind,args)
+    local owner=state()
+    if not owner or not ownsGuide(player,quill) then
+        return false,"请先拿到维克巴顿指南 / Hold the Wickerbottom Guide first"
+    end
+    local o,actor=owner.playerOrder,owner.actor
+    local travel=TheWorld.components.wicker_shard_travel
+    if kind=="online" or kind=="offline" then
+        if not travel then return false,"本分片不可用 / Shard unavailable" end
+        return travel:SetOnline(kind=="online",player)
+    end
+    if kind=="move" then
+        if not usableActor(actor,travel) or travel and travel.trip then return false,"请等奶奶上线并返回当前分片 / Wait for her to return online here" end
+        if type(args)~="table" or not require("wicker_command_area").IsGround(args.x,args.z) then
+            return false,"请选择可通行的地面 / Choose passable ground"
+        end
+        owner.moveOrder={x=args.x,z=args.z,user=player.userid}
+        wake(actor)
+        return true,"正在前往指定点 / Moving to the marked point"
+    end
+    if kind=="cancel" or kind=="status" then
+        local handled,message=Orders.Control(kind)
+        if handled~=nil then return handled,message end
+        if travel and travel.forwardGuide and travel.forwardGuide(player,kind) then return true end
+        return Orders.NoOrder(kind)
+    end
     if not label[kind] or type(args)~="table" then return false,"未知指令 / Unknown order" end
     if kind=="beefalo" and args.tendency~=nil and not Training.Valid(args.tendency) then
         return false,"请选择战牛、行牛、宠物牛或普通牛 / Choose a valid beefalo tendency"
     end
-    if o then return false,"已有指令 / Already assigned · "..status(o) end
+    if not mayReplace(o,player) then return false,"已有指令 / Already assigned · "..status(o) end
     if not usableActor(actor,travel) then
         return false,"奶奶尚未召唤、正在复活或不在本分片家园 / Summon her here or wait for her return"
     end
+    local previous=o
     o={kind=kind,user=player.userid,id=(owner.playerOrderSerial or 0)+1}
     if location[kind] then
         if not require("wicker_command_area").IsGround(args.x,args.z) then return false,"请选择可通行的地面 / Choose passable ground" end
@@ -218,7 +262,14 @@ function Orders.Issue(player,quill,kind,args)
         if not ok then return false,n end
         o.quantity,o.remaining=n,n
     end
-    owner.playerOrder,owner.playerOrderSerial=o,o.id
+    owner.playerOrderSerial=o.id
+    if owner.moveOrder and owner.moveOrder.user~=player.userid then owner.moveOrder=nil end
+    if previous then
+        previous.nextOrder,previous.cancel=o,true
+        if previous.kind=="bulbs" and travel then travel:RecallOrder(previous.id) end
+    else
+        owner.playerOrder=o
+    end
     wake(actor)
     return true,"已接单 / Accepted · "..status(o)
 end
@@ -226,7 +277,8 @@ end
 local function finish(owner,o,message)
     o.message=message
     owner.lastPlayerOrder=status(o)
-    owner.playerOrder=nil
+    owner.playerOrder=o.nextOrder
+    if o.nextOrder then wake(owner.actor) end
     return "completed",message
 end
 

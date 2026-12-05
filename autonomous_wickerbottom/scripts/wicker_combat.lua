@@ -49,7 +49,7 @@ local function swappable(actor,item)
     if old and (old.components.container or old.components.equippable:ShouldPreventUnequipping()) then return false end
     -- An equipped torch itself makes IsInLight true. Preserve it when the
     -- ambient phase cannot independently support sight.
-    return not (old and lights[old.prefab] and (TheWorld.state.isnight or TheWorld:HasTag("cave")))
+    return not (old and lights[old.prefab] and (TheWorld:HasTag("cave") or TheWorld.state.isnight and not require("wicker_dark").Moonlit(actor)))
 end
 
 local function wearLeft(actor,w)

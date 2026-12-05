@@ -108,6 +108,14 @@ assert(Dark.HearthRadius(pit)==6 and parentChanges==2 and currentParent==pit and
 assert(pit:IsAsleep() and flame:IsAsleep() and mushroom:IsAsleep() and #unlit.toggles==0 and #unknown.toggles==0)
 Light.Sync(actor)
 assert(#emission.toggles==1 and parentChanges==2)
+-- Dedicated worlds can put the existing emitter back to sleep after a
+-- successful wake while the same resident is still standing beside the pit.
+local mockTime=10
+function GetTime() return mockTime end
+emission.asleep=true
+Light.Sync(actor)
+assert(not emission:IsAsleep() and Dark.HearthRadius(pit)==6)
+assert(parentChanges==4)
 x=20;Light.Sync(actor)
 assert(emission.toggles[2] and #pit.toggles==0 and #flame.toggles==0)
 x=0;emission.asleep=true;Light.Sync(actor)
@@ -120,20 +128,20 @@ assert(emission.toggles[6] and not actor._wickerLightAwake)
 ghost=false;emission.asleep=true;admitsWake=false
 actor._wickerDarkFuel={[pit]=true}
 Light.Sync(actor);Light.Sync(actor)
-assert(actor._wickerDarkFuel[pit] and Dark.HearthRadius(pit)==0 and parentChanges==8,
+assert(actor._wickerDarkFuel[pit] and Dark.HearthRadius(pit)==0 and parentChanges==10,
     "a failed native wake is not illumination and does not cause repeated reparenting")
 world={}
 Light.Sync(actor)
-assert(emission.toggles[8] and not actor._wickerLightAwake)
+assert(emission.toggles[#emission.toggles] and not actor._wickerLightAwake)
 emission.asleep=false;Light.Sync(actor)
 assert(not actor._wickerDarkFuel,"new darkness incident only after native illumination returns")
 world={pit};emission.asleep=true;Light.Sync(actor);actor.listeners.onremove()
-assert(emission.toggles[10] and not actor._wickerLightAwake)
+assert(emission.toggles[#emission.toggles] and not actor._wickerLightAwake)
 admitsWake=true;Light.Sync(actor)
 local changes=parentChanges
 clients[2]={userid="Wilson"}
 Light.Sync(actor)
-assert(not actor._wickerLightAwake and emission.toggles[12] and parentChanges==changes and currentParent==pit,
+assert(not actor._wickerLightAwake and emission.toggles[#emission.toggles] and parentChanges==changes and currentParent==pit,
     "a joining human immediately returns the emitter to ordinary dedicated policy")
 print("PASS original fire emitter, unchanged native parent/coordinates, release, connected clients, platforms and declined wake")
 
@@ -168,3 +176,24 @@ now=11;Light.Sync(actor)
 assert(calls==2 and not Light.Settling(actor),"a successful wake must not extend a darkness grace timer")
 slots.head=nil;Light.Sync(actor);assert(lamp.toggles[#lamp.toggles]==true)
 print("PASS migrated miner hat: awake native emitter, unchanged attachment and fuel, bounded watcher settlement")
+
+-- In the day-378 save the lamp was awake, fueled and attached but the
+-- engine reported zero light at the emitter's own coordinates.
+local callback,owner=nil,actor
+actor.LightWatcher={}
+actor.IsValid=yes
+hat.components.inventoryitem={GetGrandOwner=function()return owner end}
+TheSim.GetLightAtPoint=function()return lit and .739 or 0 end
+FRAMES=1/30
+function lamp:DoTaskInTime(delay,fn) assert(delay>=FRAMES);callback=fn end
+slots.head=hat;lit=false
+now=20;Light.Sync(actor)
+assert(parent==nil and callback and xoffset==1.25)
+callback()
+assert(parent==actor and xoffset==1.25 and hat.components.fueled.currentfuel==361)
+local count=calls
+Light.Sync(actor);assert(calls==count,"do not retry the same light every frame")
+lit=true;now=23;Light.Sync(actor);assert(calls==count and Light.Active(actor,hat))
+lit=false;Light.Sync(actor);owner=nil;slots.head=nil
+callback();assert(parent==nil,"an unequipped lamp must not be attached to its old owner")
+print("PASS awake but dark native lamp, registration delay, retry interval and ownership change")

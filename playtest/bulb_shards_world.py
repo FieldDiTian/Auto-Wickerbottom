@@ -236,12 +236,12 @@ local w=TheWorld.components.wicker_survivor
 local a=w.actor
 assert(a and a:IsValid() and a.prefab=="wickerbottom")
 local g=TheWorld.components.wicker_hearth
-assert(not g.firepit)
+assert(not g:GetHome())
 TheWorld:PushEvent("ms_setclocksegs",{day=16,dusk=0,night=0})
 TheWorld:PushEvent("ms_setphase","day")
 local home,dir=q.home,q.dir
 local pit=SpawnPrefab("firepit");pit.Transform:SetPosition(home:Get())
-g:Claim(pit)
+g:SetHome(pit:GetPosition())
 assert(g.targets.lightbulb==nil,"test the default stock policy")
 for _,name in ipairs({"log","charcoal","flint","rocks","cutgrass","twigs","poop","fig","glommerfuel",
     "dug_grass","dug_sapling","dug_berrybush","dug_berrybush2","dug_berrybush_juicy","berries",
@@ -390,12 +390,15 @@ def run(diagnose=False, order=False):
 local issuer=SpawnPrefab("wilson")
 issuer.userid="OU_bulborder"
 issuer.Transform:SetPosition(TheWorld._wickerBulbQA.home:Get())
+issuer.components.inventory:Open()
 local guide=SpawnPrefab("wicker_command_quill")
 issuer.components.inventory:GiveItem(guide)
 local orders=require("wicker_player_orders")
-local ok,message=orders.Issue(issuer,guide,"bulbs",{quantity=40})
-assert(ok,message)
-print("[BulbQA] accepted order for 40")
+TheWorld:DoTaskInTime(.25,function()
+    local ok,message=orders.Issue(issuer,guide,"bulbs",{quantity=40})
+    assert(ok,message)
+    print("[BulbQA] accepted order for 40")
+end)
 local check
 check=TheWorld:DoPeriodicTask(.25,function()
     local w=TheWorld.components.wicker_survivor

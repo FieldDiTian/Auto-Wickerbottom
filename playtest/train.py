@@ -1,0 +1,442 @@
+"""Train the autonomous resident on private copies of pinned public DST worlds."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import ExitStack
+from datetime import datetime
+import fcntl
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.parse import quote
+from urllib.request import urlopen
+
+from training_stats import summarize, world_report
+
+from launch import (DEDICATED, PROJECT, command, dedicated_bundle, free_port, installed_game,
+                    send_script, snapshot_inventory, stop_server, validate_snapshot, wait_for)
+
+ASSETS = PROJECT / "playtest/training"
+DATA = PROJECT / "training"
+WORLDS = json.loads((ASSETS / "worlds.json").read_text())
+SHARDS = ("Master", "Caves")
+CLUSTER = Path("state/DoNotStarveTogether/WickerTraining")
+SAMPLE = re.compile(r"^\[[\d:]+\]: \[Training\] SAMPLE (\{.*\})\s*$", re.M)
+
+
+def write_json(path, data):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    tmp.replace(path)
+
+
+def clean_index(raw, sid):
+    # Keep the original map settings. Drop the original server identity,
+    # connection settings, password and mod activation list.
+    options = raw.split(b"\n  world=", 1)[1]
+    return (f'KLEI     1 return {{enabled_mods={{}},server={{game_mode="survival",encode_user_path=true}},'
+            f'version=5,session_id="{sid}",world=').encode() + options
+
+
+def fetch(name):
+    worlds = DATA / "worlds"
+    worlds.mkdir(parents=True, exist_ok=True)
+    spec = WORLDS[name]
+    if (worlds / name).is_dir():
+        check_baseline(name)
+        return
+    with tempfile.TemporaryDirectory(dir=worlds) as tmp:
+        stage = Path(tmp) / name
+        for shard, info in spec["shards"].items():
+            for file, digest in info["sha256"].items():
+                source = "/".join(filter(None, (spec["folder"], shard, "save", file)))
+                url = f'https://raw.githubusercontent.com/{spec["repo"]}/{spec["revision"]}/{quote(source)}'
+                with urlopen(url, timeout=45) as response:
+                    raw = response.read()
+                if hashlib.sha256(raw).hexdigest() != digest:
+                    raise ValueError(f"Source checksum mismatch for {url}")
+                dest = stage / shard / "save" / file
+                dest.parent.mkdir(exist_ok=True, parents=True)
+                dest.write_bytes(clean_index(raw, info["session"]) if file == "shardindex" else raw)
+        check_baseline(name, stage)
+        stage.rename(worlds / name)
+
+
+def check_baseline(name, root=None):
+    root = root or DATA / "worlds" / name
+    for shard, info in WORLDS[name]["shards"].items():
+        save = root / shard / "save"
+        for file, digest in info["sha256"].items():
+            expected = info["clean_index_sha256"] if file == "shardindex" else digest
+            if hashlib.sha256((save / file).read_bytes()).hexdigest() != expected:
+                raise ValueError(f"Changed baseline: {save / file}")
+        validate_snapshot(save, info["session"], info["generation"])
+
+
+def configure(root, name, ports, steam_ports, link_port):
+    cluster = root / CLUSTER
+    key = secrets.token_hex(24)
+    (cluster / "cluster.ini").write_text(
+        f"[GAMEPLAY]\ngame_mode = survival\nmax_players = 1\npause_when_empty = false\n"
+        f"[NETWORK]\ncluster_name = WickerTraining {name}\ncluster_password = {key}\n"
+        f"lan_only_cluster = true\noffline_cluster = true\n"
+        f"[SHARD]\nshard_enabled = true\nbind_ip = 127.0.0.1\nmaster_ip = 127.0.0.1\n"
+        f"master_port = {link_port}\ncluster_key = {key}\n[MISC]\nconsole_enabled = true\n")
+    for shard, port, (query, auth) in zip(SHARDS, ports, steam_ports):
+        setting = "is_master = true" if shard == "Master" else f'is_master = false\nname = Caves\nid = {WORLDS[name]["cave_id"]}'
+        (cluster / shard / "server.ini").write_text(
+            f"[SHARD]\n{setting}\n[NETWORK]\nserver_port = {port}\n"
+            f"[STEAM]\nmaster_server_port = {query}\nauthentication_port = {auth}\n")
+        (cluster / shard / "modoverrides.lua").write_text(
+            'return {autonomous_wickerbottom={enabled=true,configuration_options={mode="forage",'
+            'learning=true,test_auto_summon=false,test_observer=false}}}\n')
+
+
+def ephemeral_port(stack, cache):
+    # Reserve separate shard-link and Steam authentication ports. Only the
+    # game ports need space in DST's LAN discovery range.
+    while True:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.bind(("", 0))
+            port = probe.getsockname()[1]
+            lock = (cache / f"lan-{port}.lock").open("a")
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                lock.close()
+                continue
+            stack.enter_context(lock)
+            return port
+
+
+def episode(run, name, binary, opts, stopping):
+    root = run / name
+    root.mkdir()
+    pointer = DATA / f"checkpoint-{name}.json"
+    fresh = not pointer.exists()
+    source = DATA / "worlds" / name if fresh else DATA / "runs" / json.loads(pointer.read_text()) / name / CLUSTER
+    if opts.repeat:
+        source = Path(json.loads((opts.repeat / name / "source.json").read_text())["source"])
+        fresh = source == DATA / "worlds" / name
+    write_json(root / "source.json", dict(source=str(source), world=name))
+    if fresh:
+        check_baseline(name)
+    snapshots = {}
+    for shard in SHARDS:
+        dest = root / CLUSTER / shard / "save"
+        shutil.copytree(source / shard / "save", dest)
+        sid, gen, _ = snapshot_inventory(dest)
+        if sid != WORLDS[name]["shards"][shard]["session"]:
+            raise ValueError(f"Unexpected {shard} session {sid}")
+        validate_snapshot(dest, sid, gen)
+        snapshots[shard] = (sid, gen)
+    cache = Path.home() / "Library/Caches/WickerbottomPlaytest"
+    cache.mkdir(parents=True, exist_ok=True)
+    logs = {s: root / f"{s}.log" for s in SHARDS}
+    with ExitStack() as stack:
+        # Several training batches can coexist with a player's LAN server.
+        # Release a partial reservation before waiting for two free ports.
+        while not stopping():
+            with ExitStack() as reserved:
+                try:
+                    master = free_port(locks=reserved, cache=cache, use_requested=False, span=1)
+                    cave = free_port((master,), reserved, cache, use_requested=False, span=1)
+                except RuntimeError:
+                    pass
+                else:
+                    stack.enter_context(reserved.pop_all())
+                    break
+            time.sleep(.5)
+        else:
+            return
+        steam_ports = [(ephemeral_port(stack, cache), ephemeral_port(stack, cache)) for _ in SHARDS]
+        configure(root, name, (master, cave), steam_ports, ephemeral_port(stack, cache))
+        servers = {}
+        for shard in SHARDS:
+            log = stack.enter_context(logs[shard].open("w"))
+            ugc = root / ("ugc-" + shard)
+            ugc.mkdir()
+            proc = subprocess.Popen([str(binary), "-offline", "-skip_update_server_mods",
+                "-persistent_storage_root", str(root / "state"), "-conf_dir", "DoNotStarveTogether",
+                "-cluster", "WickerTraining", "-shard", shard, "-ugc_directory", str(ugc)],
+                stdin=subprocess.PIPE, stdout=log, stderr=log, cwd=binary.parent, text=True, start_new_session=True)
+            servers[shard] = proc
+            stack.callback(stop_server, proc)
+        for shard, (sid, gen) in snapshots.items():
+            reject = rf"running worldgen_main\.lua|Corrupt Save file|^\[[\d:]+\]: Loading world: (?!session/{sid}/{gen}\s*$)"
+            wait_for(servers[shard], logs[shard], rf"^\[[\d:]+\]: Loading world: session/{sid}/{gen}\s*$", 120, reject=reject)
+        wait_for(servers["Master"], logs["Master"], r"World .*\(Caves\) is now connected", 120)
+        for shard, proc in servers.items():
+            if opts.keep_world:
+                command(proc, 'require("worldsettings_overrides").Post.resettime("none"); assert(not GetResetTime()); print("[Training] RESET_DISABLED")')
+                wait_for(proc, logs[shard], r"^\[[\d:]+\]: \[Training\] RESET_DISABLED\s*$", 20)
+            command(proc, f"SetDefaultTimeScale({opts.speed!r}); TheSim:SetTimeScale({opts.speed!r})")
+            command(proc, "WICKER_TRAINING_FIRST = " + str(fresh).lower())
+            send_script(proc, (ASSETS / "observe.lua").read_text())
+            wait_for(proc, logs[shard], SAMPLE.pattern, 35)
+        # Native spawning can finish after the first world tick. Start the
+        # requested training interval once either shard reports the resident.
+        started = None
+        start_sim = None
+        resident_last_seen = None
+        spawn_deadline = time.monotonic() + 45
+        death_seen = False
+        first = {}
+        latest = {}
+        offsets = {s: 0 for s in SHARDS}
+        heard = {s: time.monotonic() for s in SHARDS}
+        with (root / "samples.jsonl").open("w") as samples:
+            while True:
+                for shard, proc in servers.items():
+                    with logs[shard].open("rb") as log:
+                        log.seek(offsets[shard])
+                        data = log.read()
+                        complete = data.rfind(b"\n") + 1
+                        offsets[shard] += complete
+                    lines = data[:complete].decode(errors="replace")
+                    if re.search(r"^\[[\d:]+\]: (?:.*running worldgen_main\.lua|Serializing world: session/(?!"
+                                 + snapshots[shard][0] + r"/))", lines, re.M):
+                        raise RuntimeError(f"Original {shard} world reset during training, see {logs[shard]}")
+                    if re.search(r"^\[[\d:]+\]: World .*\(Caves\) is now disconnected", lines, re.M):
+                        raise RuntimeError(f"Caves disconnected, see {logs[shard]}")
+                    if proc.poll() is not None or re.search(r"^\[[\d:]+\]: (?:.*LUA ERROR|\[string .+\]:\d+:)", lines, re.M):
+                        raise RuntimeError(f"Server failed, see {logs[shard]}")
+                    death_seen |= bool(re.search(r"^\[[\d:]+\]: \[Training\] DEATH day=", lines, re.M))
+                    for raw in SAMPLE.findall(lines):
+                        row = json.loads(raw)
+                        if row["clients"] or not row["learning"]:
+                            raise RuntimeError(f"Expected offline training with zero clients in {shard}")
+                        row["observed_monotonic"] = time.monotonic()
+                        first.setdefault(shard, row)
+                        latest[shard] = row
+                        heard[shard] = time.monotonic()
+                        samples.write(json.dumps(dict(row, shard=shard, observed_unix=time.time())) + "\n")
+                    if time.monotonic() - heard[shard] > 45:
+                        raise RuntimeError(f"Simulation stopped ticking, see {logs[shard]}")
+                samples.flush()
+                now = time.monotonic()
+                if any(r["resident"] for r in latest.values()):
+                    resident_last_seen = now
+                    if started is None and "Master" in latest:
+                        started = now
+                        start_sim = latest["Master"]["sim"]
+                if started is None and now > spawn_deadline:
+                    raise RuntimeError(f"Resident failed to appear, see {root}")
+                if resident_last_seen is not None and now - resident_last_seen > 45:
+                    raise RuntimeError(f"Resident absent from both shards, see {root}")
+                done = False
+                if started is not None:
+                    master_row = latest["Master"]
+                    done = (master_row["sim"] - start_sim >= opts.days * master_row["daySeconds"]
+                            if opts.days else now - started >= opts.minutes * 60)
+                if opts.until_death and (death_seen or any(r.get("ghost") or r.get("resident") and r.get("hp",1)<=0 for r in latest.values())):
+                    break
+                if stopping() or done:
+                    break
+                time.sleep(.5)
+        if started is None:
+            raise RuntimeError(f"No resident in either shard, see {root}")
+        # The exit stack waits for each shutdown. Restore real time on both
+        # shards first, so the surface cannot run another accelerated night.
+        for proc in servers.values():
+            command(proc, "SetDefaultTimeScale(1); TheSim:SetTimeScale(1)")
+    result = {}
+    for shard, (sid, before) in snapshots.items():
+        dest = root / CLUSTER / shard / "save"
+        saved_sid, after, _ = snapshot_inventory(dest)
+        validate_snapshot(dest, saved_sid, after)
+        if sid != saved_sid or after <= before:
+            raise RuntimeError(f"Missing shutdown checkpoint for {shard}")
+        initial, final = first[shard], latest[shard]
+        sim = final["sim"] - initial["sim"]
+        wall = final["observed_monotonic"] - initial["observed_monotonic"]
+        result[shard] = dict(session=sid, loaded=before, saved=after, first=initial, last=final,
+                             simulated_seconds=sim, real_seconds=wall, effective_speed=sim/wall if wall > 0 else None)
+    write_json(root / "result.json", result)
+    if not opts.trial and world_report(root)[0]["last_resident"] == "alive":
+        write_json(pointer, run.name)
+
+
+def worker(run, names, opts):
+    interrupted = False
+
+    def interrupt(*_):
+        nonlocal interrupted
+        interrupted = True
+
+    signal.signal(signal.SIGTERM, interrupt)
+    signal.signal(signal.SIGINT, interrupt)
+    def stopping():
+        return interrupted or (run / "stop").exists()
+
+    completed, errors, active = [], {}, set()
+
+    def report(state):
+        write_json(run / "status.json", dict(state=state, active=sorted(active), completed=completed,
+                   errors=errors, parallel=opts.parallel, speed=opts.speed, days=opts.days, minutes=opts.minutes,
+                   trial=opts.trial, keep_world=opts.keep_world, until_death=opts.until_death))
+
+    try:
+        with ExitStack() as resources:
+            tmp = resources.enter_context(tempfile.TemporaryDirectory(prefix="wicker-headless-"))
+            # Sleeping between shard heartbeats can disconnect Caves and
+            # reload the world. Keep the Mac awake only for this worker.
+            caffeinate = shutil.which("caffeinate") if sys.platform == "darwin" else None
+            if caffeinate:
+                guard = resources.enter_context(subprocess.Popen([caffeinate, "-i", "-w", str(os.getpid())]))
+                resources.callback(guard.terminate)
+            app = dedicated_bundle(installed_game(), Path(tmp))
+            shutil.copytree(opts.repeat / "mod" if opts.repeat else PROJECT / "autonomous_wickerbottom", run / "mod")
+            (app / "Contents/mods/autonomous_wickerbottom").symlink_to((run / "mod").resolve())
+            binary = app / "Contents/MacOS" / DEDICATED
+            pending = iter(names)
+            with ThreadPoolExecutor(max_workers=opts.parallel) as pool:
+                futures = {}
+                def submit():
+                    name = next(pending, None)
+                    if name and not stopping():
+                        active.add(name)
+                        futures[pool.submit(episode, run, name, binary, opts, stopping)] = name
+                for _ in range(min(opts.parallel, len(names))):
+                    submit()
+                report("training")
+                while futures:
+                    future = next(as_completed(futures))
+                    name = futures.pop(future)
+                    active.remove(name)
+                    try:
+                        future.result()
+                        completed.append(name)
+                    except Exception as exc:
+                        errors[name] = str(exc)
+                    submit()
+                    report("training")
+        metrics = summarize(run)
+        write_json(run / "stability.json", metrics)
+        incidents = any(world["deaths"] or world["world_reset"] or world["last_resident"] in ("ghost", "dead")
+                        for world in metrics["worlds"].values())
+        report("failed" if errors else "stopped" if stopping() else "finished_with_incidents" if incidents else "finished")
+    except Exception as exc:
+        errors["worker"] = str(exc)
+        report("failed")
+        raise
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["fetch", "start", "status", "stop", "report", "_worker"])
+    parser.add_argument("worlds", nargs="*", help="spring summer winter (default: all three)")
+    duration = parser.add_mutually_exclusive_group()
+    duration.add_argument("--minutes", type=float, help="wall-clock minutes per world (default: 10)")
+    duration.add_argument("--days", type=float, help="simulated DST days per world")
+    parser.add_argument("--speed", type=float, default=1, help="native world time scale on both shards")
+    parser.add_argument("--parallel", type=int, default=1, help="number of concurrent worlds")
+    parser.add_argument("--trial", action="store_true", help="save the trial without promoting its checkpoints")
+    parser.add_argument("--until-death", action="store_true", help="end each trial at the first native death or the duration limit")
+    parser.add_argument("--keep-world", action="store_true", help="disable DST's all-dead world reset in the training copy")
+    parser.add_argument("--repeat", type=Path, help="repeat a recorded run from the same mod and initial saves, as a trial")
+    parser.add_argument("--run", type=Path, help=argparse.SUPPRESS)
+    opts = parser.parse_args()
+    names = opts.worlds or list(WORLDS)
+    if opts.until_death:
+        opts.trial = True
+    if opts.repeat:
+        opts.repeat = opts.repeat.resolve()
+        opts.trial = True
+        if not (opts.repeat / "mod").is_dir() or not all((opts.repeat / name / "source.json").is_file() for name in names):
+            parser.error("Repeat requires a recorded mod and a source snapshot for each selected world")
+    if opts.days is None and opts.minutes is None:
+        opts.minutes = 10
+    if any(not math.isfinite(x) or x <= 0 for x in (opts.speed, opts.days if opts.days is not None else opts.minutes)) or opts.parallel < 1:
+        parser.error("Choose a positive finite speed and duration and at least one parallel world")
+    if len(set(names)) != len(names) or any(n not in WORLDS for n in names):
+        parser.error("Choose distinct catalog worlds and a positive duration")
+    if opts.action == "_worker":
+        return worker(opts.run, names, opts)
+    if opts.action == "fetch":
+        for name in names:
+            fetch(name)
+            print(name, DATA / "worlds" / name)
+        return
+    runs = DATA / "runs"
+    runs.mkdir(exist_ok=True, parents=True)
+    active = runs / "latest.json"
+    if opts.action == "report":
+        if not opts.run and not active.exists():
+            parser.error("No training runs yet")
+        run = opts.run or runs / json.loads(active.read_text())
+        print(json.dumps(summarize(run), ensure_ascii=False, indent=2))
+        return
+    if opts.action in ("status", "stop"):
+        if not active.exists():
+            print("No training runs yet.")
+            return
+        run = runs / json.loads(active.read_text())
+        status = json.loads((run / "status.json").read_text())
+        if status["state"] in ("starting", "training"):
+            with (runs / "worker.lock").open("a") as lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    pass
+                else:
+                    status = json.loads((run / "status.json").read_text())
+                    if status["state"] in ("starting", "training"):
+                        status["state"] = "interrupted"
+        if opts.action == "stop" and status["state"] in ("starting", "training"):
+            (run / "stop").touch()
+            print("Stopping after saving both shards.")
+        print(run, json.dumps(status, ensure_ascii=False))
+        active_worlds = status.get("active", [status["world"]] if status.get("world") else [])
+        if opts.action == "stop":
+            return
+        for name in active_worlds:
+            samples = run / name / "samples.jsonl"
+            if samples.is_file():
+                with samples.open("rb") as stream:
+                    offset = max(0, samples.stat().st_size - 8192)
+                    stream.seek(offset)
+                    if offset:
+                        stream.readline()
+                    rows = stream.read().splitlines(keepends=True)
+                for line in reversed(rows):
+                    if line.endswith(b"\n"):
+                        row = json.loads(line)
+                        if row.get("resident"):
+                            print(name, json.dumps(row, ensure_ascii=False))
+                            break
+        return
+    for name in names:
+        check_baseline(name)
+    with (runs / "worker.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            parser.error("A training run is already active. Use status or stop.")
+        run = Path(tempfile.mkdtemp(prefix=datetime.now().strftime("%Y%m%d-%H%M%S-"), dir=runs))
+        write_json(run / "status.json", dict(state="starting"))
+        with (run / "worker.log").open("w") as out:
+            subprocess.Popen([sys.executable, "-u", __file__, "_worker", *names, "--run", str(run),
+                              "--speed", str(opts.speed), "--parallel", str(opts.parallel),
+                              *(["--days", str(opts.days)] if opts.days else ["--minutes", str(opts.minutes)]),
+                              *(["--trial"] if opts.trial else []),
+                              *(["--repeat", str(opts.repeat)] if opts.repeat else []),
+                              *(["--keep-world"] if opts.keep_world else []),
+                              *(["--until-death"] if opts.until_death else [])], stdin=subprocess.DEVNULL, stdout=out, stderr=out,
+                             start_new_session=True, pass_fds=(lock.fileno(),))
+        write_json(active, run.name)
+        print(run)
+
+
+if __name__ == "__main__":
+    main()

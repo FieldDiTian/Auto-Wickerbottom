@@ -1,4 +1,4 @@
-"""Prepare the GitHub source tree, local-install ZIP and private Steam upload."""
+"""Prepare the GitHub source tree, local-install ZIP and Steam Workshop upload."""
 
 import argparse
 import json
@@ -24,6 +24,7 @@ SOURCE_PATTERNS = (
     ".gitignore", "README.md", *NOTICES, DESCRIPTION, PREVIEW,
     "tools/prepare_release.py", "run-isolated.sh", "test-worldgen.lua",
     "启动测试.command", "playtest/*.lua", "playtest/*.py", "playtest/fixtures/*.lua",
+    "playtest/training/worlds.json", "playtest/training/observe.lua", "playtest/training/README.md",
 )
 
 
@@ -144,12 +145,13 @@ def build(published_id, dist, verify_only):
         raise ValueError("Workshop preview must be smaller than 1 MiB")
     dist.mkdir(parents=True, exist_ok=True)
     manifest = dist / "workshop-item.vdf"
+    item_id = workshop_id(dist, published_id)
     fields = {
         "appid": "322330",
-        "publishedfileid": workshop_id(dist, published_id),
+        "publishedfileid": item_id,
         "contentfolder": str(dist / "workshop"),
         "previewfile": str(dist / "github" / PREVIEW),
-        "visibility": "2",
+        "visibility": "0" if item_id == 3850506692 else "2",
         "title": "Autonomous Wickerbottom · 自主维克巴顿",
         "description": description,
         "changenote": version[1],
@@ -176,7 +178,7 @@ def build(published_id, dist, verify_only):
     print(f"{len(runtime)} Workshop files, {len(source)} source files")
     print(f"Manual install: {dist / (stem + '.zip')}")
     print(f"Source: {dist / (stem + '-source.zip')}")
-    print(f"Private Workshop manifest: {manifest}")
+    print(f"Workshop manifest: {manifest}")
 
 
 if __name__ == "__main__":

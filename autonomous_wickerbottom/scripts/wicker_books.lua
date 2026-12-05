@@ -153,7 +153,7 @@ local function prototypeWanted(house,s,recipe)
     local name=recipe.name
     if house:held(name) or (s.counts[name] or 0)>0 then return false end
     local needed=house:target(name,0)>0 or s.field and (name=="farm_hoe" or name=="wateringcan")
-        or name=="minerhat" and (TheWorld.state.isdusk or TheWorld.state.isnight)
+        or name=="minerhat" and (TheWorld.state.isdusk or TheWorld.state.isnight) and not require("wicker_dark").BrightNightForecast()
     if not needed then return false end
     local actor=house.actor
     for _,ing in ipairs(recipe.ingredients) do
@@ -519,7 +519,9 @@ function Books.Observe(house,s)
             local back=Shelf.Observe(house,s)
             if back and loans[back.book] and loans[back.book].used then return back end
         end
-        return {phase="confirm_spell",tier=2,urgency=finished and 96 or 50,
+        -- Close an observed cast before routine chores so the next book,
+        -- including a fire response, can be evaluated on the next tick.
+        return {phase="confirm_spell",tier=finished and 4 or 2,urgency=finished and 96 or 50,
             distance=0,eta=math.max(0,job.due-now()),reason=(finished and "settle " or "await ")..job.name}
     end
     local chosen=choose(house,s,false)

@@ -108,4 +108,16 @@ actor.events.firedamage(actor)
 assert(S.Danger(actor)=="fire","an instant native fire hit between planner ticks is observed")
 t=2
 assert(not S.Danger(actor))
+entities={}
+here=Vector3(0,0,0)
+TheSim.GetLightAtPoint=function()return 1 end
+actor.IsInLight=yes
+for i=0,3 do
+    local angle=i*math.pi/2
+    item("evergreen",math.cos(angle)*2,math.sin(angle)*2,{fire=true},
+        {spreading=true,damages=true,propagaterange=6,damagerange=4,heatoutput=5})
+end
+assert(S.Emergency(h,"fire") and leg.wickerRetreat.leavingFlames and leg.validfn(),
+    "run out of overlapping fires even when every initial direction approaches a burning tree")
+for _,v in ipairs(entities) do assert(leg.point:Dist(v:GetPosition())>5) end
 print("PASS safe hearth warmth, actual fire damage, immunity, spring damage radius, FX fire, fire spreading mid-route, dead end and recovery")

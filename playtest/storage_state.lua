@@ -1,3 +1,4 @@
+TheSim={GetLightAtPoint=function() return 1 end}
 -- The real House selects inventory/overflow slots and issues a native RUMMAGE
 -- followed by MoveItemFromCountOfSlot. Simulate changes before that callback.
 package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
@@ -277,23 +278,19 @@ local Decision=require("wicker_decision")
 local hearth=Hearth()
 local a,b,c=obj("firepit"),obj("firepit"),obj("firepit")
 b.pos,c.pos=point(100,0),point(200,0)
-hearth:Claim(a); hearth:Claim(b); hearth:Claim(b)
-assert(hearth:GetHome()==a.pos)
+hearth:SetHome(a.pos)
 hearth:SetReserve("sewing_tape",3)
 local data,refs=hearth:OnSave()
-assert(#refs==2 and refs[1]==a.GUID and refs[2]==b.GUID)
-local newA,newB=obj("firepit"),obj("firepit")
-newA.pos,newB.pos=a.pos,b.pos
+assert(#refs==0 and data.origin.x==a.pos.x and data.origin.z==a.pos.z)
 local resumed=Hearth()
 resumed:OnLoad(data)
-resumed:LoadPostPass({[a.GUID]={entity=newA},[b.GUID]={entity=newB}},data)
-assert(resumed:GetHome()==a.pos and resumed.firepit==newA)
+resumed:LoadPostPass({},data)
+a.removed=true
+assert(resumed:GetHome():DistSq(a.pos)==0)
 local legacy=Hearth()
-legacy:LoadPostPass({[52]={entity=newB}},{id=52})
-assert(legacy:GetHome()==b.pos and legacy.firepit==newB)
-local missing=Hearth()
-missing:LoadPostPass({[a.GUID]={entity=obj("campfire")},[b.GUID]={entity=newB}},data)
-assert(missing:GetHome()==b.pos)
+legacy:OnLoad({lastX=b.pos.x,lastZ=b.pos.z})
+legacy:LoadPostPass({[52]={entity=b}},{id=52})
+assert(not legacy:GetHome())
 TheWorld.components.wicker_hearth=resumed
 h,inv=setup(6)
 local tape=item("sewing_tape",5)
@@ -302,7 +299,7 @@ inv:put(item("meatballs",2,{edible=edible(60)})); h.tripFood={meatballs=2}
 local outgoing=store("treasurechest",3)
 local atB,atC=store("treasurechest",3),store("treasurechest",3)
 atB.pos,atC.pos=point(105,0),point(197,0)
-TheSim={FindEntities=function(_,x,y,z,r)
+TheSim={GetLightAtPoint=function() return 1 end,FindEntities=function(_,x,y,z,r)
     local visible={}
     for _,v in ipairs({outgoing,atB,atC}) do
         if v:IsValid() and v.pos:DistSq(point(x,z))<=r*r then visible[#visible+1]=v end
@@ -327,19 +324,19 @@ assert(not h:atContainer(outgoing,function() error("delivered outside the base")
 outgoing.pos=point(1,0)
 outgoing.components.container.open=nil
 assert(rankStorage()=="store" and h:deposit())
-newA.removed=true
-assert(resumed:GetHome()==b.pos and not finish(h) and n(inv,"sewing_tape")==5)
+resumed:SetHome(b.pos)
+assert(resumed:GetHome():DistSq(b.pos)==0 and not finish(h) and n(inv,"sewing_tape")==5)
 assert(rankStorage()=="store" and h:deposit() and h.actionInFlight.target==atB)
-newB.removed=true
+resumed:SetHome(nil)
 assert(not finish(h) and not resumed:GetHome() and not rankStorage())
 assert(n(inv,"sewing_tape")==5 and not h:deposit())
-resumed:Claim(c)
+resumed:SetHome(c.pos)
 assert(rankStorage()=="store" and h:deposit() and h.actionInFlight.target==atC)
 assert(finish(h) and n(inv,"sewing_tape")==0 and atC.components.container.slots[1].count==5)
 assert(n(inv,"meatballs")==2)
 assert(h:counts().sewing_tape==5 and resumed.reserves.sewing_tape==3)
 assert(not rankStorage() and not h:deposit() and inv.moves==1)
-print("PASS ordered player-built firepit refs, moved chest, temporary loss of home and one delivery after relocation")
+print("PASS persistent Singularity origin, moved chest, temporary loss of home and one delivery after relocation")
 print("PASS native pack/backpack storage, slot constraints, canceled transfers, route food, active exchange, tools and actual freed slots")
 
 -- Put acceptable ingredients in the salt box even with a nearer, empty fridge.

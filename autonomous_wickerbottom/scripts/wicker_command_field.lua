@@ -70,15 +70,15 @@ local farmTags={"farm_plant"}
 local harvestTags={"pickable","harvestable"}
 local watchHarvest=require("wicker_crop_pick")
 
-local function looseHarvest(h,s,order,center)
+local function looseHarvest(h,s,order,center,cropDistanceSq)
     local best,dist,blocked
     for _,v in ipairs(TheSim:FindEntities(center.x,0,center.z,Area.Radius("harvest")+6,{"wicker_harvest_drop"},{"INLIMBO","FX"})) do
         local claim=v.components.wicker_harvest_drop
         if claim and claim.order==order.id and not v.components.inventoryitem.owner then
             blocked=true
             local d=h.actor:GetDistanceSqToInst(v)
-            if h:available(v) and canStand(h,v:GetPosition()) and h.actor.components.inventory:CanAcceptCount(v,1)>0
-                and (not best or d<dist) then best,dist=v,d end
+            if (not cropDistanceSq or d<=cropDistanceSq) and (not best or d<dist) and h:available(v)
+                and h.actor.components.inventory:CanAcceptCount(v,1)>0 and canStand(h,v:GetPosition()) then best,dist=v,d end
         end
     end
     if best then
@@ -89,7 +89,7 @@ local function looseHarvest(h,s,order,center)
             return claim and claim.order==order.id and canStand(h,best:GetPosition())
         end,nil,"COLLECT_MARKED_HARVEST")
     end
-    if blocked then
+    if blocked and not cropDistanceSq then
         if s.home and h:deposit() then return true end
         return false,"waiting for room or safe access to harvested produce"
     end
@@ -139,8 +139,6 @@ local function workArea(h,s,order,center)
     local kind=order.kind
     local radius=Area.Radius(kind)
     if kind=="harvest" then
-        local handled,reason=looseHarvest(h,s,order,center)
-        if handled~=nil then return handled,reason end
         watchHarvest(h)
     end
     local map=TheWorld.Map
@@ -172,9 +170,13 @@ local function workArea(h,s,order,center)
             local room=kind~="harvest" or candidate.is_oversized or h:canReceive(needed)
             full=full or not room
             local d=h.actor:GetDistanceSqToInst(candidate)
-            if room and h:available(candidate) and canStand(h,candidate:GetPosition())
-                and (not v or d<dist or d==dist and candidate.GUID<v.GUID) then v,dist=candidate,d end
+            if room and (not v or d<dist or d==dist and candidate.GUID<v.GUID)
+                and h:available(candidate) and canStand(h,candidate:GetPosition()) then v,dist=candidate,d end
         end
+    end
+    if kind=="harvest" then
+        local handled,reason=looseHarvest(h,s,order,center,dist)
+        if handled~=nil then return handled,reason end
     end
     if not v then
         if not hasWork then

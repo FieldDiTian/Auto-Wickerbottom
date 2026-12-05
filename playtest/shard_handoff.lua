@@ -330,24 +330,28 @@ print("PASS a delayed ritual grant cannot consume another paper at identical coo
 -- reservation and its remaining time, including an already-paid cave grant.
 for _,id in ipairs({"1","2"}) do
     local room,tr=world(id)
-    local result=0
+    local result,home=0,nil
     local function configure(component)
+        component.inst.components.wicker_hearth={
+            SetHome=function(_,p) home=p end, GetHome=function() return home end,
+        }
         component.spawn=function() result=result+1 end
         component.onGroundBurn=function(_,remaining) return remaining or 3.4 end
     end
     configure(tr)
     local rite={kind="drop",key="sheet"}
+    local origin={x=1,z=6}
     if id=="1" then
-        assert(tr:TrySummon({x=3,z=5,ritual=rite}))
+        assert(tr:TrySummon({x=3,z=5,ritual=rite,origin=origin}))
     else
         tr.vacancy,tr.requestVacancy,tr.owner=0,0,id
         tr.firstSpawn={x=3,z=5,requestKey=rite.key}
         tr.summoned=true
-        tr.summonRequest={x=3,z=5,ritual=rite}
+        tr.summonRequest={x=3,z=5,ritual=rite,origin=origin}
         tr.onSummonResult=function(_,ok) assert(ok);return true end
         tr:Land()
     end
-    assert(result==0 and tr.firstSpawn and not tr:TrySummon({x=3,z=5}))
+    assert(not home and result==0 and tr.firstSpawn and not tr:TrySummon({x=3,z=5}))
     time=time+1
     local saved=tr:OnSave()
     assert(math.abs(saved.firstSpawn.burnRemaining-2.4)<.001)
@@ -358,6 +362,6 @@ for _,id in ipairs({"1","2"}) do
     assert(not loaded:TrySummon({x=3,z=5}) and result==0)
     replacement.scheduled()
     loaded:Land()
-    assert(result==1 and not loaded.firstSpawn)
+    assert(result==1 and not loaded.firstSpawn and home.x==1 and home.z==6)
 end
 print("PASS timed ritual with one reserved actor and reload during the burn on either shard")

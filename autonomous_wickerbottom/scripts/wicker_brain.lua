@@ -137,8 +137,10 @@ local function signature(option,s,signal,house)
     elseif s.danger and (option.tier==5 or option.id=="emergency_ration") then
         return EmergencyObservation.Signal(state.actor,s)
     elseif signal=="retreat" then
+        local t=house.actor.components.temperature
+        local cold=t and t:GetCurrent() or 36
         return table.concat({option.id,s.danger or "-",s.threat and s.threat.GUID or 0,s.hounds and 1 or 0,
-            s.retreat and s.retreat.hold and 1 or 0}, "/")
+            s.retreat and s.retreat.hold and 1 or 0,TheWorld.state.phase or "",math.floor(cold/5)}, "/")
     elseif signal=="book_effect" then
         return state.reading and state.reading.phase or "absent"
     elseif signal=="cow_pot" then
@@ -146,7 +148,7 @@ local function signature(option,s,signal,house)
             s.packSlots or 0,(s.counts or {}).beefalofeed or 0,s.potAccess or ""},"/")
     elseif signal=="meal_pot" or signal=="meal_shortage" then
         s.mealInputs=s.mealInputs or Meals.Inputs(house)
-        return table.concat({s.potAccess or "",s.need or "-",s.mealInputs,s.full and "full" or "space"},"/")
+        return table.concat({s.potAccess or "",s.need or "-",s.mealInputs,house.actor.components.hunger:GetPercent()<.26 and "critical" or "normal",s.full and "full" or "space"},"/")
     elseif signal=="rations" then
         local p=option.target
         return table.concat({p.kind,p.prefab or "",p.quantity or 0,s.potAccess or "",s.stockVersion or "",s.storageVersion or ""},"/")
@@ -199,6 +201,9 @@ function Brain:ListenForDanger()
         if Raid.Hear(self.actor,self:Home(),data) then self:WakeForDecision() end
     end,TheWorld)
     self.actor:ListenForEvent("onsinkholesstarted",function() self:WakeForDecision() end,TheWorld)
+    for _,event in ipairs({"fishingnibble","fishingstrain","fishingcollect"}) do
+        self.actor:ListenForEvent(event,function() self:WakeForDecision() end)
+    end
     self.actor:ListenForEvent("enterdark",function() self:WakeForDecision() end)
     self.actor:ListenForEvent("attacked",function(_,data)
         if data and data.attacker then self:WakeForDecision() end
@@ -220,7 +225,7 @@ function Brain:ListenForDanger()
         if ii and ii:GetGrandOwner()==inst then equipmentArrived(inst,data) end
     end)
     self.actor:ListenForEvent("newstate",function()
-        if self.combatThreat and not self.actor.sg:HasStateTag("busy") and
+        if (self.combatThreat or self.nextCrop) and not self.actor.sg:HasStateTag("busy") and
             (not self.flight or self.machine.pending and self.machine.pending.ok~=nil) then self:WakeForDecision() end
     end)
 end
@@ -415,6 +420,7 @@ function Brain:Submit(action,onTimeout,alreadyQueued)
             if not order or m.current.binding and m.current.binding.site~="quill/"..order.id then return false end
         end
         if not litForWork() then return false end
+        if m.current.tier<5 and not action.wickerRetreat and not require("wicker_brightshade").ClearLeg(actor,point) then return false end
         if m.current.tier<5 and not action.wickerRetreat and action.wickerStep~="OPEN_RAID_EXIT"
             and actor._wickerPondSight and #actor._wickerPondSight.rows>0 then
             local animal=action.wickerDuelTarget
@@ -442,6 +448,14 @@ function Brain:Submit(action,onTimeout,alreadyQueued)
         m:Result(token,ok,reason)
         if ok and m.pending and m.pending.token==token and self.flight and self.flight.token==token then
             scheduleSwing(self,action)
+            local order=TheWorld.components.wicker_survivor.playerOrder
+            local task=m.current.id
+            local harvest=task=="harvest" or task=="farm" or task=="harvest_book"
+                or task=="player_order" and order and order.kind=="harvest"
+            if harvest and (action.action==ACTIONS.PICK or action.action==ACTIONS.HARVEST or action.action==ACTIONS.PICKUP) then
+                self.nextCrop=true
+                self:WakeForDecision()
+            end
         end
         if (self.combatThreat or action.wickerDuelTarget) and self.flight and self.flight.token==token then self:WakeForDecision() end
     end
@@ -595,9 +609,27 @@ end
 
 local function runTask(self,option,s)
     local h,id,actor=self.house,option.id,self.actor
+    if id=="flingomatic" then return require("wicker_flingomatic").Work(h,s.home,option.target,Survival.UseFuel) end
+    if id=="force_move" then
+        local owner=TheWorld.components.wicker_survivor
+        local move=owner.moveOrder
+        if not move then return "completed","移动已取消 / Move cancelled" end
+        local p=Vector3(move.x,0,move.z)
+        if h.actor:GetPosition():DistSq(p)<=1 then
+            owner.moveOrder=nil
+            owner.lastPlayerOrder="已到达指定点 / Reached the marked point"
+            return "completed",owner.lastPlayerOrder
+        end
+        local act=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,p)
+        act.wickerStep="WALK_TO_MARK"
+        act.validfn=function() return owner.moveOrder==move end
+        act:AddFailAction(function() move.message="路径受阻，等待重试 / Path blocked, retrying" end)
+        h.submit(act)
+        return true
+    end
     if id=="player_order" then return require("wicker_player_orders").Work(h,s,option.target) end
     if id=="survive_pond_animals" then
-        if Survival.RaidLight(h) then return true end
+        if Survival.RaidLight(h,s.raid) then return true end
         local animal=s.threat
         local intent=animal and Water.Intent(h,animal)
         if animal and (intent or animal.components.combat and animal.components.combat.target==actor) then
@@ -606,18 +638,29 @@ local function runTask(self,option,s)
         end
         return Retreat.PondEscape(h,s.home)
     end
-    if id=="giant_raid" or s.danger=="pursuit" and s.raid then
-        if Survival.RaidLight(h) then return true end
-        return Retreat.Work(h,s.raid)
+    if id=="giant_raid" or id=="survive_pursuit" and s.raid then
+        if Survival.RaidLight(h,s.raid) then return true end
+        if not s.danger and actor.components.hunger:GetPercent()<.32 and
+            (not s.raid.boss or not s.raid.boss:IsValid() or not actor:IsNear(s.raid.boss,20))
+            and Meals.EatCarriedInDanger(h) then return true end
+        local warmth=s.danger~="pursuit" and Survival.FieldWarmth(h,s.home,s.raid)
+        if warmth then return warmth end
+        local acted,why,delay,signal=Retreat.Work(h,s.raid)
+        if not acted and id=="survive_pursuit" and s.threat~=s.raid.boss then
+            return Survival.Emergency(h,"pursuit",s.threat,s.home)
+        end
+        return acted,why,delay,signal
     end
     if option.tier==5 then
+        local warmth=s.danger=="cold" and Survival.FieldWarmth(h,s.home,s.raid)
+        if warmth then return warmth end
         local acted,reason,delay,signal=Survival.Emergency(h,s.danger,s.threat,s.home)
         if acted or signal and signal~="dark_light" then return acted,reason,delay,signal end
         local bookAction,bookReason,bookDelay,bookSignal=Books.Emergency(h,s)
         if bookAction or bookSignal then return bookAction,bookReason,bookDelay,bookSignal end
         return false,reason,delay,signal
     end
-    if id=="emergency_ration" then return Rations.EatCarried(h) end
+    if id=="emergency_ration" then return Meals.EatCarriedInDanger(h) end
     if id=="forage_supplies" then return Survival.Forage(h,s,option.target) end
     if id=="prepare_survival" then return Survival.Prepare(h,s.home,s.requiredLight,s.requiredClimate) end
     if id=="repair_gear" then return Repair.Work(h,s.home,option.target) end
@@ -696,6 +739,7 @@ function Brain:Tick()
     EquippedLight.Sync(actor)
     local home=self:Home()
     local danger,threat=Survival.Danger(actor)
+    if not danger and self.house.rewarming and actor.components.temperature:GetCurrent()<8 then danger="cold" end
     local raid=danger~="ghost" and Raid.Observe(actor,home) or nil
     if not danger and not raid then
         local hound=Combat.Lingering(self.house)
@@ -703,7 +747,7 @@ function Brain:Tick()
     end
     if raid and danger=="pond_animals" then danger,threat=nil,nil end
     if danger or raid then WorkTravel.Reset(actor) end
-    if danger=="pond_animals" and self.flight and m.current and m.current.tier<5 and m.pending and m.pending.ok==nil then
+    if (danger=="pond_animals" or danger=="brightshade") and self.flight and m.current and m.current.tier<5 and m.pending and m.pending.ok==nil then
         -- Preserve the checkpoint before the old waypoint's safety check can
         -- misclassify the appearance of an animal as a failed native action.
         m:Finish("interrupted",danger,snapshot(actor,home))
@@ -735,6 +779,12 @@ function Brain:Tick()
         m:Finish("interrupted","issuer recalled order",snapshot(actor,home))
         self:StopMovement()
     end
+    if self.orderChanged and self.flight and m.current and m.pending.ok==nil and not danger and not raid and
+        (m.current.priority or 0)<5 and
+        (TheWorld.components.wicker_survivor.moveOrder or m.current.id=="force_move") then
+        m:Finish("interrupted","move order changed",snapshot(actor,home))
+        self:StopMovement()
+    end
     self.orderChanged=nil
     self.previousPhase=TheWorld.state.phase
     local s
@@ -748,12 +798,28 @@ function Brain:Tick()
         self.house.farmSubject=field and (field.round or field.site)
         self.house.farmFocus=field and field.site
         self.house.farmStatus=nil
+        local chore=m:Chore()
+        self.house.chore=chore
         s=self.house:observe(home)
+        s.foodUrgent=actor.components.hunger:GetPercent()<.40
+        if not s.need then self.house.foodSearchSince,self.house.foodSearchRange=nil,nil end
+        s.chore=chore
+        s.moveOrder=TheWorld.components.wicker_survivor.moveOrder
         s.playerOrder=self.house.playerOrder
-        if s.playerOrder then
+        if s.playerOrder or s.moveOrder then
             s.commandSurvival=actor.components.hunger:GetPercent()<.12 or actor.components.health:GetPercentWithPenalty()<.4
         end
-        s.untilDark,s.nightSeconds=Survival.NightWindow()
+        s.untilDark,s.nightSeconds=Survival.NightWindow(actor)
+        local dusk,night=Survival.NightWindow()
+        local hearth=self.house.nightHearth
+        local homeward=hearth and hearth:IsValid() and actor:GetPosition():Dist(hearth:GetPosition())/math.max(1,actor.components.locomotor:GetRunSpeed()) or 12
+        s.hearthDeadline=night>0 and dusk<=homeward+40 and Survival.NeedsNightSupplies(self.house,home)
+        if not s.hearthDeadline then
+            local flinger=require("wicker_flingomatic").Plan(self.house,home,Survival.UseFuel)
+            if not s.foodUrgent or flinger and (flinger.kind=="on" or flinger.kind=="fuel" and actor.components.hunger:GetPercent()>=.26 and flinger.target.components.fueled:GetPercent()<.12) then
+                s.flingomatic=flinger
+            end
+        end
         if home then
             s.rationPlan=function(seconds,trip) return Rations.Plan(self.house,seconds,trip) end
             s.tripClimate=function(seconds,target) return Survival.TripClimate(self.house,home,seconds,target) end
@@ -764,7 +830,7 @@ function Brain:Tick()
             s.exchange=Trade.Observe(self.house,s)
             if home then
                 local ongoing=m.current and m.current.id=="resources" and m.current or m.paused.resources
-                if ongoing and ongoing.confirmed>0 and not ongoing.wait then s.resourceSubject=m.subjects.resources end
+                if ongoing and (ongoing.chore or ongoing.confirmed>0 and not ongoing.wait) then s.resourceSubject=m.subjects.resources end
                 s.resources=Resources.Observe(self.house,s)
                 s.timber=require("wicker_timber").Observe(self.house)
                 s.bookHarvest=BookHarvest.Observe(self.house,s)
@@ -782,12 +848,27 @@ function Brain:Tick()
             local meal=m.paused.self_meal
             local shortage=s.need=="hunger" and meal and meal.wait and meal.wait.signal=="meal_shortage"
             local blocked=m.blocked.self_meal
-            if not home or shortage and blocked and blocked.signature==signature(nil,s,"meal_shortage",self.house) then
+            local stranded=home and s.homeDistance>60 and s.need=="hunger" and actor.components.hunger:GetPercent()<.26
+            if not home or stranded or shortage and blocked and blocked.signature==signature(nil,s,"meal_shortage",self.house)
+                or home and s.need=="hunger" and s.foodUrgent and meal and meal.wait and meal.wait.signal=="meal_shortage" then
                 s.forageChecked=true
+                if home and not s.exchange and ((s.counts.monstermeat or 0)>0 or (s.counts.cookedmonstermeat or 0)>0) then
+                    s.exchange=Trade.FoodExchange(self.house,s)
+                end
                 s.forage=Survival.ObserveForage(self.house,s)
+            elseif home and s.need=="hunger" and actor.components.hunger:GetPercent()<.5 and not s.danger and not s.hounds then
+                s.forage=require("wicker_foraging").NearMeal(self.house,s)
+            elseif home and s.need~="hunger" and self.house.fishedPond then
+                s.forage=require("wicker_foraging").FishReserve(self.house,s)
             end
         end
-        s.prepare=Survival.PreparationReason(self.house,home)
+        s.prepare,s.localExposure=Survival.PreparationReason(self.house,home)
+        local temp=actor.components.temperature
+        if s.localExposure and temp.overheattemp and temp.rate then
+            s.thermalDeadline=TheWorld.state.issummer and (temp:GetCurrent()>=temp.overheattemp-10 and temp.rate>0
+                or self.house.summerCooling and temp:GetCurrent()>temp.overheattemp-25)
+                or self.house.rewarming and temp:GetCurrent()<16
+        end
         s.holdNightLight=Survival.HoldNightLight(actor)
         s.holdShelter=Survival.HoldShelter(actor) or s.holdNightLight
         if not s.retreat then
@@ -869,14 +950,16 @@ function Brain:Tick()
         if id=="recover_sanity" and Survival.SanityRecovered(actor,self.house) then return "sanity restored" end
         if id=="prepare_survival" and not byID[id] and not s.retreat then return "supplies and exposure rechecked" end
         if id=="pack_rations" and not byID[id] and byID[task.tripGoal or ""] then return "food for the trip and return is ready" end
-        if id=="retreat_recover" and not s.retreat and home and s.homeDistance<=5 then return "reached home after retreat" end
+        if id=="retreat_recover" and not s.retreat and Retreat.BackAtCamp(self.house,home) then return "reached home after retreat" end
         if id=="giant_raid" and not s.raid then return "local warning ended and the raid area stayed clear" end
         if id:match("^survive_") and id~="survive_ghost" then return "danger cleared" end
     end
+    local directed=s.playerOrder or s.moveOrder or s.orderedCaveTrip
     if not danger then
-        m:Reconcile(byID,now,function(id)
+        m:Reconcile(byID,now,function(id,record)
             if id=="player_order" then return TheWorld.components.wicker_survivor.playerOrder~=nil end
             if s.retreat and id~="hound_shelter" and id~="retreat_recover" and id~="giant_raid" and not id:match("^survive_") then return true end
+            if record==s.chore and s.choreObserved then return true end
             if id=="farm" and self.house.farmStatus=="blocked" then return true end
             if id=="dragonpie" then return s.piePending end
             if id=="feed_beefalo" then return s.cow~=nil end
@@ -886,17 +969,47 @@ function Brain:Tick()
             if id=="read_book" then return TheWorld.components.wicker_survivor.reading~=nil end
             if id=="gold_trade" or id=="bird_trade" then
                 local trip=TheWorld.components.wicker_survivor.exchange
-                return trip and trip.id==id
+                return trip and (trip.id==id or trip.forGold and id=="gold_trade")
             end
-        end,observedGoal)
+        end,observedGoal,function(record)
+            return record.chore and (directed or s.retreat or s.need)
+        end)
     end
     local function readiness(option)
         local b=m.blocked[option.id]
         return b and signature(option,s,b.signal,self.house)
     end
+    local chore=m:Chore()
+    -- Older saves recorded the active native action but had no commitment flag.
+    local legacy=m.legacyCurrent
+    if legacy and (chore or m.paused[legacy.id]~=legacy) then m.legacyCurrent=nil
+    elseif legacy and byID[legacy.id] and not directed and not s.retreat then
+        local option=byID[legacy.id]
+        if Decision.Precedence(s,option)==0 and m.subjects[legacy.id]==option.subject then
+            legacy.chore=true
+            chore=legacy
+        end
+        m.legacyCurrent=nil
+    end
+    Decision.Sequence(s,ranked,chore)
+    local function eligible(o)
+        local held=m:Chore()
+        if not Decision.MayStart(s,o) then return false end
+        if o.priority>0 or o.continues and not directed then return true end
+        if directed or held then
+            -- A full pack or an unsafe trip can require a separate worker.
+            -- Other errands must wait, including while a trader is paying out.
+            return o.id=="store" and o.tier>=3 and o.target and o.target.makesRoom
+                or o.id=="prepare_survival" and (s.requiredLight or s.requiredClimate)
+                or o.id=="pack_rations" and (directed or o.target.trip.id==held.id)
+                or s.playerOrder and s.playerOrder.kind=="read" and o.id=="recover_sanity"
+                or directed and o.id=="care_beefalo" and o.target.mounted
+        end
+        return true
+    end
     local best
     for _,o in ipairs(ranked) do
-        if Decision.MayStart(s,o) and m:Available(o.id,readiness(o)) then best=o; break end
+        if eligible(o) and m:Available(o.id,readiness(o)) then best=o; break end
     end
     if m.current and m.current.tier==5 and not danger then
         m:Finish(m.current.confirmed>0 and "completed" or "retired","danger cleared",now)
@@ -908,6 +1021,13 @@ function Brain:Tick()
     end
     if m.current and danger and m.current.id~="survive_"..danger
         and not (m.current.id=="emergency_ration" and s.crisisHunger) then
+        local action=self.flight and self.flight.action
+        if danger=="pursuit" and action and action.target then
+            local lightingSupplies=m.current.id=="prepare_survival" and action.action==ACTIONS.RUMMAGE
+                and (action.wickerStep=="WITHDRAW_cutgrass" or action.wickerStep=="WITHDRAW_twigs")
+            local guardedFood=m.current.id=="forage_supplies" and (action.action==ACTIONS.PICK or action.action==ACTIONS.HARVEST)
+            if lightingSupplies or guardedFood then self.house:failed(action.target) end
+        end
         m:Finish("interrupted",danger,now)
         self:StopMovement()
     elseif self.flight and m.current and Decision.Preempt(m.current,best,m.phase) and m:MayInterrupt(best.id,readiness(best)) then
@@ -928,25 +1048,32 @@ function Brain:Tick()
     if danger~="ghost" and (actor.components.health:IsDead() or not actor.components.playercontroller:IsEnabled()
         or actor.components.playercontroller:IsBusy()) then return end
 
+    self.nextCrop=nil
     if m.current then
         local incumbent=byID[m.current.id]
         if not incumbent then
-            if m.current.id=="dragonpie" and s.piePending then
+            if m.current.chore and (directed or s.retreat or s.need) then
+                m:Finish("interrupted","responding to a command or survival need",now)
+            elseif m.current.id=="dragonpie" and s.piePending then
                 m:Park("waiting for dragonpie or access to its pot",3,"dragonpie_pot",s.potAccess,now)
             elseif m.current.id=="harvest_book" and TheWorld.components.wicker_survivor.bookHarvest and not s.retreat then
                 m:Park("book-grown supplies are pending access or pack space",3,"book_stock",s.stockVersion,now)
             elseif m.current.id=="farm" and self.house.farmStatus=="blocked" then
                 m:Park("plot still needs care but supplies or target are unavailable",3,"farm_inputs",
                     signature(nil,s,"farm_inputs",self.house),now)
+            elseif m.current==s.chore and s.choreObserved then
+                m:Park("waiting for safe travel or supplies",2,nil,nil,now)
             elseif s.retreat and m.current.tier<5 then m:Finish("interrupted",s.retreat.reason,now)
             else m:Finish("retired","goal no longer observed",now) end
+        elseif m.current==chore and not incumbent.continues and not directed then
+            m:Finish("retired","previous target replaced",now)
         elseif not m:Available(incumbent.id,readiness(incumbent)) then
             m:Finish("interrupted","waiting for task inputs",now)
         end
     end
     for _,o in ipairs(ranked) do
         local key=readiness(o)
-        if Decision.MayStart(s,o) and m:Available(o.id,key) then
+        if eligible(o) and m:Available(o.id,key) then
             m:Consider(o,now)
             local swing=self.swing
             if swing and not swing.ready and GetTime()<swing.at and sameSwing(self,swing)
@@ -958,6 +1085,7 @@ function Brain:Tick()
             local acted,reason,delay,signal=runTask(self,o,s)
             self.selectedOption=nil
             if self.flight then return end
+            if acted=="continue" then return end
             if acted=="completed" then
                 m:Finish(acted,reason,now)
                 return

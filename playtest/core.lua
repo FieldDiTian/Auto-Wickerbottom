@@ -38,7 +38,7 @@ for _,action in ipairs({"sow","water"}) do
         if option.id=="pack_rations" and option.tier==1 then fallback=true end
     end
     assert(fallback,"keep optional travel supplies available if the farm step gets parked")
-    assert(Decision.Preempt({id="resources",tier=1},job,"travel"))
+    assert(not Decision.Preempt({id="resources",tier=1},job,"travel"))
     assert(not Decision.Preempt({id="resources",tier=1},job,"interact"))
 end
 garden.field=nil
@@ -58,6 +58,25 @@ wardrobe.need="hunger"
 assert(Decision.Rank(wardrobe)[1].id=="self_meal")
 wardrobe.need,wardrobe.gearRepair=nil,nil
 assert(Decision.Rank(wardrobe)[1].id=="prepare_walking_cane")
+local kitJob={id="repair_gear",target={summerStone=true,kind="fetch_kit"}}
+assert(Decision.Precedence(wardrobe,kitJob)>0,"collect the summer stone kit before resuming routine work")
+kitJob.target.distance=4
+assert(Decision.Precedence(wardrobe,kitJob)>Decision.Precedence(wardrobe,{id="forage_supplies",target={reserveFish=true}}),
+    "take the kit from a passing chest before continuing to the pond for reserve fish")
+wardrobe.thermalDeadline=true
+assert(Decision.Precedence(wardrobe,kitJob)==0,"reach cooling first when the thermal deadline is close")
+wardrobe.thermalDeadline=nil
+wardrobe.foodUrgent=true
+assert(Decision.Precedence(wardrobe,kitJob)==0,"collect emergency food before visiting the kit chest")
+
+local berryJob={id="resources",target={restoreFruit=true,distance=18}}
+local orchard={need="hunger",untilDark=80,speed=6}
+assert(Decision.Precedence(orchard,berryJob)>Decision.Precedence(orchard,{id="forage_supplies"}),
+    "ordinary appetite should leave time to restore the next berry crop")
+orchard.foodUrgent=true
+assert(Decision.Precedence(orchard,berryJob)==0,"an urgent meal must come first")
+orchard.foodUrgent,orchard.untilDark=nil,5
+assert(Decision.Precedence(orchard,berryJob)==0,"finish the orchard trip before dark")
 
 local late={home=true,homeDistance=2,speed=6,foodSeconds=200,untilDark=2,nightSeconds=60,
     lightSeconds=7,resources={kind="CHOP",distance=24,urgency=55,seconds=7,reason="collect charcoal"}}

@@ -39,6 +39,14 @@ C.Install(S); C.Install(S)
 assert(S.PreparationReason(h)=="wet and cooling toward freezing")
 assert(S.Prepare(h,pt(0)) and issued.action==ACTIONS.EQUIP and issued.item==coat)
 inv.head=coat
+EQUIPSLOTS.HANDS="hands"
+inv.GetEquippedItem=function(i,slot)return i[slot] end
+local umbrella={prefab="umbrella",components={equippable={IsRestricted=function() return false end}}}
+function h:held(id) if id=="umbrella" then return umbrella end end
+function wet:GetWaterproofness() return 0 end
+TheWorld.state.israining=true
+assert(S.Prepare(h,pt(0)) and issued.item==umbrella,"keep the winter hat and stop accumulating rain wetness")
+TheWorld.state.israining=false
 assert(S.Prepare(h,pt(0)) and issued.wickerStep=="WET_COLD_RETURN" and issued.point.x<32 and issued.validfn())
 local heater={prefab="firepit",IsValid=function() return true end,GetPosition=function() return pt(48) end,
     components={heater={GetHeat=function() return 90 end,IsExothermic=function() return true end}}}

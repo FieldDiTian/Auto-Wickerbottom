@@ -99,4 +99,59 @@ t.rate=-.5;assert(S.Plan(h,nil).kind=="recover")
 t.bellytime=0
 h.mealSearch={plan={"ice","twigs","twigs","twigs"}};assert(not S.Plan(h,nil));h.mealSearch=nil
 ice.safe=false;assert(not S.Plan(h,nil),"no unsafe cooling food")
+-- Start with a warm stone in a regular chest, then put it in an ice box
+-- and pick it up on a hot day before the next emergency.
+local pantry={IsValid=yes,HasTag=no,GetPosition=function()return pt(3) end}
+local spare=stone(55,pantry)
+bag={};slots={};t.current=55;t.rate=0;t.bellytime=0;t.delta=0
+TheWorld.state.isday=true
+function h:eachStock(visit)
+    if spare.components.inventoryitem.owner==pantry then visit(spare,false) end
+end
+function inv:Has(name,n)
+    local count=#self:FindItems(function(v)return v.prefab==name end)
+    return count>=n,count
+end
+function h:fetch(name,n,allowed,eligible)
+    assert(name=="heatrock" and n==1 and eligible(spare) and allowed())
+    h.reservedN=2;assert(not allowed());h.reservedN=0
+    bag[1]=spare;spare.components.inventoryitem.owner=actor
+    return true
+end
+plan=S.Plan(h,home);assert(plan.kind=="stage" and plan.item==spare)
+assert(S.Work(h,home,plan));plan=S.Plan(h,home)
+assert(plan.kind=="chill" and plan.item==spare and S.Work(h,home,plan) and commit())
+assert(slots[4]==spare and not S.Plan(h,home))
+-- Swap in the native-component double representing that same stone after chilling.
+local chilled=stone(1,box);slots[4]=chilled
+plan=S.Plan(h,home);assert(plan.kind=="take" and S.Work(h,home,plan) and commit())
+assert(bag[3]==chilled and not S.Plan(h,home))
+print("PASS staged a spare stone, refrigerated it and equipped for departure with a chilled stone")
 print("PASS heat forecast, reachable refrigerated stone, full-pack exchange, reservations, repeat prevention and native cooling food")
+
+
+-- At a camp without an ice box, the resident can put a hot stone next
+-- to a fueled cold fire, leave to eat and collect the same stone later.
+local pit={IsValid=yes,components={burnable={IsBurning=yes}},GetPosition=function() return origin end}
+function actor:IsNear() return true end
+actor.components.hunger={GetPercent=function() return .5 end}
+local physical=stone(85,actor)
+function physical:IsNear() return true end
+h.summerPit=pit;h.stores={};bag={physical};slots={}
+ACTIONS.DROP={id="DROP"}
+function h:point(_,item,act,allowed,settled,label)
+    assert(item==physical and act==ACTIONS.DROP and label=="COOL_STONE_AT_FIRE" and allowed())
+    bag={};item.components.inventoryitem.owner=nil
+    return settled()
+end
+plan=S.Plan(h,home)
+assert(plan.kind=="ground_stone" and S.Work(h,home,plan) and h.chillingAtPit==physical)
+physical.components.temperature.GetCurrent=function() return 5 end
+physical.components.heater.GetCarriedHeat=function(self) self.cold=true;return -10,2 end
+function h:pickup(item,allowed,after,label)
+    assert(item==physical and label=="RECOVER_CHILLED_STONE" and allowed())
+    bag={item};item.components.inventoryitem.owner=actor;after();return true
+end
+plan=S.Plan(h,home)
+assert(plan.kind=="recover_stone" and S.Work(h,home,plan) and not h.chillingAtPit)
+print("PASS drop and recover the same thermal stone beside a fueled cold fire")

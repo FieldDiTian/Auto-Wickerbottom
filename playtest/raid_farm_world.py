@@ -143,7 +143,7 @@ a:ListenForEvent("equip",equipped)
         stage("""
 local a=TheWorld.components.wicker_survivor.actor
 local hearth=TheWorld.components.wicker_hearth
-local p=hearth:GetHome()
+local p,pit=TheWorld.components.wicker_test_site.resolveHome()
 TheWorld.net.components.worldtemperature:SetTemperatureMod(0,22)
 a.components.temperature:SetTemperature(30)
 TheWorld:PushEvent("ms_setseason","winter")
@@ -172,7 +172,7 @@ probe=TheWorld:DoPeriodicTask(.2,function()
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,30,{"structure"},{"INLIMBO"})) do
         if a:IsNear(v,41) then nearBase=true;break end
     end
-    if confirmed and not nearBase and not a.components.health:IsDead() and hearth.firepit:IsValid() then
+    if confirmed and not nearBase and not a.components.health:IsDead() and pit:IsValid() then
         warnings:Cancel(); probe:Cancel()
         print(string.format("[RaidFarm] evacuated %.1f before giant spawn in %.1f seconds",distance,GetTime()-start))
     end
@@ -183,7 +183,7 @@ end)
 local s=TheWorld.components.wicker_survivor
 local a=s.actor
 local hearth=TheWorld.components.wicker_hearth
-local home=hearth:GetHome()
+local home,pit=TheWorld.components.wicker_test_site.resolveHome()
 local origin=a:GetPosition()
 local angle=math.atan2(origin.z-home.z,origin.x-home.x)
 local offset=FindWalkableOffset(origin,-angle,12,16,true,false)
@@ -202,7 +202,7 @@ probe=TheWorld:DoPeriodicTask(.2,function()
     seen=seen or (raid and raid.bossX~=nil)
     if GetTime()-start>15 then
         probe:Cancel()
-        if seen and boss:IsValid() and minimum>40 and hearth.firepit:IsValid()
+        if seen and boss:IsValid() and minimum>40 and pit:IsValid()
             and not a.components.health:IsDead() and #s.incidents==initialLosses then
             print(string.format("[RaidFarm] live Deerclops, minimum hearth distance %.1f, bot alive, hearth intact",minimum))
         else

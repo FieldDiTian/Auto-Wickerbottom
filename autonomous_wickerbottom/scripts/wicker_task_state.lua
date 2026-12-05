@@ -53,6 +53,9 @@ function Machine.new(clock, emit, saved, refsResolved)
     end)
     if saved and saved.current then
         self.paused[saved.current.id] = saved.current
+        if saved.current.priority==nil and (saved.current.attempts or saved.current.confirmed or 0)>0 then
+            self.legacyCurrent=saved.current
+        end
         self.mode="recovering"
         emit("interrupted", saved.current, "world_reload")
         saved.current.inProgress=nil
@@ -86,6 +89,13 @@ function Machine:Save()
         return {current=choice.old,paused=paused,taskSequence=self.taskSequence}
     end
     return {current=self.current, paused=self.paused,taskSequence=self.taskSequence}
+end
+
+function Machine:Chore()
+    if self.current and self.current.chore then return self.current end
+    for _,record in pairs(self.paused) do
+        if record.chore then return record end
+    end
 end
 
 function Machine:Wait(hasHome)
@@ -149,7 +159,7 @@ function Machine:Begin(option, snapshot)
     self.subjects[id]=option.subject
     if self.current and self.current.id==option.id then
         if option.binding then self.current.binding=option.binding end
-        self.current.reason,self.current.tier=option.reason,option.tier
+        self.current.reason,self.current.tier,self.current.priority=option.reason,option.tier,option.priority
         return
     end
     assert(not self.current and not self.pending)
@@ -172,7 +182,7 @@ function Machine:Begin(option, snapshot)
     self.waitProbe=record and record.wait
     self.probeObservation=self.waitProbe and snapshot
     self.current.wait=nil
-    self.current.reason, self.current.tier = option.reason, option.tier
+    self.current.reason,self.current.tier,self.current.priority=option.reason,option.tier,option.priority
     self.current.cost, self.current.eta = option.cost, option.eta
     self.mode = option.id=="survive_ghost" and "ghost" or option.tier==5 and "emergency" or "preparing"
     self.phase="prepare"
@@ -195,7 +205,7 @@ function Machine:Finish(event, reason, snapshot)
     end
     self.pending, self.current,self.waitProbe,self.probeObservation=nil,nil,nil,nil
     self.mode,self.phase="recovering","replan"
-    if event=="interrupted" or current.confirmed>0 and (event=="failed" or event=="unavailable") then
+    if event=="interrupted" or (current.chore or current.confirmed>0) and (event=="failed" or event=="unavailable") then
         self.paused[current.id]=current
     end
     self.emit(event,current,reason,snapshot)
@@ -203,11 +213,11 @@ function Machine:Finish(event, reason, snapshot)
     keepIncumbent(self)
 end
 
-function Machine:Reconcile(candidates, snapshot, stillRelevant, observedGoal)
+function Machine:Reconcile(candidates, snapshot, stillRelevant, observedGoal, suspended)
     for id,record in pairs(self.paused) do
         local candidate=candidates[id]
         local replaced=candidate and self.subjects[id] and candidate.subject and self.subjects[id]~=candidate.subject
-        if replaced or not candidate and not (stillRelevant and stillRelevant(id,record)) then
+        if not (suspended and suspended(record)) and (replaced or not candidate and not (stillRelevant and stillRelevant(id,record))) then
             self.paused[id],self.blocked[id],self.subjects[id],self.retries[id]=nil,nil,nil,nil
             local reason=observedGoal and observedGoal(id,record,replaced)
             self.emit(reason and "completed" or "retired",record,reason or (replaced and "previous target replaced" or "goal no longer observed"),snapshot)
@@ -218,6 +228,7 @@ end
 function Machine:BeginStep(name, target, distance, trace)
     assert(self.current and not self.pending)
     announceChoice(self,true)
+    if self.current.priority==0 and not self:Chore() then self.current.chore=true end
     if self.waitProbe then
         self.emit("resumed",self.current,self.waitProbe.reason,self.probeObservation)
         self.waitProbe,self.probeObservation=nil,nil

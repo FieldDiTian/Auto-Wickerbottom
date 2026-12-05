@@ -32,12 +32,15 @@ local function fixed(actor,watch,held)
                     if light and light:IsValid() and light.Light then
                         local parent=light.entity:GetParent()
                         if (parent==v or parent==fx) and light.prefab=="firefx_light"
-                            and (held and held[light] or light:IsAsleep()) and actor.Network
+                            and (held and (held[light] or held[v]) or light:IsAsleep()) and actor.Network
                             and not actor:IsAsleep() and not v:GetCurrentPlatform() then
                             if alone==nil then alone=aloneOnServer() end
                             if alone then
+                                if held and held[v] then watch(v) end
                                 watch(light)
-                                if not (held and held[light]) and light:IsAsleep() then
+                                if light:IsAsleep() and (not (held and held[light]) or
+                                    GetTime and GetTime()>=(light._wickerWakeRetry or 0)) then
+                                    light._wickerWakeRetry=GetTime and GetTime()+1 or nil
                                     -- A sleeping network parent can keep its native Light dormant
                                     -- despite SetCanSleep(false). An awake stock parent wakes this
                                     -- child. Return it unchanged before yielding to simulation or
@@ -46,8 +49,38 @@ local function fixed(actor,watch,held)
                                     local lx,ly,lz=parent.entity:WorldToLocalSpace(wx,wy,wz)
                                     light.entity:SetParent(actor.entity)
                                     light.Transform:SetPosition(actor.entity:WorldToLocalSpace(wx,wy,wz))
+                                    if light:IsAsleep() then light.entity:SetCanSleep(false) end
                                     light.entity:SetParent(parent.entity)
                                     light.Transform:SetPosition(lx,ly,lz)
+                                    if light:IsAsleep() and v:IsAsleep() and v.Transform and not v.entity:GetParent() then
+                                        -- A sleeping network root can immediately put a restored
+                                        -- emitter back to sleep. Wake and retain its original
+                                        -- stationary hearth as well for the duration of this visit.
+                                        local x,y,z=v.Transform:GetWorldPosition()
+                                        local angle=v.Transform:GetRotation()
+                                        watch(v)
+                                        v.entity:SetParent(actor.entity)
+                                        v.Transform:SetPosition(actor.entity:WorldToLocalSpace(x,y,z))
+                                        v.entity:SetParent(nil)
+                                        v.Transform:SetPosition(x,y,z)
+                                        v.Transform:SetRotation(angle)
+                                        light.entity:SetParent(actor.entity)
+                                        light.Transform:SetPosition(actor.entity:WorldToLocalSpace(wx,wy,wz))
+                                        light.entity:SetParent(parent.entity)
+                                        light.Transform:SetPosition(lx,ly,lz)
+                                    end
+                                    if light:IsAsleep() and TheWorld and TheWorld.GetPocketDimensionContainer then
+                                        -- This stock world-owned network entity stays awake on an empty
+                                        -- shard even when the resident itself is outside client interest.
+                                        local anchor=TheWorld:GetPocketDimensionContainer("shadow")
+                                        if anchor and anchor:IsValid() and anchor.Transform and not anchor:IsAsleep() then
+                                            light.entity:SetParent(anchor.entity)
+                                            light.Transform:SetPosition(anchor.entity:WorldToLocalSpace(wx,wy,wz))
+                                            light.entity:SetCanSleep(false)
+                                            light.entity:SetParent(parent.entity)
+                                            light.Transform:SetPosition(lx,ly,lz)
+                                        end
+                                    end
                                 end
                             end
                         end
@@ -96,9 +129,37 @@ local function wakeAttached(actor,fx)
     return not fx:IsAsleep()
 end
 
+-- A native light can report awake and enabled while missing from the
+-- dedicated server's light field. Leave it at its actual world position
+-- for one simulation update so the engine registers it before reattaching.
+local function refreshDarkEmitter(actor,item,fx)
+    if not actor.LightWatcher or not shines(actor,fx) or actor:IsInLight()
+        or fx._wickerRefreshAfter and GetTime()<fx._wickerRefreshAfter then return end
+    local x,y,z=fx.Transform:GetWorldPosition()
+    if TheSim:GetLightAtPoint(x,y,z,.05)>=.05 then return end
+    fx._wickerRefreshAfter=GetTime()+2
+    local lx,ly,lz=actor.entity:WorldToLocalSpace(x,y,z)
+    fx.entity:SetCanSleep(false)
+    fx.entity:SetParent(nil)
+    fx.Transform:SetPosition(x,y,z)
+    fx:DoTaskInTime(2*FRAMES,function()
+        if not fx.entity:GetParent() and actor:IsValid() and item:IsValid()
+            and item.components.inventoryitem:GetGrandOwner()==actor and item.components.equippable:IsEquipped() then
+            fx.entity:SetParent(actor.entity)
+            fx.Transform:SetPosition(lx,ly,lz)
+        end
+        if not (actor:IsValid() and actor._wickerLightAwake and actor._wickerLightAwake[fx]) then
+            fx.entity:SetCanSleep(true)
+        end
+    end)
+end
+
 function M.Settling(actor)
     local untilTime=actor._wickerLampSettleUntil
     local g=actor.components.grue
+    local recent=actor._wickerEquippingLamp
+    if recent and recent:IsValid() and recent.components.equippable:IsEquipped()
+        and actor._wickerEquipGrace>GetTime() and (not g or not g.nextHitTime or g.nextHitTime>1) then return true end
     return untilTime and GetTime()<untilTime and shines(actor,actor._wickerSettlingLamp)
         and (not g or not g.nextHitTime or g.nextHitTime>1)
 end
@@ -115,7 +176,7 @@ function M.Sync(actor)
             if not held or not held[v] then v.entity:SetCanSleep(false) end
         end
     end
-    local function attached(v)
+    local function attached(v,item)
         if not v or not v:IsValid() or v.entity:GetParent()~=actor then return end
         local first=not held or not held[v]
         local asleep=v:IsAsleep()
@@ -126,6 +187,7 @@ function M.Sync(actor)
             woke=wakeAttached(actor,v)
             if woke~=nil then wanted[v]=GetTime()+3 end
         end
+        refreshDarkEmitter(actor,item,v)
         if asleep and (first or woke) and not v:IsAsleep() and shines(actor,v) then
             -- The native player's LightWatcher samples the refreshed emitter
             -- on a simulation update. Give that one update time to arrive.
@@ -141,11 +203,11 @@ function M.Sync(actor)
                 for _,fx in ipairs(item.fires) do
                     if fx:IsValid() and fx.entity:GetParent()==actor then
                         watch(fx)
-                        attached(fx._light)
+                        attached(fx._light,item)
                     end
                 end
             end
-            attached(item._light)
+            attached(item._light,item)
         end
     end
     for v in pairs(held or {}) do
@@ -158,7 +220,12 @@ function M.Attach(actor)
     if actor._wickerWatchesLights then return end
     actor._wickerWatchesLights=true
     local function sync() M.Sync(actor) end
-    actor:ListenForEvent("equip",sync)
+    actor:ListenForEvent("equip",function(_,data)
+        if data and data.item and supported[data.item.prefab] then
+            actor._wickerEquippingLamp,actor._wickerEquipGrace=data.item,GetTime()+.6
+        end
+        sync()
+    end)
     actor:ListenForEvent("unequip",sync)
     actor:ListenForEvent("onremove",function()
         for v in pairs(actor._wickerLightAwake or {}) do

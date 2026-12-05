@@ -37,7 +37,7 @@ end
 -- A routine tool may borrow the umbrella hand during light rain. Once soaking
 -- or cold, keep its cover and let work that does not need that slot continue.
 function Rain.KeepCover(actor,worn,tool)
-    if not worn or not tool.components.tool or proof(worn)<=proof(tool) or not exposed(actor) or not severe(actor) then return false end
+    if not worn or not (tool.components.tool or tool.components.farmtiller) or proof(worn)<=proof(tool) or not exposed(actor) or not severe(actor) then return false end
     local remaining=proof(tool)
     for _,v in pairs(actor.components.inventory.equipslots) do
         if v~=worn then remaining=remaining+proof(v) end
@@ -47,7 +47,7 @@ end
 
 local function workTool(h)
     local work=h.workTool
-    if not work or not work.item:IsValid() or not work.target:IsValid() or not h:available(work.target) then return end
+    if not work or not work.item:IsValid() or work.target and (not work.target:IsValid() or not h:available(work.target)) then return end
     local survivor=TheWorld.components.wicker_survivor
     local machine=survivor and survivor.machine
     if not machine then return end
@@ -56,9 +56,11 @@ local function workTool(h)
     local current=machine.current
     if current~=work.task and (current and current.id~="prepare_survival"
         or machine.paused[work.task.id]~=work.task) then return end
-    local w=work.target.components.workable
+    local w=work.target and work.target.components.workable
     local c=work.item.components
-    if w and w:CanBeWorked() and w:GetWorkAction()==work.action and c.tool and c.tool:CanDoAction(work.action)
+    local usable=work.action==ACTIONS.TILL and work.point and c.farmtiller
+        or w and w:CanBeWorked() and w:GetWorkAction()==work.action and c.tool and c.tool:CanDoAction(work.action)
+    if usable
         and c.inventoryitem:GetGrandOwner()==h.actor and not c.inventoryitem.islockedinslot
         and not c.equippable:IsRestricted(h.actor) and (not work.valid or work.valid()) then return work.item end
 end
@@ -141,8 +143,8 @@ end
 local function partner(items,cover,keepHand)
     local best,score
     for _,r in ipairs(items) do
-        if r.lamp and r.slot~=cover.slot and (not keepHand or r.slot~=EQUIPSLOTS.HANDS) and (not r.worn or r.active) then
-            local value=-16*r.source+(r.v.prefab~="torch" and 8 or 0)+(r.active and 2 or 0)
+        if r.lamp and r.slot~=cover.slot and (not keepHand or r.slot~=EQUIPSLOTS.HANDS) then
+            local value=-16*r.source+(r.v.prefab~="torch" and 8 or 0)+(r.worn and 2 or 0)
                 +math.min(fuel(r.v),240)/241
             if not best or value>score or value==score and r.v.GUID<best.v.GUID then best,score=r,value end
         end
@@ -218,6 +220,7 @@ function Rain.Plan(h,home,lights,hasPortable)
     if cover then
         if night and not lamp and not refuge.here then return "refuge",refuge end
         if lamp and not lamp.active then
+            if lamp.worn then return end
             local old=inv:GetEquippedItem(cover.slot)
             if not cover.worn and not (old and lights[old.prefab]) and Equipped.Active(a) then return change(cover) end
             return change(lamp)

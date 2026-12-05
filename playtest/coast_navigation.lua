@@ -39,7 +39,9 @@ local target={prefab="oceanvine",components={},IsValid=pass,GetPosition=function
 local pick={target=target,action={id="PICK",extra_arrive_dist=function()return .9 end}}
 local bank=assert(Nav.Plan(actor,pick,{}))
 assert(Nav.Leg(actor,here,bank,true) and bank.x<0 and bank:DistSq(target:GetPosition())<1.75^2)
-here=bank;local p,denied=Nav.Plan(actor,pick,{})
+here=pos(bank.x-.14,bank.z);local p,denied=Nav.Plan(actor,pick,{})
+assert(not p and not denied,"a native WALKTO that stopped short must still allow the pending interaction")
+here=bank;p,denied=Nav.Plan(actor,pick,{})
 assert(not p and not denied,"use native PICK as soon as the vine is within reach")
 here=pos(-6,2);shore=function(x,z)return x<0 or x>=8 end
 assert(select(2,Nav.Plan(actor,walk(finish),{}))==Nav.NoRoute,"disconnected island has no walking route")

@@ -34,7 +34,7 @@ local entities={}
 TheWorld={state={season="autumn",remainingdaysinseason=18,cycles=0,time=0},
     Map={GetTileCoordsAtPoint=function(_,x,y,z) return x,z end,GetTileAtPoint=function() return 1 end,
         CanTillSoilAtPoint=function() return true end,GetEntitiesOnTileAtPoint=function() return entities end},
-    components={wicker_hearth={farmPlans=log},wicker_experience=Experience(),
+    components={wicker_hearth={farmPlans=log},wicker_experience=Experience(),wicker_survivor={machine={current={id="farm"}}},
         farming_manager={GetTileNutrients=function() return 9,9,17 end}},PushEvent=function() end}
 local pos=Vector3(0,0,0)
 local hoe={prefab="farm_hoe",IsValid=function()return true end,HasTag=function()return false end,

@@ -198,10 +198,10 @@ local function recipeSkin(actor, recipe)
     end
 end
 
-local function access(house, recipe)
+local function access(house, recipe, placement)
     local builder = house.actor.components.builder
     if recipe.product and recipe.product:sub(1,5)=="book_" and require("wicker_books").Rules[recipe.product] then return false end
-    if recipe.placer or not builder:CanLearn(recipe.name) then return false end
+    if recipe.placer and recipe~=placement or not builder:CanLearn(recipe.name) then return false end
     if recipe.getlimitedrecipecount and recipe:getlimitedrecipecount(house.actor) <= 0 then return false end
     if recipe.unlocks_from_skin and not recipeSkin(house.actor, recipe) then return false end
     local known = builder:KnowsRecipe(recipe)
@@ -256,9 +256,9 @@ end
 
 -- Plan the complete bill of materials before suggesting the first action.
 -- Each recipe branch owns a ledger so a rejected alternative consumes nothing.
-local function resolve(house, recipe, runs, state, path, done)
+local function resolve(house, recipe, runs, state, path, done, placement)
     if path[recipe.product] then return nil, "recipe_cycle:"..recipe.product end
-    local allowed, station = access(house, recipe)
+    local allowed, station = access(house, recipe, placement)
     if not allowed then return nil, "recipe_unavailable:"..recipe.name end
     local actor, builder = house.actor, house.actor.components.builder
     local start = {left=copy(state.left), carried=state.carried, character=copy(state.character), first=state.first}
@@ -323,7 +323,7 @@ end
 
 local function complete(plan) return plan end
 
-function Knowledge.Plan(house, name, onHandOnly)
+local function planRecipe(house, name, onHandOnly, placement)
     local literal = GetValidRecipe(name)
     local candidates = literal and literal.product ~= name and {literal} or alternatives(name)
     local reason = "no_recipe:"..name
@@ -331,17 +331,23 @@ function Knowledge.Plan(house, name, onHandOnly)
     local counts,carried=stock(house)
     local state = {left=counts, carried=carried, character={}}
     for _, recipe in ipairs(candidates) do
-        local planned, why = resolve(house, recipe, 1, state, {}, complete)
+        local planned, why = resolve(house, recipe, 1, state, {}, complete, placement)
         if planned and (not onHandOnly or planned.first.kind=="craft" and planned.first.recipe==recipe) then return planned.first end
         reason = why or reason
     end
     return nil, reason
 end
 
-function Knowledge.Craft(house, name, onHandOnly, neededFor)
-    local function plan()
-        if not neededFor or neededFor() then return Knowledge.Plan(house,name,onHandOnly) end
-    end
+function Knowledge.Plan(house,name,onHandOnly)
+    return planRecipe(house,name,onHandOnly)
+end
+
+function Knowledge.PlanPlacement(house,recipe)
+    if house.actor.components.builder:IsBuildBuffered(recipe.name) then return {kind="place",recipe=recipe} end
+    return planRecipe(house,recipe.name,false,recipe)
+end
+
+local function runPlan(house,plan,place)
     local step = plan()
     if not step then return false end
     if step.kind == "fetch" then
@@ -361,7 +367,9 @@ function Knowledge.Craft(house, name, onHandOnly, neededFor)
     end
     local actor, recipe = house.actor, step.recipe
     local builder = actor.components.builder
-    if not actor.components.inventory:IsOpenedBy(actor) or not builder:HasIngredients(recipe) then return false end
+    if not actor.components.inventory:IsOpenedBy(actor) then return false end
+    if place and recipe.placer then return place(recipe,builder) end
+    if not builder:HasIngredients(recipe) then return false end
     local skin = recipeSkin(actor, recipe)
     if recipe.canbuild and not recipe.canbuild(recipe, actor, actor:GetPosition(), nil, builder.current_prototyper, skin) then return false end
     builder:MakeRecipeFromMenu(recipe, skin)
@@ -377,6 +385,32 @@ function Knowledge.Craft(house, name, onHandOnly, neededFor)
     end
     house.submit(act, nil, true)
     return true
+end
+
+function Knowledge.Craft(house,name,onHandOnly,neededFor)
+    return runPlan(house,function()
+        if not neededFor or neededFor() then return Knowledge.Plan(house,name,onHandOnly) end
+    end)
+end
+
+function Knowledge.Place(house,recipe,point,needed)
+    return runPlan(house,function()
+        if needed() then return Knowledge.PlanPlacement(house,recipe) end
+    end,function(r,builder)
+        local function valid()
+            return needed() and TheWorld.Map:CanDeployRecipeAtPoint(point,r,0,house.actor)
+        end
+        if not valid() then return false end
+        if not builder:IsBuildBuffered(r.name) then builder:BufferBuild(r.name) end
+        if not builder:IsBuildBuffered(r.name) then return false end
+        builder:MakeRecipeAtPoint(r,point,0)
+        local a=house.actor:GetBufferedAction() or house.actor.components.locomotor.bufferedaction
+        if not a or a.action~=ACTIONS.BUILD or a.recipe~=r.name then return false end
+        local native=a.validfn
+        a.validfn=function(action) return (not native or native(action)) and valid() end
+        house.submit(a,nil,true)
+        return true
+    end)
 end
 
 return Knowledge

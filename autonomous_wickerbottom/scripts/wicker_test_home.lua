@@ -261,18 +261,16 @@ function Home.Build(actor, restoredActor)
     for _,entry in ipairs(layout.fixtures) do
         if entry.prefab=="firepit" then
             fixturePit=findAt(entry.prefab,point(f,entry.x,entry.z))
-            hearth:Claim(fixturePit)
             break
         end
     end
+    if not hearth:GetHome() then hearth:SetHome(site) end
     state.resolveHome=function()
         local trial=TheWorld._wickerScenario
         if trial and trial.active and trial.scratchPit and trial.scratchPit:IsValid() then
             return trial.scratchPit:GetPosition(),trial.scratchPit
         end
-        local live=hearth:GetHome()
-        if live and hearth.firepit==fixturePit then return site,fixturePit end
-        return live,hearth.firepit
+        return hearth:GetHome(),fixturePit and fixturePit:IsValid() and fixturePit or nil
     end
     return state.resolveHome
 end

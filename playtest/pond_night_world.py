@@ -70,7 +70,7 @@ end)
 NIGHT_FIRE = """
 local s=TheWorld.components.wicker_survivor
 local a=s.actor
-local pit=TheWorld.components.wicker_hearth.firepit
+local _,pit=TheWorld.components.wicker_test_site.resolveHome()
 local p=pit:GetPosition()
 local inv=a.components.inventory
 local portable=require("wicker_dark").Portable

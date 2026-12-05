@@ -18,6 +18,28 @@ local function coolingStone(item,actor)
     return heat and mult>0 and c.heater:IsEndothermic() and heat<actor.components.temperature:GetCurrent()
 end
 
+local function campTarget(h)
+    local actor=h.actor
+    local t=actor.components.temperature
+    -- A hungry resident may have to walk to a distant pantry and open it.
+    -- Use the cooling still available from the lit pit before setting out.
+    if h.summerCooling and h.summerPit and h.summerPit:IsValid() and actor:IsNear(h.summerPit,4)
+        and actor.components.hunger:GetPercent()<.5 and (t.rate or 0)<-.2 and (t.delta or 0)<-3 then
+        return math.max(t.overheattemp-45,t:GetCurrent()+t.delta+2)
+    end
+    if actor.components.hunger:GetPercent()<.40 then return t.overheattemp-18 end
+    return t.overheattemp-25
+end
+
+local function keepChilling(h,stone)
+    local pit=h.summerPit
+    if not stone or not pit or not pit:IsValid() or not h.actor:IsNear(pit,4)
+        or not pit.components.burnable:IsBurning() or h.actor.components.hunger:GetPercent()<.45
+        or h.actor.components.temperature:GetCurrent()<=12 then return false end
+    local t=stone.components.temperature
+    return t:GetCurrent()>20 and (t.rate or 0)<-.05 and (t.delta or 0)<-2
+end
+
 local function freeFood(h,v)
     local e=v.components.edible
     local ii=v.components.inventoryitem
@@ -59,8 +81,32 @@ function Summer.Plan(h,home,request)
     local a=h.actor
     local t=a.components.temperature
     local risk=Summer.Risk(a)
-    if not risk and not request and not (home and TheWorld.state.issummer and a:GetPosition():DistSq(home)<=24^2) then return end
+    local atSummerBase=home and TheWorld.state.issummer and a:GetPosition():DistSq(home)<=24^2
+    local campReach=home and TheWorld.state.issummer and GetTemperatureAtXZ and (a:GetPosition():DistSq(home)<=60^2 or h.summerPit and h.summerPit:IsValid() and a:GetDistanceSqToInst(h.summerPit)<=(a.components.locomotor:GetRunSpeed()*30)^2)
+    local knownPit=home and TheWorld.state.issummer and h.summerPit and h.summerPit:IsValid()
+    local pitDistance=knownPit and math.sqrt(a:GetDistanceSqToInst(h.summerPit)) or 0
+    local returnTemp=pitDistance>60 and 40 or t.overheattemp and t.overheattemp-15
+    local returning=knownPit and GetTemperatureAtXZ and pitDistance>24
+        and (h.summerCooling and t:GetCurrent()>campTarget(h)
+            or returnTemp and t:GetCurrent()>=returnTemp and GetTemperatureAtXZ(a:GetPosition().x,a:GetPosition().z)>=t.overheattemp)
+    if not risk and not request and not atSummerBase and not campReach and not returning then return end
+    local leavingWarm=atSummerBase and TheWorld.state.isday and (t:GetCurrent()>=t.overheattemp-20
+        or GetTemperatureAtXZ and GetTemperatureAtXZ(home.x,home.z)>=t.overheattemp-3)
     local inv=a.components.inventory
+    local delivery=h.thermalDelivery
+    if delivery then
+        local item,box=delivery.item,delivery.box
+        if item:IsValid() and fridge(h,box) and near(h,box)
+            and box.components.container:CanAcceptCount(item,1)>0 then
+            if item.components.inventoryitem:GetGrandOwner()==a and not item.components.inventoryitem.islockedinslot
+                and not t:IsOverheating() then
+                return {kind="chill",item=item,box=box,reason="refrigerate the stored thermal stone"}
+            end
+        end
+        if not item:IsValid() or not box:IsValid() or item.components.inventoryitem.owner~=delivery.source then
+            h.thermalDelivery=nil
+        end
+    end
     local cold,warm,food,benefit=nil,nil,nil,0
     for _,v in ipairs(inv:FindItems(function(i) return i.prefab=="heatrock" or risk and i.components.edible end)) do
         local ii=v.components.inventoryitem
@@ -74,22 +120,38 @@ function Summer.Plan(h,home,request)
             end
         end
     end
-    if risk and t.rate<-.05 and (cold or bellyActive(t) or t.sheltered) then
+    if risk and t.rate<-.05 and (cold or bellyActive(t) or t.sheltered and t:GetCurrent()+t.delta<t.overheattemp-2) then
         return {kind="recover",reason="body temperature is falling under native cooling"}
     end
     if risk and food and t:IsOverheating() and not (cold and t.rate<0) then
         return {kind="eat",item=food,reason="eat a cooling food to relieve heat damage"}
     end
-    local chilled,recharge,lowest,nearest,needsSlot
-    if home and (risk or warm or request) then
+    local pit=h.summerPit
+    local grounded=h.chillingAtPit
+    if grounded and (not grounded:IsValid() or grounded.components.inventoryitem.owner) then
+        h.chillingAtPit=nil
+    elseif grounded and pit and pit:IsValid() and a:IsNear(pit,8) and a:IsNear(grounded,6)
+        and coolingStone(grounded,a) and inv:CanAcceptCount(grounded,1)>0 then
+        return {kind="recover_stone",box=pit,item=grounded,reason="collect the chilled stone beside the endothermic fire"}
+    end
+    local chilled,recharge,lowest,nearest,needsSlot,emptyFridge
+    if home and (atSummerBase or risk or warm or request) then
         for _,box in ipairs(h.stores or {}) do
             if fridge(h,box) and near(h,box) then
                 local c=box.components.container
-                if (risk or request) and not cold then
+                local storedStones=0
+                for i=1,c:GetNumSlots() do
+                    local item=c:GetItemInSlot(i)
+                    if item and item.prefab=="heatrock" then storedStones=storedStones+1 end
+                end
+                if storedStones<2 and (not c.IsFull or not c:IsFull()) and (not emptyFridge or a:GetDistanceSqToInst(box)<a:GetDistanceSqToInst(emptyFridge)) then
+                    emptyFridge=box
+                end
+                if (risk or request or leavingWarm) and not cold then
                     for i=1,c:GetNumSlots() do
                         local item=c:GetItemInSlot(i)
                         if item and item.prefab=="heatrock" and not item.components.inventoryitem.islockedinslot
-                            and h:available(item) and coolingStone(item,a) then
+                            and h:available(item) and coolingStone(item,a) and (risk or item.components.temperature:GetCurrent()<=10) then
                             local temp=item.components.temperature:GetCurrent()
                             if inv:CanAcceptCount(item,1)<=0 then
                                 needsSlot=true
@@ -114,18 +176,108 @@ function Summer.Plan(h,home,request)
         elseif chilled then return chilled end
     end
     if risk and food and not cold then return {kind="eat",item=food,reason="eat a cooling food before overheating"} end
-    if recharge and (not risk or needsSlot or request and not t:IsOverheating()) then return recharge end
+    if recharge and (not t:IsOverheating() or needsSlot) then return recharge end
+    -- A neutral stone in an ordinary chest never chills there. Use the same
+    -- stock reservation and container transfer as for other household items.
+    local byFire=not emptyFridge and pit and pit:IsValid() and not cold
+    if atSummerBase and (emptyFridge or byFire) and not warm and not t:IsOverheating() and h.eachStock then
+        local spare
+        h:eachStock(function(v,held)
+            if not held and v.prefab=="heatrock" and not v.components.inventoryitem.islockedinslot
+                and h:available(v) and v.components.inventoryitem.owner and not v.components.inventoryitem.owner:HasTag("fridge")
+                and (byFire or emptyFridge.components.container:CanAcceptCount(v,1)>0) and inv:CanAcceptCount(v,1)>0 then
+                if not spare or a:GetDistanceSqToInst(v.components.inventoryitem.owner)<a:GetDistanceSqToInst(spare.components.inventoryitem.owner) then spare=v end
+            end
+        end)
+        if spare and (h:counts().heatrock or 0)>h:reserved("heatrock") then
+            if byFire then return {kind="fire_stone",item=spare,box=pit,reason="carry a thermal stone to the endothermic fire"} end
+            return {kind="stage",item=spare,box=emptyFridge,reason="move a stored thermal stone to the ice box"}
+        end
+    end
+    if warm and not h.chillingAtPit and pit and pit:IsValid() and a:IsNear(pit,3)
+        and pit.components.burnable:IsBurning() and warm.components.temperature:GetCurrent()>t:GetCurrent()+5 then
+        return {kind="ground_stone",box=pit,item=warm,reason="leave the hot stone beside the cold fire"}
+    end
+    if campReach and keepChilling(h,warm or cold) then
+        return {kind="cool_stone",item=warm or cold,reason="wait for the thermal stone to cool at the endothermic fire"}
+    end
+    -- Walk back through short navigable legs before targeting the fuel
+    -- slot. An ADDFUEL aimed across the entire settlement can never start.
+    if returning and require("wicker_climate").ReturnToColdPit(h,true) then
+        return {kind="return_pit",reason="return to the endothermic fire while there is time to reach camp"}
+    end
+    if campReach and t:GetCurrent()>(h.summerCooling and campTarget(h) or t.overheattemp-16) and (h.summerCooling or GetTemperatureAtXZ(a:GetPosition().x,a:GetPosition().z)>=t.overheattemp-3)
+        and (h.summerCooling or t:GetCurrent()>=t.overheattemp-15 and t.rate>0) then
+        local function needed() return t:GetCurrent()>campTarget(h) end
+        local climate=require("wicker_climate")
+        if climate.SeekSource(h,home,"hot",needed,require("wicker_survival").UseFuel,true) then
+            return {kind="camp",reason="cool down at the summer fire before leaving"}
+        end
+    elseif not returning then
+        h.summerCooling=nil
+    end
 end
 
 function Summer.Work(h,home,plan,request,stillNeeded)
     local a=h.actor
     local inv,t=a.components.inventory,a.components.temperature
+    if plan.kind=="cool_stone" then return "continue" end
+    if plan.kind=="return_pit" then
+        h.summerCooling=true
+        local climate=require("wicker_climate")
+        local cover,exposure=climate.SummerCover(h,home,true)
+        if cover and climate.WearSummerCover(h,home,cover,exposure,true) then return true end
+        return climate.ReturnToColdPit(h)
+    end
+    if plan.kind=="camp" then
+        if h.summerPit and a:IsNear(h.summerPit,3) and a:IsInLight() and not t:IsOverheating()
+            and a.components.hunger:GetPercent()<.26 and require("wicker_meals").CampRation(h) then return true end
+        local function needed() return t:GetCurrent()>campTarget(h) and (not stillNeeded or stillNeeded()) end
+        h.summerCooling=true
+        local acted,resting=require("wicker_climate").SeekSource(h,home,"hot",needed,require("wicker_survival").UseFuel)
+        if resting then return "continue" end
+        return acted
+    end
     if plan.kind=="recover" then return false,plan.reason,1,"temperature" end
     local item,box=plan.item,plan.box
     local function valid()
         if not item:IsValid() or stillNeeded and not stillNeeded() then return false end
         local again=Summer.Plan(h,home,request)
         return again and again.kind==plan.kind and again.item==item and again.box==box
+    end
+    if plan.kind=="ground_stone" then
+        local origin=a:GetPosition()
+        return h:point(origin,item,ACTIONS.DROP,valid,function()
+            if item:IsValid() and not item.components.inventoryitem.owner and item:IsNear(box,5) then
+                h.chillingAtPit=item
+                return true
+            end
+        end,"COOL_STONE_AT_FIRE")
+    end
+    if plan.kind=="recover_stone" then
+        return h:pickup(item,valid,function() h.chillingAtPit=nil end,"RECOVER_CHILLED_STONE")
+    end
+    if plan.kind=="fire_stone" then
+        local function usable(v)
+            return v==item and v:IsValid() and h:available(v) and not v.components.inventoryitem.islockedinslot
+        end
+        return h:fetch("heatrock",1,function()
+            return box:IsValid() and not t:IsOverheating() and usable(item) and (h:counts().heatrock or 0)>h:reserved("heatrock")
+        end,usable)
+    end
+    if plan.kind=="stage" then
+        local source=item.components.inventoryitem.owner
+        local function canStage()
+            return (not stillNeeded or stillNeeded()) and item:IsValid() and source and source:IsValid()
+                and item.components.inventoryitem.owner==source and not item.components.inventoryitem.islockedinslot
+                and not t:IsOverheating() and fridge(h,box) and h:available(item)
+                and box.components.container:CanAcceptCount(item,1)>0 and (h:counts().heatrock or 0)>h:reserved("heatrock")
+        end
+        local _,held=inv:Has("heatrock",1)
+        -- Store the destination on submission. Harmless observations while the
+        -- native withdrawal is in flight must not erase the promised delivery.
+        h.thermalDelivery={item=item,box=box,source=source}
+        return h:fetch("heatrock",held+1,canStage,function(v)return v==item end)
     end
     if plan.kind=="eat" then
         if not valid() then return false end
@@ -159,20 +311,85 @@ end
 function Summer.Install(survival)
     local base=survival._wickerBeforeSummer or {reason=survival.PreparationReason,work=survival.Prepare,emergency=survival.Emergency}
     survival._wickerBeforeSummer=base
+    local function coolingNow(h,home)
+        local t=h.actor.components.temperature
+        if home and TheWorld.state.issummer and t.overheattemp and t.rate
+            and (Summer.Risk(h.actor) or h.summerCooling or h.summerPit and t:GetCurrent()>=40) then
+            return Summer.Plan(h,home)
+        end
+    end
     survival.PreparationReason=function(h,home)
-        local old=base.reason(h,home)
-        if old and not Summer.Risk(h.actor) then return old end
+        require("wicker_climate").RememberSummerPit(h,home)
+        local cooling=coolingNow(h,home)
+        if cooling then return cooling.reason,true end
+        if survival.DuskTorch(h) then return "make a torch from the pack before dark",true end
+        if home and survival.DayTorch(h) and h.actor.components.hunger:GetPercent()>=.18 then return "save the lit torch for nightfall",true end
+        if survival.TorchStock(h,home) then return "pack grass and twigs for two emergency torches",true end
+        if survival.NeedsNightSupplies(h,home) then return "insufficient light for the return trip",true end
+        if require("wicker_climate").SummerCover(h,home) then return "prepare summer shade",true end
         local plan=Summer.Plan(h,home)
-        return plan and plan.reason or old
+        if plan then return plan.reason,true end
+        if require("wicker_climate").CampWood(h,home) then return "pack wood for the next cold or dark spell",true end
+        if require("wicker_climate").WinterAxe(h,home) then return "carry an axe for winter firewood",true end
+        if survival.BackupLamp(h,home) then return "make a spare torch while daylight and supplies are available",true end
+        if survival.FireKit(h,home) then return "prebuild a seasonal fire for the next trip",true end
+        return base.reason(h,home)
     end
     survival.Prepare=function(h,home,requiredLight,requiredClimate)
-        if not requiredLight and not requiredClimate and (Summer.Risk(h.actor) or not base.reason(h,home)) then
+        local climate=require("wicker_climate")
+        local cooling=coolingNow(h,home)
+        if cooling then return Summer.Work(h,home,cooling) end
+        if survival.DuskTorch(h) and require("wicker_knowledge").Craft(h,"torch",true) then return true end
+        local torch=home and survival.DayTorch(h)
+        if torch and h.actor.components.hunger:GetPercent()<.18 then torch=nil end
+        if torch and h:inventoryAction(torch,ACTIONS.UNEQUIP,function() return survival.DayTorch(h)==torch end,"STOW_DAY_TORCH") then return true end
+        local material,amount=survival.TorchStock(h,home)
+        if material and h:fetch(material,amount,function()
+            return survival.TorchStock(h,home)==material
+        end) then return true end
+        if home and h.nightHearth and h.nightHearth:IsValid() and h.actor:IsNear(h.nightHearth,5) and h.actor:IsInLight() then
+            local meals=require("wicker_meals")
+            local hp=h.actor.components.hunger:GetPercent()
+            if hp<.26 and meals.CampRation(h) then return true end
+            if TheWorld.state.isday and meals.PackCampRation(h) then return true end
+        end
+        if survival.NeedsNightSupplies(h,home) then
+            local sheltered=climate.CampNightFire(h,home,survival)
+            if sheltered then return sheltered end
+        elseif not requiredLight then
+            local gear,request=climate.SummerCover(h,home)
+            if gear then return climate.WearSummerCover(h,home,gear,request) end
             local plan=Summer.Plan(h,home)
             if plan then return Summer.Work(h,home,plan) end
+            local wood,fuel=climate.CampWood(h,home)
+            if wood and h:fetch(fuel,wood,function()
+                local _,needed=climate.CampWood(h,home)
+                return needed==fuel
+            end) then return true end
+            local axe=climate.WinterAxe(h,home)
+            if axe then
+                local function needed() return climate.WinterAxe(h,home)==axe end
+                if axe=="craft" then return h:craft("axe",needed) end
+                return h:fetch(axe,1,needed)
+            end
+            if survival.MakeBackupLamp(h,home) then return true end
+            if survival.PackFireKit(h,home) then return true end
         end
         return base.work(h,home,requiredLight,requiredClimate)
     end
     survival.Emergency=function(h,why,threat,home)
+        if why=="hot" and home and TheWorld.state.issummer then h.summerCooling=true end
+        if why=="dark" then
+            -- A burning pit can leave the actor in the dark at its edge.
+            -- Try actual light, gear and carried fuel before a camp approach.
+            local acted,reason,delay,signal=base.emergency(h,why,threat,home)
+            if acted or signal~="dark_light" then return acted,reason,delay,signal end
+            if survival.NeedsNightSupplies(h,home) then
+                local sheltered=require("wicker_climate").CampNightFire(h,home,survival)
+                if sheltered then return sheltered end
+            end
+            return false,reason,delay,signal
+        end
         if why=="hot" then
             local plan=Summer.Plan(h,home)
             if plan then

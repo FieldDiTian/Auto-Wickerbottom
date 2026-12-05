@@ -30,7 +30,7 @@ WRT.give=function(name,n,owner)
 end
 for _,id in ipairs({"log","charcoal","flint","rocks","cutgrass","twigs","lightbulb","poop","fig","glommerfuel","dug_grass","dug_sapling","dug_berrybush","dug_berrybush2","dug_berrybush_juicy","preparedfood"}) do WRT.h:SetTarget(id,0) end
 WRT.chest=WRT.spawn("treasurechest", WRT.p+Vector3(1,0,0))
-WRT.h:Claim(WRT.spawn("firepit", WRT.p+Vector3(-2,0,0)))
+WRT.h:SetHome(WRT.spawn("firepit", WRT.p+Vector3(-2,0,0)):GetPosition())
 WRT.give("shovel",1,WRT.chest.components.container)
 WRT.give("axe",1,WRT.chest.components.container)
 WRT.give("poop",1,WRT.chest.components.container)
