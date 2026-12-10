@@ -209,7 +209,9 @@ end
 
 local function access(house, recipe, placement)
     local builder = house.actor.components.builder
-    if recipe.product and recipe.product:sub(1,5)=="book_" and require("wicker_books").Rules[recipe.product] then return false end
+    -- Spellbooks are made only for a Guide craft order, never as a side step.
+    if recipe.product and recipe.product:sub(1,5)=="book_" and require("wicker_books").Rules[recipe.product]
+        and not require("wicker_command_book_craft").Allows(recipe.product) then return false end
     if recipe.placer and recipe~=placement or not builder:CanLearn(recipe.name) then return false end
     if recipe.getlimitedrecipecount and recipe:getlimitedrecipecount(house.actor) <= 0 then return false end
     if recipe.unlocks_from_skin and not recipeSkin(house.actor, recipe) then return false end

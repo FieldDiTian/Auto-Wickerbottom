@@ -148,10 +148,16 @@ return function(ui)
         local scan=assert(queries[row[2]],"no "..row[2].." scan")
         assert(scan.x==ui.cursor.x and scan.z==ui.cursor.z and scan.r==require("wicker_command_area").Radius(row[1]))
     end
-    local library=ui.wheel.items[9].nestedwheel.items
+    -- The book icon opens cast and craft; each lists the books.
+    local cast,craft=unpack(ui.wheel.items[9].nestedwheel.items)
+    local library=cast.nestedwheel.items
     assert(#library==18)
     for i,entry in ipairs(library) do
-        ground(9,i);run("read","Reading position is unsafe",{}, {book=entry.book})
+        ground(cast,i);run("read","Reading position is unsafe",{}, {book=entry.book})
+    end
+    for i,entry in ipairs(craft.nestedwheel.items) do
+        ui.choose(craft,i);ui.flush("issue")
+        run("craft_book","Waiting for a home hearth",{}, {book=entry.book})
     end
 
     petals.components.edible.foodtype="MEAT"

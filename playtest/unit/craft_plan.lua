@@ -175,3 +175,21 @@ assert(not materials.LocalDrop(h.actor,hearth,pile),"do not follow a trail of lo
 assert(materials.LocalDrop(h.actor,nil,pile),"survival before anchoring remains available")
 pile.prefab="log"
 assert(materials.LocalDrop(h.actor,hearth,pile),"intentional timber collection remains available")
+
+-- Spellbook recipes stay out of her own plans. Only an active Guide craft
+-- order unlocks the ordered book.
+do
+    local allow=false
+    package.loaded.wicker_books={Rules={book_birds={}}}
+    package.loaded.wicker_command_book_craft={Allows=function(product) return allow and product=="book_birds" end}
+    recipe("book_birds","book_birds",{ing("grass",1)})
+    held.grass,stored.grass=1,0
+    require("robot/perception").Bump()
+    local s,why=K.Plan(h,"book_birds")
+    assert(not s and why:find("recipe_unavailable",1,true),"no book without an order: "..tostring(why))
+    allow=true
+    require("robot/perception").Bump()
+    s=K.Plan(h,"book_birds")
+    assert(s and s.kind=="craft" and s.recipe.name=="book_birds")
+end
+print("PASS craft planner, including spellbooks only on a craft order")

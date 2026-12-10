@@ -101,7 +101,9 @@ player.components.playeractionpicker={
     DoGetMouseActions=function(_,pos,target,book) return nil,groundAction(pos,book) end,
 }
 local issued,rpcs,handlers={}, {}, {}
-package.loaded.wicker_books={Rules={book_silviculture=true}}
+package.loaded.wicker_books={Rules={book_silviculture=true,book_web=true}}
+local feedbackText
+ChatHistory={OnSystemMessage=function(_,text) feedbackText=text end}
 package.loaded.wicker_player_orders={Issue=function(who,tool,kind,args)
     assert(who==player and tool==quill)
     issued[#issued+1]={kind=kind,args=args}
@@ -138,6 +140,12 @@ end
 FRAMES=1/30
 TUNING=setmetatable({BOOK_FIRE_RADIUS=16},{__index=function()return 10 end})
 Prefabs,STRINGS={}, {NAMES={}}
+-- Only books with a stock recipe appear in the craft menu.
+local bookRecipes={
+    book_silviculture={product="book_silviculture",ingredients={{type="papyrus",amount=2},{type="livinglog",amount=1}}},
+    book_web={product="book_web",ingredients={{type="papyrus",amount=2},{type="silk",amount=8}}},
+}
+function GetValidRecipe(id) return bookRecipes[id] end
 for _,id in ipairs(require("wicker_book_catalog").Ordered) do Prefabs[id]=true end
 local slot={farm=1,harvest=2,beefalo=4,manure=5,axe=7,battle=8,read=9}
 local areaLabels={
@@ -169,7 +177,7 @@ do
 end
 local function choose(index,child)
     wheel:OpenSpellBook(player)
-    local parent=wheel.items[index]
+    local parent=type(index)=="table" and index or wheel.items[index]
     if child then
         assert(not parent.execute)
         parent.nestedwheel.items[child].execute()
@@ -298,17 +306,21 @@ aimSeed()
 pc:DoAction(groundAction(cursor,quill),quill)
 finish("plant")
 assert(issued[n+1].args.item==seed and issued[n+1].args.quantity==3)
+-- The book icon asks first: cast (1) or craft (2), each with its own icon.
+local bookMenu=wheel.items[slot.read].nestedwheel.items
+assert(#bookMenu==2 and bookMenu[1].nestedwheel and bookMenu[2].nestedwheel)
+local cast,craft=bookMenu[1],bookMenu[2]
 local function bookIndex(name)
-    for i,item in ipairs(wheel.items[slot.read].nestedwheel.items) do
+    for i,item in ipairs(cast.nestedwheel.items) do
         if item.book==name then return i end
     end
     error("missing native book "..name)
 end
-selectLeaf(slot.read,bookIndex("book_web"))
+selectLeaf(cast,bookIndex("book_web"))
 handlers.aim(player,quill,"read",0,"book_silviculture",3,4)
 pc:DoAction(groundAction(cursor,quill),quill)
 assert(not buffered,"a different book in the same menu must not authorize a cast")
-selectLeaf(slot.read,bookIndex("book_silviculture"))
+selectLeaf(cast,bookIndex("book_silviculture"))
 handlers.aim(player,quill,"read",0,"book_silviculture",3,4)
 pc:DoAction(groundAction(cursor,quill),quill)
 finish("read")
@@ -317,6 +329,20 @@ choose(slot.battle)
 assert(not pc:IsAOETargeting() and #rpcs==1 and rpcs[1].name=="issue","combat preparation is immediate")
 handlers.issue(player,unpack(rpcs[1].args,1,7))
 assert(issued[#issued].kind=="battle")
+-- Crafting is an immediate order naming the book; it never starts ground aiming.
+local crafts=craft.nestedwheel.items
+assert(#crafts==2,"only books with a recipe can be crafted")
+for i,item in ipairs(crafts) do
+    assert(bookRecipes[item.book] and item.label:find("papyrus×2",1,true),"craft label lists the recipe: "..item.label)
+    choose(craft,i)
+    local last=rpcs[#rpcs]
+    assert(not pc:IsAOETargeting() and last.name=="issue" and last.args[2]=="craft_book" and last.args[4]==item.book)
+    handlers.issue(player,unpack(last.args,1,7))
+    assert(issued[#issued].kind=="craft_book" and issued[#issued].args.book==item.book)
+end
+local before=#issued
+handlers.issue(player,quill,"craft_book",0,"book_moon",0,0)
+assert(#issued==before and feedbackText and feedbackText:find("recipe",1,true),"a book without a recipe is refused")
 print("PASS bilingual labels, four-turf preview and ping, native quill mouse and controller point casting, remote RPCs, cancellation, book/seed receipt and duplicate suppression")
 
 -- Run the installed spells' own target scans, then request the actual catalog
@@ -360,7 +386,7 @@ do
     handlers.books(player,quill,901)
     assert(checked,"spell catalog must include books absent from the shelf")
     handlers.client_book_list=receiver
-    local reading=wheel.items[slot.read].nestedwheel.items
+    local reading=cast.nestedwheel.items
     assert(#reading==#defs)
     local byBook={}
     for i,item in ipairs(reading) do
@@ -375,7 +401,7 @@ do
             def.fn({},reader)
             assert(scanned==stocked[def.name])
         end
-        choose(slot.read,index)
+        choose(cast,index)
         assert(pc:IsAOETargeting() and wheel.items[wheel:GetSelectedSpell()].book==def.name)
         local radius=books.Rules[def.name].range
         if def.name~="book_rain" and radius>0 then
