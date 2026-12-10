@@ -12,7 +12,7 @@ end
 -- It is not a destination for a separate supply run.
 function Materials.LocalDrop(actor,home,item)
     if not home or not Materials.IsStaple(item.prefab) then return true end
-    return item:IsValid() and item:GetPosition():DistSq(home)<=Storage.RADIUS^2 and actor:GetDistanceSqToInst(item)<=TILE_SCALE^2
+    return item:IsValid() and require("wicker_home_range").Contains(home,item:GetPosition(),Storage.RADIUS) and actor:GetDistanceSqToInst(item)<=TILE_SCALE^2
 end
 
 -- These supplies can be harvested by hand without uprooting the plant.

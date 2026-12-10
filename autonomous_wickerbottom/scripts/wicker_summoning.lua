@@ -5,7 +5,7 @@ function Ritual.Position(source)
     -- A furnace or decorated structure occupies its own tile. Use a clear
     -- standing point beside it and avoid placing a new player in a sinkhole.
     local function clear(pt)
-        return not TheWorld.Map:IsPointNearHole(pt) and TheWorld.Map:IsDeployPointClear(pt, nil, .7)
+        return not require("wicker_land_navigation").NearHole(TheWorld.Map,pt) and TheWorld.Map:IsDeployPointClear(pt, nil, .7)
     end
     local center = Vector3(position.x, 0, position.z)
     for _, radius in ipairs({2, 3.5, 1, 5}) do
@@ -84,6 +84,19 @@ function Ritual.Invoke(source,paper,kind)
         if not fuel then
             if kind~="drop" then paperFire(rite) end
             paper:Remove()
+        end
+        return true
+    elseif reason=="checking" and kind=="drop" then
+        -- Allow the cave to answer a loss check while the sheet is on the
+        -- ground. Picking it up or moving it cancels this particular use.
+        if not paper._wickerLossRetry then
+            paper._wickerLossRetry=paper:DoTaskInTime(1,function()
+                paper._wickerLossRetry=nil
+                if not paper.components.inventoryitem:IsHeld() and not paper.components.wicker_papyrus.key then
+                    local x,_,z=paper.Transform:GetWorldPosition()
+                    if math.abs(x-rite.x)<.1 and math.abs(z-rite.z)<.1 then Ritual.Invoke(paper,paper,"drop") end
+                end
+            end)
         end
         return true
     elseif reason=="pending" then

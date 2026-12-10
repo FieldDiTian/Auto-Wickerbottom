@@ -35,7 +35,7 @@ local function localRoute(h,goal,sight)
     for n=1,steps do
         local p=from+delta*(n/steps)
         if not TheWorld.Map:IsAboveGroundAtPoint(p:Get()) or not TheWorld.Map:IsPassableAtPoint(p:Get())
-            or TheWorld.Map:IsPointNearHole(p) then return false,"impassable terrain" end
+            or require("wicker_land_navigation").NearHole(TheWorld.Map,p) then return false,"impassable terrain" end
     end
     return true
 end

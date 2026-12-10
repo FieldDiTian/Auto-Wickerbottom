@@ -10,7 +10,7 @@ local function honeyShort(h,s)
 end
 local function defend(h,s,box)
     if box.prefab~="beebox" or not box:IsValid() or box:HasAnyTag("burnt","fire") or
-        box:GetPosition():DistSq(s.home)>28^2 or s.hounds or not safe(h,box) then return end
+        not require("wicker_home_range").Contains(s.home,box:GetPosition(),28) or s.hounds or not safe(h,box) then return end
     local c=box.components
     local crop=c.harvestable
     if not crop or crop.product~="honey" or not crop:CanBeHarvested() or not h:canReceive("honey") then return end

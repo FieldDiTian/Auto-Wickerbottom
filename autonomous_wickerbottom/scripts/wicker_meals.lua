@@ -17,8 +17,19 @@ local function size(item)
     return item.components.stackable and item.components.stackable:StackSize() or 1
 end
 
+-- Crop seed is the next harvest: a stressed crop drops none, so a bed that
+-- loses its seed to snacks stops replanting. While her home has farmland,
+-- eat it only when starving. A home without beds treats seed as food.
+local function plantingSeed(actor,item,packing)
+    local p=item.prefab
+    return p~=nil and (p=="seeds" or p:sub(-6)=="_seeds") and actor._wickerHasFarmland~=false
+        and (packing or actor.components.hunger:GetPercent()>=.05)
+end
+Meals.KeepsSeed=plantingSeed
+
 local function safeFood(actor,item)
     local e = item.components.edible
+    if e and plantingSeed(actor,item) then return false end
     return e and actor.components.eater:PrefersToEat(item) and e:GetHealth(actor)>=0
         and e:GetHunger(actor)>=0 and e:GetSanity(actor)>=0
 end
@@ -203,8 +214,20 @@ local function emergencyFood(actor,item,packing)
     local c=actor.components
     local e=item.components.edible
     if not e or not c.eater:PrefersToEat(item) or not packing and c.hunger:GetPercent()>=.26 then return false end
+    if plantingSeed(actor,item,packing) then return false end
     local hunger,health,sanity=e:GetHunger(actor),e:GetHealth(actor),e:GetSanity(actor)
-    return hunger>0 and health>=0 and (sanity>=0 or c.sanity.current<=c.sanity.max*.03 or c.sanity.current+sanity>c.sanity.max*.32 or packing or c.hunger.current<hunger*.75 or c.health.currenthealth<c.health:GetMaxWithPenalty()*.35 and c.hunger:GetPercent()<.12)
+    if hunger<=0 then return false end
+    if health<0 then
+        -- Use a costly mouthful only when starvation is imminent and she can
+        -- survive the native food damage with room for another hit.
+        local loss=c.hunger.hungerrate*(c.hunger.burnrate or 1)*c.hunger.burnratemodifiers:Get()
+        local damageAvoided=hunger/math.max(.001,loss)*(c.hunger.hurtrate or 1)
+        return not packing and c.hunger:GetPercent()<.12 and c.health.currenthealth+health>20 and damageAvoided>-health
+    end
+    -- A poor trade (Glommer's Goop: 9 hunger for 50 sanity) is for real
+    -- starvation only. Three in a row cost 150 sanity for a quarter meal.
+    if sanity<0 and hunger< -sanity*.5 and c.hunger:GetPercent()>=.05 then return false end
+    return sanity>=0 or c.sanity.current<=c.sanity.max*.03 or c.sanity.current+sanity>c.sanity.max*.32 or packing or c.hunger.current<hunger*.75 or c.health.currenthealth<c.health:GetMaxWithPenalty()*.35 and c.hunger:GetPercent()<.12
 end
 
 Meals.EmergencyFood=emergencyFood
@@ -220,7 +243,7 @@ local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOn
         if unlocked(item) then counts[item.prefab]=(counts[item.prefab] or 0)+size(item) end
         if reserveServings>0 and Meals.IsReady(actor,item) then servings=servings+size(item) end
     end)
-    local best,held,bestGain,bestFresh
+    local best,held,bestGain,bestFresh,bestHarm
     house:eachStock(function(item,own)
         if carriedOnly and not own or wanted and not wanted[item.prefab] or not unlocked(item) or counts[item.prefab]<=house:reserved(item.prefab)
             or reserveServings>0 and servings<=reserveServings and Meals.IsReady(actor,item)
@@ -234,9 +257,11 @@ local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOn
         if gain<=0 then return end
         local fresh=Kitchen.fresh(item)
         local delivered=own and house.mealToEat==item.prefab
-        if not best or (delivered and not held or gain>bestGain or gain==bestGain and (fresh<bestFresh or fresh==bestFresh and own and not held))
+        local harm=emergency and math.max(0,-e:GetHealth(actor)) or 0
+        if not best or harm<bestHarm or harm==bestHarm and (delivered and not held or gain>bestGain
+            or gain==bestGain and (fresh<bestFresh or fresh==bestFresh and own and not held))
             and not (held and best.prefab==house.mealToEat) then
-            best,held,bestGain,bestFresh=item,own,gain,fresh
+            best,held,bestGain,bestFresh,bestHarm=item,own,gain,fresh,harm
         end
     end)
     if not best then return false end
@@ -246,7 +271,17 @@ local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOn
             and (not held or best.components.inventoryitem:GetGrandOwner()==actor and not promisedToFridge(actor,best.prefab)) and needs(actor,house)==stat
     end
     if not held then
-        return withdraw(house,best,function() return 1 end,allowed,function() house.mealToEat=best.prefab end)
+        local function quantity()
+            if stat~="hunger" or actor.components.hunger:GetPercent()>=.45 then return 1 end
+            local gain=best.components.edible:GetHunger(actor)
+            local shortage=.75*actor.components.hunger.max-actor.components.hunger.current
+            local wanted=math.min(4,math.max(1,math.ceil(shortage/math.max(1,gain))))
+            if reserveServings>0 and Meals.IsReady(actor,best) then
+                wanted=math.min(wanted,Meals.ReadyServings(house)-reserveServings)
+            end
+            return wanted
+        end
+        return withdraw(house,best,quantity,allowed,function() house.mealToEat=best.prefab end)
     end
     local picker=actor.components.playeractionpicker
     local a=house.findAction(picker:GetInventoryActions(best,false),ACTIONS.EAT)
@@ -784,7 +819,7 @@ local function campServing(h,packing)
                 if item and unlocked(item) and size(item)>h:reserved(item.prefab) and emergencyFood(a,item,packing)
                     and h:available(item) and a.components.inventory:CanAcceptCount(item,1)>0 then
                     local e=item.components.edible
-                    local gain=e:GetHunger(a)+math.min(0,e:GetSanity(a))*.1
+                    local gain=e:GetHunger(a)+math.min(0,e:GetSanity(a))*.1+math.min(0,e:GetHealth(a))*5
                     if not value or gain>value then best,box,value=item,v,gain end
                 end
             end
@@ -826,6 +861,24 @@ function Meals.EatCarriedInDanger(h)
     return direct(h,"hunger",deficit,false,nil,true,true)
 end
 
+function Meals.EatDuringPursuit(h,threat)
+    local a=h.actor
+    if a.components.hunger:GetPercent()>=.15 or not threat or a:IsNear(threat,6) or not a:IsInLight() then return false end
+    local function canReach(attacker)
+        local c=attacker.components
+        if not c.combat then return false end
+        local reach=c.combat:GetAttackRange()+a:GetPhysicsRadius(.5)
+        local speed=c.locomotor and math.max(c.locomotor:GetRunSpeed(),c.locomotor:GetWalkSpeed()) or 0
+        return a:GetDistanceSqToInst(attacker)<=(reach+speed*1.5)^2
+    end
+    if canReach(threat) then return false end
+    local p=a:GetPosition()
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,20,{"_combat"},{"INLIMBO","playerghost"})) do
+        if v~=a and v~=threat and v.components.combat.target==a and canReach(v) then return false end
+    end
+    return Meals.EatCarriedInDanger(h)
+end
+
 function Meals.CampRation(h)
     local a=h.actor
     if a.components.hunger:GetPercent()>=.26 then return false end
@@ -843,8 +896,7 @@ end
 
 function Meals.Work(house)
     local hunger=house.actor.components.hunger
-    if hunger:GetPercent()<.26 and direct(house,"hunger",.75*hunger.max-hunger.current,false,
-        {blue_cap=true,green_cap=true,honey=true},true,true) then return true end
+    if hunger:GetPercent()<.26 and direct(house,"hunger",.75*hunger.max-hunger.current,false,nil,true,true) then return true end
     local menu=personalMenu()
     if menu and needs(house.actor,house) and canWaitForPreference(house.actor) then
         local action,reason,wait,signal=work(house,nil,menuSet(menu))

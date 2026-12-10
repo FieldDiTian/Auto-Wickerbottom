@@ -5,18 +5,27 @@
 在你想建家的位置释放奇点，这里就是奶奶的家园原点。到灵子分解器旁，分别制作两件物品，每种材料各一个。
 [list]
 [*][b]维克巴顿奇点[/b]需要噩梦燃料、莎草纸和告密的心。把奇点丢在地上，纸烧尽后，奶奶就来了。
-[*][b]维克巴顿指南[/b]需要噩梦燃料、莎草纸和羽毛笔。在物品栏右键打开，选工作，再像麦斯威尔召唤仆从那样选地面位置。
+[*][b]维克巴顿指南[/b]需要噩梦燃料、莎草纸和羽毛笔。
 [/list]
 
-[h2]可以交代她做什么[/h2]
+[h2]怎么用维克巴顿指南下令[/h2]
+把「维克巴顿指南」放在物品栏，右键点指南打开轮盘，再左键点图标。图标打开子轮盘时，再左键选具体指令。需要选地点的任务会出现地面预览。把虚线圈移到要处理的地方，左键确认，右键取消选点。做饭、补货等指令按各自的界面提交。
+
+[h2]轮盘图标代表什么[/h2]
+从最上方的火龙果开始，顺时针看。
 [list]
-[*]点火龙果安排锄地、浇水、播种或照料。指定作物时，在奶奶身边选好种子和数量，再圈出田地。
-[*]想吃火龙果派，就在做饭页加进「当前任务」，她会用现有食材做一锅放进冰箱。想让她自己优先吃这道菜，就加进「奶奶的菜单」。常做的菜可以点星收藏。
-[*]把书放上书架，点轮盘里的书本，选择书和朗读位置。她会留下最后一次使用次数，读完把书放回架上。
-[*]圈出树林让她砍树、捡木头、铲树桩，也可以圈矿区开采。粪肥菜单可以选喂疯猪、去草原捡便便，或指定一片田施肥。
-[*]指定要存进冰箱的荧光果数量，安排战斗准备，或给家里的皮弗娄牛选择驯化方向。
+[*][b]火龙果 · 农务[/b]。金锄头锄地，水壶浇水，种子播种，果蝇照料作物。播种时带上种子，站在奶奶身边选种子和数量，点「选种植地点」，再左键标出田地。
+[*][b]树枝 · 采收[/b]。直接标出一片田，让她采收成熟作物。
+[*][b]肉丸 · 做饭与自用菜单[/b]。在左页选菜。选「当前任务」时，每道菜做一锅放进家里的冰箱。选「奶奶的菜单」时，设置她饿了优先做或吃的菜。用左侧标签切换两种菜单，已选的菜会列在右页。点星收藏，上方标签可切换「我的收藏」「高饱食」「高回血」「高理智」和「其他料理」。选完点「确定」。
+[*][b]牛铃 · 驯牛[/b]。点子轮盘里的牛，给家里的皮弗娄牛选战牛、行牛、宠物牛或普通牛。
+[*][b]便便 · 粪肥[/b]。猪人是喂疯猪换便便，站在奶奶身边选素食和数量再下令。皮弗娄牛是去草原捡便便。便便桶是给选中的田施肥。
+[*][b]荧光果 · 补货[/b]。填入要新存进家里冰箱的荧光果数量，再点「下令」。
+[*][b]斧头 · 工具[/b]。子轮盘里鹤嘴锄开矿，斧头砍树，铲子挖掘。选工具后标出区域。砍树时她也会收木头、铲树桩。
+[*][b]长矛 · 战备[/b]。让她准备自己的武器和护具。
+[*][b]书本 · 读书[/b]。先把魔法书放上家里的书架，再从子轮盘选书、左键选朗读位置。她会留一次使用次数，读完把书放回架上。
+[*][b]莎草纸 · 查看或撤回指令[/b]。放大镜看进度和等待原因，红叉撤回当前指令，手杖选移动地点，针筒让奶奶上线，草席让她下线并掉落身上的物品。
 [/list]
-在「查看或撤回指令」里可以看她做到哪一步、在等什么，持书人也可以撤回上一位玩家发出的指令。地表和洞穴共用一本指南。
+地表和洞穴共用一本指南。拿到指南的玩家可以查看或撤回上一位持书人发出的指令。
 
 订阅后，房主在世界的「服务器模组」栏启用。所有玩家都需要加载本模组。有洞穴的世界请在地表和洞穴都启用，两个分片共用一位奶奶。
 
@@ -27,18 +36,27 @@ Release the Singularity where you want her home to be. Leave tools, food and boo
 Prototype two items at a Prestihatitator. Each recipe takes one of each ingredient.
 [list]
 [*][b]Wickerbottom Singularity[/b] takes Nightmare Fuel, Papyrus and a Telltale Heart. Drop the paper on the ground. It burns away and Wickerbottom appears.
-[*][b]Wickerbottom Guide[/b] takes Nightmare Fuel, Papyrus and a Feather Pencil. Right-click it in your inventory to open the wheel. Ground orders use the same aiming controls as Maxwell’s shadow servants.
+[*][b]Wickerbottom Guide[/b] takes Nightmare Fuel, Papyrus and a Feather Pencil.
 [/list]
 
-[h2]Giving orders[/h2]
+[h2]How to give orders with the Wickerbottom Guide[/h2]
+Right-click the Wickerbottom Guide in your inventory to open the wheel. Left-click an icon. If it opens a submenu, left-click the specific command there. For a ground order, move the preview to the spot you want and left-click to confirm. Right-click to cancel targeting. For cooking and restocking, submit the order in the menu that opens.
+
+[h2]What each wheel icon does[/h2]
+Start with the dragon fruit at the top and go clockwise.
 [list]
-[*]Open the dragon fruit to till, water, sow or tend a field. For a specific crop, choose the seeds and quantity while beside her, then mark the plot.
-[*]For a Dragonpie to share, add it to Current task in the cookbook. She’ll cook a batch with the available ingredients and put it in the Ice Box. Add it to Wickerbottom’s menu to make it one of her own preferred meals. Star dishes to keep them handy.
-[*]Put books on the Bookcase, choose one from the wheel and mark where you want her to read. She saves the last use and puts the book back to recharge.
-[*]Mark trees to fell or rocks to mine. She gathers the logs and digs the stumps. The manure menu lets you send her to feed a werepig, collect manure on the savanna or fertilize a field.
-[*]Order a quantity of light bulbs for the Ice Box, ask her to prepare for combat, or pick a training tendency for the home beefalo.
+[*][b]Dragon Fruit · Farm work[/b]. The Golden Hoe tills, the Watering Can waters, Seeds lets you sow a chosen crop, and the Fruit Fly tends crops. To sow, stand beside her with the seeds, choose a stack and quantity, click Choose plot, then left-click the field.
+[*][b]Twigs · Harvest[/b]. Mark a field for her to harvest ripe crops.
+[*][b]Meatballs · Cooking and meals[/b]. Pick dishes on the left page. Current task sends one batch per dish to the home Ice Box. Her menu sets what she prefers to cook or eat when hungry. Switch between the two menus with the tabs on the left. Your picks appear on the right page. Star a dish to save it in Favorites. The top tabs let you switch between Favorites, High hunger, High health, High sanity, and Other dishes. Click Confirm when you’re done.
+[*][b]Beefalo Bell · Training[/b]. Choose a beefalo icon in the submenu to set the home beefalo’s tendency to Ornery, Rider, Pudgy, or Default.
+[*][b]Manure · Fertilizer[/b]. The pig sends her to feed a Werepig for manure. Stand beside her to pick the plant food and quantity before sending the order. The beefalo sends her to gather manure on the savanna. The Bucket-o-poop lets you mark a field to fertilize.
+[*][b]Light Bulb · Restock[/b]. Enter how many new Light Bulbs you want delivered to the home Ice Box, then click Send order.
+[*][b]Axe · Tools[/b]. Choose the Pickaxe to mine, the Axe to chop, or the Shovel to dig, then mark an area. A chopping order also has her pick up logs and dig up stumps.
+[*][b]Spear · Prepare for combat[/b]. She gets her own weapon and armor ready.
+[*][b]Book · Read a book[/b]. Stock the home Bookcase, choose a book in the submenu, then left-click where she should read it. She keeps the last use in reserve and returns the book to the shelf.
+[*][b]Papyrus · View or cancel order[/b]. The magnifier shows progress and what she’s waiting for. The red X cancels the current order. The cane lets you mark a destination. The Booster Shot icon logs her in. The Straw Roll logs her out and drops the items she’s carrying.
 [/list]
-Open View or cancel order to check her progress, see why she’s waiting or cancel the previous holder’s order. The surface and caves share one Guide.
+The surface and caves share one Guide. The current holder can check or cancel the previous holder’s order.
 
 After subscribing, enable the mod in the world’s Server Mods tab. All players need it. In worlds with caves, enable it on both shards. The surface and caves share one Wickerbottom.
 

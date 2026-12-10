@@ -243,7 +243,7 @@ local function nearSettlement(v,home)
 end
 
 local function safeLeg(a,b,actor)
-    if not TheWorld.Map:IsPassableAtPoint(b:Get()) or TheWorld.Map:IsPointNearHole(b) then return false end
+    if not TheWorld.Map:IsPassableAtPoint(b:Get()) or require("wicker_land_navigation").NearHole(TheWorld.Map,b) then return false end
     if not TheWorld.Pathfinder:IsClear(a.x,0,a.z,b.x,0,b.z,{ignorewalls=false,ignorecreep=true,allowocean=false}) then return false end
     local dx,dz=b.x-a.x,b.z-a.z
     local length=a:Dist(b)

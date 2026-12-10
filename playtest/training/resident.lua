@@ -1,0 +1,53 @@
+-- Summon the resident at an imported save's busiest camp, the way a player
+-- would bring her home. Sent by train.py for --fresh trials and by
+-- launch.py --real-home. Safe to send to every shard: only the owner
+-- master summons, and a saved resident is brought back online instead.
+local world = TheWorld
+local travel = world.components.wicker_shard_travel
+local survivor = world.components.wicker_survivor
+
+local function camp()
+    local weights = {researchlab2=5, cookpot=4, icebox=3, treasurechest=2, firepit=1}
+    local best, score, bestX, bestZ
+    local portal
+    for _, entity in pairs(Ents) do
+        if entity.prefab == "multiplayer_portal" then portal = entity end
+        if weights[entity.prefab] then
+            local x, _, z = entity.Transform:GetWorldPosition()
+            local nearby = TheSim:FindEntities(x, 0, z, 18, {"structure"}, {"INLIMBO"})
+            local points = weights[entity.prefab] + #nearby
+            if not score or points > score or points == score and (x < bestX or x == bestX and z < bestZ) then
+                best, score, bestX, bestZ = entity, points, x, z
+            end
+        end
+    end
+    return assert(best or portal, "No camp or Florid Postern in imported world")
+end
+
+-- Imported games may have already used the summoning item. Use the same
+-- recovery eligibility as the resident's guide, without duplicating a
+-- traveler or replacing a saved character and their inventory.
+local function startResident()
+    if not travel.initialReady then
+        world:DoTaskInTime(.25, startResident)
+        return
+    end
+    if not travel:OwnsPlayer() then return end
+    if survivor.offline and survivor.record then
+        assert(travel:SetOnline(true))
+        return
+    end
+    local missing=travel.MissingResident or travel.MissingOriginal
+    if not Shard_IsMaster() then return end
+    if travel:HasSummoned() and not (missing and missing(travel)) then
+        if travel.lossProbe then world:DoTaskInTime(.5,startResident) end
+        return
+    end
+    local anchor = camp()
+    local home = anchor:GetPosition()
+    local offset = FindWalkableOffset(home, 0, 3, 16, true, false)
+    local point = home + assert(offset, "No walkable spawn point next to camp")
+    assert(travel:TrySummon({x=point.x,z=point.z,origin={x=home.x,z=home.z}}))
+    print("[Training] CAMP " .. anchor.prefab .. " " .. tostring(home))
+end
+startResident()

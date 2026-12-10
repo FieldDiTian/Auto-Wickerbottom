@@ -9,7 +9,7 @@ end
 
 local function burn(actor)
     local h=actor.components.hunger
-    return h.hungerrate*h.burnrate*h.burnratemodifiers:Get()
+    return (h.hungerrate or 0)*(h.burnrate or 1)*(h.burnratemodifiers and h.burnratemodifiers:Get() or 1)
 end
 
 -- Use the holder and the weather the food will encounter after withdrawal.
@@ -134,6 +134,7 @@ function Rations.Plan(house, seconds, trip)
     local stage=trip and trip.target and trip.target.kind=="pig_village" and trip.target.stage
     local villageBound=stage=="prepare" or stage=="pack_gear" or stage=="pack_meat" or stage=="pack_bait" or stage=="depart"
     local carriedMinimum=trip and (trip.id=="scout_pig_king" or trip.id=="bulb_expedition" or villageBound) and 1 or 0
+    if trip and trip.id=="home_rations" then carriedMinimum=seconds*burn(actor) end
     local need=math.max(carriedMinimum,seconds*burn(actor)+.15*h.max-h.current)
     local plan={kind="ready",seconds=seconds,trip=trip,missing=need}
     if need<=0 then return plan end
@@ -166,6 +167,16 @@ end
 
 local function updated(house,plan) return Rations.Plan(house,plan.seconds,plan.trip) end
 
+function Rations.HomePack(house,home)
+    local actor=house.actor
+    if not home or not TheWorld.state.isday or not TheWorld.state.season or not house.stores or #house.stores==0
+        or not actor.components.eater or burn(actor)<=0
+        or actor.components.hunger:GetPercent()<.42 or actor:GetPosition():DistSq(home)>28^2 then return end
+    local plan=Rations.Plan(house,TUNING.TOTAL_DAY_TIME/2,{id="home_rations",home=home})
+    house.homeRations=plan.carried
+    if plan.kind=="fetch" and actor:IsNear(plan.source,18) then return plan end
+end
+
 function Rations.Work(house,plan)
     if not plan then return false end
     plan=updated(house,plan)
@@ -194,6 +205,10 @@ function Rations.Work(house,plan)
         local _,before=inv:Has(fresh.prefab,1)
         source.components.container:MoveItemFromCountOfSlot(slot,house.actor,fresh.quantity,house.actor)
         local _,after=inv:Has(fresh.prefab,1)
+        if after>before and plan.trip and plan.trip.id=="home_rations" then
+            house.homeRations=plan.carried or {}
+            house.homeRations[fresh.prefab]=(house.homeRations[fresh.prefab] or 0)+after-before
+        end
         return after>before
     end,function() return nextStack()~=nil end,"PACK_RATIONS")
 end

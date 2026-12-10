@@ -43,7 +43,7 @@ end
 
 local function ground(p)
     local m=TheWorld.Map
-    return m:IsPassableAtPoint(p:Get()) and not m:IsPointNearHole(p)
+    return m:IsPassableAtPoint(p:Get()) and not require("wicker_land_navigation").NearHole(m,p)
 end
 
 local function portable(actor)
@@ -282,6 +282,13 @@ local function choose(house,mode,home,scene,state)
                     or clearance(scene.chasers,p)<math.min(5,clearance(scene.chasers,here)) then return end
             elseif gain<.6 then return end
             score=2*gain-math.min(3,nearby(scene.protected,p,8))*3+math.min(2,nearby(scene.traps,p,5))*2
+            if scene.refuge then
+                -- Once outside striking distance, steer the escape toward
+                -- lasting firelight while the portable lamp still works.
+                local center=scene.refuge:GetPosition()
+                score=score-2*math.max(0,clearance(scene.chasers,p)-10)
+                    +1.6*(here:Dist(center)-p:Dist(center))
+            end
             for _,v in ipairs(scene.inhabitants) do
                 if nearestToSegment(here,p,v)<math.min(TUNING.HOUND_TARGET_DIST,here:Dist(v))-.3 then score=score-18 end
             end
@@ -325,7 +332,7 @@ local function choose(house,mode,home,scene,state)
     local radii=mode=="shelter" and {8,17,25} or mode=="pond" and {4,8,14,22}
         or (mode=="escape" or mode=="raid") and {24,14,8,4} or {12,7,3.5}
     if mode=="escape" then
-        local fire=scene.escapeToLight and house.nightHearth
+        local fire=scene.refuge or scene.escapeToLight and house.nightHearth
         if fire and fire:IsValid() then
             local q=fire:GetPosition()
             for i=0,7 do
@@ -590,6 +597,13 @@ function Retreat.Escape(house,threat,home)
     local st=episode()
     st.lastDanger=now()
     local scene=sight(house,threat)
+    if #scene.chasers>0 and TheWorld.state.isnight and scene.light>0 and scene.light<math.huge then
+        local clock=TheWorld.net and TheWorld.net.components.clock
+        local toDawn=clock and clock:GetTimeUntilPhase("day")
+        if toDawn and scene.light<toDawn+3 then
+            scene.refuge=require("wicker_dark").NearestLastingLight(house.actor,48,toDawn)
+        end
+    end
     if #scene.chasers>0 and TheWorld.state.isnight and scene.light<=0 and not house.actor:IsInLight() then
         local grue=house.actor.components.grue
         scene.fireSprint=grue and grue.nextHitTime

@@ -375,7 +375,7 @@ function Cook.Work(h,s,o)
     if plan then return start(h,o,plan,stock,pots[plan.cooker],wanted) end
     if coldBlocked then return false,"等候冰箱空位 / Waiting for refrigerator space" end
     if searching or waiting or storesBusy then return false,"检查配方，等候锅或食材 / Checking recipes and waiting for pots or supplies" end
-    return "failed",string.format("现有非预留食材不足，已冷藏 %d/%d 种 / Chilled %d/%d with the available ingredients",completed,#o.dishes,completed,#o.dishes)
+    return false,string.format("等待剩余菜品的食材，已冷藏 %d/%d 种 / Waiting for ingredients, %d/%d dishes chilled",completed,#o.dishes,completed,#o.dishes)
 end
 
 return Cook

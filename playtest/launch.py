@@ -271,16 +271,23 @@ def wait_for(server, path, pattern, timeout, offset=0, client=None, reject=None)
     raise RuntimeError(f"等待超时。Timed out waiting for {pattern} in {path}")
 
 
-def stop_server(server):
+def stop_server(server, grace=15):
     if server.poll() is None:
         try:
             server.stdin.write("if TheWorld and TheWorld._wickerPerformance then TheWorld._wickerPerformance:Flush() end\nc_shutdown(true)\n")
             server.stdin.flush()
-            server.wait(timeout=15)
+            server.wait(timeout=grace)
         except (BrokenPipeError, subprocess.TimeoutExpired):
             if server.poll() is None:
-                os.killpg(server.pid, signal.SIGTERM)
-                server.wait(timeout=8)
+                try:
+                    os.killpg(server.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    return
+                try:
+                    server.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
 
 
 def write_observer_ticket(path, message):
@@ -329,12 +336,17 @@ def join(stack, server, app, run, profile, port, cluster, survivor, reconnect=Fa
     # server mod has no Workshop ID from which Steam could fetch this copy.
     source = PROJECT / "autonomous_wickerbottom"
     link = app / "Contents/mods" / source.name
-    link.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        link.symlink_to(source, target_is_directory=True)
-    except FileExistsError:
-        if link.resolve() != source.resolve():
-            raise RuntimeError(f"同名模组已占用客户端目录。Another installation occupies {link}")
+    # macOS may refuse writes inside the app bundle (App Management), so
+    # reuse a link that already points at this checkout.
+    if link.is_symlink() and link.resolve() == source.resolve():
+        pass
+    else:
+        link.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            link.symlink_to(source, target_is_directory=True)
+        except FileExistsError:
+            if link.resolve() != source.resolve():
+                raise RuntimeError(f"同名模组已占用客户端目录。Another installation occupies {link}")
     log = profile / "DoNotStarveTogether/client_log.txt"
     if log.is_file():
         log.rename(run / f"client-before-join-{time.time_ns()}.log")
@@ -459,11 +471,14 @@ def launch(opts):
         print(f"测试目录 / Test run  {run}\n性能记录 / Metrics  {run / 'performance.jsonl'}\nLAN  127.0.0.1:{port}")
         cluster = "Wickerbottom Test " + run.name.split("-")[-1]
         dedicated = dedicated_bundle(app, run)
+        # A real save keeps its own base: no fixture home, and she is summoned
+        # at its busiest camp the way the survival trials start.
+        fixtureless = opts.manual_summon or opts.real_home
         env = dict(os.environ, DST_APP=str(dedicated), DST_TEST_PORT=str(port),
                    DST_TEST_CAVE_PORT=str(cave_port), DST_TEST_LINK_PORT=str(link_port),
                    DST_TEST_LINK_KEY=secrets.token_hex(24), DST_TEST_CAVE_ID=cave_id,
-                   DST_TEST_MODE="forage" if opts.manual_summon else "home", DST_TEST_CLUSTER_NAME=cluster,
-                   DST_TEST_AUTO_SUMMON="false" if opts.manual_summon else "true",
+                   DST_TEST_MODE="forage" if fixtureless else "home", DST_TEST_CLUSTER_NAME=cluster,
+                   DST_TEST_AUTO_SUMMON="false" if fixtureless else "true",
                    DST_TEST_LEARNING="true",
                    DST_TEST_ENCODE_USERS=str(encode_users).lower())
         console = cleanup.enter_context((run / "console.log").open("w"))
@@ -491,14 +506,23 @@ def launch(opts):
             wait_for(server, serverlog, rf"^\[[\d:]+\]: Loading world: session/{session}/{generation}\s*$",
                      150, reject=rejected)
         startup = r"Telling Client our new session identifier" if opts.manual_summon else r"\[Wickerbot\] TEST_HOME position="
-        wait_for(server, serverlog, startup, 150, reject=rejected if restore else None)
+        if not opts.real_home:
+            wait_for(server, serverlog, startup, 150, reject=rejected if restore else None)
         wait_for(caves, serverlog, r"World .*\(Caves\) is now connected", 210)
         print("洞穴已连接 / Caves connected")
         if restore:
             print(f"已加载独立副本 / Loaded snapshot  {session}/{generation}")
+        if opts.real_home:
+            send_script(server, (PROJECT / "playtest/training/resident.lua").read_text())
         profile = observer_profile(run)
-        client, bot = join(cleanup, server, app, run, profile, port, cluster, opts.character,
-                           reconnect=None if opts.manual_summon else False, allow_saved=bool(restore), manual=opts.manual_summon)
+        if opts.headless:
+            # Servers and console only: she keeps house without a player, and
+            # c LUA lines reach the master shard.
+            client = bot = None
+            print("无客户端运行 / Headless: no client. c LUA 发送服务器命令，q 保存退出。c LUA for server Lua, q to quit.")
+        else:
+            client, bot = join(cleanup, server, app, run, profile, port, cluster, opts.character,
+                               reconnect=None if opts.manual_summon else False, allow_saved=bool(restore), manual=opts.manual_summon)
         if opts.manual_summon:
             fixture = PROJECT / "playtest/fixtures/manual_field.lua"
             send_script(server, fixture.read_text())
@@ -560,8 +584,8 @@ end)
             return
         report = cleanup.enter_context(serverlog.open(errors="replace"))
         report.seek(0, os.SEEK_END)
-        print("s 湿冷返程遇袭，s ghost 死亡复活，s dusk_torch 制火把过夜，s werepig 疯猪产肥，s rain_gear 普通伞与矿工帽，s rain_eyebrella 眼球伞与提灯，s home_forage 家园缺粮外出觅食，m 名称 标记，r 重连，q 保存退出。"
-              "Enter s for a wet return, s ghost for revival, s dusk_torch for overnight light, s werepig for manure, s rain_gear for umbrella and miner hat, s rain_eyebrella for eyebrella and lantern, s home_forage for a hungry foraging trip, m NAME to mark, r to rejoin, q to quit.")
+        print("s 湿冷返程遇袭，s ghost 死亡复活，s dusk_torch 制火把过夜，s werepig 疯猪产肥，s rain_gear 普通伞与矿工帽，s rain_eyebrella 眼球伞与提灯，s home_forage 家园缺粮外出觅食，m 名称 标记，c LUA 发送一行服务器命令，r 重连，q 保存退出。"
+              "Enter s for a wet return, s ghost for revival, s dusk_torch for overnight light, s werepig for manure, s rain_gear for umbrella and miner hat, s rain_eyebrella for eyebrella and lantern, s home_forage for a hungry foraging trip, m NAME to mark, c LUA for one line of server Lua, r to rejoin, q to quit.")
         while server.poll() is None:
             for event in report.readlines():
                 if re.match(r"^(?:\[[\d:]+\]: )?\[WickerScenario\]", event):
@@ -569,13 +593,14 @@ end)
             if select.select([sys.stdin], [], [], 1)[0]:
                 line = sys.stdin.readline()
                 if not line:
-                    wait_for_player_exit(client, server)
+                    if client:
+                        wait_for_player_exit(client, server)
                     if server.poll() is not None:
                         break
                     return
                 if line.strip().lower() == "q":
                     return
-                if line.strip().lower() == "r":
+                if line.strip().lower() == "r" and client:
                     rejoin()
                 elif line.strip().lower().split()[:1] == ["s"]:
                     args = line.strip().lower().split()[1:]
@@ -583,6 +608,9 @@ end)
                         print("可用场景 / Scenarios: s, " + ", ".join("s " + name for name in SCENARIOS))
                     else:
                         command(server, scenario_command(args[0] if args else "wet_return"))
+                elif line.strip().lower().startswith("c "):
+                    # One line of server Lua, for probes in a disposable test world.
+                    command(server, line.strip()[2:])
                 elif line.strip().lower().startswith("m "):
                     label = line.strip()[2:].strip()
                     if 1 <= len(label) <= 40 and all(ch.isalnum() or ch in " _-." for ch in label):
@@ -600,11 +628,19 @@ if __name__ == "__main__":
     mode.add_argument("--manual-summon", action="store_true", help="open a fresh field with Wilson, a Singularity and a Guide")
     mode.add_argument("--attach", type=Path, metavar="RUN", help="join an existing isolated LAN world using its run directory")
     mode.add_argument("--from-save", type=Path, metavar="RUN", help="cold-load a copy of an isolated save on a separate LAN port")
+    parser.add_argument("--headless", action="store_true",
+                        help="run the servers and console without joining a client")
+    parser.add_argument("--real-home", action="store_true",
+                        help="with --from-save: summon her at the save's own camp instead of building the test home")
     parser.add_argument("--check-reconnect", action="store_true", help="verify first join and reconnect, then exit")
     parser.add_argument("--scenario-command", choices=SCENARIOS, help="print a one-line command for a running offline test server")
     options = parser.parse_args()
     if options.manual_summon and (options.character != "wilson" or options.check_reconnect):
         parser.error("--manual-summon uses Wilson and leaves the window open")
+    if options.headless and (options.manual_summon or options.check_reconnect or options.attach):
+        parser.error("--headless runs a fresh or saved world without a client")
+    if options.real_home and not options.from_save:
+        parser.error("--real-home needs --from-save")
     if options.attach and options.check_reconnect:
         parser.error("--check-reconnect works with a fresh run or --from-save, not --attach")
     if options.scenario_command:

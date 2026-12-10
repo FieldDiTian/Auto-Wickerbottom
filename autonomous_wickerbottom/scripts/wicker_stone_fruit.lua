@@ -305,7 +305,7 @@ function Stone.Work(h,s,plan)
         return needed() and v:IsValid() and v.components.inventoryitem:GetGrandOwner()==h.actor
             and (plan.count==1 or size(v)==plan.count) and not v.components.inventoryitem.islockedinslot
             and TheWorld.Map:IsPassableAtPoint(pt:Get())
-            and not TheWorld.Map:IsPointNearHole(pt) and require("wicker_foraging").SafeAt(h.actor,pt)
+            and not require("wicker_land_navigation").NearHole(TheWorld.Map,pt) and require("wicker_foraging").SafeAt(h.actor,pt)
     end
     if not canPlace() then return false end
     local picker=h.actor.components.playeractionpicker

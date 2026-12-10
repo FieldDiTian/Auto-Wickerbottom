@@ -13,11 +13,11 @@ local function belongs(house,v)
     return ii and (ii.owner==house.actor or ii:GetGrandOwner()==house.actor)
 end
 
-local function inField(house,v,home)
+local function inField(house,v,home,processing)
     if not v:IsValid() or not house:available(v) then return false end
     local ii=v.components.inventoryitem
     if ii and ii.owner then return belongs(house,v) end
-    return not v:IsInLimbo() and v:GetPosition():DistSq(home)<=36^2
+    return not v:IsInLimbo() and (processing or require("wicker_home_range").Contains(home,v:GetPosition(),36))
 end
 
 local function attach(hearth,v,row)
@@ -55,12 +55,12 @@ local function attach(hearth,v,row)
     v:ListenForEvent("loot_prefab_spawned",function(_,data)
         local item=data and data.loot
         if records[v]~=row or row.opening~=GetTime() or not item or not item:IsValid()
-            or (item.prefab~=row.product and item.prefab~=row.seed) or not item.components.inventoryitem
+            or (not row.processing and item.prefab~=row.product and item.prefab~=row.seed) or not item.components.inventoryitem
             or item.components.inventoryitem.owner then return end
         local count=item.components.stackable and item.components.stackable:StackSize() or 1
         -- Vanilla spawns each food/seed individually. If it already absorbed an
         -- unobserved neighbour, leave that stack alone.
-        attach(hearth,item,{kind=count==1 and "loose" or "mixed",product=row.product,seed=row.seed,count=count,plot=row.plot})
+        attach(hearth,item,{kind=count==1 and "loose" or "mixed",product=row.product,seed=row.seed,count=count,plot=row.plot,processing=row.processing,order=row.order})
     end)
 end
 
@@ -91,6 +91,10 @@ function Giants.WatchStackable(class)
             if not receiver.components.inventoryitem or receiver.components.inventoryitem.owner or receiver:IsInLimbo() then return ... end
             if dest and ledger(dstHome)[receiver]==dest then
                 dest.kind=bothKnown and gained==from-remainder and "loose" or "mixed"
+                if bothKnown and source.processing then
+                    dest.processing=true
+                    dest.order=source.order or dest.order
+                end
                 dest.count=after
             elseif source and not dest and gained==from-remainder then
                 attach(srcHome,receiver,{kind="mixed",product=source.product,seed=source.seed,count=after,plot=source.plot})
@@ -138,10 +142,14 @@ end
 -- A player can explicitly designate a standing giant that someone else
 -- planted. Only the actual fruit spawned by the bot's confirmed PICK enters
 -- the existing whole-produce, reservation and opening workflow.
-function Giants.CommandPicked(house,def,item)
+function Giants.CommandPicked(house,def,item,order)
     if def and item and item:IsValid() and item.prefab==def.product_oversized and item.components.inventoryitem
         and (not item.components.inventoryitem.owner or belongs(house,item)) then
-        attach(homeState(house),item,{kind="whole",product=def.product,seed=def.seed,giant=def.product_oversized})
+        local hearth=homeState(house)
+        attach(hearth,item,{kind="whole",product=def.product,seed=def.seed,giant=def.product_oversized})
+        local row=ledger(hearth)[item]
+        row.processing=true
+        row.order=order or row.order
     end
 end
 
@@ -199,7 +207,8 @@ end
 
 local function opening(house,v,row,records,home,stock,cache)
     local work=v.components.workable
-    if not inField(house,v,home) or not work or not work:CanBeWorked() or work:GetWorkAction()~=ACTIONS.HAMMER then return false end
+    if not inField(house,v,home,row.processing) or not work or not work:CanBeWorked() or work:GetWorkAction()~=ACTIONS.HAMMER then return false end
+    if row.processing then return true end
     local keep=math.max(house:reserved(row.giant),house:target(row.giant,0))
     if keep>0 then
         local n=0
@@ -216,40 +225,65 @@ local function opening(house,v,row,records,home,stock,cache)
 end
 
 local function collectable(house,v,row,home)
-    if not inField(house,v,home) or v.components.inventoryitem.owner then return false end
+    if not inField(house,v,home,row.processing) or v.components.inventoryitem.owner then return false end
     local n=v.components.stackable and v.components.stackable:StackSize() or 1
     return n==row.count and house.actor.components.inventory:CanAcceptCount(v,n)>=n
 end
 
-function Giants.Observe(house,home,stock,current,full,access,blocked)
+-- A partially processed fruit keeps its place even while a hammer or pack
+-- slot is missing. Records disappear on real pickup, removal or loss of custody.
+function Giants.Pending(hearth,order)
+    for v,row in pairs(hearth and hearth._giantCrops or {}) do
+        if row.processing and (not order or row.order==order) and (row.kind=="whole" or row.kind=="loose") and v:IsValid() then
+            return true
+        end
+    end
+    return false
+end
+
+-- Replacement Guide orders may finish a prior harvest left inside their
+-- circle. Keep other fields' outstanding produce with its original job.
+function Giants.ClaimMarked(hearth,order,center,radius)
+    for item,row in pairs(hearth and hearth._giantCrops or {}) do
+        if row.processing and (row.kind=="whole" or row.kind=="loose") and item:IsValid()
+            and row.order~=order and center:DistSq(item:GetPosition())<=radius^2 then
+            row.order=order
+        end
+    end
+end
+
+function Giants.Observe(house,home,stock,current,full,access,blocked,order)
     if not home then return end
     local records=ledger(homeState(house))
     local best,bestWeight
     local requested={}
+    local pending=Giants.Pending(homeState(house),order)
     for v,row in pairs(records) do
-        local loose=row.kind=="loose"
-        local localPlot=current and current[row.plot] or false
-        if localPlot and loose and v:IsValid() and not v.components.inventoryitem.owner and not v:IsInLimbo() then
-            if not house:available(v) then
-                if blocked then blocked(row.plot) end
-            elseif inField(house,v,home) and not collectable(house,v,row,home) and full then
-                full(row.plot,v)
+        if (not order or row.order==order) and (not pending or row.processing) then
+            local loose=row.kind=="loose"
+            local localPlot=current and current[row.plot] or false
+            if (localPlot or row.processing) and loose and v:IsValid() and not v.components.inventoryitem.owner and not v:IsInLimbo() then
+                if not house:available(v) then
+                    if blocked then blocked(row.plot) end
+                elseif inField(house,v,home,row.processing) and not collectable(house,v,row,home) and full then
+                    full(row.plot,v)
+                end
             end
-        end
-        if loose and collectable(house,v,row,home) or row.kind=="whole" and opening(house,v,row,records,home,stock,requested) then
-            local pos=belongs(house,v) and house.actor:GetPosition() or v:GetPosition()
-            local d=house.actor:GetPosition():Dist(pos)
-            local weight=(loose and 500 or 0)+(loose and v.prefab==row.product and 50 or 0)-d
-            local reachable,lamp=true,nil
-            if access then reachable,lamp=access(v,loose) end
-            if not reachable and not lamp then
-                if blocked then blocked(row.plot) end
-            elseif not best or localPlot and not best.continuing or localPlot==best.continuing and
-                (weight>bestWeight or weight==bestWeight and v.GUID<best.entity.GUID) then
-                best={plot=row.plot,continuing=localPlot,lamp=lamp,action=loose and "collect_giant" or "open_giant",entity=v,tile=pos,distance=d,urgent=true,
-                    urgency=loose and 95 or 89,eta=loose and 2 or 5,
-                    reason=loose and "collect the opened harvest" or "open the bot's giant crop for food"}
-                bestWeight=weight
+            if loose and collectable(house,v,row,home) or row.kind=="whole" and opening(house,v,row,records,home,stock,requested) then
+                local pos=belongs(house,v) and house.actor:GetPosition() or v:GetPosition()
+                local d=house.actor:GetPosition():Dist(pos)
+                local weight=(loose and 500 or 0)+(loose and v.prefab==row.product and 50 or 0)-d
+                local reachable,lamp=true,nil
+                if access then reachable,lamp=access(v,loose) end
+                if not reachable and not lamp then
+                    if blocked then blocked(row.plot) end
+                elseif not best or localPlot and not best.continuing or localPlot==best.continuing and
+                    (weight>bestWeight or weight==bestWeight and v.GUID<best.entity.GUID) then
+                    best={processing=row.processing,plot=row.plot,continuing=localPlot,lamp=lamp,action=loose and "collect_giant" or "open_giant",entity=v,tile=pos,distance=d,urgent=true,
+                        urgency=loose and 95 or 89,eta=loose and 2 or 5,
+                        reason=loose and "collect the opened harvest" or "open the bot's giant crop for food"}
+                    bestWeight=weight
+                end
             end
         end
     end
@@ -283,7 +317,7 @@ function Giants.Save(hearth)
     for v,row in pairs(ledger(hearth)) do
         if v:IsValid() and v.persists~=false then
             rows[#rows+1]={guid=v.GUID,prefab=v.prefab,kind=row.kind,seed=row.seed,
-                product=row.product,giant=row.giant,count=row.count,plot=row.plot}
+                product=row.product,giant=row.giant,count=row.count,plot=row.plot,processing=row.processing,order=row.order}
             refs[#refs+1]=v.GUID
         end
     end

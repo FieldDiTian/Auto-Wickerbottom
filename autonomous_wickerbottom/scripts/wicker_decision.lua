@@ -4,6 +4,7 @@ local Decision = {}
 -- A field round can include several native tasks and a trip to the pond.
 -- Keep other chores in the list in case no action in this round can start.
 local function priority(option)
+    if option.id=="force_move" or option.id=="player_order" or option.id=="bulb_expedition" and option.tier==4.5 then return 7 end
     if option.id=="farm" and option.target and option.target.continuing then return 2.5 end
     return option.tier
 end
@@ -36,7 +37,7 @@ function Decision.Rank(s, active, predict, travelCost)
         if predict then eta,risk,estimateKey,lightUse=predict(id,target,reason,eta) end
         if tier <= 2 and s.hounds and travel > 8 then return end
         local returning=target and ((trading and not target.entity and target.stage~="outbound") or target.stage=="return")
-        local outing=tier<=2 and not returning and target and (travel>8 or target.roundTrip)
+        local outing=tier>0 and tier<=2 and not returning and target and (travel>8 or target.roundTrip)
         local roundTrip=target and target.roundTrip or eta+homeward+travel/math.max(1,s.speed)+8
         if outing and s.tripClimate then
             local risk=s.tripClimate(roundTrip,target)
@@ -78,6 +79,16 @@ function Decision.Rank(s, active, predict, travelCost)
         options[#options+1]=option
         if id=="farm" or id=="harvest" and target and target.staple then gardenReady=true end
     end
+    if s.danger~="ghost" then
+        if s.moveOrder then
+            add("force_move",4.5,100,1,"walking","reach the marked point","player marked a destination",s.moveOrder)
+        elseif s.playerOrder then
+            add("player_order",4.5,98,2,"command supplies","perform the Guide order",s.playerOrder.kind,s.playerOrder)
+        elseif s.orderedCaveTrip and s.bulbExpedition then
+            local trip=s.bulbExpedition
+            add("bulb_expedition",4.5,98,trip.seconds,"return light and rations","complete the ordered cave trip",trip.reason,trip)
+        end
+    end
     if s.danger then
         add("survive_"..s.danger, 5, 100, 2, "survival equipment", "leave immediate danger", s.danger)
         if s.crisisHunger then
@@ -89,10 +100,6 @@ function Decision.Rank(s, active, predict, travelCost)
         add("giant_raid",4,99,2,"safe escape route","keep the raid away from the base",s.raid.reason,s.raid)
         if s.crisisHunger then add("emergency_ration",4,95,1,"carried food","avoid starvation","eat from pack while sheltering") end
         return rank(options,active)
-    end
-    if s.moveOrder and not (s.retreat and s.retreat.id~="retreat_recover") then
-        add("force_move",s.commandSurvival and 3.5 or 4.5,100,1,"walking","reach the marked point","player marked a destination",s.moveOrder)
-        if not s.commandSurvival then return rank(options,active) end
     end
     local care=s.beefaloCare
     if care and care.mounted and not s.retreat and not s.commandSurvival then
@@ -121,10 +128,6 @@ function Decision.Rank(s, active, predict, travelCost)
         -- Urgent personal needs can still be met while sheltering.
         return rank(options,active)
     end
-    if s.playerOrder and not s.moveOrder then
-        add("player_order",3.5,98,2,"command supplies","perform the player's quill order",
-            s.playerOrder.kind,s.playerOrder)
-    end
     if s.sanityRecovery and (not s.need or s.need=="sanity") and not s.sanityPassive then
         local plan=s.sanityRecovery
         add("recover_sanity",3,68,3,"time or a clothing slot","restore sanity",plan.reason,plan)
@@ -133,6 +136,14 @@ function Decision.Rank(s, active, predict, travelCost)
         local p=s.gearRepair
         add("repair_gear",p.urgent and 3 or 2,p.urgent and 73 or 67,p.eta or 3,
             "one sewing use","restore durability before the item wears out",p.reason,p)
+    end
+    if s.seasonGear then
+        -- Dressing from home stock is quick: it goes ahead of routine field
+        -- work but behind ripe crops and due deadlines.
+        local p=s.seasonGear
+        local urgency=p.kind=="equip" and 80 or p.kind=="craft" and 62 or 77
+        add("season_gear",3,urgency,p.eta or 3,"hat, vest, stone or rain cover",
+            "dress for the season before going out",p.reason,p)
     end
     if s.walkingCane then
         local p=s.walkingCane
@@ -148,9 +159,9 @@ function Decision.Rank(s, active, predict, travelCost)
     if not s.home and s.need and s.ripe then
         add("harvest",3,83,3,"inventory space","collect food before establishing home","food needed",s.ripe)
     end
-    if s.bulbExpedition then
+    if s.bulbExpedition and not s.orderedCaveTrip then
         local p=s.bulbExpedition
-        add("bulb_expedition",s.orderedCaveTrip and 3.5 or p.tripActive and 3 or 1,p.tripActive and 83 or p.urgency,p.seconds,
+        add("bulb_expedition",p.tripActive and 3 or 1,p.tripActive and 83 or p.urgency,p.seconds,
             "return light and rations","bring cave lightbulbs back to the home ice box",p.reason,p)
     end
     if s.exchange then
@@ -175,13 +186,22 @@ function Decision.Rank(s, active, predict, travelCost)
             s.ripe.staple and 73 or 69,3,"inventory space","collect a ripe plant","ripe harvest",s.ripe) end
         if s.field then
             local field=type(s.field)=="table" and s.field or {}
-            add("farm",2,field.urgency or (field.urgent and 76 or 57),field.eta or 7,
+            local fertilizing=field.action=="fertilize" or field.action=="fertilizer_supply"
+            -- A ripe crop at home is food. While hungry, picking it ranks
+            -- with foraging so the crop and its seeds do not rot in the bed.
+            local feeding=s.need=="hunger" and field.action=="harvest"
+            -- Starved soil stresses every crop, and a highly stressed crop
+            -- drops no seed: fertilizing keeps the bed replanting itself.
+            -- Spreading fertilizer already at home ranks with field care;
+            -- fetching it waits until all other work is done.
+            local tier=field.action=="fertilize" and 2 or fertilizing and 0 or feeding and 3 or 2
+            add(fertilizing and "fertilize_field" or "farm",tier,field.urgency or (field.urgent and 76 or 57),field.eta or 7,
                 "seed, water or fertilizer","advance field care",field.reason or "cultivated field",field)
         end
         if s.resources then
             local r=s.resources
-            local tier=r.kind=="withdraw" and 3 or (r.restoreFruit or r.penTransit or r.following or r.observeHere) and 2 or 1
-            add("resources",tier,r.urgency,r.seconds or 4,
+            local tier=r.kind=="withdraw" and 3 or (r.penTransit or r.following or r.observeHere) and 2 or 1
+            add(r.kind=="feed_transplant" and "fertilize_transplant" or "resources",r.kind=="feed_transplant" and 0 or tier,r.urgency,r.seconds or 4,
                 "materials or tool wear","maintain home resources",r.reason,r)
         end
         if s.timber then
@@ -220,8 +240,9 @@ function Decision.Rank(s, active, predict, travelCost)
             add("store",blocked and 3 or 1,blocked and 78 or 44,4,"free storage","deposit surplus",
                 blocked and "free a slot for a pending task" or "pack contains surplus",s.storage)
         end
-        if s.homeDistance>8 and not s.hounds and not (s.resources and s.resources.stayAtSite) then add("return_home", 1, 20, s.homeDistance/s.speed, "return trip", "reach the hearth", "outside home") end
+        if s.homeDistance>8 and not s.inExtension and not s.hounds and not (s.resources and s.resources.stayAtSite) then add("return_home", 1, 20, s.homeDistance/s.speed, "return trip", "reach the hearth", "outside home") end
     end
+    if s.backpack then add("equip_backpack",2,88,2,"body slot","wear a spare backpack","empty backpack slot",s.backpack) end
     if s.loot then add("gather", (not s.home or s.need and s.loot.food) and 3 or 1, 47, 2, "inventory space", "pick up a useful ground item", "visible supplies", s.loot) end
     -- Preparing for optional foraging is also optional. A dry plot should not
     -- have to wait for us to cook rations for a different, lower-tier outing.
@@ -271,14 +292,23 @@ end
 -- A paid, active pig normally eats within the next tick. Keep unrelated
 -- jobs visible to reconciliation, and postpone only ordinary departures.
 function Decision.MayStart(s,option)
-    if s.playerOrder and (s.playerOrder.material or s.playerOrder.kind=="read") then
-        -- A parked order still owns its seeds/bait or borrowed volume. Let
-        -- survival and inventory maintenance proceed without ordinary planting,
-        -- cooking, or pig trips spending the same handover.
-        if option.tier<3.5 and option.id~="prepare_survival" and option.id~="recover_sanity"
-            and option.id~="forage_supplies" and option.id~="pack_rations" and option.id~="self_meal"
-            and option.id~="care_beefalo" and option.id~="store" and option.id~="return_home"
-            and option.id~="retreat_recover" and option.id~="hound_shelter" then return false end
+    if s.playerOrder or s.moveOrder or s.orderedCaveTrip then
+        local id=option.id
+        if id=="force_move" then return s.moveOrder~=nil end
+        if id=="player_order" then return not s.moveOrder and s.playerOrder~=nil end
+        if id=="bulb_expedition" then return not s.moveOrder and s.orderedCaveTrip end
+        if id:match("^survive_") or id=="emergency_ration" or id=="giant_raid"
+            or id=="retreat_recover" or id=="hound_shelter" then return true end
+        if s.commandSurvival and (id=="self_meal" or id=="forage_supplies" or id=="treat_injury") then return true end
+        if id=="prepare_survival" then
+            return s.requiredLight or s.requiredClimate or s.thermalDeadline or s.holdNightLight or s.localExposure
+        end
+        if id=="pack_rations" then
+            local trip=option.target and option.target.trip
+            return trip and (trip.id=="player_order" or trip.id=="bulb_expedition" and s.orderedCaveTrip)
+        end
+        if id=="store" then return option.tier>=3 and option.target and option.target.makesRoom end
+        return id=="care_beefalo" and option.target and option.target.mounted
     end
     return not (s.resources and s.resources.observeHere and option.tier==1 and option.id~="resources" and not option.continues)
 end
@@ -287,9 +317,11 @@ end
 -- only immediate needs and the Guide may take the actor away from it.
 function Decision.Precedence(s,o)
     local id=o.id
+    if id=="fertilize_field" or id=="fertilize_transplant" then return -1 end
     if id:match("^survive_") then return 6 end
     if id=="giant_raid" or id=="hound_shelter" or id=="emergency_ration" then return 5 end
-    if id=="player_order" or id=="force_move" or id=="bulb_expedition" and s.orderedCaveTrip then return 4 end
+    if id=="force_move" then return 8 end
+    if id=="player_order" or id=="bulb_expedition" and s.orderedCaveTrip then return 7 end
     if id=="forage_supplies" and o.target and o.target.nativeHarvest and s.foodUrgent
         and not s.thermalDeadline and s.untilDark and s.untilDark>(o.target.roundTrip or 0)+6 then return 5 end
     if id=="prepare_survival" and (s.thermalDeadline or s.hearthDeadline) then return 5 end
@@ -299,15 +331,9 @@ function Decision.Precedence(s,o)
         return (o.target.kind=="sew" or (o.target.distance or math.huge)<=10) and 4 or 3
     end
     if id=="retreat_recover" then return 3 end
-    if id=="resources" and o.target and o.target.restoreFruit and not s.foodUrgent and s.need~="health"
-        and not s.playerOrder and not s.moveOrder and not s.holdShelter and not s.hearthDeadline and not s.thermalDeadline then
-        -- A routine appetite signal can persist for days while the pantry is empty.
-        -- Revive a reachable bush while there is daylight for both legs of the trip.
-        local distance=o.target.distance or math.huge
-        if distance<=36 and s.untilDark and s.untilDark>24+2*distance/math.max(1,s.speed) then return 4 end
-    end
     if id=="forage_supplies" and o.target and o.target.reserveFish then return 3 end
     if id=="bird_trade" and o.target and o.target.forFood then return 4 end
+    if id=="farm" and s.need=="hunger" and o.target and o.target.action=="harvest" then return s.foodUrgent and 4 or 3 end
     if s.foodUrgent and s.need=="hunger" and (id=="self_meal" or id=="forage_supplies") then return 4 end
     if id=="self_meal" or id=="treat_injury" or id=="recover_sanity" and s.need=="sanity"
         or id=="forage_supplies" and s.need=="hunger" then return s.commandSurvival and 5 or 3 end

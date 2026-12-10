@@ -148,7 +148,8 @@ end
 
 local function eligible(item) return not item:HasTag("nocrafting") end
 
-local function stock(house)
+local Perception=require("robot/perception")
+local function stockNow(house)
     local counts,carried = {},{}
     local function count(item,held)
         if eligible(item) then
@@ -160,8 +161,16 @@ local function stock(house)
     house:eachStock(count)
     local active = house.actor.components.inventory:GetActiveItem()
     if active then count(active,true) end
-    for name,n in pairs(counts) do counts[name] = n-house:reserved(name) end
     return counts,carried
+end
+-- One bill-of-materials pass can plan dozens of recipes. Share one stock
+-- reading per frame and stock version; each planner gets its own copies.
+-- Reservations change without stock events, so they are applied live.
+local function stock(house)
+    local raw,carried=Perception.Memo("craft_stock",house,function() return stockNow(house) end)
+    local counts=copy(raw)
+    for name,n in pairs(counts) do counts[name] = n-house:reserved(name) end
+    return counts,copy(carried)
 end
 
 -- A station contributes bonuses exactly in the BONUS_TECH disciplines.
@@ -232,8 +241,10 @@ end
 -- when an entry is used.
 local index, indexTime, registry
 local function alternatives(product)
+    -- Recipes only change when mods load or a recipe is unlocked by name.
+    -- Rebuild the product index once a minute instead of on every frame.
     local now = GetTime()
-    if now ~= indexTime or AllRecipes ~= registry then
+    if not indexTime or now-indexTime>60 or now<indexTime or AllRecipes ~= registry then
         index, indexTime, registry = {}, now, AllRecipes
         for name,r in pairs(AllRecipes) do
             if r.product and r.product ~= name then

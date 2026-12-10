@@ -55,11 +55,13 @@ function Experience:WorkRoute(key)
 end
 
 function Experience:OnSave()
-    return {models=self.models,workRoutes=self.workRoutes,serial=self.serial,override=self.override}
+    return {models=self.models,workRoutes=self.workRoutes,serial=self.serial,override=self.override,robot=self.robot}
 end
 
 function Experience:OnLoad(data)
     self.models,self.workRoutes,self.serial=data.models or {},data.workRoutes or {},data.serial or 0
+    -- Hazard map, order durations and task outcomes (robot/learning.lua).
+    self.robot=type(data.robot)=="table" and data.robot or nil
     if data.override~=nil then self:SetLearning(data.override) end
 end
 

@@ -214,7 +214,7 @@ local function leg(h,point)
     local map=TheWorld.Map
     for i=0,steps do
         local v=p+(point-p)*(i/steps)
-        if not map:IsAboveGroundAtPoint(v:Get()) or not map:IsPassableAtPoint(v:Get()) or map:IsPointNearHole(v) then return end
+        if not map:IsAboveGroundAtPoint(v:Get()) or not map:IsPassableAtPoint(v:Get()) or require("wicker_land_navigation").NearHole(map,v) then return end
     end
     return point
 end

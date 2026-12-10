@@ -7,6 +7,17 @@ local Spare=require("wicker_spare_gear")
 local Gear={}
 local rank={equip=1,pickup=2,fetch=3,craft=4}
 
+-- Combat gear never takes off the hat or vest that is keeping her warm in
+-- winter or cool in summer: a battle helmet at winter dusk froze her.
+local function seasonalInsulation(worn)
+    local ins=worn and worn.components.insulator
+    local state=TheWorld and TheWorld.state
+    if not ins or not state or not ins.GetInsulation then return false end
+    local value,kind=ins:GetInsulation()
+    if not value or value<=0 then return false end
+    return state.iswinter and kind~="summer" or state.issummer and kind=="summer"
+end
+
 local function choose(h,score,recipes,forecast)
     local actor,inv=h.actor,h.actor.components.inventory
     local wornBest,carry,carryValue,store,storeValue=nil,nil,0,nil,0
@@ -20,7 +31,7 @@ local function choose(h,score,recipes,forecast)
         if not eq or not ii or ii.islockedinslot or c.curseditem or h.available and not h:available(item) then return end
         local worn=inv:GetEquippedItem(eq.equipslot)
         if worn and worn~=item and (worn.components.container or worn.components.equippable:ShouldPreventUnequipping()
-            or Dark.NeedsEquippedLight(actor,worn,item)) then return end
+            or Dark.NeedsEquippedLight(actor,worn,item) or seasonalInsulation(worn)) then return end
         return score(h,item)
     end
     local function consider(item,held)
@@ -47,7 +58,7 @@ local function choose(h,score,recipes,forecast)
         local slot=name=="armorwood" and EQUIPSLOTS.BODY or name=="footballhat" and EQUIPSLOTS.HEAD or EQUIPSLOTS.HANDS
         local worn=inv:GetEquippedItem(slot)
         if not (worn and (worn.components.container or worn.components.equippable:ShouldPreventUnequipping()
-            or Dark.NeedsEquippedLight(actor,worn,nil))) and h:canReceive(name) then
+            or Dark.NeedsEquippedLight(actor,worn,nil) or seasonalInsulation(worn))) and h:canReceive(name) then
             local keep=h:reserved(name)
             -- Redundant crafting of brand-new items immediately tied up by
             -- a team reservation cannot prepare this actor.
@@ -111,12 +122,47 @@ local function execute(h,step,plan)
     return h:fetch(step.name,before+1,needed,function(item)return item==step.item end)
 end
 
-function Gear.ReadyForCommand(h)
+-- Finish with the best kit she can actually assemble. A Guide order must not
+-- hold the queue forever for armor nobody can make, and must not keep taking
+-- the hands back from a parasol, umbrella or light that another need equips.
+local GEAR_PATIENCE=60
+local REEQUIP_LIMIT=3
+function Gear.ReadyForCommand(h,o)
+    o=o or {}
     local ready,plan=Gear.Command(h)
     if ready then return "done","武器和护甲已装备 / Weapon and armor equipped" end
+    local inv=h.actor.components.inventory
+    local weapon=Combat.HuntWeapon(h,inv:GetEquippedItem(EQUIPSLOTS.HANDS))
+    local armor=Combat.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.BODY)) or Combat.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.HEAD))
+    -- Remember what this order has seen worn, by prefab (the order is saved).
+    o.gearWorn=o.gearWorn or {}
+    for _,slot in ipairs({EQUIPSLOTS.HANDS,EQUIPSLOTS.BODY,EQUIPSLOTS.HEAD}) do
+        local worn=inv:GetEquippedItem(slot)
+        if worn and (slot==EQUIPSLOTS.HANDS and Combat.HuntWeapon(h,worn) or slot~=EQUIPSLOTS.HANDS and Combat.HuntArmor(h,worn)) then
+            o.gearWorn[worn.prefab]=true
+        end
+    end
     local step=plan()
-    if not step then return false,"等候可用的装备或材料 / Waiting for gear or crafting materials" end
-    return execute(h,step,plan)
+    if step and step.kind=="equip" and o.gearWorn[step.name] then
+        o.gearEquips=o.gearEquips or {}
+        local n=(o.gearEquips[step.name] or 0)+1
+        o.gearEquips[step.name]=n
+        if n>REEQUIP_LIMIT then
+            return "done","装备已随身，手上需要其他工具 / Gear carried; another need keeps her hands busy"
+        end
+    end
+    if step then
+        o.gearWaitUntil=nil
+        return execute(h,step,plan)
+    end
+    -- Nothing more to fetch, pick up or craft right now. Give stock and
+    -- materials a minute to turn up, then settle for what is worn.
+    local now=GetTime()
+    if not o.gearWaitUntil or o.gearWaitUntil>now+GEAR_PATIENCE then o.gearWaitUntil=now+GEAR_PATIENCE end
+    if now<o.gearWaitUntil then return false,"等候可用的装备或材料 / Waiting for gear or crafting materials" end
+    if weapon then return "done","已装备武器，暂无可用护甲 / Weapon equipped; no armor available" end
+    if armor then return "done","已穿戴护甲，暂无可用武器 / Armor worn; no weapon available" end
+    return "failed","没有可用的武器或护甲，也缺少材料 / No weapon or armor available, and no materials to make them"
 end
 
 function Gear.Work(h,step,needed)

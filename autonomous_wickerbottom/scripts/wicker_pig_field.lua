@@ -50,7 +50,7 @@ function Field.DropPoint(h,pig,t)
         if delta:LengthSq()<.01 then delta=Vector3(1,0,0) end
         point=pos+delta:GetNormalized()*math.min(6,math.sqrt(delta:LengthSq()))
     end
-    if pos:DistSq(point)>9^2 or not TheWorld.Map:IsPassableAtPoint(point:Get()) or TheWorld.Map:IsPointNearHole(point)
+    if pos:DistSq(point)>9^2 or not TheWorld.Map:IsPassableAtPoint(point:Get()) or require("wicker_land_navigation").NearHole(TheWorld.Map,point)
         or not TheWorld.Pathfinder:IsClear(here.x,0,here.z,point.x,0,point.z,{ignorewalls=false}) then return end
     return point
 end
@@ -59,7 +59,7 @@ function Field.Rejoin(h,s,pig,t,nearDanger)
     if not t.feedPoint or Field.Leader(pig)~=h.actor then return end
     local point=Vector3(t.feedPoint.x,0,t.feedPoint.z)
     if pig:GetPosition():DistSq(point)<=8^2 or nearDanger(point,h.actor) or point:DistSq(s.home)<44^2
-        or not TheWorld.Map:IsPassableAtPoint(point:Get()) or TheWorld.Map:IsPointNearHole(point) then return end
+        or not TheWorld.Map:IsPassableAtPoint(point:Get()) or require("wicker_land_navigation").NearHole(TheWorld.Map,point) then return end
     local here=h.actor:GetPosition()
     if here:DistSq(point)>3^2 and TheWorld.Pathfinder:IsClear(here.x,0,here.z,point.x,0,point.z,{ignorewalls=false}) then return point end
 end
@@ -81,7 +81,7 @@ function Field.Next(h,s,pig,nearDanger,village)
         local a=heading+i*math.pi/8
         local q=Vector3(pos.x+15*math.cos(a),0,pos.z+15*math.sin(a))
         if here:DistSq(q)>3^2 and q:DistSq(village or s.home)<=(village and 64^2 or 96^2) and
-            TheWorld.Map:IsPassableAtPoint(q:Get()) and not TheWorld.Map:IsPointNearHole(q) and
+            TheWorld.Map:IsPassableAtPoint(q:Get()) and not require("wicker_land_navigation").NearHole(TheWorld.Map,q) and
             TheWorld.Pathfinder:IsClear(here.x,0,here.z,q.x,0,q.z,{ignorewalls=false}) and
             TheWorld.Pathfinder:IsClear(pos.x,0,pos.z,q.x,0,q.z,{ignorewalls=false}) then
             local margin=clearance(q)

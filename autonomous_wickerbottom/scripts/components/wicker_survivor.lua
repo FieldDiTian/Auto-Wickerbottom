@@ -45,6 +45,7 @@ function Survivor:Record(event,task,reason,observation)
         require("wicker_trade_search").Interrupt(self,reason)
     end
     History.Task(self.inst.components.wicker_experience,event,task,reason,observation)
+    require("robot/learning").TaskOutcome(task.id,event)
     Meals.Task(self,event,task,reason)
     if self.pastures and self.pastures.trip and task.id=="resources" and (event=="failed" or event=="interrupted") then
         self.pastures.trip.interrupted=true
@@ -75,8 +76,9 @@ function Survivor:Record(event,task,reason,observation)
     if event=="selected" or event=="completed" or event=="failed" or event=="interrupted" then entry.intent=task.intent end
     if #self.history>=128 then table.remove(self.history,1) end
     table.insert(self.history,entry)
-    print(string.format("[Wickerbot] TASK %s %s cause=%s confirmed=%d action=%s run=%s",
-        task.id,event,tostring(reason),task.confirmed or 0,entry.action or "-",tostring(task.run or "-")))
+    print(string.format("[Wickerbot] TASK %s %s cause=%s confirmed=%d action=%s run=%s target=%s day=%s",
+        task.id,event,tostring(reason),task.confirmed or 0,entry.action or "-",tostring(task.run or "-"),
+        tostring(entry.target or "-"),tostring(observation and observation.day and observation.day+1 or "-")))
 end
 
 function Survivor:GetStatus()
@@ -94,7 +96,8 @@ end
 -- interruptions, personal claims and pending action receipts on both shards.
 function Survivor:ForgetResident()
     self.offline,self.moveOrder=nil,nil
-    if self.playerOrder then self.lastPlayerOrder="指令因遣散结束 / Order ended on dismissal" end
+    if self.playerOrder or self.orderQueue and #self.orderQueue>0 then self.lastPlayerOrder="指令因遣散结束 / Order ended on dismissal" end
+    self.orderQueue=nil
     self.actor,self.machine,self.taskState,self.record=nil,nil,nil,nil
     self.worldEntities,self.pendingRefs,self.subjectsResolved,self.playerOrder=nil,nil,nil,nil
     self.reading,self.bookLoans,self.savedBookLoans,self.bookHarvest=nil,nil,nil,nil
@@ -121,7 +124,7 @@ function Survivor:OnSave()
     for _,id in ipairs(pigRefs) do combined[#combined+1]=id end
     local village,villageRefs=PigVillage.Save(self)
     for _,id in ipairs(villageRefs or {}) do combined[#combined+1]=id end
-    return {offline=self.offline,moveOrder=self.moveOrder,preferredDishes=self.preferredDishes,playerOrder=self.playerOrder,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
+    return {offline=self.offline,moveOrder=self.moveOrder,preferredDishes=self.preferredDishes,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
         player=record,references=refs,history=self.history,incidents=self.incidents,reading=self.reading,
         timberSites=self.timberSites,bookLoans=BookShelf.Save(self),bookHarvest=self.bookHarvest,bookHarvestSerial=self.bookHarvestSerial,saltTransfer=self.saltTransfer,stonePantry=self.stonePantry,
         meals=self.meals,retreat=self.retreat,pastures=self.pastures,bulbPatches=self.bulbPatches,surfaceBulbs=self.surfaceBulbs,
@@ -136,6 +139,13 @@ function Survivor:OnLoad(data)
     self.moveOrder=data and data.moveOrder
     self.preferredDishes=data and data.preferredDishes or {}
     self.playerOrder=data and data.playerOrder
+    self.orderQueue=data and data.orderQueue or {}
+    self.robot=data and data.robot
+    -- Saves before the queue stored one follow-up order on the head.
+    if self.playerOrder and self.playerOrder.nextOrder then
+        table.insert(self.orderQueue,1,self.playerOrder.nextOrder)
+        self.playerOrder.nextOrder=nil
+    end
     self.playerOrderSerial=data and data.playerOrderSerial
     self.lastPlayerOrder=data and data.lastPlayerOrder
     self.history = data and data.history or {}

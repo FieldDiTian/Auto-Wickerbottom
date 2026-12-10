@@ -1,0 +1,164 @@
+# 她会做什么 / How She Behaves
+
+这份说明按主题记录奶奶的家务、指令和生存行为，内容比 [README](../README.md) 更细。决策和状态机的实现见 [架构说明](ARCHITECTURE.md)，测试方法见 [playtest/README.md](../playtest/README.md)。
+
+A topic-by-topic reference for her chores, orders and survival behaviour, in more detail than the [README](../README.md). See [ARCHITECTURE.md](ARCHITECTURE.md) for the decision and state machinery and [playtest/README.md](../playtest/README.md) for testing.
+
+## 召唤与附魔书指令 / Summoning and book commands
+
+在灵子分解器旁，打开制作栏的魔法分类，分别解锁以下配方。每次制作得到一件物品。
+
+Prototype each item separately at the Prestihatitator in the Magic crafting filter. Each recipe produces one item.
+
+| 物品 / Item | 材料 / Ingredients |
+|---|---|
+| 维克巴顿奇点 / Wickerbottom Singularity | 噩梦燃料、莎草纸、告密的心各 1 个 / 1 Nightmare Fuel, 1 Papyrus, 1 Telltale Heart |
+| 维克巴顿指南 / Wickerbottom Guide | 噩梦燃料、莎草纸、羽毛笔各 1 个 / 1 Nightmare Fuel, 1 Papyrus, 1 Feather Pencil |
+
+把奇点丢在地上、添进石头火堆、投入龙鳞火炉焚烧，或拿它右键装饰建筑，都可以召唤奶奶。地表和洞穴合计最多一名机器人。在地上召唤时，纸会逐渐烧黑、缩小，约 3.4 秒后燃尽。奶奶随后用麦斯威尔暗影仆从的动画和音效现身。已有奶奶时，丢在地上的纸可以捡回来。主动投入火中的纸会照常烧掉。
+
+Drop the Singularity, feed it to a fire pit, incinerate it in a scaled furnace, or adorn a structure with it to summon Wickerbottom. The surface and caves share one bot. A dropped sheet chars and shrinks over 3.4 seconds. Wickerbottom then appears with Maxwell’s shadow-servant animation and sound. If she already exists, you can pick the dropped sheet back up. Fire still consumes any paper you burn.
+
+**遣散奶奶**时，走到她身旁，左键从物品栏拿起指南到鼠标上，按住强制攻击键（默认 Ctrl），右键点击奶奶。手柄玩家在物品栏选中指南，对身旁的奶奶使用物品。手里的工具或光源可以继续使用。奶奶会消散，物品和装备落在原地，掉落的背包保留里面的物资。之后可以用另一张纸重新召唤。
+
+To dismiss her, stand near Wickerbottom, left-click the Guide in your inventory to pick it up on the cursor, then hold Force Attack (Ctrl by default) and right-click her. On controller, select the Guide in your inventory and use it on her. Your equipped item stays in hand. She disappears in shadow and drops her inventory and equipment. A dropped backpack keeps its contents. Use another sheet to summon her again.
+
+**在物品栏右键维克巴顿指南**打开指令轮盘。书封和内页会在约 0.6 秒内展开，关轮盘时从当前页合上。选好读书或农田指令后，像麦斯威尔召唤暗影仆从一样，把地面指示圈移到想让奶奶工作的地方。鼠标左键确认，右键取消。手柄沿用游戏的瞄准、确认和取消操作。火龙果展开锄地、浇水、播种和照料；斧头展开开采、砍伐和挖掘。这些区域指令和采收均默认半径四块地皮。房主可以在模组设置里分别调整，指令虚线跟随实际工作半径。读书时以玩家标记处为站位，虚线按所选魔法书绘制。应用园艺学、应用园艺学精编和应用造林学的半径均为 30 个世界单位（7.5 块地皮）。
+
+Right-click the Guide in your inventory to open the wheel. Its cover and pages unfold over 0.6 seconds. Closing the wheel reverses the motion from the current page. Book and field orders use Maxwell’s Shadow Servant ground targeting. Move the marker, then left-click to confirm or right-click to cancel. Controllers use the game's aim, confirm, and cancel controls. The dragon fruit opens tilling, watering, sowing and tending. The axe opens mining, chopping and digging. All seven tasks and harvesting default to a four-turf radius. Each outline follows the host’s setting for that order. Read orders use the selected book’s effect around the marked reading spot. Both Horticulture books and Applied Silviculture reach 30 world units (7.5 turf tiles).
+
+| 指令 / Order | 玩家操作 / Player input |
+|---|---|
+| 补充荧光果 / Restock light bulbs | 输入要**新存进冰箱**的数量（1–999）。Enter the number of additional bulbs to deliver. |
+| 去猪村换便便 / Make manure | 站到奶奶身旁，从物品栏或背包选一叠素食和交付数量。Choose the actual stack and quantity to hand over beside her. |
+| 去草原捡便便 / Collect pasture manure | 她去草原或野牛群附近捡便便，带回家存进箱子。She gathers droppings near a wild herd or on the savanna and stores them at home. |
+| 给作物施肥 / Fertilize crops | 选中心，半径四块地皮。她检查圈内作物下一生长阶段缺哪种养分，用家里能补上缺口的肥料。Mark a four-turf radius. She uses available fertilizer that supplies nutrients the growing crops actually need. |
+| 定点读书 / Read a book | 点书本展开书目圆环，选一本，再选奶奶的站位。她用身上或书架里的书，留一次耐久，读完归架。Open the book wheel, choose a cover, then mark where she should stand. She reads an available copy, keeps a charge in reserve and returns it to a bookcase. |
+| 照料、浇水、采收 / Tend, water, harvest | 选对应功能，再标出这一片作物的中心。Mark the center of the batch. |
+| 播种指定作物 / Sow a chosen crop | 在奶奶身旁选具体作物的种子和数量，再标出种植区。Select typed seeds and quantity beside her, then mark the plot. |
+| 做好战斗准备 / Prepare for combat | 从轮盘直接下令。Select the action on the wheel. |
+| 照料皮弗娄牛 / Train a Beefalo | 选战牛、行牛、宠物牛或普通牛。选择会随家中这头牛存档，奶奶继续接其他指令，并在日常照料时按目标训练。Choose Ornery, Rider, Pudgy or Default. The preference is saved on the home animal and guides ongoing care while other orders remain available. |
+| 做饭与自用菜单 / Cooking and meals | 顶部选食谱分类，书的左侧边选「奶奶的菜单」或「当前任务」，点菜即可加入右页对应清单。点「确定」一起提交。Use the top tabs to browse, then the left-edge tabs to choose whose list you’re editing. Confirm applies both lists. |
+| 锄这片田 / Till this area | 选中地面，奶奶用锄头在圈内可耕的空处开穴。Mark an area to till empty planting spots on farm soil. |
+| 砍这片树 / Chop trees here | 标记树群，奶奶用斧头砍圈内的树。Mark a stand of trees to chop within the circle. |
+| 开采、挖掘 / Mine, dig | 选区域，默认半径四块地皮。镐子用于矿物和地上未开采的石果，铲子用于树桩、农田杂物和可移植的野生资源。奶奶会收取产物，并保留家园种植区。Mark an area for mining or digging. She collects the resulting drops and leaves established garden plants in place. |
+
+轮盘与服务器共用 `wicker_command_area` 的选区。原版 `CASTAOE` 发送主轮盘槽位，服务器同时核对二级选项和地面坐标。农务主项 `farm_menu` 接受 `till/plant/water/tend`，斧头主项 `axe_menu` 接受 `mine/chop/dig`，`manure_menu` 的选点指令是 `fertilize`。其余粪肥指令是 `manure`（交付素食）和 `pasture_manure`（直接出发）。`read` 接受具体书籍 prefab 与站位，`books` 返回书目、对应范围和有可用耐久的书。驯牛使用 `beefalo` 和 `tendency`（`ornery/rider/pudgy/default`）。
+
+The server validates each targeted wheel choice against its root spell and ground position. A read order carries the chosen book prefab. A training order carries the desired native tendency.
+
+打开食谱时默认编辑「当前任务」，每道菜做一锅放进冰箱。「奶奶的菜单」带有她的头像，用来指定她饿了优先做给自己吃的菜。切换左侧书签会保留当前食谱分类和两份清单，同一道菜可以加入两边。点右页菜名可以移除。清空奶奶的菜单并确定，即可恢复自由选餐。
+
+顶部的「我的收藏」「高饱食」「高回血」「高理智」「其他料理」用于浏览。三项回复分类分别从每份 60 饱食、20 生命、15 理智起算，可以重叠。再次点击当前分类可返回全部食谱。点料理角上的星标即可收藏，收藏在本机按玩家保存，浏览时优先显示。
+
+The book opens on Current task. Each dish there requests one batch for the home ice box. The portrait tab sets Wickerbottom’s own preferred meals. Switch lists without losing your filter or selections. A dish can belong to both lists. Click a dish on the right to remove it. Clearing her menu and confirming restores her usual meal choices.
+
+The five top tabs filter recipes. The hunger, health and sanity categories begin at 60, 20 and 15 per serving and can overlap. Click the active filter again to see all recipes. Stars are saved per player on this device and sort favorite dishes first.
+
+奶奶一次接一单。其他玩家可以查看进度，发令人可以撤回。确认前取消瞄准会放弃这次选点，种子仍在玩家身上。交付成功后，剩余物资由奶奶携带。她会先处理追击、危险温度、饥饿掉血等生存问题，再继续指令，普通家务排在指令之后。
+
+The command book can show the current order and its progress. Only its issuer can cancel it. Cancelling the ground preview leaves the selected seeds in the player's inventory. Orders and confirmed progress are saved with the world. Survival takes priority over commands, and commands take priority over ordinary chores.
+
+服务器和客户端都需要同一版模组。运行本项目的真人客户端隔离启动器时，启动器会把模组链接到本机游戏的 mods 目录。The server and joining clients need the same mod version. The local playtest launcher links the mod into the installed client.
+
+## 书架和农田收获 / Bookshelf and harvest
+
+玩家在基地书架上放书。老奶奶根据资源缺口选书，读后归架恢复耐久。理智吃紧时可以吃回理智料理、采绿蘑菇烤熟或戴高礼帽。照明和防雨优先占用装备栏。新建的隔离测试家园在科技区备有三本种植用书。
+
+Wickerbottom borrows player-supplied books and returns them to recharge. She crafts needed items from carried and shared supplies. Farm planning covers one or two crops per batch. Harvested produce goes to salt storage and seeds to the fridge. Available dragonfruit and cracked stone fruit supply dragonpies for the shared fridge.
+
+运行 `python3 -B playtest/harvest_library_world.py` 可在一个隔离世界里观察读书归架、自然回耐久、收火龙果、开石果、做派、分类入库、采烤绿蘑菇，以及取蜘蛛丝制作高礼帽。The fixture supplies the book, whole stone fruit and equipment. Wickerbottom carries out each chore through the normal scheduler. 同局记录 / Server log
+
+原版专服同局记录了五株植物受《应用造林学》影响、书架给原书回耐久，以及一份火龙果派入冰箱。烤绿蘑菇恢复了 15 点理智，她随后取了六个蜘蛛丝制作并戴上高礼帽。A separate offline regression uses the installed crock pot recipes to cook taffy when a planned reading needs more sanity. [回理智料理 / Sanity cooking test](../playtest/unit/sanity_crockpot.lua)
+
+《应用造林学》按原版半径 30 选站位。隔离服里只缺一根树枝，奶奶移到树苗和草丛之间，一次催熟了 1 株树苗和 5 丛草。All six plants advanced after one reading, including the grass already stocked at home. Run `python3 -B playtest/harvest_library_world.py --silviculture` to reproduce the test. 原版专服记录 / Server log
+
+造林读书和砍树后会清理落木、挖树桩，再捡起挖出的木头。隔离专服记录了同一局的读书、还书、伐木、铲桩和拾取。死亡后她回到火堆旁停留，直到附近出现可作祟的试金石。The same run recorded 19 logs in her pack, a stationary ghost beside the hearth, and a native Touch Stone revival. 实测记录 / Server log
+
+## 装备与战斗 / Equipment and combat
+
+队友可以直接把装备递给奶奶。备战时，她先用身上和背包里的合用装备，再看附近可安全拾取的闲置装备、家里未预留的备品，最后才制作。走去捡装备、取箱或准备制作时收到替代品，她会重新选择。夜里换装会留住必需的照明。In two private-server trials, Wilson gave her a spear. Even when she had already started walking to pick up a tentacle spike, she equipped the gifted spear and left the spike on the ground. 原版赠装记录 / Equipment handoff log
+
+池塘有青蛙或蚊子时，她先找安全岸边和及时可用的其他水源。确实要清场时，她会观察敌人的攻击动作，闪避后用手里的武器反击。原版专服里，一只青蛙打断取水，她用长矛三击将其击杀，回到同一个池塘打水，再浇原来的地块。She resumed the interrupted irrigation job and had 39 of 40 uses left after watering. 取水与浇地记录 / Irrigation log
+
+普通猎犬单独追来时可以交战。第二只可能同时咬到她时，她会撤退。付过饵的疯猪继续按刷粪任务的节奏处理。A private server recorded a five-hit hound kill, a mosquito disengagement and a retreat of 24 game units from two overlapping hounds. 战斗与撤退记录 / Combat log
+
+在项目目录运行 `python3 playtest/gear_stow_world.py --gift` 可复现队友赠装，`python3 playtest/combat_world.py` 可复现遭遇战，`python3 playtest/pond_night_world.py --case clear` 可复现打蛙后恢复浇水。Each command starts its own disposable offline server.
+
+### 缝补与赶路 / Repairs and travel
+
+奶奶会检查穿戴物、物品栏和背包里的衣物与暖石。默认在穿或应季衣物剩 30% 耐久时安排缝补，非当季备用衣物剩 15% 时安排，暖石按原版耐用次数提前两次安排。暖石冷热由温度组件决定，缝补看它的耐久。她先用随身针线包或胶带，再找附近闲置工具或基地库存。缺工具时，按当前原版配方和现有材料制作。She records a repair after the item's durability rises and the sewing tool spends one use.
+
+空手或当前手持物可以收起时，她默认用步行手杖。需要手持照明、撑伞、战斗或用工具时让出手位。隔离服中，她持杖以原版 1.25 倍移速赶路，换斧连续砍十下放倒桦树，又换回同一根杖返程。同一局也完成了暖石、雨伞、眼球伞和松软背心的四次修补。Run `python3 playtest/repair_cane_world.py` to exercise native sewing, cane travel and switching to and from an axe in one private world. 原版动作与存档记录 / Server and save evidence
+
+## 袭击、天气与日常照料 / Raids, weather and care
+
+| 情况 / Situation | 她会怎么做 / Behaviour |
+|---|---|
+| 首领靠近基地 | 听到巨鹿或熊獾的本地预警就中断家务。撤离时考虑附近建筑、队友、牛群和地陷。她会在外面等到巨兽和返程路线都安全。Local warnings and nearby destructive giants interrupt chores. She moves away from camp and checks the route before returning. |
+| 夜里饿了 | 先吃随身口粮。需要从冰箱取食时检查整段路的光照，有随身灯就先装备。专用服零客户端时，附近点燃的石头火堆也能用原版火光照亮她。She checks the route from the fire to the food store. A separate zero-client trial recorded 101 consecutive lit samples at a burning firepit. 隔离服记录 / Evidence |
+| 作物缺水 | 优先用池塘给水壶打水。草地池塘通常在黄昏或夜间更安全，沼泽池塘通常在白天更安全。她会比较两种池塘的实际刷怪时间、两岸路线、往返照明和作物本阶段剩余时间。可以换塘、换岸、稍等，或在来不及时用队伍预留之外的冰。打水后检查壶里水量，浇地后检查实际湿度。She compares the round trip with the crop’s deadline and verifies both the refill and the watering. |
+| 路上遇到蛙蚊 | 任何时段、做任何家务时，青蛙或蚊子靠近都能触发撤离。她会找能通行、有足够照明、能和近身动物都拉开距离的路。蚊子能飞过围栏。脱险后重新查看农田，跳过队友已经处理的作物。She avoids live frogs and mosquitoes on any errand and resumes from the field’s actual state. |
+| 夏季与冬季 | 出门前按往返时间、气温、衣物剩余耐久和暖石状态估算体温。需要时换装、冷藏暖石或去可用的冷热源旁调温，再评估行程。She budgets insulation for the round trip and rechecks conditions before departure. |
+| 家牛驯化 | 饥饿时喂蒸树枝，原版当天还能获得刷毛收益时用牛刷。牛有食物消化时已经在涨驯化度。符合骑乘条件时也可短骑，收回自己打开的门。完全驯服后停止照料。Steamed Twigs, brushing and short rides use the native beefalo components. A salt lick helps preserve progress. |
+
+服务器日志中的 `INCIDENT` 记录原版提供的死亡原因和伤害来源，也记录观察到的家园建筑被破坏或烧毁。最近 32 条随世界存档保存。The last 32 incident records are saved with the world.
+
+## 荧光果、猪村和石果 / Bulbs, manure and stone fruit
+
+| 家务 / Chore | 决策与原版动作 / Behaviour |
+|---|---|
+| 去洞穴补灯果 | 家里有冰箱时，背包加基地的默认目标是 80 枚。缺一组才专程出发。空库且背包、冰箱和灯具都能支持两组时采 80 枚；缺一组或只装得下一组时采 40 枚。她先备口粮和返程照明，经原版洞口进出，回家把照明备用以外的果子存进冰箱。遇险、可采的花不足或返程补给吃紧时提前带回已有收获。The default stock target is 80 bulbs. A dedicated trip aims for 40 or 80. Set the stock target on the surface server with `TheWorld.components.wicker_hearth:SetTarget("lightbulb", n)`. |
+| 同一分片有大片荧光花 | 如果在地表发现成片的成熟荧光花，她可直接在当地连续采一至两组，再回家冷藏。途中吃饭或避险后重新查看哪些花还能采。她只把自己采下并实际进包的数量记作收获。She can fill the same order from an observed flower patch on the surface. [离线回归 / Regression](../playtest/unit/light_fuel.lua) |
+| 去猪村刷粪肥 | 专程带四块怪物肉和 40 或 80 份廉价素饵。可混用花瓣、临坏的荧光果和石果肉；取料时扣除照明、口粮和队伍预留，按离开冷藏后的保鲜期选料。凑不够 40 份就先做别的。她把猪引到空地，投足这批饵后再给会触发变身的最后一块肉。疯猪开始吃饵产粪后，利用进食空当打一击、退开，等下一次机会。地上还有本趟可吃的饵时，留住最后一击。安全击杀后回收粪肥和实际战利品。A normal werepig drops two regular meat and one pigskin. Wickerbottom takes the meat to cold storage and the skin to the household stores. |
+| 开石果和盐盒备货 | 默认盐盒目标为 40 份可用果肉，剩 20 份或更少时补货。有足够空位和整果时，连续用镐开、捡起果肉，攒够一组再送盐盒。若盐盒已有库存，按剩余缺口和可用空位合并为一趟。果肉、石头和芽各自记账。新果肉优先保留给厨房，赶得及用的临坏果肉可作猪饵。Set the salt-box target on the server with `TheWorld.components.wicker_hearth:SetTarget("rock_avocado_fruit_ripe", n)`. |
+
+洞穴往返需要地表和洞穴同时启用本模组，并有连通的原版入口。离开分片时把角色、装备、背包和行程写入存档，再通过游戏的分片事务队列交给另一端。到达端写完存档才确认收件。普通玩家仍由原版处理跨服。Both shards share one travelling character record. The surface and cave processes assign their own local entity IDs.
+
+双击「启动测试」会一起启动地表和洞穴。用 `./启动测试.command --from-save 旧测试目录` 会从已有隔离存档复制新世界。旧单分片存档会接入新洞穴，已有双分片的存档会保留原洞穴。玩家下单后，奶奶可以利用发令人地图上已探索到的洞口。如需等待，可以在指南的指令状态里看到原因。The interactive launcher connects both shards and can copy a previous test save. The Guide reports when cave access, fridge space, travel supplies or daylight are holding up a bulb delivery.
+
+运行 `python3 playtest/bulb_shards_world.py --order` 会从空库存下单 40 枚，记录实际采摘、折返和冰箱中新增的一组。隔离双分片专服实测采了 42 枚，40 枚入冰箱，2 枚随身留作灯具燃料。The native test uses a stocked expedition kit and a ripe cave flower patch. 玩家指令实测 / Order receipts
+
+在项目目录运行 `python3 playtest/bulb_shards_world.py` 可一键启动隔离双分片。脚本覆盖空库出发及队友取走一组后的补货，从原版采摘事件记录入包数量，并读取返程后冰箱里的实际库存。It also checks that only one shard owns the character and the same marked inventory item and pickaxe survive each crossing. [双分片场景 / Test harness](../playtest/bulb_shards_world.py)
+
+隔离专服实测中，她从零采了 80 枚，回家后冰箱两格分别为 40 和 38，随身留 2。另一趟从家中冷藏 38、随身 2 出发，实采 40 枚。洞穴岩沿也有单独记录：原版寻路从岩沿找不到起点时，她自行走回脚下有地块的位置。These results come from native server-side harvest, movement and inventory records with no client connected. 整组采集与入库记录 / Batch results
+
+## 家务与喂牛 / Housework and feeding
+
+普通模式以玩家在地表放置的第一座石头火堆为家园，重载时恢复该锚点。隔离模式直接使用测试家园。她会与当前生长阶段需要照料的作物交谈，采六种资源和成熟的普通农作物，捡起掉落的可入库材料，保留口粮，并把多余收成送到能收下它们的冰箱、盐盒或木箱。基础采集范围为火堆周围 28 个世界单位。
+
+家牛的常规喂食线是 20% 饱食度。培养宠物牛倾向时，奶奶在饱食度降到 55% 时就准备蒸树枝，让牛在半饱以上消化。她先找背包、储藏设施、地面和锅里的蒸树枝（`beefalofeed`）。没有成品就从库存取树枝或就近采树苗。她把 4 根树枝放进空锅，只在当前加载的食谱都指向蒸树枝时开锅，等做熟后收取并用原版给予动作喂牛。已有人在使用的锅和装有其他食材的锅留给队友。牛在途中吃饱或完成驯服，就取消针对它的喂食。当前隔离家园使用原版伤害和死亡规则。
+
+进围栏拾粪时，她使用和喂牛相同的开门、进圈、出圈流程。已在隔离服观察到她捡到一份牛粪并关回自己打开的门。晾肉架会预留做饭和出行用的食材，再按剩余需求挂肉、鱼或海带，默认目标为两份干粮。The bot closes the gates she opens and uses surplus ingredients for the drying racks. 同局牛圈记录 · [晾肉架回归](../playtest/unit/drying_rack.lua)
+
+In normal play, the first fire pit a player builds on the surface anchors home chores. Wickerbottom tends plants that need attention at their current growth stage, harvests the six resource crops and ripe regular vegetables around it and stores surplus. The usual feeding threshold is 20% hunger. When training for Pudgy, she tops up with Steamed Twigs at 55% so the animal spends time digesting above half hunger. When needed, she gathers four twigs, uses a free crock pot, and gives the cooked dish to the animal. She leaves fully domesticated beefalo alone. The isolated server has completed a full feeding cycle, including a restart while the pot was cooking.
+
+烹饪按 Auto Cooking 的顺序逐格移料，再调用原版锅的烹饪动作；农田照料借鉴 ActionQueue RB3 的 `INTERACT_WITH`。动作有效性在行走中也会更新：队友先照料了作物、拿走树枝或接手了锅，机器人就取消这一步并重新选目标。The server adapts Auto Cooking’s slot-by-slot transfers and ActionQueue’s interruptible plant interactions to stock inputs. [Auto Cooking](https://steamcommunity.com/sharedfiles/filedetails/?id=2033458869) · [ActionQueue RB3](https://steamcommunity.com/sharedfiles/filedetails/?id=2873533916)
+
+目标服务器将 Auto Stack and Pick Up 配为地面自动合堆，自动拾取关闭。两堆树枝合并时，老奶奶会重新寻找剩下的物堆，走过去执行原版拾取，再按背包增量结算。Show Me (New) 可供玩家查看牛的状态和土壤养分。默认一键隔离世界只加载本模组。The target server uses ground stacking. The bot walks to the surviving stack and uses the stock pickup action. The default isolated launcher enables only Autonomous Wickerbottom. [Auto Stack and Pick Up](https://steamcommunity.com/sharedfiles/filedetails/?id=1803285852) · [Show Me (New)](https://steamcommunity.com/sharedfiles/filedetails/?id=2287303119)
+
+布局参考了 Klei 论坛玩家 Yifei_ 对厨房、仓储和种植区的分区设计。The zoning draws on Yifei_’s base showcase. [Klei Forums · Some pictures of my base decoration](https://forums.kleientertainment.com/forums/topic/162877-some-pictures-of-my-base-decoration-not-sure-whether-it-will-be-updated/)
+
+## 已知范围 / Scope
+
+地表服务器上的薇克巴顿使用原版玩家实体。隔离服曾在零客户端时观察到她进入 `AllPlayers`，Lua 和网络用户 ID 都为空。建家前，她会找口粮和火把材料。长途家务出发前会检查返程所需的饱食和照明，必要时取食物或做适合带出门的饭。猎犬预警时，她会寻找有退路的地点，避开牛和队友。死亡后会作祟半径十块地皮内可用的试金石。附近没有可用试金石时，她回到火堆旁等待队友救援。一次湿冷返程中，她戴上冬帽，逃脱蜘蛛战士并回到家园中心附近，剩余 107.6 生命，随后完成了一株作物的照料。记录保留了此前两次失败，便于重现。长期多人运行仍待观察。隔离服实测记录
+
+The surface server controls a stock player entity with no authenticated user session. Before a base exists, she looks for food and torch materials. Before a longer trip, she budgets food and light for the return. Hound warnings trigger a retreat. As a ghost she haunts a usable Touch Stone within ten turf tiles or returns to the base to wait for a teammate. During a separate wet return she equipped a winter hat, escaped a spider warrior and reached home with 107.6 health and resumed tending crops. Long multiplayer sessions remain unmeasured. Dedicated server observations
+
+零客户端时，原版火把的灯光实体可能休眠。服务器保持机器人装备上的原版灯光实体活动后，实测她在黄昏制作火把、入夜装备、度过完整 60 秒黑夜，期间黑暗持续 0.3 秒，查理攻击 0 次。On the empty dedicated server, her crafted torch lit the area through a full night. 同局日志 / Session log
+
+普通配置会把任务结果和估计随世界存档保存。把模组选项 **World experience** 设为 **Use learned estimates**，决策机就会使用本基地已经记录的厨房耗时、交易往返、农田收成和撤退路线结果。控制台可用 `TheWorld.components.wicker_experience:SetLearning(true)` 切换当前世界。中断的旅程会留下原因，只有可归因的样本用于相应的时间或产量估计。
+
+The default collects observations. Enabling **Use learned estimates** uses that world's measurements in future decisions. The team’s reserves, native action checks and survival rules apply in both modes.
+
+奶奶会把相邻菜畦当作一趟家务来做。每个动作结算后，她再看哪些地块水分不足、哪些作物还需要照料、哪些已经成熟。有可做的农活就留在这片田，缺水就补水，危险解除后按现场情况接着做。普通家务之间的行走时间、距离和立即折返的次数随基地记录，例如从田边走远摘草后马上回来浇水。启用学习后，同等优先级下，经常要折返的活会排后。双击 `启动测试.command` 开的家园默认启用学习。
+
+Wickerbottom checks soil and crops after each action and finishes the bed while work is feasible. For ordinary chores, she records walking time, distance, and whether the next visit took her straight back. The one-click home playtest uses those estimates by default. Refilling a can, following a player order, and escaping danger are excluded from the backtracking penalty.
+
+一键隔离测试期间可在终端输入 `m 喂牛`、`m 遇袭撤退` 等标记，同一局的 `performance.jsonl` 会区分各段。文件记录专用服进程常驻内存、模拟更新之间的实际间隔，以及机器人执行一次决策的耗时。
+
+During a one-click isolated session, enter `m NAME` to label the next scenario. The session’s `performance.jsonl` records dedicated process RSS, wall-clock intervals between simulation updates, and time spent in the bot’s decision ticks.
+
+本机三个参考模组均为客户端模组。Auto Walking（2849308125）的路径跟随和取消逻辑可用于后续设计服务器导航。Auto Cooking（2033458869）的食材选择可用来设计烹饪计划。Geometric Placement（351325790）的网格吸附适合生成放置候选点。服务器仍需通过原版输入和规则执行各自的动作。
+
+The three locally identified references are client-only. Auto Walking (2849308125) offers path following and cancellation ideas. Auto Cooking (2033458869) offers ingredient-selection logic for meal planning. Geometric Placement (351325790) offers grid-snapped placement candidates. Server execution still goes through the corresponding stock inputs and rules.

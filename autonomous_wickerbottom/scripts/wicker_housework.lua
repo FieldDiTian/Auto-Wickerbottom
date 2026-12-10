@@ -55,7 +55,20 @@ function House:eachStock(visit)
     end
 end
 
+-- Stock counts are read many times per decision pass. Memoize them on the
+-- sim time and the stock version (bumped by any inventory or container event
+-- and by every confirmed native action), and hand out copies.
+local Perception=require("robot/perception")
+local function copyCounts(t)
+    local b={}
+    for k,v in pairs(t) do b[k]=v end
+    return b
+end
 function House:counts()
+    return copyCounts(Perception.Memo("house_counts",self,function() return self:countStock() end))
+end
+
+function House:countStock()
     local counts = {preparedfood=0}
     self:eachStock(function(item)
         local units = item.components.stackable and item.components.stackable:StackSize() or 1
@@ -89,8 +102,8 @@ function House:available(target)
     return not Storage.IsPlayerSupply(target.prefab) and (self.retry[target] or 0) <= GetTime()
 end
 
-function House:failed(target)
-    self.retry[target] = GetTime() + 12
+function House:failed(target,delay)
+    self.retry[target] = GetTime() + (delay or 12)
 end
 
 local function keepStockValidity(action,valid)
@@ -100,6 +113,15 @@ local function keepStockValidity(action,valid)
 end
 
 function House:action(target, wanted, item, valid, settled, label)
+    -- The Guide worker supplies its marked-area maturity and loot checks.
+    -- Autonomous picking uses the connected planting around the crop.
+    if wanted==ACTIONS.PICK and target.plant_def and label~="HARVEST_MARKED_CROP" then
+        local original=valid
+        valid=function()
+            return not Giants.Pending(TheWorld.components.wicker_hearth)
+                and require("wicker_crop_group").Ready(target) and (not original or original())
+        end
+    end
     if not self:available(target) or (valid and not valid()) then return false end
     local picker = self.actor.components.playeractionpicker
     local action
@@ -263,7 +285,7 @@ function House:homeward(home,submit)
         local a=heading+offset*math.pi/4
         local p=Vector3(home.x+3.5*math.cos(a),0,home.z+3.5*math.sin(a))
         local map=TheWorld.Map
-        if map:IsPassableAtPoint(p:Get()) and not map:IsPointNearHole(p) and not map:IsGroundTargetBlocked(p) then
+        if map:IsPassableAtPoint(p:Get()) and not require("wicker_land_navigation").NearHole(map,p) and not map:IsGroundTargetBlocked(p) then
             local send=submit or self.submit
             send(BufferedAction(self.actor,nil,ACTIONS.WALKTO,nil,p))
             return true
@@ -421,7 +443,8 @@ function House:scan(home)
     self.materialHome=home
     local actor = self.actor
     local center = home or actor:GetPosition()
-    self.nearby = TheSim:FindEntities(center.x, 0, center.z, home and Storage.RADIUS or 12, nil, EXCLUDE)
+    self.nearby = home and require("wicker_home_range").Entities(home,Storage.RADIUS,EXCLUDE)
+        or TheSim:FindEntities(center.x,0,center.z,12,nil,EXCLUDE)
     local bound=self.chore and self.chore.binding
     local guid=bound and bound.guid
     table.sort(self.nearby,function(a,b)
@@ -429,6 +452,9 @@ function House:scan(home)
         return actor:GetDistanceSqToInst(a)<actor:GetDistanceSqToInst(b)
     end)
     self.stores = {}
+    Perception.Watch(actor)
+    local pack=actor.components.inventory:GetOverflowContainer()
+    if pack and pack.inst then Perception.Watch(pack.inst) end
     if not home then return end
     local cold,dry,chests={},{},{}
     local hearth=TheWorld.components.wicker_hearth
@@ -441,7 +467,10 @@ function House:scan(home)
         end
     end
     for _,group in ipairs({cold,dry,chests}) do
-        for _,ent in ipairs(group) do self.stores[#self.stores+1]=ent end
+        for _,ent in ipairs(group) do
+            self.stores[#self.stores+1]=ent
+            Perception.Watch(ent)
+        end
     end
 end
 
@@ -460,9 +489,12 @@ function House:observe(home)
     local function target(v)
         return {entity=v, distance=math.sqrt(actor:GetDistanceSqToInst(v))}
     end
+    s.inExtension=home and require("wicker_home_range").InExtension(actor:GetPosition())
+    s.backpack=require("wicker_backpack").Observe(self)
     local feedInPot, freePot, doneMeal = nil, false, false
     local bound=self.chore and self.chore.binding
     local focus=bound and bound.guid
+    local maturity={}
     local ripePriority=-1
     local potStates={}
     local Feed=require("wicker_beefalo_feed")
@@ -514,7 +546,7 @@ function House:observe(home)
                 -- The field observer owns managed crops for the entire visit.
                 -- Keep an immediately needed food harvest available to survival.
                 local fieldCrop=crop and Farm.ManagedPlant(home,v)
-                if room and needed and (not fieldCrop or need=="hunger") and (home or food)
+                if room and needed and not fieldCrop and (not crop or require("wicker_crop_group").Ready(v,maturity)) and (home or food)
                     and priority>ripePriority and (not s.ripe or s.ripe.entity.GUID~=focus) then
                     ripePriority=priority
                     s.ripe=target(v)

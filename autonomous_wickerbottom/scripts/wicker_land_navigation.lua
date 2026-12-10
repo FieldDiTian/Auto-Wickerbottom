@@ -13,10 +13,105 @@ local function onLand(map,x,z,deck)
     return map:IsAboveGroundAtPoint(x,0,z) or deck and map:GetPlatformAtPoint(x,0,z)==deck
 end
 
-local function footing(map,x,z,r,deck)
+-- Map:IsPointNearHole runs one FindEntities per point. Route and reading-site
+-- checks sample hundreds of points per pass, nearly always with no hole in
+-- sight. Fetch the "groundhole" entities once per frame for a 48-unit area
+-- and apply the game's own test to that list: the same answer, one query.
+-- Only the stock implementation is replaced; scripted maps keep their own.
+local HOLE_TAGS={"groundhole"}
+local HOLE_AREA=48
+local holeArea
+-- For the stock function, the index of its private DEPLOY_EXTRA_SPACING
+-- upvalue (raised at run time as prefabs register spacing); false otherwise.
+local stockHole={}
+local function spacingSlot(fn)
+    local slot=stockHole[fn]
+    if slot==nil then
+        slot=false
+        local info=debug and debug.getinfo and debug.getinfo(fn,"S")
+        if info and type(info.source)=="string" and info.source:find("components/map",1,true) and debug.getupvalue then
+            for i=1,16 do
+                local name=debug.getupvalue(fn,i)
+                if name==nil then break end
+                if name=="DEPLOY_EXTRA_SPACING" then slot=i break end
+            end
+        end
+        stockHole[fn]=slot
+    end
+    return slot
+end
+
+local function holesAround(x,z,reach)
+    local now=GetTime()
+    local a=holeArea
+    if a and a.time==now then
+        local dx,dz=x-a.x,z-a.z
+        if dx*dx+dz*dz<=(HOLE_AREA-reach)^2 then return a.list end
+    end
+    local found=TheSim:FindEntities(x,0,z,HOLE_AREA,HOLE_TAGS)
+    holeArea={time=now,x=x,z=z,list=found}
+    return found
+end
+
+function Nav.NearHole(map,pt,range)
+    range=range or .5
+    local fn=map.IsPointNearHole
+    local slot=spacingSlot(fn)
+    local spacing=slot and select(2,debug.getupvalue(fn,slot))
+    local reach=type(spacing)=="number" and spacing+range
+    if not reach or reach>HOLE_AREA*.25 or not TheSim or not TheSim.FindEntities then
+        return map:IsPointNearHole(pt,range)
+    end
+    local x,z=pt.x,pt.z
+    local list=holesAround(x,z,reach)
+    if #list==0 then return false end
+    -- The stock loop visits the query result nearest first.
+    local near={}
+    for _,hole in ipairs(list) do
+        if hole:IsValid() then
+            local hx,_,hz=hole.Transform:GetWorldPosition()
+            local d=(hx-x)^2+(hz-z)^2
+            if d<=reach*reach then near[#near+1]={hole=hole,d=d} end
+        end
+    end
+    table.sort(near,function(a,b) return a.d<b.d end)
+    for _,row in ipairs(near) do
+        local hole=row.hole
+        local radius=(hole._groundhole_outerradius or hole:GetPhysicsRadius(0))+(hole._groundhole_rangeoverride or range)
+        if row.d<radius*radius then
+            local inner=hole._groundhole_innerradius
+            return inner==nil or row.d>=inner*inner
+        end
+    end
+    return false
+end
+
+-- Passable ground that is not at a sinkhole or similar ground hole.
+function Nav.Ground(pt)
+    local map=TheWorld.Map
+    return map:IsPassableAtPoint(pt.x,0,pt.z) and not Nav.NearHole(map,pt)
+end
+
+local function probe(map,x,z,r,deck)
     return onLand(map,x,z,deck) and onLand(map,x-r,z,deck) and onLand(map,x+r,z,deck)
         and onLand(map,x,z-r,deck) and onLand(map,x,z+r,deck)
-        and map:IsPassableAtPoint(x,0,z) and not map:IsPointNearHole(Vector3(x,0,z))
+        and map:IsPassableAtPoint(x,0,z) and not Nav.NearHole(map,Vector3(x,0,z))
+end
+
+-- Route checks re-test the same land points many times per second (each
+-- decision pass and each frame's action validation). Terrain is static and
+-- sinkholes come and go over minutes, so a 5 s cache keyed at 1/16 unit is
+-- exact for repeated points. Platform (boat) footing is never cached.
+local footingCache=require("robot/perception").TTLCache(5,20000)
+local function footing(map,x,z,r,deck)
+    if deck or map~=TheWorld.Map then return probe(map,x,z,r,deck) end
+    local key=math.floor(x*16+.5)..":"..math.floor(z*16+.5)..":"..math.floor(r*100+.5)
+    local hit=footingCache:Get(key)
+    if hit==nil then
+        hit=probe(map,x,z,r,deck) and true or false
+        footingCache:Set(key,hit)
+    end
+    return hit
 end
 
 -- A segment may start on the wrong side of the graphics overhang when the
@@ -50,7 +145,7 @@ end
 
 function Nav.Surface(p)
     local map=TheWorld.Map
-    if not map:IsPassableAtPoint(p:Get()) or map:IsPointNearHole(p) then return nil end
+    if not map:IsPassableAtPoint(p:Get()) or Nav.NearHole(map,p) then return nil end
     local deck=map:GetPlatformAtPoint(p:Get())
     if deck then return deck end
     if not map.IsAboveGroundAtPoint or map:IsAboveGroundAtPoint(p:Get()) then return false end

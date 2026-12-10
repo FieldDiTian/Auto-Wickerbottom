@@ -58,6 +58,7 @@ local function closest(actor, radius, predicate, tags)
     return best
 end
 
+local PURSUIT_STALEMATE=30
 function Survival.Danger(actor)
     if Ghost.Status(actor) then return "ghost" end
     if not actor._wickerWatchCombat then
@@ -78,12 +79,29 @@ function Survival.Danger(actor)
     end
     local shade=require("wicker_brightshade").Near(actor:GetPosition())
     if shade then return "brightshade",shade end
+    -- A creature that keeps her targeted but neither closes in nor lands a
+    -- hit for half a minute (blocked by a wall, water or its leash) is a
+    -- stalemate, not a chase. It must not pin her in place while cold,
+    -- hunger or darkness keep costing health.
+    local watch=actor._wickerPursuitWatch or setmetatable({},{__mode="k"})
+    actor._wickerPursuitWatch=watch
+    local function stale(ent)
+        local now,d=GetTime(),math.sqrt(actor:GetDistanceSqToInst(ent))
+        local w=watch[ent]
+        local hit=ent==actor._wickerLastAttacker and actor._wickerHitTime or -math.huge
+        if not w or hit>w.hit or d<w.closest-2 then
+            watch[ent]={since=now,closest=d,hit=hit}
+            return false
+        end
+        return now-w.since>=PURSUIT_STALEMATE
+    end
     local function pursuing(ent)
         return ent and not Pond.Kind(ent) and ent:IsValid() and ent.components.combat and (ent.components.combat.target==actor
             or ent==actor._wickerLastAttacker and GetTime()-actor._wickerHitTime<2)
             and not (ent.components.health and ent.components.health:IsDead())
             and not (ent.components.sleeper and ent.components.sleeper:IsAsleep())
             and not (ent.components.freezable and ent.components.freezable:IsFrozen())
+            and not stale(ent)
     end
     local threat = closest(actor, 15, function(ent)
         return pursuing(ent)
@@ -225,7 +243,8 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
             budget=math.max(budget,4*TUNING.SEG_TIME)
         end
         house:eachStock(function(v,held)
-            if not held and spare(v,true) then consider(v) end
+            local owner=v.components.inventoryitem and v.components.inventoryitem.owner
+            if not held and (not owner or house:available(owner)) and spare(v,true) then consider(v) end
         end)
         if item then
             if inspect then return true end
@@ -377,6 +396,49 @@ function Survival.PackFireKit(h,home)
     return false
 end
 
+local function campHasHearth(home)
+    for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,24,{"structure"},{"INLIMBO","burnt"})) do
+        if v.prefab=="firepit" or v.prefab=="coldfirepit" or v.prefab=="dragonflyfurnace" then return true end
+    end
+    return false
+end
+
+-- An established camp may have no accessible hearth or grass for torches.
+-- A stock stone fire pit uses logs and rocks and can be relit for many nights.
+function Survival.HomeFirepit(h,home)
+    local a=h.actor
+    if not home or not TheWorld.state.isday or not TheWorld.state.season or not TheWorld.Map
+        or not TheWorld.Map.CanDeployRecipeAtPoint or a:GetPosition():DistSq(home)>24^2
+        or a.components.hunger:GetPercent()<.4 or campHasHearth(home) then return end
+    local stock=h:counts()
+    local recipe
+    for _,name in ipairs(TheWorld.state.issummer and {"coldfirepit","firepit"} or {"firepit"}) do
+        local definition=GetValidRecipe(name)
+        if definition and (a.components.builder:IsBuildBuffered(name) or name=="coldfirepit" and (stock.nitre or 0)>=2
+            or name=="firepit" and (stock.rocks or 0)>=12 and (stock.log or 0)>=2)
+            and Knowledge.PlanPlacement(h,definition) then recipe=definition;break end
+    end
+    if not recipe then return end
+    for _,radius in ipairs({9,12,16}) do
+        for i=0,7 do
+            local angle=i*math.pi/4
+            local p=Vector3(home.x+radius*math.cos(angle),0,home.z+radius*math.sin(angle))
+            if TheWorld.Map:GetTileAtPoint(p:Get())~=WORLD_TILES.FARMING_SOIL and TheWorld.Map:CanDeployRecipeAtPoint(p,recipe,0,a)
+                and Forage.SafePoint(a,p) and require("wicker_land_navigation").Leg(a,a:GetPosition(),p,true) then return recipe,p end
+        end
+    end
+end
+
+function Survival.BuildHomeFirepit(h,home)
+    local recipe,point=Survival.HomeFirepit(h,home)
+    if recipe then
+        return Knowledge.Place(h,recipe,point,function()
+            local current=h.currentHome and h.currentHome() or home
+            return current and current:DistSq(home)<1 and not campHasHearth(home)
+        end)
+    end
+end
+
 local function emergencyFire(house,cool,raid)
     local actor=house.actor
     local name=cool and "coldfire" or "campfire"
@@ -388,7 +450,7 @@ local function emergencyFire(house,cool,raid)
     local speed=math.max(1,actor.components.locomotor:GetRunSpeed())
     local function canPlace(p,dist)
         if raid and not require("wicker_raid").AllowsApproach(raid,pos,p) then return false end
-        if not TheWorld.Map:CanDeployRecipeAtPoint(p,recipe,0,actor) or TheWorld.Map:IsPointNearHole(p) then return false end
+        if not TheWorld.Map:CanDeployRecipeAtPoint(p,recipe,0,actor) or require("wicker_land_navigation").NearHole(TheWorld.Map,p) then return false end
         if dist>2.5 then
             if grue and grue.level~=nil and not actor:IsInLight() and (grue.nextHitTime or 0)<dist/speed+2 then return false end
             if not require("wicker_land_navigation").Leg(actor,pos,p,true) then return false end
@@ -397,8 +459,10 @@ local function emergencyFire(house,cool,raid)
                 if not Forage.SafePoint(actor,pos+(p-pos)*(i/steps)) then return false end
             end
         end
-        for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,5,nil,{"INLIMBO","FX"})) do
-            if v~=actor and (v.components.burnable or v:HasTag("structure")) then return false end
+        if not cool then
+            for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,5,nil,{"INLIMBO","FX"})) do
+                if v~=actor and v.components.burnable then return false end
+            end
         end
         return true
     end
@@ -627,11 +691,23 @@ local function lighting(house)
     if require("wicker_equipped_light").Settling(actor) then
         return false,"waiting for the equipped lamp to illuminate the player",.6,"lamp_waking"
     end
-    for _,item in ipairs(actor.components.inventory:FindItems(function(i) return lightSeconds(i)>0 end)) do
+    -- A refillable lantern or miner hat before a torch, then the longest-lasting.
+    local lamps=actor.components.inventory:FindItems(function(i) return lightSeconds(i)>0 end)
+    table.sort(lamps,function(a,b)
+        local ta,tb=a.prefab=="torch",b.prefab=="torch"
+        if ta~=tb then return tb end
+        local sa,sb=lightSeconds(a),lightSeconds(b)
+        if sa~=sb then return sa>sb end
+        return a.GUID<b.GUID
+    end)
+    for _,item in ipairs(lamps) do
         local eq=item.components.equippable
         local worn=eq and eq.equipslot and actor.components.inventory.equipslots[eq.equipslot]
         if eq and not eq:IsEquipped() and not eq:IsRestricted(actor)
-            and not (worn and worn.prefab==item.prefab and lightSeconds(worn)>0) and equip(house,item) then return true end
+            and not (worn and worn.prefab==item.prefab and lightSeconds(worn)>0) and equip(house,item) then
+            actor._wickerDarkLampAt=GetTime()
+            return true
+        end
     end
     local function needed() return not portable(actor) and Dark.Unsafe(actor) end
     if Dark.NearbyLamp(house,lightSeconds,false,3,needed) then return true end
@@ -651,7 +727,12 @@ local function lighting(house)
     local time=grue and grue.nextHitTime or 5
     local speed=actor.components.locomotor:GetRunSpeed()
     if Dark.WalkToLight(house,math.max(3,(time-.5)*speed)) or Dark.NearbyLamp(house,lightSeconds,false,nil,needed) then return true end
-    if star(house,false) or star(house,true) or emergencyFire(house,false) then return true end
+    if star(house,false) or star(house,true) then return true end
+    -- Summer preparation buffers an endothermic fire. It also gives native
+    -- light, including in a crowded camp where an ordinary fire could spread.
+    local builder=actor.components.builder
+    local cool=builder and builder.IsBuildBuffered and builder:IsBuildBuffered("coldfire") and actor.components.temperature:GetCurrent()>12
+    if cool and emergencyFire(house,true) or emergencyFire(house,false) then return true end
     local radius=math.max(4,math.min(20,(time-2)*speed))
     if Forage.TorchMaterial(house,radius,false) then return true end
     if Dark.WalkToLight(house) then return true end
@@ -731,7 +812,7 @@ local function lightNeed(house,home)
     local state=TheWorld.state
     local untilDark,left=Survival.NightWindow()
     if left==0 then return false end
-    if Dark.Moonlit(actor) or state.isday and untilDark>math.min(90,TUNING.TOTAL_DAY_TIME*.2) then return false end
+    if state.isnight and Dark.LitHere(actor) or Dark.Moonlit(actor) or state.isday and untilDark>math.min(90,TUNING.TOTAL_DAY_TIME*.2) then return false end
     local _,_,supply=portable(actor)
     local trip=home and actor:GetPosition():Dist(home)/math.max(1,actor.components.locomotor:GetRunSpeed()) or left
     local shelterLight=0
@@ -756,7 +837,7 @@ function Survival.BackupLamp(house,home)
     local _,_,seconds=portable(house.actor)
     local dark,night=Survival.NightWindow()
     if dark<40 or night==0 or seconds>=math.min(night+10,100)
-        or house.actor.components.hunger:GetPercent()<(seconds>0 and .40 or .24) then return false end
+        or house.actor.components.hunger:GetPercent()<(seconds>0 and .40 or .24) or Survival.HomeLamp(house,home) then return false end
     if Knowledge.Plan(house,"torch",true) then return "craft" end
     local localMaterial=Forage.LocalTorchMaterial(house,seconds==0)
     if localMaterial then return localMaterial end
@@ -796,6 +877,7 @@ local function nightFireDemand(house,fire)
         or actor.components.playervision and actor.components.playervision:HasNightVision() then return end
     local f=fire.components.fueled
     if not f then return end
+    if Dark.LitHere(actor) and (not activeFire(fire) or Dark.ExternalEmitterAt(actor,actor:GetPosition(),fire)) then return end
     local rate=math.max(.01,f.rate*f.rate_modifiers:Get())
     local burning=activeFire(fire)
     if burning and Dark.HearthRadius(fire)<=0 then return end
@@ -839,7 +921,11 @@ local function gearToPack(house)
         local priority=lampsToPack[item.prefab] or coversToPack[item.prefab]
         if priority and (not rank or priority<rank) and house:available(item) then
             local ii,eq=item.components.inventoryitem,item.components.equippable
-            local idle=lampsToPack[item.prefab] and not enteringCave and (not TheWorld.state.isnight and Dark.Daylight(actor,Survival.NightWindow) or Dark.Moonlit(actor))
+            -- At night a lamp equipped against darkness stays on for 30 s, and
+            -- only a fire with 30 s of fuel left replaces it: a dying fire
+            -- passes a 5 s check yet leaves her dark the moment it is stowed.
+            local recent=actor._wickerDarkLampAt and GetTime()-actor._wickerDarkLampAt<30
+            local idle=lampsToPack[item.prefab] and not enteringCave and (Dark.Daylight(actor,Survival.NightWindow) or TheWorld.state.isnight and not recent and Dark.LitHere(actor) and (Dark.FixedLightAt(actor,actor:GetPosition(),30)~=nil or Dark.ExternalEmitterAt(actor,actor:GetPosition())))
                 or coversToPack[item.prefab] and not Rain.NeedsWornCover(actor,item) and not Climate.NeedsCover(house,item)
             if idle and ii.cangoincontainer and not ii.islockedinslot and not eq.preventunequipping
                 and not GetGameModeProperty("non_item_equips") then
@@ -872,6 +958,53 @@ function Survival.DayTorch(h)
     if item and item.prefab=="torch" and Survival.NightWindow()>20 and gearToPack(h)==item then return item end
 end
 
+-- A lantern or miner hat already at home beats crafting torches: refill it
+-- instead of burning a torch to nothing. Look in her pack, the home
+-- containers, then the ground inside the home radius.
+local refillable={lantern=true,minerhat=true}
+function Survival.HomeLamp(h,home)
+    if not home or not TheWorld.state.season or TheWorld:HasTag("cave") then return end
+    local actor=h.actor
+    local Storage=require("wicker_storage")
+    if actor:GetPosition():DistSq(home)>Storage.RADIUS^2 then return end
+    local inv=actor.components.inventory
+    for _,v in pairs(inv.equipslots) do if refillable[v.prefab] and lightSeconds(v)>0 then return end end
+    if #inv:FindItems(function(v) return refillable[v.prefab] and lightSeconds(v)>0 end)>0 then return end
+    local best,score
+    local function consider(item,kind)
+        if not refillable[item.prefab] or lightSeconds(item)<=0 or not h:available(item) then return end
+        local keep=h:reserved(item.prefab)
+        if keep>0 and (h:counts()[item.prefab] or 0)<=keep then return end
+        local n=lightSeconds(item)
+        if not score or n>score or n==score and item.GUID<best.item.GUID then best,score={item=item,kind=kind},n end
+    end
+    h:eachStock(function(item,held) if not held then consider(item,"fetch") end end)
+    local Spare=require("wicker_spare_gear")
+    for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,Storage.RADIUS,{"_inventoryitem"},EXCLUDE)) do
+        if refillable[v.prefab] and not v.components.inventoryitem.owner and Spare.Ground(h,v,2*Storage.RADIUS) then consider(v,"pickup") end
+    end
+    return best
+end
+
+-- Fetch it once night is near; a torch is the fallback when home has none.
+function Survival.HomeLampDue(h,home)
+    if not home or not TheWorld.state.season or TheWorld.state.isnight then return end
+    local p=Survival.HomeLamp(h,home)
+    if p and Survival.NightWindow(h.actor)<=150 then return p end
+end
+
+function Survival.TakeHomeLamp(h,home)
+    local p=Survival.HomeLampDue(h,home)
+    if not p then return false end
+    local function needed()
+        local fresh=Survival.HomeLampDue(h,home)
+        return fresh and fresh.item==p.item
+    end
+    if p.kind=="pickup" then return require("wicker_spare_gear").Work(h,p.item,needed,"PICK_UP_HOME_LAMP",2*require("wicker_storage").RADIUS) end
+    local _,n=h.actor.components.inventory:Has(p.item.prefab,1)
+    return h:fetch(p.item.prefab,n+1,needed,function(v) return v==p.item end)
+end
+
 -- Keep two real recipes' worth in the pack. A resident standing by a dying
 -- fire may be unable to walk between separate grass and twig chests at night.
 function Survival.TorchStock(h,home)
@@ -880,7 +1013,7 @@ function Survival.TorchStock(h,home)
     local recipe=GetValidRecipe("torch")
     if not recipe or not h.actor.components.builder:KnowsRecipe(recipe) then return end
     local dark,night=Survival.NightWindow()
-    if dark<20 then return end
+    if dark<20 or Survival.HomeLamp(h,home) then return end
     local _,_,seconds=portable(h.actor)
     local needTorch=night>0 and seconds<night+15
     local campGrass=Survival.WinterCampGrass(h.actor)
@@ -913,7 +1046,7 @@ function Survival.HoldShelter(actor)
 end
 
 function Survival.HoldNightLight(actor)
-    if not TheWorld.state.isnight or not actor:IsInLight() or not Dark.RequiresLight(actor) then return false end
+    if not TheWorld.state.isnight or not actor:IsInLight() or Dark.AmbientLit(actor) then return false end
     local _,_,supply=portable(actor)
     if supply>=3 or actor.components.playervision and actor.components.playervision:HasNightVision() then return false end
     -- At the start of stock night the daylight fades over several seconds.

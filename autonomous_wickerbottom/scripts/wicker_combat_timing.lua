@@ -95,7 +95,7 @@ local function safeLeg(actor,a,b,second,hazards)
         if not map:IsAboveGroundAtPoint(x,0,z) or not map:IsAboveGroundAtPoint(x+r,0,z)
             or not map:IsAboveGroundAtPoint(x-r,0,z) or not map:IsAboveGroundAtPoint(x,0,z+r)
             or not map:IsAboveGroundAtPoint(x,0,z-r) or not map:IsPassableAtPoint(x,0,z)
-            or map:IsPointNearHole(Vector3(x,0,z)) then return end
+            or require("wicker_land_navigation").NearHole(map,Vector3(x,0,z)) then return end
     end
     return require("wicker_dark").WorkAccess(actor,nil,b)
 end

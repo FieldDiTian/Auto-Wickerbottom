@@ -118,7 +118,7 @@ function Birds.Work(h,s,chosen)
         end,"CHECK_OWN_BIRD_TRAP")
     elseif stage=="cage" then
         return h:action(v,ACTIONS.STORE,name,valid,function()
-            local bird=v:IsValid() and v.components.occupiable:GetOccupant()
+            local bird=v:IsValid() and v.components.occupiable and v.components.occupiable:GetOccupant()
             if bird==name then Claims.Items()[name]=nil;return true end
             return false
         end,"HOUSE_CAPTURED_BIRD")
@@ -144,6 +144,10 @@ end
 -- The original MURDER rolls the loot. One input consumed is not proof that
 -- the desired feather (or a meat product) was received.
 function Birds.Process(h,v,valid,product,label)
+    -- Homeostasis tracks naughtiness. Near the Krampus threshold, killing a
+    -- caged bird for feathers is optional and waits for the count to decay.
+    local brain=TheWorld.components.wicker_survivor and TheWorld.components.wicker_survivor.robotBrain
+    if brain and brain.drives and brain.drives.noOptionalKills then return false end
     local a=h.findAction(h.actor.components.playeractionpicker:GetInventoryActions(v,true),ACTIONS.MURDER)
         or h.findAction(h.actor.components.playeractionpicker:GetInventoryActions(v,false),ACTIONS.MURDER)
     if not a then return false end

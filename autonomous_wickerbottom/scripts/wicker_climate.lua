@@ -196,8 +196,29 @@ function Climate.Trip(h,home,seconds,target)
     end
 end
 
+-- Warm up at the fire to a high body temperature, then go to work: away
+-- from the heat she cools, so leaving at the bare minimum would bring her
+-- straight back. Keep warming until the target unless she has left the spot.
+Climate.WarmTarget=function(t) return t.overheattemp-25 end
+local function warmCharge(h)
+    local c=h.winterCharge
+    local a=h.actor
+    local t=a.components.temperature
+    if not c or not t or not t.overheattemp then return end
+    -- Stop at the target, when she leaves the spot, or once this fire has
+    -- warmed her as far as it can (a small campfire may level off lower).
+    local stalled=GetTime()-c.start>20 and (t.rate or 0)<.05
+    if TheWorld.state.issummer or t:GetCurrent()>=Climate.WarmTarget(t) or GetTime()>c.expires or stalled
+        or a:GetPosition():DistSq(c.spot)>12^2 then
+        h.winterCharge=nil
+        return
+    end
+    return {direction="cold",seconds=24,reason="warm up at the fire before going back to work"}
+end
+
 function Climate.Local(h)
-    local risk=Climate.Trip(h,nil,24)
+    local charge=warmCharge(h)
+    local risk=Climate.Trip(h,nil,24) or charge
     local t=h.actor.components.temperature
     if not risk and t and t.rate and t.delta and t.overheattemp then
         -- Native delta already includes nearby heaters, cold flames, wetness
@@ -209,7 +230,13 @@ function Climate.Local(h)
             local gap=hot and limit-current or current-limit
             local rate=hot and t.rate or -t.rate
             local delta=hot and t.delta or -t.delta
-            if rate>0 and delta>0 and delta>=gap and rate*24>=gap then
+            -- Heat from a winter furnace (or cold from a summer ice fire) is
+            -- the point of standing there, not an exposure: the air outside
+            -- reverses it as soon as she walks away. Act only close to the limit.
+            local p=h.actor:GetPosition()
+            local air=GetTemperatureAtXZ and GetTemperatureAtXZ(p.x,p.z)
+            local charging=air and (hot and air<current or not hot and air>current) and gap>8
+            if rate>0 and delta>0 and delta>=gap and rate*24>=gap and not charging then
                 risk={direction=direction,seconds=24,reason=hot and "cool down before heat exposure" or "warm up before cold exposure"}
                 break
             end
@@ -511,7 +538,10 @@ function Climate.SeekSource(h,home,direction,active,refuel,inspect)
     table.sort(sources,function(x,y)return a:GetDistanceSqToInst(x)<a:GetDistanceSqToInst(y) end)
     local coldPit
     for _,v in ipairs(sources) do
-        local heater=v:IsValid() and Climate.StationaryHeater(v)
+        -- The endothermic flame's heater belongs to the fueled structure.
+        -- Evaluating its FX separately can select a weak flame immediately
+        -- after the pit itself was found to need more fuel.
+        local heater=v:IsValid() and v.prefab~="coldfirefire" and Climate.StationaryHeater(v)
         -- Vanilla pits hold fuel on the structure and heat on the fire FX.
         -- At zero fuel there is no heater entity to discover or query.
         local pit=v:IsValid() and heaters[direction][v.prefab] and v.components.fueled
@@ -532,6 +562,15 @@ function Climate.SeekSource(h,home,direction,active,refuel,inspect)
             local fuelNeeded=f and (travel+8)*f.rate*f.rate_modifiers:Get()
             if f and not hot and a.components.temperature:GetCurrent()<8 then
                 fuelNeeded=math.max(fuelNeeded,math.min(f.maxfuel*.5,55*f.rate*f.rate_modifiers:Get()))
+            end
+            local t=a.components.temperature
+            if hot and f and f.maxfuel and t.overheattemp and t.rate and t.rate>=-.02
+                and t:GetCurrent()>=t.overheattemp-18 and GetTemperatureAtXZ
+                and GetTemperatureAtXZ(p.x,p.z)>=t.overheattemp then
+                -- Native cold fire has four heat levels. Eight seconds of
+                -- embers is insufficient when summer air is still warming her.
+                local fraction=t:GetCurrent()>=t.overheattemp-5 and .76 or .51
+                fuelNeeded=math.max(fuelNeeded,f.maxfuel*fraction)
             end
             if point and useful() and (not f or f.currentfuel>=fuelNeeded) then
                 if hot and require("wicker_flingomatic").PauseForPit(h,v,inspect) then return true end
@@ -561,7 +600,19 @@ function Climate.SeekSource(h,home,direction,active,refuel,inspect)
                 return v:IsValid() and active() and safeLeg(a,coldPit.point,true)
             end)
         end
-        return refuel(h,v,home~=nil,true,demand,inspect)
+        local fed=refuel(h,v,home~=nil,true,demand,inspect)
+        if fed then return fed end
+        if hot and coldPit.point and v.components.burnable and v.components.burnable:IsBurning() then
+            if p:DistSq(coldPit.point)>.25 then
+                if inspect then return true end
+                return h:walkOut(v,coldPit.point,function()
+                    return active() and v:IsValid() and v.components.burnable:IsBurning() and safeLeg(a,coldPit.point,true)
+                end)
+            elseif (a.components.temperature.rate or 0)<0 then
+                if inspect then return true end
+                return false,true
+            end
+        end
     end
 end
 
@@ -616,6 +667,14 @@ function Climate.CampNightFire(h,home,survival)
     local temp=a.components.temperature:GetCurrent()
     local hot=TheWorld.state.issummer and temp>=10
     local dark=require("wicker_dark")
+    local dusk,night=survival.NightWindow()
+    if night>0 and dusk<=20 and (survival.LightSupply(a) or math.huge)<math.min(15,night) then
+        local refuge=dark.RainRefuge(h,dusk+night+2)
+        if refuge then
+            if refuge.here then return "continue" end
+            if dark.WorkRainRefuge(h,refuge,"REACH_NIGHT_LIGHT") then return true end
+        end
+    end
     local fires=summerFires(h,p)
     local preferred=hot and "hot" or "cold"
     local shelter
@@ -625,7 +684,11 @@ function Climate.CampNightFire(h,home,survival)
     table.sort(fires,function(x,y)
         if x~=y and (x==shelter or y==shelter) then return x==shelter end
         local first,second=heaters[preferred][x.prefab],heaters[preferred][y.prefab]
-        if first~=second then return first==true end
+        -- On a mild summer night either pit supplies light. A distant
+        -- endothermic pit may be beyond reach before darkness arrives.
+        if first~=second and (not hot or temp>=(a.components.temperature.overheattemp or 70)-18) then
+            return first==true
+        end
         return a:GetDistanceSqToInst(x)<a:GetDistanceSqToInst(y)
     end)
     for _,fire in ipairs(fires) do
@@ -759,6 +822,9 @@ function Climate.Work(h,home,request,refuel,fallback)
     local hot=request.direction=="hot"
     local acted,resting=Climate.SeekSource(h,home,request.direction,active,refuel)
     if acted then return true end
+    if resting and not hot and not h.winterCharge and not TheWorld.state.issummer then
+        h.winterCharge={spot=a:GetPosition(),start=GetTime(),expires=GetTime()+150}
+    end
     if hot and home then
         local summer=require("wicker_summer")
         local ice=summer.Plan(h,home,request)
@@ -798,6 +864,9 @@ function Climate.Work(h,home,request,refuel,fallback)
             end
         end
     end
+    -- While charging toward the warm target, hold the task: a "waiting"
+    -- result lets other chores resume and pull her away after a few degrees.
+    if resting and not hot and h.winterCharge then return "continue" end
     if resting then return false,hot and "cooling beside an endothermic source" or "warming beside a heat source",2,"temperature" end
     if fallback and request.localOnly then
         local acted,why,delay,signal=fallback(h,hot)

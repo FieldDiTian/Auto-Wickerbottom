@@ -17,6 +17,7 @@ require("wicker_pack").Register(env)
 require("wicker_brightshade").Register(AddPrefabPostInit)
 AddComponentPostInit("inventory", require("wicker_guide_inventory").RestoreLegacySlot)
 AddPrefabPostInit("nutrients_overlay",require("wicker_field_moisture").Track)
+AddPrefabPostInit("wickerbottom",require("wicker_activity").Init)
 local Driver = require("wicker_driver")
 local mode = GetModConfigData("mode")
 local testAutoSummon = GetModConfigData("test_auto_summon")
@@ -207,6 +208,9 @@ AddSimPostInit(function()
         if survivor.actor and survivor.actor:IsValid() then return end
         local actor = G.assert(G.SpawnPrefab("wickerbottom"), "Stock Wickerbottom prefab unavailable")
         actor:AddTag("wicker_autonomous_survivor")
+        local function activity() require("wicker_activity").Update(actor,survivor) end
+        activity()
+        actor:DoPeriodicTask(.2,activity)
         ShadowRitual.WatchDeath(actor)
         -- With no client nearby the engine otherwise suspends entity updates.
         actor.entity:SetCanSleep(false)

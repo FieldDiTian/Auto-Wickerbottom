@@ -5,7 +5,17 @@ local Hearth = Class(function(self)
 end)
 
 function Hearth:SetHome(point)
+    if not point or not self.origin or self.origin.x~=point.x or self.origin.z~=point.z then self.areas={} end
     self.origin=point and Vector3(point.x,0,point.z) or nil
+end
+
+function Hearth:IncludeDestination(p)
+    if not self.origin then return end
+    self.areas=self.areas or {}
+    for _,a in ipairs(self.areas) do
+        if a.x==p.x and a.z==p.z then return end
+    end
+    self.areas[#self.areas+1]={x=p.x,z=p.z}
 end
 
 function Hearth:GetHome()
@@ -17,7 +27,7 @@ function Hearth:WatchStructure(ent)
     ent._wickerWatchStructure=true
     local function record(cause,worker)
         local home=self:GetHome()
-        if home and ent:GetPosition():DistSq(home)<=require("wicker_storage").RADIUS^2 then
+        if require("wicker_home_range").Contains(home,ent:GetPosition(),require("wicker_storage").RADIUS) then
             TheWorld.components.wicker_survivor:RecordIncident("building_lost",ent,cause,worker)
         end
     end
@@ -50,7 +60,7 @@ function Hearth:OnSave()
     for _,guid in ipairs(extra or {}) do refs[#refs+1]=guid end
     if gate then refs[#refs+1]=gate end
     return {origin=self.origin and {x=self.origin.x,z=self.origin.z},
-        reserves=self.reserves,targets=self.targets,farmPlans=self.farmPlans,giantHarvest=owned,
+        areas=self.areas,reserves=self.reserves,targets=self.targets,farmPlans=self.farmPlans,giantHarvest=owned,
         pen=gate,exitX=gate and self.exitPoint.x,exitZ=gate and self.exitPoint.z},refs
 end
 
@@ -58,6 +68,7 @@ function Hearth:OnLoad(data)
     self.reserves, self.targets = data.reserves or {}, data.targets or {}
     self.farmPlans = data.farmPlans or {}
     self:SetHome(data.origin)
+    self.areas=data.areas or {}
 end
 
 function Hearth:LoadPostPass(entities, data)

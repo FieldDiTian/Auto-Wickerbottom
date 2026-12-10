@@ -1,3 +1,7 @@
+-- Right-click Wickerbottom to see what she carries, in a chest-style panel
+-- (widgets/wicker_pack_panel). The server owns every item: it sends a
+-- snapshot of her slots twice a second while the panel is open and applies
+-- each slot click with the native inventory calls, like a vanilla container.
 local Pack={}
 local ns="wicker_resident_pack"
 local json=require("json")
@@ -8,21 +12,82 @@ local function canInspect(player,actor)
         and not IsEntityDeadOrGhost(actor) and player:IsNear(actor,5) and CanEntitySeeTarget(player,actor)
 end
 
+local function round(x) return x and math.floor(x*100+.5)/100 or nil end
+
+-- {guid, prefab, stack, texture, durability %, freshness %}
 local function entry(item)
     if not item then return false end
-    local ii=item.components.inventoryitem
-    return {item.GUID,item.prefab,item.components.stackable and item.components.stackable:StackSize() or 1,
-        (ii.imagename or item.prefab)..".tex"}
+    local c=item.components
+    local ii=c.inventoryitem
+    local wear=c.finiteuses or c.fueled or c.armor
+    return {item.GUID,item.prefab,c.stackable and c.stackable:StackSize() or 1,
+        (ii.imagename or item.prefab)..".tex",wear and round(wear:GetPercent()) or nil,
+        c.perishable and round(c.perishable:GetPercent()) or nil}
 end
 
-local function inventory(owner)
-    local inv=owner.components.inventory
-    local function slots(src)
-        local list={}
-        for i=1,src and src:GetNumSlots() or 0 do list[i]=entry(src:GetItemInSlot(i)) end
-        return list
+local function slots(src)
+    local list={}
+    for i=1,src and src:GetNumSlots() or 0 do list[i]=entry(src:GetItemInSlot(i)) end
+    return list
+end
+
+local function snapshot(a)
+    local inv=a.components.inventory
+    local data={main=slots(inv),equip={}}
+    for slot,item in pairs(inv.equipslots) do data.equip[slot]=entry(item) end
+    local pack=inv:GetOverflowContainer()
+    if pack then data.pack={prefab=pack.inst.prefab,slots=slots(pack)} end
+    return data
+end
+
+-- One click on her slot, with the player's cursor as the other hand.
+-- Empty cursor: take the stack (Shift: straight into the player's pack).
+-- Full cursor: place, stack, or swap with what is in the slot.
+local function click(p,a,bag,slot,guid,shift)
+    local pinv,ainv=p.components.inventory,a.components.inventory
+    local src=bag==2 and ainv:GetOverflowContainer() or ainv
+    if not src or slot<1 or slot>src:GetNumSlots() then return end
+    local item=src:GetItemInSlot(slot)
+    if (item and item.GUID or 0)~=guid then return end
+    if item and item.components.inventoryitem.islockedinslot then return end
+    local active=pinv:GetActiveItem()
+    if not active then
+        if not item then return end
+        local n=item.components.stackable and item.components.stackable:StackSize() or 1
+        if shift then
+            if pinv:CanAcceptCount(item,n)<n then return end
+            local moved=src:RemoveItem(item,true)
+            if moved then moved.prevslot,moved.prevcontainer=nil,nil;pinv:GiveItem(moved,nil,a:GetPosition()) end
+        else
+            local moved=src:RemoveItem(item,true)
+            if moved then moved.prevslot,moved.prevcontainer=nil,nil;pinv:GiveActiveItem(moved) end
+        end
+        return
     end
-    return {slots(inv),slots(inv:GetOverflowContainer())}
+    if not src:CanTakeItemInSlot(active,slot) then return end
+    local stacks=item and item.prefab==active.prefab and item.components.stackable and active.components.stackable
+        and item.components.stackable:CanStackWith(active)
+    if item and not stacks then
+        -- Swap: her item goes onto the player's cursor.
+        local held=pinv:RemoveItem(active,true)
+        local mine=src:RemoveItem(item,true)
+        if not held or not mine then return end
+        mine.prevslot,mine.prevcontainer=nil,nil
+        src:GiveItem(held,slot)
+        pinv:GiveActiveItem(mine)
+        return
+    end
+    local n=active.components.stackable and active.components.stackable:StackSize() or 1
+    if stacks then
+        local room=item.components.stackable:RoomLeft()
+        if room<=0 then return end
+        if room<n then
+            item.components.stackable:Put(active.components.stackable:Get(room))
+            return
+        end
+    end
+    local held=pinv:RemoveItem(active,true)
+    if held then src:GiveItem(held,slot) end
 end
 
 function Pack.Register(env)
@@ -42,16 +107,15 @@ function Pack.Register(env)
         if not s then return end
         local a=s.actor
         if TheWorld.components.wicker_survivor.actor~=a or not canInspect(p,a) then close(p);return end
-        local equipped={}
-        for slot,item in pairs(a.components.inventory.equipslots) do equipped[#equipped+1]={slot,entry(item)} end
-        table.sort(equipped,function(x,y) return tostring(x[1])<tostring(y[1]) end)
-        local data=json.encode({inventory(a),inventory(p),equipped,entry(a.components.inventory:GetActiveItem())})
+        local data=json.encode(snapshot(a))
         if data~=s.sent then s.sent=data;tell(p,s.id,data) end
     end
     local serial=0
     local function open(act)
         local p,a=act.doer,act.target
         if not canInspect(p,a) or not p.userid or p.userid=="" or TheWorld.components.wicker_survivor.actor~=a then return false end
+        -- Right-clicking her again closes the panel, like a chest.
+        if p._wickerPack and p._wickerPack.actor==a then close(p);return true end
         close(p)
         serial=serial+1
         p._wickerPack={id=serial,actor=a,timer=p:DoPeriodicTask(.5,refresh)}
@@ -74,51 +138,42 @@ function Pack.Register(env)
     env.AddModRPCHandler(ns,"close",function(p,id)
         if p._wickerPack and p._wickerPack.id==id then close(p) end
     end)
-    env.AddModRPCHandler(ns,"transfer",function(p,id,side,bag,slot,guid)
+    env.AddModRPCHandler(ns,"slot",function(p,id,bag,slot,guid,shift)
         local s=p._wickerPack
-        if not s or s.id~=id or (side~=1 and side~=2) or (bag~=1 and bag~=2)
-            or type(slot)~="number" or slot~=math.floor(slot) then return end
+        if not s or s.id~=id or (bag~=1 and bag~=2) or type(slot)~="number" or slot~=math.floor(slot)
+            or type(guid)~="number" then return end
         local a=s.actor
         if not canInspect(p,a) or TheWorld.components.wicker_survivor.actor~=a then close(p);return end
-        local from=side==1 and a or p
-        local to=(side==1 and p or a).components.inventory
-        local src=from.components.inventory
-        if bag==2 then src=src:GetOverflowContainer() end
-        local item=src and src:GetItemInSlot(slot)
-        if item and item.GUID==guid and item.components.inventoryitem:GetGrandOwner()==from
-            and not item.components.inventoryitem.islockedinslot then
-            local n=item.components.stackable and item.components.stackable:StackSize() or 1
-            if to:CanTakeItemInSlot(item) and to:CanAcceptCount(item,n)>=n then
-                local moved=src:RemoveItem(item,true)
-                if moved then
-                    moved.prevslot,moved.prevcontainer=nil,nil
-                    to:GiveItem(moved,nil,from:GetPosition())
-                end
-            end
-        end
+        click(p,a,bag,slot,guid,shift==true)
         refresh(p)
     end)
-    local screen,last,closed=nil,0,0
+
+    local view,last,closed=nil,0,0
+    local function shut()
+        if view then view:Shut();view=nil end
+    end
     env.AddClientModRPCHandler(ns,"show",function(id,wire)
         if id<last or id<=closed then return end
         last=id
         if wire=="" then
             closed=id
-            if screen then screen:Close();screen=nil end
+            shut()
             return
         end
-        if not screen or screen.ticket~=id then
-            if screen then screen:Close() end
-            screen=require("screens/wicker_pack")(id,function()
-                closed=math.max(closed,id)
-                env.SendModRPCToServer(env.GetModRPC(ns,"close"),id)
-                screen=nil
-            end,function(side,bag,slot,guid)
-                env.SendModRPCToServer(env.GetModRPC(ns,"transfer"),id,side,bag,slot,guid)
-            end)
-            TheFrontEnd:PushScreen(screen)
+        local hud=ThePlayer and ThePlayer.HUD
+        if not hud then return end
+        if not view or view.ticket~=id then
+            shut()
+            view=hud.controls.containerroot:AddChild(require("widgets/wicker_pack_panel")(ThePlayer,
+                function(bag,slot,guid,shift)
+                    env.SendModRPCToServer(env.GetModRPC(ns,"slot"),id,bag,slot,guid,shift)
+                end))
+            view.ticket=id
+            view:MoveToBack()
         end
-        screen:Refresh(json.decode(wire))
+        view:Refresh(json.decode(wire))
     end)
 end
+Pack.Click=click
+Pack.Snapshot=snapshot
 return Pack

@@ -102,11 +102,13 @@ local function beefalo(h,s)
 end
 
 function Chores.Work(h,s,o)
-    if o.kind=="cook" then return require("wicker_command_cook").Work(h,s,o) end
     if o.kind=="bulbs" then return bulbs(h,s,o) end
     if o.kind=="manure" then return manure(h,s,o) end
-    if o.kind=="beefalo" then return beefalo(h,s) end
-    if o.kind=="battle" then return require("wicker_village_gear").ReadyForCommand(h) end
+    if o.kind=="beefalo" then
+        if o.tendency then return require("wicker_beefalo_training").Assign(h,s,o.tendency) end
+        return beefalo(h,s)
+    end
+    if o.kind=="battle" then return require("wicker_village_gear").ReadyForCommand(h,o) end
 end
 
 return Chores

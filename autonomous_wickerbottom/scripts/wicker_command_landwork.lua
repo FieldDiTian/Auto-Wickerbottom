@@ -22,7 +22,7 @@ local function till(h,s,center)
     end
     local site,hasWork=Farm.OrderSlot(h,s.home,center,radius,nil,available)
     if not site then
-        if hasWork then return false,"waiting for safe access to the remaining tillable soil" end
+        if hasWork then return false,"剩余耕点暂时被占用或无法到达 / Waiting for the remaining till sites to clear or become reachable" end
         return inspectOrFinish(h,center,radius,"inspected the marked area; no vacant tillable spots remain")
     end
     local p=site.point

@@ -1,0 +1,272 @@
+-- Run from the repository root with Lua 5.1. No DST client or world required.
+package.path = "autonomous_wickerbottom/scripts/?.lua;" .. package.path
+local Decision = require("wicker_decision")
+local Machine = require("wicker_task_state")
+
+local s={home=true, homeDistance=3, speed=6, foodSeconds=300, feedSeconds=10,
+    cow={distance=3,hunger=.10},plant={distance=2,stageLeft=120}, field=true}
+local function best() return Decision.Rank(s)[1] end
+assert(best().id=="feed_beefalo")
+s.plant.stageLeft=1
+assert(best().id=="tend")
+s.need="hunger"
+assert(best().id=="self_meal")
+s.danger="pursuit"
+assert(best().id=="survive_pursuit" and #Decision.Rank(s)==1)
+s.danger,s.need,s.plant=nil,nil,nil
+s.foodSeconds=2
+assert(#Decision.Rank(s)==0)
+s.foodSeconds=300
+local feeding=best()
+s.hounds,s.homeDistance=true,18
+s.retreat={id="hound_shelter",tier=4,urgency=93,eta=2,reason="stage during wave"}
+assert(best().id=="hound_shelter" and #Decision.Rank(s)==1)
+s.retreat,s.hounds,s.homeDistance=nil,false,3
+assert(Decision.Preempt(feeding,{id="self_meal",tier=4}))
+assert(not Decision.Preempt(feeding,{id="tend",tier=2}))
+assert(Decision.Rank({speed=6,homeDistance=0,foodSeconds=100})[1]==nil)
+
+local garden={home=true,homeDistance=1,speed=6,foodSeconds=300,
+    ripe={distance=3,staple=true},loot={distance=1},resources={kind="pickup",distance=32,urgency=64}}
+garden.rationPlan=function(seconds,trip)return {kind="pack",trip=trip,seconds=seconds} end
+for _,action in ipairs({"sow","water"}) do
+    garden.field={action=action,distance=5,urgency=action=="water" and 85 or 76}
+    local job=Decision.Rank(garden)[1]
+    assert(job.id=="farm","grow crops before ordinary materials and their travel supplies")
+    local fallback=false
+    for _,option in ipairs(Decision.Rank(garden)) do
+        if option.id=="pack_rations" and option.tier==1 then fallback=true end
+    end
+    assert(fallback,"keep optional travel supplies available if the farm step gets parked")
+    assert(not Decision.Preempt({id="resources",tier=1},job,"travel"))
+    assert(not Decision.Preempt({id="resources",tier=1},job,"interact"))
+end
+garden.field=nil
+assert(Decision.Rank(garden)[1].id=="harvest","harvest home staples before packing for distant pickups")
+garden.playerOrder={kind="till"}
+assert(Decision.Rank(garden)[1].id=="player_order")
+garden.danger="hot"
+assert(Decision.Rank(garden)[1].id=="player_order")
+garden.playerOrder=nil
+assert(Decision.Rank(garden)[1].id=="survive_hot")
+local fallback={home=true,speed=6,homeDistance=0,foodSeconds=200,field={action="fertilizer_supply",urgency=99,continuing=true},
+    resources={kind="feed_transplant",urgency=99,seconds=1},loot={distance=1}}
+local options=Decision.Rank(fallback)
+Decision.Sequence(fallback,options)
+assert(options[1].id=="gather" and options[2].tier==0 and options[3].tier==0)
+fallback.loot=nil
+assert(Decision.Rank(fallback)[1].tier==0,"fertilizer can still run after all other work")
+
+local wardrobe={home=true,speed=6,homeDistance=0,foodSeconds=200,
+    walkingCane={kind="equip"},gearRepair={urgent=true,reason="low worn vest"}}
+assert(Decision.Rank(wardrobe)[1].id=="repair_gear")
+wardrobe.danger="pursuit"
+assert(Decision.Rank(wardrobe)[1].id=="survive_pursuit")
+wardrobe.danger=nil
+wardrobe.need="hunger"
+assert(Decision.Rank(wardrobe)[1].id=="self_meal")
+wardrobe.need,wardrobe.gearRepair=nil,nil
+assert(Decision.Rank(wardrobe)[1].id=="prepare_walking_cane")
+local kitJob={id="repair_gear",target={summerStone=true,kind="fetch_kit"}}
+assert(Decision.Precedence(wardrobe,kitJob)>0,"collect the summer stone kit before resuming routine work")
+kitJob.target.distance=4
+assert(Decision.Precedence(wardrobe,kitJob)>Decision.Precedence(wardrobe,{id="forage_supplies",target={reserveFish=true}}),
+    "take the kit from a passing chest before continuing to the pond for reserve fish")
+wardrobe.thermalDeadline=true
+assert(Decision.Precedence(wardrobe,kitJob)==0,"reach cooling first when the thermal deadline is close")
+wardrobe.thermalDeadline=nil
+wardrobe.foodUrgent=true
+assert(Decision.Precedence(wardrobe,kitJob)==0,"collect emergency food before visiting the kit chest")
+
+local berryJob={id="fertilize_transplant"}
+local orchard={need="hunger",untilDark=80,speed=6}
+assert(Decision.Precedence(orchard,berryJob)<Decision.Precedence(orchard,{id="forage_supplies"}),
+    "autonomous fertilizing waits even for ordinary food gathering")
+
+local late={home=true,homeDistance=2,speed=6,foodSeconds=200,untilDark=2,nightSeconds=60,
+    lightSeconds=7,resources={kind="CHOP",distance=24,urgency=55,seconds=7,reason="collect charcoal"}}
+assert(Decision.Rank(late)[1].id=="prepare_survival" and late.requiredLight>7)
+late.lightSeconds=30
+assert(Decision.Rank(late)[1].id=="resources")
+local function learned(_,_,_,default) return default,0,"route",42 end
+assert(Decision.Rank(late,nil,learned)[1].id=="prepare_survival")
+late.untilDark=100
+assert(Decision.Rank(late,nil,learned)[1].id=="resources")
+
+local stock="fetch"
+local trip={home=true,homeDistance=0,speed=6,foodSeconds=2,
+    exchange={id="gold_trade",reason="surplus eggs",entity={},distance=50,roundTrip=90,eta=25,tier=1,urgency=58}}
+trip.rationPlan=function(seconds,job)
+    assert(seconds==90 and job.id=="gold_trade")
+    return {kind=stock,trip=job,seconds=seconds}
+end
+assert(Decision.Rank(trip)[1].id=="pack_rations")
+stock="ready"
+assert(Decision.Rank(trip)[1].id=="gold_trade")
+trip.exchange={id="gold_trade",reason="return",eta=4,tier=2,urgency=87,distance=50}
+trip.rationPlan=function() error("payment already settled") end
+assert(Decision.Rank(trip)[1].id=="gold_trade")
+
+local t,events=0,{}
+local function clock() return t end
+local function log(event) events[#events+1]=event end
+local m=Machine.new(clock,log)
+m:Begin(feeding,{twigs=1})
+local token=m:BeginStep("RUMMAGE","treasurechest",14)
+assert(m.phase=="travel")
+t=8
+assert(m:Poll(true,5,false)==nil)
+t=14
+assert(m:Poll(true,1,true)==nil and m.phase=="interact")
+m:Result(token,true,"stock callback")
+assert(m:Poll(false,0,false)=="confirm")
+m:Confirm(true,"twig deficit filled",{twigs=4})
+assert(m.current.confirmed==1 and m.phase=="settle")
+local stale=m:BeginStep("RUMMAGE","cookpot",6)
+m:Finish("interrupted","pursuit")
+m:Begin({id="survive_pursuit",tier=5},{})
+local escape=m:BeginStep("WALKTO","clearing",5)
+m:Result(stale,true,"late callback")
+assert(m.pending.token==escape and m.pending.ok==nil)
+m:Result(escape,true,"arrived")
+m:Confirm(true,"safe position",{})
+m:Finish("completed","danger cleared",{})
+m:Begin(feeding,{twigs=4})
+assert(m.current.confirmed==1 and events[#events]=="resumed")
+m:BeginStep("GIVE","beefalo",3)
+local restored=Machine.new(clock,log,m:Save())
+assert(not restored.pending and restored.mode=="recovering")
+restored:Reconcile({}, {cowIsHungry=false})
+assert(next(restored.paused)==nil and events[#events]=="retired")
+
+m:Result(m.pending.token,true,"native result")
+m:Confirm(false,"cow hunger unchanged",{})
+assert(not m.current and events[#events]=="failed")
+m:Begin(feeding,{})
+m:BeginStep("RUMMAGE","removed chest",10)
+assert(m:Poll(false,10,false)=="failed")
+t=t+13
+local _,why=m:Poll(true,10,false)
+assert(why=="timeout")
+m:Defer("feed_beefalo","empty chest",6)
+assert(not m:Available("feed_beefalo","empty chest"))
+assert(m:Available("feed_beefalo","twigs restocked"))
+assert(m:Available("tend","empty chest"))
+t=t+8
+assert(m:Available("feed_beefalo","empty chest") and not m:MayInterrupt("feed_beefalo","empty chest"))
+local live=Machine.new(clock,log)
+live:Begin(feeding,{twigs=4})
+local filled=live:BeginStep("COOK","cookpot",0)
+live:Result(filled,true,"stew started")
+live:Confirm(true,"stew observed",{})
+live:Park("steamed twigs cooking",15,"cow_pot","cooking",{})
+assert(live:WaitingFor().feed_beefalo=="steamed twigs cooking")
+live:Wait(true)
+assert(live.phase=="await_result" and not live:Available("feed_beefalo","cooking"))
+local n=#events
+live:Begin(feeding,{})
+live:Park("steamed twigs cooking",15,"cow_pot","cooking",{})
+assert(#events==n)
+live:Begin({id="tend",tier=2},{})
+assert(live:Available("feed_beefalo","ready"))
+live:Finish("completed","plant tended",{})
+live:Reconcile({}, {},function(id) return id=="feed_beefalo" end)
+live:Begin(feeding,{})
+assert(live.current.confirmed==1 and not live.current.wait)
+local walking=live:BeginStep("GIVE","beefalo",12)
+live:Result(walking,false,"native action failed")
+assert(live.pending.reportedPhase=="travel" and live:Poll(true,12,false)=="failed")
+local retry=Machine.new(clock,log)
+local bin={guid=88,x=14,z=0,item="twigs"}
+retry:Begin(feeding,{homeX=0,homeZ=0})
+retry:BeginStep("WITHDRAW","treasurechest",14,bin)
+retry:Confirm(false,"timeout",{})
+retry:Begin(feeding,{homeX=0,homeZ=0})
+retry:BeginStep("WITHDRAW","treasurechest",14,bin)
+assert(retry.current.inProgress.retry)
+retry:Confirm(true,"received twigs",{})
+retry:Finish("interrupted","pursuit",{})
+retry:Begin(feeding,{homeX=40,homeZ=40})
+assert(retry.current.confirmed==0 and retry.current.start.homeX==40)
+-- Native pathfinding is outside this Lua test. Exercise the two-attempt policy
+-- with valid positions and a moving target using the same adapter as the server.
+local Approach=require("wicker_approach")
+GetTime=clock
+local function point(x,z)
+    return {x=x,z=z,Get=function(self) return self.x,0,self.z end,
+        DistSq=function(self,b) return (self.x-b.x)^2+(self.z-b.z)^2 end}
+end
+Vector3=function(x,_,z) return point(x,z) end
+TheWorld={Map={IsAboveGroundAtPoint=function()return true end,IsPassableAtPoint=function()return true end,IsPointNearHole=function()return false end},
+    Pathfinder={IsClear=function()return true end}}
+ACTIONS={WALKTO={id="WALKTO"}}
+BufferedAction=function(_,_,native,_,pos) return {action=native,GetActionPoint=function() return pos end} end
+local actor={GetPosition=function() return point(0,0) end,GetCurrentPlatform=function()end,
+    GetPhysicsRadius=function()return .5 end,components={locomotor={pathcaps={}}}}
+local chest={IsValid=function() return true end,GetPosition=function() return point(12,0) end,GetPhysicsRadius=function() return .5 end}
+local rummage={action={id="RUMMAGE"},target=chest,IsValid=function() return true end}
+local routes=Approach.new()
+local f={action=rummage,startedPhase="travel"}
+assert(routes:Blocked("feed_beefalo",f,"timeout",12).retry)
+local first,r=routes:Detour(actor,"feed_beefalo",rummage)
+assert(first and first.validfn() and first.wickerStep=="CHANGE_APPROACH" and r.tries==1)
+assert(routes:Blocked("feed_beefalo",f,"timeout",12).retry)
+local second=routes:Detour(actor,"feed_beefalo",rummage)
+assert(second and second:GetActionPoint().z*first:GetActionPoint().z<0)
+assert(not routes:Blocked("feed_beefalo",f,"timeout",12).retry)
+assert(not routes:Detour(actor,"feed_beefalo",rummage))
+local map=TheWorld.Map
+local function retryAtShore()
+    local routes=Approach.new()
+    routes:Blocked("collect",f,"NO_PATH",12)
+    return routes:Detour(actor,"collect",rummage)
+end
+map.IsAboveGroundAtPoint=function(_,x,y,z)return z>=-.55 end
+local along=assert(retryAtShore())
+assert(along:GetActionPoint().z>=0,"reject passable visual overhang and use opposite shore")
+map.IsAboveGroundAtPoint=function(_,x,y,z)return x<5 or x>7 end
+assert(not retryAtShore(),"land at both ends of a passable cave chasm is not a route")
+local oldGetTime=GetTime;GetTime=function()return oldGetTime()+1 end
+assert(not along.validfn(),"a newly opened fissure invalidates the original native walk")
+GetTime=oldGetTime
+map.IsAboveGroundAtPoint=function()return true end
+TheWorld.Pathfinder.IsClear=function()return false end
+assert(not retryAtShore(),"respect native colliders on solid ground")
+TheWorld.Pathfinder.IsClear=function()return true end
+local boat={};actor.GetCurrentPlatform=function()return boat end
+map.IsAboveGroundAtPoint=function()return false end
+map.GetPlatformAtPoint=function()return boat end
+assert(retryAtShore(),"a native walking detour on the same deck still works")
+map.GetPlatformAtPoint=function(_,x)if x<6 then return boat end end
+assert(not retryAtShore(),"never invent a walk between a boat and the void")
+print("PASS real cave footing, same-deck approach, intact path and live route revalidation")
+print("PASS task ranking, deadlines, safety margin, preemption, observed results, reload, stale callbacks and per-task retries")
+
+-- A ripe home crop is food. While hungry she picks it before walking off to
+-- forage, so the produce and its seeds do not rot in the bed.
+do
+    local hungry={home=true,homeDistance=2,speed=6,foodSeconds=300,need="hunger",
+        field={action="harvest",distance=4,urgency=82},
+        forage={distance=30,urgency=70,eta=8,reason="gather food near home"}}
+    local harvest
+    for _,o in ipairs(Decision.Rank(hungry)) do if o.id=="farm" then harvest=o end end
+    assert(harvest and harvest.tier==3,"hungry harvest ranks with foraging")
+    local forage={id="forage_supplies",target={}}
+    assert(Decision.Precedence(hungry,{id="farm",target=hungry.field})==Decision.Precedence(hungry,forage))
+    hungry.foodUrgent=true
+    assert(Decision.Precedence(hungry,{id="farm",target=hungry.field})==4)
+    hungry.need,hungry.foodUrgent=nil,nil
+    assert(Decision.Precedence(hungry,{id="farm",target=hungry.field})==0,"a fed harvest stays ordinary housework")
+    hungry.need="hunger"
+    hungry.field={action="sow",distance=4,urgency=76}
+    assert(Decision.Precedence(hungry,{id="farm",target=hungry.field})==0,"only picking food is a hunger action")
+end
+do
+    local bed={home=true,homeDistance=2,speed=6,foodSeconds=300,field={action="fertilize",distance=3,urgency=80}}
+    local o=Decision.Rank(bed)[1]
+    assert(o.id=="fertilize_field" and o.tier==2,"spread fertilizer at home with field care")
+    bed.field={action="fertilizer_supply",distance=3,urgency=76}
+    o=Decision.Rank(bed)[1]
+    assert(o.id=="fertilize_field" and o.tier==0,"fetching fertilizer waits for all other work")
+end
+print("core ok")

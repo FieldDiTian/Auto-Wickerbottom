@@ -156,7 +156,7 @@ function Pond.Solo(actor,target)
             end
         end
     end
-    return TheWorld.Map:IsPassableAtPoint(pos:Get()) and not TheWorld.Map:IsPointNearHole(pos) and clear(here,pos,ground)
+    return TheWorld.Map:IsPassableAtPoint(pos:Get()) and not require("wicker_land_navigation").NearHole(TheWorld.Map,pos) and clear(here,pos,ground)
 end
 
 function Pond.Animals(actor)

@@ -95,7 +95,7 @@ local function source(v,ctx)
 end
 
 local function walkable(actor,p)
-    if not TheWorld.Map:IsPassableAtPoint(p:Get()) or TheWorld.Map:IsPointNearHole(p) then return false end
+    if not require("wicker_land_navigation").Ground(p) then return false end
     local q=actor:GetPosition()
     if p:DistSq(q)>1 and not TheWorld.Pathfinder:IsClear(q.x,0,q.z,p.x,0,p.z,actor.components.locomotor.pathcaps or {}) then return false end
     return require("wicker_foraging").SafeAt(actor,p)
@@ -117,7 +117,7 @@ function Growth.Context(h,s,r)
     if not s.home then return ctx end
     local p=s.home
     -- Stay within the normal base/short forage area when estimating supplies.
-    local scene=TheSim:FindEntities(p.x,0,p.z,HOME_RANGE,nil,{"INLIMBO","FX","NOCLICK"})
+    local scene=require("wicker_home_range").Entities(p,HOME_RANGE,{"INLIMBO","FX","NOCLICK"})
     local ready={}
     local function reachable(v)
         if not h:available(v) then return false end
@@ -157,7 +157,7 @@ function Growth.Context(h,s,r)
             h.forestrySites=nil
             return ctx
         end
-        local plants=TheSim:FindEntities(p.x,0,p.z,HOME_RANGE+r.range,nil,excluded.trees,tags.trees)
+        local plants=require("wicker_home_range").Entities(p,HOME_RANGE+r.range,excluded.trees,nil,tags.trees,r.range)
         for _,v in ipairs(plants) do
             if Silviculture.CanGrow(v) then
                 local row={v=v,p=v:GetPosition()}
@@ -262,7 +262,7 @@ function Growth.Points(ctx,r)
                     local separation=p:Dist(plot)
                     if separation>.1 and separation<r.range then
                         local edge=p+(p-plot)*((r.range-1)/separation)
-                        if edge:DistSq(ctx.home)<=48^2 then add(edge) end
+                        if require("wicker_home_range").Contains(ctx.home,edge,48) then add(edge) end
                     end
                 end
             end
@@ -291,7 +291,7 @@ function Growth.Plan(ctx,r,p)
     local hits=0
     local seconds=timeToEffect(ctx,r,p)
     if r.family=="trees" then
-        if p:DistSq(ctx.home)>HOME_RANGE^2 then return end
+        if not require("wicker_home_range").Contains(ctx.home,p,HOME_RANGE) then return end
         for _,row in ipairs(ctx.needed) do
             if needsSpell(row,p,r,seconds) then
                 forecastHarvest(forecast,ctx,row.v,row.name,row.gain,row.action,row.due,seconds)

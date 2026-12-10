@@ -51,7 +51,7 @@ local function clearLeg(actor,goal)
         local x,z=start.x+(goal.x-start.x)*t,start.z+(goal.z-start.z)*t
         if not footing(x,z,platform) or not footing(x-radius,z,platform) or not footing(x+radius,z,platform)
             or not footing(x,z-radius,platform) or not footing(x,z+radius,platform)
-            or not map:IsPassableAtPoint(x,0,z) or map:IsPointNearHole(Vector3(x,0,z)) then return false end
+            or not map:IsPassableAtPoint(x,0,z) or require("wicker_land_navigation").NearHole(map,Vector3(x,0,z)) then return false end
     end
     return true
 end

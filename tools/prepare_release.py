@@ -23,8 +23,9 @@ MOD_PATTERNS = (
 SOURCE_PATTERNS = (
     ".gitignore", "README.md", *NOTICES, DESCRIPTION, PREVIEW,
     "tools/prepare_release.py", "run-isolated.sh", "test-worldgen.lua",
-    "启动测试.command", "playtest/*.lua", "playtest/*.py", "playtest/fixtures/*.lua",
-    "playtest/training/worlds.json", "playtest/training/observe.lua", "playtest/training/README.md",
+    "启动测试.command", "playtest/*.lua", "playtest/unit/*.lua", "playtest/*.py", "playtest/fixtures/*.lua",
+    "playtest/training/worlds.json", "playtest/training/observe.lua", "playtest/README.md",
+    "docs/ARCHITECTURE.md", "docs/BEHAVIOR.md", "docs/SURVIVAL_TRIALS.md",
 )
 
 

@@ -1,0 +1,205 @@
+-- Dress for the season from what the home already holds, before any trip
+-- needs it. The handbook's winter checklist is a warm garment and a heated
+-- thermal stone; its spring checklist is waterproof cover. Climate and Rain
+-- still react to a projected exposure; this task keeps her ready ahead of it.
+-- Sources, cheapest first: her own pack, loose gear inside the home radius,
+-- then home containers (a Scaled Furnace keeps its stones warm). She crafts
+-- only when the home has none.
+local Dark=require("wicker_dark")
+local Knowledge=require("wicker_knowledge")
+local Spare=require("wicker_spare_gear")
+local Storage=require("wicker_storage")
+local Season={}
+
+local covers={eyebrellahat=4,umbrella=3,raincoat=2,grass_umbrella=1}
+local warmRecipes={"winterhat","earmuffshat"}
+local coverRecipes={"umbrella","grass_umbrella"}
+
+function Season.Phase()
+    local s=TheWorld.state
+    if TheWorld:HasTag("cave") then return false,false end
+    local left=s.remainingdaysinseason or math.huge
+    -- Get ready a day before the season turns.
+    return s.iswinter or s.isautumn and left<=1, s.isspring or s.iswinter and left<=2
+end
+
+local function warmth(item)
+    local ins=item and item.components.insulator
+    return ins and ins:IsType(SEASONS.WINTER) and ins:GetInsulation() or 0
+end
+
+local function lasting(item)
+    local c=item.components
+    if c.fueled and c.fueled:GetPercent()<.1 then return false end
+    if c.perishable and c.perishable:GetPercent()<.1 then return false end
+    if c.armor and c.armor:GetPercent()<.1 then return false end
+    return true
+end
+
+local function wearable(h,item,slot)
+    local c=item and item:IsValid() and item.components
+    if not c then return false end
+    local eq,ii=c.equippable,c.inventoryitem
+    local user=c.linkeditem and c.linkeditem:GetOwnerUserID()
+    return eq and ii and eq.equipslot==slot and not eq:IsRestricted(h.actor) and not ii.islockedinslot
+        and not c.curseditem and (not user or user==h.actor.userid) and lasting(item)
+end
+
+local function warmStone(item)
+    local c=item and item.components
+    return item and item.prefab=="heatrock" and c.temperature and c.inventoryitem and not c.inventoryitem.islockedinslot
+end
+
+local function free(h,s)
+    if not s or s.need or s.danger or s.retreat or s.raid or s.hounds or s.thermalDeadline or s.holdShelter
+        or s.holdNightLight or s.treatment or h.openGate then return false end
+    if not s.home or (s.homeDistance or math.huge)>Storage.RADIUS then return false end
+    local actor=h.actor
+    local c=actor.components
+    if actor:HasTag("playerghost") or c.rider and c.rider:IsRiding() or c.inventory:IsHeavyLifting()
+        or c.inventory:GetActiveItem() or Dark.Unsafe(actor) or c.combat and c.combat.target then return false end
+    local hounds=TheWorld.components.hounded
+    return not (hounds and (hounds:GetWarning() or hounds:GetAttacking()))
+end
+
+-- Every candidate the home offers: carried, loose inside the home radius,
+-- or in a home container (including a furnace or other container at home).
+local function each(h,home,want,visit)
+    local actor=h.actor
+    h:eachStock(function(item,held)
+        if want(item) and h:available(item) then
+            if held then visit(item,"equip",nil)
+            else
+                local box=item.components.inventoryitem.owner
+                if box and box.components.container and h:available(box) and Dark.WorkAccess(actor,box) then
+                    visit(item,"fetch",box)
+                end
+            end
+        end
+    end)
+    for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,Storage.RADIUS,nil,{"INLIMBO","NOCLICK","FX","burnt"})) do
+        local ii=v.components.inventoryitem
+        if ii and not ii.owner then
+            if want(v) and Spare.Unclaimed(h,v) and Spare.Ground(h,v,2*Storage.RADIUS) then visit(v,"pickup",nil) end
+        elseif v.components.container and not v.components.container.readonlycontainer and v.components.container.canbeopened~=false
+            and not v.components.container:IsOpenedByOthers(actor) and not v.components.inventoryitem
+            and h:available(v) and Dark.WorkAccess(actor,v) then
+            local isStore=false
+            for _,s in ipairs(h.stores or {}) do if s==v then isStore=true break end end
+            if not isStore then
+                for i=1,v.components.container:GetNumSlots() do
+                    local item=v.components.container:GetItemInSlot(i)
+                    if item and want(item) and h:available(item) then visit(item,"take",v) end
+                end
+            end
+        end
+    end
+end
+
+local function choose(h,home,want,value)
+    local best,score
+    local cost={equip=0,pickup=1,fetch=2,take=2}
+    each(h,home,want,function(item,kind,box)
+        if h:reserved(item.prefab)>0 and kind~="equip" then
+            local n=h:counts()[item.prefab] or 0
+            if n<=h:reserved(item.prefab) then return end
+        end
+        local v=value(item)-cost[kind]*.01
+        if v>0 and (not score or v>score or v==score and item.GUID<best.item.GUID) then
+            best,score={kind=kind,item=item,box=box},v
+        end
+    end)
+    return best
+end
+
+local function plan(kind,goal,item,box,reason)
+    local target=box or kind=="pickup" and item or nil
+    return {kind=kind,goal=goal,item=item,box=box,entity=target,eta=kind=="equip" and 1 or 4,reason=reason}
+end
+
+local function equippedCover(inv)
+    for _,item in pairs(inv.equipslots) do if covers[item.prefab] then return item end end
+end
+
+local function carriedCover(h)
+    local inv=h.actor.components.inventory
+    return equippedCover(inv) or inv:FindItem(function(v) return covers[v.prefab] and lasting(v) end)
+end
+
+local function craftable(h,names)
+    for _,name in ipairs(names) do
+        if h:canReceive(name) and Knowledge.Plan(h,name,false) then return name end
+    end
+end
+
+function Season.Observe(h,s)
+    -- Observe every pass, not only when idle: she is rarely idle at home,
+    -- and a hat is a better answer to the cold than walking to the furnace.
+    local winter,spring=Season.Phase()
+    if not winter and not spring or not free(h,s) then return end
+    local actor,home=h.actor,s.home
+    local inv=actor.components.inventory
+    local t=actor.components.temperature
+    if winter and t and t.overheattemp and t:GetCurrent()<t.overheattemp-10 then
+        -- A warm hat, unless the head is lighting the way.
+        local head=inv:GetEquippedItem(EQUIPSLOTS.HEAD)
+        if not (head and Dark.NeedsEquippedLight(actor,head,nil)) and not (head and head.components.equippable.preventunequipping) then
+            local worn=warmth(head)
+            local c=choose(h,home,function(v) return wearable(h,v,EQUIPSLOTS.HEAD) and warmth(v)>worn and v~=head end,warmth)
+            if c then return plan(c.kind,"head",c.item,c.box,"wear a warm hat for winter") end
+        end
+        -- A warm vest only on a free body slot: the backpack keeps its place.
+        -- One large garment's worth is enough; more overheats her by the furnace.
+        local worn=warmth(inv:GetEquippedItem(EQUIPSLOTS.HEAD))
+        if not inv:GetEquippedItem(EQUIPSLOTS.BODY) and worn<(TUNING.INSULATION_LARGE or 240) then
+            local c=choose(h,home,function(v) return wearable(h,v,EQUIPSLOTS.BODY) and warmth(v)>0 end,warmth)
+            if c then return plan(c.kind,"body",c.item,c.box,"wear a warm vest for winter") end
+        end
+        if not inv:FindItem(warmStone) then
+            -- The warmest stone first: one resting in a furnace is already hot.
+            local c=choose(h,home,warmStone,function(v) return 1+math.max(0,v.components.temperature:GetCurrent())/100 end)
+            if c and c.kind~="equip" then return plan(c.kind,"stone",c.item,c.box,"carry a thermal stone for winter") end
+        end
+        if warmth(inv:GetEquippedItem(EQUIPSLOTS.HEAD))==0 and not inv:FindItem(function(v) return warmth(v)>0 end) then
+            local name=craftable(h,warmRecipes)
+            if name then return {kind="craft",goal="head",name=name,eta=4,reason="make a warm hat for winter"} end
+        end
+    end
+    if spring and not carriedCover(h) then
+        local c=choose(h,home,function(v) return covers[v.prefab] and lasting(v) and v.components.equippable
+            and not v.components.equippable:IsRestricted(actor) end,function(v) return covers[v.prefab] end)
+        if c and c.kind~="equip" then return plan(c.kind,"cover",c.item,c.box,"carry rain cover for spring") end
+        if not c then
+            local name=craftable(h,coverRecipes)
+            if name then return {kind="craft",goal="cover",name=name,eta=4,reason="make rain cover for spring"} end
+        end
+    end
+end
+
+function Season.Work(h,s)
+    local p=Season.Observe(h,s)
+    if not p then return false end
+    local function needed()
+        local fresh=Season.Observe(h,s)
+        return fresh and fresh.kind==p.kind and fresh.goal==p.goal and fresh.item==p.item and fresh.name==p.name
+    end
+    if p.kind=="craft" then return Knowledge.Craft(h,p.name,false,needed) end
+    if p.kind=="equip" then return h:inventoryAction(p.item,ACTIONS.EQUIP,needed,"EQUIP_SEASON_GEAR") end
+    if p.kind=="pickup" then return Spare.Work(h,p.item,needed,"PICK_UP_SEASON_GEAR",2*Storage.RADIUS) end
+    if p.kind=="fetch" then
+        local _,n=h.actor.components.inventory:Has(p.item.prefab,1)
+        return h:fetch(p.item.prefab,n+1,needed,function(v) return v==p.item end)
+    end
+    local box,item=p.box,p.item
+    local c=box.components.container
+    local function valid() return box:IsValid() and item:IsValid() and c:GetItemSlot(item)~=nil and needed() end
+    return h:atContainer(box,function()
+        if not valid() then return false end
+        c:MoveItemFromCountOfSlot(c:GetItemSlot(item),h.actor,1,h.actor)
+        return item:IsValid() and item.components.inventoryitem:GetGrandOwner()==h.actor
+    end,valid,"TAKE_SEASON_GEAR")
+end
+
+local labels={EQUIP_SEASON_GEAR=true,PICK_UP_SEASON_GEAR=true,TAKE_SEASON_GEAR=true}
+function Season.Achieved(label) return labels[label]==true end
+return Season

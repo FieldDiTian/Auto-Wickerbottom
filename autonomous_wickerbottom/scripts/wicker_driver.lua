@@ -38,7 +38,7 @@ local function openPoint(actor, distance, heading)
         local offset = Vector3(math.cos(angle), 0, math.sin(angle))
         local target = origin + offset * distance
         if map:IsPassableAtPoint(target.x, 0, target.z)
-            and not map:IsPointNearHole(target)
+            and not require("wicker_land_navigation").NearHole(map,target)
             and TheWorld.Pathfinder:IsClear(origin.x, 0, origin.z, target.x, 0, target.z, {}) then
             return target
         end
@@ -54,6 +54,7 @@ end
 
 function Driver.StartForaging(actor, home)
     local brain=Brain.new(actor,home,findAction)
+    actor._wickerBrain=brain -- read-only handle for observers and tests
     local metrics=TheWorld._wickerPerformance
     if metrics then
         actor:DoPeriodicTask(1,function() metrics:Tick(brain) end)

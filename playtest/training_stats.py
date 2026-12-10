@@ -8,6 +8,29 @@ TASK = re.compile(r"^\[[\d:]+\]: \[Wickerbot\] TASK (\S+) (\S+) cause=(.*?) conf
 DEATH = re.compile(r"^\[[\d:]+\]: \[Wickerbot\] INCIDENT death .*?cause=(\S+) source=\S+ stimulus=(\S+) day=(\d+)")
 RESET = re.compile(r"^\[[\d:]+\]: running worldgen_main\.lua")
 STEP = re.compile(r" action=(\S+) run=(\d+)")
+STEP_LOCATION = re.compile(r" target=(\S+) day=(\d+)")
+DAY = re.compile(r"^\[[\d:]+\]: \[Training\] DAY (\d+)")
+SAMPLE_PREFIX = "]: [Training] SAMPLE "
+
+
+def household_step(task, action, target=None):
+    """Count completed work with a household outcome, including single-item deposits."""
+    if task in ("farm", "tend", "harvest") and action in {
+            "TILL_SLOT", "PLANTSOIL", "INTERACT_WITH", "WATER_TILE", "FERTILIZE_TILE",
+            "HARVEST_FIELD_CROP", "PICK", "HARVEST"}:
+        return "field"
+    if task == "team_meal" and action == "HARVEST":
+        return "shared_meal"
+    if task == "store" and action.startswith("STORE_") or task == "food_storage" and action.startswith("PRESERVE_PUT_"):
+        return "stocking"
+    if task == "resources" and action in {"FERTILIZE", "COLLECT_DRIED", "DRY"}:
+        return "resource_care"
+    if task == "flingomatic" and action == "ADDFUEL":
+        return "fire_protection"
+    if task == "prepare_survival" and action in {"ADDFUEL","BUILD"} and target in {"firepit","coldfirepit"}:
+        return "shared_hearth"
+    if task == "bird_trade" and action.startswith("GIVE_"):
+        return "bird_care"
 
 
 def samples(root):
@@ -40,24 +63,37 @@ def world_report(root, target_days=None):
     deaths, tasks, resets, recovery_wait = [], Counter(), set(), set()
     longest = {}
     terminal_death = {}
+    chores = {}
+    first_death_limit = None
     for shard in SHARDS:
         log = root / f"{shard}.log"
         if not log.is_file():
             continue
         last_step, count = None, 0
+        day, living, first_death, last_alive_time = None, False, False, None
         with log.open(errors="replace") as source:
             for line in source:
+                if SAMPLE_PREFIX in line and "RemoteCommandInput:" not in line and line.endswith("\n"):
+                    state = json.loads(line.split(SAMPLE_PREFIX, 1)[1])
+                    day = state["day"]
+                    living = state.get("resident") and not state.get("ghost") and state.get("hp", 1) > 0
+                    if state.get("resident") and (not living or state.get("deaths", 0)):
+                        first_death = True
+                    if living:
+                        terminal_death[shard] = False
+                        if not first_death:
+                            last_alive_time = calendar(state)
+                marker = DAY.match(line)
+                if marker:
+                    day = int(marker[1])
                 match = DEATH.match(line)
                 if match:
-                    cause, stimulus, day = match.groups()
-                    deaths.append(dict(shard=shard, day=int(day), cause=cause, stimulus=stimulus))
+                    cause, stimulus, death_day = match.groups()
+                    deaths.append(dict(shard=shard, day=int(death_day), cause=cause, stimulus=stimulus))
+                    limit = last_alive_time if last_alive_time is not None else int(death_day)-1
+                    first_death_limit = limit if first_death_limit is None else min(first_death_limit,limit)
                     terminal_death[shard] = True
-                # Shutdown also writes observations after the host stops polling.
-                # A later native living observation can confirm a recovery.
-                if terminal_death.get(shard) and "]: [Training] SAMPLE {" in line:
-                    state = json.loads(line.split("[Training] SAMPLE ", 1)[1])
-                    if state.get("resident") and not state.get("ghost") and state.get("hp", 1) > 0:
-                        terminal_death[shard] = False
+                    first_death = True
                 if RESET.match(line):
                     resets.add(shard)
                 match = TASK.match(line)
@@ -69,6 +105,11 @@ def world_report(root, target_days=None):
                     recovery_wait.add(reason)
                 step = STEP.search(line) if event == "step" else None
                 if step:
+                    location = STEP_LOCATION.search(line)
+                    receipt_day = int(location[2]) if location else day
+                    chore = household_step(task, step[1], location[1] if location else None)
+                    if chore and living and not first_death:
+                        chores.setdefault(receipt_day, Counter())[chore] += 1
                     identity = (task, step[1], step[2])
                     count = count + 1 if identity == last_step else 1
                     last_step = identity
@@ -86,7 +127,8 @@ def world_report(root, target_days=None):
         clients = max(clients or 0, row["clients"])
         if row["resident"]:
             resident = row
-            if row["ghost"] or row.get("hp", 1) <= 0 or row.get("deaths", 0):
+            if row["ghost"] or row.get("hp", 1) <= 0 or row.get("deaths", 0) or (
+                    first_death_limit is not None and calendar(row)>first_death_limit):
                 first_life_ended = True
             if not first_life_ended:
                 first_living = first_living or row
@@ -110,6 +152,15 @@ def world_report(root, target_days=None):
         result["last_resident"] = "dead"
     first_life_days = max(0, calendar(last_living) - calendar(first_living)) if first_living else 0
     result["observed_first_life_days"] = round(first_life_days, 3)
+    if first_living:
+        start, finish = first_living["day"], last_living["day"]
+        # Start and end dates are only partially observed. Preserve their
+        # receipts but assess the daily cadence on whole calendar days.
+        full_days = range(start+1, finish)
+        missed = [d for d in full_days if not chores.get(d)]
+        result["household"] = dict(full_days=len(full_days), full_days_with_work=len(full_days)-len(missed),
+                                   days_without_confirmed_work=missed,
+                                   by_day={d: dict(c) for d,c in sorted(chores.items()) if start <= d <= finish})
     if target_days:
         if first_life_ended or deaths or resets:
             verdict = "failed"
@@ -118,6 +169,14 @@ def world_report(root, target_days=None):
         else:
             verdict = "incomplete"
         result["continuous_survival"] = dict(target_days=target_days, verdict=verdict)
+        household = result.get("household")
+        if verdict == "passed" and household and household["full_days"] and not household["days_without_confirmed_work"]:
+            combined = "passed"
+        elif verdict == "failed" or household and household["days_without_confirmed_work"]:
+            combined = "failed"
+        else:
+            combined = "incomplete"
+        result["survival_with_daily_housework"] = dict(target_days=target_days, verdict=combined)
     if "Master" in first:
         begin, end = first["Master"], last["Master"]
         result.update(start_day=begin["day"], last_day=end["day"], calendar_days=round(calendar(end)-calendar(begin), 3))

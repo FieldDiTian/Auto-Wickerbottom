@@ -113,7 +113,7 @@ local function wardrobe(h,home,lights)
 end
 
 function Rain.HoldAtLight(actor)
-    if not exposed(actor) or not Dark.RequiresLight(actor) or Equipped.Active(actor) then return false end
+    if not exposed(actor) or Dark.AmbientLit(actor) or Equipped.Active(actor) then return false end
     return Dark.AtRainRefuge(actor)
 end
 
@@ -186,7 +186,7 @@ function Rain.Plan(h,home,lights,hasPortable)
     h.rainObservation={home=home,portable=hasPortable}
     local inv=a.components.inventory
     local items=wardrobe(h,home,lights)
-    local night=Dark.RequiresLight(a)
+    local night=not Dark.AmbientLit(a)
     local cover,lamp,stationaryCover,refuge
     local tool=workTool(h)
     local workCover,workLamp

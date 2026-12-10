@@ -139,13 +139,35 @@ local function workArea(h,s,order,center)
     local kind=order.kind
     local radius=Area.Radius(kind)
     if kind=="harvest" then
+        order.waitingForRipeness=nil
         watchHarvest(h)
+        local giants=require("wicker_giant_harvest")
+        local hearth=TheWorld.components.wicker_hearth
+        giants.ClaimMarked(hearth,order.id,center,radius)
+        if giants.Pending(hearth,order.id) then
+            local plan=giants.Observe(h,center,s.counts,nil,function(_,item) h:needRoom(item) end,nil,nil,order.id)
+            if plan then
+                local lighting,why=light(h,plan.tile)
+                if lighting~=nil then return lighting,why end
+                if giants.Work(h,center,plan,function(v) return canStand(h,v:GetPosition()) and Dark.WorkAccess(h.actor,v) end) then return true end
+            end
+            if s.home and h:deposit() then return true end
+            return false,"等候锤子、空位或通路 / Waiting to finish the giant crop"
+        end
     end
     local map=TheWorld.Map
     if kind=="water" and not TheWorld.components.farming_manager then return false,"waiting for field moisture observations" end
-    local function pending(v,sampledTiles)
+    local group=require("wicker_crop_group")
+    local waitingForCrops=kind=="harvest" and group.WaitAt(center,radius)
+    local function pending(v,sampledTiles,recheck)
         if not v:IsValid() or v:HasOneOfTags(unpack(exclude)) or center:DistSq(v:GetPosition())>radius^2 then return end
-        if kind=="harvest" then return harvestable(v) end
+        if kind=="harvest" then
+            if v.plant_def and (waitingForCrops or recheck and group.WaitAt(center,radius)) then
+                waitingForCrops=true
+                return
+            end
+            return harvestable(v)
+        end
         if not v.plant_def or not v:HasTag("farm_plant") or v:HasTag("pickable") then return end
         if kind=="tend" then return v:HasTag("tendable_farmplant") end
         local pos=v:GetPosition()
@@ -182,6 +204,10 @@ local function workArea(h,s,order,center)
         if not hasWork then
             local travel,reason=visitForInspection(h,center,radius)
             if travel~=nil then return travel,reason end
+            if waitingForCrops then
+                order.waitingForRipeness=true
+                return false,"等待整片作物成熟 / Waiting for the crop group to ripen"
+            end
             if waitingForRain then return false,"waiting for rain to water the marked field" end
             return "done","inspected the marked area; no remaining "..kind.." work"
         end
@@ -189,7 +215,7 @@ local function workArea(h,s,order,center)
         return false,full and "no room for the crop harvest" or "waiting for safe access to the crops"
     end
     local pos=v:GetPosition()
-    local function needed() return pending(v) and canStand(h,v:GetPosition()) end
+    local function needed() return pending(v,nil,true) and canStand(h,v:GetPosition()) end
     if kind=="water" then
         local x,z=map:GetTileCoordsAtPoint(pos:Get())
         return Farm.Work(h,s.home,{action="water",tile=Vector3(map:GetTileCenterPoint(x,z)),entity=v,orderNeeded=needed})
@@ -202,11 +228,14 @@ local function workArea(h,s,order,center)
     local product,act=harvestable(v)
     local giant=v.is_oversized and v.plant_def
     local amount=act==ACTIONS.HARVEST and v.components.harvestable.produce
-    return h:action(v,act,nil,function() return needed() and (giant or h:canReceive(product)) end,function(a)
+    return h:action(v,act,nil,function()
+        return needed() and not require("wicker_giant_harvest").Pending(TheWorld.components.wicker_hearth,order.id)
+            and (giant or h:canReceive(product))
+    end,function(a)
         if act==ACTIONS.PICK then
             if not a.wickerPicked then return false end
             for _,drop in ipairs(a.wickerDropped or {}) do
-                if giant then require("wicker_giant_harvest").CommandPicked(h,giant,drop) end
+                if giant then require("wicker_giant_harvest").CommandPicked(h,giant,drop,order.id) end
                 local c=drop:IsValid() and drop.components
                 if c and c.inventoryitem and not c.inventoryitem.owner and not drop:HasTag("heavy")
                     and (drop.prefab==product or Field.IsSeed(drop))

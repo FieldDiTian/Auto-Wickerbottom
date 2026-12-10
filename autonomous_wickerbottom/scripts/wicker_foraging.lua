@@ -46,7 +46,7 @@ local function isSource(v,actor)
         return v.prefab,"pickup"
     end
     local pick=v.components.pickable
-    if pick and pick:CanBePicked() and pick.caninteractwith then return pick.product,"pick" end
+    if pick and pick:CanBePicked() and pick.caninteractwith and require("wicker_crop_group").Ready(v) then return pick.product,"pick" end
     local colony=v.prefab=="beebox" and v.components.childspawner
     local safeBox=colony and (TheWorld.state.iswinter or colony.childreninside==0)
     -- A stocked box releases its resident bees on harvest. When the pantry is
@@ -60,7 +60,7 @@ end
 
 local hearths={firepit=true,campfire=true,coldfirepit=true,coldfire=true}
 local function harmless(actor,p)
-    if not TheWorld.Map:IsAboveGroundAtPoint(p:Get()) or TheWorld.Map:IsPointNearHole(p) then return false end
+    if not TheWorld.Map:IsAboveGroundAtPoint(p:Get()) or Nav.NearHole(TheWorld.Map,p) then return false end
     if require("wicker_brightshade").Near(p) then return false end
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,8,nil,{"INLIMBO","FX"},{"hostile","fire","tentacle","lava"})) do
         if v:HasTag("lava") and v.components.propagator and v.components.propagator.spreading

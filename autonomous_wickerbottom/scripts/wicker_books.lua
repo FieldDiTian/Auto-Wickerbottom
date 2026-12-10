@@ -350,6 +350,7 @@ function Books.Resume(house)
     -- A completed cast with no observed benefit waits before spending another charge.
     if observed==0 then
         house.bookRetry=house.bookRetry or {}
+        house.bookChoice=nil
         house.bookRetry[job.name]=GetTime()+60
     end
     return world.reading
@@ -361,7 +362,7 @@ local function locations(house,s,name,emergency)
     if emergency or not s.home then return result end
     local tiles={}
     local function add(p)
-        if #result>=10 or not TheWorld.Map:IsPassableAtPoint(p:Get()) or TheWorld.Map:IsPointNearHole(p) then return end
+        if #result>=10 or not TheWorld.Map:IsPassableAtPoint(p:Get()) or require("wicker_land_navigation").NearHole(TheWorld.Map,p) then return end
         local key=math.floor(p.x/5)..":"..math.floor(p.z/5)
         if not tiles[key] then result[#result+1]=p; tiles[key]=true end
     end
@@ -507,6 +508,40 @@ local function choose(house,s,emergency)
     return best
 end
 
+-- Growth planning scans the home range and tests every reading site. A
+-- routine choice changes slowly, and every read re-validates its site,
+-- stock and coverage before casting, so reuse it for a few seconds. Danger,
+-- a home move, any book use or retry and an invalid book start afresh.
+local ROUTINE_TTL=3
+local function stillUsable(house,plan)
+    local item=plan.entity
+    if not item:IsValid() or not Books.CanRead(item,house.actor) then return false end
+    local inv=item.components.inventoryitem
+    if not inv then return false end
+    if plan.owner==nil then return inv:GetGrandOwner()==house.actor end
+    if plan.owner==item then return inv.owner==nil end
+    return inv.owner==plan.owner
+end
+local function routineChoice(house,s)
+    local now=GetTime()
+    local memo=house.bookChoice
+    if s.danger then
+        house.bookChoice=nil
+        return choose(house,s,false)
+    end
+    if memo and now>=memo.time and now<memo.time+ROUTINE_TTL
+        and memo.pending==(s.pendingBookHarvest and true or false)
+        and (memo.home==nil)==(s.home==nil) and (not memo.home or memo.home:DistSq(s.home)<.01)
+        and (not memo.best or stillUsable(house,memo.best)) then
+        house.bookSanityTarget=memo.prep
+        return memo.best
+    end
+    local best=choose(house,s,false)
+    house.bookChoice={time=now,best=best,prep=house.bookSanityTarget,home=s.home,
+        pending=s.pendingBookHarvest and true or false}
+    return best
+end
+
 function Books.Observe(house,s)
     house.bookSanityTarget=nil
     local job=Books.Resume(house)
@@ -524,7 +559,7 @@ function Books.Observe(house,s)
         return {phase="confirm_spell",tier=finished and 4 or 2,urgency=finished and 96 or 50,
             distance=0,eta=math.max(0,job.due-now()),reason=(finished and "settle " or "await ")..job.name}
     end
-    local chosen=choose(house,s,false)
+    local chosen=routineChoice(house,s)
     if chosen and chosen.tier>=3 then return chosen end
     local back=Shelf.Observe(house,s,chosen)
     return back or chosen
@@ -532,6 +567,7 @@ end
 
 function Books.Work(house,s,plan)
     if not plan then return false end
+    house.bookChoice=nil
     if plan.phase=="shelve_book" then return Shelf.Work(house,s,plan) end
     if plan.phase=="confirm_spell" then
         local job=Books.Resume(house)

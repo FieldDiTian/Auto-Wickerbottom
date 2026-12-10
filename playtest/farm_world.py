@@ -1,4 +1,5 @@
 """Run both planting policies and collect native crop yields on an isolated server."""
+import argparse
 from contextlib import ExitStack
 import json
 import os
@@ -6,7 +7,7 @@ from pathlib import Path
 import tempfile
 
 from core_world import start
-from launch import DEDICATED, PROJECT, command, dedicated_bundle, installed_game, wait_for
+from launch import DEDICATED, PROJECT, command, dedicated_bundle, free_port, installed_game, wait_for
 
 
 def send(server, source):
@@ -107,8 +108,24 @@ print("[FarmCase] READY")
 """
 
 
+def run_guide_round():
+    root = Path(tempfile.mkdtemp(prefix="guide-till-check-"))
+    print(root, flush=True)
+    app = dedicated_bundle(installed_game(), root)
+    log = root / "console.log"
+    cache = Path.home() / "Library/Caches/WickerbottomPlaytest"
+    cache.mkdir(parents=True, exist_ok=True)
+    with ExitStack() as stack:
+        port = free_port(locks=stack, cache=cache)
+        env = dict(os.environ, DST_APP=str(app), DST_TEST_MODE="forage", DST_TEST_PORT=str(port))
+        server = start(stack, ["bash", "run-isolated.sh", str(root)], log, env, PROJECT)
+        wait_for(server, log, r"Spawning player at:", 150)
+        send(server, (PROJECT / "playtest/fixtures/guide_till_round.lua").read_text())
+        prefix = r"^\[[\d:]+\]: \[GuideTill\] "
+        print(wait_for(server, log, prefix + r"PASS [^\n]+", 160, reject=prefix + "FAIL")[0], flush=True)
+
+
 def run():
-    from launch import free_port
     root = Path(tempfile.mkdtemp(prefix="wicker-farm-"))
     print(root, flush=True)
     app = dedicated_bundle(installed_game(), root)
@@ -136,4 +153,9 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--guide", action="store_true", help="check till, tend and harvest orders in one offline world")
+    if parser.parse_args().guide:
+        run_guide_round()
+    else:
+        run()

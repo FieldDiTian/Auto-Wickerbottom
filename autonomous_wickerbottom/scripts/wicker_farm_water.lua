@@ -131,8 +131,7 @@ local function safeLeg(actor,a,b,elapsed,nearby,pond)
     local samples=math.max(1,math.ceil(length/3))
     for i=0,samples do
         local t=i/samples
-        local point=Vector3(a.x+dx*t,0,a.z+dz*t)
-        if not TheWorld.Map:IsPassableAtPoint(point:Get()) or TheWorld.Map:IsPointNearHole(point) then return false end
+        if not Nav.Ground(Vector3(a.x+dx*t,0,a.z+dz*t)) then return false end
     end
     local speed=math.max(.1,actor.components.locomotor:GetRunSpeed())
     for _,v in ipairs(nearby) do
@@ -175,7 +174,9 @@ local function lampLife(v)
     return rate>0 and f.currentfuel/rate or math.huge
 end
 
-local function waterLight(h,seconds,from,outward,back,allowEquip,window)
+-- busySlot: the slot the watering can occupies while pouring. A lamp in
+-- that slot goes dark the moment the can is equipped, so it cannot light a pour.
+local function waterLight(h,seconds,from,outward,back,allowEquip,window,busySlot)
     local actor,state=h.actor,TheWorld.state
     if window and window.daylight>seconds then return true end
     local clock=TheWorld.net and TheWorld.net.components.clock
@@ -188,7 +189,8 @@ local function waterLight(h,seconds,from,outward,back,allowEquip,window)
     local nightGear=false
     for _,v in pairs(inv.equipslots) do
         if v:HasTag("nightvision") then nightGear=true end
-        if dark.Portable[v.prefab] and lampLife(v)>seconds+2 and EquippedLight.Active(actor,v) then return true end
+        if dark.Portable[v.prefab] and lampLife(v)>seconds+2 and EquippedLight.Active(actor,v)
+            and not (busySlot and v.components.equippable and v.components.equippable.equipslot==busySlot) then return true end
     end
     local vision=actor.components.playervision
     if vision and vision:HasNightVision() and not nightGear then return true end
@@ -215,7 +217,8 @@ local function waterLight(h,seconds,from,outward,back,allowEquip,window)
     h:eachStock(function(v,held)
         local c=v.components
         if not held or not dark.Portable[v.prefab] or not v:IsValid() or not h:available(v) or not c.inventoryitem
-            or c.inventoryitem.islockedinslot or not c.equippable or c.equippable:IsRestricted(actor) then return end
+            or c.inventoryitem.islockedinslot or not c.equippable or c.equippable:IsRestricted(actor)
+            or busySlot and c.equippable.equipslot==busySlot then return end
         local left=lampLife(v)
         if left<=seconds+3 then return end
         local worn=inv:GetEquippedItem(c.equippable.equipslot)
@@ -390,7 +393,7 @@ local function quietWindow(clock,child)
     return {wait=wait+1,quiet=quiet-1,daylight=not TheWorld:HasTag("cave") and light-1 or 0}
 end
 
-function Water.Source(h,tile,deadline)
+local function computeSource(h,tile,deadline)
     local best,course,later
     local blocked={}
     local limit=deadline or math.huge
@@ -417,6 +420,38 @@ function Water.Source(h,tile,deadline)
         end
     end
     return best,course,later,blocked
+end
+
+-- Trip planning walks every bank of every pond. Callers in one frame (the
+-- farm ranker, the can fetch and the pour) ask for the same goal repeatedly;
+-- within a frame and stock version the answer cannot change. Hand out copies
+-- of the plans because the pour step annotates its own.
+local Perception=require("robot/perception")
+local sourceFrame
+local function copyPlan(t)
+    if type(t)~="table" then return t end
+    local c={}
+    for k,v in pairs(t) do c[k]=v end
+    return c
+end
+local function goalKey(tile,deadline)
+    local where=tile and (math.floor(tile.x*16+.5)..":"..math.floor(tile.z*16+.5)) or "here"
+    return where..":"..tostring(deadline)
+end
+function Water.Source(h,tile,deadline)
+    local now,version=GetTime(),Perception.Version()
+    local f=sourceFrame
+    if not f or f.time~=now or f.version~=version or f.house~=h then
+        f={time=now,version=version,house=h,rows={}}
+        sourceFrame=f
+    end
+    local key=goalKey(tile,deadline)
+    local row=f.rows[key]
+    if not row then
+        row={computeSource(h,tile,deadline)}
+        f.rows[key]=row
+    end
+    return row[1],copyPlan(row[2]),copyPlan(row[3]),row[4]
 end
 
 -- Ice is a stock, one-use water source when a pond is frozen or its banks
@@ -525,6 +560,35 @@ function Water.RefillWindow(h,tile,deadline)
     return (ice or course)~=nil and not wait,wait
 end
 
+-- The farm ranker only needs to know whether a refill is plausible in time.
+-- Reuse that answer for two seconds per tile and absolute deadline. Every
+-- trip the actor takes is planned and checked again with Water.Source.
+local HINT_TTL=2
+function Water.RefillHint(h,tile,deadline)
+    local now=GetTime()
+    local due=deadline and deadline<math.huge and math.floor(now+deadline+.5) or "none"
+    local key=math.floor(tile.x+.5)..":"..math.floor(tile.z+.5)..":"..tostring(due)
+    local hints=h.refillHints
+    if not hints or hints.time>now or now-hints.time>=HINT_TTL then
+        hints={time=now,rows={}}
+        h.refillHints=hints
+    end
+    local row=hints.rows[key]
+    if not row then
+        local ready,wait=Water.RefillWindow(h,tile,deadline)
+        row={ready=ready,wait=wait,time=now}
+        hints.rows[key]=row
+    end
+    local wait=row.wait
+    if wait and now>row.time then
+        wait=copyPlan(wait)
+        local age=now-row.time
+        wait.wait=wait.wait and math.max(0,wait.wait-age)
+        wait.seconds=wait.seconds and math.max(0,wait.seconds-age)
+    end
+    return row.ready,wait
+end
+
 local function remaining(pos,points)
     local i=1
     while i<#points and pos:Dist(points[i])<.75 do i=i+1 end
@@ -554,24 +618,25 @@ end
 
 local function pourPath(h,tile,can,blockers,ignore)
     local actor=h.actor
+    local busy=can and can.components.equippable and can.components.equippable.equipslot
     local p=actor:GetPosition()
     local scene=hazards(p,tile,tile)
     scene.blockers,scene.ignore=blockers,ignore
     local delay=ignore and 8 or 0
     if ignore and (not safeLeg(actor,p,ignore:GetPosition(),0,scene)
-        or not waterLight(h,duration(actor,p:Dist(ignore:GetPosition()),delay),p,{ignore:GetPosition()},{},false)) then return end
+        or not waterLight(h,duration(actor,p:Dist(ignore:GetPosition()),delay),p,{ignore:GetPosition()},{},false,nil,busy)) then return end
     local memo=h.waterReturn
     if memo and memo.item==can and memo.tile:Dist(tile)<.1 then
         local rest=remaining(p,memo.points)
         local seconds=duration(actor,length(p,rest),2)+delay
-        local lit,lamp=waterLight(h,seconds,p,rest,{},true)
+        local lit,lamp=waterLight(h,seconds,p,rest,{},true,nil,busy)
         if lit and clearPath(actor,p,rest,delay,scene,memo.pond) then return rest,memo.pond,lamp end
     end
     local seconds=duration(actor,p:Dist(tile),2)
     local points=path(actor,p,tile,delay,scene,nil,true)
     if points then
         seconds=duration(actor,length(p,points),2)+delay
-        local lit,lamp=waterLight(h,seconds,p,points,{},true)
+        local lit,lamp=waterLight(h,seconds,p,points,{},true,nil,busy)
         if lit and clearPath(actor,p,points,delay,scene) then return points,nil,lamp end
     end
 end
@@ -681,8 +746,18 @@ function Water.Work(h,tile,needed,onWatered)
         return best and best.item==item
     end
     if not can.held then
+        -- This runs as a validfn every frame while fetching an empty can.
+        -- Re-plan the pond trip at most once a second; the trip is planned
+        -- and checked again in full before the actor leaves for the pond.
+        local refillAt,refillOK=-1,false
         local function needCan()
-            return stillChosen() and (item.components.finiteuses:GetUses()>0 or Water.RefillWindow(h,tile,growthRemaining(tile)))
+            if not stillChosen() then return false end
+            if item.components.finiteuses:GetUses()>0 then return true end
+            local now=GetTime()
+            if now-refillAt>=1 or now<refillAt then
+                refillAt,refillOK=now,Water.RefillWindow(h,tile,growthRemaining(tile)) and true or false
+            end
+            return refillOK
         end
         if can.ground then return require("wicker_spare_gear").Work(h,item,needCan,"PICK_UP_WATERING_CAN") end
         local _,owned=h.actor.components.inventory:Has(item.prefab,1)
@@ -767,7 +842,8 @@ function Water.Work(h,tile,needed,onWatered)
         if not stillChosen() or item.components.finiteuses:GetUses()<=0 then return false end
         local p=actor:GetPosition()
         local seconds=duration(actor,length(p,back),2)
-        return waterLight(h,seconds,p,back,{},false) and clearPath(actor,p,back,0,hazards(p,tile,tile),pond)
+        return waterLight(h,seconds,p,back,{},false,nil,item.components.equippable and item.components.equippable.equipslot)
+            and clearPath(actor,p,back,0,hazards(p,tile,tile),pond)
     end
     if #back>1 then return walk(h,"WATER_TO_FIELD",back[1],safePour) end
     return h:point(tile,item,ACTIONS.POUR_WATER_GROUNDTILE,safePour,function()

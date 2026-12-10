@@ -173,7 +173,7 @@ local function nextPoint(h,to)
     for _,offset in ipairs({0,.48,-.48,.9,-.9}) do
         local dir=bearing+offset
         local pt=Vector3(from.x+math.cos(dir)*length,0,from.z+math.sin(dir)*length)
-        if clearance(h,pt) and Nav.Leg(h.actor,from,pt) and not TheWorld.Map:IsPointNearHole(pt)
+        if clearance(h,pt) and Nav.Leg(h.actor,from,pt) and not require("wicker_land_navigation").NearHole(TheWorld.Map,pt)
             and TheWorld.Pathfinder:IsClear(from.x,0,from.z,pt.x,0,pt.z,PATH) then return pt end
     end
 end

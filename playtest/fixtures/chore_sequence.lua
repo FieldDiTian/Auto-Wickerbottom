@@ -9,7 +9,8 @@ local king,book
 for _,v in pairs(Ents) do
     if v.prefab=="pigking" then king=v elseif v.prefab=="wicker_command_quill" then book=v end
 end
-assert(king and book and w.components.wicker_shard_travel:MissingOriginal())
+local travel=w.components.wicker_shard_travel
+assert(king and book and (travel:MissingResident() or not travel:HasSummoned()))
 local function openPoint(center,angle,radius)
     local offset=FindWalkableOffset(center,angle,radius,48,true,false,function(p)
         return w.Map:IsAboveGroundAtPoint(p:Get()) and not w.Map:IsPointNearHole(p)

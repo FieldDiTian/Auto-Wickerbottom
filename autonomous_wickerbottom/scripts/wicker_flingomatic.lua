@@ -52,7 +52,7 @@ function Flinger.Plan(h,home,refuel)
         for i=0,7 do
             local angle=i*math.pi/4
             local pt=Vector3(home.x+r*math.cos(angle),0,home.z+r*math.sin(angle))
-            if TheWorld.Map:CanDeployRecipeAtPoint(pt,recipe,0,h.actor) and not TheWorld.Map:IsPointNearHole(pt)
+            if TheWorld.Map:CanDeployRecipeAtPoint(pt,recipe,0,h.actor) and not require("wicker_land_navigation").NearHole(TheWorld.Map,pt)
                 and require("wicker_foraging").SafePoint(h.actor,pt) then
                 return {kind="build",point=pt,recipe=recipe}
             end

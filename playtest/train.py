@@ -17,6 +17,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from urllib.parse import quote
 from urllib.request import urlopen
@@ -29,6 +30,12 @@ from launch import (DEDICATED, PROJECT, command, dedicated_bundle, free_port, in
 ASSETS = PROJECT / "playtest/training"
 DATA = PROJECT / "training"
 WORLDS = json.loads((ASSETS / "worlds.json").read_text())
+private_worlds = DATA / "local-worlds.json"
+if private_worlds.is_file():
+    local_specs = json.loads(private_worlds.read_text())
+    if set(WORLDS).intersection(local_specs):
+        raise ValueError("A local save name conflicts with a public training world")
+    WORLDS.update(local_specs)
 SHARDS = ("Master", "Caves")
 CLUSTER = Path("state/DoNotStarveTogether/WickerTraining")
 SAMPLE = re.compile(r"^\[[\d:]+\]: \[Training\] SAMPLE (\{.*\})\s*$", re.M)
@@ -55,6 +62,8 @@ def fetch(name):
     if (worlds / name).is_dir():
         check_baseline(name)
         return
+    if "repo" not in spec:
+        raise FileNotFoundError(f"Restore the imported local baseline at {worlds / name}")
     with tempfile.TemporaryDirectory(dir=worlds) as tmp:
         stage = Path(tmp) / name
         for shard, info in spec["shards"].items():
@@ -119,11 +128,11 @@ def ephemeral_port(stack, cache):
             return port
 
 
-def episode(run, name, binary, opts, stopping):
+def episode(run, name, binary, opts, stopping, startup):
     root = run / name
     root.mkdir()
     pointer = DATA / f"checkpoint-{name}.json"
-    fresh = not pointer.exists()
+    fresh = opts.fresh or not pointer.exists()
     source = DATA / "worlds" / name if fresh else DATA / "runs" / json.loads(pointer.read_text()) / name / CLUSTER
     if opts.repeat:
         source = Path(json.loads((opts.repeat / name / "source.json").read_text())["source"])
@@ -162,6 +171,10 @@ def episode(run, name, binary, opts, stopping):
         steam_ports = [(ephemeral_port(stack, cache), ephemeral_port(stack, cache)) for _ in SHARDS]
         configure(root, name, (master, cave), steam_ports, ephemeral_port(stack, cache))
         servers = {}
+        # Restore one pair at a time. Loading several large player maps at
+        # once can exhaust RAM before those worlds begin their first tick.
+        boot = stack.enter_context(ExitStack())
+        boot.enter_context(startup)
         for shard in SHARDS:
             log = stack.enter_context(logs[shard].open("w"))
             ugc = root / ("ugc-" + shard)
@@ -171,19 +184,22 @@ def episode(run, name, binary, opts, stopping):
                 "-cluster", "WickerTraining", "-shard", shard, "-ugc_directory", str(ugc)],
                 stdin=subprocess.PIPE, stdout=log, stderr=log, cwd=binary.parent, text=True, start_new_session=True)
             servers[shard] = proc
-            stack.callback(stop_server, proc)
+            stack.callback(stop_server, proc, 90)
         for shard, (sid, gen) in snapshots.items():
             reject = rf"running worldgen_main\.lua|Corrupt Save file|^\[[\d:]+\]: Loading world: (?!session/{sid}/{gen}\s*$)"
-            wait_for(servers[shard], logs[shard], rf"^\[[\d:]+\]: Loading world: session/{sid}/{gen}\s*$", 120, reject=reject)
-        wait_for(servers["Master"], logs["Master"], r"World .*\(Caves\) is now connected", 120)
+            wait_for(servers[shard], logs[shard], rf"^\[[\d:]+\]: Loading world: session/{sid}/{gen}\s*$", 300, reject=reject)
+        wait_for(servers["Master"], logs["Master"], r"World .*\(Caves\) is now connected", 300)
         for shard, proc in servers.items():
             if opts.keep_world:
                 command(proc, 'require("worldsettings_overrides").Post.resettime("none"); assert(not GetResetTime()); print("[Training] RESET_DISABLED")')
                 wait_for(proc, logs[shard], r"^\[[\d:]+\]: \[Training\] RESET_DISABLED\s*$", 20)
             command(proc, f"SetDefaultTimeScale({opts.speed!r}); TheSim:SetTimeScale({opts.speed!r})")
-            command(proc, "WICKER_TRAINING_FIRST = " + str(fresh).lower())
+            command(proc, "WICKER_TRAINING_ORDERS = " + str(opts.orders).lower())
+            if fresh:
+                send_script(proc, (ASSETS / "resident.lua").read_text())
             send_script(proc, (ASSETS / "observe.lua").read_text())
             wait_for(proc, logs[shard], SAMPLE.pattern, 35)
+        boot.close()
         # Native spawning can finish after the first world tick. Start the
         # requested training interval once either shard reports the resident.
         started = None
@@ -300,13 +316,14 @@ def worker(run, names, opts):
             (app / "Contents/mods/autonomous_wickerbottom").symlink_to((run / "mod").resolve())
             binary = app / "Contents/MacOS" / DEDICATED
             pending = iter(names)
+            startup = threading.BoundedSemaphore(1)
             with ThreadPoolExecutor(max_workers=opts.parallel) as pool:
                 futures = {}
                 def submit():
                     name = next(pending, None)
                     if name and not stopping():
                         active.add(name)
-                        futures[pool.submit(episode, run, name, binary, opts, stopping)] = name
+                        futures[pool.submit(episode, run, name, binary, opts, stopping, startup)] = name
                 for _ in range(min(opts.parallel, len(names))):
                     submit()
                 report("training")
@@ -335,7 +352,7 @@ def worker(run, names, opts):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["fetch", "start", "status", "stop", "report", "_worker"])
-    parser.add_argument("worlds", nargs="*", help="spring summer winter (default: all three)")
+    parser.add_argument("worlds", nargs="*", help="world names (default: all public and registered local worlds)")
     duration = parser.add_mutually_exclusive_group()
     duration.add_argument("--minutes", type=float, help="wall-clock minutes per world (default: 10)")
     duration.add_argument("--days", type=float, help="simulated DST days per world")
@@ -345,10 +362,12 @@ def main():
     parser.add_argument("--until-death", action="store_true", help="end each trial at the first native death or the duration limit")
     parser.add_argument("--keep-world", action="store_true", help="disable DST's all-dead world reset in the training copy")
     parser.add_argument("--repeat", type=Path, help="repeat a recorded run from the same mod and initial saves, as a trial")
+    parser.add_argument("--fresh", action="store_true", help="start from the original world save, not the last checkpoint (implies --trial)")
+    parser.add_argument("--orders", action="store_true", help="have a scripted Guide holder issue a queue of orders")
     parser.add_argument("--run", type=Path, help=argparse.SUPPRESS)
     opts = parser.parse_args()
     names = opts.worlds or list(WORLDS)
-    if opts.until_death:
+    if opts.until_death or opts.fresh:
         opts.trial = True
     if opts.repeat:
         opts.repeat = opts.repeat.resolve()
@@ -432,6 +451,8 @@ def main():
                               *(["--trial"] if opts.trial else []),
                               *(["--repeat", str(opts.repeat)] if opts.repeat else []),
                               *(["--keep-world"] if opts.keep_world else []),
+                              *(["--fresh"] if opts.fresh else []),
+                              *(["--orders"] if opts.orders else []),
                               *(["--until-death"] if opts.until_death else [])], stdin=subprocess.DEVNULL, stdout=out, stderr=out,
                              start_new_session=True, pass_fds=(lock.fileno(),))
         write_json(active, run.name)

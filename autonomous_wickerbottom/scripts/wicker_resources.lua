@@ -91,7 +91,7 @@ local function retreatPoint(h,pig)
     local angle=math.atan2(start.z-pos.z,start.x-pos.x)
     for _,delta in ipairs({0,.65,-.65,1.3,-1.3,2,-2,math.pi}) do
         local pt=pos+Vector3(range*math.cos(angle+delta),0,range*math.sin(angle+delta))
-        if TheWorld.Map:IsPassableAtPoint(pt:Get()) and not TheWorld.Map:IsPointNearHole(pt) and
+        if TheWorld.Map:IsPassableAtPoint(pt:Get()) and not require("wicker_land_navigation").NearHole(TheWorld.Map,pt) and
             TheWorld.Pathfinder:IsClear(pos.x,0,pos.z,pt.x,0,pt.z,{ignorewalls=false}) and
             not nearDanger(pt,h.actor) and PigField.ClearExit(h,pig,pt) then return pt end
     end
@@ -302,7 +302,7 @@ end
 local function materialScan(h,s)
     if not h.resourceScan or h.resourceOrigin:DistSq(s.home)>1 or GetTime()>=h.nextResourceScan then
         h.resourceOrigin,h.nextResourceScan=s.home,GetTime()+3
-        h.resourceScan=TheSim:FindEntities(s.home.x,0,s.home.z,SEARCH_RADIUS,nil,OMIT,RESOURCE_TAGS)
+        h.resourceScan=require("wicker_home_range").Entities(s.home,SEARCH_RADIUS,OMIT,nil,RESOURCE_TAGS)
     end
     return h.resourceScan
 end
@@ -322,13 +322,19 @@ end
 
 function Resources.Observe(h,s)
     if not s.home then return end
-    local best,score,bestCommitted
+    local best,score,bestCommitted,transplantPlan
     local function offer(v,kind,item,urgency,seconds,reason,extra)
         local distance=math.sqrt(h.actor:GetDistanceSqToInst(v))
         if (kind=="bird_harvest" or kind=="shore_fishing") and v.components.inventoryitem and v.components.inventoryitem:GetGrandOwner()==h.actor then
             distance=extra.point and h.actor:GetPosition():Dist(extra.point) or 0
         end
         if kind=="lead_pig" or kind=="light_fuel" and extra.point then distance=h.actor:GetPosition():Dist(extra.point) end
+        if kind=="feed_transplant" then
+            if not transplantPlan or distance<transplantPlan.distance then
+                transplantPlan={entity=v,distance=distance,kind=kind,item=item,urgency=1,seconds=seconds,reason=reason}
+            end
+            return
+        end
         local recent,following
         if pigSteps[kind] and v==h.manurePig then
             recent=h.pigGiftAt and GetTime()-h.pigGiftAt<2 and h.actor:IsNear(v,8) and activePig(v)
@@ -408,7 +414,7 @@ function Resources.Observe(h,s)
     for _,v in ipairs(area) do
         if v:IsValid() and not v:IsInLimbo() and h:available(v) then
             local name,pos=v.prefab,v:GetPosition()
-            local atBase=pos:DistSq(s.home)<=BASE_RADIUS^2
+            local atBase=require("wicker_home_range").Contains(s.home,pos,BASE_RADIUS)
             local berryPlot=(name=="berrybush" or name=="berrybush2" or name=="berrybush_juicy") and pos:DistSq(s.home)<=48^2
             local gap=deficit(h,s,name)
             if targets[name] and name~="poop" and name~="lightbulb" and gap>0 and isGroundItem(v)
@@ -423,11 +429,8 @@ function Resources.Observe(h,s)
             elseif (atBase or berryPlot) and barrenTransplant(v) then
                 local fertilizer=gardenFertilizer(h,s.counts)
                 if fertilizer then
-                    local restoreFruit=berryPlot and not TheWorld.state.iswinter
-                        and (s.counts.berries or 0)+2*(s.counts.berries_juicy or 0)<8
-                    if not restoreFruit or require("wicker_foraging").SafePoint(h.actor,pos) then
-                        offer(v,"feed_transplant",fertilizer,restoreFruit and 84 or 63,4,"fertilize barren home "..name,
-                            {restoreFruit=restoreFruit})
+                    if require("wicker_foraging").SafePoint(h.actor,pos) then
+                        offer(v,"feed_transplant",fertilizer,1,4,"fertilize barren home "..name)
                     end
                 end
             elseif not s.full then
@@ -475,7 +478,7 @@ function Resources.Observe(h,s)
         local priority=pasture.urgency-math.min(9,pasture.distance/12)
         if not score or priority>score then return pasture end
     end
-    return best
+    return best or transplantPlan
 end
 
 local function storePlant(h,chest,name)

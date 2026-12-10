@@ -150,7 +150,7 @@ local function edgePath(from,to)
         local p=Vector3(from.x+(to.x-from.x)*k,0,from.z+(to.z-from.z)*k)
         local land=m:IsAboveGroundAtPoint(p:Get())
         if not land and (reachedLand or not m:IsVisualGroundAtPoint(p:Get()))
-            or not m:IsPassableAtPoint(p:Get()) or m:IsPointNearHole(p)
+            or not m:IsPassableAtPoint(p:Get()) or require("wicker_land_navigation").NearHole(m,p)
             or m:IsGroundTargetBlocked(p) then return false end
         if land then reachedLand=true end
     end

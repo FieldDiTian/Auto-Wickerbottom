@@ -10,7 +10,7 @@ local Travel=Class(function(self,inst)
     self.inst=inst
     self.epoch,self.durable=0,0
     self.owner=not cave(inst) and Shard_IsMaster() and here() or SHARDID.MASTER
-    self.peers={}
+    self.peers,self.knownShards={},{}
 end)
 
 function Travel:OwnsPlayer()
@@ -34,14 +34,43 @@ local function validPoint(x,z)
     return type(x)=="number" and type(z)=="number" and math.abs(x)<65536 and math.abs(z)<65536
 end
 
--- Some old surface saves contain the original summon flag but no character
--- record on either shard. Epoch zero predates any transfer. Only an explicit
--- paid Singularity may replace that missing resident after load has settled.
-function Travel:MissingOriginal()
+local release
+
+local function occupied(self)
     local s=self.inst.components.wicker_survivor
-    return self.initialReady and Shard_IsMaster() and self:OwnsPlayer() and self.epoch==0
-        and self.summoned==true and not (s.actor or s.record or s.offline or self.trip or self.firstSpawn
-            or self.leaving or self.outbox or self.incoming or self.dismissing)
+    if s.record or self.firstSpawn or self.burnEnds or self.leaving or self.outbox or self.incoming
+        or self.dismissing or s.actor and s.actor:IsValid() then return true end
+    for _,entity in pairs(Ents or {}) do
+        if entity:HasTag("wicker_autonomous_survivor") and entity:IsValid() then return true end
+    end
+    return false
+end
+
+-- Only the shard that durably owns the resident may declare her missing.
+-- A saved trip/arrival describes her itinerary even while she is stationary.
+-- A queued transfer, a stored player (including an offline ghost), and a
+-- reserved ritual all still own the singleton.
+function Travel:MissingResident()
+    if not self.initialReady or not self:OwnsPlayer()
+        or not (self.summoned or self.summoned==nil and self.epoch>0 and not self.vacancy)
+        or occupied(self) then self.lossProbe=nil;return false end
+    -- Old snapshots predate knownShards. Native paired portals retain their
+    -- destination even when the other server is unavailable.
+    for id in pairs(Shard_GetConnectedShards()) do self.knownShards[tostring(id)]=true end
+    for _,v in ipairs(ShardPortals or {}) do
+        local m=v.components.worldmigrator
+        if m and m.linkedWorld then self.knownShards[tostring(m.linkedWorld)]=true end
+    end
+    if not self.lossProbe then
+        self.lossProbe=tostring(sid(self.inst)).."/"..self.epoch.."/"..tostring(GetTime())
+    end
+    if self.durable<self.epoch then return false end
+    for id in pairs(self.knownShards) do
+        local peer=self.peers[id]
+        if id~=here() and (not Shard_IsWorldAvailable(id) or not peer or GetTime()-peer.at>14
+            or peer.clearProbe~=self.lossProbe) then return false end
+    end
+    return true
 end
 
 function Travel:TrySummon(point)
@@ -50,13 +79,25 @@ function Travel:TrySummon(point)
     -- fresh Singularity. No character is spawned or moved in this case.
     local hearth=self.inst.components.wicker_hearth
     local s=self.inst.components.wicker_survivor
-    if point.origin and self.initialReady and self:OwnsPlayer() and (s.actor or s.record)
+    if point.origin and self.initialReady and self:OwnsPlayer() and (s.record or s.actor and s.actor:IsValid())
         and hearth and not hearth:GetHome() and not (self.trip or self.incoming or self.outbox or self.leaving or self.firstSpawn or self.dismissing) then
         hearth:SetHome(point.origin)
         if point.ritual and point.ritual.kind=="drop" and self.onGroundBurn then self.onGroundBurn(point.ritual) end
         return true
     end
-    if self:HasSummoned() and not (point.origin and self:MissingOriginal()) then return false end
+    if point.origin and self:MissingResident() then release(self,true,true) end
+    if self:HasSummoned() then
+        if self.lossProbe then
+            for _,peer in pairs(self.peers) do
+                if peer.clearProbe=="!"..self.lossProbe then return false end
+            end
+            return false,"checking"
+        end
+        local owner=self:Peer(self.owner)
+        if owner and owner.probe then return false,"checking" end
+        return false
+    end
+    if not self.outbox and occupied(self) then return false end
     if Shard_IsMaster() then
         if not self:OwnsPlayer() then return false end
         if self.vacancy then self.epoch=self.epoch+1 end
@@ -89,6 +130,7 @@ end
 
 local function vacate(self,epoch)
     self.epoch,self.vacancy,self.summoned=epoch,epoch,false
+    self.lossProbe=nil
     self.owner=Shard_IsMaster() and here() or SHARDID.MASTER
     self.trip,self.incoming,self.arrival,self.firstSpawn,self.outbox=nil,nil,nil,nil,nil
     self.requested,self.sentAt,self.leaving=nil,nil,nil
@@ -96,7 +138,7 @@ local function vacate(self,epoch)
     self.inst.components.wicker_survivor:ForgetResident()
 end
 
-local function release(self)
+release=function(self,missing,settlingPaper)
     local session=self.masterSession or self.arrival and self.arrival.sessionid
     local master=self:Peer(SHARDID.MASTER)
     vacate(self,self.epoch+1)
@@ -106,7 +148,12 @@ local function release(self)
         self.outbox={epoch=self.epoch,to=SHARDID.MASTER,destSession=session or master and master.session,vacated=true,
             preferredDishes=self.inst.components.wicker_survivor.preferredDishes or {}}
     end
-    self:RequestCheckpoint()
+    if settlingPaper then
+        self.inst:DoTaskInTime(0,function() self:RequestCheckpoint() end)
+    else
+        self:RequestCheckpoint()
+    end
+    if missing then print("[Wickerbot] missing resident confirmed on owner shard",here(),self.epoch) end
 end
 
 -- Recover held construction/bundling items before counting and dropping the
@@ -130,10 +177,10 @@ end
 
 function Travel:SetOnline(online,player)
     local s=self.inst.components.wicker_survivor
-    if online and self.initialReady and (not self:HasSummoned() or self:MissingOriginal()) then
+    if online and self.initialReady and (not self:HasSummoned() or self:MissingResident()) then
         local inventory=player.components.inventory
         local paper=inventory:FindItem(function(v) return v.prefab=="wicker_summoning_papyrus" end)
-        if not paper then return false,"首次召唤需要一张维克巴顿奇点 / Carry a Singularity for the first summon" end
+        if not paper then return false,"召唤需要一张维克巴顿奇点 / Carry a Singularity to summon her" end
         if require("wicker_summoning").Invoke(player,paper,"guide") then
             return true,"已请求召唤奶奶 / Summon requested"
         end
@@ -272,16 +319,24 @@ function Travel:Hello()
             self:HasSummoned() and self.durable>=self.epoch or false,request and request.x or false,request and request.z or false,
             peer and peer.session==destination and recalled or false,destination or "",
             self.vacancy and self.durable>=self.vacancy and self.vacancy or 0,self.requestVacancy or 0,
-            request and request.ritual and request.ritual.key or "")
+            request and request.ritual and request.ritual.key or "",self.lossProbe or "",
+            self.peers[tostring(id)] and self.peers[tostring(id)].reply or "")
     end
 end
 
-function Travel:Hear(id,session,isCave,epoch,owner,ports,summoned,x,z,recallId,destination,vacancy,requestVacancy,requestKey)
+function Travel:Hear(id,session,isCave,epoch,owner,ports,summoned,x,z,recallId,destination,vacancy,requestVacancy,requestKey,probe,clearProbe)
     if type(session)~="string" or type(epoch)~="number" or type(ports)~="string" then return end
     local ok,links=pcall(json.decode,ports)
     if not ok or type(links)~="table" then return end
     id=tostring(id)
-    self.peers[id]={at=GetTime(),session=session,cave=isCave,portals=links}
+    self.knownShards[id]=true
+    local reply
+    local checking=type(probe)=="string" and probe~="" and owner==id
+    if checking and self.initialReady and self.durable>=self.epoch and self.epoch<=epoch and not self:OwnsPlayer() then
+        reply=occupied(self) and "!"..probe or probe
+    end
+    self.peers[id]={at=GetTime(),session=session,cave=isCave,portals=links,clearProbe=clearProbe,reply=reply,
+        probe=checking and probe or nil}
     if type(recallId)=="number" and destination==sid(self.inst) and owner==self.owner and epoch==self.epoch and self:Peer(id) then
         if cave(self.inst) and self:OwnsPlayer() and self.arrival and self.arrival.sessionid==session
             and self.trip and self.trip.orderId==recallId then
@@ -483,6 +538,9 @@ end
 
 function Travel:Poll()
     self:Land()
+    -- The usual vacancy protocol lets a player use paper on either shard.
+    -- Releasing a lost resident only opens that slot; it never creates her.
+    if self:MissingResident() then release(self,true) end
     if self.durable<self.epoch then self:RequestCheckpoint();return end
     local out=self.outbox
     local peer=out and self:Peer(out.to)
@@ -545,7 +603,8 @@ function Travel:OnSave()
     end
     return {epoch=self.epoch,owner=self.owner,trip=self.trip,arrival=self.arrival,incoming=self.incoming,outbox=self.outbox,
         summoned=self.summoned,firstSpawn=self.firstSpawn,summonRequest=self.summonRequest,
-        vacancy=self.vacancy,requestVacancy=self.requestVacancy,masterSession=self.masterSession,denied=self.denied}
+        vacancy=self.vacancy,requestVacancy=self.requestVacancy,masterSession=self.masterSession,denied=self.denied,
+        knownShards=self.knownShards}
 end
 
 function Travel:OnLoad(data)
@@ -553,6 +612,7 @@ function Travel:OnLoad(data)
     self.epoch=data.epoch or 0
     self.durable=self.epoch
     self.owner=data.owner or SHARDID.MASTER
+    self.knownShards=data.knownShards or self.knownShards
     -- An offline surface has shard id "0"; enabling caves gives that same
     -- saved surface id "1". A resident owned by a secondary must stay there.
     if Shard_IsMaster() and not cave(self.inst) and (self.owner==SHARDID.INVALID or self.owner==SHARDID.MASTER) then

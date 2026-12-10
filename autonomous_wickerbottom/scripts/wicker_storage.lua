@@ -82,6 +82,7 @@ local function protect(h,rows)
     end
     local function hold(id,n) if id then need[id]=math.max(need[id] or 0,n or 0) end end
     for id,n in pairs(h.tripFood or {}) do hold(id,n) end
+    for id,n in pairs(h.homeRations or {}) do hold(id,n) end
     if h.nightHearth and h.nightHearth:IsValid() then
         hold("log",require("wicker_climate").WoodGoal())
         if h.campFuel and h.campFuel~="log" then hold(h.campFuel,8) end
@@ -211,7 +212,7 @@ function Storage.AtHome(h,store,expected)
     if h.currentHome then home=h.currentHome() end
     if not home then return false end
     if expected and home:DistSq(expected)>1 then return false end
-    return store:GetPosition():DistSq(home)<=Storage.RADIUS^2
+    return require("wicker_home_range").Contains(home,store:GetPosition(),Storage.RADIUS)
 end
 
 local function usable(h,store)

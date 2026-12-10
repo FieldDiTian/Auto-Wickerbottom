@@ -63,7 +63,7 @@ local function ready(v,row,home)
         return c.harvestable and c.harvestable.product==row.product and c.harvestable:CanBeHarvested()
             and row.beforeProduce~=nil and c.harvestable.produce>row.beforeProduce
     end
-    return Harvest.Product(v)==row.product and c.pickable:CanBePicked() and not c.pickable:IsStuck()
+    return Harvest.Product(v)==row.product and require("wicker_crop_group").Ready(v) and c.pickable:CanBePicked() and not c.pickable:IsStuck()
 end
 
 local function loose(v,row)

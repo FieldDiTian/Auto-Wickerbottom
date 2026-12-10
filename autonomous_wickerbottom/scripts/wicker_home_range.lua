@@ -1,0 +1,63 @@
+-- Destinations are independent circles on this shard. The road between them
+-- stays wilderness. Save coordinates so rebuilt structures are discovered too.
+local Range={}
+local function areas()
+    local hearth=TheWorld and TheWorld.components and TheWorld.components.wicker_hearth
+    return hearth and hearth.areas or {}
+end
+
+function Range.InExtension(p)
+    for _,a in ipairs(areas()) do
+        if (p.x-a.x)^2+(p.z-a.z)^2<=(4*TILE_SCALE)^2 then return true end
+    end
+    return false
+end
+
+function Range.Contains(home,p,radius)
+    return home and (p:DistSq(home)<=radius^2 or Range.InExtension(p))
+end
+
+function Range.Entities(home,radius,exclude,must,oneOf,margin)
+    local list=TheSim:FindEntities(home.x,0,home.z,radius,must,exclude,oneOf)
+    local extra=areas()
+    if #extra==0 then return list end
+    local seen={}
+    for _,v in ipairs(list) do seen[v]=true end
+    for _,a in ipairs(extra) do
+        for _,v in ipairs(TheSim:FindEntities(a.x,0,a.z,4*TILE_SCALE+(margin or 0),must,exclude,oneOf)) do
+            if not seen[v] then seen[v]=true; list[#list+1]=v end
+        end
+    end
+    return list
+end
+
+function Range.FieldTiles(home)
+    local map,tiles,seen=TheWorld.Map,{},{}
+    local function scan(p,span,extension)
+        local cx,cz=map:GetTileCoordsAtPoint(p.x,0,p.z)
+        for x=cx-span,cx+span do for z=cz-span,cz+span do
+            local key=x..","..z
+            if not seen[key] and map:GetTile(x,z)==WORLD_TILES.FARMING_SOIL then
+                local pt=Vector3(map:GetTileCenterPoint(x,z))
+                local inside=not extension or (pt.x-p.x)^2+(pt.z-p.z)^2<=(4*TILE_SCALE)^2
+                if not inside then
+                    -- A boundary turf may have a crop inside the circle even
+                    -- though its centre falls outside it.
+                    for _,v in ipairs(map:GetEntitiesOnTileAtPoint(pt:Get())) do
+                        if v.plant_def and Range.InExtension(v:GetPosition()) then inside=true;break end
+                    end
+                end
+                if inside then
+                    seen[key]=true
+                    tiles[#tiles+1]=pt
+                end
+            end
+        end end
+    end
+    scan(home,6,false)
+    for _,a in ipairs(areas()) do scan(a,5,true) end
+    table.sort(tiles,function(a,b) return a:DistSq(home)<b:DistSq(home) end)
+    return tiles
+end
+
+return Range

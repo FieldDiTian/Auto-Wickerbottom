@@ -43,7 +43,7 @@ end
 
 function Machine.new(clock, emit, saved, refsResolved)
     local self = setmetatable({clock=clock, emit=emit, mode="waiting_base", phase="observe",
-        paused=saved and saved.paused or {}, blocked={}, subjects={}, retries={},serial=0,
+        paused=saved and saved.paused or {}, blocked={}, subjects={}, retries={}, stalls={},serial=0,
         taskSequence=saved and saved.taskSequence or 0}, Machine)
     visit(saved,function(task)
         if not task.run then
@@ -193,6 +193,32 @@ function Machine:Begin(option, snapshot)
     end
 end
 
+-- Livelock guard. A failed task normally backs off only until its observed
+-- inputs change, but a failure that itself changes the inputs (a container
+-- opened and closed) can then repeat every tick. Three failures of the same
+-- task within 20 s without one confirmed step hold it for 5 s, doubling to a
+-- minute. Survival reflexes and the forced move keep their own handling.
+local STALL_WINDOW,STALL_LIMIT,STALL_FIRST,STALL_CAP=20,3,5,60
+local function exemptFromStall(id)
+    return id=="force_move" or id:match("^survive_")~=nil or id=="retreat_recover" or id=="giant_raid" or id=="hound_shelter"
+end
+local function noteStall(self,record,reason)
+    local id,now=record.id,self.clock()
+    local st=self.stalls[id]
+    if st and now-st.last<=STALL_WINDOW and record.confirmed<=st.confirmed then
+        st.n=st.n+1
+    else
+        st={n=1}
+        self.stalls[id]=st
+    end
+    st.last,st.confirmed=now,record.confirmed
+    if st.n>=STALL_LIMIT and not exemptFromStall(id) then
+        local hold=math.min(STALL_CAP,STALL_FIRST*2^(st.n-STALL_LIMIT))
+        st.hold=now+hold
+        print(string.format("[Wickerbot] TASK %s stalled cause=%s failures=%d hold=%.0fs",id,tostring(reason),st.n,hold))
+    end
+end
+
 function Machine:Finish(event, reason, snapshot)
     local current=self.current
     if not current then return end
@@ -203,6 +229,8 @@ function Machine:Finish(event, reason, snapshot)
         self.retries[current.id]=nil
         self.blocked[current.id]=nil
     end
+    if event=="failed" then noteStall(self,current,reason)
+    elseif event=="completed" or event=="retired" then self.stalls[current.id]=nil end
     self.pending, self.current,self.waitProbe,self.probeObservation=nil,nil,nil,nil
     self.mode,self.phase="recovering","replan"
     if event=="interrupted" or (current.chore or current.confirmed>0) and (event=="failed" or event=="unavailable") then
@@ -327,6 +355,13 @@ function Machine:Park(reason,delay,signal,signature,snapshot)
     keepIncumbent(self)
 end
 
+function Machine:RetryStep(reason,delay,signal,signature,snapshot)
+    assert(self.current and self.pending)
+    self.retries[self.current.id]=self.current.inProgress
+    self.pending,self.current.inProgress=nil,nil
+    self:Park(reason,delay,signal,signature,snapshot)
+end
+
 function Machine:WaitingFor()
     local result={}
     for id,record in pairs(self.paused) do
@@ -341,6 +376,8 @@ function Machine:MayInterrupt(id,signature)
 end
 
 function Machine:Available(id, signature)
+    local st=self.stalls[id]
+    if st and st.hold and self.clock()<st.hold then return false end
     local b=self.blocked[id]
     return not b or b.signature~=signature or self.clock()>=b.untilTime
 end

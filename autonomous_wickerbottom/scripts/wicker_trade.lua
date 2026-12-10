@@ -89,7 +89,9 @@ local function offer(h,s,recipient,id,place,outing,forFood)
     local dist=h.actor:GetPosition():Dist(destination)
     local options
     if id=="bird_trade" then
-        local bird=recipient.components.occupiable:GetOccupant()
+        -- A cage holding a dead bird on its shelf has no occupiable at all.
+        local cage=recipient.components.occupiable
+        local bird=cage and cage:GetOccupant()
         if not bird or bird:HasTag("bird_mutant") or bird:HasTag("bird_mutant_rift") then return end
         options={{eta=dist/s.speed*1.4}}
     else

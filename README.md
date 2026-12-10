@@ -8,7 +8,7 @@ Autonomous Wickerbottom adds a server-controlled Wickerbottom to *Don’t Starve
 
 可在 Steam 创意工坊订阅。Subscribe on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3850506692).
 
-从发布页下载 `autonomous_wickerbottom-0.3.5.zip`，解压到游戏的 `mods` 目录。装好后应能找到 `mods/autonomous_wickerbottom/modinfo.lua`。[下载模组 / Download the mod](https://github.com/FieldDiTian/autonomous-wickerbottom/releases/latest)
+从发布页下载 `autonomous_wickerbottom-0.3.6.zip`，解压到游戏的 `mods` 目录。装好后应能找到 `mods/autonomous_wickerbottom/modinfo.lua`。[下载模组 / Download the mod](https://github.com/FieldDiTian/autonomous-wickerbottom/releases/latest)
 
 Download the install ZIP from the release page and extract it into the game's `mods` folder. To install from source instead, clone the repository and copy its `autonomous_wickerbottom` folder into `mods`.
 
@@ -51,26 +51,58 @@ If an older save already has a resident but lacks her release coordinates, relea
 
 ## 指南里有什么 / Using the Guide
 
-| 菜单 / Menu | 用法 / How it works |
-| --- | --- |
-| 农务和采收 / Farm work and harvest | 选一片田锄地、浇水、照料或采收。播种时先站在奶奶身边，选种子和数量，再标记田地。 / Mark a field to till, water, tend or harvest. To sow a specific crop, choose a seed stack and quantity beside her, then mark the field. |
-| 斧头 / Tools | 选开采、砍伐或挖掘，再圈出要处理的地方。砍完树她会捡木头、铲树桩。 / Mark an area to mine, chop or dig. After felling trees she gathers the logs and digs up the stumps. |
-| 做饭 / Cooking | 「当前任务」里每选一道菜就做一锅放进冰箱。「奶奶的菜单」决定她饿了优先给自己做什么。点星标可以收藏常做的菜。 / Each dish in **Current task** requests a batch for the Ice Box. Add dishes to **Wickerbottom’s menu** to set her own meal preferences. Star a recipe to find it again. |
-| 读书 / Books | 把书放在家里的书架上，从轮盘选书和朗读的位置。她会留一次使用次数，读完归架恢复耐久。 / Stock a Bookcase, choose a book and mark where she should stand. She keeps one use in reserve and returns the book to recharge. |
-| 粪肥和荧光果 / Manure and light bulbs | 可以去草原捡便便、把便宜的素食交给她去喂疯猪，或指定一块田施肥。补荧光果时输入想新存进冰箱的数量。 / Send her to collect manure on the savanna, give her cheap plant food to feed a werepig, or mark crops to fertilize. For light bulbs, enter how many new bulbs you want delivered to the Ice Box. |
-| 驯牛和战备 / Beefalo and combat | 给家里的牛选战牛、行牛、宠物牛或普通牛。战备指令让她准备自己的武器和护具。 / Set the home beefalo’s tendency to Ornery, Rider, Pudgy or Default. Choose **Prepare for combat** to have her get her weapon and armor ready. |
+| 菜单 / Menu | 用法 / How it works | 何时完成 / When the order finishes |
+| --- | --- | --- |
+| 农务和采收 / Farm work and harvest | 选一片田锄地、浇水、照料或采收。播种时先站在奶奶身边，选种子和数量，再标记田地。 / Mark a field to till, water, tend or harvest. To sow a specific crop, choose a seed stack and quantity beside her, then mark the field. | 锄完圈内可用耕点、浇足缺水地块、逐株照料或采完本轮作物。播种以种子用完或田地种满结算，并报告余种。 / All usable sites are tilled, dry crop tiles watered, or eligible plants tended or harvested. Sowing ends when the seeds run out or the plot is full, with unused seeds reported. |
+| 斧头 / Tools | 选开采、砍伐或挖掘，再圈出要处理的地方。砍完树她会捡木头、铲树桩。 / Mark an area to mine, chop or dig. After felling trees she gathers the logs and digs up the stumps. | 砍伐要收木头、清树桩。开采和挖掘要处理完圈内对应目标并收取本次掉落物。 / Chopping includes logs and stumps. Mining and digging include all eligible marked targets and their collectible drops. |
+| 做饭 / Cooking | 「当前任务」里每选一道菜就做一锅放进冰箱。「奶奶的菜单」决定她饿了优先给自己做什么。点星标可以收藏常做的菜。 / Each dish in **Current task** requests a batch for the Ice Box. Add dishes to **Wickerbottom’s menu** to set her own meal preferences. Star a recipe to find it again. | 每道菜以实际入冰箱为准。缺料时保留已冷藏的菜，等补料后接着做。 / Each dish counts when stored. After a shortage, she cooks the missing dishes when ingredients arrive. |
+| 读书 / Books | 把书放在家里的书架上，从轮盘选书和朗读的位置。她会留一次使用次数，读完归架恢复耐久。 / Stock a Bookcase, choose a book and mark where she should stand. She keeps one use in reserve and returns the book to recharge. | 在标记处完成朗读，核对用掉的耐久，归还从书架借的书。 / She reads at the mark, checks the spent charge and returns the borrowed copy. |
+| 粪肥和荧光果 / Manure and light bulbs | 可以去草原捡便便、把便宜的素食交给她去喂疯猪，或指定一块田施肥。补荧光果时输入想新存进冰箱的数量。 / Send her to collect manure on the savanna, give her cheap plant food to feed a werepig, or mark crops to fertilize. For light bulbs, enter how many new bulbs you want delivered to the Ice Box. | 施肥看圈内作物下一阶段的养分缺口。草原采粪以带回并入库为准，猪村换肥要结清交付的饲料和返程收获，荧光果按新增入冰箱的数量计。 / Fertilizing ends when the next growth stage is covered. Pasture manure is stored, pig-village trips account for the supplied bait and returned manure, and bulb orders count new fridge deliveries. |
+| 驯牛和战备 / Beefalo and combat | 给家里的牛选战牛、行牛、宠物牛或普通牛。战备指令让她准备自己的武器和护具。 / Set the home beefalo’s tendency to Ornery, Rider, Pudgy or Default. Choose **Prepare for combat** to have her get her weapon and armor ready. | 牛身上记下所选驯养方向后，后续训练随日常照料继续。战备要实际穿好护具、装备武器。 / The tendency is recorded on the home beefalo for ongoing training. Combat preparation finishes with the weapon and armor equipped. |
 
-一次可以交代一项任务。在「查看或撤回指令」里可以看进度和等待原因，当前持书人可以撤回或接替上一位玩家的指令。地表和洞穴共用一本指南。农务和工具的选区默认半径为四块地皮，房主可以分别调整；读书的虚线按所选书籍绘制。
+同一位持书人可以连续交代最多六项任务，她按先后一项项完成。在「查看或撤回指令」里可以看进度、排队数量、预计耗时和她的身体状况。第一次撤回结束当前任务，收尾时再撤回一次会取消最新排队的那项。换了持书人时，新指令排到最前，上一位的排队指令作废。地表和洞穴共用一本指南。农务和工具的选区默认半径为四块地皮，房主可以分别调整；读书的虚线按所选书籍绘制。
 
-She takes one player order at a time. Open **View or cancel order** to check progress or see what she’s waiting for. The current holder can cancel or replace the previous holder’s order. The surface and caves share one Guide. Farm and tool orders default to a four-turf radius, adjustable per order in the mod settings. Reading uses the chosen book’s preview.
+The same holder can queue up to six orders, and she finishes them in turn. Open **View or cancel order** to check progress, queued orders, estimated times and her vitals. The first cancel ends the current order; cancelling again while she wraps up withdraws the newest queued one. When a different player takes the Guide, their order goes first and the previous holder’s queue is dropped. The surface and caves share one Guide. Farm and tool orders default to a four-turf radius, adjustable per order in the mod settings. Reading uses the chosen book’s preview.
 
-奶奶开始一件家务后，其他普通家务会等她做完。遇险时她先保命，持书人发令时她优先执行指令。安全且指令结束后，她会回到原来的任务，从上次完成的步骤继续。
+奶奶头顶会常驻显示当前任务、动作和目标。指南指令优先于家务和一般的生存需求，但遇到起火、黑暗或可能致命的冷热和围攻时，她会先脱险，再接着执行指令。用「强制移动」把她带到远处的书架或农田旁，到达后，以终点为中心、半径四块地皮的区域就会加入家园，读档后仍然有效。
 
-Once she starts a chore, other chores wait. She pauses to handle danger or follow the Guide holder’s order. When she is safe and the order is finished, she resumes at the next unfinished step.
+Her overhead label shows her current task, action and target. Guide orders come before chores and ordinary survival needs. Fire, darkness, dangerous cold or heat, or being cornered at low health pause the order until she is safe, then she resumes it. To include a distant Bookcase or field, use **Force move**. When she arrives, the four-turf radius around the destination becomes part of her home and persists across saves.
+
+她会等相邻的一片作物都成熟再收。指定采收时，她也会等选区里的作物成熟。每株巨大作物都先采、再锤开、捡完掉落物才继续。她饿的时候会先收自家熟了的作物，再出门觅食。家里已有的肥料和浇水、照料一样及时施，要去远处取肥料的才排到最后。作物种子留着补种，只有快饿死时才会吃。她会根据所在位置和工作路线的实测亮度使用照明，装备栏有空时也会拾取并穿上附近的背包。
+
+She waits for neighbouring crops to ripen together. For a marked harvest, she also waits for the crops in the selected area. She picks each giant, hammers it open and gathers its drops before picking the next. When hungry, she picks her own ripe crops before going out to forage. She spreads fertilizer already at home as promptly as watering and tending; fetching it from farther away comes last. She keeps crop seed for replanting and eats it only when starving. She checks light at her position and along work routes, and picks up a nearby backpack when its equipment slot is free.
+
+想看她身上带了什么，走到她身边右键点她，会弹出和原版箱子一样的物品面板：中间是她的 15 格物品栏，左边是她正在用的武器、护甲和帽子，右边是她背着的背包。左键把物品拿到鼠标上，鼠标上有东西时左键放进、叠加或交换；按住 Shift 再左键，整组直接放进你的物品栏。走开或再右键她一次就会关上。
 
 要遣散她，走到身边，把指南从物品栏拿到鼠标上，按住强制攻击键（默认 Ctrl）再右键点她。她会留下身上的物品和装备。想再次召唤时，用一张新的奇点。
 
+To see what she carries, stand beside her and right-click her. A panel like a vanilla chest opens: her 15 inventory slots in the middle, the weapon, armor and hat she is using on the left, and her backpack on the right. Click to pick an item up onto your cursor; click with an item on your cursor to place, stack or swap it. Shift+click moves a stack straight into your own inventory. Walk away or right-click her again to close it.
+
 To dismiss her, stand beside her, pick up the Guide on your cursor, hold Force Attack (Ctrl by default) and right-click her. She drops her inventory and equipment. Another Singularity will summon her again.
+
+如果奶奶意外消失，负责保存她的分片确认角色和存档记录都已丢失后，可以在地面或洞穴再用一张维克巴顿奇点。奶奶变成幽灵、正常下线或正在穿越洞穴入口时，原角色继续占用召唤名额。如果她最后在洞穴，需等洞穴重新连接并确认。
+
+If Wickerbottom disappears, use a new Singularity on the surface or in the caves once her owning shard confirms that both the character and her saved record are gone. A ghost, an offline character with a saved record, or a character in transit still occupies the slot. If the caves last owned her, they must reconnect to confirm the loss.
+
+## 架构 / Architecture
+
+她每类家务和生存行为的细节见 [docs/BEHAVIOR.md](docs/BEHAVIOR.md)。机器人分层、指令仲裁、任务状态和性能说明见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
+See [docs/BEHAVIOR.md](docs/BEHAVIOR.md) for how she handles each chore and survival need, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the layers, arbitration order, task state and performance notes.
+
+## 项目结构 / Project layout
+
+| 位置 / Path | 内容 / Contents |
+|---|---|
+| `autonomous_wickerbottom/` | 模组本体：`modmain.lua`、`scripts/`（决策、家务、指令、界面）、`scripts/robot/`（机器人内核）、`scripts/widgets/`（物品面板）、美术和动画。The mod itself: decisions, chores, orders, UI, the robot kernel, art and animation. |
+| `docs/` | [行为说明 / Behaviour](docs/BEHAVIOR.md)、[架构说明 / Architecture](docs/ARCHITECTURE.md) 和 [生存试验报告 / Survival trials](docs/SURVIVAL_TRIALS.md)。 |
+| `playtest/unit/` | 离线 Lua 单元测试，不需要启动游戏。Offline Lua unit tests; no game process needed. |
+| `playtest/*_world.py` | 用专用服务器跑的场景测试。Scenario tests on a dedicated server. |
+| `playtest/train.py`、`trial_report.py` | 后台训练和生存试验。所有测试的用法见 [playtest/README.md](playtest/README.md)。Headless training and survival trials; see the testing guide for every kind of test. |
+| `playtest/fixtures/`、`playtest/training/` | 测试场景脚本和训练观测脚本。Scenario fixtures and the training observer. |
+| `tools/` | 打包发布。Release packaging. |
+| `release/` | 创意工坊说明和配图。Workshop text and gallery. |
+| `training/`、`evidence/`、`dist/`、`generated_images/` | 本机生成的数据，不进 git。Local generated data, not in git. |
 
 ## 开源许可 / License
 

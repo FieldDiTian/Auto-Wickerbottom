@@ -63,7 +63,7 @@ function Pen.Find(h,target,evacuation)
             local exit=g+dir*2
             local entry=g-dir*1.35
             if TheWorld.Map:IsPassableAtPoint(exit:Get()) and TheWorld.Map:IsPassableAtPoint(entry:Get())
-                and not TheWorld.Map:IsPointNearHole(exit) and not TheWorld.Map:IsPointNearHole(entry)
+                and not require("wicker_land_navigation").NearHole(TheWorld.Map,exit) and not require("wicker_land_navigation").NearHole(TheWorld.Map,entry)
                 and (not evacuation or evacuation(gate,entry,exit)) then
                 local value=h.actor:GetPosition():Dist(exit)+(gate._isopen:value() and 0 or 10)
                 if not score or value<score or value==score and gate.GUID<best.gate.GUID then
