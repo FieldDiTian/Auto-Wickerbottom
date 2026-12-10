@@ -18,7 +18,6 @@ local tasks={
     water={label="浇水 / Water crops",worker=field},
     harvest={label="采收 / Harvest",worker=field},
     read={label="定点读书 / Read a book",worker=field},
-    craft_book={label="制作魔法书 / Craft a spellbook",worker="wicker_command_book_craft"},
     fertilize={label="给作物施肥 / Fertilize crops",worker=manure},
     pasture_manure={label="去草原捡便便 / Collect pasture manure",worker=manure},
     manure={label="猪村换肥 / Visit the pig village",worker=chores},
@@ -59,7 +58,7 @@ local function status(o)
     local n=o.remaining and (" · "..(o.quantity-o.remaining).."/"..o.quantity) or ""
     if o.kind=="beefalo" and Training.Name(o.tendency) then
         n=" · "..Training.Name(o.tendency)
-    elseif (o.kind=="read" or o.kind=="craft_book") and o.book then
+    elseif o.kind=="read" and o.book then
         n=" · "..(STRINGS.NAMES[o.book:upper()] or o.book)
     elseif o.kind=="cook" and o.dishes then
         local chilled=0
@@ -266,7 +265,7 @@ end
 -- need nothing from a player but an identity (areas, move, cook, read,
 -- bulbs, battle, beefalo, cancel and status). Every order then goes through
 -- the same queue, pre-emption and workers as a Guide order.
-local SCRIPTED={till=true,chop=true,mine=true,dig=true,tend=true,water=true,harvest=true,read=true,craft_book=true,
+local SCRIPTED={till=true,chop=true,mine=true,dig=true,tend=true,water=true,harvest=true,read=true,
     fertilize=true,pasture_manure=true,bulbs=true,battle=true,beefalo=true,cook=true,
     move=true,cancel=true,status=true}
 function Orders.Scripted(userid,kind,args)
@@ -324,9 +323,6 @@ function issue(owner,player,quill,kind,args)
         if not o.dishes then return false,"请选择当前锅能制作的料理 / Choose valid, distinct crock pot dishes" end
     elseif kind=="read" then
         if not require("wicker_command_field").IsBook(args.book) then return false,"请选择可用的书 / Choose a supported book" end
-        o.book=args.book
-    elseif kind=="craft_book" then
-        if not require("wicker_command_book_craft").IsBook(args.book) then return false,"请选择可以制作的书 / Choose a book with a recipe" end
         o.book=args.book
     elseif kind=="manure" or kind=="plant" then
         local v=args.item

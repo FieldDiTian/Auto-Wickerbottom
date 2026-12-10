@@ -1,4 +1,4 @@
--- Guide order: craft one spellbook from home stock, then shelve it.
+-- A read order with no usable copy makes the book from home stock first.
 package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
 local function yes() return true end
 local function no() return false end
@@ -22,7 +22,7 @@ package.loaded.wicker_knowledge={
     Plan=function(_,name) return planned.step,planned.why end,
     Craft=function(_,name,_,needed) assert(needed()); crafted=crafted+1; return true end,
 }
-local Craft=require("wicker_command_book_craft")
+local Craft=require("wicker_book_craft")
 
 local function storage(entity,n)
     local c={slots={},inst=entity,canbeopened=true}
@@ -74,13 +74,13 @@ function h:atContainer(target,operate,valid,label)
     return operate()
 end
 local s={home=here}
-local function order(bookName) local o={kind="craft_book",book=bookName,id=#visits+10,user="u"}; owner.playerOrder=o; return o end
+local function order(bookName) local o={kind="read",book=bookName,id=#visits+10,user="u"}; owner.playerOrder=o; return o end
 
--- Only the active craft order unlocks book recipes, and only its own tree.
+-- Book recipes stay locked until a read order finds no usable copy.
 owner.playerOrder=nil
 assert(not Craft.Allows("book_fire"),"her own planner never makes books")
 local o=order("book_fire")
-assert(Craft.Allows("book_fire") and Craft.Allows("book_brimstone") and not Craft.Allows("book_birds"))
+assert(not Craft.Allows("book_fire"),"a read order alone does not unlock crafting")
 assert(Craft.IsBook("book_fire") and not Craft.IsBook("book_moon"))
 
 -- An upgraded book takes the most worn base copy from the home bookcase.
@@ -88,14 +88,15 @@ local shelfA=bookcase(); h.nearby={shelfA}
 local fresh,worn=book("book_brimstone",5),book("book_brimstone",2)
 shelfA.components.container.slots={fresh,worn}
 fresh.components.inventoryitem.owner,worn.components.inventoryitem.owner=shelfA,shelfA
-assert(Craft.Work(h,s,o)==true and visits[#visits].label=="WITHDRAW_BASE_BOOK")
+assert(Craft.ForRead(h,s,o)==true and visits[#visits].label=="WITHDRAW_BASE_BOOK")
+assert(o.crafting and Craft.Allows("book_fire") and Craft.Allows("book_brimstone") and not Craft.Allows("book_birds"))
 assert(worn.components.inventoryitem.owner==actor and fresh.components.inventoryitem.owner==shelfA)
 assert(owner.bookLoans[worn].order==o.id and not owner.bookLoans[worn].used,"an unused base copy can go back to the shelf")
 
 -- With the base copy counted, the stock planner crafts through the native builder.
 counts.book_brimstone=1
 planned.step={kind="craft"}
-assert(Craft.Work(h,s,o)==true and crafted==1)
+assert(Craft.ForRead(h,s,o)==true and crafted==1)
 
 -- builditem marks the ordered product, not a base book crafted on the way.
 local made=book("book_fire",5)
@@ -103,34 +104,24 @@ for _,fn in ipairs(listeners.builditem) do fn(actor,{item=book("book_brimstone",
 assert(not o.made)
 inv.slots[2]=made; made.components.inventoryitem.owner=actor
 for _,fn in ipairs(listeners.builditem) do fn(actor,{item=made}) end
-assert(o.made and owner.bookLoans[made].order==o.id and not Craft.Allows("book_fire"))
-assert(#listeners.builditem==1,"one listener per actor")
+assert(o.made and not o.crafting and owner.bookLoans[made].order==o.id and not owner.bookLoans[made].used,
+    "the new copy is the order's loan, read and then shelved")
+assert(not Craft.Allows("book_fire") and #listeners.builditem==1,"one listener per actor")
+assert(Craft.ForRead(h,s,o)==false,"a made copy is read, not crafted again")
 
--- The crafted copy goes onto a home bookcase, then the order reports done.
-local shelfB=bookcase(); h.nearby={shelfB}
--- The unused base copy she took for this order goes back as well.
-for _=1,2 do assert(Craft.Work(h,s,o)==true and visits[#visits].label=="SHELVE_BOOK") end
-assert(made.components.inventoryitem.owner==shelfB and worn.components.inventoryitem.owner==shelfB)
-local result,message=Craft.Work(h,s,o)
-assert(result=="done" and message:find("bookcase",1,true),tostring(message))
-
--- No free bookcase slot: she keeps the book and the order still completes.
-o=order("book_birds"); o.made=true
-local spare=book("book_birds",5); inv.slots[3]=spare; spare.components.inventoryitem.owner=actor
-require("wicker_book_shelf").Mark(owner,spare,nil,false,o.id)
-h.nearby={}
-result,message=Craft.Work(h,s,o)
-assert(result=="done" and message:find("carrying",1,true),tostring(message))
-
--- Missing materials end the order at once and name each shortage.
+-- Short materials: she waits under the order's patience clock and names each shortage.
 o=order("book_birds")
 counts={papyrus=2}
 planned.step,planned.why=nil,"missing:bird_egg"
-result,message=Craft.Work(h,s,o)
-assert(result=="failed" and message:find("Egg 0/2",1,true) and not message:find("Papyrus",1,true),message)
+local result,message=Craft.ForRead(h,s,o)
+assert(result==false and message:find("Egg 0/2",1,true) and not message:find("Papyrus",1,true),message)
 
--- A missing station is a wait with a reason, under the order's patience clock.
+-- A missing station is a wait with a reason.
 planned.why="recipe_unavailable:book_birds"
-result,message=Craft.Work(h,s,o)
-assert(result==false and message:find("crafting station",1,true),message)
-print("PASS book craft order: gated recipes, base copy from the shelf, builditem receipt, shelving and shortages")
+result,message=Craft.ForRead(h,s,o)
+assert(result==false and message:find("station",1,true),message)
+
+-- Without a home she does not craft.
+o=order("book_birds")
+assert(Craft.ForRead(h,{},o)==false and not o.crafting)
+print("PASS book craft for read: gated recipes, base copy from the shelf, builditem receipt and shortages")

@@ -20,7 +20,7 @@ local commands = {
     {"bulbs", "补充荧光果", "Restock light bulbs", "lightbulb.tex"},
     {"axe_menu", "开采、砍伐和挖掘", "Mining, chopping and digging", "axe.tex"},
     {"battle", "做好战斗准备", "Prepare for combat", "spear.tex"},
-    {"read_menu", "魔法书：施法或制作", "Spellbooks: cast or craft", "book_silviculture.tex"},
+    {"read_menu", "读书", "Read a book", "book_silviculture.tex"},
     {"manage_menu", "查看或撤回指令", "View or cancel order", "papyrus.tex"},
 }
 local needsPoint = Target.Kinds
@@ -33,10 +33,6 @@ local function beefalo(tendency, saddle, outfit)
         override=tendency and "beefalo_personality_"..tendency, saddle=saddle, outfit=outfit}
 end
 local submenus = {
-    read_menu = {
-        {"cast_menu", "施法", "Cast a spell", "book_brimstone.tex"},
-        {"craft_menu", "制作魔法书", "Craft a spellbook", "featherpencil.tex"},
-    },
     manage_menu = {
         {"status", "查看当前指令和进度", "View current order and progress", "wicker_order_lens.tex", atlas="images/wicker_order_lens.xml"},
         {"cancel", "撤回当前指令", "Cancel current order", "close.tex", atlas="images/global_redux.xml", tint={1,.23,.24,1}},
@@ -109,11 +105,6 @@ local function orderArgs(player,kind,quantity,book,item)
     elseif kind == "read" then
         if type(book) ~= "string" or not require("wicker_books").Rules[book] then
             return nil,"请选择可用的魔法书 / Choose a supported spellbook"
-        end
-        args.book = book
-    elseif kind == "craft_book" then
-        if not require("wicker_command_book_craft").IsBook(book) then
-            return nil,"请选择可以制作的魔法书 / Choose a spellbook with a recipe"
         end
         args.book = book
     elseif kind == "beefalo" and book and book ~= "" then
@@ -355,8 +346,6 @@ local iconFit = {
     chop = {82, -1, 9},
     battle = {61, -1, 2},
     read = {79, -3, 2},
-    cast_menu = {72, -2, 2},
-    craft_menu = {70, 0, 4},
     manage_menu = {69, -2, 6},
     move = {74, 0, 4},
     online = {70, 0, 3},
@@ -373,7 +362,6 @@ local portraitFit={
 }
 iconFit.axe_menu = iconFit.chop
 iconFit.read_menu = iconFit.read
-iconFit.craft_book = iconFit.read
 
 local function creaturePortrait(parent,model)
     local UIAnim=require("widgets/uianim")
@@ -440,24 +428,12 @@ local bookNotes = {
     book_rain={" · 分片天气与局部湿田"," · Shard weather and local watering"},
     book_fish={" · 鱼群生成中心"," · School spawn centers"},
 }
--- The craft list names each book's stock recipe so the player can stock the
--- home chests before ordering.
-local function bill(id)
-    local recipe = GetValidRecipe(id)
-    if not recipe then return end
-    local parts = {}
-    for _,ing in ipairs(recipe.ingredients) do
-        parts[#parts+1] = (STRINGS.NAMES[ing.type:upper()] or ing.type).."×"..ing.amount
-    end
-    return table.concat(parts, label("、", ", "))
-end
-local function bookCommands(kind)
+local function bookCommands()
     local rows = {}
     for i,id in ipairs(require("wicker_book_catalog").Ordered) do
-        local recipe = kind=="craft_book" and bill(id)
-        if Prefabs[id] and (kind~="craft_book" or recipe) then
+        if Prefabs[id] then
             local title = STRINGS.NAMES[id:upper()] or id
-            rows[#rows+1] = {kind, title, title, id..".tex", choice=id, catalogIndex=i, recipe=recipe}
+            rows[#rows+1] = {"read", title, title, id..".tex", choice=id, catalogIndex=i}
         end
     end
     return rows
@@ -476,17 +452,18 @@ local function refreshLibrary(ticket, names, ranges, ready)
     openLibrary.quill._wickerBookRanges = bookRanges
     local wheel = ThePlayer.HUD.controls.spellwheel
     for _,child in ipairs(openLibrary.items) do
-        child.label = child.description .. (stocked[child.book] and "" or label("（待备书）", " (awaiting a copy)"))
+        local missing = GetValidRecipe(child.book) and label("（无书，先制作）", " (no copy; she makes one first)")
+            or label("（待备书）", " (awaiting a copy)")
+        child.label = child.description .. (stocked[child.book] and "" or missing)
         if wheel.selected_label._currentwidget == child.widget then wheel.selected_label:SetString(child.label) end
     end
 end
 
-local attachMenu
-function attachMenu(button, parent, rows, inst, index, casts)
+local function attachMenu(button, parent, rows, inst, index, casts)
     local wheel = inst.components.spellbook
     local children = {}
     local radius = parent=="beefalo_menu" and 136 or 92
-    if parent=="cast_menu" or parent=="craft_menu" then radius = math.max(92, #rows*11) end
+    if parent=="read_menu" then radius = math.max(92, #rows*11) end
     button.nestedwheel = {name="wicker_"..parent:gsub("_menu$",""),items=children,r=radius,f=radius+5}
     for i,row in ipairs(rows) do
         local kind, choice = row[1], row.choice
@@ -497,12 +474,6 @@ function attachMenu(button, parent, rows, inst, index, casts)
             local note = bookNotes[choice]
             child.description = child.title .. (note and label(unpack(note)) or "")
             child.label = child.description
-        elseif kind=="craft_book" then
-            child.book,child.title = choice,child.label
-            child.label = label("制作 ","Craft ")..child.title..(row.recipe and " · "..row.recipe or "")
-        end
-        if kind=="cast_menu" or kind=="craft_menu" then
-            attachMenu(child, kind, bookCommands(kind=="cast_menu" and "read" or "craft_book"), inst, index, casts)
         end
         local spellId = index
         if needsPoint[kind] then
@@ -513,14 +484,13 @@ function attachMenu(button, parent, rows, inst, index, casts)
                 Target.Select(quill,child.title or child.label)
             end}
         end
-        -- A submenu button only opens its nested wheel.
-        if not child.nestedwheel then child.execute = function()
+        child.execute = function()
             wheel:SelectSpell(spellId)
             wheel:SetSpellName(child.title or child.label)
             require("wicker_quill_dialogs").Choose(inst,kind,send,catalog,choice)
-        end end
+        end
     end
-    if parent=="cast_menu" then
+    if parent=="read_menu" then
         local draw = button.postinit
         button.postinit = function(widget)
             draw(widget)
@@ -551,7 +521,7 @@ function Quill.Configure(inst)
         items[i] = button
         button.wickerOrder = needsPoint[kind] and kind or nil
         button.onselect = function(quill) Target.Select(quill,button.label) end
-        local rows = submenus[kind]
+        local rows = kind=="read_menu" and bookCommands() or submenus[kind]
         if rows then
             attachMenu(button,kind,rows,inst,i,casts)
         else

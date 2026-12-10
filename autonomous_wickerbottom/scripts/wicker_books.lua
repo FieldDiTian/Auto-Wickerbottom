@@ -751,10 +751,18 @@ function Books.Order(h,s,order)
         if job and job.order==order.id then
             if job.phase=="observed" then order.observed=job.observed; world.reading=nil end
         end
-        for _,loan in pairs(Shelf.Loans(h)) do
+        local loans=Shelf.Loans(h)
+        for book,loan in pairs(loans) do
             if loan.order==order.id then
                 local shelve=Shelf.Observe(h,s,nil,order.id)
                 if shelve and Shelf.Work(h,s,shelve) then return true end
+                -- A copy she made for this order came from no shelf. With no
+                -- free bookcase she keeps it rather than failing the read.
+                if order.made and loan.x==nil and not shelve and not order.rejected
+                    and not (job and job.order==order.id and job.phase~="observed") then
+                    loans[book]=nil
+                    return "done","已读完，书架没有空位，新做的书由奶奶带着 / Read done. No free bookcase slot, so she is carrying the new copy"
+                end
                 return false,"等待家中书架有空位归还 / Waiting for a reachable bookcase with a free slot"
             end
         end
@@ -798,9 +806,12 @@ function Books.Order(h,s,order)
         if prep and recovery.Work(h,s,prep) then return true end
         return false,"先恢复读这本书所需的理智 / Recovering sanity for the requested book"
     end
+    -- No copy with a charge to spare: make one from home stock first.
+    local crafting,why=require("wicker_book_craft").ForRead(h,s,order)
+    if crafting then return true end
     local back=Shelf.Observe(h,s)
     if back and back.book.prefab==order.book then return Shelf.Work(h,s,back) end
-    return false,"等待身上或家中书架有可取用的书，读后须至少保留一次耐久 / Waiting for an accessible copy with a charge to spare"
+    return false,why or "等待身上或家中书架有可取用的书，读后须至少保留一次耐久 / Waiting for an accessible copy with a charge to spare"
 end
 
 function Books.Emergency(house,s)

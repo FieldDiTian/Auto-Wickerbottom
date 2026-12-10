@@ -22,7 +22,7 @@
 [*][b]荧光果 · 补货[/b]。填入要新存进家里冰箱的荧光果数量，再点「下令」。
 [*][b]斧头 · 工具[/b]。子轮盘里鹤嘴锄开矿，斧头砍树，铲子挖掘。选工具后标出区域。砍树时她也会收木头、铲树桩。
 [*][b]长矛 · 战备[/b]。让她准备自己的武器和护具。
-[*][b]书本 · 魔法书[/b]。先选施法或制作。施法：先把魔法书放上家里的书架，再选书、左键选朗读位置。她会留一次使用次数，读完把书放回架上。制作：选一本书，她用家里箱子和冰箱里的材料做好，再放上书架。
+[*][b]书本 · 魔法书[/b]。选书，再左键选朗读位置。身上和家里书架都没有能读的书时，她先用家里箱子和冰箱里的材料做一本。她会留一次使用次数，读完把书放回架上。站在她身旁的玩家也能制作全部魔法书和书架。
 [*][b]莎草纸 · 查看或撤回指令[/b]。放大镜看进度和等待原因，红叉撤回当前指令，手杖选移动地点，针筒让奶奶上线，草席让她下线并掉落身上的物品。
 [/list]
 地表和洞穴共用一本指南。拿到指南的玩家可以查看或撤回上一位持书人发出的指令。
@@ -53,7 +53,7 @@ Start with the dragon fruit at the top and go clockwise.
 [*][b]Light Bulb · Restock[/b]. Enter how many new Light Bulbs you want delivered to the home Ice Box, then click Send order.
 [*][b]Axe · Tools[/b]. Choose the Pickaxe to mine, the Axe to chop, or the Shovel to dig, then mark an area. A chopping order also has her pick up logs and dig up stumps.
 [*][b]Spear · Prepare for combat[/b]. She gets her own weapon and armor ready.
-[*][b]Book · Spellbooks[/b]. Choose Cast or Craft. To cast, stock the home Bookcase, choose a book, then left-click where she should read it. She keeps the last use in reserve and returns the book to the shelf. To craft, choose a book. She makes it from the materials in the home chests and Ice Boxes, then puts it on the Bookcase.
+[*][b]Book · Spellbooks[/b]. Choose a book, then left-click where she should read it. If neither she nor the home Bookcase has a usable copy, she first makes one from the materials in the home chests and Ice Boxes. She keeps the last use in reserve and returns the book to the shelf. Players standing near her can craft every spellbook and the Bookcase.
 [*][b]Papyrus · View or cancel order[/b]. The magnifier shows progress and what she’s waiting for. The red X cancels the current order. The cane lets you mark a destination. The Booster Shot icon logs her in. The Straw Roll logs her out and drops the items she’s carrying.
 [/list]
 The surface and caves share one Guide. The current holder can check or cancel the previous holder’s order.

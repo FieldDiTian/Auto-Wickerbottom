@@ -33,8 +33,7 @@ Right-click the Guide in your inventory to open the wheel. Its cover and pages u
 | 去猪村换便便 / Make manure | 站到奶奶身旁，从物品栏或背包选一叠素食和交付数量。Choose the actual stack and quantity to hand over beside her. |
 | 去草原捡便便 / Collect pasture manure | 她去草原或野牛群附近捡便便，带回家存进箱子。She gathers droppings near a wild herd or on the savanna and stores them at home. |
 | 给作物施肥 / Fertilize crops | 选中心，半径四块地皮。她检查圈内作物下一生长阶段缺哪种养分，用家里能补上缺口的肥料。Mark a four-turf radius. She uses available fertilizer that supplies nutrients the growing crops actually need. |
-| 定点读书 / Read a book | 点书本，选“施法”，选一本，再选奶奶的站位。她用身上或书架里的书，留一次耐久，读完归架。Open the book icon, choose Cast, choose a cover, then mark where she should stand. She reads an available copy, keeps a charge in reserve and returns it to a bookcase. |
-| 制作魔法书 / Craft a spellbook | 点书本，选“制作”，再选一本书。她从家里的箱子和冰箱取材料，需要时先做莎草纸或羽毛笔，走到对应的科技站制作。升级版的书会先从书架取下最旧的那本原书。做好后放上书架；书架满了就由她带着。家里材料不够时，指令立刻结束并列出缺什么。Open the book icon, choose Craft, then a book. She takes materials from home chests and Ice Boxes, makes papyrus or a feather pencil first if needed, and crafts at the right station. For an upgraded book she takes the most worn base copy off the bookcase. The new book goes on the bookcase, or she carries it if the bookcase is full. If home stock is short, the order ends at once and lists what is missing. |
+| 定点读书 / Read a book | 点书本，选一本，再选奶奶的站位。她用身上或书架里的书，留一次耐久，读完归架。都没有能读的书时，她先从家里的箱子和冰箱取材料做一本：需要时先做莎草纸或羽毛笔，走到对应的科技站制作；升级版的书先从书架取下最旧的那本原书。新书读完同样放上书架。材料或科技站不够时，她说明缺什么并等待，超过指令的耐心时限就放弃。Open the book icon, choose a cover, then mark where she should stand. She reads an available copy, keeps a charge in reserve and returns it to a bookcase. If no copy is ready, she first makes one from home chests and Ice Boxes: papyrus or a feather pencil first if needed, then the right station; an upgraded book takes the most worn base copy off the bookcase. The new copy is shelved after the read. If materials or a station are missing, she says what is short and waits until the order's patience runs out. |
 | 照料、浇水、采收 / Tend, water, harvest | 选对应功能，再标出这一片作物的中心。Mark the center of the batch. |
 | 播种指定作物 / Sow a chosen crop | 在奶奶身旁选具体作物的种子和数量，再标出种植区。Select typed seeds and quantity beside her, then mark the plot. |
 | 做好战斗准备 / Prepare for combat | 从轮盘直接下令。Select the action on the wheel. |
@@ -64,7 +63,7 @@ The command book can show the current order and its progress. Only its issuer ca
 
 ## 书架和农田收获 / Bookshelf and harvest
 
-玩家在基地书架上放书。老奶奶根据资源缺口选书，读后归架恢复耐久。理智吃紧时可以吃回理智料理、采绿蘑菇烤熟或戴高礼帽。照明和防雨优先占用装备栏。新建的隔离测试家园在科技区备有三本种植用书。
+玩家在基地书架上放书。站在奶奶两块地皮内的玩家借用她的制书本领，制作栏出现全部魔法书和书架；走出两块半地皮后收回。科技等级仍看玩家身边的科技站。Players within two turf tiles of her borrow her bookcraft: every spellbook and the Bookcase appear in their crafting menu until they move beyond two and a half tiles. Tech levels still come from nearby stations. 老奶奶根据资源缺口选书，读后归架恢复耐久。理智吃紧时可以吃回理智料理、采绿蘑菇烤熟或戴高礼帽。照明和防雨优先占用装备栏。新建的隔离测试家园在科技区备有三本种植用书。
 
 Wickerbottom borrows player-supplied books and returns them to recharge. She crafts needed items from carried and shared supplies. Farm planning covers one or two crops per batch. Harvested produce goes to salt storage and seeds to the fridge. Available dragonfruit and cracked stone fruit supply dragonpies for the shared fridge.
 

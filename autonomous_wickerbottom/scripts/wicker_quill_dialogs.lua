@@ -230,9 +230,6 @@ function Dialogs.Choose(quill, kind, sendOrder, catalog, choice)
         d.bookRadius = (quill._wickerBookRanges and quill._wickerBookRanges[choice])
             or require("wicker_book_catalog").Rules[choice].range
         aim(d)
-    elseif kind == "craft_book" then
-        d.book = choice
-        send(d)
     elseif kind == "beefalo" then
         d.tendency = choice
         send(d)

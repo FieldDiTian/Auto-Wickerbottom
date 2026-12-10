@@ -19,6 +19,7 @@ AddComponentPostInit("inventory", require("wicker_guide_inventory").RestoreLegac
 AddComponentPostInit("migrationmanager", require("wicker_buzzard_guard").Install)
 AddPrefabPostInit("nutrients_overlay",require("wicker_field_moisture").Track)
 AddPrefabPostInit("wickerbottom",require("wicker_activity").Init)
+AddPlayerPostInit(require("wicker_book_lending").Player)
 local Driver = require("wicker_driver")
 local mode = GetModConfigData("mode")
 local testAutoSummon = GetModConfigData("test_auto_summon")
@@ -45,6 +46,7 @@ local function addWorldComponents(inst)
             SendModRPCToShard(GetShardModRPC("wicker_unique_guide","registry"),id,...)
         end
         inst:AddComponent("wicker_survivor")
+        require("wicker_book_lending").Install(inst)
         inst:AddComponent("wicker_experience")
         inst.components.wicker_experience.enabled=learning==true
         inst:AddComponent("wicker_shard_travel")

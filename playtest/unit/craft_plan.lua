@@ -181,7 +181,7 @@ assert(materials.LocalDrop(h.actor,hearth,pile),"intentional timber collection r
 do
     local allow=false
     package.loaded.wicker_books={Rules={book_birds={}}}
-    package.loaded.wicker_command_book_craft={Allows=function(product) return allow and product=="book_birds" end}
+    package.loaded.wicker_book_craft={Allows=function(product) return allow and product=="book_birds" end}
     recipe("book_birds","book_birds",{ing("grass",1)})
     held.grass,stored.grass=1,0
     require("robot/perception").Bump()
@@ -192,4 +192,4 @@ do
     s=K.Plan(h,"book_birds")
     assert(s and s.kind=="craft" and s.recipe.name=="book_birds")
 end
-print("PASS craft planner, including spellbooks only on a craft order")
+print("PASS craft planner, spellbooks only when a read order has no copy")
