@@ -43,7 +43,7 @@ end
 
 function Machine.new(clock, emit, saved, refsResolved)
     local self = setmetatable({clock=clock, emit=emit, mode="waiting_base", phase="observe",
-        paused=saved and saved.paused or {}, blocked={}, subjects={}, retries={}, stalls={},serial=0,
+        paused=saved and saved.paused or {}, blocked={}, subjects={}, retries={}, stalls={}, stuck={},serial=0,
         taskSequence=saved and saved.taskSequence or 0}, Machine)
     visit(saved,function(task)
         if not task.run then
@@ -95,6 +95,32 @@ function Machine:Chore()
     if self.current and self.current.chore then return self.current end
     for _,record in pairs(self.paused) do
         if record.chore then return record end
+    end
+end
+
+-- Patience for a started chore that cannot go on. A parked or failed chore
+-- keeps the worker for at most 40 s without a confirmed step; then its hold
+-- is released so other chores can run. The paused record keeps its progress
+-- and resumes when its inputs return. The clock is session-local, not saved.
+Machine.PATIENCE=40
+local function noteStuck(self,record)
+    if not record.chore then return end
+    local st=self.stuck[record.id]
+    if not st or record.confirmed>st.confirmed then
+        self.stuck[record.id]={at=self.clock(),confirmed=record.confirmed}
+    end
+end
+
+function Machine:ReleaseStale()
+    local now=self.clock()
+    for id,record in pairs(self.paused) do
+        local st=self.stuck[id]
+        if record.chore and st and record.confirmed<=st.confirmed and now-st.at>=Machine.PATIENCE then
+            record.chore=nil
+            self.stuck[id]=nil
+            print(string.format("[Wickerbot] TASK %s released cause=no progress for %ds: %s",
+                id,Machine.PATIENCE,tostring(record.wait and record.wait.reason or "failed")))
+        end
     end
 end
 
@@ -235,6 +261,7 @@ function Machine:Finish(event, reason, snapshot)
     self.mode,self.phase="recovering","replan"
     if event=="interrupted" or (current.chore or current.confirmed>0) and (event=="failed" or event=="unavailable") then
         self.paused[current.id]=current
+        if event=="failed" then noteStuck(self,current) end
     end
     self.emit(event,current,reason,snapshot)
     current.inProgress=nil
@@ -311,6 +338,7 @@ function Machine:Confirm(ok, reason, snapshot)
         record.inProgress=nil
         self.retries[record.id]=nil
         self.blocked[record.id]=nil
+        self.stuck[record.id]=nil
         record.confirmed=record.confirmed+1
         record.last={action=act.name,target=act.target,at=snapshot,trace=step.trace,retry=step.retry,
             seconds=math.max(0,self.clock()-act.started)}
@@ -340,6 +368,7 @@ function Machine:Park(reason,delay,signal,signature,snapshot)
     record.wait={reason=reason,signal=signal}
     self.current=nil
     self.paused[record.id]=record
+    noteStuck(self,record)
     if signal then
         self.blocked[record.id]={signature=signature,signal=signal,untilTime=self.clock()+delay}
     else

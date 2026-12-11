@@ -122,6 +122,19 @@ function P.Inspect(h,home)
     local job=state and state.stonePantry
     if job and (job.x~=home.x or job.z~=home.z) then state.stonePantry=nil;job=nil end
     local want=math.max(0,math.min(r.room,target-r.usable)-r.carried-r.outside)
+    if job and job.active and job.sized then
+        -- A batch opens half of the whole fruit counted when it started, at
+        -- most 40. It ends early only when the salt boxes have no room left.
+        if job.opened>=job.maxShells or r.room<=0 and r.carried<=0 then
+            job.active=false;job.retry=clock()+(TUNING.SEG_TIME or 30)
+            print(string.format("[Wickerbot] STONE_BATCH closed shells=%d/%d flesh=%d rocks=%d sprouts=%d salted=%d",
+                job.opened,job.maxShells,job.produced,job.rocks,job.sprouts,r.usable))
+        end
+        r.active=job.active
+        r.collect=job.active
+        r.missing=job.active and job.maxShells-job.opened or 0
+        return r
+    end
     if job and job.active and job.target~=target then
         -- Saved batches from earlier versions did not store their target.
         -- Preserve their real yield and set the remaining budget from present stock.
@@ -140,14 +153,23 @@ function P.Inspect(h,home)
     elseif r.collect then r.missing=want end
     return r
 end
-function P.Start(h,home,info)
+P.MAX_SHELLS=40
+-- Size a new batch from the whole stone fruit she can reach at home: open
+-- half of it (rounded up) in one go, at most 40 for the salt box plus the
+-- flesh already set aside for meals and werepig trades.
+function P.Budget(whole,extra)
+    return math.min(P.MAX_SHELLS+math.max(0,extra or 0),math.ceil(math.max(0,whole or 0)/2))
+end
+function P.Start(h,home,info,whole,extra)
     local owner=TheWorld.components.wicker_survivor
     if not owner or info.missing<=0 then return end
     local job=owner.stonePantry
     if job and job.active then return job end
-    local n=info.missing+2 -- the normal pack policy can retain two emergency servings.
-    job={active=true,target=info.target,x=home.x,z=home.z,allowance=n,opened=0,produced=0,rocks=0,sprouts=0,
-        maxShells=math.ceil(2*n/TUNING.ROCK_FRUIT_LOOT.RIPE_CHANCE)}
+    local shells=P.Budget(whole,extra)
+    if shells<=0 then return end
+    job={active=true,sized=true,target=info.target,x=home.x,z=home.z,whole=whole,opened=0,produced=0,rocks=0,sprouts=0,
+        maxShells=shells}
+    print(string.format("[Wickerbot] STONE_BATCH started shells=%d of %d whole cap=%d",shells,whole,P.MAX_SHELLS+(extra or 0)))
     owner.stonePantry=job
     return job
 end

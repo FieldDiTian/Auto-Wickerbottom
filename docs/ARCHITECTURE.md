@@ -175,6 +175,8 @@ Same test home, offline dedicated server, 180 s at 2× speed; units are thousand
 ## 防卡死 / Livelock guards
 
 - 任务机（`wicker_task_state.lua`）：同一任务 20 秒内失败 3 次且没有任何确认进展，就暂停 5 秒，之后每次翻倍，最长 60 秒；完成一次即清零。求生反射、强制移动、撤退恢复不受限制。A task that fails 3 times in 20 s without a confirmed step is held for 5 s, doubling to 60 s; a completion clears it. Survival reflexes, forced moves and retreat recovery are exempt.
+- 家务耐心（`wicker_task_state.lua`）：已经开始的家务暂缓或失败后，最多占住她 40 秒；40 秒内没有新的确认进展，就放开占用，让她先做别的家务。该家务保留已确认的步骤，缺的东西到了再接着做；有新进展会重新计时。指南指令和求生任务不受影响。A started chore that is parked or failing holds her for at most 40 s without a confirmed step; then other chores may run. It keeps its confirmed steps and resumes when its inputs return; new progress restarts the clock. Guide orders and survival tasks are unaffected.
+- 开石果批量（`wicker_stone_pantry.lua`）：盐盒低于一半时开一批，一次开家里现有整果的一半，最多 40 个加上已为做饭和疯猪预留的果肉数；盐盒没空位才提前收尾。A stone-fruit batch opens half the whole fruit at home, at most 40 plus flesh already set aside for meals and werepig trades, and ends early only when the salt boxes are full.
 - 备战指令（`wicker_village_gear.lua`）：没有可取、可捡、可做的装备时等 60 秒，然后以已有装备完成（或说明缺什么而失败）；如果别的需要（遮阳伞、雨伞、灯）把武器换下 3 次，就算"装备已随身"完成，不再抢手。The battle order waits 60 s when nothing more can be fetched or made, then finishes with what is worn (or fails with a reason); after 3 hand-slot swaps with another need it finishes with the gear carried.
 - 浇水照明：浇水时水壶占手，手持灯不算照明（`wicker_farm_water.lua`）。A hand lamp does not count as light for pouring, since the can takes the hand.
 - 追击僵持：敌人 30 秒内既没打中她、也没靠近 2 格以上，就不再算"被追"（`wicker_survival.lua`）。A pursuer that neither hits nor closes in for 30 s no longer counts as a chase.

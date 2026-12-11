@@ -168,11 +168,13 @@ c:put(red);c:put(stored)
 assert(Stone.BaitAvailable(red) and not Stone.BaitAvailable(stored) and not Stone.BaitAvailable(fruit(6,.35)))
 local shells=item(whole,8)
 ground[#ground+1]=shells
+local spare=item(whole,8);h.chest.components.container:put(spare)
 local function info() return Stone.Pantry(h,homesite) end
 assert(info().usable==11 and info().fresh==11 and info().missing==0 and plan().stage=="store")
 stored.count=10
-p,s=plan();assert(p.stage=="mine" and p.limit==8 and p.batch and Stone.Work(h,s,p))
+p,s=plan();assert(p.stage=="mine" and p.limit==8 and p.batch and Stone.Work(h,s,p),"16 whole fruit: open half, 8, in one go")
 local job=assert(TheWorld.components.wicker_survivor.stonePantry)
+assert(job.maxShells==8 and job.sized)
 local action={target=shells,action=ACTIONS.MINE,AddSuccessAction=function(self,fn) self.done=fn end}
 h.actor.GetBufferedAction=function()return action end
 h.actor:working({target=shells})
@@ -188,11 +190,11 @@ stored.count=12
 local saved={}
 for k,v in pairs(job) do assert(type(v)~="table");saved[k]=v end
 TheWorld.components.wicker_survivor.stonePantry=saved
-assert(info().active and info().missing==8,"restored active batch continues above its start threshold")
+assert(info().active and info().missing==4,"restored active batch continues above its start threshold with four shells left")
 inv:put(fruit(2,.94))
 assert(plan().stage=="mine","collect a few results from the same prepared pile before opening the salt box")
 inv.slots[1].count=6
-assert(plan().stage=="take","six flesh are below the eight-unit remaining target; resize the ground pile")
+assert(plan().stage=="mine","the batch opens its remaining four shells before the salt trip")
 inv.slots[1].count=8
 assert(plan().stage=="salt","deposit the entire remaining shortfall even when smaller than one stack")
 inv.slots={}
@@ -201,9 +203,11 @@ assert(info().missing==0 and plan().stage=="store","another player's open salt b
 c.busy=false
 p,s=plan();assert(Stone.Work(h,s,p))
 stored.count=20
-assert(not valid() and not info().active and info().missing==0,"teammate completed and closed the batch before impact")
+assert(info().active and info().missing==4,"a salt box filled by a teammate does not cut the half-stock batch short")
+TheWorld.components.wicker_survivor.stonePantry.opened=8
+assert(not valid() and not info().active and info().missing==0,"the batch closes once its eight shells are open")
 stored.count=10
-assert(info().missing==0,"no immediate reopen after a contested batch")
+assert(info().missing==0,"no immediate reopen after a finished batch")
 TheWorld.state.time=.2
 stored.count=10;local elsewhere=fruit(6,.91);h.chest.components.container:put(elsewhere)
 p=plan();assert(p.stage=="move_raw" and p.count==6,"existing opened fruit goes into salt first")
@@ -245,7 +249,13 @@ c.GetNumSlots=function()return 2 end
 c.slots={};h.chest.components.container.slots={};inv.slots={}
 shells.count=40
 assert(info().target==40 and info().missing==40)
-p,s=plan();assert(p.stage=="mine" and p.limit==40 and Stone.Work(h,s,p))
+p=plan();assert(p.stage=="take" and p.limit==20,"forty whole fruit: open half, twenty")
+h.chest.components.container:put(item(whole,60))
+p,s=plan();assert(p.stage=="mine" and p.limit==40 and Stone.Work(h,s,p),"a hundred whole fruit: open at most forty")
+assert(TheWorld.components.wicker_survivor.stonePantry.maxShells==40)
+assert(Pantry.Budget(7)==4 and Pantry.Budget(30)==15 and Pantry.Budget(100)==40 and Pantry.Budget(100,5)==45 and Pantry.Budget(60,12)==30,
+    "half the whole fruit, at most 40 plus flesh set aside for meals and werepig trades")
+h.chest.components.container.slots={}
 local large=fruit(21,.9);inv:put(large)
 shells.count=8
 assert(plan().stage=="mine","keep harvesting beyond six; twenty-one is below the native stack")
@@ -311,7 +321,7 @@ end
 TheWorld.components.wicker_survivor.stonePantry=nil
 h.delay=true
 assert(Storage.Deposit(h,known) and h.later,"a real generic delivery is on its way")
-local batch=Pantry.Start(h,homesite,info())
+local batch=Pantry.Start(h,homesite,info(),15)
 assert(batch.active and plan().stage=="drop")
 local choice,store=rankFull()
 assert(choice=="resources" and not store,"a full pack neither returns freshly fetched shells nor unloads its nine flesh")
@@ -348,6 +358,7 @@ local tiny=item(whole,1);local enough=item(whole,22)
 other.components.container:put(tiny);other.components.container:put(enough)
 local available=h.available
 h.available=function(self,v) return v~=h.chest and available(self,v) end
+TheWorld.components.wicker_survivor.stonePantry=nil -- a fresh batch sized from the 53 whole fruit
 p,s=plan();assert(p.stage=="fetch" and p.entity==other and p.count==22)
 h.fetch=function(self,id,n,valid,eligible)
     return id==whole and n==22 and valid() and eligible(enough) and not eligible(tiny)
@@ -364,7 +375,7 @@ know.FindTool=function()return nil end
 know.Plan=function(_,name)assert(name=="pickaxe");return nil,"missing:flint" end
 local job=TheWorld.components.wicker_survivor.stonePantry
 job.opened,job.produced,job.rocks,job.sprouts=65,37,27,1
-job.allowance,job.maxShells=42,130
+job.allowance,job.maxShells=42,68 -- three shells of the batch remain
 p=plan();assert(p.stage=="salt" and p.count==37 and job.active,"salvage actual fruit when the last pick broke and no replacement exists")
 know.Plan=function(_,name)assert(name=="pickaxe");return {kind="fetch",prefab="flint"} end
 p=plan();assert(p.stage=="fetch" and p.count==3 and job.active,"a feasible native replacement keeps the batch working toward forty")

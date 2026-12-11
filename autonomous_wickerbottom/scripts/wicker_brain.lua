@@ -1071,6 +1071,7 @@ function Brain:Step()
         local b=m.blocked[option.id]
         return b and signature(option,s,b.signal,self.house)
     end
+    m:ReleaseStale()
     local chore=m:Chore()
     -- Older saves recorded the active native action but had no commitment flag.
     local legacy=m.legacyCurrent

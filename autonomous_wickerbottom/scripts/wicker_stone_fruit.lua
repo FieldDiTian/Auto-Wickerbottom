@@ -182,12 +182,14 @@ local function observe(h,s,live,preview,pieGap,rolls,pot)
         end
     end
     local stock=s.counts[shell] or 0
+    -- Flesh already claimed by cooking or a werepig trade raises the batch cap.
+    local extra=h:reserved(ripe)+(s.pigStoneBait or 0)
     if not pieGap and pantry and pantry.active and pantry.missing>0 and stock+looseCount<=h:reserved(shell)
         and h:canReceive(shell) then
         local bush=ripeBush(h,s,live,nearer)
         if bush then
             local p=plan("pick",bush,shell,58,"pick ripe stone fruit to finish the salt-box batch")
-            p.batch=true
+            p.batch,p.whole,p.extra=true,math.max(0,stock+looseCount-h:reserved(shell)),extra
             return p
         end
     end
@@ -195,13 +197,17 @@ local function observe(h,s,live,preview,pieGap,rolls,pot)
     if pieGap and ((rolls or math.huge)<=0 or stock+looseCount-h:reserved(shell)<pieGap) then return end
     local gap,reason,batch
     if pieGap then gap,reason=pieGap,"stone-fruit flesh for the next dragonpie"
-    else gap,reason,batch=shortage(h,s,pantry) end
+    else
+        gap,reason,batch=shortage(h,s,pantry)
+        -- A new batch opens half of the whole fruit; plan its first hit to fit.
+        if batch and not pantry.active then gap=math.min(gap,Pantry.Budget(stock+looseCount-h:reserved(shell),extra)) end
+    end
     local limit=math.min(pieGap and rolls or (batch and pantry.stack or 1),gap,stock+looseCount-h:reserved(shell))
     if limit>0 and not raw and h:canReceive(ripe) and TUNING.ROCK_FRUIT_LOOT.RIPE_CHANCE>0 and
         (Knowledge.FindTool(h,ACTIONS.MINE,single or pile) or Knowledge.Plan(h,"pickaxe")) then
         local function process(stage,v,count)
             local p=plan(stage,v,ripe,batch and 58 or 74,reason)
-            p.batch,p.limit,p.count=batch,limit,count
+            p.batch,p.limit,p.count,p.whole,p.extra=batch,limit,count,math.max(0,stock+looseCount-h:reserved(shell)),extra
             return p
         end
         local target
@@ -300,7 +306,7 @@ function Stone.Work(h,s,plan)
     if not needed() then return false end
     local job
     if plan.batch then
-        job=Pantry.Start(h,s.home,Pantry.Inspect(h,s.home))
+        job=Pantry.Start(h,s.home,Pantry.Inspect(h,s.home),plan.whole,plan.extra)
         if not job then return false end
     end
     if plan.stage=="mine" then
