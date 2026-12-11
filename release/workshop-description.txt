@@ -29,7 +29,7 @@
 
 订阅后，房主在世界的「服务器模组」栏启用。所有玩家都需要加载本模组。有洞穴的世界请在地表和洞穴都启用，两个分片共用一位奶奶。
 
-[img]https://raw.githubusercontent.com/FieldDiTian/autonomous-wickerbottom/main/docs/images/decision-logic.png[/img]
+[img]https://images.steamusercontent.com/ugc/13959252591835489123/7D33A1476625CA5E4AF0CECFD579A20C3B889D8B/[/img]
 
 [h1]Autonomous Wickerbottom[/h1]
 Release the Singularity where you want her home to be. Leave tools, food and books at home and Wickerbottom will use them to look after the camp. She needs food and light just like a player. She can put a job on hold to get out of danger.
