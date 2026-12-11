@@ -16,14 +16,14 @@
 [list]
 [*][b]火龙果 · 农务[/b]。金锄头锄地，水壶浇水，种子播种，果蝇照料作物。播种时带上种子，站在奶奶身边选种子和数量，点「选种植地点」，再左键标出田地。
 [*][b]树枝 · 采收[/b]。直接标出一片田，让她采收成熟作物。
-[*][b]肉丸 · 做饭与自用菜单[/b]。在左页选菜。选「当前任务」时，每道菜做一锅放进家里的冰箱。选「奶奶的菜单」时，设置她饿了优先做或吃的菜。用左侧标签切换两种菜单，已选的菜会列在右页。点星收藏，上方标签可切换「我的收藏」「高饱食」「高回血」「高理智」和「其他料理」。选完点「确定」。
+[*][b]肉丸 · 做饭与自用菜单[/b]。在左页选菜。选「当前任务」时，每道菜做一锅放进家里的冰箱。选「奶奶的菜单」时，设置她饿了优先做或吃的菜。用左侧标签切换两种菜单，已选的菜会列在右页；点菜旁的锅可指定下锅食材。点星收藏，上方标签可切换「我的收藏」「高饱食」「高回血」「高理智」和「其他料理」。选完点「确定」。
 [*][b]牛铃 · 驯牛[/b]。点子轮盘里的牛，给家里的皮弗娄牛选战牛、行牛、宠物牛或普通牛。
 [*][b]便便 · 粪肥[/b]。猪人是喂疯猪换便便，站在奶奶身边选素食和数量再下令。皮弗娄牛是去草原捡便便。便便桶是给选中的田施肥。
 [*][b]荧光果 · 补货[/b]。填入要新存进家里冰箱的荧光果数量，再点「下令」。
 [*][b]斧头 · 工具[/b]。子轮盘里鹤嘴锄开矿，斧头砍树，铲子挖掘。选工具后标出区域。砍树时她也会收木头、铲树桩。
 [*][b]长矛 · 战备[/b]。让她准备自己的武器和护具。
-[*][b]书本 · 魔法书[/b]。选书，再左键选朗读位置。身上和家里书架都没有能读的书时，她先用家里箱子和冰箱里的材料做一本。她会留一次使用次数，读完把书放回架上。站在她身旁的玩家也能制作全部魔法书和书架。
-[*][b]莎草纸 · 查看或撤回指令[/b]。放大镜看进度和等待原因，红叉撤回当前指令，手杖选移动地点，针筒让奶奶上线，草席让她下线并掉落身上的物品。
+[*][b]书本 · 魔法书[/b]。选书，再左键选朗读位置。身上和家里书架都没有能读的书时，她先用家里箱子和冰箱里的材料做一本。她会留一次使用次数，读完把书放回架上。站在她身旁的玩家不需要科技站，也能制作全部魔法书和书架。
+[*][b]莎草纸 · 查看或撤回指令[/b]。放大镜看进度和等待原因，红叉撤回当前指令，手杖选移动地点。帐篷让奶奶到指定地点待机：除了你的指令和保命需要，她就在那里等着，做完指令也会回去；待机时同一个按钮变成“解除待机”。针筒让奶奶上线，草席让她走到你选的地点下线，身上的物品掉在那里。
 [/list]
 地表和洞穴共用一本指南。拿到指南的玩家可以查看或撤回上一位持书人发出的指令。
 
@@ -47,14 +47,14 @@ Start with the dragon fruit at the top and go clockwise.
 [list]
 [*][b]Dragon Fruit · Farm work[/b]. The Golden Hoe tills, the Watering Can waters, Seeds lets you sow a chosen crop, and the Fruit Fly tends crops. To sow, stand beside her with the seeds, choose a stack and quantity, click Choose plot, then left-click the field.
 [*][b]Twigs · Harvest[/b]. Mark a field for her to harvest ripe crops.
-[*][b]Meatballs · Cooking and meals[/b]. Pick dishes on the left page. Current task sends one batch per dish to the home Ice Box. Her menu sets what she prefers to cook or eat when hungry. Switch between the two menus with the tabs on the left. Your picks appear on the right page. Star a dish to save it in Favorites. The top tabs let you switch between Favorites, High hunger, High health, High sanity, and Other dishes. Click Confirm when you’re done.
+[*][b]Meatballs · Cooking and meals[/b]. Pick dishes on the left page. Current task sends one batch per dish to the home Ice Box. Her menu sets what she prefers to cook or eat when hungry. Switch between the two menus with the tabs on the left. Your picks appear on the right page; the pot beside a dish pins its ingredients. Star a dish to save it in Favorites. The top tabs let you switch between Favorites, High hunger, High health, High sanity, and Other dishes. Click Confirm when you’re done.
 [*][b]Beefalo Bell · Training[/b]. Choose a beefalo icon in the submenu to set the home beefalo’s tendency to Ornery, Rider, Pudgy, or Default.
 [*][b]Manure · Fertilizer[/b]. The pig sends her to feed a Werepig for manure. Stand beside her to pick the plant food and quantity before sending the order. The beefalo sends her to gather manure on the savanna. The Bucket-o-poop lets you mark a field to fertilize.
 [*][b]Light Bulb · Restock[/b]. Enter how many new Light Bulbs you want delivered to the home Ice Box, then click Send order.
 [*][b]Axe · Tools[/b]. Choose the Pickaxe to mine, the Axe to chop, or the Shovel to dig, then mark an area. A chopping order also has her pick up logs and dig up stumps.
 [*][b]Spear · Prepare for combat[/b]. She gets her own weapon and armor ready.
-[*][b]Book · Spellbooks[/b]. Choose a book, then left-click where she should read it. If neither she nor the home Bookcase has a usable copy, she first makes one from the materials in the home chests and Ice Boxes. She keeps the last use in reserve and returns the book to the shelf. Players standing near her can craft every spellbook and the Bookcase.
-[*][b]Papyrus · View or cancel order[/b]. The magnifier shows progress and what she’s waiting for. The red X cancels the current order. The cane lets you mark a destination. The Booster Shot icon logs her in. The Straw Roll logs her out and drops the items she’s carrying.
+[*][b]Book · Spellbooks[/b]. Choose a book, then left-click where she should read it. If neither she nor the home Bookcase has a usable copy, she first makes one from the materials in the home chests and Ice Boxes. She keeps the last use in reserve and returns the book to the shelf. Players standing near her can craft every spellbook and the Bookcase without any station.
+[*][b]Papyrus · View or cancel order[/b]. The magnifier shows progress and what she’s waiting for. The red X cancels the current order. The cane lets you mark a destination. The Tent sends her to a spot to stand by: apart from your orders and staying alive, she waits there and goes back after each order; while she stands by, the same button reads End stand-by. The Booster Shot icon logs her in. The Straw Roll sends her to a spot you choose, where she logs out and drops the items she’s carrying.
 [/list]
 The surface and caves share one Guide. The current holder can check or cancel the previous holder’s order.
 

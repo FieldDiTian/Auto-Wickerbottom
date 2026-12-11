@@ -6,6 +6,7 @@ for frame = 1, 8 do
     RegisterInventoryItemAtlas("images/inventoryimages/wicker_guide_turn.xml", "wicker_guide_turn_"..frame..".tex")
 end
 RegisterInventoryItemAtlas("images/inventoryimages/wicker_summoning_papyrus.xml", "wicker_summoning_papyrus.tex")
+require("wicker_update_notice").Install(G, modinfo.name)
 local Ritual = require("wicker_summoning")
 Ritual.Register(env)
 local ShadowRitual=require("wicker_shadow_ritual")
@@ -20,6 +21,7 @@ AddComponentPostInit("migrationmanager", require("wicker_buzzard_guard").Install
 AddPrefabPostInit("nutrients_overlay",require("wicker_field_moisture").Track)
 AddPrefabPostInit("wickerbottom",require("wicker_activity").Init)
 AddPlayerPostInit(require("wicker_book_lending").Player)
+require("wicker_book_lending").PatchBuilders(G.require("components/builder"), G.require("components/builder_replica"))
 local Driver = require("wicker_driver")
 local mode = GetModConfigData("mode")
 local testAutoSummon = GetModConfigData("test_auto_summon")

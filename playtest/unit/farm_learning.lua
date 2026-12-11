@@ -130,8 +130,9 @@ selected=mix(batch)
 assert(selected.potato_seeds==4 and selected.carrot_seeds==5 and not selected.tomato_seeds and batch.profile==nil,
     "keep planted potato and reconsider all legal partners after reload")
 
--- Already-sown members constrain a later seasonal replan even when the
--- abundant third crop now has a better score and both original seeds run out.
+-- Already-sown members keep the crop mix in a later seasonal replan even when
+-- the abundant third crop now scores better and both original seeds run out;
+-- that crop only fills the open positions.
 local second
 for _,slot in ipairs(batch.slots) do if slot.seed=="carrot_seeds" then second=slot;break end end
 second.status="sown"
@@ -142,12 +143,16 @@ entities[2]={plant_def=defs.carrot,GetPosition=function() return p2 end,
 stock.potato_seeds,stock.carrot_seeds,stock.tomato_seeds=0,0,40
 TheWorld.state.season="winter"
 Farm.Work(house,pos,plan)
-assert(batch.layoutSeason=="winter" and fixed.status=="sown" and second.status=="sown" and not mix(batch).tomato_seeds)
+assert(batch.layoutSeason=="winter" and fixed.status=="sown" and second.status=="sown")
+-- The third crop only fills open positions: it is filler outside the mix.
+for _,slot in ipairs(batch.slots) do
+    if slot.seed=="tomato_seeds" then assert(slot.filler and slot.status=="planned") end
+end
 
 -- A save with three existing living crops keeps their identities, coordinates
--- and receipts. Its unplanted sites are retired; harvest/tending can continue.
+-- and receipts. No crop joins its mix; open sites only take filler.
 local third=batch.slots[2]
-third.seed,third.status="tomato_seeds","sown"
+third.seed,third.status,third.filler="tomato_seeds","sown",nil
 local p3=Vector3(third.x,0,third.z)
 entities[3]={plant_def=defs.tomato,GetPosition=function() return p3 end,
     HasTag=function(_,tag) return tag=="farm_plant" end,ListenForEvent=function() end}
@@ -155,7 +160,9 @@ batch.planted=3
 house.watchedCrops=nil
 Farm.Work(house,pos,plan)
 assert(log.active["0,0"]==batch and fixed.status=="sown" and second.status=="sown" and third.status=="sown")
-for _,slot in ipairs(batch.slots) do assert(slot.status~="planned","legacy third crop must not grow the mixed batch") end
+for _,slot in ipairs(batch.slots) do
+    assert(slot.status~="planned" or slot.filler,"legacy third crop must not grow the mix; open sites take filler only")
+end
 print("PASS ordinary three-seed selection, supply-aware pair, rooted crops on replan, and legacy mixed batch")
 
 log.active={}

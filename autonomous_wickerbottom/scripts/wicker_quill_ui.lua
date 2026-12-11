@@ -37,8 +37,9 @@ local submenus = {
         {"status", "查看当前指令和进度", "View current order and progress", "wicker_order_lens.tex", atlas="images/wicker_order_lens.xml"},
         {"cancel", "撤回当前指令", "Cancel current order", "close.tex", atlas="images/global_redux.xml", tint={1,.23,.24,1}},
         {"move", "走到指定地点", "Move to point", "cane.tex"},
+        {"standby", "待机：到指定地点等候", "Stand by at a point", "tent.tex"},
         {"online", "召唤奶奶（玩家上线）", "Summon Wickerbottom (log in)", "lifeinjector.tex"},
-        {"offline", "奶奶下线（身上物品会掉落）", "Log out and drop belongings", "bedroll_straw.tex"},
+        {"offline", "到指定地点下线（身上物品掉在那里）", "Log out at a point (drops belongings there)", "bedroll_straw.tex"},
     },
     farm_menu = {
         {"till", "锄这片田", "Till this area", "golden_farm_hoe.tex"},
@@ -60,10 +61,11 @@ local submenus = {
     manure_menu = {
         {"manure", "喂疯猪换便便", "Feed a werepig for manure", {bank="pigman",build="pig_build",hide={"hat","ARM_carry_up","ARM_carry"}}},
         {"pasture_manure", "去草原捡便便", "Collect manure on the savanna", {bank="beefalo",build="beefalo_build",hide={"HEAT"}}},
-        {"fertilize", "给这片作物施肥", "Fertilize crops here", "fertilizer.tex"},
+        {"fertilize", "给这片农田或植株施肥", "Fertilize crops or plants here", "fertilizer.tex"},
     },
 }
 local api
+local standingBy, relabelStandby
 local function label(zh, en)
     return LOC.GetLocaleCode():sub(1, 2) == "zh" and zh or en
 end
@@ -100,7 +102,7 @@ local function orderArgs(player,kind,quantity,book,item)
             args.seedToken=book
         end
     elseif kind == "cook" then
-        args.dishes = require("wicker_command_recipes").Decode(book)
+        args.dishes, args.pins = require("wicker_dish_pins").Split(require("wicker_command_recipes").Decode(book))
         if not args.dishes then return nil,"请选择至少一道料理 / Select at least one dish" end
     elseif kind == "read" then
         if type(book) ~= "string" or not require("wicker_books").Rules[book] then
@@ -275,10 +277,10 @@ local function submitCookbook(player,quill,ticket,orderWire,dietWire,baseline,at
     -- fridge order synchronously before the already validated menu is assigned.
     local message
     if orderWire~="" then
-        local dishes=require("wicker_command_recipes").Decode(orderWire)
+        local dishes,pins=require("wicker_dish_pins").Split(require("wicker_command_recipes").Decode(orderWire))
         if not dishes then return reply(false,"料理列表无效 / Invalid dish list") end
         local ok
-        ok,message=require("wicker_player_orders").Issue(player,quill,"cook",{dishes=dishes})
+        ok,message=require("wicker_player_orders").Issue(player,quill,"cook",{dishes=dishes,pins=pins})
         if not ok then return reply(false,message) end
     elseif not menu then
         return reply(false,"请先选菜 / Choose a dish first")
@@ -350,6 +352,7 @@ local iconFit = {
     move = {74, 0, 4},
     online = {70, 0, 3},
     offline = {70, 0, 3},
+    standby = {70, 0, 3},
     status = {82, 0, 3},
     cancel = {70, 0, 3},
 }
@@ -459,6 +462,18 @@ local function refreshLibrary(ticket, names, ranges, ready)
     end
 end
 
+-- The Guide replicates whether she is standing by. Its button then reads
+-- End stand-by and ends it without aiming.
+standingBy = function(inst)
+    return inst._wickerStandby ~= nil and inst._wickerStandby:value()
+end
+relabelStandby = function(inst)
+    local button = inst._wickerStandbyButton
+    if not button then return end
+    button.label = standingBy(inst) and label("解除待机，恢复日常活动", "End stand-by and resume her routine")
+        or label("待机：到指定地点等候", "Stand by at a point")
+end
+
 local function attachMenu(button, parent, rows, inst, index, casts)
     local wheel = inst.components.spellbook
     local children = {}
@@ -485,9 +500,28 @@ local function attachMenu(button, parent, rows, inst, index, casts)
             end}
         end
         child.execute = function()
+            if kind=="standby" and standingBy(inst) then
+                -- While she stands by, the same button ends it at once.
+                wheel:SelectSpell(index)
+                wheel:SetSpellName(child.label)
+                require("wicker_quill_dialogs").Choose(inst,"end_standby",send,catalog)
+                return
+            end
             wheel:SelectSpell(spellId)
             wheel:SetSpellName(child.title or child.label)
             require("wicker_quill_dialogs").Choose(inst,kind,send,catalog,choice)
+        end
+        if kind=="standby" then inst._wickerStandbyButton = child end
+    end
+    if parent=="manage_menu" then
+        local draw = button.postinit
+        button.postinit = function(widget)
+            draw(widget)
+            local nativeClick = widget.onclick
+            widget.onclick = function(...)
+                relabelStandby(inst)
+                return nativeClick(...)
+            end
         end
     end
     if parent=="read_menu" then
@@ -506,6 +540,10 @@ local function attachMenu(button, parent, rows, inst, index, casts)
 end
 
 function Quill.Configure(inst)
+    inst._wickerStandby = net_bool(inst.GUID, "wicker_quill.standby", "wickerstandbydirty")
+    if TheWorld.ismastersim then
+        inst:DoTaskInTime(0, function(quill) require("wicker_player_orders").TrackGuide(quill) end)
+    end
     inst:AddComponent("spellbook")
     Target.Configure(inst,commit)
     local wheel = inst.components.spellbook

@@ -241,7 +241,44 @@ local function preservedFood(item)
     return item:HasTag("saltbox_valid") or c.perishable and (c.edible~=nil or c.cookable~=nil)
 end
 
-local function candidates(h,known)
+-- Home stores are grouped the way a player sorts them: seeds, food, gear,
+-- minerals, fuel and other materials. Only the destination order uses this.
+local minerals={rocks=true,flint=true,nitre=true,goldnugget=true,marble=true,moonrocknugget=true,
+    thulecite=true,thulecite_pieces=true,saltrock=true}
+function Storage.Category(item)
+    local c=item.components
+    if seed(item) then return "seed" end
+    if item:HasTag("preparedfood") or c.perishable and (c.edible or c.cookable) then return "food" end
+    if c.equippable or c.tool or c.weapon or c.armor then return "gear" end
+    if minerals[item.prefab] or item:HasTag("molebait") or item:HasTag("gem") then return "mineral" end
+    if c.fuel then return "fuel" end
+    return "material"
+end
+
+-- 2: the store has a same-prefab stack with room, 1: it already holds this
+-- category, 0: neither. A native move fills existing stacks before a free slot.
+local function grouping(c,item,category)
+    local found=0
+    for slot=1,c:GetNumSlots() do
+        local v=c:GetItemInSlot(slot)
+        if v then
+            local stack=v.components.stackable
+            if v.prefab==item.prefab and stack and stack:RoomLeft()>0 then return 2 end
+            if found==0 and Storage.Category(v)==category then found=1 end
+        end
+    end
+    return found
+end
+
+-- Tidying at home puts away ordinary stackables, perishable food and copies
+-- of anything the home already stores. Gear, books and containers stay.
+local function tidyable(item,stored)
+    local c=item.components
+    if c.equippable or c.tool or c.book or c.container or c.healer or item:HasTag("irreplaceable") then return false end
+    return c.stackable~=nil or preservedFood(item) or stored[item.prefab]==true
+end
+
+local function candidates(h,known,mode)
     local rows=locations(h)
     protect(h,rows)
     local incoming=capacity(h)
@@ -255,6 +292,21 @@ local function candidates(h,known)
     end
     local keep={}
     local stagingStone
+    local tidy=mode=="tidy"
+    local stored={}
+    if tidy then
+        for _,store in ipairs(h.stores or {}) do
+            local c=usable(h,store)
+            if c then
+                for slot=1,c:GetNumSlots() do
+                    local v=c:GetItemInSlot(slot)
+                    if v then stored[v.prefab]=true end
+                end
+            end
+        end
+    end
+    -- The carried harvest: surplus home stock in whole slots or partial stacks.
+    local haul={slots=0,units=0}
     for _,r in ipairs(rows) do
         local item=r.item
         if holding>0 and r.id==transfer.name then
@@ -268,9 +320,14 @@ local function candidates(h,known)
         end
         local knownStock=known[r.id] or preservedFood(item) or item:HasTag("preparedfood") or h:target(r.id,0)>0 or h:reserved(r.id)>0
         local duplicate=item.components.tool and r.keep==0
-        if r.n>r.keep and (knownStock or duplicate or pressure) then
+        local tidied=tidy and r.keep==0 and tidyable(item,stored)
+        if r.n>r.keep and knownStock then
+            haul.units=haul.units+r.n-r.keep
+            if r.keep==0 then haul.slots=haul.slots+1 end
+        end
+        if r.n>r.keep and (knownStock or duplicate or pressure or tidied) then
             r.canFree=r.keep==0 and (not incoming or r.src:CanTakeItemInSlot(incoming,r.slot))
-            r.rank=(pressure and r.canFree and 10 or 0)+(knownStock and 3 or duplicate and 2 or 0)
+            r.rank=(pressure and r.canFree and 10 or 0)+(knownStock and 3 or duplicate and 2 or tidied and 1 or 0)
             keep[#keep+1]=r
         end
     end
@@ -280,7 +337,7 @@ local function candidates(h,known)
         if a.n~=b.n then return a.n<b.n end
         return a.item.GUID<b.item.GUID
     end)
-    return keep,pressure,stagingStone
+    return keep,pressure,stagingStone,haul
 end
 
 local function storageRoute(h,store)
@@ -308,8 +365,9 @@ local function saltbox(store) return store.prefab=="saltbox" or store:HasTag("sa
 
 local function destination(h,item,count,filter)
     local food,isSeed=preservedFood(item),seed(item)
+    local category=Storage.Category(item)
     local best,quantity,rank,total=nil,0,-1,0
-    local bestCost=math.huge
+    local bestCost,bestGroup=math.huge,-1
     for _,store in ipairs(h.stores or {}) do
         local c=usable(h,store)
         local allowed=not filter and not (isSeed and saltbox(store))
@@ -328,10 +386,13 @@ local function destination(h,item,count,filter)
                 elseif store.prefab=="icebox" or store:HasTag("fridge") then priority=1 end
             end
             total=total+n
-            if priority>rank or priority==rank and n>=quantity then
+            -- Within the preservation rank: an existing stack, then a store
+            -- already holding this category, then the larger, nearer space.
+            local group=priority>=rank and grouping(c,item,category) or -1
+            if priority>rank or priority==rank and (group>bestGroup or group==bestGroup and n>=quantity) then
                 local cost=accessCost(h,store)
-                if priority>rank or n>quantity or cost<bestCost then
-                    best,quantity,rank,bestCost=store,n,priority,cost
+                if priority>rank or group>bestGroup or n>quantity or cost<bestCost then
+                    best,quantity,rank,bestCost,bestGroup=store,n,priority,cost,group
                 end
             end
         end
@@ -339,16 +400,17 @@ local function destination(h,item,count,filter)
     return best,quantity,total
 end
 
-function Storage.Plan(h,known)
-    local rows,pressure,stagingStone=candidates(h,known)
+-- mode "tidy" also offers ordinary carried items that belong in home storage.
+function Storage.Plan(h,known,mode)
+    local rows,pressure,stagingStone,haul=candidates(h,known,mode)
     local partial
     for _,r in ipairs(rows) do
         local count=r.n-r.keep
         local best,bestCount,sum=destination(h,r.item,count)
         if best then
             local plan={entity=best,item=r.item,source=r.src,slot=r.slot,count=bestCount,stoneStaging=stagingStone or nil,
-                freesSlot=r.canFree and bestCount>=r.n,makesRoom=r.canFree and sum>=r.n,
-                distance=math.sqrt(h.actor:GetDistanceSqToInst(best))}
+                freesSlot=r.canFree and bestCount>=r.n,makesRoom=r.canFree and sum>=r.n,haul=haul,
+                tidy=mode=="tidy" or nil,distance=math.sqrt(h.actor:GetDistanceSqToInst(best))}
             if not pressure or plan.makesRoom then return plan end
             partial=partial or plan
         end
@@ -437,8 +499,8 @@ function Storage.Put(h,src,slot,item,store,n)
     return moved
 end
 
-function Storage.Deposit(h,known)
-    local plan=Storage.Plan(h,known)
+function Storage.Deposit(h,known,mode)
+    local plan=Storage.Plan(h,known,mode)
     if not plan then return false,"no shared storage can accept pack surplus",8,"storage" end
     local item,store,src,slot=plan.item,plan.entity,plan.source,plan.slot
     local id=item.prefab
@@ -456,7 +518,7 @@ function Storage.Deposit(h,known)
             learned=true
         end
         if not c or src~=inv and src~=inv:GetOverflowContainer() or src:GetItemInSlot(slot)~=item then return 0 end
-        local list=candidates(h,known)
+        local list=candidates(h,known,mode)
         for _,r in ipairs(list) do
             if r.item==item then
                 local preferred,n=destination(h,item,r.n-r.keep)
@@ -470,12 +532,14 @@ function Storage.Deposit(h,known)
         if n<=0 then return false end
         local moved=Storage.Put(h,src,slot,item,store,n)
         if moved<=0 then return false end
+        -- Keep unloading the rest of the haul while standing at the stores.
+        h.unloadUntil=GetTime()+10
         if model and not learned then
             model:RecordMetric(route,"handling",math.max(0,GetTime()-started-travel))
             model:RecordMetric(route,"contested",0)
             learned=true
         end
-        print(string.format("[Wickerbot] HOUSEWORK STORE %s x%d in %s",id,moved,store.prefab))
+        print(string.format("[Wickerbot] HOUSEWORK %s %s x%d in %s",plan.tidy and "TIDY" or "STORE",id,moved,store.prefab))
         return true
     end,function() return movable()>0 end,"STORE_"..id)
     return dispatched

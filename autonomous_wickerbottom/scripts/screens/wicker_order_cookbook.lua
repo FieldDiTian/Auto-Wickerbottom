@@ -5,6 +5,7 @@ local Image = require("widgets/image")
 local ImageButton = require("widgets/imagebutton")
 local Templates = require("widgets/redux/templates")
 local cooking = require("cooking")
+local Pins = require("wicker_dish_pins")
 
 local atlas = "images/quagmire_recipebook.xml"
 local stars = "images/global_redux.xml"
@@ -85,6 +86,7 @@ local Cookbook = Class(Screen, function(self, rows, options)
     self.diet = copySet(options.diet)
     self.saved_diet = copySet(options.diet)
     self.order = {}
+    self.pins = {}
     self.selected_scroll = {task=1, diet=1}
     self.filter = "all"
     self.editing_diet = false
@@ -173,6 +175,7 @@ local Cookbook = Class(Screen, function(self, rows, options)
 
     self.catalog_grid = self:BuildCatalog()
     self.selected_grid = self:BuildSelected()
+    self.picker = self:BuildPicker()
     self.confirm_button = self.book:AddChild(Templates.StandardButton(function() self:Submit() end, "", {173,42}))
     self.confirm_button:SetPosition(157, -215)
     self.back_button = self.book:AddChild(Templates.StandardButton(function() self:Close() end,
@@ -284,9 +287,17 @@ function Cookbook:BuildSelected()
         local cell = Widget("SelectedDish")
         cell.button = fixedButton(cell, "images/ui.xml", "blank.tex", nil, 276, 41)
         cell.food = plate(cell.button, "cookbook_missing.tex", -116, 1, 43, 43)
-        cell.label = ink(cell.button, 0, 2, 19)
+        cell.label = ink(cell.button, -14, 2, 19)
         cell.label:SetHAlign(ANCHOR_LEFT)
         cell.remove = ink(cell.button, 125, 3, 24, "×")
+        -- Pin crock-pot ingredients for this dish.
+        cell.pin = fixedButton(cell, "images/ui.xml", "blank.tex", nil, 36, 36)
+        cell.pin:SetPosition(94, 1)
+        local potAtlas = GetInventoryItemAtlas("cookpot.tex", true)
+        cell.pin.icon = potAtlas and plate(cell.pin, "cookpot.tex", 0, 0, 32, 32, potAtlas)
+            or ink(cell.pin, 0, 0, 15, tr("食材","Ingr."))
+        cell.pin:SetHoverText(tr("指定食材","Choose ingredients"))
+        cell.pin:SetOnClick(function() if cell.data then self:OpenPins(cell.data.id) end end)
         plate(cell.button, "quagmire_recipe_line_short.tex", 0, -19, 273, 4)
         cell.button:SetOnClick(function() if cell.data then self:ToggleDish(cell.data.id) end end)
         cell.button:SetOnGainFocus(function()
@@ -306,15 +317,158 @@ function Cookbook:BuildSelected()
         if not row then cell:Disable(); return end
         cell:Enable()
         foodImage(cell.food, row, 43)
+        local pinned = not self.editing_diet and self.pins[row.id]
+        show(cell.pin, not self.editing_diet)
         cell.label:ResetRegionSize()
-        cell.label:SetTruncatedString(row.label, 192, nil, true)
-        cell.label:SetRegionSize(192, 32)
+        cell.label:SetTruncatedString(row.label..(pinned and string.format(tr(" · 指定%d样"," · %d pinned"), #pinned) or ""), 168, nil, true)
+        cell.label:SetRegionSize(168, 32)
     end
     return scrollGrid(self.book, 209, -5, {
         widget_width=285, widget_height=47, num_columns=1, num_visible_rows=6,
         force_peek=true, peek_percent=.10, scrollbar_offset=9, scrollbar_height_offset=-32,
         item_ctor_fn=make, apply_fn=update,
     })
+end
+
+-- Four crock-pot slots over an ingredient grid. Four pins fix the pot; fewer
+-- pins go in first and she fills the rest from home stock.
+function Cookbook:BuildPicker()
+    local panel = self.book:AddChild(Widget("IngredientPicker"))
+    panel:SetPosition(-200, -12)
+    local bg = plate(panel, "quagmire_recipe_menu_block.tex", 0, 0, 430, 480)
+    bg:SetClickable(true)
+    panel.title = ink(panel, 0, 206, 22)
+    panel.slots = {}
+    for i = 1, Pins.MAX do
+        local slot = fixedButton(panel, atlas, "cookbook_known.tex", "cookbook_known_selected.tex", 58, 58)
+        slot:SetPosition(-108 + (i-1)*72, 152)
+        slot.food = plate(slot, "cookbook_missing.tex", 0, 0, 46, 46)
+        slot:SetHoverText(tr("点一下移除","Select to remove"))
+        slot:SetOnClick(function() self:UnpinSlot(i) end)
+        panel.slots[i] = slot
+    end
+    panel.preview = ink(panel, 0, 104, 16)
+    local rows = {}
+    for _,prefab in ipairs(Pins.Ingredients()) do
+        local tex = prefab..".tex"
+        local source = GetInventoryItemAtlas(tex, true)
+        if source then
+            rows[#rows+1] = {prefab=prefab, atlas=source, tex=tex, label=STRINGS.NAMES[string.upper(prefab)] or prefab}
+        end
+    end
+    table.sort(rows, function(a, b) if a.label ~= b.label then return a.label < b.label end return a.prefab < b.prefab end)
+    panel.rows = rows
+    local function make()
+        local cell = Widget("Ingredient")
+        cell.button = fixedButton(cell, atlas, "cookbook_known.tex", "cookbook_known_selected.tex", 54, 54)
+        cell.food = plate(cell.button, "cookbook_missing.tex", 0, 0, 44, 44)
+        cell.button:SetOnClick(function() if cell.data then self:PinIngredient(cell.data.prefab) end end)
+        cell.button:SetOnGainFocus(function()
+            if cell.data and panel.grid then
+                panel.grid:OnWidgetFocus(cell)
+                self.recipe_hint:SetTruncatedString(cell.data.label, 390, nil, true)
+            end
+        end)
+        cell.focus_forward = cell.button
+        return cell
+    end
+    local function update(_, cell, row)
+        cell.data = row
+        show(cell.button, row ~= nil)
+        if not row then cell:Disable(); return end
+        cell:Enable()
+        cell.food:SetTexture(row.atlas, row.tex)
+        cell.food:ScaleToSize(44, 44)
+        cell.button:SetHoverText(row.label)
+    end
+    panel.grid = scrollGrid(panel, -10, -52, {
+        widget_width=58, widget_height=58, num_columns=6, num_visible_rows=4,
+        force_peek=true, peek_percent=.18, scrollbar_offset=14, scrollbar_height_offset=-34,
+        item_ctor_fn=make, apply_fn=update,
+    })
+    panel.grid:SetItemsData(rows)
+    panel.clear = panel:AddChild(Templates.StandardButton(function()
+        self.draft = {}
+        self:RefreshPicker()
+    end, tr("清空","Clear"), {118,40}))
+    panel.clear:SetPosition(-72, -206)
+    panel.done = panel:AddChild(Templates.StandardButton(function() self:ClosePins(true) end, tr("完成","Done"), {118,40}))
+    panel.done:SetPosition(72, -206)
+    panel:Hide()
+    return panel
+end
+
+function Cookbook:OpenPins(id)
+    if self.submitting or self.editing_diet or not self.order[id] then return end
+    self.picking = id
+    self.draft = {unpack(self.pins[id] or {})}
+    self.catalog_grid:Hide()
+    self.picker:Show()
+    self:RefreshPicker()
+    self.picker.grid:SetFocus()
+end
+
+function Cookbook:ClosePins(save)
+    local id = self.picking
+    if not id then return end
+    if save then
+        if #self.draft == Pins.MAX and not Pins.Makes(self.draft, id) then
+            self.picker.preview:SetColour(.54, .12, .07, 1)
+            return
+        end
+        self.pins[id] = #self.draft > 0 and {unpack(self.draft)} or nil
+    end
+    self.picking, self.draft = nil, nil
+    self.picker:Hide()
+    self.catalog_grid:Show()
+    self:Refresh(false)
+    if #self.selected_grid.items > 0 then self.selected_grid:SetFocus() end
+end
+
+function Cookbook:PinIngredient(prefab)
+    if not self.picking or #self.draft >= Pins.MAX then return end
+    self.draft[#self.draft+1] = prefab
+    self:RefreshPicker()
+end
+
+function Cookbook:UnpinSlot(i)
+    if not self.picking or not self.draft[i] then return end
+    table.remove(self.draft, i)
+    self:RefreshPicker()
+end
+
+function Cookbook:RefreshPicker()
+    local panel, id = self.picker, self.picking
+    if not id then return end
+    local row = self.by_id[id]
+    panel.title:SetTruncatedString(string.format(tr("为「%s」指定食材","Ingredients for %s"), row and row.label or id), 390, nil, true)
+    for i, slot in ipairs(panel.slots) do
+        local prefab = self.draft[i]
+        local source = prefab and GetInventoryItemAtlas(prefab..".tex", true)
+        if source then slot.food:SetTexture(source, prefab..".tex") else slot.food:SetTexture(atlas, "cookbook_missing.tex") end
+        slot.food:ScaleToSize(46, 46)
+        slot.food:SetTint(1, 1, 1, prefab and 1 or .25)
+    end
+    local text
+    panel.preview:SetColour(UICOLOURS.BROWN_DARK)
+    if #self.draft == 0 then
+        text = tr("点下方食材放进锅里；留空则由奶奶自己配","Pick ingredients below; leave empty to let her choose")
+    elseif #self.draft < Pins.MAX then
+        text = string.format(tr("已指定 %d 样，其余由奶奶用家里的食材补齐","%d pinned; she fills the rest from home stock"), #self.draft)
+    else
+        local outcomes = Pins.Outcomes(self.draft)
+        local names = {}
+        for _,dish in ipairs(outcomes) do names[#names+1] = STRINGS.NAMES[string.upper(dish)] or dish end
+        if Pins.Makes(self.draft, id) then
+            text = #outcomes > 1 and string.format(tr("可能做成：%s","May cook: %s"), table.concat(names, " / "))
+                or tr("这锅会做成这道菜","This pot makes the dish")
+        else
+            text = #names > 0 and string.format(tr("做不出这道菜，会变成：%s","Won't make it; would cook: %s"), table.concat(names, " / "))
+                or tr("做不出这道菜","These four don't make the dish")
+            panel.preview:SetColour(.54, .12, .07, 1)
+        end
+    end
+    panel.preview:SetMultilineTruncatedString(text, 2, 400, nil, true)
 end
 
 function Cookbook:Selection()
@@ -426,6 +580,7 @@ function Cookbook:SetBookmark(id)
 end
 
 function Cookbook:SetDestination(id)
+    if self.picking then self:ClosePins(true) end
     if self.submitting or not self.destinations[id] or self.editing_diet == (id == "diet") then return end
     self.selected_scroll[self.editing_diet and "diet" or "task"] = self.selected_grid.current_scroll_pos
     self.editing_diet = id == "diet"
@@ -450,6 +605,10 @@ function Cookbook:ToggleDish(id)
         return
     end
     picks[id] = not picks[id] or nil
+    if not self.editing_diet and not picks[id] then
+        self.pins[id] = nil
+        if self.picking == id then self:ClosePins(false) end
+    end
     self.submission_error = nil
     self:Refresh(false)
 end
@@ -464,10 +623,11 @@ function Cookbook:Submit()
     local order = {}
     local menu = self:DietChanged() and {} or nil
     for _,row in ipairs(self.rows) do
-        if self.order[row.id] then order[#order+1] = row.id end
+        if self.order[row.id] then order[#order+1] = Pins.Encode(row.id, self.pins[row.id]) end
         if menu and self.diet[row.id] then menu[#menu+1] = row.id end
     end
     if #order == 0 and not menu then return end
+    if self.picking then self:ClosePins(true) end
     self.submitting = true
     self.waiting_for_server = false
     self.submission_error = nil
@@ -519,7 +679,7 @@ function Cookbook:OnControl(control, down)
     if Cookbook._base.OnControl(self, control, down) then return true end
     if down then return false end
     if control == CONTROL_CANCEL or control == CONTROL_MENU_BACK then
-        self:Close()
+        if self.picking then self:ClosePins(false) else self:Close() end
     elseif control == CONTROL_MENU_MISC_1 then
         for _,cell in ipairs(self.catalog_grid:GetListWidgets()) do
             if cell.focus and cell.data then self:ToggleFavorite(cell.data.id); return true end

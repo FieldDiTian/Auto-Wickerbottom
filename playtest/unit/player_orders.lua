@@ -176,6 +176,9 @@ for _,module in ipairs({"wicker_command_field","wicker_command_landwork","wicker
     end
 end
 package.loaded.wicker_command_field.IsBook=function(id)return id=="book_silviculture" end
+local aimed
+package.loaded.wicker_command_fertilize={Mode=function(x,z) aimed={x,z};return "wild" end,
+    ModeName=function(mode) return mode=="wild" and "Wild plants" or "Farm soil" end}
 STRINGS={NAMES={BOOK_SILVICULTURE="Applied Silviculture"}}
 for _,row in ipairs({
     {"fertilize","wicker_command_manure"},{"tend","wicker_command_field"},{"water","wicker_command_field"},
@@ -189,6 +192,10 @@ for _,row in ipairs({
     local last=called[#called]
     assert(last.module==row[2] and last.kind==kind and last.x==8 and last.z==0)
     if kind=="read" then assert(last.book=="book_silviculture") end
+    if kind=="fertilize" then
+        assert(aimed[1]==8 and aimed[2]==0,"the mark decides the fertilize mode at issue")
+        assert(state.lastPlayerOrder:find("Wild plants",1,true),"status names the fertilize mode: "..state.lastPlayerOrder)
+    end
 end
 -- Finishing one helper or losing its inputs cannot release the whole order.
 assert(issue("till",{x=8,z=0}))

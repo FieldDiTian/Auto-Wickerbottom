@@ -528,7 +528,7 @@ local completedBy = {feed_beefalo="GIVE", close_pen="ACTIVATE", tend="INTERACT_W
     harvest="PICK", gather="PICKUP", return_home="WALKTO", store="RUMMAGE", self_meal="EAT"}
 local resourceActions={PICK=true,PICKUP=true,FERTILIZE=true,ADVANCE_TREE_GROWTH=true,LIGHT=true}
 
-local function achieved(id,action,binding)
+local function achieved(id,action,binding,context)
     local native=action.action.id
     local label=action.wickerStep
     if id=="equip_backpack" then return label=="WEAR_GROUND_BACKPACK" and action.wickerEffect end
@@ -547,6 +547,12 @@ local function achieved(id,action,binding)
     if completedBy[id]==native then return true end
     if id=="farm" and binding and binding.group=="giant" then return action.wickerWorkFinished or native=="PICKUP" end
     if id=="resources" then
+        -- Opening, collecting, picking and salting stone fruit form one
+        -- session. It ends when the fresh observation offers no further step.
+        local site=binding and binding.site
+        if site and site:match("^food/") then
+            return not require("wicker_stone_fruit").SessionContinues(binding,context and context.resources)
+        end
         if label=="SALT_STONE_FRUIT" then return action.wickerEffect==true end
         if label=="PICK_SURFACE_LIGHTBULBS" then return false end
         if label=="CHILL_SURFACE_LIGHTBULBS" then return action.wickerBulbBatchDone==true end
@@ -614,7 +620,7 @@ function Brain:UpdateStep(context,now)
         self.approaches:Arrived(id,a,flight.detour)
         if flight.release then flight.release() end
         self.flight=nil
-        if not flight.detour and flight.resourceKind~="pasture" and achieved(id,a,m.current.binding) then m:Finish("completed","goal observed",now) end
+        if not flight.detour and flight.resourceKind~="pasture" and achieved(id,a,m.current.binding,context) then m:Finish("completed","goal observed",now) end
     else
         self:StopMovement()
         local delay=why==Nav.NoRoute and 16 or 4
@@ -657,6 +663,7 @@ local function runTask(self,option,s)
     local h,id,actor=self.house,option.id,self.actor
     if id=="flingomatic" then return require("wicker_flingomatic").Work(h,s.home,option.target,Survival.UseFuel) end
     if id=="force_move" then return require("wicker_player_orders").Move(h) end
+    if id=="standby" then return require("wicker_player_orders").Standby(h) end
     if id=="player_order" then return require("wicker_player_orders").Work(h,s,option.target) end
     if id=="survive_pond_animals" then
         if Survival.RaidLight(h,s.raid) then return true end
@@ -724,7 +731,7 @@ local function runTask(self,option,s)
     if id=="bulb_expedition" then return BulbExpedition.Work(h,s,option.target) end
     if id=="recover_pot" then return require("wicker_partial_pot").Work(h,option.target) end
     if id=="team_meal" then return Meals.Work(h) end
-    if id=="store" then return h:deposit() end
+    if id=="store" then return h:deposit(option.target and option.target.tidy and "tidy" or nil) end
     if id=="food_storage" then return require("wicker_food_storage").Work(h,option.target) end
     local v=option.target.entity
     if id=="gather" then
@@ -887,7 +894,8 @@ function Brain:Step()
         s.chore=chore
         s.moveOrder=TheWorld.components.wicker_survivor.moveOrder
         s.playerOrder=self.house.playerOrder
-        if s.playerOrder or s.moveOrder then
+        s.standby=TheWorld.components.wicker_survivor.standby
+        if s.playerOrder or s.moveOrder or s.standby then
             s.commandSurvival=drives.commandSurvival or actor.components.hunger:GetPercent()<.12
                 or actor.components.health:GetPercentWithPenalty()<.4
         end
@@ -1037,10 +1045,11 @@ function Brain:Step()
         if id=="giant_raid" and not s.raid then return "local warning ended and the raid area stayed clear" end
         if id:match("^survive_") and id~="survive_ghost" then return "danger cleared" end
     end
-    local directed=s.playerOrder or s.moveOrder or s.orderedCaveTrip
+    local directed=s.playerOrder or s.moveOrder or s.orderedCaveTrip or s.standby
     if not danger then
         m:Reconcile(byID,now,function(id,record)
             if id=="player_order" then return TheWorld.components.wicker_survivor.playerOrder~=nil end
+            if id=="standby" then return TheWorld.components.wicker_survivor.standby~=nil end
             if s.retreat and id~="hound_shelter" and id~="retreat_recover" and id~="giant_raid" and not id:match("^survive_") then return true end
             if record==s.chore and s.choreObserved then return true end
             if id=="farm" and self.house.farmStatus=="blocked" then return true end
@@ -1211,6 +1220,11 @@ function Brain:Step()
             else
                 m:Park(reason or "no executable action",delay or (signal and 2 or o.tier==5 and 1 or 5),
                     signal,signature(o,s,signal,self.house),now)
+                -- A stone-fruit session holds the worker only while it can act.
+                -- Its paused record resumes when the next step is executable.
+                local parked=o.id=="resources" and m.paused.resources
+                if parked and parked.chore and parked.binding and parked.binding.site
+                    and parked.binding.site:match("^food/") then parked.chore=nil end
                 if signal=="meal_shortage" and o.id=="self_meal" and home and not s.retreat and not s.forageChecked then
                     self:WakeForDecision()
                     return

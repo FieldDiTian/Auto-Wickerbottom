@@ -99,7 +99,7 @@ function Survivor:ForgetResident()
     if self.playerOrder or self.orderQueue and #self.orderQueue>0 then self.lastPlayerOrder="指令因遣散结束 / Order ended on dismissal" end
     self.orderQueue=nil
     self.actor,self.machine,self.taskState,self.record=nil,nil,nil,nil
-    self.worldEntities,self.pendingRefs,self.subjectsResolved,self.playerOrder=nil,nil,nil,nil
+    self.worldEntities,self.pendingRefs,self.subjectsResolved,self.playerOrder,self.standby=nil,nil,nil,nil,nil
     self.reading,self.bookLoans,self.savedBookLoans,self.bookHarvest=nil,nil,nil,nil
     self.retreat,self.exchange,self.surfaceBulbs,self.saltTransfer,self.stonePantry=nil,nil,nil,nil,nil
     self.meals,self.pendingDeath,self.timberSites=nil,nil,nil
@@ -124,7 +124,7 @@ function Survivor:OnSave()
     for _,id in ipairs(pigRefs) do combined[#combined+1]=id end
     local village,villageRefs=PigVillage.Save(self)
     for _,id in ipairs(villageRefs or {}) do combined[#combined+1]=id end
-    return {offline=self.offline,moveOrder=self.moveOrder,preferredDishes=self.preferredDishes,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
+    return {offline=self.offline,moveOrder=self.moveOrder,standby=self.standby,preferredDishes=self.preferredDishes,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
         player=record,references=refs,history=self.history,incidents=self.incidents,reading=self.reading,
         timberSites=self.timberSites,bookLoans=BookShelf.Save(self),bookHarvest=self.bookHarvest,bookHarvestSerial=self.bookHarvestSerial,saltTransfer=self.saltTransfer,stonePantry=self.stonePantry,
         meals=self.meals,retreat=self.retreat,pastures=self.pastures,bulbPatches=self.bulbPatches,surfaceBulbs=self.surfaceBulbs,
@@ -139,6 +139,8 @@ function Survivor:OnLoad(data)
     self.moveOrder=data and data.moveOrder
     self.preferredDishes=data and data.preferredDishes or {}
     self.playerOrder=data and data.playerOrder
+    self.standby=data and data.standby
+    if self.standby then self.standby.arrived=nil end
     self.orderQueue=data and data.orderQueue or {}
     self.robot=data and data.robot
     -- Saves before the queue stored one follow-up order on the head.

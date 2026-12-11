@@ -1,5 +1,7 @@
 -- This policy uses only observations. Enumerating candidates never starts a game action.
 local Decision = {}
+-- Resource plans that add to the carried haul. Storage waits for the round.
+local gathering={pick=true,pickup=true,honey=true,CHOP=true,DIG=true,MINE=true}
 
 -- A field round can include several native tasks and a trip to the pond.
 -- Keep other chores in the list in case no action in this round can start.
@@ -87,6 +89,8 @@ function Decision.Rank(s, active, predict, travelCost)
         elseif s.orderedCaveTrip and s.bulbExpedition then
             local trip=s.bulbExpedition
             add("bulb_expedition",4.5,98,trip.seconds,"return light and rations","complete the ordered cave trip",trip.reason,trip)
+        elseif s.standby then
+            add("standby",4.5,97,1,"none","wait at the stand-by post","the Guide holder set a stand-by post",s.standby)
         end
     end
     if s.danger then
@@ -235,10 +239,30 @@ function Decision.Rank(s, active, predict, travelCost)
                 cold and "refrigerate "..p.name or "preserve shared raw ingredients",p.reason,p)
         end
         if s.surplus then
+            local p=s.storage
             local canKeepPicking=s.resources and s.resources.surfaceBatch and s.resources.method=="pick"
-            local blocked=s.storage and not s.storage.stoneStaging and s.storage.makesRoom and (s.capacityBlocked or s.full and not canKeepPicking)
-            add("store",blocked and 3 or 1,blocked and 78 or 44,4,"free storage","deposit surplus",
-                blocked and "free a slot for a pending task" or "pack contains surplus",s.storage)
+            local blocked=p and not p.stoneStaging and p.makesRoom and (s.capacityBlocked or s.full and not canKeepPicking)
+            local tier,urgency,reason=1,44,"pack contains surplus"
+            local haul=p and p.haul
+            if blocked then tier,urgency,reason=3,78,"free a slot for a pending task"
+            elseif p and p.tidy then tier,urgency,reason=1,34,"tidy the pack into home storage"
+            elseif haul and haul.units>0 then
+                -- Carry the harvest home once the picking round is over, when
+                -- the haul is large or the pack nearly full, and keep
+                -- unloading while she stands at the home stores.
+                local field=type(s.field)=="table" and s.field or nil
+                local r=s.resources
+                local harvesting=s.ripe or s.loot or s.bookHarvest
+                    or field and (field.action=="harvest" or field.action=="collect_giant" or field.action=="open_giant")
+                    or r and (gathering[r.kind] or r.kind=="stone_fruit" and r.stage~="salt")
+                local unloading=s.unloading and (p.distance or math.huge)<=8
+                if unloading or haul.slots>=4 or (s.packSlots or math.huge)<=2 then
+                    tier,urgency,reason=2,74,"carry the harvest home"
+                elseif not harvesting then
+                    tier,urgency,reason=2,66,"carry the harvest home"
+                end
+            end
+            add("store",tier,urgency,4,"free storage","deposit surplus",reason,p)
         end
         if s.homeDistance>8 and not s.inExtension and not s.hounds and not (s.resources and s.resources.stayAtSite) then add("return_home", 1, 20, s.homeDistance/s.speed, "return trip", "reach the hearth", "outside home") end
     end
@@ -252,6 +276,7 @@ function Decision.Rank(s, active, predict, travelCost)
         if s.playerOrder or s.moveOrder or s.orderedCaveTrip then
             return need.id=="player_order" or need.id=="force_move" or need.id=="bulb_expedition" and s.orderedCaveTrip
         end
+        if s.standby then return false end
         return not s.chore or need.id==s.chore.id or s.chore.tripGoal==need.id
             or s.chore.id=="prepare_survival" and not need.rations
     end
@@ -292,8 +317,9 @@ end
 -- A paid, active pig normally eats within the next tick. Keep unrelated
 -- jobs visible to reconciliation, and postpone only ordinary departures.
 function Decision.MayStart(s,option)
-    if s.playerOrder or s.moveOrder or s.orderedCaveTrip then
+    if s.playerOrder or s.moveOrder or s.orderedCaveTrip or s.standby then
         local id=option.id
+        if id=="standby" then return not (s.playerOrder or s.moveOrder or s.orderedCaveTrip) end
         if id=="force_move" then return s.moveOrder~=nil end
         if id=="player_order" then return not s.moveOrder and s.playerOrder~=nil end
         if id=="bulb_expedition" then return not s.moveOrder and s.orderedCaveTrip end
@@ -322,6 +348,7 @@ function Decision.Precedence(s,o)
     if id=="giant_raid" or id=="hound_shelter" or id=="emergency_ration" then return 5 end
     if id=="force_move" then return 8 end
     if id=="player_order" or id=="bulb_expedition" and s.orderedCaveTrip then return 7 end
+    if id=="standby" then return 7 end
     if id=="forage_supplies" and o.target and o.target.nativeHarvest and s.foodUrgent
         and not s.thermalDeadline and s.untilDark and s.untilDark>(o.target.roundTrip or 0)+6 then return 5 end
     if id=="prepare_survival" and (s.thermalDeadline or s.hearthDeadline) then return 5 end

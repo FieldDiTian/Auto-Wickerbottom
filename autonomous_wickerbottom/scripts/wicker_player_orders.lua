@@ -18,7 +18,7 @@ local tasks={
     water={label="浇水 / Water crops",worker=field},
     harvest={label="采收 / Harvest",worker=field},
     read={label="定点读书 / Read a book",worker=field},
-    fertilize={label="给作物施肥 / Fertilize crops",worker=manure},
+    fertilize={label="施肥 / Fertilize",worker=manure},
     pasture_manure={label="去草原捡便便 / Collect pasture manure",worker=manure},
     manure={label="猪村换肥 / Visit the pig village",worker=chores},
     bulbs={label="补充荧光果 / Stock light bulbs",worker=chores},
@@ -67,6 +67,9 @@ local function status(o)
             if row and row.phase=="stored" then chilled=chilled+1 end
         end
         n=string.format(" · %d/%d 已入冰箱 / chilled",chilled,#o.dishes)
+    elseif o.kind=="fertilize" then
+        n=" · "..require("wicker_command_fertilize").ModeName(o.mode)
+        if o.fertilized then n=n..string.format(" · 已施 %d 株 / %d fertilized",o.fertilized,o.fertilized) end
     elseif o.kind=="bulbs" then
         n=n.." 已入冰箱 / chilled"
         if o.awaySession then n=n.." · 洞穴行程中 / On cave expedition" end
@@ -206,6 +209,24 @@ function Orders.NoOrder(kind)
     return false,"没有可撤回的指令 / No active order to cancel"
 end
 
+local function standbyNote(owner)
+    return owner.standby and " ｜ 完成后回到待机点 / Returns to her stand-by post afterwards" or ""
+end
+
+-- Every Guide carries the stand-by flag so its wheel shows Stand by or End stand-by.
+local guides=setmetatable({},{__mode="k"})
+function Orders.TrackGuide(quill)
+    guides[quill]=true
+    local net=quill._wickerStandby
+    if net then net:set(state() and state().standby~=nil or false) end
+end
+function Orders.SyncStandby()
+    local on=state() and state().standby~=nil or false
+    for quill in pairs(guides) do
+        if quill:IsValid() and quill._wickerStandby then quill._wickerStandby:set(on) end
+    end
+end
+
 function Orders.Control(kind)
     local owner=state()
     local o,actor=owner.playerOrder,owner.actor
@@ -213,17 +234,22 @@ function Orders.Control(kind)
     local remote=not o and travel and travel.trip and travel.trip.orderId and travel.trip
     if kind=="status" then
         if owner.offline then return true,"奶奶已下线 / Wickerbottom is offline" end
-        if owner.moveOrder then return true,(owner.moveOrder.message or "正在前往指定点 / Moving to the marked point")..queued(owner)..vitals() end
+        if owner.moveOrder then
+            local walking=owner.moveOrder.logout and "正在前往指定点下线 / Walking to the mark to log out" or "正在前往指定点 / Moving to the marked point"
+            return true,(owner.moveOrder.message or walking)..queued(owner)..vitals()
+        end
         if remote then
             return true,string.format("#%d %s · %d/%d · %s",remote.orderId,tasks.bulbs.label,remote.picked or 0,remote.goal,
                 remote.recalled and "已召回 / Recalled" or "本趟洞穴采集 / This cave trip")
         end
-        if o then return true,status(o)..queued(owner)..vitals() end
+        if o then return true,status(o)..queued(owner)..standbyNote(owner)..vitals() end
+        if owner.standby then return true,"待机中，可在「查看或撤回指令」解除 / Standing by; end it under View or cancel order"..vitals() end
     elseif kind=="cancel" then
         if owner.moveOrder then
+            local logout=owner.moveOrder.logout
             owner.moveOrder=nil
             wake(actor)
-            return true,"移动指令已撤回 / Move cancelled"
+            return true,logout and "下线指令已撤回 / Logout cancelled" or "移动指令已撤回 / Move cancelled"
         end
         if remote then
             travel:RecallOrder(remote.orderId)
@@ -265,7 +291,7 @@ end
 -- need nothing from a player but an identity (areas, move, cook, read,
 -- bulbs, battle, beefalo, cancel and status). Every order then goes through
 -- the same queue, pre-emption and workers as a Guide order.
-local SCRIPTED={till=true,chop=true,mine=true,dig=true,tend=true,water=true,harvest=true,read=true,
+local SCRIPTED={standby=true,end_standby=true,offline=true,till=true,chop=true,mine=true,dig=true,tend=true,water=true,harvest=true,read=true,
     fertilize=true,pasture_manure=true,bulbs=true,battle=true,beefalo=true,cook=true,
     move=true,cancel=true,status=true}
 function Orders.Scripted(userid,kind,args)
@@ -280,17 +306,33 @@ end
 function issue(owner,player,quill,kind,args)
     local o,actor=owner.playerOrder,owner.actor
     local travel=TheWorld.components.wicker_shard_travel
-    if kind=="online" or kind=="offline" then
+    if kind=="online" then
         if not travel then return false,"本分片不可用 / Shard unavailable" end
-        return travel:SetOnline(kind=="online",player)
+        return travel:SetOnline(true,player)
     end
-    if kind=="move" then
+    if kind=="end_standby" then
+        if not owner.standby then return false,"奶奶没有在待机 / She is not standing by" end
+        owner.standby=nil
+        Orders.SyncStandby()
+        wake(actor)
+        return true,"已解除待机，恢复日常家务 / Stand-by ended; back to her chores"
+    end
+    if kind=="move" or kind=="standby" or kind=="offline" then
+        if kind=="offline" and not travel then return false,"本分片不可用 / Shard unavailable" end
+        if kind=="offline" and owner.offline then return true,"奶奶已下线 / Already offline" end
         if not usableActor(actor,travel) or travel and travel.trip then return false,"请等奶奶上线并返回当前分片 / Wait for her to return online here" end
         if type(args)~="table" or not require("wicker_command_area").IsGround(args.x,args.z) then
             return false,"请选择可通行的地面 / Choose passable ground"
         end
-        owner.moveOrder={x=args.x,z=args.z,user=player.userid}
+        if kind=="standby" then
+            owner.standby={x=args.x,z=args.z,user=player.userid}
+            Orders.SyncStandby()
+            wake(actor)
+            return true,"待机：她走到标记处原地等候，可在「查看或撤回指令」解除 / Stand-by: she walks to the mark and waits there. End it under View or cancel order."
+        end
+        owner.moveOrder={x=args.x,z=args.z,user=player.userid,logout=kind=="offline" or nil}
         wake(actor)
+        if kind=="offline" then return true,"正在前往指定点下线 / Walking to the mark to log out" end
         return true,"正在前往指定点 / Moving to the marked point"
     end
     if kind=="cancel" or kind=="status" then
@@ -313,6 +355,8 @@ function issue(owner,player,quill,kind,args)
         if not require("wicker_command_area").IsGround(args.x,args.z) then return false,"请选择可通行的地面 / Choose passable ground" end
         o.x,o.z=args.x,args.z
     end
+    -- What the mark is on decides the fertilize mode: farm soil or wild plants.
+    if kind=="fertilize" then o.mode=require("wicker_command_fertilize").Mode(o.x,o.z) end
     if kind=="bulbs" then
         if not quantity(args.quantity) then return false,"请输入 1–999 的整数 / Enter a whole number from 1 to 999" end
         o.quantity,o.remaining=args.quantity,args.quantity
@@ -320,6 +364,11 @@ function issue(owner,player,quill,kind,args)
         o.tendency=args.tendency
     elseif kind=="cook" then
         o.dishes=require("wicker_command_recipes").Selection(args.dishes)
+        if o.dishes then
+            local pins,why=require("wicker_dish_pins").Validate(args.pins,o.dishes)
+            if not pins then return false,why end
+            o.pins=next(pins) and pins or nil
+        end
         if not o.dishes then return false,"请选择当前锅能制作的料理 / Choose valid, distinct crock pot dishes" end
     elseif kind=="read" then
         if not require("wicker_command_field").IsBook(args.book) then return false,"请选择可用的书 / Choose a supported book" end
@@ -387,9 +436,21 @@ function Orders.Move(h)
     if not move then return "completed","移动已取消 / Move cancelled" end
     local p=Vector3(move.x,0,move.z)
     if h.actor:GetPosition():DistSq(p)<=1 then
+        owner.moveOrder=nil
+        if move.logout then
+            -- Log out after the brain finishes this tick; the actor is removed.
+            owner.lastPlayerOrder="正在下线 / Logging out"
+            TheWorld:DoTaskInTime(0,function()
+                local travel=TheWorld.components.wicker_shard_travel
+                local ok,message=false,"本分片不可用 / Shard unavailable"
+                if travel then ok,message=travel:SetOnline(false) end
+                owner.lastPlayerOrder=(ok and "已在指定点下线 / Logged out at the mark · " or "下线失败 / Logout failed · ")..tostring(message)
+                print("[Wickerbot] LOGOUT_AT_MARK "..owner.lastPlayerOrder)
+            end)
+            return "completed",owner.lastPlayerOrder
+        end
         TheWorld.components.wicker_hearth:IncludeDestination(p)
         h.nextFarmScan,h.resourceScan=nil,nil
-        owner.moveOrder=nil
         owner.lastPlayerOrder="已到达指定点 / Reached the marked point"
         return "completed",owner.lastPlayerOrder
     end
@@ -397,6 +458,30 @@ function Orders.Move(h)
     act.wickerStep="WALK_TO_MARK"
     act.validfn=function() return owner.moveOrder==move end
     act:AddFailAction(function() move.message="路径受阻，等待重试 / Path blocked, retrying" end)
+    h.submit(act)
+    return true
+end
+
+-- Stand-by: walk to the post, then wait there. Only Guide orders and her
+-- survival needs take her away, and she walks back once they are done.
+function Orders.Standby(h)
+    local owner=state()
+    local post=owner.standby
+    if not post then return "completed","待机已解除 / Stand-by ended" end
+    local p=Vector3(post.x,0,post.z)
+    if h.actor:GetPosition():DistSq(p)<=2.25 then
+        if not post.arrived then
+            post.arrived=true
+            TheWorld.components.wicker_hearth:IncludeDestination(p)
+            print(string.format("[Wickerbot] STANDBY_POST %.1f,%.1f",post.x,post.z))
+        end
+        return false,"待机中 / Standing by at the mark"
+    end
+    post.arrived=nil
+    local act=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,p)
+    act.wickerStep="WALK_TO_STANDBY"
+    act.validfn=function() return owner.standby==post end
+    act:AddFailAction(function() post.message="路径受阻，等待重试 / Path blocked, retrying" end)
     h.submit(act)
     return true
 end

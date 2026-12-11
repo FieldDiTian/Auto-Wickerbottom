@@ -62,6 +62,9 @@ return function(ui)
     TheWorld.Map.GetTile=function() return 1 end
     TheWorld.Map.IsPassableAtPoint=no
     WORLD_TILES={FARMING_SOIL=3}
+    -- The fertilize mode reads the turf under the mark.
+    local markTile=WORLD_TILES.FARMING_SOIL
+    TheWorld.Map.GetTileAtPoint=function() return markTile end
     GetFarmTillSpacing=function() return 1.2 end
     function Vector3:DistSq(p) return (self.x-p.x)^2+(self.z-p.z)^2 end
     local queries={}
@@ -162,7 +165,13 @@ return function(ui)
     assert(petals.count==4 and contents[2].count==4)
     run("manure","Waiting for a home hearth",{}, {material=petals.prefab,quantity=4,remaining=4})
     ui.choose(5,2);ui.flush("issue");run("pasture_manure","Waiting for a home hearth")
-    ground(5,3);run("fertilize","Waiting for farm soil")
+    ground(5,3);run("fertilize","Waiting for farm soil",nil,{mode="farm"})
+    markTile=1
+    ground(5,3);check("fertilize",{mode="wild"})
+    assert(orders.Status(state.playerOrder):find("Wild plants",1,true))
+    ui.choose(10,2);ui.flush("issue")
+    assert(orders.Work(h,{},state.playerOrder)=="completed" and not state.playerOrder,"wild fertilize did not cancel")
+    markTile=WORLD_TILES.FARMING_SOIL
     local cow={prefab="beefalo",IsValid=yes,HasTag=no,GetPosition=position,
         GetBeefBellOwner=function()return actor end,components={wicker_beefalo_training={},
         domesticatable={IsDomesticated=no,GetDomestication=function()return .3 end},
@@ -179,7 +188,7 @@ return function(ui)
     number(80);ui.flush("issue")
     local bulbOrder=check("bulbs",{quantity=80,remaining=80})
     local manage=ui.wheel.items[10]
-    assert(manage.nestedwheel.name=="wicker_manage" and #manage.nestedwheel.items==5 and not manage.execute)
+    assert(manage.nestedwheel.name=="wicker_manage" and #manage.nestedwheel.items==6 and not manage.execute)
     ui.choose(10,1);ui.flush("issue")
     assert(state.playerOrder==bulbOrder and messages[#messages]:find("0/80",1,true))
     ground(10,3)
@@ -188,10 +197,20 @@ return function(ui)
     assert(not state.moveOrder and not bulbOrder.cancel)
     local travel=TheWorld.components.wicker_shard_travel
     local switched
-    TheWorld.components.wicker_shard_travel={SetOnline=function(_,enabled) switched=enabled;return true,"ok" end}
-    ui.choose(10,5);ui.flush("issue");assert(switched==false)
-    ui.choose(10,4);ui.flush("issue");assert(switched==true)
+    TheWorld.components.wicker_shard_travel={SetOnline=function(_,enabled) switched=enabled;return true,"ok" end,
+        OwnsPlayer=function() return true end}
+    local worldHasTag=TheWorld.HasTag
+    TheWorld.HasTag=worldHasTag or function() return false end
+    ground(10,4)
+    assert(state.standby and state.standby.x==ui.cursor.x and state.playerOrder==bulbOrder)
+    ground(10,6)
+    assert(state.moveOrder.logout and switched==nil,"logging out waits for her to reach the mark")
+    ui.choose(10,2);ui.flush("issue")
+    assert(not state.moveOrder)
+    ui.choose(10,5);ui.flush("issue");assert(switched==true)
+    state.standby=nil
     TheWorld.components.wicker_shard_travel=travel
+    TheWorld.HasTag=worldHasTag
     run("bulbs","Waiting for a home hearth")
     ui.choose(10,2);ui.flush("issue")
     assert(not state.playerOrder and messages[#messages]:find("No active order",1,true))

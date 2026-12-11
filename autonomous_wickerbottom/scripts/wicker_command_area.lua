@@ -2,7 +2,7 @@
 local Area={}
 local defaultTiles={tend=4,water=4,plant=4,till=4,harvest=4,chop=4,mine=4,dig=4}
 local tiles={}
-Area.Targeted={move=true,read=true,fertilize=true}
+Area.Targeted={move=true,read=true,fertilize=true,standby=true,offline=true}
 for kind in pairs(defaultTiles) do Area.Targeted[kind]=true end
 
 function Area.Configure(getConfig)

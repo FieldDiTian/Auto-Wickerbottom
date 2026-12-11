@@ -146,7 +146,11 @@ end
 
 function Command.Work(h,s,o)
     if s.danger or s.retreat or s.raid then return false,"等待威胁解除 / Waiting for danger to pass" end
-    if o.kind=="fertilize" then return fertilize(h,s,o) end
+    if o.kind=="fertilize" then
+        -- Orders saved before the wild-plant mode existed were farm orders.
+        if o.mode=="wild" then return require("wicker_command_fertilize").Work(h,s,o) end
+        return fertilize(h,s,o)
+    end
     return pasture(h,s,o)
 end
 return Command

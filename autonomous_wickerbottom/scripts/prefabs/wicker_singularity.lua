@@ -2,6 +2,7 @@ local Ritual = require("wicker_summoning")
 local GuideAnimation = require("wicker_guide_animation")
 local assets = {
     Asset("ANIM", "anim/waxwell_minion_spawn.zip"),
+    Asset("ANIM", "anim/books.zip"),
     Asset("ANIM", "anim/wicker_command_book.zip"),
     Asset("ANIM", "anim/wicker_summoning_papyrus.zip"),
     Asset("ANIM", "anim/ds_pig_basic.zip"),
@@ -39,7 +40,7 @@ local function showShadow(inst)
         fx = SpawnPrefab("tophat_shadow_fx")
         inst._itemShadow = fx
     end
-    local scale = inst.prefab == "wicker_command_quill" and .62 or .52
+    local scale = .52
     -- Compress the vertical plume and anchor its front layer over the lower pages.
     fx.Transform:SetScale(scale, scale * .72, scale)
     fx.entity:SetParent(inst.entity)
@@ -67,11 +68,29 @@ local function physicalItem(build, floatSize)
     return inst
 end
 
-local function inventoryItem(inst, image, atlas)
+-- The Guide lies on the ground like Wickerbottom's own books: the vanilla
+-- "books" bank supplies the angle, size and float, and the Guide's build
+-- supplies a books01 frame drawn on the same pivot with the baked ink shadow.
+local GUIDE_GROUND_ANIM = "book_brimstone"
+local function groundBook()
+    local inst = CreateEntity()
+    inst.entity:AddTransform()
+    inst.entity:AddAnimState()
+    inst.entity:AddNetwork()
+    MakeInventoryPhysics(inst)
+    inst.AnimState:SetBank("books")
+    inst.AnimState:SetBuild("wicker_command_book")
+    inst.AnimState:PlayAnimation(GUIDE_GROUND_ANIM)
+    MakeInventoryFloatable(inst, "med", nil, .75, nil, nil, {bank = "books", anim = GUIDE_GROUND_ANIM})
+    return inst
+end
+
+local function inventoryItem(inst, image, atlas, shadow)
     inst:AddComponent("inspectable")
     inst:AddComponent("inventoryitem")
     inst.components.inventoryitem.atlasname = atlas or "images/inventoryimages/"..image..".xml"
     inst.components.inventoryitem:ChangeImageName(image)
+    if not shadow then return end
     inst:ListenForEvent("enterlimbo", refreshShadow)
     inst:ListenForEvent("exitlimbo", refreshShadow)
     inst:ListenForEvent("onremove", clearShadow)
@@ -80,11 +99,11 @@ end
 
 -- Keep the original prefab ID so previously crafted quills load as guides.
 local function guide()
-    local inst = physicalItem("wicker_command_book", .65)
+    local inst = groundBook()
     require("wicker_quill_ui").Configure(inst)
     inst.entity:SetPristine()
     if not TheWorld.ismastersim then return inst end
-    inventoryItem(inst, "wicker_command_book", GuideAnimation.atlas)
+    inventoryItem(inst, "wicker_command_book", GuideAnimation.atlas, false)
     local registry=TheWorld.components.wicker_guide_registry
     inst.onPreBuilt=function(book,builder) registry:Built(book,builder.components.builder) end
     inst.OnSave=function(book,data)
@@ -105,7 +124,7 @@ local function paper()
     inst.pickupsound = "paper"
     inst.entity:SetPristine()
     if not TheWorld.ismastersim then return inst end
-    inventoryItem(inst, "wicker_summoning_papyrus")
+    inventoryItem(inst, "wicker_summoning_papyrus", nil, true)
     -- A full inventory can spill the freshly crafted sheet onto the ground.
     -- Only suppress the drop during the builder's own item delivery.
     inst.onPreBuilt = function(sheet) sheet._wickerCraftDelivery = true end
@@ -178,6 +197,6 @@ local function burningPaper()
 end
 
 return Prefab("wicker_command_quill", guide, assets, {
-        "tophat_shadow_fx", "reticuleaoesummon", "reticuleaoesummonping", "reticuleaoe_1d2_12", "reticuleaoeping_1d2_12"}),
+        "reticuleaoesummon", "reticuleaoesummonping", "reticuleaoe_1d2_12", "reticuleaoeping_1d2_12"}),
     Prefab("wicker_summoning_papyrus", paper, assets, {"tophat_shadow_fx", "wicker_papyrus_burning_fx", "shadow_despawn", "shadow_glob_fx"}),
     Prefab("wicker_papyrus_burning_fx", burningPaper, assets, {"tophat_shadow_fx", "halloween_firepuff_1"})

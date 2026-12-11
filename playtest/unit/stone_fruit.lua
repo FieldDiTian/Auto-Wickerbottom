@@ -369,3 +369,37 @@ p=plan();assert(p.stage=="salt" and p.count==37 and job.active,"salvage actual f
 know.Plan=function(_,name)assert(name=="pickaxe");return {kind="fetch",prefab="flint"} end
 p=plan();assert(p.stage=="fetch" and p.count==3 and job.active,"a feasible native replacement keeps the batch working toward forty")
 print("PASS actual 65 strikes and 37 flesh: exhausted tools release the partial; replacement recipe retains the load")
+
+-- An unfinished salt-box batch with no shells left picks the ripe home bush
+-- (a real stone-fruit product only) and goes on to open what it yielded.
+ACTIONS.PICK={id="PICK"}
+inv.slots={}
+for _,v in ipairs(ground) do v.valid=false end
+h.chest.components.container.slots={};other.components.container.slots={}
+c.slots={};c.GetNumSlots=function()return 2 end
+know.FindTool=function()return true end
+TheWorld.components.wicker_survivor.stonePantry={active=true,target=40,x=0,z=0,produced=4,opened=6,rocks=2,sprouts=0,allowance=42,maxShells=130}
+local bush=item("rock_avocado_bush",1)
+bush.components.pickable={product=whole,ripe=true,CanBePicked=function(self)return self.ripe end}
+ground[#ground+1]=bush
+assert(info().active and info().missing>0)
+p,s=plan();assert(p.stage=="pick" and p.entity==bush and p.batch,"ripe bush feeds the remaining batch")
+local picking
+function h:action(v,act,_,valid,settle,label)
+    assert(v==bush and act==ACTIONS.PICK and label=="PICK_STONE_FRUIT_BUSH" and valid())
+    picking={valid=valid,settle=settle};return true
+end
+assert(Stone.Work(h,s,p))
+bush.components.pickable.ripe=false;inv:put(item(whole,3))
+assert(picking.settle() and not picking.valid(),"three shells arrived and the bush is no longer pickable")
+local follow=plan()
+assert(follow.stage=="drop" and follow.batch and follow.count==3,"the picked shells are opened in the same batch")
+assert(Stone.SessionContinues({site=p.stockSite},{subject=follow.stockSite}),"same stock site keeps the session")
+assert(not Stone.SessionContinues({site=p.stockSite},nil),"no further stone step ends the session")
+inv.slots={}
+bush.components.pickable.ripe=true;bush.components.pickable.product=nil
+assert(not plan() or plan().stage~="pick","a crumbled bush with no product is not a stone-fruit source")
+bush.components.pickable.product=whole
+TheWorld.components.wicker_survivor.stonePantry=nil
+assert(not plan() or plan().stage~="pick","without an open batch the bush is left to ordinary harvesting")
+print("PASS ripe bushes feed an open salt-box batch; a session continues while its stock site offers another step")

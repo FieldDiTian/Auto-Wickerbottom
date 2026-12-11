@@ -362,9 +362,11 @@ local function giantPlan(choices,pts,remaining,nutrients,stock,context,house)
             and c.def.good_seasons[TheWorld.state.season] then table.insert(options,c) end
     end
     local best,bestScore
+    local bestN=0
     local backlog,deadline=availableCareTime(house)
     local function evaluate(a,na,b,nb)
         local n=na+nb
+        if n<bestN then return end
         local earliestGermination=math.min(a.def.grow_time.seed[1],b and b.def.grow_time.seed[1] or math.huge)*.5
         -- Allow a trip to the field, then till, sow and visit every new seed.
         if backlog>=deadline or backlog+n*5>=earliestGermination then return end
@@ -387,7 +389,7 @@ local function giantPlan(choices,pts,remaining,nutrients,stock,context,house)
         local profile=Farm.Fingerprint(context,"giant",layout)
         local score=expectedValue(profile,"giant",layout,days,demand/(8*n))
             +(na*a.score+(b and nb*b.score or 0))/n-demand*.1
-        if not bestScore or score>bestScore then best,bestScore=layout,score end
+        if not bestScore or n>bestN or score>bestScore then best,bestScore,bestN=layout,score,n end
     end
     for i,a in ipairs(options) do
         for na=a.def.family_min_count,math.min(#pts,a.count) do
@@ -467,6 +469,17 @@ local function plantingContext(house,tile,nutrients,resources)
         resources.refill and "refill" or (resources.water>0 and "carried" or "dry")},"/")
 end
 
+local function randomSeed(seed)
+    local def=kinds[seed]
+    return def~=nil and def.is_randomseed==true
+end
+
+-- Filler positions hold whatever seed is left once the crop mix is planted.
+-- Like random seeds, they never count toward the one-or-two-crop mix.
+local function counts(slot)
+    return not randomSeed(slot.seed) and not slot.filler
+end
+
 local function fitsCrops(used,count,a,b)
     local total=count+(used[a] and 0 or 1)
     if b and not used[b] then total=total+1 end
@@ -478,22 +491,46 @@ local function fitsCrops(used,count,a,b)
     return true
 end
 
+-- Random seeds have no family or partner, so they never choose the crop
+-- mix. They take the positions a one- or two-crop layout leaves empty, and
+-- any other seed in stock takes what is still open: a full plot comes first.
+-- layout.filler marks those other seeds so they stay outside the mix.
+local function fill(layout,room,choices)
+    if #layout>=room then return layout end
+    local placed={}
+    for _,seed in ipairs(layout) do placed[seed]=(placed[seed] or 0)+1 end
+    local function add(c,filler)
+        for _=1,math.min(room-#layout,c.count-(placed[c.def.seed] or 0)) do
+            layout[#layout+1]=c.def.seed
+            placed[c.def.seed]=(placed[c.def.seed] or 0)+1
+            if filler then layout.filler=layout.filler or {};layout.filler[#layout]=true end
+        end
+    end
+    for _,c in ipairs(choices) do if c.def.is_randomseed then add(c,false) end end
+    for _,c in ipairs(choices) do if not c.def.is_randomseed then add(c,true) end end
+    return layout
+end
+
 -- Compare every feasible monoculture and pair, including their seed ratios.
 -- Rooted and previously harvested members of the batch still occupy a place
 -- in its crop mix even though their seeds are no longer in inventory.
+-- A plot is filled first: the layout planting the most positions wins and
+-- the crop score only separates layouts of the same size.
 local function ordinaryLayout(context,choices,room,committed,kindsUsed,kindCount)
-    local best,bestScore={},-math.huge
-    if room<=0 or kindCount>2 then return best,bestScore end
+    local best,bestScore,bestN={},-math.huge,0
+    if room<=0 then return best,bestScore end
+    if kindCount>2 then return fill(best,room,choices),bestScore end
     local function evaluate(a,na,b,nb)
         local n=na+nb
+        if n<bestN then return end
         local layout={}
         for i,seed in ipairs(committed) do layout[i]=seed end
         for i=1,n do layout[#layout+1]=i<=na and a.def.seed or b.def.seed end
         local profile=Farm.Fingerprint(context,"ordinary",layout)
         local duration=math.max(a.time,b and b.time or 0)
         local score=expectedValue(profile,"ordinary",layout,duration,0)+(na*a.score+(b and nb*b.score or 0))/n
-        if score>bestScore then
-            best,bestScore={},score
+        if n>bestN or score>bestScore then
+            best,bestScore,bestN={},score,n
             for i=#committed+1,#layout do best[#best+1]=layout[i] end
         end
     end
@@ -509,7 +546,7 @@ local function ordinaryLayout(context,choices,room,committed,kindsUsed,kindCount
             end
         end
     end
-    return best,bestScore
+    return fill(best,room,choices),bestScore
 end
 
 local function nextBatch(house,tile,scene,choices,remaining,stock)
@@ -524,7 +561,8 @@ local function nextBatch(house,tile,scene,choices,remaining,stock)
     if #scene.plants==0 and not teamNeedsFood(house,stock) and #scene.debris==0 then
         local giantPts=positions(tile,scene,hoe,false)
         local giant,value=giantPlan(choices,giantPts,remaining,nutrients,resources,context,house)
-        if giant and value>ordinary then mode,pts,layout="giant",giantPts,giant end
+        -- Giants never cost a bed its full planting.
+        if giant and #giant>=#layout and value>ordinary then mode,pts,layout="giant",giantPts,giant end
     end
     if #layout==0 then return end
     local log=ledger()
@@ -532,7 +570,9 @@ local function nextBatch(house,tile,scene,choices,remaining,stock)
     local batch={id=log.serial,tile=tileKey(tile),x=tile.x,z=tile.z,mode=mode,season=TheWorld.state.season,
         profile=Farm.Fingerprint(context,mode,layout),started=day(),initialNutrients=nutrients,slots={},
         water=0,fertilizer={},tended=0,tendingSeconds=0,planted=0,harvested=0,giant=0,missing=0,yield={},foodPotential=0}
-    for i,seed in ipairs(layout) do batch.slots[i]={x=pts[i].x,z=pts[i].z,seed=seed,status="planned"} end
+    for i,seed in ipairs(layout) do
+        batch.slots[i]={x=pts[i].x,z=pts[i].z,seed=seed,status="planned",filler=layout.filler and layout.filler[i] or nil}
+    end
     log.active[batch.tile]=batch
     print(string.format("[Wickerbot] FARM_PLAN id=%d tile=%s mode=%s slots=%d",batch.id,batch.tile,mode,#layout))
     return batch
@@ -565,12 +605,12 @@ local function refreshLayout(h,batch,scene,choices,remaining,stock)
     local reason=(batch.layoutSeason or batch.season)~=season and "season changed" or nil
     if (batch.missing or 0)>(batch.reviewedMissing or 0) then reason="crop removed or replaced" end
     batch.reviewedMissing=batch.missing
-    local required,committed,kindsUsed={},{},{}
+    local required,committed,kindsUsed,mixNames={},{},{},{}
     local kindCount=0
     for _,slot in ipairs(batch.slots) do
         if slot.status=="sown" or slot.status=="harvested" then
             committed[#committed+1]=slot.seed
-            if not kindsUsed[slot.seed] then kindsUsed[slot.seed]=true;kindCount=kindCount+1 end
+            if not kindsUsed[slot.seed] and counts(slot) then kindsUsed[slot.seed]=true;kindCount=kindCount+1 end
         elseif slot.status=="planned" then
             local plant=at(scene.plants,point(slot))
             if plant or at(scene.debris,point(slot)) then
@@ -579,6 +619,7 @@ local function refreshLayout(h,batch,scene,choices,remaining,stock)
             else
                 pending[#pending+1]=slot
                 required[slot.seed]=(required[slot.seed] or 0)+1
+                if counts(slot) then mixNames[slot.seed]=true end
             end
         end
     end
@@ -587,7 +628,7 @@ local function refreshLayout(h,batch,scene,choices,remaining,stock)
     if batch.mode=="giant" and teamNeedsFood(h,stock) then reason="team needs ordinary food" end
     local plannedKinds=kindCount
     for name,n in pairs(required) do
-        if not kindsUsed[name] then plannedKinds=plannedKinds+1 end
+        if mixNames[name] and not kindsUsed[name] then plannedKinds=plannedKinds+1 end
         local choice=bySeed[name]
         if batch.mode=="giant" and choice and (not choice.def.good_seasons[season] or choice.time>remaining) then
             reason="giant planting window closed"
@@ -599,31 +640,29 @@ local function refreshLayout(h,batch,scene,choices,remaining,stock)
     if not reason then return end
     local room=math.min(#pending,math.max(0,capacity-#scene.plants))
     local layout={}
-    for _,choice in ipairs(choices) do
-        if room>0 and fitsCrops(kindsUsed,kindCount,choice.def.seed) then
-            local tile=Vector3(batch.x,0,batch.z)
-            local context=plantingContext(h,tile,soil(tile),supplies(h))
-            layout=ordinaryLayout(context,choices,room,committed,kindsUsed,kindCount)
-            break
-        end
+    if room>0 and #choices>0 then
+        local tile=Vector3(batch.x,0,batch.z)
+        local context=plantingContext(h,tile,soil(tile),supplies(h))
+        layout=ordinaryLayout(context,choices,room,committed,kindsUsed,kindCount)
     end
     local changed=false
-    for _,name in ipairs(layout) do
-        if not kindsUsed[name] then kindsUsed[name]=true;kindCount=kindCount+1 end
+    for i,name in ipairs(layout) do
+        if not kindsUsed[name] and not randomSeed(name) and not (layout.filler and layout.filler[i]) then kindsUsed[name]=true;kindCount=kindCount+1 end
     end
     for i,slot in ipairs(pending) do
         if i>room then
             slot.status="no growing space"
             changed=true
         elseif layout[i] then
-            changed=changed or slot.seed~=layout[i]
-            slot.seed=layout[i]
-        elseif not fitsCrops(kindsUsed,kindCount,slot.seed) then
+            local filler=layout.filler and layout.filler[i] or nil
+            changed=changed or slot.seed~=layout[i] or slot.filler~=filler
+            slot.seed,slot.filler=layout[i],filler
+        elseif counts(slot) and not fitsCrops(kindsUsed,kindCount,slot.seed) then
             -- Old saves can contain three living crops. Let them finish, but
             -- retire excess positions instead of planting another mixed batch.
             slot.status="outside crop mix"
             changed=true
-        elseif not kindsUsed[slot.seed] then
+        elseif not kindsUsed[slot.seed] and counts(slot) then
             -- Keep a legal unfinished position for the seed-supply task.
             kindsUsed[slot.seed]=true
             kindCount=kindCount+1
@@ -640,6 +679,100 @@ local function refreshLayout(h,batch,scene,choices,remaining,stock)
         batch.profile=nil -- this mixed plan cannot train its original profile
     end
     finish(batch)
+end
+
+-- A batch keeps the plot it was planned for. Positions that none of its
+-- unsown slots cover are open: the plan was limited by seed stock, a crop was
+-- removed or picked early, or a site was blocked when it was due.
+local function openSites(batch,tile,scene,hoe)
+    local spacing=GetFarmTillSpacing()^2
+    local open={}
+    for _,p in ipairs(positions(tile,scene,hoe,true)) do
+        local taken=false
+        for _,slot in ipairs(batch.slots) do
+            if slot.status=="planned" and point(slot):DistSq(p)<spacing then taken=true break end
+        end
+        for _,group in ipairs({scene.plants,scene.debris}) do
+            for _,v in ipairs(group) do
+                if not taken and v:GetPosition():DistSq(p)<spacing then taken=true end
+            end
+        end
+        if not taken then open[#open+1]=p end
+    end
+    return open
+end
+
+-- The living and finished members of a batch set its crop mix; random seeds
+-- fill around it. Observation only needs to know a fitting seed exists.
+local function batchMix(batch)
+    local committed,kindsUsed,kindCount={},{},0
+    for _,slot in ipairs(batch.slots) do
+        if slot.status=="sown" or slot.status=="harvested" or slot.status=="planned" then
+            committed[#committed+1]=slot.seed
+            if not kindsUsed[slot.seed] and counts(slot) then kindsUsed[slot.seed]=true;kindCount=kindCount+1 end
+        end
+    end
+    return committed,kindsUsed,kindCount
+end
+
+-- Once its harvest has begun a batch winds down; the next batch fills the
+-- whole plot. This keeps one batch from rolling on and fixing its mix forever.
+local function canTopUp(batch,choices)
+    -- Any seed in stock can take an open position, as filler if it is outside the mix.
+    return (batch.harvested or 0)==0 and #choices>0
+end
+
+local retired={["site unavailable"]=true,missing=true,occupied=true,["no growing space"]=true}
+local function topUp(house,batch,tile,scene,choices)
+    if house.topUpChecks then house.topUpChecks[batch.tile]=nil end
+    if #choices==0 or not canTopUp(batch,choices) then return 0 end
+    local open=openSites(batch,tile,scene,canHoe(house))
+    if #open==0 then return 0 end
+    local committed,kindsUsed,kindCount=batchMix(batch)
+    local context=plantingContext(house,tile,soil(tile),supplies(house))
+    local layout=ordinaryLayout(context,choices,#open,committed,kindsUsed,kindCount)
+    if #layout==0 then return 0 end
+    local fresh=(batch.planted or 0)==0
+    -- New positions are laid out for this season; rooted crops keep growing.
+    batch.layoutSeason=TheWorld.state.season
+    local spacing=GetFarmTillSpacing()^2
+    for i,seed in ipairs(layout) do
+        -- Reuse a retired entry at the same position so the ledger stays one row per site.
+        local row
+        for _,slot in ipairs(batch.slots) do
+            if retired[slot.status] and point(slot):DistSq(open[i])<spacing then row=slot break end
+        end
+        if not row then
+            row={}
+            batch.slots[#batch.slots+1]=row
+        end
+        row.x,row.z,row.seed,row.status=open[i].x,open[i].z,seed,"planned"
+        row.filler=layout.filler and layout.filler[i] or nil
+    end
+    if fresh and batch.profile then
+        -- Nothing is rooted yet: the larger plan is still one learnable layout.
+        local plannedSeeds={}
+        for _,slot in ipairs(batch.slots) do if slot.status=="planned" then plannedSeeds[#plannedSeeds+1]=slot.seed end end
+        batch.profile=Farm.Fingerprint(context,batch.mode,plannedSeeds)
+    else
+        batch.profile=nil
+    end
+    batch.toppedUp=(batch.toppedUp or 0)+#layout
+    print(string.format("[Wickerbot] FARM_TOPUP id=%d tile=%s added=%d",batch.id,batch.tile,#layout))
+    return #layout
+end
+
+-- A loose item on a planned site blocks the hoe. Pick it up with the native
+-- action; any other occupant retires the site until a later top-up sees it clear.
+local TILL_IGNORE={"NOBLOCK","player","FX","INLIMBO","DECOR","walkableplatform","walkableperipheral","isdead","soil","merm"}
+local function clearSite(house,pt,needed)
+    for _,v in ipairs(TheSim:FindEntities(pt.x,0,pt.z,GetFarmTillSpacing(),nil,TILL_IGNORE)) do
+        local item=v.components.inventoryitem
+        if not item or item.owner or v:HasOneOfTags("heavy","irreplaceable","trap") then return false end
+        if house:pickup(v,needed,nil,"CLEAR_FARM_SLOT") then return true end
+        return false
+    end
+    return false
 end
 
 local function sow(house,batch,scene,stock)
@@ -707,6 +840,10 @@ local function sow(house,batch,scene,stock)
                     if Farm.TillPoint(house,pt,function()
                         return not at(inspect(pt).holes,pt) and TheWorld.Map:CanTillSoilAtPoint(pt:Get())
                     end,"TILL_SLOT") then return true end
+                elseif clearSite(house,pt,function()
+                    return slot.status=="planned" and TheWorld.Map:GetTileAtPoint(pt:Get())==WORLD_TILES.FARMING_SOIL
+                        and not at(inspect(pt).holes,pt) and not TheWorld.Map:CanTillSoilAtPoint(pt:Get())
+                end) then return true
                 else slot.status="site unavailable" end
             end
         end
@@ -1066,6 +1203,19 @@ function Farm.Observe(house,home,stock)
                     end
                 end
             end
+            -- Fill the positions the batch left empty before leaving the bed.
+            if not room and #choices>0 and #scene.plants<capacity and canTopUp(batch,choices) then
+                local checks=house.topUpChecks or {}
+                house.topUpChecks=checks
+                local seen=checks[plot]
+                if not seen or seen.batch~=batch.id or GetTime()>=seen.expires then
+                    if hasHoe==nil then hasHoe=canHoe(house) end
+                    -- Each open-site scan asks the map about every till point.
+                    seen={batch=batch.id,expires=GetTime()+3,open=#openSites(batch,tile,scene,hasHoe)>0}
+                    checks[plot]=seen
+                end
+                if seen.open then room,stockedSlot=true,true end
+            end
         else
             if #scene.plants<capacity then
                 if hasHoe==nil then hasHoe=canHoe(house) end
@@ -1195,6 +1345,13 @@ function Farm.Work(house,home,plan)
     if batch then
         refreshLayout(house,batch,scene,choices,remaining,stock)
         batch=ledger().active[tileKey(tile)]
+    end
+    if batch then
+        local open=false
+        for _,slot in ipairs(batch.slots) do
+            if slot.status=="planned" then open=true break end
+        end
+        if not open then topUp(house,batch,tile,scene,choices) end
     end
     if not batch then
         batch=nextBatch(house,tile,scene,choices,remaining,stock)

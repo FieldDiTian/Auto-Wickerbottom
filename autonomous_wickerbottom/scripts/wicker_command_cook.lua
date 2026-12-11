@@ -1,6 +1,7 @@
 local Meals=require("wicker_meals")
 local Kitchen=require("wicker_kitchen")
 local Storage=require("wicker_storage")
+local Pins=require("wicker_dish_pins")
 local Cook={}
 local function active(o)
     return TheWorld.components.wicker_survivor.playerOrder==o and not o.cancel
@@ -78,7 +79,7 @@ end
 
 -- Search the four native slots as unordered multisets. Keep several choices per
 -- outcome, so using the only egg in a filler slot cannot outrank a second dish.
-local function search(stock,byCooker,wanted,cold)
+local function search(stock,byCooker,wanted,cold,pins)
     local list={}
     for _,entry in pairs(stock) do list[#list+1]=entry end
     table.sort(list,function(a,b) return a.name<b.name end)
@@ -94,7 +95,7 @@ local function search(stock,byCooker,wanted,cold)
                 timeslice()
                 local outcomes=Kitchen.outcomes(cooker,batch)
                 local names,servings=selected(outcomes,wanted)
-                if not names then return end
+                if not names or not Pins.Fits(batch,names,pins) then return end
                 if not roomFor(cold,outcomes,need,stock) then blocked=true;return end
                 local time=0
                 for _,r in ipairs(outcomes) do time=math.max(time,r.cooktime or 1) end
@@ -219,7 +220,7 @@ local function findPlan(h,o,wanted,pots,stock,cold)
     if not job or o.id~=job.id or job.signature~=signature then
         local multipliers={}
         for name,pot in pairs(cookers) do multipliers[name]=pot.components.stewer.cooktimemult or 1 end
-        job={id=o.id,signature=signature,thread=coroutine.create(function() return search(stock,multipliers,wanted,cold) end)}
+        job={id=o.id,signature=signature,thread=coroutine.create(function() return search(stock,multipliers,wanted,cold,o.pins) end)}
         h.commandCookSearch=job
     end
     local function advance()
@@ -375,6 +376,13 @@ function Cook.Work(h,s,o)
     if plan then return start(h,o,plan,stock,pots[plan.cooker],wanted) end
     if coldBlocked then return false,"等候冰箱空位 / Waiting for refrigerator space" end
     if searching or waiting or storesBusy then return false,"检查配方，等候锅或食材 / Checking recipes and waiting for pots or supplies" end
+    for id in pairs(wanted) do
+        local short=o.pins and o.pins[id] and Pins.Missing(o.pins[id],stock)
+        if short and short~="" then
+            return false,string.format("等待指定食材：%s，已冷藏 %d/%d 种 / Waiting for the pinned ingredients: %s, %d/%d dishes chilled",
+                short,completed,#o.dishes,short,completed,#o.dishes)
+        end
+    end
     return false,string.format("等待剩余菜品的食材，已冷藏 %d/%d 种 / Waiting for ingredients, %d/%d dishes chilled",completed,#o.dishes,completed,#o.dishes)
 end
 

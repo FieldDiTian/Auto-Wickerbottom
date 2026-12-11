@@ -1,6 +1,6 @@
 local Activity={}
 local names={
-    farm={"照料农田","Farm"}, force_move={"前往指定点","Go to marker"}, equip_backpack={"穿上背包","Put on backpack"},
+    farm={"照料农田","Farm"}, force_move={"前往指定点","Go to marker"}, standby={"待机","Standing by"}, equip_backpack={"穿上背包","Put on backpack"},
     fertilize_field={"给农田施肥","Fertilize soil"}, fertilize_transplant={"给移植植物施肥","Fertilize transplant"},
     tend={"照料作物","Tend crops"}, harvest={"采收","Harvest"}, water={"浇水","Water crops"},
     plant={"播种","Plant seeds"}, fertilize={"施肥","Fertilize"}, read={"读书","Read book"},
@@ -60,6 +60,7 @@ function Activity.Update(actor,owner)
     local guide=false
     if not job then
         if owner.moveOrder then job,phase="force_move","wait"
+        elseif not order and owner.standby then job,phase="standby","wait"
         elseif order then
             job,phase="player_order","wait"
             if order.waitingForRipeness then phase="ripen" end
@@ -70,7 +71,7 @@ function Activity.Update(actor,owner)
             elseif actor._wickerWaitingForCrops then job,phase="harvest","ripen" end
         end
     end
-    if job=="force_move" then guide=true
+    if job=="force_move" or job=="standby" then guide=true
     elseif job=="player_order" and order then job,guide=order.kind,true end
     if actor:HasTag("playerghost") then job,guide="survive_ghost",false end
     local wire=table.concat({job or (m and "idle" or "starting"),phase,

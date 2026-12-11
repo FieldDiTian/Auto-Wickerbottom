@@ -101,6 +101,7 @@ player.components.playeractionpicker={
     DoGetMouseActions=function(_,pos,target,book) return nil,groundAction(pos,book) end,
 }
 local issued,rpcs,handlers={}, {}, {}
+function net_bool() local n={v=false}; function n:set(v) self.v=v end; function n:value() return self.v end; return n end
 package.loaded.wicker_books={Rules={book_silviculture=true}}
 package.loaded.wicker_player_orders={Issue=function(who,tool,kind,args)
     assert(who==player and tool==quill)
@@ -121,6 +122,7 @@ local owns = function(_,p) return p==player end
 quill={prefab="wicker_command_quill",_wickerGuideActive=true,components={inventoryitem={GetGrandOwner=function() return player end}},
     replica={inventoryitem={IsGrandOwner=owns,IsHeldBy=owns}},IsValid=yes,events={},tags={},OnUsedAsItem=noop}
 function quill:ListenForEvent(event,fn) self.events[event]=fn end
+function quill:DoTaskInTime() end
 function quill:AddTag(tag) self.tags[tag]=true end
 function quill:HasTag(tag) return self.tags[tag]==true end
 function quill:AddComponent(name)
@@ -317,6 +319,26 @@ choose(slot.battle)
 assert(not pc:IsAOETargeting() and #rpcs==1 and rpcs[1].name=="issue","combat preparation is immediate")
 handlers.issue(player,unpack(rpcs[1].args,1,7))
 assert(issued[#issued].kind=="battle")
+-- Stand-by aims a post; while she stands by the same button ends it at once.
+-- Logging out also aims the spot where she should leave.
+do
+    local manage=wheel.items[10].nestedwheel.items
+    assert(manage[4].label:find("Stand by",1,true) or manage[4].label:find("待机",1,true))
+    choose(10,4)
+    assert(pc:IsAOETargeting(),"stand-by aims a post")
+    pc:CancelAOETargeting()
+    choose(10,6)
+    assert(pc:IsAOETargeting(),"logout aims a spot")
+    pc:CancelAOETargeting()
+    local before,beforeRpc=#issued,#rpcs
+    quill._wickerStandby:set(true)
+    choose(10,4)
+    assert(not pc:IsAOETargeting(),"ending stand-by does not aim")
+    local sent=issued[#issued] and #issued>before and issued[#issued].kind=="end_standby"
+    for i=beforeRpc+1,#rpcs do if rpcs[i].args[2]=="end_standby" then sent=true end end
+    assert(sent,"End stand-by is sent at once")
+    quill._wickerStandby:set(false)
+end
 print("PASS bilingual labels, four-turf preview and ping, native quill mouse and controller point casting, remote RPCs, cancellation, book/seed receipt and duplicate suppression")
 
 -- Run the installed spells' own target scans, then request the actual catalog

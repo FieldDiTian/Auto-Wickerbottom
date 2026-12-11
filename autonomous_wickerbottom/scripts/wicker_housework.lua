@@ -431,12 +431,13 @@ function House:needRoom(item)
     return false
 end
 
-function House:storagePlan()
-    return Storage.Plan(self,storedMaterials)
+-- mode "tidy" also puts away ordinary carried items while she is at home.
+function House:storagePlan(mode)
+    return Storage.Plan(self,storedMaterials,mode)
 end
 
-function House:deposit()
-    return Storage.Deposit(self,storedMaterials)
+function House:deposit(mode)
+    return Storage.Deposit(self,storedMaterials,mode)
 end
 
 function House:scan(home)
@@ -582,6 +583,12 @@ function House:observe(home)
     if home then
         s.foodStorage=require("wicker_food_storage").Observe(self)
         s.storage=self:storagePlan()
+        -- With no harvest or home stock left to carry, tidy the pack only
+        -- while she is already inside the home range.
+        if not s.storage and require("wicker_home_range").Contains(home,actor:GetPosition(),Storage.RADIUS) then
+            s.storage=self:storagePlan("tidy")
+        end
+        s.unloading=(self.unloadUntil or 0)>GetTime()
         s.storageVersion=Storage.Signature(self)
         s.surplus=s.storage~=nil
         s.capacityBlocked=self.spaceFor~=nil or s.full

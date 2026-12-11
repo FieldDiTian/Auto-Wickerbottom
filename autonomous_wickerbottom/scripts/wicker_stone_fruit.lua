@@ -122,6 +122,19 @@ local function isBait(v)
     return village and village.IsBait and village.IsBait(v)
 end
 
+-- Ripe home bushes feed an unfinished salt-box batch. A crumbled bush keeps
+-- its pickable flag without a product, so only a real stone-fruit yield counts.
+local function ripeBush(h,s,live,nearer)
+    local area=live and TheSim:FindEntities(s.home.x,0,s.home.z,28,{"pickable"},excludes) or h.nearby or {}
+    local best
+    for _,v in ipairs(area) do
+        local pick=v.prefab=="rock_avocado_bush" and v:IsValid() and v.components.pickable
+        if pick and pick:CanBePicked() and pick.product==shell and v:GetPosition():DistSq(s.home)<=28^2
+            and h:available(v) and safe(h,v) and nearer(v,best) then best=v end
+    end
+    return best
+end
+
 local function observe(h,s,live,preview,pieGap,rolls,pot)
     local candidate,raw,pile,single
     local shells={}
@@ -169,6 +182,15 @@ local function observe(h,s,live,preview,pieGap,rolls,pot)
         end
     end
     local stock=s.counts[shell] or 0
+    if not pieGap and pantry and pantry.active and pantry.missing>0 and stock+looseCount<=h:reserved(shell)
+        and h:canReceive(shell) then
+        local bush=ripeBush(h,s,live,nearer)
+        if bush then
+            local p=plan("pick",bush,shell,58,"pick ripe stone fruit to finish the salt-box batch")
+            p.batch=true
+            return p
+        end
+    end
     if stock+looseCount==0 then return toSalt end
     if pieGap and ((rolls or math.huge)<=0 or stock+looseCount-h:reserved(shell)<pieGap) then return end
     local gap,reason,batch
@@ -233,6 +255,14 @@ function Stone.Staging(h,incoming)
     return p and (p.batch or p.stage=="move_raw" or p.stage=="pickup") or false
 end
 
+-- The resident opens, collects and salts a batch without leaving for routine
+-- chores between fruits. Each confirmed step continues the same resources
+-- chore while the fresh observation still offers a step at this stock site.
+function Stone.SessionContinues(binding,option)
+    local site=binding and binding.site
+    return site~=nil and option~=nil and option.subject==site
+end
+
 function Stone.ForPie(h,s,gap,live,rolls,pot)
     if gap<=0 then return end
     local p=observe(h,s,live,true,gap,rolls,pot)
@@ -292,6 +322,14 @@ function Stone.Work(h,s,plan)
             return item.components.inventoryitem.owner==v and size(item)>=plan.count
                 and not item.components.inventoryitem.islockedinslot and Pantry.Useful(h,item)
         end)
+    elseif plan.stage=="pick" then
+        local before
+        return h:action(v,ACTIONS.PICK,nil,function()
+            local pick=v:IsValid() and v.components.pickable
+            if not (pick and pick:CanBePicked() and pick.product==shell and needed()) then return false end
+            before=h:counts()[shell] or 0
+            return true
+        end,function() return before~=nil and (h:counts()[shell] or 0)>before end,"PICK_STONE_FRUIT_BUSH")
     elseif plan.stage=="fetch" then
         return h:fetch(shell,plan.count,needed,function(item)
             return item.components.inventoryitem.owner==v and size(item)>=plan.count and not item.components.inventoryitem.islockedinslot
