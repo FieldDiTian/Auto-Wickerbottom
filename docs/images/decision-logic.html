@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Autonomous Wickerbottom decision logic</title>
+<!-- Source for decision-logic.png. Render: python3 tools/render_decision_logic.py -->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1600px; background: #f4ecd8; font-family: "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif; color: #3b2a1a; }
+  .sheet { padding: 48px 56px 44px; }
+  h1 { font-size: 40px; font-weight: 600; letter-spacing: .5px; }
+  .sub { font-size: 22px; color: #7a5c3e; margin-top: 6px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 34px; }
+  h2 { font-size: 26px; font-weight: 600; margin-bottom: 18px; padding-bottom: 8px; border-bottom: 2px solid #c9b08a; }
+  h2 small { font-size: 19px; font-weight: 400; color: #7a5c3e; margin-left: 10px; }
+  .step { display: flex; gap: 16px; align-items: flex-start; background: #fffaf0; border: 1.5px solid #c9b08a; border-radius: 12px; padding: 14px 18px; }
+  .num { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #6b4a2b; color: #fffaf0; font-size: 21px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .zh { font-size: 23px; font-weight: 600; }
+  .en { font-size: 18px; color: #6f5a44; margin-top: 3px; line-height: 1.35; }
+  .down { text-align: center; color: #a4865f; font-size: 26px; line-height: 30px; height: 30px; }
+  .interrupt { background: #fbe3d8; border-color: #d0805e; }
+  .interrupt .num { background: #b5532d; }
+  .outs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .out { background: #e2f1ea; border: 1.5px solid #6fae94; border-radius: 10px; padding: 10px 10px; text-align: center; }
+  .out .zh { font-size: 20px; }
+  .out .en { font-size: 16px; }
+  .loop { text-align: center; font-size: 19px; color: #6f5a44; margin-top: 12px; }
+  .rung { display: flex; align-items: center; gap: 16px; border-radius: 10px; padding: 11px 16px; margin-bottom: 10px; border: 1.5px solid; }
+  .lvl { flex: none; width: 62px; font-size: 24px; font-weight: 700; text-align: center; }
+  .order { background: #e9e5fb; border-color: #8c82d6; } .order .lvl { color: #4a3fa0; }
+  .life { background: #fbe3d8; border-color: #d0805e; } .life .lvl { color: #a0441f; }
+  .chore { background: #fffaf0; border-color: #c9b08a; } .chore .lvl { color: #6b4a2b; }
+  .note { font-size: 18px; color: #6f5a44; margin: 4px 0 0; line-height: 1.5; }
+  .rules { margin-top: 30px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .rule { background: #fffaf0; border: 1.5px solid #c9b08a; border-radius: 12px; padding: 16px 18px; }
+  .rule .zh { font-size: 21px; }
+  .rule .en { font-size: 17px; }
+  .rule p.zh { font-weight: 400; font-size: 19px; margin-top: 6px; line-height: 1.45; }
+  .foot { margin-top: 22px; font-size: 16px; color: #8a7158; text-align: right; }
+</style>
+</head>
+<body><div class="sheet">
+  <h1>自主维克巴顿 · 她怎样决定下一步</h1>
+  <div class="sub">How Autonomous Wickerbottom decides what to do next — all on the server, through vanilla actions</div>
+
+  <div class="cols">
+    <div>
+      <h2>决策循环<small>Decision loop</small></h2>
+      <div class="step"><div class="num">1</div><div><div class="zh">唤醒</div><div class="en">Wake up on a timer, or early on an event: attacked, dusk, hounds, a new Guide order</div></div></div>
+      <div class="down">↓</div>
+      <div class="step"><div class="num">2</div><div><div class="zh">观察世界：危险、饥饿理智生命、温度、指令、家园、作物和库存</div><div class="en">Observe danger, her stats, temperature, orders, home, crops and stock</div></div></div>
+      <div class="down">↓</div>
+      <div class="step"><div class="num">3</div><div><div class="zh">列出候选任务，按紧急度、耗时、风险、路程打分</div><div class="en">List every possible task and score it by urgency, time, risk and travel</div></div></div>
+      <div class="down">↓</div>
+      <div class="step"><div class="num">4</div><div><div class="zh">排序与把关：先看右侧优先级，再看分数</div><div class="en">Rank by the priority ladder, then by score, and skip tasks that may not start</div></div></div>
+      <div class="down">↓</div>
+      <div class="step interrupt"><div class="num">!</div><div><div class="zh">危险或更高优先级的指令随时插队</div><div class="en">Danger or a higher-priority order interrupts the current task</div></div></div>
+      <div class="down">↓</div>
+      <div class="step"><div class="num">5</div><div><div class="zh">提交一个原版动作：走路、采摘、开箱、下锅、读书、种植…</div><div class="en">Submit one vanilla action, exactly as a player would: walk, pick, open, cook, read, plant…</div></div></div>
+      <div class="down">↓</div>
+      <div class="outs">
+        <div class="out"><div class="zh">推进一步</div><div class="en">Step confirmed by a real change</div></div>
+        <div class="out"><div class="zh">任务完成</div><div class="en">Goal reached, task done</div></div>
+        <div class="out"><div class="zh">暂缓等待</div><div class="en">Missing input, waits and tries others</div></div>
+        <div class="out"><div class="zh">失败重试</div><div class="en">Deferred, retried later</div></div>
+      </div>
+      <div class="loop">↻ 回到第 1 步 · back to step 1</div>
+    </div>
+
+    <div>
+      <h2>优先级阶梯<small>Priority ladder</small></h2>
+      <div class="rung order"><div class="lvl">8</div><div><div class="zh">指定地点移动、到点下线</div><div class="en">Move to the marked spot, log out there</div></div></div>
+      <div class="rung order"><div class="lvl">7</div><div><div class="zh">指南指令、待机</div><div class="en">Guide orders and stand-by</div></div></div>
+      <div class="rung life"><div class="lvl">6</div><div><div class="zh">脱离危险：被追击、过冷过热、黑暗</div><div class="en">Escape danger: pursuit, cold, heat, darkness</div></div></div>
+      <div class="rung life"><div class="lvl">5</div><div><div class="zh">紧急情况：吃随身口粮、躲猎犬、避开巨兽</div><div class="en">Emergencies: pack rations, hounds, giants</div></div></div>
+      <div class="rung life"><div class="lvl">3–5</div><div><div class="zh">生存需求：吃饭、治疗、恢复理智、季节装备</div><div class="en">Survival needs: meals, healing, sanity, seasonal gear</div></div></div>
+      <div class="rung chore"><div class="lvl">2</div><div><div class="zh">手上正在做的家务继续做完</div><div class="en">Finish the chore already in hand</div></div></div>
+      <div class="rung chore"><div class="lvl">0</div><div><div class="zh">其余家务按分数：种田、照料、做饭、喂牛、收获、入库…</div><div class="en">Other chores by score: farming, tending, cooking, beefalo, harvest, storage…</div></div></div>
+      <p class="note">上层可以打断下层；同一层里分数高的先做。<br>Higher rungs interrupt lower ones; within a rung the higher score goes first.</p>
+    </div>
+  </div>
+
+  <div class="rules">
+    <div class="rule"><div class="zh">听持书人的</div><div class="en">The Guide holder comes first</div><p class="zh">有指令或待机时只做指令和保命的事，不去做别的家务。</p><div class="en">Under an order or stand-by she only works on it and on staying alive.</div></div>
+    <div class="rule"><div class="zh">一件事做到底</div><div class="en">One chore at a time</div><p class="zh">开始的家务不会中途换成别的家务，只允许它自己的准备步骤插入。</p><div class="en">She won't drop a chore for another one; only its own prerequisites cut in.</div></div>
+    <div class="rule"><div class="zh">脱险后接着做</div><div class="en">Resume after danger</div><p class="zh">危险打断后，下一轮观察会找回没做完的事，从停下的地方继续。</p><div class="en">After an interruption the next pass finds the unfinished task and resumes it.</div></div>
+  </div>
+  <div class="foot">Autonomous Wickerbottom · 自主维克巴顿</div>
+</div>
+<script>document.body.dataset.height = Math.ceil(document.querySelector(".sheet").getBoundingClientRect().height);</script>
+</body>
+</html>

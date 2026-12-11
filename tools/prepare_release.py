@@ -26,6 +26,7 @@ SOURCE_PATTERNS = (
     "启动测试.command", "playtest/*.lua", "playtest/unit/*.lua", "playtest/*.py", "playtest/fixtures/*.lua",
     "playtest/training/worlds.json", "playtest/training/observe.lua", "playtest/README.md",
     "docs/ARCHITECTURE.md", "docs/BEHAVIOR.md", "docs/SURVIVAL_TRIALS.md",
+    "docs/images/decision-logic.html", "docs/images/decision-logic.png", "tools/render_decision_logic.py",
 )
 
 

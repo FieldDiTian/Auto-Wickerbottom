@@ -86,6 +86,8 @@ If Wickerbottom disappears, use a new Singularity on the surface or in the caves
 
 ## 架构 / Architecture
 
+![她怎样决定下一步：决策循环和优先级阶梯 / How she decides what to do next: the decision loop and priority ladder](docs/images/decision-logic.png)
+
 她每类家务和生存行为的细节见 [docs/BEHAVIOR.md](docs/BEHAVIOR.md)。机器人分层、指令仲裁、任务状态和性能说明见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 See [docs/BEHAVIOR.md](docs/BEHAVIOR.md) for how she handles each chore and survival need, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the layers, arbitration order, task state and performance notes.
