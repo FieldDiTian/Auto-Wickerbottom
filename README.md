@@ -8,7 +8,7 @@ Autonomous Wickerbottom adds a server-controlled Wickerbottom to *Don’t Starve
 
 可在 Steam 创意工坊订阅。Subscribe on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3850506692).
 
-从发布页下载 `autonomous_wickerbottom-0.3.8.zip`，解压到游戏的 `mods` 目录。装好后应能找到 `mods/autonomous_wickerbottom/modinfo.lua`。[下载模组 / Download the mod](https://github.com/FieldDiTian/autonomous-wickerbottom/releases/latest)
+从发布页下载 `autonomous_wickerbottom-0.3.9.zip`，解压到游戏的 `mods` 目录。装好后应能找到 `mods/autonomous_wickerbottom/modinfo.lua`。[下载模组 / Download the mod](https://github.com/FieldDiTian/autonomous-wickerbottom/releases/latest)
 
 Download the install ZIP from the release page and extract it into the game's `mods` folder. To install from source instead, clone the repository and copy its `autonomous_wickerbottom` folder into `mods`.
 
