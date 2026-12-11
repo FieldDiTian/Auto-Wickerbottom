@@ -193,9 +193,10 @@ assert(order.cast.usesBefore==2 and order.cast.usesAfter==1 and owner.reading.or
 assert(not owner.bookHarvest,"an explicit reading order should not create a harvest order")
 clock=clock+20;TheWorld.state.time=clock/480
 action=nil
-assert(Books.Order(h,state,order)==false and not action,"a full or unavailable shelf parks the used book")
-owner.bookLoans[book]=nil -- shelf transfer succeeds while the effect is being observed
-assert(Books.Order(h,state,order)=="done" and not action)
+local result,why=Books.Order(h,state,order)
+assert(result=="done" and not action and why:find("carrying the book",1,true),
+    "with no bookcase slot to return it to, the order ends and she keeps the book")
+assert(not owner.bookLoans[book])
 local restored={id=17,kind="read",book=book.prefab,x=30,z=2,cast=order.cast}
 assert(Books.Order(h,state,restored)=="done" and not action,"a restored settled order must not read twice")
 print("PASS commanded book uses exact mark, survives stock surplus and knockback, settles once across restore")

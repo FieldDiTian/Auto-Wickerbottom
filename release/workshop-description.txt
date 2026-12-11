@@ -12,11 +12,12 @@ mod 已在 GitHub 开源：[url=https://github.com/FieldDiTian/Auto-Wickerbottom
 右键维克巴顿指南打开命令轮盘，点击图标展开二级菜单或者直接发令。需要选地点的命令，左键确认，右键取消。
 [list]
 [*]农务：锄地、浇水、播种、照料、采收。
-[*]做饭：选要做的菜放进冰箱，也可以设定她自己饿了吃什么；点菜旁的锅可以指定下锅食材。
+[*]做饭：按清单顺序做菜放进冰箱，直到家里能用的食材用完；也能设定她自己饿了吃什么。
 [*]驯牛、喂疯猪换便便、去草原捡便便、施肥、补荧光果。
 [*]开矿、砍树、挖掘、备战。
 [*]在指定地点读魔法书。
-[*]查看或撤回命令、到指定地点待机、到指定地点下线。
+[*]查看或撤回命令、待机、下线、在地图上选目的地（隔海会自己划船）。
+[*]交换控制权：你操控奶奶，机器人操控你的角色。
 [/list]
 需要注意的是：最好在烹饪里定义好机器人的食谱和可以使用的原料，不然机器人会自己挑选食材做饭吃。
 有一些功能加了便捷化设置：比如让她在指定地点读魔法书时，如果身上和书架上都没有这本书，她会用家里的材料先做一本。站在她身边的玩家不需要科技站也能做魔法书和书架。
@@ -25,7 +26,7 @@ mod 已在 GitHub 开源：[url=https://github.com/FieldDiTian/Auto-Wickerbottom
 平时她会先把田种满，每批一到两种作物，优先种应季的；巨大作物的配比只在同样能种满时才用。用指南下播种命令只需要标出田地：她先用自己背包里的种子，不够再用家里的，种完把剩下的放回冰箱。想种什么，就先把那种种子放进她的背包。
 
 [h2]使用物品的逻辑[/h2]
-玩家可以右键机器人打开她的背包，拿走或递给她物品（Shift 点击直接拿进自己的物品栏，装备栏只能看）。机器人会优先使用身上的物品。
+玩家可以右键机器人打开她的背包，拿走或递给她物品（Shift 点击直接拿进自己的物品栏，装备也能取下或替换）。机器人会优先使用身上的物品。
 
 [h2]季节、饱食度、理智、战斗[/h2]
 机器人会自己维持三维并躲避怪物。不同季节会使用对应的衣物和暖石，衣物耐久低时会自己修补。会自己躲避亮茄，boss 袭击时会自己跑出家的范围，安全后再回来。一件家务卡住超过 40 秒（比如缺材料），她会先去做别的，东西到了再接着做。
@@ -51,11 +52,12 @@ Give orders with the Guide. Whoever holds it is in charge. Orders come first, bu
 Right-click the Guide to open the command wheel. An icon either opens a submenu or sends the order. For ground orders, left-click to confirm and right-click to cancel.
 [list]
 [*]Farm: till, water, sow, tend, harvest.
-[*]Cooking: dishes for the Ice Box, plus what she eats herself; the pot button pins ingredients.
+[*]Cooking: dishes for the Ice Box in list order until ingredients run out, plus what she eats herself.
 [*]Beefalo training, Werepig manure, savanna manure, fertilizing, Light Bulb restock.
 [*]Mining, chopping, digging, battle prep.
 [*]Reading a spellbook at a marked spot.
-[*]Check or cancel orders, stand by at a spot, log out at a spot.
+[*]Check or cancel orders, stand by, log out, or send her to a map spot, rowing if needed.
+[*]Swap control: you play Wickerbottom, she plays your character.
 [/list]
 Set up her menu and allowed ingredients in the cookbook; otherwise she picks ingredients and cooks for herself.
 Some conveniences: if you ask her to read a book that neither she nor the Bookcase has, she crafts one from home materials first. Players near her can craft spellbooks and the Bookcase without a station.
@@ -64,7 +66,7 @@ Some conveniences: if you ask her to read a book that neither she nor the Bookca
 On her own she fills the whole bed first, one or two crops per batch, in-season crops preferred; a giant-crop layout is used only when it fills the bed just as well. For a sow order you only mark the plot: she uses the seeds in her pack first, then seeds from home, and puts leftovers back in the Ice Box. To choose the crop, put those seeds in her pack.
 
 [h2]Items[/h2]
-Right-click her to open her inventory and take or give items (Shift-click sends an item to your inventory; equipment slots are read-only). She uses what she carries first.
+Right-click her to open her inventory and take or give items (Shift-click sends an item to your inventory; worn gear can be taken or swapped). She uses what she carries first.
 
 [h2]Seasons, hunger, sanity, combat[/h2]
 She keeps her stats up and avoids monsters, wears seasonal clothing and a Thermal Stone, and repairs worn clothing. She avoids Brightshades and leaves the base during boss raids, returning once it is safe. If a chore is stuck for 40 seconds, she does something else and resumes it later.

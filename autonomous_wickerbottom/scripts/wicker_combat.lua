@@ -13,7 +13,7 @@ local function protected(actor,v)
 end
 
 local function liveEnemy(actor,v,hunting,pond,recentHound)
-    if not v or not v:IsValid() or protected(actor,v) then return false end
+    if not v or not v:IsValid() or protected(actor,v) or v:HasTag("brightmare_gestalt") then return false end
     local c=v.components
     if v.prefab=="pigman" and v:HasTag("werepig") and require("wicker_werepig_hunt").Protected(v) then return false end
     return c.health and not c.health:IsDead() and not c.health:IsInvincible() and c.combat and

@@ -71,7 +71,8 @@ local house={farmOrigin=pos,farmTiles={pos},nextFarmScan=math.huge,nearby={},
     counts=function() return stock end,reserved=function() return 0 end,target=function(_,_,n) return n end,
     held=function(_,name) return name=="farm_hoe" and hoe or nil end,available=yes,eachStock=noop,
     canReceive=yes,materialSources=noop}
-house.fetch=function(_,name,n) fetched[#fetched+1]=name.."x"..n return true end
+-- Like the real fetch, nothing to do while she already carries the stack.
+house.fetch=function(self,name,n) if self:held(name) then return false end fetched[#fetched+1]=name.."x"..n return true end
 house.point=function(_,p) tilled=p return true end
 house.pickup=function(_,v,needed,_,label) assert(label=="CLEAR_FARM_SLOT" and needed()) picked=v return true end
 local Farm=require("wicker_farm")

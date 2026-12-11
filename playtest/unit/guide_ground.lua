@@ -30,6 +30,9 @@ local function entity()
     function inst:ListenForEvent(event,fn) self.events[event]=fn end
     function inst:DoTaskInTime(_,fn) self.tasks[#self.tasks+1]=fn end
     function inst:IsInLimbo() return false end
+    inst.tags={}
+    function inst:AddTag(tag) self.tags[tag]=true end
+    function inst:HasTag(tag) return self.tags[tag]==true end
     return inst
 end
 function CreateEntity() return entity() end
@@ -58,6 +61,7 @@ end
 assert(has(assets,"ANIM:anim/books.zip") and has(assets,"ANIM:anim/wicker_command_book.zip"))
 
 local guide=byName.wicker_command_quill.fn()
+assert(guide:HasTag("bookcabinet_item"),"the stock bookcase accepts the Guide")
 assert(guide.anim.bank=="books" and guide.anim.build=="wicker_command_book" and guide.anim.anim=="book_brimstone")
 local float=floats[guide]
 -- Same call as prefabs/books.lua: MakeInventoryFloatable(inst, "med", nil, 0.75, nil, nil, swap_data)

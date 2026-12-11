@@ -140,7 +140,7 @@ local function stock(house,ration,team,pots)
             if remaining<=travel*sourceRate+toPot[origin]*heldRate then return end
         end
         local v=types[id]
-        if not v then v={name=id,units={},bias=team and Kitchen.TeamIngredientBias(house,id) or 0}; types[id]=v end
+        if not v then v={name=id,units={},bias=0}; types[id]=v end
         local fresh=Kitchen.fresh(item)
         local record={item=item,source=owner,count=n,carried=carried,travel=travel,fresh=fresh,perishable=p~=nil,risk=1-fresh+v.bias}
         record.life,record.remaining,record.heldRate,record.sourceRate=life,remaining,heldRate,sourceRate
@@ -548,7 +548,6 @@ local function teamBatch(house,ready)
     local total=ready
     for _,pot in ipairs(house.nearby or {}) do total=total+Meals.PendingServings(house,pot) end
     if total<goal then return "regular" end
-    if total==goal and Kitchen.AdvanceTeamMeal(house,goal) then return "advance" end
 end
 
 local function pots(house,stat,ration,wanted)

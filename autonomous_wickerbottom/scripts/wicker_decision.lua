@@ -205,7 +205,7 @@ function Decision.Rank(s, active, predict, travelCost)
         if s.resources then
             local r=s.resources
             local tier=r.kind=="withdraw" and 3 or (r.penTransit or r.following or r.observeHere) and 2 or 1
-            add(r.kind=="feed_transplant" and "fertilize_transplant" or "resources",r.kind=="feed_transplant" and 0 or tier,r.urgency,r.seconds or 4,
+            add(r.kind=="feed_transplant" and "fertilize_transplant" or "resources",tier,r.urgency,r.seconds or 4,
                 "materials or tool wear","maintain home resources",r.reason,r)
         end
         if s.timber then
@@ -266,7 +266,12 @@ function Decision.Rank(s, active, predict, travelCost)
         end
         if s.homeDistance>8 and not s.inExtension and not s.hounds and not (s.resources and s.resources.stayAtSite) then add("return_home", 1, 20, s.homeDistance/s.speed, "return trip", "reach the hearth", "outside home") end
     end
-    if s.backpack then add("equip_backpack",2,88,2,"body slot","wear a spare backpack","empty backpack slot",s.backpack) end
+    if s.backpack then
+        local kind=s.backpack.kind
+        add("equip_backpack",2,kind=="wear" and 88 or 70,2,"body slot",
+            kind=="empty" and "move her things into the new backpack" or kind=="swap" and "swap to a roomier backpack" or "wear a spare backpack",
+            kind or "empty backpack slot",s.backpack)
+    end
     if s.loot then add("gather", (not s.home or s.need and s.loot.food) and 3 or 1, 47, 2, "inventory space", "pick up a useful ground item", "visible supplies", s.loot) end
     -- Preparing for optional foraging is also optional. A dry plot should not
     -- have to wait for us to cook rations for a different, lower-tier outing.

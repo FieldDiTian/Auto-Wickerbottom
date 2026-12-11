@@ -90,6 +90,50 @@ local function click(p,a,bag,slot,guid,shift)
     if held then src:GiveItem(held,slot) end
 end
 
+-- Her worn and held gear, in the panel's order. A click takes it like a
+-- vanilla equip slot: empty cursor unequips onto the cursor (Shift: into
+-- the player's inventory); an item for that slot on the cursor swaps in.
+local EQUIP_ORDER={EQUIPSLOTS.HANDS,EQUIPSLOTS.BODY,EQUIPSLOTS.HEAD}
+-- Backpacks never sit in an inventory slot or on the cursor. Like picking
+-- one up off the ground, taking hers puts it on the player's back (their own
+-- backpack drops at their feet, other body gear goes to their inventory).
+local function carry(p,a,item,shift)
+    local pinv=p.components.inventory
+    item.prevslot,item.prevcontainer=nil,nil
+    if not item.components.inventoryitem.cangoincontainer then
+        if not pinv:Equip(item) then
+            local x,_,z=p.Transform:GetWorldPosition()
+            item.Transform:SetPosition(x,0,z)
+            item.components.inventoryitem:OnDropped(true)
+        end
+    elseif shift then pinv:GiveItem(item,nil,a:GetPosition())
+    else pinv:GiveActiveItem(item) end
+end
+
+local function equipClick(p,a,index,guid,shift)
+    local slot=EQUIP_ORDER[index]
+    if not slot then return end
+    local pinv,ainv=p.components.inventory,a.components.inventory
+    local item=ainv:GetEquippedItem(slot)
+    if (item and item.GUID or 0)~=guid then return end
+    if item and item.components.equippable.preventunequipping then return end
+    local active=pinv:GetActiveItem()
+    if active then
+        local eq=active.components.equippable
+        if not eq or eq.equipslot~=slot or eq:IsRestricted(a) then return end
+        local held=pinv:RemoveItem(active,true)
+        if not held then return end
+        local old=item and ainv:Unequip(slot)
+        ainv:Equip(held)
+        if old then carry(p,a,old,false) end
+        return
+    end
+    if not item or shift and item.components.inventoryitem.cangoincontainer and pinv:CanAcceptCount(item,1)<1 then return end
+    local old=ainv:Unequip(slot)
+    if not old then return end
+    carry(p,a,old,shift)
+end
+
 function Pack.Register(env)
     local function tell(p,ticket,data)
         env.SendModRPCToClient(env.GetClientModRPC(ns,"show"),p.userid,ticket,data)
@@ -140,11 +184,11 @@ function Pack.Register(env)
     end)
     env.AddModRPCHandler(ns,"slot",function(p,id,bag,slot,guid,shift)
         local s=p._wickerPack
-        if not s or s.id~=id or (bag~=1 and bag~=2) or type(slot)~="number" or slot~=math.floor(slot)
+        if not s or s.id~=id or (bag~=1 and bag~=2 and bag~=3) or type(slot)~="number" or slot~=math.floor(slot)
             or type(guid)~="number" then return end
         local a=s.actor
         if not canInspect(p,a) or TheWorld.components.wicker_survivor.actor~=a then close(p);return end
-        click(p,a,bag,slot,guid,shift==true)
+        if bag==3 then equipClick(p,a,slot,guid,shift==true) else click(p,a,bag,slot,guid,shift==true) end
         refresh(p)
     end)
 
@@ -175,5 +219,6 @@ function Pack.Register(env)
     end)
 end
 Pack.Click=click
+Pack.EquipClick=equipClick
 Pack.Snapshot=snapshot
 return Pack

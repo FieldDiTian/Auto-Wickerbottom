@@ -71,7 +71,7 @@ print("PASS fertilize mode follows the mark")
 
 -- Wild worker: two barren plants inside, one outside, one healthy bush.
 local actorPos=Vector3(0,0,30)
-local actor={components={inventory={}},GetPosition=function()return actorPos end}
+local actor={components={inventory={Has=function()return false,0 end}},GetPosition=function()return actorPos end}
 function actor:GetDistanceSqToInst(v)return actorPos:DistSq(v.pos) end
 local avocado=plant("rock_avocado_bush",3,30,"barren")
 local grass=plant("grass",8,30,"withered")
@@ -102,8 +102,8 @@ end
 local order={kind="fertilize",id=4,x=0,z=30,mode="wild"}
 h.playerOrder=order
 local Command=require("wicker_command_manure")
-assert(Command.Work(h,{},order)==true and fetched.name=="spoiled_food" and fetched.n==1,
-    "rot is spent before manure, and growth formula never")
+assert(Command.Work(h,{},order)==true and fetched.name=="spoiled_food" and fetched.n==2,
+    "rot is spent before manure, growth formula never, and one trip carries enough for both plants")
 held.spoiled_food=pantry[2]
 assert(Command.Work(h,{},order)==true and action.target==avocado and action.item==pantry[2],
     "nearest barren stone fruit bush first")

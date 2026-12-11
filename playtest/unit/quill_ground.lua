@@ -305,6 +305,7 @@ do
     assert(manage[4].label:find("Stand by",1,true) or manage[4].label:find("待机",1,true))
     choose(10,4)
     assert(pc:IsAOETargeting(),"stand-by aims a post")
+    assert(aoe:GetRange()>1000,"a stand-by post can be marked anywhere on screen without walking closer")
     pc:CancelAOETargeting()
     choose(10,6)
     assert(pc:IsAOETargeting(),"logout aims a spot")

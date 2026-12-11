@@ -101,6 +101,8 @@ end
 local function guide()
     local inst = groundBook()
     require("wicker_quill_ui").Configure(inst)
+    -- The stock bookcase holds it like any other book.
+    inst:AddTag("bookcabinet_item")
     inst.entity:SetPristine()
     if not TheWorld.ismastersim then return inst end
     inventoryItem(inst, "wicker_command_book", GuideAnimation.atlas, false)

@@ -14,7 +14,7 @@ end
 local commands = {
     {"farm_menu", "农务", "Farm work", "dragonfruit.tex"},
     {"harvest", "采收这片作物", "Harvest this area", "wickerbottom_harvest_twigs.tex", wheelAtlas},
-    {"cook", "做饭与自用菜单", "Cooking and meals", "meatballs.tex"},
+    {"cook_menu", "做饭", "Cooking", "meatballs.tex"},
     {"beefalo_menu", "照料皮弗娄牛", "Train a beefalo", "beef_bell.tex"},
     {"manure_menu", "粪肥", "Manure", "poop.tex"},
     {"bulbs", "补充荧光果", "Restock light bulbs", "lightbulb.tex"},
@@ -40,6 +40,8 @@ local submenus = {
         {"standby", "待机：到指定地点等候", "Stand by at a point", "tent.tex"},
         {"online", "召唤奶奶（玩家上线）", "Summon Wickerbottom (log in)", "lifeinjector.tex"},
         {"offline", "到指定地点下线（身上物品掉在那里）", "Log out at a point (drops belongings there)", "bedroll_straw.tex"},
+        {"map_move", "在地图上选目的地，让她过去", "Pick a destination on the map", "compass.tex"},
+        {"swap", "交换控制权：你操控奶奶，她操控你的角色", "Swap control: you play Wickerbottom, she plays your character", "waxwelljournal.tex"},
     },
     farm_menu = {
         {"till", "锄这片田", "Till this area", "golden_farm_hoe.tex"},
@@ -57,6 +59,10 @@ local submenus = {
         {"beefalo", "行牛", "Rider", beefalo("docile","saddle_race"), choice="rider"},
         {"beefalo", "宠物牛", "Pudgy", beefalo("pudgy",nil,dollOutfit), choice="pudgy"},
         {"beefalo", "普通牛", "Default", beefalo(), choice="default"},
+    },
+    cook_menu = {
+        {"cook", "自定义食谱（菜单与指定做菜）", "Custom recipes (menu and chosen dishes)", "cookbook.tex"},
+        {"cook_now", "按菜单立刻做饭，用完家里能用的食材", "Cook from her menu now until usable ingredients run out", "meatballs.tex"},
     },
     manure_menu = {
         {"manure", "喂疯猪换便便", "Feed a werepig for manure", {bank="pigman",build="pig_build",hide={"hat","ARM_carry_up","ARM_carry"}}},
@@ -122,6 +128,15 @@ end
 
 local function issue(player,quill,kind,quantity,book,x,z,item)
     if not player or not isQuillOf(quill,player) or type(kind)~="string" or needsPoint[kind] then return end
+    -- Cook from her saved menu: the order reads the menu on the server.
+    if kind == "cook_now" then return commit(player,quill,"cook",{fromMenu=true}) end
+    -- A destination picked on the map: the same move order, from any distance.
+    if kind == "map_move" then
+        if type(x) ~= "number" or type(z) ~= "number" or not Target.ValidPoint(x,z) then
+            return feedback(player,"请在地图上选可通行的陆地 / Pick passable land on the map")
+        end
+        return commit(player,quill,"move",{},{x=x,z=z})
+    end
     local args,reason = orderArgs(player,kind,quantity,book,item)
     if not args then return feedback(player,reason) end
     return commit(player,quill,kind,args)
@@ -319,7 +334,11 @@ local iconFit = {
     water = {69, -4, 0},
     tend = {73, -6, 3},
     harvest = {81, 0, 5},
-    cook = {72, -2, 10},
+    cook = {64, -2, 4},
+    cook_now = {72, -2, 10},
+    map_move = {66, -2, 4},
+    swap = {70, 0, 3},
+    cook_menu = {72, -2, 10},
     beefalo_menu = {75, -1, 4},
     farm_menu = {78, -2, 5},
     mine = {76, -1, 5},
@@ -450,6 +469,12 @@ standingBy = function(inst)
     return inst._wickerStandby ~= nil and inst._wickerStandby:value()
 end
 relabelStandby = function(inst)
+    local swap = inst._wickerSwapButton
+    if swap then
+        local swapped = ThePlayer ~= nil and ThePlayer:HasTag(require("wicker_control_swap").TAG)
+        swap.label = swapped and label("换回控制权，回到你自己的角色", "Swap back to your own character")
+            or label("交换控制权：你操控奶奶，她操控你的角色", "Swap control: you play Wickerbottom, she plays your character")
+    end
     local button = inst._wickerStandbyButton
     if not button then return end
     button.label = standingBy(inst) and label("解除待机，恢复日常活动", "End stand-by and resume her routine")
@@ -494,6 +519,7 @@ local function attachMenu(button, parent, rows, inst, index, casts)
             require("wicker_quill_dialogs").Choose(inst,kind,send,catalog,choice)
         end
         if kind=="standby" then inst._wickerStandbyButton = child end
+        if kind=="swap" then inst._wickerSwapButton = child end
     end
     if parent=="manage_menu" then
         local draw = button.postinit

@@ -27,6 +27,7 @@ local function player(bot)
 end
 local user,bag=player(false)
 local bot,pack=player(true)
+EQUIPSLOTS={HANDS="hands",BODY="body",HEAD="head"}
 local owner={actor=bot}
 TheWorld={ismastersim=true,HasTag=no,components={wicker_survivor=owner}}
 CanEntitySeeTarget=yes
@@ -45,7 +46,7 @@ local candidates={}
 collect(bot,user,candidates,true)
 assert(candidates[1]==actions.WICKER_PACK and candidates[1].rmb)
 local function item(id,name)
-    local v={GUID=id,prefab=name,IsValid=yes,components={inventoryitem={}}}
+    local v={GUID=id,prefab=name,IsValid=yes,components={inventoryitem={cangoincontainer=true}}}
     v.components.inventoryitem.GetGrandOwner=function()return v.owner end
     return v
 end
@@ -66,6 +67,29 @@ bag.itemslots[1]=nil;pack:GiveItem(twig,1)
 user.IsNear=no
 handlers.slot(user,ticket,1,1,501,false);assert(twig.owner==bot and wire=="")
 user.IsNear=yes
+-- Her worn gear: a click takes it onto the cursor, Shift+click into the
+-- player's inventory, and an item for that slot on the cursor swaps in.
+function pack:GetEquippedItem(slot) return self.equipslots[slot] end
+function pack:Unequip(slot) local v=self.equipslots[slot];self.equipslots[slot]=nil;if v then v.owner=nil end;return v end
+function pack:Equip(v) self.equipslots[v.components.equippable.equipslot]=v;v.owner=bot end
+local hat=item(504,"strawhat");hat.components.equippable={equipslot="head",IsRestricted=no};pack:Equip(hat)
+assert(actions.WICKER_PACK.fn({doer=user,target=bot}),"reopen the panel closed by walking away")
+handlers.slot(user,ticket,3,3,999,false);assert(pack.equipslots.head==hat,"a stale worn-slot click changes nothing")
+handlers.slot(user,ticket,3,3,504,false);assert(bag.active==hat and not pack.equipslots.head)
+handlers.slot(user,ticket,3,3,0,false);assert(pack.equipslots.head==hat and not bag.active,"the hat goes back on")
+handlers.slot(user,ticket,3,3,504,true);assert(bag:GetItemInSlot(1)==hat and not pack.equipslots.head)
+bag.itemslots[1]=nil
+local spear=item(505,"spear");spear.components.equippable={equipslot="hands",IsRestricted=no};bag.active=spear;spear.owner=user
+handlers.slot(user,ticket,3,1,0,false);assert(pack.equipslots.hands==spear and not bag.active,"hand an item for an empty slot")
+pack.equipslots.hands=nil
+-- A backpack never goes on the cursor: taking hers puts it on the player's back.
+local bp=item(506,"backpack");bp.components.inventoryitem.cangoincontainer=false
+bp.components.equippable={equipslot="body",IsRestricted=no};pack:Equip(bp)
+function bag:Equip(v) self.equipslots[v.components.equippable.equipslot]=v;v.owner=user;return true end
+handlers.slot(user,ticket,3,2,506,false);assert(bag.equipslots.body==bp and not bag.active and not pack.equipslots.body,"her backpack goes on the player's back")
+pack:Equip(bp);bag.equipslots.body=nil
+handlers.slot(user,ticket,3,2,506,true);assert(bag.equipslots.body==bp and not bag:GetItemInSlot(1),"Shift does the same for a backpack")
+bag.equipslots.body=nil
 local tool=item(502,"axe");tool.owner=bot;tool.components.inventoryitem.owner=bot;pack.equipslots.hands=tool
 local drops={}
 function pack:DropItem(v)

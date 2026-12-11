@@ -24,7 +24,7 @@ local vegetablePriority = {petals_evil=5, petals=4, foliage=4, spoiled_food=3, l
 local TOOL = {DIG="shovel", CHOP="axe", MINE="pickaxe"}
 local BASE_RADIUS, SEARCH_RADIUS = 28, 72
 local OMIT = {"INLIMBO","FX","NOCLICK","decor","outofreach"}
-local RESOURCE_TAGS = {"_inventoryitem","CHOP_workable","DIG_workable","MINE_workable","pickable","barren","tree","pig"}
+local RESOURCE_TAGS = {"_inventoryitem","CHOP_workable","DIG_workable","MINE_workable","pickable","barren","withered","tree","pig"}
 
 Resources.Stock = {feather_crow=true,feather_robin=true,feather_robin_winter=true,feather_canary=true,
     fishmeat=true,fishmeat_small=true,fishmeat_cooked=true,fishmeat_small_cooked=true,honey=true,rock_avocado_fruit=true,rock_avocado_fruit_ripe=true,treegrowthsolution=true, pinecone=true, acorn=true, twigs=true, lightbulb=true}
@@ -307,10 +307,15 @@ local function materialScan(h,s)
     return h.resourceScan
 end
 
+-- Home plants that the vanilla Fertilize action revives when barren (picked
+-- out) or withered: transplants, stone fruit and banana bushes alike.
+local gardenPlants={grass=true,sapling=true,sapling_moon=true,monkeytail=true,berrybush=true,berrybush2=true,
+    berrybush_juicy=true,bananabush=true,rock_avocado_bush=true}
+-- Fruit bushes planted just outside the base still count as home plants.
+local orchard={bananabush=true,rock_avocado_bush=true,berrybush=true,berrybush2=true,berrybush_juicy=true}
+local ORCHARD_REACH=40
 local function barrenTransplant(v)
-    local pickable=v:IsValid() and v.components.pickable
-    return transplant[v.prefab] and pickable and pickable.transplanted and pickable:IsBarren()
-        and pickable:CanBeFertilized()
+    return gardenPlants[v.prefab] and v:IsValid() and require("wicker_command_fertilize").Needs(v)
 end
 
 local gardenFertilizers={"spoiled_food","rottenegg","poop","guano","compost"}
@@ -331,7 +336,7 @@ function Resources.Observe(h,s)
         if kind=="lead_pig" or kind=="light_fuel" and extra.point then distance=h.actor:GetPosition():Dist(extra.point) end
         if kind=="feed_transplant" then
             if not transplantPlan or distance<transplantPlan.distance then
-                transplantPlan={entity=v,distance=distance,kind=kind,item=item,urgency=1,seconds=seconds,reason=reason}
+                transplantPlan={entity=v,distance=distance,kind=kind,item=item,urgency=urgency,seconds=seconds,reason=reason}
             end
             return
         end
@@ -426,11 +431,11 @@ function Resources.Observe(h,s)
                     local option=manurePlan(h,s,v)
                     if option then offer(v,option.kind,option.item,option.urgency,option.seconds,option.reason,option) end
                 end
-            elseif (atBase or berryPlot) and barrenTransplant(v) then
+            elseif (atBase or berryPlot or orchard[name] and pos:DistSq(s.home)<=ORCHARD_REACH^2) and barrenTransplant(v) then
                 local fertilizer=gardenFertilizer(h,s.counts)
                 if fertilizer then
                     if require("wicker_foraging").SafePoint(h.actor,pos) then
-                        offer(v,"feed_transplant",fertilizer,1,4,"fertilize barren home "..name)
+                        offer(v,"feed_transplant",fertilizer,60,4,"fertilize barren home "..name)
                     end
                 end
             elseif not s.full then
@@ -478,6 +483,8 @@ function Resources.Observe(h,s)
         local priority=pasture.urgency-math.min(9,pasture.distance/12)
         if not score or priority>score then return pasture end
     end
+    -- A barren home bush yields nothing until fed: ahead of routine gathering.
+    if transplantPlan and (not best or (best.urgency or 0)<transplantPlan.urgency) then return transplantPlan end
     return best or transplantPlan
 end
 
@@ -543,8 +550,15 @@ function Resources.Work(h,s,plan)
         end
         if not stillNeeded() then return false end
         local item=h:held(name)
-        if not item then return h:fetch(name,1,stillNeeded) end
-        local function recovered() return v:IsValid() and not v.components.pickable:IsBarren() end
+        if not item then
+            -- One trip carries enough for every barren plant at home.
+            local n=0
+            for _,e in ipairs(h.nearby or {}) do if barrenTransplant(e) then n=n+1 end end
+            local spare=(h:counts()[name] or 0)-h:reserved(name)
+            local _,owned=h.actor.components.inventory:Has(name,1)
+            return h:fetch(name,owned+math.max(1,math.min(n,spare)),stillNeeded)
+        end
+        local function recovered() return v:IsValid() and not require("wicker_command_fertilize").Needs(v) end
         return h:action(v,ACTIONS.FERTILIZE,item,stillNeeded,recovered)
     elseif kind=="withdraw" then
         local point=retreatPoint(h,v)

@@ -95,7 +95,7 @@ end
 -- world knowledge, history and monotonic order IDs; discard the old player's
 -- interruptions, personal claims and pending action receipts on both shards.
 function Survivor:ForgetResident()
-    self.offline,self.moveOrder=nil,nil
+    self.offline,self.moveOrder,self.swap=nil,nil,nil
     if self.playerOrder or self.orderQueue and #self.orderQueue>0 then self.lastPlayerOrder="指令因遣散结束 / Order ended on dismissal" end
     self.orderQueue=nil
     self.actor,self.machine,self.taskState,self.record=nil,nil,nil,nil
@@ -124,7 +124,7 @@ function Survivor:OnSave()
     for _,id in ipairs(pigRefs) do combined[#combined+1]=id end
     local village,villageRefs=PigVillage.Save(self)
     for _,id in ipairs(villageRefs or {}) do combined[#combined+1]=id end
-    return {offline=self.offline,moveOrder=self.moveOrder,standby=self.standby,preferredDishes=self.preferredDishes,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
+    return {swap=self.swap,offline=self.offline,moveOrder=self.moveOrder,standby=self.standby,preferredDishes=self.preferredDishes,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
         player=record,references=refs,history=self.history,incidents=self.incidents,reading=self.reading,
         timberSites=self.timberSites,bookLoans=BookShelf.Save(self),bookHarvest=self.bookHarvest,bookHarvestSerial=self.bookHarvestSerial,saltTransfer=self.saltTransfer,stonePantry=self.stonePantry,
         meals=self.meals,retreat=self.retreat,pastures=self.pastures,bulbPatches=self.bulbPatches,surfaceBulbs=self.surfaceBulbs,
@@ -136,6 +136,7 @@ end
 
 function Survivor:OnLoad(data)
     self.offline=data and data.offline
+    self.swap=data and data.swap
     self.moveOrder=data and data.moveOrder
     self.preferredDishes=data and data.preferredDishes or {}
     self.playerOrder=data and data.playerOrder

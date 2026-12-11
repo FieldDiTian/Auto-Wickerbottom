@@ -62,12 +62,7 @@ local function status(o)
     elseif o.kind=="read" and o.book then
         n=" · "..(STRINGS.NAMES[o.book:upper()] or o.book)
     elseif o.kind=="cook" and o.dishes then
-        local chilled=0
-        for _,dish in ipairs(o.dishes) do
-            local row=o.cook and o.cook[dish]
-            if row and row.phase=="stored" then chilled=chilled+1 end
-        end
-        n=string.format(" · %d/%d 已入冰箱 / chilled",chilled,#o.dishes)
+        n=string.format(" · %d 道菜 · 已做 %d 锅 / %d dishes · %d pots made",#o.dishes,o.made or 0,#o.dishes,o.made or 0)
     elseif o.kind=="fertilize" then
         n=" · "..require("wicker_command_fertilize").ModeName(o.mode)
         if o.fertilized then n=n..string.format(" · 已施 %d 株 / %d fertilized",o.fertilized,o.fertilized) end
@@ -277,6 +272,10 @@ function issue(owner,player,quill,kind,args)
         if not travel then return false,"本分片不可用 / Shard unavailable" end
         return travel:SetOnline(true,player)
     end
+    if kind=="swap" then
+        if not player.components then return false,"需要玩家 / Needs a player" end
+        return require("wicker_control_swap").Request(player)
+    end
     if kind=="end_standby" then
         if not owner.standby then return false,"奶奶没有在待机 / She is not standing by" end
         owner.standby=nil
@@ -287,6 +286,7 @@ function issue(owner,player,quill,kind,args)
     if kind=="move" or kind=="standby" or kind=="offline" then
         if kind=="offline" and not travel then return false,"本分片不可用 / Shard unavailable" end
         if kind=="offline" and owner.offline then return true,"奶奶已下线 / Already offline" end
+        if kind=="offline" and owner.swap then return false,"请先换回控制权 / Swap control back first" end
         if not usableActor(actor,travel) or travel and travel.trip then return false,"请等奶奶上线并返回当前分片 / Wait for her to return online here" end
         if type(args)~="table" or not require("wicker_command_area").IsGround(args.x,args.z) then
             return false,"请选择可通行的地面 / Choose passable ground"
@@ -329,6 +329,16 @@ function issue(owner,player,quill,kind,args)
         o.quantity,o.remaining=args.quantity,args.quantity
     elseif kind=="beefalo" then
         o.tendency=args.tendency
+    elseif kind=="cook" and args.fromMenu then
+        -- Her saved menu, in its order, with every dish this world can cook.
+        local recipes=require("wicker_command_recipes")
+        local available=recipes.Catalog(recipes.Available())
+        local menu={}
+        for _,id in ipairs(TheWorld.components.wicker_survivor.preferredDishes or {}) do
+            if available[id] then menu[#menu+1]=id end
+        end
+        if #menu==0 then return false,"请先在「自定义食谱」里保存她的菜单 / Save her menu in Custom recipes first" end
+        o.dishes,o.fromMenu=menu,true
     elseif kind=="cook" then
         o.dishes=require("wicker_command_recipes").Selection(args.dishes)
         if o.dishes then
@@ -412,6 +422,12 @@ function Orders.Move(h)
         h.nextFarmScan,h.resourceScan=nil,nil
         owner.lastPlayerOrder="已到达指定点 / Reached the marked point"
         return "completed",owner.lastPlayerOrder
+    end
+    -- Across the sea she rows; everywhere else she walks.
+    local sailing,why,delay=require("wicker_boat_trip").Step(h,move,p)
+    if sailing~=nil then
+        if why then move.message=why end
+        return sailing,why,delay
     end
     local act=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,p)
     act.wickerStep="WALK_TO_MARK"

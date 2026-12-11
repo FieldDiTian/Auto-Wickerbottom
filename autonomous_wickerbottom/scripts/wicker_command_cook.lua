@@ -1,8 +1,18 @@
+-- The Guide cook order: cook the listed dishes, highest priority (first in the
+-- list) first, until the usable ingredients at home run out.
+--
+-- Each round plans every free crock pot at once against one shared count of
+-- ingredients, gathers everything in one pass (her pack first, then the salt
+-- box, then the ice box, then other home containers), fills the pots and
+-- moves on. Finished pots are collected and their dishes put in the ice box.
+-- The order ends when no listed dish can be made and nothing is cooking.
 local Meals=require("wicker_meals")
 local Kitchen=require("wicker_kitchen")
 local Storage=require("wicker_storage")
 local Pins=require("wicker_dish_pins")
 local Cook={}
+local KEEP=16 -- cheapest ingredient sets kept per dish and cooker
+
 local function active(o)
     return TheWorld.components.wicker_survivor.playerOrder==o and not o.cancel
 end
@@ -13,103 +23,55 @@ local function free(h,pot)
     return not st:IsDone() and not st:IsCooking() and c:IsEmpty() and not c:IsOpenedByOthers(h.actor)
 end
 
-local function selected(outcomes,wanted)
+-- Where she takes ingredients from, in this order.
+local function sourceRank(carried,source)
+    if carried then return 0 end
+    local p=source and source.prefab
+    return p=="saltbox" and 1 or p=="icebox" and 2 or 3
+end
+Cook.SourceRank=sourceRank
+
+-- A set of four is usable when every dish the pot could pick from it is on
+-- the list. It counts as the highest-priority one of them.
+local function rankOf(outcomes,priority)
     if not outcomes or #outcomes==0 then return end
-    local names,servings={},math.huge
+    local best,names=nil,{}
     for _,r in ipairs(outcomes) do
-        if not wanted[r.name] then return end
+        local p=priority[r.name]
+        if not p then return end
         names[#names+1]=r.name
-        servings=math.min(servings,r.stacksize or 1)
+        if not best or p<best then best=p end
     end
-    table.sort(names)
-    return names,servings
+    return best,names
 end
 
-local function fridgeSpace(h,o)
-    local cold={empty=0,merge={},stores={}}
-    for _,store in ipairs(h.stores or {}) do
-        local container=store.prefab=="icebox" and Storage.Usable(h,store)
-        if container then
-            cold.stores[store]=true
-            for slot=1,container:GetNumSlots() do
-                local item=container:GetItemInSlot(slot)
-                if not item then cold.empty=cold.empty+1
-                else
-                    local stack=item.components.stackable
-                    if stack and not item.components.inventoryitem.islockedinslot then
-                        cold.merge[item.prefab]=(cold.merge[item.prefab] or 0)+stack:RoomLeft()
-                    end
-                end
-            end
-        end
-    end
-    -- Batches already paid for have first claim on fridge space.
-    for id,row in pairs(o.cook) do
-        if row.phase=="cooking" or row.phase=="carried" then
-            local n=row.due or row.servings or 1
-            local merge=cold.merge[id] or 0
-            if merge<n then cold.empty=cold.empty-1 end
-            cold.merge[id]=math.max(0,merge-n)
-        end
-    end
-    return cold
-end
-
-local function roomFor(cold,outcomes,need,stock)
-    local free=cold.empty
-    for id,n in pairs(need or {}) do
-        local e=stock[id]
-        local missing=n-(e.carried or 0)
-        local seen={}
-        for _,u in ipairs(e.units) do
-            if missing<=0 then break end
-            if not u.carried and not seen[u.item] then
-                seen[u.item]=true
-                if cold.stores[u.source] and missing>=u.count then free=free+1 end
-                missing=missing-u.count
-            end
-        end
-    end
-    if free>0 then return true end
-    for _,r in ipairs(outcomes) do
-        if (cold.merge[r.name] or 0)<(r.stacksize or 1) then return false end
-    end
-    return true
-end
-
--- Search the four native slots as unordered multisets. Keep several choices per
--- outcome, so using the only egg in a filler slot cannot outrank a second dish.
-local function search(stock,byCooker,wanted,cold,pins)
+-- Enumerate the four-ingredient sets the stock allows, per cooker type, and
+-- keep the cheapest per dish: ingredients nearer the front of the source order
+-- and closer to spoiling cost less.
+local function search(stock,cookers,priority,pins)
     local list={}
-    for _,entry in pairs(stock) do list[#list+1]=entry end
+    for _,e in pairs(stock) do list[#list+1]=e end
     table.sort(list,function(a,b) return a.name<b.name end)
-    local choices,steps,blocked={},0,false
-    local function timeslice()
-        steps=steps+1
-        if steps>=70 then steps=0;coroutine.yield() end
-    end
-    for cooker,timeMultiplier in pairs(byCooker) do
+    local found,steps={},0
+    for cooker in pairs(cookers) do
+        local per={}
+        found[cooker]=per
         local batch,need={},{}
         local function visit(first,depth,cost)
             if depth==5 then
-                timeslice()
-                local outcomes=Kitchen.outcomes(cooker,batch)
-                local names,servings=selected(outcomes,wanted)
-                if not names or not Pins.Fits(batch,names,pins) then return end
-                if not roomFor(cold,outcomes,need,stock) then blocked=true;return end
-                local time=0
-                for _,r in ipairs(outcomes) do time=math.max(time,r.cooktime or 1) end
-                cost=cost+time*TUNING.BASE_COOK_TIME*timeMultiplier*.025
-                local key=table.concat(names,"/")
-                local group=choices[key] or {}
-                choices[key]=group
-                local rank=#group+1
-                while rank>1 and group[rank-1].cost>cost do rank=rank-1 end
-                if rank<=12 then
+                steps=steps+1
+                if steps>=200 then steps=0;coroutine.yield() end
+                local rank,names=rankOf(Kitchen.outcomes(cooker,batch),priority)
+                if not rank or not Pins.Fits(batch,names,pins) then return end
+                local group=per[rank] or {}
+                per[rank]=group
+                local at=#group+1
+                while at>1 and group[at-1].cost>cost do at=at-1 end
+                if at<=KEEP then
                     local units={}
                     for id,n in pairs(need) do units[id]=n end
-                    table.insert(group,rank,{batch={unpack(batch)},need=units,names=names,cooker=cooker,cost=cost,servings=servings})
-                    group[13]=nil
+                    table.insert(group,at,{batch={unpack(batch)},need=units,cost=cost})
+                    group[KEEP+1]=nil
                 end
                 return
             end
@@ -117,152 +79,136 @@ local function search(stock,byCooker,wanted,cold,pins)
                 local e=list[i]
                 local n=(need[e.name] or 0)+1
                 local u=e.units[n]
-                if u then
+                if u and n<=e.available then
                     need[e.name],batch[depth]=n,e.name
-                    visit(i,depth+1,cost+u.fresh+u.travel*.04+1/math.max(1,e.available-n+1))
+                    visit(i,depth+1,cost+sourceRank(u.carried,u.source)+u.fresh)
                     need[e.name]=n>1 and n-1 or nil
                 end
             end
         end
         visit(1,1,0)
     end
-    -- Assign ingredients across the whole basket. Once a unit is allocated it
-    -- cannot fund another recipe. Tied native outcomes are conservatively
-    -- reserved together until the cooker tells us which dish actually won.
-    local groups={}
-    for key,options in pairs(choices) do groups[#groups+1]={key=key,options=options} end
-    table.sort(groups,function(a,b)
-        if #a.options~=#b.options then return #a.options<#b.options end
-        return a.key<b.key
-    end)
-    local function better(a,b)
-        if a.batches~=b.batches then return a.batches>b.batches end
-        if a.yield~=b.yield then return a.yield>b.yield end
-        return a.cost<b.cost
-    end
-    local best={batches=0,yield=0,cost=0}
-    local function fits(c,used,outputs)
-        for _,id in ipairs(c.names) do if outputs[id] then return false end end
-        for id,n in pairs(c.need) do if n+(used[id] or 0)>stock[id].available then return false end end
-        return true
-    end
-    local function allocate(c,used,outputs,sign)
-        for id,n in pairs(c.need) do used[id]=(used[id] or 0)+sign*n end
-        for _,id in ipairs(c.names) do outputs[id]=sign==1 or nil end
-    end
-    if #groups<=4 then
-        local used,outputs={},{}
-        local function visit(i,first,batches,yield,cost)
-            timeslice()
-            if i>#groups then
-                local plan={first=first,batches=batches,yield=yield,cost=cost}
-                if better(plan,best) then best=plan end
-                return
-            end
-            if batches+#groups-i+1<best.batches then return end
-            for _,c in ipairs(groups[i].options) do
-                if fits(c,used,outputs) then
-                    allocate(c,used,outputs,1)
-                    visit(i+1,first or c,batches+1,yield+c.servings,cost+c.cost)
-                    allocate(c,used,outputs,-1)
-                end
-            end
-            visit(i+1,first,batches,yield,cost)
-        end
-        visit(1,nil,0,0,0)
-    else
-        -- Larger baskets retain the 64 best jointly feasible portfolios at
-        -- each step to bound scheduling time and server memory.
-        local beam={{used={},outputs={},batches=0,yield=0,cost=0}}
-        local function copy(t)
-            local out={};for k,v in pairs(t) do out[k]=v end;return out
-        end
-        for _,g in ipairs(groups) do
-            local nextBeam={}
-            for _,state in ipairs(beam) do
-                nextBeam[#nextBeam+1]=state
-                for _,c in ipairs(g.options) do
-                    timeslice()
-                    if fits(c,state.used,state.outputs) then
-                        local nextState={used=copy(state.used),outputs=copy(state.outputs),first=state.first or c,
-                            batches=state.batches+1,yield=state.yield+c.servings,cost=state.cost+c.cost}
-                        allocate(c,nextState.used,nextState.outputs,1)
-                        nextBeam[#nextBeam+1]=nextState
-                    end
-                end
-            end
-            table.sort(nextBeam,better)
-            for i=#nextBeam,65,-1 do nextBeam[i]=nil end
-            beam=nextBeam
-        end
-        best=beam[1]
-    end
-    return best.first,blocked
+    return found
 end
 
-local function findPlan(h,o,wanted,pots,stock,cold)
-    local cookers,parts={},{}
-    for _,p in ipairs(pots) do cookers[p.prefab]=cookers[p.prefab] or p end
-    for name in pairs(cookers) do parts[#parts+1]="pot:"..name end
-    for name in pairs(wanted) do parts[#parts+1]="dish:"..name.."="..(cold.merge[name] or 0) end
-    parts[#parts+1]="empty="..cold.empty
-    for name,e in pairs(stock) do
-        parts[#parts+1]=name.."="..e.available
-        if cold.empty<=0 then
-            for _,u in ipairs(e.units) do
-                parts[#parts+1]=name..(cold.stores[u.source] and "cold" or "other")..u.count
+local function fits(c,left)
+    for id,n in pairs(c.need) do if n>(left[id] or 0) then return false end end
+    return true
+end
+
+local function take(c,left,sign)
+    for id,n in pairs(c.need) do left[id]=(left[id] or 0)-sign*n end
+end
+
+-- How many more batches the stock still makes, highest priority first.
+local function more(per,left,dishes,limit)
+    local made,taken=0,{}
+    while made<limit do
+        local pick
+        for rank=1,#dishes do
+            for _,c in ipairs(per[rank] or {}) do
+                if fits(c,left) then pick=c;break end
             end
+            if pick then break end
+        end
+        if not pick then break end
+        take(pick,left,1)
+        taken[#taken+1]=pick
+        made=made+1
+    end
+    for _,c in ipairs(taken) do take(c,left,-1) end
+    return made
+end
+
+-- Give every free pot the highest-priority dish the remaining stock allows.
+-- Among the ways to make that dish, pick the one that leaves the stock able
+-- to make the most further batches, so a scarce ingredient is not spent where
+-- a common one would do.
+local function allocate(found,pots,stock,dishes)
+    local left={}
+    for id,e in pairs(stock) do left[id]=e.available end
+    local round={pots={},total={}}
+    for _,pot in ipairs(pots) do
+        local per=found[pot.prefab] or {}
+        local pick
+        for rank=1,#dishes do
+            local best
+            for _,c in ipairs(per[rank] or {}) do
+                if fits(c,left) then
+                    take(c,left,1)
+                    local after=more(per,left,dishes,12)
+                    take(c,left,-1)
+                    if not best or after>best then pick,best=c,after end
+                end
+            end
+            if pick then break end
+        end
+        if pick then
+            take(pick,left,1)
+            for id,n in pairs(pick.need) do round.total[id]=(round.total[id] or 0)+n end
+            round.pots[#round.pots+1]={guid=pot.GUID,batch={unpack(pick.batch)},need=pick.need}
         end
     end
+    return #round.pots>0 and round or nil
+end
+
+local function plan(h,o,pots,stock,priority)
+    local parts={}
+    for _,p in ipairs(pots) do parts[#parts+1]="pot:"..p.GUID end
+    for name,e in pairs(stock) do parts[#parts+1]=name.."="..e.available end
     table.sort(parts)
     local signature=table.concat(parts,"|")
     local job=h.commandCookSearch
     if not job or o.id~=job.id or job.signature~=signature then
-        local multipliers={}
-        for name,pot in pairs(cookers) do multipliers[name]=pot.components.stewer.cooktimemult or 1 end
-        job={id=o.id,signature=signature,thread=coroutine.create(function() return search(stock,multipliers,wanted,cold,o.pins) end)}
+        local cookers={}
+        for _,p in ipairs(pots) do cookers[p.prefab]=true end
+        job={id=o.id,signature=signature,thread=coroutine.create(function() return search(stock,cookers,priority,o.pins) end)}
         h.commandCookSearch=job
     end
     local function advance()
         job.timer=nil
         if h.commandCookSearch~=job then return end
         if not active(o) or not h.actor:IsValid() then h.commandCookSearch=nil;return end
-        local ok,batch,blocked=coroutine.resume(job.thread)
-        if not ok then error(batch) end
+        local ok,found=coroutine.resume(job.thread)
+        if not ok then error(found) end
         if coroutine.status(job.thread)=="dead" then
-            job.plan,job.blocked,job.thread=batch,blocked,nil
+            job.found,job.thread=found,nil
         elseif h.actor.DoTaskInTime then
             job.timer=h.actor:DoTaskInTime(2*FRAMES,advance)
         end
     end
     if job.thread and not job.timer then advance() end
-    return job.plan,job.thread~=nil,cookers,job.blocked
+    if job.thread then return nil,true end
+    return allocate(job.found,pots,stock,o.dishes),false
 end
 
 function Cook.Harvested(receipt,ours,before,received)
     local o=TheWorld.components.wicker_survivor.playerOrder
-    local row=o and o.id==receipt.orderId and o.cook and o.cook[receipt.product]
+    local row=o and o.id==receipt.orderId and o.cook and receipt.orderBatch and o.cook[receipt.orderBatch]
     if not row or row.phase~="cooking" then return end
     if ours and received>0 then
         row.phase,row.due,row.keep="carried",received,before
     else row.phase="taken" end
 end
 
-local function collect(h,o,id,receipt,pot)
+local function collect(h,o,row,receipt,pot)
     local st=pot.components.stewer
     local function allowed()
-        return active(o) and pot:IsValid() and pot.components.stewer.product==id and st:IsDone()
+        return active(o) and pot:IsValid() and st.product==row.dish and st:IsDone()
             and not pot.components.container:IsOpenedByOthers(h.actor)
             and TheWorld.components.wicker_survivor.meals.pending[tostring(pot.GUID)]==receipt
     end
-    if allowed() and h:canReceive(id) then
+    if allowed() and h:canReceive(row.dish) then
         return h:action(pot,ACTIONS.HARVEST,nil,allowed,function()
-            return o.cook[id].phase=="carried"
+            return row.phase=="carried"
         end,"HARVEST_ORDERED_DISH")
     end
 end
 
-local function deliver(h,o,id,row)
+-- Put a collected dish in the ice box, or any home container with room.
+-- With nowhere to put it she keeps it.
+local function deliver(h,o,row)
+    local id=row.dish
     local inv=h.actor.components.inventory
     local _,held=inv:Has(id,1)
     local n=math.min(row.due,math.max(0,held-row.keep))
@@ -271,119 +217,176 @@ local function deliver(h,o,id,row)
         for slot=1,src:GetNumSlots() do
             local item=src:GetItemInSlot(slot)
             if item and item.prefab==id and not item.components.inventoryitem.islockedinslot then
-                local dest=Storage.Destination(h,item,n,"icebox")
-                if dest then
-                    return h:atContainer(dest,function()
-                        local _,now=inv:Has(id,1)
-                        local count=math.min(row.due,math.max(0,now-row.keep))
-                        local moved=count>0 and Storage.Put(h,src,slot,item,dest,count) or 0
-                        if moved<=0 then return false end
-                        row.due,row.delivered=row.due-moved,(row.delivered or 0)+moved
-                        if row.due==0 then row.phase="stored" end
-                        return true
-                    end,function() return active(o) and Storage.Usable(h,dest) and item:IsValid() and src:GetItemInSlot(slot)==item end,
-                    "CHILL_ORDERED_DISH")
-                end
+                local dest=Storage.Destination(h,item,n,"icebox") or Storage.Destination(h,item,n)
+                if not dest then row.phase="kept";return false end
+                return h:atContainer(dest,function()
+                    local _,now=inv:Has(id,1)
+                    local count=math.min(row.due,math.max(0,now-row.keep))
+                    local moved=count>0 and Storage.Put(h,src,slot,item,dest,count) or 0
+                    if moved<=0 then return false end
+                    row.due,row.delivered=row.due-moved,(row.delivered or 0)+moved
+                    if row.due==0 then row.phase="stored" end
+                    return true
+                end,function() return active(o) and Storage.Usable(h,dest) and item:IsValid() and src:GetItemInSlot(slot)==item end,
+                "CHILL_ORDERED_DISH")
             end
+        end
+    end
+    row.phase="lost"
+    return false
+end
+
+-- Take what the round still lacks from the next stack in source order.
+-- Returns true while walking, false when everything is in her inventory and
+-- nil when an ingredient is gone (the round is planned again).
+local function gather(h,o,round)
+    local inv=h.actor.components.inventory
+    local ids={}
+    for id in pairs(round.total) do ids[#ids+1]=id end
+    table.sort(ids)
+    for _,id in ipairs(ids) do
+        local total=round.total[id]
+        local _,held=inv:Has(id,1)
+        if held<total then
+            local best,bestRank,bestFresh
+            h:eachStock(function(item,carried)
+                if carried or item.prefab~=id or item.components.inventoryitem.islockedinslot then return end
+                local owner=item.components.inventoryitem.owner
+                if not owner or not h:available(owner) then return end
+                local rank,fresh=sourceRank(false,owner),Kitchen.fresh(item)
+                if not best or rank<bestRank or rank==bestRank and fresh<bestFresh then best,bestRank,bestFresh=item,rank,fresh end
+            end)
+            if not best then return nil end
+            local function shortfall()
+                local _,now=inv:Has(id,1)
+                return math.max(0,total-now)
+            end
+            if Meals.WithdrawIngredient(h,best,shortfall,function() return active(o) end) then return true end
+            return nil
         end
     end
     return false
 end
 
-local function start(h,o,plan,stock,pot,wanted)
+-- A pot that is filled or lost no longer needs its share of the round.
+local function settle(round,p)
+    if p.done then return end
+    p.done=true
+    for id,n in pairs(p.need) do round.total[id]=math.max(0,(round.total[id] or 0)-n) end
+end
+
+local function fill(h,o,round,priority)
     local inv=h.actor.components.inventory
-    local function available() return active(o) and free(h,pot) end
-    for _,id in ipairs(plan.batch) do
-        local needed=plan.need[id]
-        local _,held=inv:Has(id,needed)
-        if held<needed then
-            for _,u in ipairs(stock[id].units) do
-                if not u.carried then
-                    local function shortfall()
-                        local _,now=inv:Has(id,needed)
-                        return math.max(0,needed-now)
-                    end
-                    if Meals.WithdrawIngredient(h,u.item,shortfall,available) then return true end
+    for _,p in ipairs(round.pots) do
+        local pot=not p.done and Ents[p.guid]
+        if not p.done and (not pot or not free(h,pot)) then settle(round,p) end
+        if pot and not p.done then
+            local function available() return active(o) and free(h,pot) end
+            return h:atContainer(pot,function()
+                if not available() then return false end
+                for id,n in pairs(p.need) do if not inv:Has(id,n) then return false end end
+                local function accept(outcomes)
+                    for id in pairs(p.need) do if Meals.AvailableUnits(h,id)<0 then return false end end
+                    return active(o) and rankOf(outcomes,priority)~=nil
                 end
-            end
-            return false
+                if not Kitchen.cook(h.actor,pot,p.batch,accept) then return false end
+                settle(round,p)
+                local dish=pot.components.stewer.product
+                if not dish or not priority[dish] then return true end
+                o.serial=(o.serial or 0)+1
+                local key=tostring(o.serial)
+                local job={plan=p.batch}
+                Kitchen.Preparing(h,job,"order")
+                job.receipt.orderId,job.receipt.orderBatch=o.id,key
+                Kitchen.Started(h,job,pot,p.batch)
+                o.cook[key]={phase="cooking",dish=dish}
+                o.made=(o.made or 0)+1
+                print(string.format("[Wickerbot] COOK_ORDER pot %d/%d %s",o.made,#round.pots,dish))
+                return true
+            end,available,"COOK_ORDERED_DISH")
         end
     end
-    return h:atContainer(pot,function()
-        if not available() then return false end
-        for id,n in pairs(plan.need) do if Meals.AvailableUnits(h,id)<n then return false end end
-        local function accept(outcomes)
-            for id in pairs(plan.need) do if Meals.AvailableUnits(h,id)<0 then return false end end
-            return active(o) and selected(outcomes,wanted)~=nil and roomFor(fridgeSpace(h,o),outcomes)
-        end
-        if not Kitchen.cook(h.actor,pot,plan.batch,accept) then return false end
-        local dish=pot.components.stewer.product
-        if not dish or not wanted[dish] then return false end
-        local job={plan=plan.batch}
-        Kitchen.Preparing(h,job,"order")
-        job.receipt.orderId=o.id
-        Kitchen.Started(h,job,pot,plan.batch)
-        o.cook[dish]={phase="cooking",servings=job.receipt.servings}
-        h.commandCookSearch=nil
-        return true
-    end,available,"COOK_ORDERED_DISH")
+    return false
 end
 
 function Cook.Work(h,s,o)
     if not s.home then return false,"等候家园 / Waiting for a home" end
     o.cook=o.cook or {}
-    local wanted,stoves={},{}
-    local waiting,storesBusy,fridge=false,false,false
-    local completed,missed=0,0
-    for _,store in ipairs(h.stores or {}) do
-        if store.prefab=="icebox" then fridge=true end
-        if store.components.container:IsOpenedByOthers(h.actor) then storesBusy=true end
-    end
+    local priority={}
+    for i,id in ipairs(o.dishes) do priority[id]=i end
     local meals=TheWorld.components.wicker_survivor.meals
     local pending={}
     for _,r in pairs(meals and meals.pending or {}) do
-        if r.orderId==o.id then pending[r.product]=r end
+        if r.orderId==o.id and r.orderBatch then pending[r.orderBatch]=r end
     end
-    for _,id in ipairs(o.dishes) do
-        local row=o.cook[id]
-        if not row then wanted[id]=true
-        elseif row.phase=="carried" then
-            if deliver(h,o,id,row) then return true end
-            if row.phase=="carried" then waiting=true end
+    -- Collect finished pots and put the dishes away first: that frees pots.
+    local busy=false
+    local keys={}
+    for key in pairs(o.cook) do keys[#keys+1]=key end
+    table.sort(keys,function(a,b) return tonumber(a)<tonumber(b) end)
+    for _,key in ipairs(keys) do
+        local row=o.cook[key]
+        if row.phase=="carried" then
+            if deliver(h,o,row) then return true end
+            if row.phase=="carried" then busy=true end
         elseif row.phase=="cooking" then
-            local r=pending[id]
+            local r=pending[key]
             local pot=r and Ents[r.guid]
-            if pot and pot:IsValid() and pot.components.stewer.product==id then
-                if collect(h,o,id,r,pot) then return true end
-                waiting=true
+            if pot and pot:IsValid() and pot.components.stewer.product==row.dish then
+                if pot.components.stewer:IsDone() and collect(h,o,row,r,pot) then return true end
+                busy=true
             else row.phase="lost" end
         end
-        if row and row.phase=="stored" then completed=completed+1
-        elseif row and (row.phase=="lost" or row.phase=="taken") then missed=missed+1 end
     end
-    if not next(wanted) then
-        if waiting then return false,"等候出锅、背包或冰箱空位 / Waiting for cooking or space in the pack or fridge" end
-        return missed==0 and "done" or "failed",string.format("已冷藏 %d/%d 种料理 / Chilled %d of %d selected dishes",completed,#o.dishes,completed,#o.dishes)
+    -- Gather and fill the current round.
+    local round=h.cookRound
+    if round and round.orderId~=o.id then round,h.cookRound=nil,nil end
+    if round then
+        local walking=gather(h,o,round)
+        if walking then return true end
+        if walking==nil then h.cookRound=nil
+        elseif fill(h,o,round,priority) then return true
+        else h.cookRound=nil end
     end
-    if not fridge then return false,"等候家用冰箱 / Waiting for a home ice box" end
     if s.partialPot then return require("wicker_partial_pot").Work(h,s.partialPot) end
+    local stoves={}
     for _,pot in ipairs(h.nearby or {}) do
         if Meals.IsCooker(h.actor,pot) and free(h,pot) then stoves[#stoves+1]=pot end
     end
-    if #stoves==0 then return false,"等候空锅 / Waiting for an empty crock pot" end
-    local _,stock=Meals.IngredientStock(h,nil,false,stoves)
-    local plan,searching,pots,coldBlocked=findPlan(h,o,wanted,stoves,stock,fridgeSpace(h,o))
-    if plan then return start(h,o,plan,stock,pots[plan.cooker],wanted) end
-    if coldBlocked then return false,"等候冰箱空位 / Waiting for refrigerator space" end
-    if searching or waiting or storesBusy then return false,"检查配方，等候锅或食材 / Checking recipes and waiting for pots or supplies" end
-    for id in pairs(wanted) do
-        local short=o.pins and o.pins[id] and Pins.Missing(o.pins[id],stock)
-        if short and short~="" then
-            return false,string.format("等待指定食材：%s，已冷藏 %d/%d 种 / Waiting for the pinned ingredients: %s, %d/%d dishes chilled",
-                short,completed,#o.dishes,short,completed,#o.dishes)
+    table.sort(stoves,function(a,b)
+        local da,db=h.actor:GetDistanceSqToInst(a),h.actor:GetDistanceSqToInst(b)
+        return da==db and a.GUID<b.GUID or da<db
+    end)
+    if #stoves>0 then
+        local _,stock=Meals.IngredientStock(h,nil,false,stoves)
+        local nextRound,searching=plan(h,o,stoves,stock,priority)
+        if searching then return false,"检查配方 / Checking recipes" end
+        if nextRound then
+            nextRound.orderId=o.id
+            h.cookRound=nextRound
+            h.commandCookSearch=nil
+            print(string.format("[Wickerbot] COOK_ORDER round pots=%d",#nextRound.pots))
+            local walking=gather(h,o,nextRound)
+            if walking then return true end
+            if walking==false and fill(h,o,nextRound,priority) then return true end
+            h.cookRound=nil
+            return false,"食材有变，重新规划 / Ingredients changed; planning again"
         end
     end
-    return false,string.format("等待剩余菜品的食材，已冷藏 %d/%d 种 / Waiting for ingredients, %d/%d dishes chilled",completed,#o.dishes,completed,#o.dishes)
+    if busy then
+        return false,string.format("等候出锅，已做 %d 锅 / Waiting for the pots, %d made",o.made or 0,o.made or 0)
+    end
+    if (o.made or 0)>0 then
+        return "done",string.format("家里能用的食材已用完，共做 %d 锅 / Usable ingredients used up: %d pots made",o.made,o.made)
+    end
+    if #stoves==0 then return false,"等候空锅 / Waiting for an empty crock pot" end
+    for id in pairs(priority) do
+        local short=o.pins and o.pins[id] and Pins.Missing(o.pins[id],select(2,Meals.IngredientStock(h,nil,false,stoves)))
+        if short and short~="" then
+            return "failed",string.format("缺少指定食材：%s / Missing the pinned ingredients: %s",short,short)
+        end
+    end
+    return "failed","家里的食材做不出单子上的料理 / No ingredients at home for any listed dish"
 end
 
 return Cook

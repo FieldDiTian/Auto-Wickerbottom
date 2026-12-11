@@ -267,9 +267,7 @@ at(10)
 local transferred=Kitchen.Withdrawal(h,store)
 assert(transferred)
 at(24); transferred("fruit",2,.22)
-assert(Kitchen.SourceTime(h,store,1)==1) -- log now, apply only when enabled
-model:SetLearning(true)
-assert(Kitchen.SourceTime(h,store,1)==14)
+assert(Kitchen.SourceTime(h,store,1)==1,"travel time is the game's own, never learned")
 local busiest=h.nearby[1]
 local function startBatch(house,pot,tag)
     local j={plan={"fruit","fruit","fruit","fruit"}}
@@ -290,35 +288,28 @@ local teammate=entity("wilson")
 teammate.player=true
 teammate.components.inventory=slots(teammate,8)
 assert(busiest.components.stewer:Harvest(teammate))
-assert(model:Predict(own.pot,"taken_by_player",-1)==1 and not next(owner.meals.pending))
-assert(model:Predict(base.."/ordinary","meal_to_mouth",-1)==-1)
-assert(Kitchen.PotCost(h,busiest,0,true)>Kitchen.PotCost(h,h.nearby[2],0,true))
--- With enough food for only one normal cooking cycle, the expected replacement
--- delay makes the bot choose the uncontested pot.
+assert(not next(owner.meals.pending))
+assert(Kitchen.PotCost(h,busiest,0,true)==Kitchen.PotCost(h,h.nearby[2],0,true),"pot cost is native cook time only")
 h.actor.components.inventory:put(ingredient("wilting",4,.4))
 h.actor.components.hunger.hungerrate=6
-assert(Meals.Work(h) and h.lastTarget==h.nearby[2])
+assert(Meals.Work(h))
+local used=h.lastTarget
 h.actor.components.hunger.hungerrate=.1
-local batch=owner.meals.pending[tostring(h.nearby[2].GUID)]
+local batch=owner.meals.pending[tostring(used.GUID)]
 assert(batch and batch.product=="ordinary")
-at(55); h.nearby[2].components.stewer.phase="done"
+at(55); used.components.stewer.phase="done"
 Meals.Observe(h,home)
-assert(h.nearby[2].components.stewer:Harvest(h.actor))
+assert(used.components.stewer:Harvest(h.actor))
 local food=h.actor.components.inventory:FindItem(function(i) return i.prefab=="ordinary" end)
 at(57); Kitchen.Eating(h,food)
 at(59); h.actor:oneat({food=food,feeder=h.actor})
-assert(model:Predict(base,"eat",-1)==2 and model:Predict(base,"self_meal_seconds",-1)==19)
-assert(model:Predict(base.."/ordinary","meal_to_mouth",-1)==19)
+assert(not next(model.models or {}),"meals record no learned statistics")
 Meals.Observe(h,home)
-assert(Meals.Estimate(h,"self_meal",4,{counts={}})==19)
-assert(Meals.Estimate(h,"self_meal",4,{counts={preparedfood=1,ordinary=1}})==2)
--- Player pickup cannot become a failed self meal, while missing/destroyed pots
--- and world reloads produce no stolen/duration samples.
-local takenSamples=model.models[own.pot].taken_by_player.n
+-- A missing product drops its receipt; a reloaded pot keeps it as disrupted.
 at(65); startBatch(h,busiest,"hunger")
 busiest.components.stewer.product=nil
 Meals.Observe(h,home)
-assert(model.models[own.pot].taken_by_player.n==takenSamples)
+assert(not owner.meals.pending[tostring(busiest.GUID)])
 at(70); local resumed=startBatch(h,busiest,"hunger")
 local new=pot()
 located(new,2)
@@ -326,23 +317,14 @@ new.components.stewer.product="ordinary"; new.components.stewer.phase="cooking"
 Meals.Restore(owner,{[busiest.GUID]={entity=new}})
 assert(owner.meals.pending[tostring(new.GUID)]==resumed and resumed.disrupted)
 assert(not owner.meals.pending[tostring(busiest.GUID)])
--- Learned waiting time uses only a confirmed release; the same estimate is
--- absent from a relocated base, and remains after a saved model is reloaded.
 h.nearby={h.nearby[2]}
 local c=h.nearby[1].components.container
 c.busy=true
-at(80); Kitchen.WaitForPot(h,true)
+at(80); assert(Kitchen.WaitForPot(h,true)==10,"a busy pot is rechecked on a fixed interval")
 at(92); c.busy=false
 Meals.Observe(h,home)
-assert(model:Predict(base,"wait_for_pot",-1)==12)
-c.busy=true; Meals.Observe(h,home)
-assert(Meals.Estimate(h,"team_meal",5,{counts={}})==17)
-local restored=Experience(TheWorld); restored:OnLoad(model:OnSave())
-TheWorld.components.wicker_experience=restored
-assert(Kitchen.SourceTime(h,store,1)==14)
-Meals.Observe(h,{x=44,z=19})
-assert(Kitchen.SourceTime(h,store,1)==1 and Meals.Estimate(h,"team_meal",5,{counts={}})==5)
-print("PASS attributed meal timings, contention, missing product, queue estimates, save and base relocation")
+assert(not owner.meals.wait)
+print("PASS meal receipts, missing product, reload and native timings")
 -- Auto Stack mixing another unit into our serving invalidates the specific
 -- batch association. An emergency in another task also excludes its delay.
 h=prepareHome()
@@ -354,14 +336,12 @@ local serving=h.actor.components.inventory:FindItem(function(v) return v.prefab=
 assert(h.mealReceipts[serving]==mixed)
 serving:stacksizechange({oldstacksize=1,stacksize=2})
 assert(not h.mealReceipts[serving] and not next(owner.meals.held))
-local samples=restored.models[base].self_meal_seconds.n
 at(120); h.actor:oneat({food=serving,feeder=h.actor})
-assert(restored.models[base].self_meal_seconds.n==samples)
 h=prepareHome(); Meals.Observe(h,home); p=h.nearby[1]
 at(125); local delayed=startBatch(h,p,"hunger")
 Meals.Task(owner,"selected",{id="survive_pursuit",tier=5},"pursuit")
 at(180); p.components.stewer.phase="done"; assert(p.components.stewer:Harvest(h.actor))
-assert(delayed.disrupted and restored.models[base].self_meal_seconds.n==samples)
+assert(delayed.disrupted)
 -- Record an unfulfilled team queue even while the scheduler is doing other work.
 h=prepareHome(); h.nearby={h.nearby[1]}; p=h.nearby[1]
 p.components.container.busy=true
@@ -369,5 +349,4 @@ h.actor.components.inventory:put(ingredient("fruit",4,1))
 at(200); Meals.Observe(h,home)
 assert(owner.meals.wait and owner.meals.wait.intent=="team")
 at(206); p.components.container.busy=false; Meals.Observe(h,home)
-assert(restored.models[base].wait_for_pot.n==2 and restored:Predict(base,"wait_for_pot",0)==9)
 print("PASS stack merging, emergency interruption and background kitchen queue")

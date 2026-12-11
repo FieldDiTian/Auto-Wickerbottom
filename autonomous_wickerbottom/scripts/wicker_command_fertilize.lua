@@ -112,7 +112,15 @@ function Fertilize.Work(h,s,o)
     end
     local item=h:held(name)
     if not (item and item.components.fertilizer) then
-        if h:fetch(name,1,function() return needed() and supply(h)==name end) then return true end
+        -- Carry enough for every barren plant in the circle in one trip.
+        local counts=h:counts()
+        local proto=nil
+        h:eachStock(function(v) if not proto and v.prefab==name then proto=v end end)
+        local uses=proto and proto.components.finiteuses and math.max(1,math.ceil(proto.components.finiteuses:GetUses())) or 1
+        local spare=math.max(1,(counts[name] or 0)-h:reserved(name))
+        local want=math.min(spare,math.ceil(pending/uses))
+        local _,owned=h.actor.components.inventory:Has(name,1)
+        if h:fetch(name,owned+want,function() return needed() and supply(h)==name end) then return true end
         return false,"等待取出肥料 / Waiting to fetch fertilizer"
     end
     local lighting,why=Field.LightAt(h,v:GetPosition())

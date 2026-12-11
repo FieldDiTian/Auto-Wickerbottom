@@ -24,7 +24,20 @@ local function sizeRing(fx,radius)
     fx.AnimState:SetScale(scale,scale)
 end
 
+-- Moving her, standing her by and logging her out take a mark anywhere on
+-- screen without walking the reader closer first. Work areas keep the stock
+-- casting distance.
+local FAR={move=true,standby=true,offline=true}
+local function setRange(inst,kind)
+    local aoe=inst.components.aoetargeting
+    if not aoe then return end
+    aoe:SetRange(FAR[kind] and 4096 or 8)
+    if aoe.reticule then aoe.reticule.twinstickrange=FAR[kind] and 24 or 8 end
+end
+Target.Far=FAR
+
 function Target.SetPreview(inst,kind,book,bookRadius)
+    setRange(inst,kind)
     local r=inst.components.aoetargeting.reticule
     local radius=kind=="read" and bookRadius or Area.Radius(kind)
     local rain=book=="book_rain"
@@ -127,6 +140,7 @@ function Target.Start(player, quill, confirm, cancel)
 end
 
 function Target.Stage(player, quill, kind, args, x, z)
+    setRange(quill,kind)
     quill._wickerAim = {owner=player,kind=kind,args=args,x=x,z=z,generation=quill._wickerAimGeneration,expires=GetTime()+5}
 end
 

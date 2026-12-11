@@ -107,7 +107,7 @@ local function sight(house,threat,pondEscape)
                 scene.giants[#scene.giants+1]=v:GetPosition()
                 hazard(v,18)
             end
-            if alive and v~=shadeThreat and (v==threat or c.combat and c.combat.target==actor)
+            if alive and v~=shadeThreat and not v:HasTag("brightmare_gestalt") and (v==threat or c.combat and c.combat.target==actor)
                 and not (c.sleeper and c.sleeper:IsAsleep()) and not (c.freezable and c.freezable:IsFrozen()) then
                 scene.chasers[#scene.chasers+1]=v:GetPosition()
             elseif alive and v:HasTag("hound") and not v:HasTag("pet_hound") then

@@ -62,55 +62,66 @@ local function run()
         for _,pot in ipairs(h.nearby) do
             if pot.components.stewer:IsCooking() then pot.components.stewer.phase="done" end
         end
-        if result=="failed" or result=="done" or msg and msg:find("Waiting for ingredients",1,true) then return result,msg end
+        if result=="failed" or result=="done" then return result,msg end
     end
     error("order failed to settle")
 end
--- B and C both require the same single egg. The best feasible selection
--- uses it for two servings of B and makes A from vegetables. The spare
--- filler is a team reserve and must survive every native four-slot check.
+assert(Cook.SourceRank(true)==0 and Cook.SourceRank(false,{prefab="saltbox"})==1
+    and Cook.SourceRank(false,{prefab="icebox"})==2 and Cook.SourceRank(false,{prefab="treasurechest"})==3,
+    "ingredients come from her pack, then the salt box, then the ice box")
+-- One round plans every free pot against one shared stock. B and C both
+-- need the only egg, and A would tie with an unlisted dish if it used the
+-- egg, so A takes the vegetable and B the egg. The spare filler is a team
+-- reserve and is never used. Dishes go to the fridge; then the order ends.
+assert(#h.nearby>=2)
+local first,_=Cook.Work(h,{home=h.materialHome},o)
+assert(first==true and h.cookRound and #h.cookRound.pots==2,"both free pots are planned in one round")
+assert(h.cookRound.total.filler==4 and h.cookRound.total.egg==1 and h.cookRound.total.veg==1)
+local planned=h.cookRound
+for i=1,40 do
+    if #cookingLog>0 then break end
+    Cook.Work(h,{home=h.materialHome},o)
+end
+assert(#cookingLog==1 and h.cookRound==planned and planned.total.filler==2,"a filled pot keeps the rest of the round")
 local result,msg=run()
-assert(result==false and msg:match("2/3"),msg)
+assert(result=="done" and msg:find("2 pots made",1,true),msg)
+assert(cookingLog[1]=="a" and cookingLog[2]=="b" and #cookingLog==2,"highest priority first")
 assert(stock:Has("a",1) and stock:Has("b",2) and not stock:Has("c",1))
 assert(stock:Has("filler",1) and not stock:Has("filler",2))
-assert(#cookingLog==2 and o.cook.b.delivered==2 and o.cook.a.delivered==1)
-stock:put(f.ingredient("egg",1,.4));stock:put(f.ingredient("filler",2,.4))
-assert(run()=="done" and #cookingLog==3 and cookingLog[3]=="c")
-assert(o.cook.a.delivered==1 and o.cook.b.delivered==2 and o.cook.c.delivered==1)
--- No unselected result may be cooked when native top-priority recipes tie.
-o={id=2,dishes={"a"},kind="cook"};owner.playerOrder=o
-stock:put(f.ingredient("egg",1,.4));stock:put(f.ingredient("apple",1,.4));stock:put(f.ingredient("filler",2,.4))
-assert(run()==false and #cookingLog==3)
--- A teammate collecting the pot takes that order batch, even if the resident
--- already owns an identical meal. It cannot become a fridge-delivery receipt.
-o={id=3,dishes={"a"},kind="cook",cook={a={phase="cooking"}}};owner.playerOrder=o
-Cook.Harvested({orderId=3,product="a"},false,0,1)
-assert(o.cook.a.phase=="taken" and run()=="failed" and #cookingLog==3)
--- A full fridge cannot receive B: ingredients already in her pack must
--- stay untouched when there is no merge/empty slot. Then consuming one
--- whole ingredient stack from that exact fridge must unlock the batch.
-o={id=4,dishes={"b"},kind="cook"};owner.playerOrder=o
-stock.slots={}
-for slot=1,24 do stock:put(f.ingredient("filler",40,.99)) end
-local inv=h.actor.components.inventory
-inv:put(f.ingredient("egg",1,.4));inv:put(f.ingredient("pepper",1,.4));inv:put(f.ingredient("filler",2,.4))
-for _=1,15 do
-    local took,reason=Cook.Work(h,{home=h.materialHome},o)
-    assert(not took and reason and not o.cook.b and #cookingLog==3)
-end
-local egg=inv:GetItemInSlot(1)
-assert(egg.prefab=="egg");inv.slots[inv:GetItemSlot(egg)]=nil
-stock.slots[24]=nil;stock:put(egg)
-assert(run()=="done" and stock:Has("b",2) and #cookingLog==4)
--- A full fridge with enough room in an existing stack can accept a batch
--- from carried ingredients without first needing to open an empty slot.
-o={id=5,dishes={"b"},kind="cook"};owner.playerOrder=o
-inv:put(f.ingredient("egg",1,.4));inv:put(f.ingredient("pepper",1,.4));inv:put(f.ingredient("filler",2,.4))
--- Native inventory fixture transfers whole stacks to distinct slots, so
--- verify that this occupied fridge still permits the cooking step.
-for i=1,20 do
+assert(o.made==2)
+-- More stock: the order keeps cooking A until the apples run out.
+cookingLog={}
+o={id=2,dishes={"a","b"},kind="cook"}
+owner.playerOrder=o
+for id,n in pairs({apple=3,veg=3,filler=6}) do stock:put(f.ingredient(id,n,.5)) end
+result,msg=run()
+assert(result=="done" and #cookingLog==3 and cookingLog[3]=="a" and o.made==3,msg)
+-- A teammate collecting the pot takes that batch; the order still finishes.
+cookingLog={}
+o={id=3,dishes={"a"},kind="cook"}
+owner.playerOrder=o
+for id,n in pairs({apple=1,veg=1,filler=2}) do stock:put(f.ingredient(id,n,.5)) end
+assert(Cook.Work(h,{home=h.materialHome},o))
+for i=1,40 do
+    if #cookingLog>0 then break end
     Cook.Work(h,{home=h.materialHome},o)
-    if o.cook.b then break end
 end
-assert(o.cook.b and o.cook.b.phase=="cooking" and #cookingLog==5)
-print("Cook order: joint scarce stock, yield, reservations, selected-only ties, native harvest and fridge receipts passed.")
+assert(#cookingLog==1)
+local teammate={components={inventory=h.actor.components.inventory}}
+for _,pot in ipairs(h.nearby) do
+    if pot.components.stewer:IsCooking() then
+        pot.components.stewer.phase="done"
+        local r=require("cooking").recipes.cookpot[pot.components.stewer.product]
+        Cook.Harvested(owner.meals.pending[tostring(pot.GUID)],false,0,1)
+        pot.components.stewer.product,pot.components.stewer.phase=nil,nil
+        owner.meals.pending[tostring(pot.GUID)]=nil
+    end
+end
+assert(o.cook["1"].phase=="taken")
+result=run()
+assert(result=="done" and o.made==1)
+-- Nothing on the list can be made: the order reports it and ends.
+o={id=4,dishes={"c"},kind="cook"}
+owner.playerOrder=o
+assert(run()=="failed" and not o.made)
+print("PASS cook order: all pots per round, shared stock, priority until ingredients run out, source order, teammate pickup")

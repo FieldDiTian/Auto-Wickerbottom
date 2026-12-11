@@ -180,7 +180,7 @@ return function(ui)
     number(80);ui.flush("issue")
     local bulbOrder=check("bulbs",{quantity=80,remaining=80})
     local manage=ui.wheel.items[10]
-    assert(manage.nestedwheel.name=="wicker_manage" and #manage.nestedwheel.items==6 and not manage.execute)
+    assert(manage.nestedwheel.name=="wicker_manage" and #manage.nestedwheel.items==8 and not manage.execute)
     ui.choose(10,1);ui.flush("issue")
     assert(state.playerOrder==bulbOrder and messages[#messages]:find("0/80",1,true))
     ground(10,3)
@@ -207,11 +207,30 @@ return function(ui)
     ui.choose(10,2);ui.flush("issue")
     assert(not state.playerOrder and messages[#messages]:find("No active order",1,true))
 
-    ui.choose(3);ui.flush("dishes")
+    ui.choose(3,1);ui.flush("dishes")
     assert(#active.rows==2 and active.options.onConfirm({"dragonpie"},{"meatballs"}))
     ui.flush("cookbook_submit")
     assert(not active and state.preferredDishes[1]=="meatballs" and check("cook").dishes[1]=="dragonpie")
     run("cook","Waiting for a home")
+    -- The second cooking button cooks her saved menu at once.
+    ui.choose(10,2);ui.flush("issue")
+    ui.choose(3,2);ui.flush("issue")
+    local menuOrder=check("cook",{fromMenu=true})
+    assert(menuOrder.dishes[1]=="meatballs" and #menuOrder.dishes==1)
+    run("cook","Waiting for a home")
+    ui.choose(10,2);ui.flush("issue")
+    state.preferredDishes={}
+    ui.choose(3,2);ui.flush("issue")
+    assert(not state.playerOrder and messages[#messages]:find("Save her menu",1,true))
+    -- A destination picked on the map becomes the same move order.
+    local picked
+    package.loaded.wicker_map_pick={Open=function(_,fn) picked=fn end}
+    ui.choose(10,7)
+    assert(picked,"the map opens for a destination")
+    picked(ui.cursor.x+300,ui.cursor.z)
+    ui.flush("issue")
+    assert(state.moveOrder and state.moveOrder.x==ui.cursor.x+300,"a far map point is accepted")
+    state.moveOrder=nil
     ui.choose(8);ui.flush("issue")
     run("battle","Waiting for gear or crafting materials")
     print("PASS every Guide leaf issues the expected real player order and reaches its worker; stack handover, cancellation, status, cookbook and tendencies")

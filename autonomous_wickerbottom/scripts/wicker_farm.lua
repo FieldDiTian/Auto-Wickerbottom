@@ -347,8 +347,9 @@ end
 local function availableCareTime(house)
     local backlog,deadline=0,math.huge
     local speed=math.max(1,house.actor.components.locomotor:GetRunSpeed())
+    local fly=house.flyTends
     for _,v in ipairs(house.nearby) do
-        if v:HasTag("tendable_farmplant") and not v:HasTag("weed") then
+        if not fly and v:HasTag("tendable_farmplant") and not v:HasTag("weed") then
             backlog=backlog+2+math.sqrt(house.actor:GetDistanceSqToInst(v))/speed
             local growth=v.components.growable
             if growth and growth.targettime then deadline=math.min(deadline,growth.targettime-GetTime()) end
@@ -778,13 +779,49 @@ local function clearSite(house,pt,needed)
     return false
 end
 
+-- Planned, unsown slots for one seed across every bed of this season.
+local function seedDemand(name)
+    local n=0
+    for _,b in pairs(ledger().active) do
+        if (b.layoutSeason or b.season)==TheWorld.state.season then
+            for _,slot in ipairs(b.slots) do
+                if slot.status=="planned" and slot.seed==name then n=n+1 end
+            end
+        end
+    end
+    return n
+end
+
+-- Lay out every other empty bed as soon as one is planned, so the first trip
+-- to the ice box carries seeds for the whole farm, not one bed at a time.
+local function planEmptyBeds(house,stock)
+    local left={}
+    for k,v in pairs(stock) do left[k]=v end
+    for _,b in pairs(ledger().active) do
+        for _,slot in ipairs(b.slots) do
+            if slot.status=="planned" and slot.seed then left[slot.seed]=(left[slot.seed] or 0)-1 end
+        end
+    end
+    for _,tile in ipairs(house.farmTiles or {}) do
+        if not ledger().active[tileKey(tile)] and TheWorld.Map:GetTileAtPoint(tile:Get())==WORLD_TILES.FARMING_SOIL then
+            local scene=inspect(tile)
+            if #scene.plants==0 and #scene.debris==0 then
+                local choices,remaining=seeds(house,left)
+                if #choices==0 then return end
+                local b=nextBatch(house,tile,scene,choices,remaining,left)
+                for _,slot in ipairs(b and b.slots or {}) do left[slot.seed]=(left[slot.seed] or 0)-1 end
+            end
+        end
+    end
+end
+
 local function sow(house,batch,scene,stock)
     -- Carry every crop's seed for this bed before the first mound, so a mixed
     -- layout costs one pantry visit instead of one per species.
     local wanted,names={},{}
     for _,slot in ipairs(batch.slots) do
         local name=slot.seed
-        if slot.status=="planned" and name and not house:held(name) and not at(scene.plants,point(slot))
+        if slot.status=="planned" and name and not at(scene.plants,point(slot))
             and not at(scene.debris,point(slot)) then
             if not wanted[name] then names[#names+1]=name end
             wanted[name]=(wanted[name] or 0)+1
@@ -792,7 +829,7 @@ local function sow(house,batch,scene,stock)
     end
     table.sort(names)
     for _,name in ipairs(names) do
-        local quantity=math.min(wanted[name],(stock[name] or 0)-house:reserved(name))
+        local quantity=math.min(math.max(wanted[name],seedDemand(name)),(stock[name] or 0)-house:reserved(name))
         if quantity>0 and house:fetch(name,quantity,function()
             if (batch.layoutSeason or batch.season)~=TheWorld.state.season then return false end
             local open=false
@@ -819,11 +856,7 @@ local function sow(house,batch,scene,stock)
                     end
                     local item=house:held(name)
                     if not item then
-                        local slots=0
-                        for _,pending in ipairs(batch.slots) do
-                            if pending.status=="planned" and pending.seed==name then slots=slots+1 end
-                        end
-                        local quantity=math.min(slots,(stock[name] or 0)-house:reserved(name))
+                        local quantity=math.min(math.max(1,seedDemand(name)),(stock[name] or 0)-house:reserved(name))
                         return house:fetch(name,quantity,function()
                             return needed() and (house:reserved(name)==0 or
                                 (house:counts()[name] or 0)-house:reserved(name)>=quantity)
@@ -1078,6 +1111,7 @@ function Farm.Observe(house,home,stock)
     end,blocked)
     if best and best.processing then return best end
     local processing=Giants.Pending(TheWorld.components.wicker_hearth)
+    local flyTends=house.flyTends
     local maturity={}
     local fallback,sowPick
     local score=best and best.urgency-best.distance/10
@@ -1150,7 +1184,7 @@ function Farm.Observe(house,home,stock)
                 local grow=plant.components.growable
                 local left=grow and grow.targettime and math.max(0,grow.targettime-GetTime())
                 if left then deadline=math.min(deadline or left,left) end
-                if plant:HasTag("tendable_farmplant") and not plant:HasTag("weed") then
+                if plant:HasTag("tendable_farmplant") and not plant:HasTag("weed") and not flyTends then
                     if house:available(plant) then candidate(tile,"tend","tend growing plant on farm tile",77,plant,left)
                     else blocked(plot) end
                 end
@@ -1358,6 +1392,7 @@ function Farm.Work(house,home,plan)
     end
     if not batch then
         batch=nextBatch(house,tile,scene,choices,remaining,stock)
+        if batch then planEmptyBeds(house,stock) end
     end
     return batch and sow(house,batch,scene,stock) or false
 end

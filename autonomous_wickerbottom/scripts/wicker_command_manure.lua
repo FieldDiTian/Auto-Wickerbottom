@@ -66,7 +66,9 @@ local function fertilize(h,s,o)
     end
     local lighting,why=Field.LightAt(h,tile)
     if lighting~=nil then return lighting,why end
-    return Nutrients.Apply(h,tile,nil,marked)
+    local beds={}
+    for _,plot in pairs(plots) do beds[#beds+1]=plot end
+    return Nutrients.Apply(h,tile,nil,marked,beds)
 end
 
 local function deliver(h,o)

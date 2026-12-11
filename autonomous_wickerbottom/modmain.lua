@@ -19,7 +19,15 @@ require("wicker_brightshade").Register(AddPrefabPostInit)
 AddComponentPostInit("inventory", require("wicker_guide_inventory").RestoreLegacySlot)
 AddComponentPostInit("migrationmanager", require("wicker_buzzard_guard").Install)
 AddPrefabPostInit("nutrients_overlay",require("wicker_field_moisture").Track)
-AddPrefabPostInit("wickerbottom",require("wicker_activity").Init)
+-- Every player body carries the status label: the robot can drive any
+-- character while a player has swapped control with her.
+AddPlayerPostInit(require("wicker_activity").Init)
+AddPlayerPostInit(require("wicker_control_swap").Player)
+for _,name in G.ipairs({"boat","boat_grass","boat_ancient"}) do
+    AddPrefabPostInit(name,function(inst)
+        if G.TheWorld.ismastersim then require("wicker_boat_trip").Launched(inst) end
+    end)
+end
 AddPlayerPostInit(require("wicker_book_lending").Player)
 require("wicker_book_lending").PatchBuilders(G.require("components/builder"), G.require("components/builder_replica"))
 local Driver = require("wicker_driver")
@@ -48,6 +56,7 @@ local function addWorldComponents(inst)
             SendModRPCToShard(GetShardModRPC("wicker_unique_guide","registry"),id,...)
         end
         inst:AddComponent("wicker_survivor")
+        require("wicker_control_swap").Install(inst)
         require("wicker_book_lending").Install(inst)
         inst:AddComponent("wicker_experience")
         inst.components.wicker_experience.enabled=learning==true
@@ -105,7 +114,14 @@ for _,name in G.ipairs({"cave_entrance_open","cave_exit"}) do
                 if not a or a.action~=G.ACTIONS.MIGRATE or a.target~=inst then return false,"NODESTINATION" end
                 return w.wicker_shard_travel:UsePortal(doer,inst,a.wickerExpedition)
             end
-            return native(self,doer)
+            -- A player who swapped control hands Wickerbottom back before
+            -- leaving the shard, and is switched back on arrival.
+            local swap=require("wicker_control_swap")
+            local swapped=doer and doer:HasTag(swap.TAG)
+            if swapped then swap.Leave(doer) end
+            local ok,why=native(self,doer)
+            if swapped and not ok then swap.Join(doer) end
+            return ok,why
         end
     end)
 end
@@ -211,7 +227,10 @@ AddSimPostInit(function()
     end
     local function spawn(record,portal,migration,point)
         if survivor.actor and survivor.actor:IsValid() then return end
-        local actor = G.assert(G.SpawnPrefab("wickerbottom"), "Stock Wickerbottom prefab unavailable")
+        -- While a player has swapped control, she drives their character.
+        local saved=record or survivor.record
+        local prefab=saved and saved.prefab or "wickerbottom"
+        local actor = G.assert(G.SpawnPrefab(prefab), "Stock player prefab unavailable: "..G.tostring(prefab))
         actor:AddTag("wicker_autonomous_survivor")
         local function activity() require("wicker_activity").Update(actor,survivor) end
         activity()

@@ -118,7 +118,8 @@ local function state(house)
     local owner=TheWorld and TheWorld.components.wicker_survivor
     if not owner or not house.mealBase then return end
     owner.meals=owner.meals or {pending={},journal={}}
-    return owner.meals,TheWorld.components.wicker_experience
+    owner.meals.teamDemand=nil -- learned team demand from older saves
+    return owner.meals
 end
 
 local function cell(pt)
@@ -136,145 +137,26 @@ local function event(s,phase,row,fields)
     s.journal[#s.journal+1]=e
 end
 
-local function record(model,key,name,value)
-    if model and value and value>=0 then model:RecordMetric(key,name,value) end
-end
+function Kitchen.TeamSupplied(house) end
 
--- Only compare an observed shared pantry with the team's configured goal.
--- An open chest is omitted by House:eachStock, so it cannot establish a shortage.
-local function pantryKnown(house)
-    for _,store in ipairs(house.stores or {}) do
-        if not store:IsValid() or store.components.container:IsOpenedByOthers(house.actor) then return false end
-    end
-    return true
-end
-
-local function demandAtHarvest(house,s,model,row,teammate)
-    if row.intent~="team" or row.advance or row.disrupted or not row.shortGoal or house.mealBase~=row.base
-        or row.shortGoal~=house:target("preparedfood",2) or not pantryKnown(house) then return end
-    local short=require("wicker_meals").ReadyServings(house)<row.shortGoal
-    local elapsed=clock()-row.readyAt
-    local prompt=teammate and short and elapsed>=-1 and elapsed<=math.max(2,row.readyAt-row.cookedAt)
-    record(model,row.base,"prompt_team_pickup",prompt and 1 or 0)
-    if not prompt then s.teamDemand=nil; return end
-    local d=s.teamDemand
-    local recent=d and d.base==row.base and d.goal==row.shortGoal and clock()<=d.time+TUNING.TOTAL_DAY_TIME/2
-    s.teamDemand={base=row.base,goal=row.shortGoal,time=clock(),count=recent and math.min(2,d.count+1) or 1}
-end
-
-function Kitchen.AdvanceTeamMeal(house,goal)
-    local s,model=state(house)
-    local d=s and s.teamDemand
-    if not d or d.base~=house.mealBase or d.goal~=goal or d.count<2 or clock()>d.time+TUNING.TOTAL_DAY_TIME/2
-        or not model or model:Predict(d.base,"prompt_team_pickup",0)<.5 or not pantryKnown(house) then return false end
-    for _,row in pairs(s.pending) do
-        if row.base==d.base and row.advance then return false end
-    end
-    return true
-end
-
-function Kitchen.TeamSupplied(house)
-    local s=state(house)
-    if not s then return end
-    s.teamDemand=nil
-    for _,row in pairs(s.pending) do
-        if row.base==house.mealBase then row.shortGoal=nil end
-    end
-end
-
--- Compare spare stock at the two ends of a completed team batch. A merged,
--- moved or missing stack gives us no sample for that ingredient.
-local function ingredientStock(house,ingredients)
-    local trace={used={},spare={}}
-    for _,v in ipairs(ingredients) do trace.used[v.name]=true end
-    house:eachStock(function(item)
-        local id,c=item.prefab,item.components
-        if not trace.used[id] and not c.inventoryitem.islockedinslot and cooking.IsCookingIngredient(id) then
-            local units=c.stackable and c.stackable:StackSize() or 1
-            local old=trace.spare[id]
-            if units>house:reserved(id) and (not old or old.units<units) then
-                trace.spare[id]={item=item,owner=c.inventoryitem.owner,units=units,fresh=Kitchen.fresh(item)}
-            end
-        end
-    end)
-    return trace
-end
-
-local function ingredientResult(house,model,row,trace)
-    if not trace or row.base~=house.mealBase or not pantryKnown(house) then return end
-    for id in pairs(trace.used) do record(model,row.base.."/ingredient/"..id,"carried_over",0) end
-    for id,b in pairs(trace.spare) do
-        if b.item:IsValid() then
-            local c=b.item.components
-            local units=c.stackable and c.stackable:StackSize() or 1
-            if c.inventoryitem.owner==b.owner and not c.inventoryitem.islockedinslot and units==b.units
-                and units>house:reserved(id) and Kitchen.fresh(b.item)<=b.fresh then
-                record(model,row.base.."/ingredient/"..id,"carried_over",1)
-            end
-        end
-    end
-end
-
-function Kitchen.TeamIngredientBias(house,id)
-    local _,model=state(house)
-    -- Up to four points of freshness, and only for discretionary team meals.
-    return model and .04*model:Predict(house.mealBase.."/ingredient/"..id,"carried_over",0,2) or 0
-end
-
-function Kitchen.SourceTime(house,store,raw)
-    local _,model=state(house)
-    return model and math.max(raw,model:Predict(targetKey(house.mealBase,store),"withdraw",raw)) or raw
-end
-
-function Kitchen.FinishTime(house,pot,rawCook,selfMeal)
-    local _,model=state(house)
-    if not model then return rawCook+3 end
-    local key=targetKey(house.mealBase,pot)
-    local delay=model:Predict(key,"ready_to_collect",2)
-    local taken=selfMeal and model:Predict(key,"taken_by_player",0) or 0
-    local eating=selfMeal and model:Predict(house.mealBase,"eat",1) or 1
-    -- A lost serving costs another cook cycle. Recipe time is always native.
-    return rawCook+delay+eating+taken*rawCook
-end
-
-function Kitchen.MealTime(house,product,estimated)
-    local _,model=state(house)
-    if not model or not product then return estimated end
-    return math.max(estimated,model:Predict(house.mealBase.."/"..product,"meal_to_mouth",estimated))
-end
-
-function Kitchen.Estimate(house,id,default,readySeconds)
-    if id~="self_meal" and id~="team_meal" then return default end
-    local _,model=state(house)
-    if not model then return default end
-    local base=house.mealBase
-    if readySeconds then
-        local eating=model:Predict(base,"eat",nil)
-        return eating and readySeconds+eating or default
-    end
-    if house.mealPendingSeconds then
-        local pickup=model:Predict(base,"pickup_delay",nil)
-        if pickup then return house.mealPendingSeconds+pickup end
-    end
-    local work=model:Predict(base,id.."_seconds",nil)
-    local queue=not house.mealFreePot and model:Predict(base,"wait_for_pot",nil)
-    if not work and not queue then return default end
-    return (work or default)+(queue or 0)
-end
-
+-- Cooking times are the game's own: recipe cook time on this pot, plus a
+-- few seconds to collect. Nothing is learned from past meals.
+function Kitchen.SourceTime(house,store,raw) return raw end
+function Kitchen.FinishTime(house,pot,rawCook,selfMeal) return rawCook+3 end
+function Kitchen.MealTime(house,product,estimated) return estimated end
+function Kitchen.Estimate(house,id,default,readySeconds) return default end
 function Kitchen.PotCost(house,pot,travel,selfMeal)
     return travel+Kitchen.FinishTime(house,pot,TUNING.BASE_COOK_TIME*pot.components.stewer.cooktimemult,selfMeal)
 end
 
 function Kitchen.Withdrawal(house,store)
-    local s,model=state(house)
+    local s=state(house)
     if not s then return end
     local base,started=house.mealBase,clock()
     local key=targetKey(base,store)
     return function(id,count,actualFresh)
         local elapsed=clock()-started
         event(s,"withdrew",{base=base},{source=key,item=id,units=count,freshness=actualFresh,seconds=elapsed})
-        record(model,key,"withdraw",elapsed)
     end
 end
 
@@ -288,13 +170,12 @@ function Kitchen.Preparing(house,job,stat)
 end
 
 function Kitchen.WaitForPot(house,selfMeal)
-    local s,model=state(house)
-    if not s then return 10 end
-    if not s.wait then
+    local s=state(house)
+    if s and not s.wait then
         s.wait={started=clock(),base=house.mealBase,intent=selfMeal and "self" or "team"}
         event(s,"waiting_for_pot",s.wait)
     end
-    return model and math.max(1,math.min(20,model:Predict(house.mealBase,"wait_for_pot",10))) or 10
+    return 10
 end
 
 local function clearWatch(pot,watch)
@@ -334,7 +215,7 @@ local function keepReceipt(house,s,food,row)
     for name,fn in pairs(food._wickerMealReceipt) do food:ListenForEvent(name,fn) end
 end
 
-local function watch(house,s,row,pot,ingredientTrace)
+local function watch(house,s,row,pot)
     if pot._wickerMealWatch and pot._wickerMealWatch.row==row and pot._wickerMealWatch.actor==house.actor then return end
     if pot._wickerMealWatch then clearWatch(pot,pot._wickerMealWatch) end
     local st=pot.components.stewer
@@ -351,7 +232,6 @@ local function watch(house,s,row,pot,ingredientTrace)
         if matches and inv then _,before=inv:Has(row.product,1) end
         local ok=w.original(self,doer,...)
         if not matches or not ok or self.product~=nil then return ok end
-        local model=TheWorld.components.wicker_experience
         local after
         if inv then _,after=inv:Has(row.product,1) end
         local received=before and after and after-before or 0
@@ -363,16 +243,7 @@ local function watch(house,s,row,pot,ingredientTrace)
         local phase=received>0 and (ours and "collected" or teammate and "taken_by_player") or "harvest_unattributed"
         if not phase then phase="harvest_unattributed" end
         event(s,phase,row,{units=received})
-        local complete=(ours or teammate) and received==(row.servings or 1) and not row.disrupted
-        if complete then record(model,row.pot,"taken_by_player",teammate and 1 or 0) end
-        if row.intent=="team" and complete then
-            record(model,row.base,"team_meal_seconds",clock()-row.started)
-            demandAtHarvest(house,s,model,row,teammate)
-            ingredientResult(house,model,row,ingredientTrace)
-        end
         if ours and received>0 and not row.disrupted then
-            record(model,row.pot,"ready_to_collect",clock()-row.readyAt)
-            record(model,row.base,"pickup_delay",clock()-row.readyAt)
             if before==0 and row.intent~="team" and row.intent~="ration" and not row.orderId then
                 local food=inv:FindItem(function(item) return item.prefab==row.product end)
                 if food then keepReceipt(house,s,food,row) end
@@ -396,23 +267,10 @@ function Kitchen.Started(house,job,pot,ingredients)
     row.readyAt=row.cookedAt+math.max(0,st:GetTimeToCook())
     local recipe=cooking.GetRecipe(pot.prefab,st.product)
     row.servings=recipe and recipe.stacksize or 1
-    local ingredientTrace
-    if row.intent=="team" and recipe and #ingredients==4 then
-        if pantryKnown(house) then ingredientTrace=ingredientStock(house,ingredients) end
-        if job.advance then
-            row.advance=true
-            s.teamDemand=nil
-            event(s,"advanced_team_meal",row)
-        else
-            local goal=house:target("preparedfood",2)
-            local meals=require("wicker_meals")
-            if pantryKnown(house) and meals.PendingServings(house,pot)>0 and meals.ReadyServings(house)<goal then row.shortGoal=goal end
-        end
-    end
     if s.preparing==row then s.preparing=nil end
     s.pending[tostring(row.guid)]=row
     event(s,"cooking",row,{ingredients=ingredients,readyAt=row.readyAt})
-    watch(house,s,row,pot,ingredientTrace)
+    watch(house,s,row,pot)
 end
 
 function Kitchen.Eating(house,item)
@@ -421,40 +279,25 @@ function Kitchen.Eating(house,item)
 end
 
 local function onEat(house,data)
-    local s,model=state(house)
+    local s=state(house)
     if not s or not data or not data.food then return end
     local eating=house.mealEating
     local food=data.food
     house.mealEating=nil
     if eating and eating.item==food then
-        record(model,eating.base,"eat",clock()-eating.started)
         event(s,"ate",{base=eating.base,product=food.prefab},{seconds=clock()-eating.started})
     end
     local row=removeReceipt(house,s,food)
     if row then
-        if not row.disrupted then
-            record(model,row.base.."/"..row.product,"meal_to_mouth",clock()-row.started)
-            record(model,row.base,"self_meal_seconds",clock()-row.started)
-        end
         event(s,"batch_eaten",row,{seconds=clock()-row.started})
     end
 end
 
 function Kitchen.Observe(house,home,isCooker)
     house.mealBase=home and "kitchen/"..cell(home) or nil
-    local s,model=state(house)
+    local s=state(house)
     if not s then return end
     TheWorld.components.wicker_survivor._mealHouse=house
-    local d=s.teamDemand
-    local goal=house:target("preparedfood",2)
-    if d and (d.base~=house.mealBase or d.goal~=goal or clock()>d.time+TUNING.TOTAL_DAY_TIME/2) then s.teamDemand=nil end
-    local checking=s.teamDemand~=nil
-    if not checking then
-        for _,row in pairs(s.pending) do
-            if row.shortGoal and row.base==house.mealBase then checking=true; break end
-        end
-    end
-    if checking and require("wicker_meals").ReadyServings(house)>=goal then Kitchen.TeamSupplied(house) end
     house.mealAnyPot,house.mealFreePot,house.mealPendingSeconds=false,false,nil
     if not house.mealListening then
         house.actor:ListenForEvent("oneat",function(_,data) onEat(house,data) end)
@@ -482,7 +325,6 @@ function Kitchen.Observe(house,home,isCooker)
                 if not st:IsDone() and not st:IsCooking() and c:IsEmpty() then
                     house.mealFreePot=true
                     if s.wait then
-                        if not s.wait.disrupted then record(model,s.wait.base,"wait_for_pot",clock()-s.wait.started) end
                         event(s,"pot_available",s.wait,{seconds=clock()-s.wait.started})
                         s.wait=nil
                     end

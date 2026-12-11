@@ -756,12 +756,13 @@ function Books.Order(h,s,order)
             if loan.order==order.id then
                 local shelve=Shelf.Observe(h,s,nil,order.id)
                 if shelve and Shelf.Work(h,s,shelve) then return true end
-                -- A copy she made for this order came from no shelf. With no
-                -- free bookcase she keeps it rather than failing the read.
-                if order.made and loan.x==nil and not shelve and not order.rejected
+                -- With no bookcase she can return it to from here (none free,
+                -- none in sight from a stand-by post, or the copy came from
+                -- her pack), she keeps the book rather than holding the order.
+                if not shelve and not order.rejected
                     and not (job and job.order==order.id and job.phase~="observed") then
                     loans[book]=nil
-                    return "done","已读完，书架没有空位，新做的书由奶奶带着 / Read done. No free bookcase slot, so she is carrying the new copy"
+                    return "done","已读完，没有可归还的书架空位，书由奶奶带着 / Read done. No bookcase slot to return it to, so she is carrying the book"
                 end
                 return false,"等待家中书架有空位归还 / Waiting for a reachable bookcase with a free slot"
             end

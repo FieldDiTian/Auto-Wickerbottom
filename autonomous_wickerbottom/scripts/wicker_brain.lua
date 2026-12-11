@@ -531,7 +531,9 @@ local resourceActions={PICK=true,PICKUP=true,FERTILIZE=true,ADVANCE_TREE_GROWTH=
 local function achieved(id,action,binding,context)
     local native=action.action.id
     local label=action.wickerStep
-    if id=="equip_backpack" then return label=="WEAR_GROUND_BACKPACK" and action.wickerEffect end
+    if id=="equip_backpack" then
+        return (label=="WEAR_GROUND_BACKPACK" or label=="SWAP_BACKPACK") and action.wickerEffect or label=="EMPTY_OLD_BACKPACK"
+    end
     if id=="repair_gear" then return label=="REPAIR_GEAR" and action.wickerEffect==true end
     if id=="prepare_walking_cane" then return label=="EQUIP_WALKING_CANE" end
     if id=="season_gear" then return SeasonGear.Achieved(label) end
@@ -722,7 +724,7 @@ local function runTask(self,option,s)
     if id=="close_pen" then return Feed.CloseGate(h) end
     if id=="bird_trade" or id=="gold_trade" or id=="scout_pig_king" then return Trade.Work(h,s,option.target) end
     if id=="dragonpie" then return Dragonpie.Work(h,s,option.target) end
-    if id=="equip_backpack" then return require("wicker_backpack").Work(h,option.target.entity) end
+    if id=="equip_backpack" then return require("wicker_backpack").Work(h,option.target) end
     if id=="farm" or id=="fertilize_field" then return Farm.Work(h,s.home,s.field) end
     if id=="timber_cleanup" then return require("wicker_timber").Work(h,option.target) end
     if id=="harvest_book" then return BookHarvest.Work(h,s,option.target) end
@@ -746,7 +748,7 @@ local function runTask(self,option,s)
         local product=option.target.product
         return h:action(v,ACTIONS.PICK,nil,function()
             return v:HasTag("pickable") and (not product or h:canReceive(product))
-                and (not product or not s.home or s.need=="hunger" and option.target.food
+                and (not product or not s.home or option.target.orchard or s.need=="hunger" and option.target.food
                 or (h:counts()[product] or 0)<BookHarvest.Goal(h,product))
         end)
     end

@@ -99,12 +99,12 @@ function net_bool() return {set=noop,value=function() return false end} end
 guide.AddTag=noop
 guide.components.aoetargeting={SetRange=noop,SetAllowWater=noop,SetDeployRadius=noop,reticule={}}
 guide.components.spellbook={SetRadius=noop,SetFocusRadius=noop,SetOnOpenFn=noop,SetOnCloseFn=noop,
-    SetItems=function(self,items) self.items=items end}
+    SelectSpell=noop,SetSpellName=noop,SetItems=function(self,items) self.items=items end}
 package.loaded.wicker_book_catalog={Ordered={}}
 Quill.Configure(guide)
 local cook
 for _,entry in ipairs(guide.components.spellbook.items) do
-    if entry.label=="Cooking and meals" then cook=entry.execute end
+    if entry.label=="Cooking" then cook=entry.nestedwheel.items[1].execute end
 end
 local function open()
     packets={}

@@ -114,6 +114,8 @@ function Panel:Fill(widget, owner, atlasFor, bgFor, entries, hint, onClick)
             slot:SetPosition(pos)
             self.slots[i] = slot
         end
+        -- Each snapshot brings new item ids: clicks must report the current one.
+        slot.onClick = onClick and function(shift) onClick(i, shift) end or nil
         local entry = entries[i]
         local key = entry and table.concat({entry[1], entry[3], entry[5] or "", entry[6] or ""}, "/") or ""
         if slot.key ~= key then
@@ -143,7 +145,8 @@ end)
 
 local TAKE = tr("左键：拿到鼠标上 · Shift+左键：放进你的物品栏",
     "Click: pick up · Shift+click: move to your inventory")
-local WORN = tr("奶奶正在使用", "Worn by Wickerbottom")
+local WORN = tr("奶奶正在使用 · 左键：取下 · Shift+左键：放进你的物品栏 · 背包直接背到你身上",
+    "Worn by Wickerbottom · Click: take off · Shift+click: move to your inventory · A backpack goes on your back")
 
 local function hud() return "images/hud.xml" end
 
@@ -153,7 +156,8 @@ function View:Refresh(data)
         function(i, shift) local e = data.main[i]; send(1, i, e and e[1] or 0, shift) end)
     local worn = {}
     for i, row in ipairs(EQUIP_ORDER) do worn[i] = data.equip and data.equip[row.slot] or nil end
-    self.equip:Fill(EQUIP, self.owner, hud, function(i) return EQUIP_ORDER[i].bg end, worn, WORN, nil)
+    self.equip:Fill(EQUIP, self.owner, hud, function(i) return EQUIP_ORDER[i].bg end, worn, WORN,
+        function(i, shift) local e = worn[i]; send(3, i, e and e[1] or 0, shift) end)
     local pack = data.pack
     if self.packName and (not pack or pack.prefab ~= self.packName) then
         self.pack:Shut()

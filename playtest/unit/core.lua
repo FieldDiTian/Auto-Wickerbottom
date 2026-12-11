@@ -53,9 +53,12 @@ local fallback={home=true,speed=6,homeDistance=0,foodSeconds=200,field={action="
     resources={kind="feed_transplant",urgency=99,seconds=1},loot={distance=1}}
 local options=Decision.Rank(fallback)
 Decision.Sequence(fallback,options)
-assert(options[1].id=="gather" and options[2].tier==0 and options[3].tier==0)
+local tiers={}
+for _,o in ipairs(options) do tiers[o.id]=o.tier end
+assert(tiers.fertilize_field==0,"fetching field fertilizer waits until all other work is done")
+assert(tiers.fertilize_transplant==1,"a barren home bush is fed with routine housework, not after everything else")
 fallback.loot=nil
-assert(Decision.Rank(fallback)[1].tier==0,"fertilizer can still run after all other work")
+assert(Decision.Rank(fallback)[1].id=="fertilize_transplant","feeding a barren bush ranks ahead of fetching field fertilizer")
 
 local wardrobe={home=true,speed=6,homeDistance=0,foodSeconds=200,
     walkingCane={kind="equip"},gearRepair={urgent=true,reason="low worn vest"}}

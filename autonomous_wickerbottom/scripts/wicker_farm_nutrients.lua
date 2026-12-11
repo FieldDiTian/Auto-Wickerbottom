@@ -133,7 +133,24 @@ function Nutrients.Best(h,tile,crops)
     return best,true
 end
 
-function Nutrients.Apply(h,tile,onApplied,markedCrops)
+-- Doses of one fertilizer that the listed beds still lack. One trip to the
+-- store then carries enough for the whole field, not one unit per tile.
+local function doses(r,plots)
+    local n=0
+    for _,plot in ipairs(plots) do
+        local missing=Nutrients.Shortfall(plot.tile,plot.crops)
+        local need=0
+        for i=1,3 do
+            if r.nutrients[i]>0 and missing[i]>0 then need=math.max(need,math.ceil(missing[i]/r.nutrients[i])) end
+        end
+        n=n+need
+    end
+    return n
+end
+
+-- plots: the beds this work covers, {tile=,crops=} each; defaults to the
+-- household farm.
+function Nutrients.Apply(h,tile,onApplied,markedCrops,plots)
     local best=Nutrients.Best(h,tile,markedCrops and markedCrops())
     if not best then return false end
     local item=best.item
@@ -142,8 +159,15 @@ function Nutrients.Apply(h,tile,onApplied,markedCrops)
         return fresh and fresh.item==item
     end
     if not best.held then
+        if not plots then
+            plots={}
+            for _,t in ipairs(h.farmTiles or {}) do plots[#plots+1]={tile=t} end
+            if #plots==0 then plots[1]={tile=tile} end
+        end
+        local items=math.ceil(math.max(1,doses(best,plots))/best.each)
+        items=math.max(1,math.min(items,math.floor(best.uses/best.each)))
         local _,owned=h.actor.components.inventory:Has(item.prefab,1)
-        return h:fetch(item.prefab,owned+1,chosen,function(v)return v==item end)
+        return h:fetch(item.prefab,owned+items,chosen,function(v)return v==item end)
     end
     local before,units
     local function valid()

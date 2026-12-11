@@ -15,6 +15,11 @@ House.__index = House
 local EXCLUDE = {"INLIMBO", "FX", "NOCLICK", "fire", "burnt"}
 local GARDEN = { grass=true, depleted_grass=true, sapling=true, sapling_moon=true, monkeytail=true, bananabush=true,
     rock_avocado_bush=true, berrybush=true, berrybush2=true, berrybush_juicy=true }
+-- Fruit bushes at home are picked whenever ripe, whatever the stock: the
+-- player planted them to be harvested, and a picked bush regrows sooner.
+local ORCHARD = { bananabush=true, rock_avocado_bush=true, berrybush=true, berrybush2=true, berrybush_juicy=true }
+House.Orchard = ORCHARD
+local ORCHARD_REACH = 40
 local produce={cutgrass=true,twigs=true,cutreeds=true,berries=true,berries_juicy=true,cave_banana=true,rock_avocado_fruit=true}
 local STOCK = { cutgrass=true, twigs=true, cutreeds=true, berries=true, berries_juicy=true,
     cave_banana=true, rock_avocado_fruit=true, seeds=true, beefalofeed=true, bird_egg=true, goldnugget=true }
@@ -446,6 +451,20 @@ function House:scan(home)
     local center = home or actor:GetPosition()
     self.nearby = home and require("wicker_home_range").Entities(home,Storage.RADIUS,EXCLUDE)
         or TheSim:FindEntities(center.x,0,center.z,12,nil,EXCLUDE)
+    -- Players often plant fruit bushes in a ring just outside the base.
+    -- Count those up to ORCHARD_REACH from home as home plants too.
+    if home then
+        for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,ORCHARD_REACH,nil,EXCLUDE,{"plant","bush"})) do
+            if ORCHARD[v.prefab] and v:GetPosition():DistSq(home)>Storage.RADIUS^2 then self.nearby[#self.nearby+1]=v end
+        end
+    end
+    -- A Friendly Fruit Fly at home tends every crop near it. She then leaves
+    -- tending to the fly and only tills, sows, waters, fertilizes and
+    -- harvests. A Guide tend order still works.
+    self.flyTends=false
+    for _,v in ipairs(self.nearby) do
+        if v.prefab=="friendlyfruitfly" then self.flyTends=true break end
+    end
     local bound=self.chore and self.chore.binding
     local guid=bound and bound.guid
     table.sort(self.nearby,function(a,b)
@@ -493,6 +512,7 @@ function House:observe(home)
     s.inExtension=home and require("wicker_home_range").InExtension(actor:GetPosition())
     s.backpack=require("wicker_backpack").Observe(self)
     local feedInPot, freePot, doneMeal = nil, false, false
+    local flyTends=self.flyTends
     local bound=self.chore and self.chore.binding
     local focus=bound and bound.guid
     local maturity={}
@@ -525,7 +545,7 @@ function House:observe(home)
                 elseif stew:IsDone() then doneMeal=true end
                 freePot=freePot or c:IsEmpty() and not c:IsOpenedByOthers(actor) and not stew:IsCooking() and not stew:IsDone()
             end
-            if v:HasTag("tendable_farmplant") and not v:HasTag("weed") and not Farm.ManagedPlant(home,v) then
+            if v:HasTag("tendable_farmplant") and not v:HasTag("weed") and not Farm.ManagedPlant(home,v) and not flyTends then
                 local growing=v.components.growable
                 local left=growing and growing.targettime and math.max(0,growing.targettime-GetTime())
                 if not s.plant or s.plant.entity.GUID~=focus and (left or math.huge)<(s.plant.stageLeft or math.huge) then
@@ -541,7 +561,8 @@ function House:observe(home)
                 local product=BookHarvest.Product(v)
                 local staple=home~=nil and Materials.IsStaple(product)
                 local priority=need=="hunger" and food and 4 or crop and 3 or staple and 2 or food and 1 or 0
-                local needed=not home or not product or need=="hunger" and food or
+                local orchard=ORCHARD[v.prefab]
+                local needed=not home or not product or orchard or need=="hunger" and food or
                     (counts[product] or 0)<BookHarvest.Goal(self,product)
                 local room=not s.full or product and self:canReceive(product)
                 -- The field observer owns managed crops for the entire visit.
@@ -552,6 +573,7 @@ function House:observe(home)
                     ripePriority=priority
                     s.ripe=target(v)
                     s.ripe.food,s.ripe.crop,s.ripe.product,s.ripe.staple=not not food,crop,product,staple
+                    s.ripe.orchard=orchard
                 end
             end
             local item=v.components.inventoryitem

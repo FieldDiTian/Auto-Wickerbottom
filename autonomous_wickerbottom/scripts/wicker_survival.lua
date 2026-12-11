@@ -95,8 +95,10 @@ function Survival.Danger(actor)
         end
         return now-w.since>=PURSUIT_STALEMATE
     end
+    -- Full-moon gestalts lock onto players but deal no damage: not a chase.
     local function pursuing(ent)
-        return ent and not Pond.Kind(ent) and ent:IsValid() and ent.components.combat and (ent.components.combat.target==actor
+        return ent and not Pond.Kind(ent) and ent:IsValid() and not ent:HasTag("brightmare_gestalt")
+            and ent.components.combat and (ent.components.combat.target==actor
             or ent==actor._wickerLastAttacker and GetTime()-actor._wickerHitTime<2)
             and not (ent.components.health and ent.components.health:IsDead())
             and not (ent.components.sleeper and ent.components.sleeper:IsAsleep())
@@ -350,9 +352,14 @@ local function star(house,cold)
         local function allowed()
             if not TheWorld.Map:IsPassableAtPoint(pt:Get()) or TheWorld.Map:IsGroundTargetBlocked(pt) then return false end
             if not cold then
-                -- Stock star has a propagator. Leave clearance around flammable plants, structures and items.
-                for _,v in ipairs(TheSim:FindEntities(pt.x,0,pt.z,6,nil,{"INLIMBO","FX"})) do
-                    if v~=actor and (v.components.burnable or v:HasTag("player")) then return false end
+                -- The stock dwarf star heats and ignites anything flammable
+                -- around it for three and a half days. Never call one inside
+                -- the base (the home hearth, furnace or a torch serve there),
+                -- and keep it well clear of anything that burns.
+                local home=house.materialHome
+                if home and require("wicker_home_range").Contains(home,pt,require("wicker_storage").RADIUS+8) then return false end
+                for _,v in ipairs(TheSim:FindEntities(pt.x,0,pt.z,8,nil,{"INLIMBO","FX"})) do
+                    if v~=actor and (v.components.burnable or v:HasTag("player") or v:HasTag("structure")) then return false end
                 end
             end
             return true
@@ -485,6 +492,38 @@ local function emergencyFire(house,cool,raid)
     return false
 end
 
+-- A Scaled Furnace heats forever without fuel. While one is within a short
+-- walk, go back to it instead of spending logs and grass on a campfire.
+local FURNACE_WALK=20 -- seconds of running
+local function furnaceWarmth(h,raid)
+    local actor=h.actor
+    local p=actor:GetPosition()
+    local speed=math.max(1,actor.components.locomotor:GetRunSpeed())
+    local best,dist
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,speed*FURNACE_WALK,{"HASHEATER"},{"INLIMBO","burnt"})) do
+        if v.prefab=="dragonflyfurnace" and v.components.heater and h:available(v)
+            and (not raid or require("wicker_raid").AllowsApproach(raid,p,v:GetPosition())) then
+            local d=p:Dist(v:GetPosition())
+            if not dist or d<dist then best,dist=v,d end
+        end
+    end
+    if not best then return end
+    if dist<=3.5 then return false,"warming at the Scaled Furnace",1,"temperature" end
+    local q=best:GetPosition()
+    local point=q+(p-q)*(2.2/dist)
+    local dark=TheWorld.state.isnight and not require("wicker_equipped_light").Active(actor)
+    if not Forage.SafeLeg(actor,p,point,dark) then
+        local path=Forage.FieldRoute(actor,p,point,dark)
+        point=path and path[1]
+    end
+    if not point or not Forage.SafePoint(actor,point) then return end
+    print(string.format("[Wickerbot] WARMTH walk to dragonflyfurnace dist=%.0f temp=%.1f",dist,actor.components.temperature:GetCurrent()))
+    return h:walkOut(best,point,function()
+        return best:IsValid() and Forage.SafePoint(actor,point)
+            and (not raid or require("wicker_raid").AllowsApproach(raid,actor:GetPosition(),point))
+    end)
+end
+
 function Survival.FieldWarmth(h,home,raid)
     local actor=h.actor
     local t=actor.components.temperature
@@ -555,6 +594,8 @@ function Survival.FieldWarmth(h,home,raid)
         end
     end
     if t:GetCurrent()>14 or t.rate>=0 and t:GetCurrent()+(t.delta or 0)>8 then return false end
+    local walked,why,delay,signal=furnaceWarmth(h,raid)
+    if walked~=nil then return walked,why,delay,signal end
     if emergencyFire(h,false,raid) then return true end
     local builder,recipe=actor.components.builder,GetValidRecipe("campfire")
     if not recipe or not builder:KnowsRecipe(recipe) or builder:IsBuildBuffered("campfire")
@@ -681,6 +722,10 @@ local function thermalFallback(house,hot)
         if acted then return true end
         local t=house.actor.components.temperature
         if why and t.rate<0 and t:GetCurrent()+t.delta<t.overheattemp-2 then return acted,why,delay,signal end
+    end
+    if not hot then
+        local walked,why,delay,signal=furnaceWarmth(house)
+        if walked~=nil then return walked,why,delay,signal end
     end
     if star(house,hot) then return true end
     return emergencyFire(house,hot)

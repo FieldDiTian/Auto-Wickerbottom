@@ -343,6 +343,10 @@ function Nav.Plan(actor,a,cache)
     -- The fishing rod explicitly checks cast range at the shore, and the
     -- water-tree workflow previews native platform hops before dispatch.
     if id:match("^OCEAN_FISHING_") then return end
+    -- A boat kit is deployed from the shore onto open water.
+    if id=="DEPLOY" and a.invobject and a.invobject:HasTag("boatbuilder") then return end
+    -- Rowing aims at the water beside her own boat.
+    if id:match("^ROW") and actor:GetCurrentPlatform() then return end
     local from=actor:GetPosition()
     local reach=id=="WALKTO" and 0 or nativeReach(actor,a,target)
     if reach>0 and closeEnough(from,dest,reach) and Nav.Leg(actor,from,from) then return end

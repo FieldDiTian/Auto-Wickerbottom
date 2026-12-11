@@ -471,6 +471,21 @@ function Cookbook:RefreshPicker()
     panel.preview:SetMultilineTruncatedString(text, 2, 400, nil, true)
 end
 
+-- Rows in pick order: dishes already on her menu first, then each dish in
+-- the order it was picked.
+function Cookbook:PickOrder()
+    local rows, at = {}, self.picked_at or {}
+    for i,row in ipairs(self.rows) do rows[i] = row end
+    local index = {}
+    for i,row in ipairs(rows) do index[row] = i end
+    table.sort(rows, function(a, b)
+        local x, y = at[a.id] or 0, at[b.id] or 0
+        if x ~= y then return x < y end
+        return index[a] < index[b]
+    end)
+    return rows
+end
+
 function Cookbook:Selection()
     return self.editing_diet and self.diet or self.order
 end
@@ -506,7 +521,7 @@ function Cookbook:Refresh(reset)
     local catalog, selected = {}, {}
     local orderCount, dietCount = 0, 0
     local picks = self:Selection()
-    for _,row in ipairs(self.rows) do
+    for _,row in ipairs(self:PickOrder()) do
         if self:Matches(row) then catalog[#catalog+1] = row end
         if picks[row.id] then selected[#selected+1] = row end
         if self.order[row.id] then orderCount = orderCount + 1 end
@@ -523,7 +538,7 @@ function Cookbook:Refresh(reset)
     if stat then title = title.." ≥ "..thresholds[stat] end
     self.catalog_title:SetString(title.."  ·  "..#catalog)
     self.catalog_hint:SetString(self.filter == "all"
-        and tr("点菜品选择，点星标收藏","Select a dish to add it. Star it to keep it first.")
+        and tr("点菜品选择，先选的先做；点星标收藏","Select dishes; she cooks them in the order picked. Star one to keep it first.")
         or tr("再点当前书签可查看全部食谱","Select this bookmark again to see all recipes."))
     self.selected_title:SetString((self.editing_diet and tr("奶奶的菜单","Wickerbottom’s menu")
         or tr("当前任务","Current task")).."  ·  "..#selected)
@@ -605,6 +620,12 @@ function Cookbook:ToggleDish(id)
         return
     end
     picks[id] = not picks[id] or nil
+    -- The order she cooks in is the order dishes were picked.
+    if picks[id] then
+        self.pick_serial = (self.pick_serial or 0) + 1
+        self.picked_at = self.picked_at or {}
+        self.picked_at[id] = self.pick_serial
+    end
     if not self.editing_diet and not picks[id] then
         self.pins[id] = nil
         if self.picking == id then self:ClosePins(false) end
@@ -622,7 +643,7 @@ function Cookbook:Submit()
     if self.options.isValid and not self.options.isValid() then self:Close(); return end
     local order = {}
     local menu = self:DietChanged() and {} or nil
-    for _,row in ipairs(self.rows) do
+    for _,row in ipairs(self:PickOrder()) do
         if self.order[row.id] then order[#order+1] = Pins.Encode(row.id, self.pins[row.id]) end
         if menu and self.diet[row.id] then menu[#menu+1] = row.id end
     end

@@ -218,11 +218,15 @@ local function workArea(h,s,order,center)
     local map=TheWorld.Map
     if kind=="water" and not TheWorld.components.farming_manager then return false,"waiting for field moisture observations" end
     local group=require("wicker_crop_group")
+    -- Ripe crops follow the same rule as her own harvest: each waits only
+    -- for neighbours ripening within the group window. The order itself
+    -- waits only while a crop in the area ripens soon.
     local waitingForCrops=kind=="harvest" and group.WaitAt(center,radius)
+    local readiness={}
     local function pending(v,sampledTiles,recheck)
         if not v:IsValid() or v:HasOneOfTags(unpack(exclude)) or center:DistSq(v:GetPosition())>radius^2 then return end
         if kind=="harvest" then
-            if v.plant_def and (waitingForCrops or recheck and group.WaitAt(center,radius)) then
+            if v.plant_def and v:HasTag("pickable") and not group.Ready(v,not recheck and readiness or nil) then
                 waitingForCrops=true
                 return
             end

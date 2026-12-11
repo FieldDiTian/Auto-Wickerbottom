@@ -215,6 +215,12 @@ function Dialogs.Choose(quill, kind, sendOrder, catalog, choice)
         send(d)
     elseif kind == "cook" then
         catalog(quill,serial)
+    elseif kind == "map_move" then
+        require("wicker_map_pick").Open(player,function(x,z)
+            if draft ~= d then return end
+            d.x, d.z = x, z
+            send(d)
+        end)
     elseif kind == "manure" then
         d.awaitingStacks=true
         d.send(quill,"supplies",d)

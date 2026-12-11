@@ -199,6 +199,7 @@ function Travel:SetOnline(online,player)
         return true,"奶奶已上线 / Wickerbottom is online"
     end
     if s.offline then return true,"奶奶已下线 / Already offline" end
+    if s.swap then return false,"请先换回控制权 / Swap control back first" end
     local actor=s.actor
     if not actor or not actor:IsValid() then return false,"本分片没有奶奶 / No resident on this shard" end
     if not prepareDismiss(actor,require("wicker_quill_dismiss").DropPossessions) then
@@ -221,7 +222,7 @@ end
 
 function Travel:Dismiss(actor,dropFn)
     local resident=self.inst.components.wicker_survivor
-    if self.dismissing or not self:OwnsPlayer() or not actor or resident.actor~=actor or not actor:IsValid()
+    if self.dismissing or resident.swap or not self:OwnsPlayer() or not actor or resident.actor~=actor or not actor:IsValid()
         or type(dropFn)~="function" then return false end
     self.dismissing=true
     local ok,result=pcall(prepareDismiss,actor,dropFn)
@@ -282,6 +283,8 @@ end
 
 function Travel:CanEnter(v)
     if not self:OwnsPlayer() or self.leaving or self.durable<self.epoch then return false end
+    -- While a player has swapped control, she stays on this shard.
+    if self.inst.components.wicker_survivor.swap then return false end
     if not v or (cave(self.inst) and v.prefab~="cave_exit" or not cave(self.inst) and v.prefab~="cave_entrance_open") then return false end
     local m=paired(self,v)
     return m and v:HasTag("migrator") and m:IsActive() and not m:IsFull() or false
