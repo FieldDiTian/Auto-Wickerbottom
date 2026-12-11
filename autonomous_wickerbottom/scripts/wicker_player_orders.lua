@@ -1,7 +1,6 @@
 -- A quill requests work. The resident survivor performs it through her ordinary
 -- stategraph. Only plain order data is persisted, including committed quantities.
 local Orders={}
-local seedIntentLifetime=120
 -- Admission, status and execution share one definition for every Guide job.
 -- Each worker owns its target scan, native steps and terminal observation.
 local field="wicker_command_field"
@@ -58,6 +57,8 @@ local function status(o)
     local n=o.remaining and (" · "..(o.quantity-o.remaining).."/"..o.quantity) or ""
     if o.kind=="beefalo" and Training.Name(o.tendency) then
         n=" · "..Training.Name(o.tendency)
+    elseif o.kind=="plant" and not o.remaining then
+        n=" · 已种 "..(o.sown or 0).." / "..(o.sown or 0).." planted"
     elseif o.kind=="read" and o.book then
         n=" · "..(STRINGS.NAMES[o.book:upper()] or o.book)
     elseif o.kind=="cook" and o.dishes then
@@ -104,11 +105,10 @@ local function usableActor(actor,travel)
 end
 local function eligible(kind,item)
     if not valid(item) or not item.components.inventoryitem or item.components.inventoryitem.islockedinslot then return false end
-    if kind=="plant" then return require("wicker_command_field").IsSeed(item) end
     return kind=="manure" and require("wicker_pig_bait").Edible(item)
 end
 function Orders.SupplyList(player,quill,kind)
-    if not ownsGuide(player,quill) or (kind~="plant" and kind~="manure") then return end
+    if not ownsGuide(player,quill) or kind~="manure" then return end
     local inv,slots=player.components.inventory,{}
     for index,src in ipairs({inv,inv:GetOverflowContainer()}) do
         for slot=1,src:GetNumSlots() do
@@ -129,13 +129,6 @@ local function checkStack(inv,item,requested)
     end
     return true
 end
-local function clearSeedIntent(player)
-    local intent=player._wickerSeedIntent
-    if intent then
-        intent.timer:Cancel()
-        player._wickerSeedIntent=nil
-    end
-end
 -- The Guide holder appends to the queue. A new holder retires the previous
 -- holder's queued work, and the old head finishes its cleanup first.
 local function mayQueue(owner,player)
@@ -149,32 +142,6 @@ local function queueFull(owner)
     return "指令队列已满 / Order queue is full ("..Orders.QueueLimit..")"..queued(owner)
 end
 
-function Orders.PrepareSeeds(player,quill,item,n)
-    if not ownsGuide(player,quill) then return nil,"请先拿到指南 / Hold the Guide first" end
-    clearSeedIntent(player)
-    local owner=state()
-    local actor=owner and owner.actor
-    if not usableActor(actor,TheWorld.components.wicker_shard_travel) or not player:IsNear(actor,6) then
-        return nil,"请带着种子走到奶奶身旁 / Stand beside Wickerbottom with the seeds"
-    end
-    if not mayQueue(owner,player) then return nil,queueFull(owner) end
-    if not eligible("plant",item) then return nil,"请选择指定作物的种子 / Choose seeds for a specific crop" end
-    local ok,reason=checkStack(player.components.inventory,item,n)
-    if not ok then return nil,reason end
-    local token=(player._wickerSeedSerial or 0)+1
-    player._wickerSeedSerial=token
-    local intent={token=token,guide=quill,generation=quill._wickerAimGeneration,actor=actor,
-        item=item,quantity=n,expires=GetTime()+seedIntentLifetime}
-    player._wickerSeedIntent=intent
-    intent.timer=player:DoTaskInTime(seedIntentLifetime,function()
-        if player._wickerSeedIntent==intent then player._wickerSeedIntent=nil end
-    end)
-    return token
-end
-function Orders.CancelSeeds(player,quill,token)
-    local intent=player and player._wickerSeedIntent
-    if intent and intent.guide==quill and intent.token==token then clearSeedIntent(player) end
-end
 local function handover(player,actor,item,n)
     local inv,to=player.components.inventory,actor.components.inventory
     local ok,reason=checkStack(inv,item,n)
@@ -291,7 +258,7 @@ end
 -- need nothing from a player but an identity (areas, move, cook, read,
 -- bulbs, battle, beefalo, cancel and status). Every order then goes through
 -- the same queue, pre-emption and workers as a Guide order.
-local SCRIPTED={standby=true,end_standby=true,offline=true,till=true,chop=true,mine=true,dig=true,tend=true,water=true,harvest=true,read=true,
+local SCRIPTED={standby=true,end_standby=true,offline=true,till=true,chop=true,mine=true,dig=true,tend=true,plant=true,water=true,harvest=true,read=true,
     fertilize=true,pasture_manure=true,bulbs=true,battle=true,beefalo=true,cook=true,
     move=true,cancel=true,status=true}
 function Orders.Scripted(userid,kind,args)
@@ -373,23 +340,15 @@ function issue(owner,player,quill,kind,args)
     elseif kind=="read" then
         if not require("wicker_command_field").IsBook(args.book) then return false,"请选择可用的书 / Choose a supported book" end
         o.book=args.book
-    elseif kind=="manure" or kind=="plant" then
+    elseif kind=="manure" then
         local v=args.item
         if not eligible(kind,v) then
-            return false,"需要指定作物的种子或猪能吃的素食 / Select crop seeds or edible pig bait for this order"
+            return false,"需要猪能吃的素食 / Select edible pig bait for this order"
         end
-        if kind=="plant" then
-            local intent=player._wickerSeedIntent
-            if not intent or intent.token~=args.seedToken or intent.guide~=quill or intent.actor~=actor
-                or intent.generation~=quill._wickerAimGeneration or intent.item~=v or intent.quantity~=args.quantity
-                or GetTime()>=intent.expires then
-                return false,"请回到奶奶身旁重新选种 / Choose your seeds beside Wickerbottom again"
-            end
-            clearSeedIntent(player)
-        elseif not player:IsNear(actor,6) then
+        if not player:IsNear(actor,6) then
             return false,"请带着饲料走到奶奶旁边 / Stand beside Wickerbottom with the fodder"
         end
-        if kind=="manure" and require("wicker_pig_village").Trip() then
+        if require("wicker_pig_village").Trip() then
             return false,"奶奶正在结算上一趟猪村行程 / Wait for the current pig-village trip to finish"
         end
         o.material=v.prefab

@@ -57,7 +57,7 @@ return function(ui)
     actor.components.inventory.GetEquippedItem=noop
     local state={actor=actor}
     TheWorld.components={wicker_survivor=state}
-    TheWorld.state={}
+    TheWorld.state={season="autumn",remainingdaysinseason=10,time=0}
     TheWorld.Map.GetTileCoordsAtPoint=function()return 0,0 end
     TheWorld.Map.GetTile=function() return 1 end
     TheWorld.Map.IsPassableAtPoint=no
@@ -92,7 +92,7 @@ return function(ui)
     end
     package.loaded.wicker_player_orders=nil
     local orders=require("wicker_player_orders")
-    local h={actor=actor,nearby={},eachStock=noop,canReceive=no,held=function(_,name)
+    local h={actor=actor,nearby={},eachStock=noop,canReceive=no,counts=function() return {} end,reserved=function() return 0 end,held=function(_,name)
         for _,v in ipairs(contents) do if v.prefab==name then return v end end
     end}
     local function check(kind,args)
@@ -122,24 +122,16 @@ return function(ui)
         ui.flush("supplies")
         assert(#active.rows==1 and active.rows[1].text:find(i,1,true))
         active.rows[1].onclick();number(n)
-        if i==seeds.prefab then ui.flush("prepare_seeds") end
     end
     local function ground(root,child)
         ui.choose(root,child)
         assert(ui.cast(),"cast rejected")
     end
 
-    -- Stale material and dismissed targeting cannot create an order or debit either bag.
-    ui.choose(1,3); supply("dragonfruit_seeds",5);pc:CancelAOETargeting();ui.flush("cancel_seeds")
-    assert(not state.playerOrder and seeds.count==8 and #contents==0)
-    ui.choose(1,3); supply("dragonfruit_seeds",5);seeds.count=2
-    assert(not ui.cast() and not state.playerOrder and seeds.count==2 and #contents==0)
-    seeds.count=8
-    ui.choose(1,3); supply("dragonfruit_seeds",3)
-    player.IsNear=no -- The issuer can walk to the plot after choosing seeds beside the resident.
-    assert(ui.cast() and seeds.count==5 and contents[1].count==3)
-    player.IsNear=yes
-    run("plant","no open growing space",{}, {material=seeds.prefab,quantity=3,remaining=3})
+    -- Sowing marks only the plot; the player's seeds stay in the player's bag.
+    ground(1,3)
+    assert(seeds.count==8 and #contents==0)
+    run("plant","Out of seeds")
 
     ground(1,1);run("till","no vacant tillable spots")
     ground(1,2);run("water","field moisture observations")
@@ -162,7 +154,7 @@ return function(ui)
     assert(not active and not state.playerOrder and messages[#messages]:find("Carry vegetable fodder",1,true))
     petals.components.edible.foodtype=FOODTYPE.VEGGIE
     ui.choose(5,1);supply("petals",4);ui.flush("issue")
-    assert(petals.count==4 and contents[2].count==4)
+    assert(petals.count==4 and contents[1].prefab=="petals" and contents[1].count==4)
     run("manure","Waiting for a home hearth",{}, {material=petals.prefab,quantity=4,remaining=4})
     ui.choose(5,2);ui.flush("issue");run("pasture_manure","Waiting for a home hearth")
     ground(5,3);run("fertilize","Waiting for farm soil",nil,{mode="farm"})

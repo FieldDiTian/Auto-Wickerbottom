@@ -20,7 +20,6 @@ end
 local function discard(d)
     if draft~=d then return end
     draft = nil
-    if d and d.seedToken then d.send(d.quill,"cancel_seeds",d) end
 end
 function Dialogs.Reset()
     discard(draft)
@@ -84,7 +83,6 @@ function Dialogs.SupplyList(ticket,kind,slots)
     local d=draft
     if not d or d.ticket~=ticket or d.kind~=kind or not current(d) or not d.awaitingStacks or type(slots)~="string" then return end
     d.awaitingStacks=nil
-    local planting = d.kind == "plant"
     local rows = {}
     local inventory = d.player.replica.inventory
     local containers={inventory,inventory:GetOverflowContainer()}
@@ -100,39 +98,21 @@ function Dialogs.SupplyList(ticket,kind,slots)
         end
     end
     if #rows == 0 then
-        return notice(planting and label("请先带上想种的作物种子。","Carry seeds for the crop you want to sow.")
-            or label("请先带上可喂疯猪的素食，如花瓣或荧光果。","Carry vegetable fodder such as petals or light bulbs."))
+        return notice(label("请先带上可喂疯猪的素食，如花瓣或荧光果。","Carry vegetable fodder such as petals or light bulbs."))
     end
-    choices(planting and label("交给奶奶哪种种子？","Which seeds will you give her?") or label("交给奶奶哪种饲料？","Which fodder will you give her?"),
+    choices(label("交给奶奶哪种饲料？","Which fodder will you give her?"),
         label("请站在奶奶身旁交付。","Stand beside Wickerbottom to hand over supplies."),rows,function(row)
             if not current(d) then return end
             if not row.item:IsValid() then return notice(label("这一叠物品已移动。","That stack has moved.")) end
             d.item = row.item
             local title = string.format("%s × 1–%d",row.item:GetDisplayName(),row.count)
-            local button = planting and label("选种植地点","Choose plot") or label("交付并下令","Give and order")
+            local button = label("交付并下令","Give and order")
             numberDialog(title,row.count,row.count,button,function(count)
                 if not current(d) then return end
                 d.quantity = count
-                if planting then
-                    d.awaitingSeed=true
-                    d.send(d.quill,"prepare_seeds",d)
-                else
-                    send(d)
-                end
+                send(d)
             end)
         end)
-end
-
-function Dialogs.SeedReady(ticket,token,message)
-    local d=draft
-    if not d or d.ticket~=ticket or d.kind~="plant" or not current(d) or not d.awaitingSeed then return end
-    d.awaitingSeed=nil
-    if type(token)~="number" or token<1 then
-        draft=nil
-        return notice(message)
-    end
-    d.seedToken=token
-    aim(d)
 end
 
 -- Each page carries server nutrition values and part of the saved shared menu.
@@ -235,7 +215,7 @@ function Dialogs.Choose(quill, kind, sendOrder, catalog, choice)
         send(d)
     elseif kind == "cook" then
         catalog(quill,serial)
-    elseif kind == "plant" or kind == "manure" then
+    elseif kind == "manure" then
         d.awaitingStacks=true
         d.send(quill,"supplies",d)
     elseif require("wicker_quill_target").Kinds[kind] then

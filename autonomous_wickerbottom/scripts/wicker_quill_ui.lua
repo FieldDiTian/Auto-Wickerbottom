@@ -44,7 +44,7 @@ local submenus = {
     farm_menu = {
         {"till", "锄这片田", "Till this area", "golden_farm_hoe.tex"},
         {"water", "给这片作物浇水", "Water these crops", "wateringcan.tex"},
-        {"plant", "播种指定作物", "Sow chosen seeds", "dragonfruit_seeds.tex"},
+        {"plant", "在这片田播种（先用她背包里的种子）", "Sow this plot (her pack's seeds first)", "dragonfruit_seeds.tex"},
         {"tend", "照料这片作物", "Tend these crops", "friendlyfruitfly.png", GetMinimapAtlas},
     },
     axe_menu = {
@@ -82,25 +82,19 @@ end
 
 local function orderArgs(player,kind,quantity,book,item)
     local args = {}
-    if kind == "bulbs" or kind == "plant" or kind == "manure" then
+    if kind == "bulbs" or kind == "manure" then
         if type(quantity) ~= "number" or quantity < 1 or quantity > 2147483647 or quantity ~= math.floor(quantity)
             or (kind == "bulbs" and quantity > 999) then
             return nil,"数量无效。 / Invalid quantity."
         end
         args.quantity = quantity
     end
-    if kind == "plant" or kind == "manure" then
+    if kind == "manure" then
         if type(item) ~= "table" or not item.IsValid or not item:IsValid() or not item.components.inventoryitem
             or item.components.inventoryitem:GetGrandOwner() ~= player then
             return nil,"物资已不在你的背包里。 / The selected stack is no longer in your pack."
         end
         args.item = item
-        if kind=="plant" then
-            if type(book)~="number" or book<1 or book~=math.floor(book) then
-                return nil,"请先在奶奶身旁选种 / Choose seeds beside Wickerbottom first"
-            end
-            args.seedToken=book
-        end
     elseif kind == "cook" then
         args.dishes, args.pins = require("wicker_dish_pins").Split(require("wicker_command_recipes").Decode(book))
         if not args.dishes then return nil,"请选择至少一道料理 / Select at least one dish" end
@@ -148,12 +142,6 @@ local function supplies(player,quill,kind,ticket)
     if slots then
         api.SendModRPCToClient(api.GetClientModRPC(namespace,"supply_list"),player.userid,ticket,kind,slots)
     end
-end
-
-local function prepareSeeds(player,quill,ticket,item,count)
-    if not player or not player.userid or type(ticket)~="number" then return end
-    local token,reason=require("wicker_player_orders").PrepareSeeds(player,quill,item,count)
-    api.SendModRPCToClient(api.GetClientModRPC(namespace,"seed_ready"),player.userid,ticket,token or 0,reason or "")
 end
 
 local function visibleBooks(player, quill, ticket)
@@ -298,12 +286,6 @@ local function send(quill, kind, args)
     if kind=="supplies" then
         api.SendModRPCToServer(api.GetModRPC(namespace,kind),quill,args.kind,args.ticket)
         return
-    elseif kind=="prepare_seeds" then
-        api.SendModRPCToServer(api.GetModRPC(namespace,kind),quill,args.ticket,args.item,args.quantity)
-        return
-    elseif kind=="cancel_seeds" then
-        api.SendModRPCToServer(api.GetModRPC(namespace,kind),quill,args.seedToken)
-        return
     end
     if kind=="cookbook_submit" then
         api.SendModRPCToServer(api.GetModRPC(namespace,kind),quill,args.ticket,table.concat(args.dishes,","),
@@ -316,11 +298,11 @@ local function send(quill, kind, args)
     end
     if needsPoint[kind] and TheWorld.ismastersim then
         -- A listen-server's own CASTAOE can begin in this same input callback.
-        aim(ThePlayer,quill,kind,args.quantity,args.seedToken or args.book,args.x,args.z,args.item)
+        aim(ThePlayer,quill,kind,args.quantity,args.book,args.x,args.z,args.item)
     else
         local rpc = needsPoint[kind] and "aim" or "issue"
         api.SendModRPCToServer(api.GetModRPC(namespace,rpc), quill, kind, args.quantity or 0,
-            kind=="cook" and table.concat(args.dishes,",") or args.seedToken or args.book or args.tendency or "", args.x or 0, args.z or 0, args.item)
+            kind=="cook" and table.concat(args.dishes,",") or args.book or args.tendency or "", args.x or 0, args.z or 0, args.item)
     end
 end
 
@@ -589,15 +571,8 @@ function Quill.Register(env)
     env.AddModRPCHandler(namespace,"aim",aim)
     env.AddModRPCHandler(namespace,"issue",issue)
     env.AddModRPCHandler(namespace,"supplies",supplies)
-    env.AddModRPCHandler(namespace,"prepare_seeds",prepareSeeds)
-    env.AddModRPCHandler(namespace,"cancel_seeds",function(player,quill,token)
-        require("wicker_player_orders").CancelSeeds(player,quill,token)
-    end)
     env.AddClientModRPCHandler(namespace,"supply_list",function(ticket,kind,slots)
         require("wicker_quill_dialogs").SupplyList(ticket,kind,slots)
-    end)
-    env.AddClientModRPCHandler(namespace,"seed_ready",function(ticket,token,message)
-        require("wicker_quill_dialogs").SeedReady(ticket,token,message)
     end)
     env.AddModRPCHandler(namespace,"books",visibleBooks)
     env.AddModRPCHandler(namespace,"dishes",visibleDishes)

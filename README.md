@@ -8,7 +8,7 @@ Autonomous Wickerbottom adds a server-controlled Wickerbottom to *Don’t Starve
 
 可在 Steam 创意工坊订阅。Subscribe on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3850506692).
 
-从发布页下载 `autonomous_wickerbottom-0.3.10.zip`，解压到游戏的 `mods` 目录。装好后应能找到 `mods/autonomous_wickerbottom/modinfo.lua`。[下载模组 / Download the mod](https://github.com/FieldDiTian/autonomous-wickerbottom/releases/latest)
+从发布页下载 `autonomous_wickerbottom-0.3.11.zip`，解压到游戏的 `mods` 目录。装好后应能找到 `mods/autonomous_wickerbottom/modinfo.lua`。[下载模组 / Download the mod](https://github.com/FieldDiTian/autonomous-wickerbottom/releases/latest)
 
 Download the install ZIP from the release page and extract it into the game's `mods` folder. To install from source instead, clone the repository and copy its `autonomous_wickerbottom` folder into `mods`.
 
@@ -53,7 +53,7 @@ If an older save already has a resident but lacks her release coordinates, relea
 
 | 菜单 / Menu | 用法 / How it works | 何时完成 / When the order finishes |
 | --- | --- | --- |
-| 农务和采收 / Farm work and harvest | 选一片田锄地、浇水、照料或采收。播种时先站在奶奶身边，选种子和数量，再标记田地。 / Mark a field to till, water, tend or harvest. To sow a specific crop, choose a seed stack and quantity beside her, then mark the field. | 锄完圈内可用耕点、浇足缺水地块、逐株照料或采完本轮作物。播种以种子用完或田地种满结算，并报告余种。 / All usable sites are tilled, dry crop tiles watered, or eligible plants tended or harvested. Sowing ends when the seeds run out or the plot is full, with unused seeds reported. |
+| 农务和采收 / Farm work and harvest | 选一片田锄地、浇水、照料或采收。播种只需标记田地，她先用背包里的种子，不够再取家里的。 / Mark a field to till, water, tend or harvest. To sow, mark the plot: she plants seeds from her own pack first, then seeds from home. | 锄完圈内可用耕点、浇足缺水地块、逐株照料或采完本轮作物。播种以种子用完或田地种满结算，剩下的种子放回冰箱。 / All usable sites are tilled, dry crop tiles watered, or eligible plants tended or harvested. Sowing ends when the seeds run out or the plot is full; leftover seeds go back to the Ice Box. |
 | 斧头 / Tools | 选开采、砍伐或挖掘，再圈出要处理的地方。砍完树她会捡木头、铲树桩。 / Mark an area to mine, chop or dig. After felling trees she gathers the logs and digs up the stumps. | 砍伐要收木头、清树桩。开采和挖掘要处理完圈内对应目标并收取本次掉落物。 / Chopping includes logs and stumps. Mining and digging include all eligible marked targets and their collectible drops. |
 | 做饭 / Cooking | 「当前任务」里每选一道菜就做一锅放进冰箱。「奶奶的菜单」决定她饿了优先给自己做什么。点星标可以收藏常做的菜。点已选菜旁的锅可指定最多四样食材。 / Each dish in **Current task** requests a batch for the Ice Box. Add dishes to **Wickerbottom’s menu** to set her own meal preferences. Star a recipe to find it again. Use the pot button beside a chosen dish to pin up to four ingredients. | 每道菜以实际入冰箱为准。缺料时保留已冷藏的菜，等补料后接着做。 / Each dish counts when stored. After a shortage, she cooks the missing dishes when ingredients arrive. |
 | 魔法书 / Spellbooks | 点书本，从轮盘选书和朗读的位置。身上和书架都没有能读的书时，她先用家里的材料做一本。她会留一次使用次数，读完归架恢复耐久。站在她身旁的玩家不需要科技站，也能制作全部魔法书和书架。 / Choose a book and where she should stand. If no copy is ready, she first makes one from home stock. She keeps one use in reserve and returns the book to recharge. Players standing near her can craft every spellbook and the Bookcase without any station. | 在标记处完成朗读，核对用掉的耐久，归还从书架借的书。 / She reads at the mark, checks the spent charge and returns the borrowed copy. |

@@ -269,6 +269,9 @@ local function seeds(house,stock)
     return result,remaining
 end
 
+-- Seed kinds in stock, best crop for the season first.
+Farm.SeedChoices=function(house,stock) return seeds(house,stock) end
+
 local function soil(tile)
     return {TheWorld.components.farming_manager:GetTileNutrients(TheWorld.Map:GetTileCoordsAtPoint(tile:Get()))}
 end

@@ -48,7 +48,7 @@ function map:GetEntitiesOnTileAtPoint(x,y,z)
     return list
 end
 map.CanTillSoilAtPoint=no; map.IsPassableAtPoint=yes; map.IsDeployPointClear=yes
-TheWorld={ismastersim=true,Map=map,state={},components={wicker_survivor={},wicker_hearth={farmPlans={active={}}},
+TheWorld={ismastersim=true,Map=map,state={season="autumn",remainingdaysinseason=10,time=0},components={wicker_survivor={},wicker_hearth={farmPlans={active={}}},
     farming_manager={IsSoilMoistAtPoint=function(_,x,y,z)return (moisture[map:GetTileCoordsAtPoint(x,y,z)] or 0)>0 end}}}
 TheSim={}
 function TheSim:FindEntities(x,y,z,r,must,cant,one)
@@ -71,12 +71,16 @@ package.loaded.wicker_books={Rules={book_silviculture=true}}
 package.loaded.wicker_foraging={SafeAt=yes}
 package.loaded.wicker_dark={WorkAccess=yes}
 local Field=require("wicker_command_field")
-local actor={components={inventory={}},ListenForEvent=function()end,GetPosition=function()return actorPos end}
+local actor={components={inventory={GetNumSlots=function()return 0 end,GetOverflowContainer=function()end}},
+    ListenForEvent=function()end,GetPosition=function()return actorPos end}
 function actor:GetDistanceSqToInst(v)return actorPos:DistSq(v.pos) end
-local seed={prefab="potato_seeds",IsValid=yes,components={farmplantable={},inventoryitem={GetGrandOwner=function()return actor end}}}
+local seed={prefab="potato_seeds",IsValid=yes,HasTag=function(_,t)return t=="deployedfarmplant" end,
+    components={farmplantable={},inventoryitem={GetGrandOwner=function()return actor end}}}
+local carried=1 -- potato seeds in her pack
 local h={actor=actor,available=yes,canReceive=yes,freeSlots=function()return 3 end,
     held=function(_,name)if name=="potato_seeds" then return seed end end,
     reserved=function()return 0 end,counts=function()return {} end,
+    eachStock=function(_,visit) if carried>0 then visit(seed,true) end end,
     submit=function(a)action=a end,action=function(_,v,act,item,valid,settled)
         assert(valid());action={target=v,action=act,valid=valid,settled=settled};return true
     end}
@@ -140,19 +144,32 @@ b.gone=true;assert(action.settled({wickerPicked=true}))
 assert(Field.Work(h,s,order)=="done" and c:IsValid())
 local nearHole=entity("farm_soil",8,0,{soil=true})
 local farHole=entity("farm_soil",24,0,{soil=true})
-order={kind="plant",id=4,x=6,z=0,remaining=1,material="potato_seeds"}
-assert(Field.Work(h,s,order) and action.target==nearHole and order.remaining==1)
+order={kind="plant",id=4,x=6,z=0}
+assert(Field.Work(h,s,order) and action.target==nearHole and not order.sown,"the seeds in her pack go in first")
 nearHole.gone=true
-assert(not action.valid() and not action.settled(),"lost mound must not consume the delivery")
+assert(not action.valid() and not action.settled(),"a lost mound counts no planting")
 nearHole.gone=false
 assert(Field.Work(h,s,order) and action.action==ACTIONS.PLANTSOIL)
 nearHole.gone=true;plant(8)
-assert(action.settled() and order.remaining==0 and Field.Work(h,s,order)=="done")
+carried=0
+local finished,why=Field.Work(h,s,order)
+assert(action.settled() and order.sown==1 and finished=="done" and why:find("Out of seeds"),"no seed left in the pack or at home")
 assert(farHole:IsValid() and Field.Work(h,{danger="hot"},order)==false)
-order={kind="plant",id=5,x=7.99,z=0,remaining=1,material="potato_seeds"}
+carried=1
+order={kind="plant",id=5,x=7.99,z=0}
 assert(not Field.Work(h,s,order),"a mound 16.01 away must stay untouched")
 order.x=8
 assert(Field.Work(h,s,order) and action.target==farHole,"a mound exactly 16 away is included")
+-- With nothing in her pack she brings seeds from home stock for the plot.
+carried=0
+local fetched
+h.counts=function()return {potato_seeds=5} end
+h.fetch=function(_,name,n,valid) fetched=name.."x"..n;return valid() end
+h.target=function(_,_,n) return n end
+TheWorld.state.season="autumn"
+potato.good_seasons={autumn=true};potato.grow_time={seed={1,1},sprout={1,1},small={1,1},med={1,1}}
+assert(Field.Work(h,s,order) and fetched=="potato_seedsx5","home seeds are fetched when the pack has none")
+carried=1;h.counts=function()return {} end;h.fetch=nil
 local dense=soilOverlay(12)
 for i=1,9 do
     local crop=plant(11+i*.2)
@@ -172,12 +189,12 @@ print("PASS four-turf tending, watering, harvesting and sowing boundaries, teamm
 -- Preserve a temporarily blocked or tillable job even when it has no ready mound.
 local priorMap,priorPos=map.GetTile,actorPos
 function map:GetTile(x,z) return x==3 and z==0 and WORLD_TILES.FARMING_SOIL or 1 end
-order={kind="plant",id=6,x=12,z=0,quantity=40,remaining=31,material="potato_seeds"}
+order={kind="plant",id=6,x=12,z=0,sown=9}
 actorPos=Vector3(45,0,0)
 assert(Field.Work(h,s,order)==true and action.action==ACTIONS.WALKTO)
 actorPos=tile
 local settled,reason=Field.Work(h,s,order)
-assert(settled=="done" and reason:find("31") and order.remaining==31)
+assert(settled=="done" and reason:find("full") and order.sown==9)
 local oneCrop=map:GetEntitiesOnTileAtPoint(tile:Get())[1]
 oneCrop.gone=true
 assert(Field.Work(h,s,order)==false,"a temporary native till blocker does not prove occupancy")
@@ -190,9 +207,9 @@ hole.gone=true
 local till=Field.TillPoint
 map.CanTillSoilAtPoint=function(_,x,y,z) return x>13 and z>1 end
 Field.TillPoint=function(_,p,needed) assert(p.x>13 and p.z>1 and needed());return true end
-assert(Field.Work(h,s,order)==true and order.remaining==31)
+assert(Field.Work(h,s,order)==true and order.sown==9)
 Field.TillPoint,map.CanTillSoilAtPoint,map.GetTile,actorPos=till,no,priorMap,priorPos
-print("PASS inspected full sowing area releases 31 unspent seeds, interrupted and tillable plots stay active")
+print("PASS an inspected full sowing area ends the order; interrupted and tillable plots stay active")
 
 -- Standalone tilling may not collapse the team's existing mounds. The native
 -- game's CanTillSoilAtPoint deliberately ignores soil, including neighbouring tiles.

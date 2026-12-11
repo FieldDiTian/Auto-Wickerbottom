@@ -28,26 +28,86 @@ end
 
 Field.TillPoint=Farm.TillPoint
 
-local function plant(h,s,order,center)
-    local remaining=order.remaining or 0
-    if remaining<=0 then return "done","all delivered seeds planted" end
-    local name=order.material
-    local seed=h:held(name)
-    local function supplied()
-        return seed and seed:IsValid() and Field.IsSeed(seed) and not seed.components.inventoryitem.islockedinslot
-            and seed.components.inventoryitem:GetGrandOwner()==h.actor and order.remaining>0
+local function isFarmSeed(item)
+    return item.components.farmplantable~=nil and item:HasTag("deployedfarmplant")
+        and not item.components.inventoryitem.islockedinslot
+end
+
+-- Seed kinds for the marked plot: whatever she carries first (most first),
+-- then home stock, best crop for the season first.
+local function seedKinds(h)
+    local carried,order={},{}
+    h:eachStock(function(v,own)
+        if own and isFarmSeed(v) then
+            carried[v.prefab]=(carried[v.prefab] or 0)+(v.components.stackable and v.components.stackable:StackSize() or 1)
+        end
+    end)
+    for name in pairs(carried) do order[#order+1]=name end
+    table.sort(order,function(a,b) return carried[a]>carried[b] or carried[a]==carried[b] and a<b end)
+    local stock=h:counts()
+    for _,choice in ipairs(Farm.SeedChoices(h,stock)) do
+        local name=choice.def.seed
+        if not carried[name] then order[#order+1]=name end
     end
+    return order,carried,stock
+end
+
+-- When the plot is done, leftover seeds go back to the ice box.
+local function returnSeeds(h)
+    local Storage=require("wicker_storage")
+    local inv=h.actor.components.inventory
+    for _,src in ipairs({inv,inv:GetOverflowContainer()}) do
+        for slot=1,src:GetNumSlots() do
+            local item=src:GetItemInSlot(slot)
+            if item and isFarmSeed(item) then
+                local n=item.components.stackable and item.components.stackable:StackSize() or 1
+                local store=Storage.Destination(h,item,n,"icebox") or Storage.Destination(h,item,n)
+                if store then
+                    return h:atContainer(store,function()
+                        return src:GetItemInSlot(slot)==item and Storage.Put(h,src,slot,item,store,n)>0
+                    end,nil,"RETURN_SEEDS")
+                end
+            end
+        end
+    end
+end
+
+local function plant(h,s,order,center)
     local radius=Area.Radius("plant")
-    local site,hasWork,full=Farm.OrderSlot(h,s.home,center,radius,name,function(p) return canStand(h,p) end)
+    local safe=function(p) return canStand(h,p) end
+    local kinds,carried,stock=seedKinds(h)
+    local site,name,waiting,full
+    for _,kind in ipairs(kinds) do
+        local hasWork,isFull
+        site,hasWork,isFull=Farm.OrderSlot(h,s.home,center,radius,kind,safe)
+        if site then name=kind;break end
+        waiting=waiting or hasWork
+        full=full or isFull
+    end
     if not site then
-        if full then
+        if waiting then return false,"waiting for safe access to the remaining planting sites" end
+        -- A blocked spot may clear; only a full plot or no seed at all ends the order.
+        if #kinds>0 and not full then return false,"no open spot for the seeds in stock yet" end
+        if full and not order.plotFull then
             local walking,reason=Field.VisitForInspection(h,center,radius)
             if walking~=nil then return walking,reason end
-            return "done",string.format("标记田地已种满，%d 粒未播 / Marked plot full, %d seeds unsown",remaining,remaining)
+            order.plotFull=true -- seen full up close; no need to walk back after the ice box
         end
-        return false,hasWork and "waiting for safe access to the remaining planting sites" or "no open growing space for the delivered seeds"
+        if returnSeeds(h) then return true end
+        local sown=order.sown or 0
+        if full then return "done",string.format("标记田地已种满，种下 %d 颗 / Marked plot full, %d planted",sown,sown) end
+        return "done",string.format("没有种子了，种下 %d 颗 / Out of seeds, %d planted",sown,sown)
     end
-    if not supplied() then return false,"waiting for the delivered "..name end
+    if not carried[name] then
+        -- Bring enough of this kind from home for the rest of the plot.
+        local want=math.min(9,(stock[name] or 0)-h:reserved(name))
+        return h:fetch(name,want,function() return Farm.OrderSlotReady(site,name) end)
+    end
+    local seed=h:held(name)
+    local function supplied()
+        return seed and seed:IsValid() and not seed.components.inventoryitem.islockedinslot
+            and seed.components.inventoryitem:GetGrandOwner()==h.actor
+    end
     local p=site.point
     local function needed()
         return supplied() and Farm.OrderSlotReady(site,name) and canStand(h,p)
@@ -58,9 +118,9 @@ local function plant(h,s,order,center)
     if site.hole then
         return h:action(site.hole,ACTIONS.PLANTSOIL,seed,needed,function()
             if not Farm.OrderSown(h,p,name) then return false end
-            order.remaining=order.remaining-1
+            order.sown=(order.sown or 0)+1
             return true
-        end,"PLANT_DELIVERED_SEED")
+        end,"PLANT_ORDER_SEED")
     end
     return Field.TillPoint(h,p,needed,"TILL_QUILL_PLOT")
 end

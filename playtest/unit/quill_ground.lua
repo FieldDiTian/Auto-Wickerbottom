@@ -143,8 +143,8 @@ Prefabs,STRINGS={}, {NAMES={}}
 for _,id in ipairs(require("wicker_book_catalog").Ordered) do Prefabs[id]=true end
 local slot={farm=1,harvest=2,beefalo=4,manure=5,axe=7,battle=8,read=9}
 local areaLabels={
-    zh={"锄这片田","给这片作物浇水","播种指定作物","照料这片作物"},
-    en={"Till this area","Water these crops","Sow chosen seeds","Tend these crops"},
+    zh={"锄这片田","给这片作物浇水","在这片田播种（先用她背包里的种子）","照料这片作物"},
+    en={"Till this area","Water these crops","Sow this plot (her pack's seeds first)","Tend these crops"},
 }
 for _,code in ipairs({"zh","en"}) do
     locale=code
@@ -264,7 +264,6 @@ end
 local n=#issued
 handlers.issue(player,quill,"tend",0,"",3,4)
 assert(#issued==n)
-local seed={components={inventoryitem=quill.components.inventoryitem},IsValid=yes}
 -- Only isolate the popup here; the material chooser and transfer run in the final pass.
 local dialogs=require("wicker_quill_dialogs")
 local function selectLeaf(root,child)
@@ -274,32 +273,12 @@ local function selectLeaf(root,child)
     dialogs.Choose=original
     return wheel:GetSelectedSpell()
 end
-local plantId=selectLeaf(slot.farm,3)
-handlers.aim({},quill,"plant",3,7,3,4,seed)
-pc:DoAction(groundAction(cursor,quill),quill)
-assert(not buffered)
-local function aimSeed() handlers.aim(player,quill,"plant",3,7,3,4,seed) end
-aimSeed()
-pc:DoAction(groundAction(Vector3(5,0,4),quill),quill)
-assert(not buffered)
-selectLeaf(slot.farm,2)
-aimSeed()
-pc:DoAction(groundAction(cursor,quill),quill)
-assert(not buffered,"another child of the same menu must not consume the seeds")
-assert(wheel:SelectSpell(plantId))
-pc:DoAction(groundAction(cursor,quill),quill)
-assert(not buffered,"a rejected receipt must be staged again")
-aimSeed()
-pc:DoAction(groundAction(cursor,quill),quill)
-assert(buffered and #issued==n)
-quill.events.ondropped(quill)
-quill.events.onputininventory(quill)
-assert(not EntityScript.PerformBufferedAction(player) and #issued==n)
-buffered=nil
-aimSeed()
+-- Sowing is a plain area order: no seeds are chosen or handed over.
+selectLeaf(slot.farm,3)
+handlers.aim(player,quill,"plant",0,"",3,4)
 pc:DoAction(groundAction(cursor,quill),quill)
 finish("plant")
-assert(issued[n+1].args.item==seed and issued[n+1].args.quantity==3)
+assert(issued[n+1].args.item==nil and issued[n+1].args.quantity==nil,"the sow order carries only the plot")
 local function bookIndex(name)
     for i,item in ipairs(wheel.items[slot.read].nestedwheel.items) do
         if item.book==name then return i end
@@ -339,7 +318,7 @@ do
     assert(sent,"End stand-by is sent at once")
     quill._wickerStandby:set(false)
 end
-print("PASS bilingual labels, four-turf preview and ping, native quill mouse and controller point casting, remote RPCs, cancellation, book/seed receipt and duplicate suppression")
+print("PASS bilingual labels, four-turf preview and ping, native quill mouse and controller point casting, remote RPCs, cancellation, book receipt and duplicate suppression")
 
 -- Run the installed spells' own target scans, then request the actual catalog
 -- through the Guide. Click each book and compare its preview and its cast ping.

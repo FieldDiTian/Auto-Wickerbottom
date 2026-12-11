@@ -1,66 +1,78 @@
-[h1]让维克巴顿来帮你看家[/h1]
-你来摆锅、冰箱、书架和箱子，奶奶会用家里的东西干活。她会挨饿、掉理智，也会受伤。遇险时，她先顾自己，安全后再回去把活做完。
+[h1]自主维克巴顿[/h1]
+mod 已在 GitHub 开源：[url=https://github.com/FieldDiTian/autonomous-wickerbottom]https://github.com/FieldDiTian/autonomous-wickerbottom[/url]
+灵感来自我和 clever liang 玩双人档时，每次刷资源都要先换成维克巴顿，刷完再换回原来的人物。于是我想做一个平时在家自主完成家务、也能听玩家命令的机器人，同时尊重原版生存模式的玩法。机器人与玩家属性完全一致：会饿、会掉理智、会受伤，也会死。
 
-[h2]第一次召唤[/h2]
-在你想建家的位置释放奇点，这里就是奶奶的家园原点。到灵子分解器旁，分别制作两件物品，每种材料各一个。
+模组基于传统的机器人控制循环（观察、排优先级、执行原版动作），没有用机器学习或大模型。
+
+[h2]如何使用[/h2]
+在灵子分解器旁制作维克巴顿奇点（噩梦燃料、莎草纸、告密的心）和维克巴顿指南（噩梦燃料、莎草纸、羽毛笔）。把奇点放在地上召唤机器人，放置处就是她家的原点。地表和洞穴共用一个机器人。
+用维克巴顿指南给机器人发令，拿着指南的人就是发令的人。机器人会优先处理玩家的命令，但遇到危险、饿了或天黑没光时会先保命，处理完再回去接着做。
+
+[h2]具体功能[/h2]
+右键维克巴顿指南打开命令轮盘，点击图标展开二级菜单或者直接发令。需要选地点的命令，左键确认，右键取消。
 [list]
-[*][b]维克巴顿奇点[/b]需要噩梦燃料、莎草纸和告密的心。把奇点丢在地上，纸烧尽后，奶奶就来了。
-[*][b]维克巴顿指南[/b]需要噩梦燃料、莎草纸和羽毛笔。
+[*]农务：锄地、浇水、播种、照料、采收。
+[*]做饭：选要做的菜放进冰箱，也可以设定她自己饿了吃什么；点菜旁的锅可以指定下锅食材。
+[*]驯牛、喂疯猪换便便、去草原捡便便、施肥、补荧光果。
+[*]开矿、砍树、挖掘、备战。
+[*]在指定地点读魔法书。
+[*]查看或撤回命令、到指定地点待机、到指定地点下线。
 [/list]
+需要注意的是：最好在烹饪里定义好机器人的食谱和可以使用的原料，不然机器人会自己挑选食材做饭吃。
+有一些功能加了便捷化设置：比如让她在指定地点读魔法书时，如果身上和书架上都没有这本书，她会用家里的材料先做一本。站在她身边的玩家不需要科技站也能做魔法书和书架。
 
-[h2]怎么用维克巴顿指南下令[/h2]
-把「维克巴顿指南」放在物品栏，右键点指南打开轮盘，再左键点图标。图标打开子轮盘时，再左键选具体指令。需要选地点的任务会出现地面预览。把虚线圈移到要处理的地方，左键确认，右键取消选点。做饭、补货等指令按各自的界面提交。
+[h2]种植与耕地[/h2]
+平时她会先把田种满，每批一到两种作物，优先种应季的；巨大作物的配比只在同样能种满时才用。用指南下播种命令只需要标出田地：她先用自己背包里的种子，不够再用家里的，种完把剩下的放回冰箱。想种什么，就先把那种种子放进她的背包。
 
-[h2]轮盘图标代表什么[/h2]
-从最上方的火龙果开始，顺时针看。
-[list]
-[*][b]火龙果 · 农务[/b]。金锄头锄地，水壶浇水，种子播种，果蝇照料作物。播种时带上种子，站在奶奶身边选种子和数量，点「选种植地点」，再左键标出田地。
-[*][b]树枝 · 采收[/b]。直接标出一片田，让她采收成熟作物。
-[*][b]肉丸 · 做饭与自用菜单[/b]。在左页选菜。选「当前任务」时，每道菜做一锅放进家里的冰箱。选「奶奶的菜单」时，设置她饿了优先做或吃的菜。用左侧标签切换两种菜单，已选的菜会列在右页；点菜旁的锅可指定下锅食材。点星收藏，上方标签可切换「我的收藏」「高饱食」「高回血」「高理智」和「其他料理」。选完点「确定」。
-[*][b]牛铃 · 驯牛[/b]。点子轮盘里的牛，给家里的皮弗娄牛选战牛、行牛、宠物牛或普通牛。
-[*][b]便便 · 粪肥[/b]。猪人是喂疯猪换便便，站在奶奶身边选素食和数量再下令。皮弗娄牛是去草原捡便便。便便桶是给选中的田施肥。
-[*][b]荧光果 · 补货[/b]。填入要新存进家里冰箱的荧光果数量，再点「下令」。
-[*][b]斧头 · 工具[/b]。子轮盘里鹤嘴锄开矿，斧头砍树，铲子挖掘。选工具后标出区域。砍树时她也会收木头、铲树桩。
-[*][b]长矛 · 战备[/b]。让她准备自己的武器和护具。
-[*][b]书本 · 魔法书[/b]。选书，再左键选朗读位置。身上和家里书架都没有能读的书时，她先用家里箱子和冰箱里的材料做一本。她会留一次使用次数，读完把书放回架上。站在她身旁的玩家不需要科技站，也能制作全部魔法书和书架。
-[*][b]莎草纸 · 查看或撤回指令[/b]。放大镜看进度和等待原因，红叉撤回当前指令，手杖选移动地点。帐篷让奶奶到指定地点待机：除了你的指令和保命需要，她就在那里等着，做完指令也会回去；待机时同一个按钮变成“解除待机”。针筒让奶奶上线，草席让她走到你选的地点下线，身上的物品掉在那里。
-[/list]
-地表和洞穴共用一本指南。拿到指南的玩家可以查看或撤回上一位持书人发出的指令。
+[h2]使用物品的逻辑[/h2]
+玩家可以右键机器人打开她的背包，拿走或递给她物品（Shift 点击直接拿进自己的物品栏，装备栏只能看）。机器人会优先使用身上的物品。
 
-订阅后，房主在世界的「服务器模组」栏启用。所有玩家都需要加载本模组。有洞穴的世界请在地表和洞穴都启用，两个分片共用一位奶奶。
+[h2]季节、饱食度、理智、战斗[/h2]
+机器人会自己维持三维并躲避怪物。不同季节会使用对应的衣物和暖石，衣物耐久低时会自己修补。会自己躲避亮茄，boss 袭击时会自己跑出家的范围，安全后再回来。一件家务卡住超过 40 秒（比如缺材料），她会先去做别的，东西到了再接着做。
+
+[h2]bug 反馈[/h2]
+直接在创意工坊评论即可。mod 还在开发过程中，遇到机器人的行为 bug 请具体描述她在做什么、为什么卡住，最好附上指南里放大镜显示的状态，方便我复现。
+已在 GitHub 开源，如果你直接修复了 bug，提 PR 即可。
+针对小众需求后续会看情况慢慢加。比如现在还没做但已经考虑到的情况：如果家里种的不是树枝而是荆棘灌木，机器人不会收荆棘灌木；机器人不会用镰刀收获；以及对棱镜、能力勋章、神话书说等改变玩法的 mod 的支持。本人是原版玩家，完全没测试过兼容性。
 
 [img]https://images.steamusercontent.com/ugc/15021529139287138844/CD0E28F1B704245406F0FBFF312F9DF79A119E0E/[/img]
 
 [h1]Autonomous Wickerbottom[/h1]
-Release the Singularity where you want her home to be. Leave tools, food and books at home and Wickerbottom will use them to look after the camp. She needs food and light just like a player. She can put a job on hold to get out of danger.
+The source is on GitHub: [url=https://github.com/FieldDiTian/autonomous-wickerbottom]https://github.com/FieldDiTian/autonomous-wickerbottom[/url]
+The idea came from co-op games with clever liang: whenever we needed to farm resources, one of us had to switch to Wickerbottom, farm, then switch back. So I wanted a bot that runs the house on her own, takes orders from players, and still respects vanilla survival. She has exactly the same stats and rules as a player: she gets hungry, loses sanity, takes damage and can die.
 
-[h2]Summoning her[/h2]
-Prototype two items at a Prestihatitator. Each recipe takes one of each ingredient.
+The mod is a classic robot control loop (observe, prioritize, act through vanilla actions). There is no machine learning and no AI model.
+
+[h2]How to use[/h2]
+At a Prestihatitator, craft the Wickerbottom Singularity (Nightmare Fuel, Papyrus, Telltale Heart) and the Wickerbottom Guide (Nightmare Fuel, Papyrus, Feather Pencil). Drop the Singularity to summon her; that spot becomes her home. The surface and caves share one bot.
+Give orders with the Guide. Whoever holds it is in charge. Orders come first, but danger, hunger and darkness come before orders; she returns to the order afterwards.
+
+[h2]Features[/h2]
+Right-click the Guide to open the command wheel. An icon either opens a submenu or sends the order. For ground orders, left-click to confirm and right-click to cancel.
 [list]
-[*][b]Wickerbottom Singularity[/b] takes Nightmare Fuel, Papyrus and a Telltale Heart. Drop the paper on the ground. It burns away and Wickerbottom appears.
-[*][b]Wickerbottom Guide[/b] takes Nightmare Fuel, Papyrus and a Feather Pencil.
+[*]Farm: till, water, sow, tend, harvest.
+[*]Cooking: dishes for the Ice Box, plus what she eats herself; the pot button pins ingredients.
+[*]Beefalo training, Werepig manure, savanna manure, fertilizing, Light Bulb restock.
+[*]Mining, chopping, digging, battle prep.
+[*]Reading a spellbook at a marked spot.
+[*]Check or cancel orders, stand by at a spot, log out at a spot.
 [/list]
+Set up her menu and allowed ingredients in the cookbook; otherwise she picks ingredients and cooks for herself.
+Some conveniences: if you ask her to read a book that neither she nor the Bookcase has, she crafts one from home materials first. Players near her can craft spellbooks and the Bookcase without a station.
 
-[h2]How to give orders with the Wickerbottom Guide[/h2]
-Right-click the Wickerbottom Guide in your inventory to open the wheel. Left-click an icon. If it opens a submenu, left-click the specific command there. For a ground order, move the preview to the spot you want and left-click to confirm. Right-click to cancel targeting. For cooking and restocking, submit the order in the menu that opens.
+[h2]Farming[/h2]
+On her own she fills the whole bed first, one or two crops per batch, in-season crops preferred; a giant-crop layout is used only when it fills the bed just as well. For a sow order you only mark the plot: she uses the seeds in her pack first, then seeds from home, and puts leftovers back in the Ice Box. To choose the crop, put those seeds in her pack.
 
-[h2]What each wheel icon does[/h2]
-Start with the dragon fruit at the top and go clockwise.
-[list]
-[*][b]Dragon Fruit · Farm work[/b]. The Golden Hoe tills, the Watering Can waters, Seeds lets you sow a chosen crop, and the Fruit Fly tends crops. To sow, stand beside her with the seeds, choose a stack and quantity, click Choose plot, then left-click the field.
-[*][b]Twigs · Harvest[/b]. Mark a field for her to harvest ripe crops.
-[*][b]Meatballs · Cooking and meals[/b]. Pick dishes on the left page. Current task sends one batch per dish to the home Ice Box. Her menu sets what she prefers to cook or eat when hungry. Switch between the two menus with the tabs on the left. Your picks appear on the right page; the pot beside a dish pins its ingredients. Star a dish to save it in Favorites. The top tabs let you switch between Favorites, High hunger, High health, High sanity, and Other dishes. Click Confirm when you’re done.
-[*][b]Beefalo Bell · Training[/b]. Choose a beefalo icon in the submenu to set the home beefalo’s tendency to Ornery, Rider, Pudgy, or Default.
-[*][b]Manure · Fertilizer[/b]. The pig sends her to feed a Werepig for manure. Stand beside her to pick the plant food and quantity before sending the order. The beefalo sends her to gather manure on the savanna. The Bucket-o-poop lets you mark a field to fertilize.
-[*][b]Light Bulb · Restock[/b]. Enter how many new Light Bulbs you want delivered to the home Ice Box, then click Send order.
-[*][b]Axe · Tools[/b]. Choose the Pickaxe to mine, the Axe to chop, or the Shovel to dig, then mark an area. A chopping order also has her pick up logs and dig up stumps.
-[*][b]Spear · Prepare for combat[/b]. She gets her own weapon and armor ready.
-[*][b]Book · Spellbooks[/b]. Choose a book, then left-click where she should read it. If neither she nor the home Bookcase has a usable copy, she first makes one from the materials in the home chests and Ice Boxes. She keeps the last use in reserve and returns the book to the shelf. Players standing near her can craft every spellbook and the Bookcase without any station.
-[*][b]Papyrus · View or cancel order[/b]. The magnifier shows progress and what she’s waiting for. The red X cancels the current order. The cane lets you mark a destination. The Tent sends her to a spot to stand by: apart from your orders and staying alive, she waits there and goes back after each order; while she stands by, the same button reads End stand-by. The Booster Shot icon logs her in. The Straw Roll sends her to a spot you choose, where she logs out and drops the items she’s carrying.
-[/list]
-The surface and caves share one Guide. The current holder can check or cancel the previous holder’s order.
+[h2]Items[/h2]
+Right-click her to open her inventory and take or give items (Shift-click sends an item to your inventory; equipment slots are read-only). She uses what she carries first.
 
-After subscribing, enable the mod in the world’s Server Mods tab. All players need it. In worlds with caves, enable it on both shards. The surface and caves share one Wickerbottom.
+[h2]Seasons, hunger, sanity, combat[/h2]
+She keeps her stats up and avoids monsters, wears seasonal clothing and a Thermal Stone, and repairs worn clothing. She avoids Brightshades and leaves the base during boss raids, returning once it is safe. If a chore is stuck for 40 seconds, she does something else and resumes it later.
+
+[h2]Bug reports[/h2]
+Comment on the Workshop page. The mod is still in development. For behavior bugs, describe what she was doing and where she got stuck; the status shown under the magnifier in the Guide helps a lot.
+If you already fixed it, open a pull request on GitHub.
+Niche requests will come over time. Known gaps: she won't harvest Spiky Bushes if you grow those instead of twigs, she doesn't use the Scythe, and there's no support for gameplay mods such as Legion, Functional Medal or Myth Words. I play vanilla and haven't tested compatibility at all.
 
 模组内附 MIT 许可的 Lua 源码。角色和原版素材来自 Klei Entertainment，美术署名见随模组附带的 ASSET-NOTICES.md。
 The download includes the Lua source under the MIT license. Game characters and stock assets are by Klei Entertainment. Artwork credits are in ASSET-NOTICES.md. [url=https://support.klei.com/hc/en-us/articles/360029880791-Player-Creation-Guidelines]Klei Player Creation Guidelines[/url]

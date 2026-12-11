@@ -77,68 +77,23 @@ local locked=item("petals",2)
 locked.components.edible={foodtype=FOODTYPE.VEGGIE}
 locked.components.inventoryitem.islockedinslot=true
 for _,v in ipairs({randomSeeds,dish,mixed,locked}) do bag:GiveItem(v) end
-assert(Orders.SupplyList(wilson,quill,"plant")=="2/1/dragonfruit_seeds")
+assert(not Orders.SupplyList(wilson,quill,"plant"),"sowing takes no handed-over stack")
 assert(Orders.SupplyList(wilson,quill,"manure")=="2/3/ratatouille")
-assert(not Orders.SupplyList(other,quill,"plant"))
-local function prepare()
-    return Orders.PrepareSeeds(wilson,quill,seeds,4)
-end
-local function plant(token,overrides)
-    local args={item=seeds,quantity=4,x=10,z=0,seedToken=token}
+-- Sowing is a plain area order: she uses seeds in her own pack first, then home stock.
+local function plant(overrides)
+    local args={x=10,z=0}
     for key,value in pairs(overrides or {}) do args[key]=value end
     return issue("plant",args)
 end
-assert(not plant(nil))
-assert(not Orders.PrepareSeeds(other,quill,seeds,4))
-assert(not Orders.PrepareSeeds(wilson,quill,seeds,13))
-assert(not Orders.PrepareSeeds(wilson,quill,randomSeeds,2))
-assert(not Orders.PrepareSeeds(wilson,quill,"bad",1))
 wilson.IsNear=function()return false end
-assert(not prepare() and not issue("manure",{item=dish,quantity=2}))
+assert(not issue("manure",{item=dish,quantity=2}))
+assert(not plant({x=-1}))
+assert(not plant({z=5}),"obstructed ground is refused")
+assert(plant(),"the holder may mark a plot from anywhere")
 wilson.IsNear=function()return true end
-local token=assert(prepare())
-assert(not plant(token,{x=-1}))
-assert(not plant(token,{z=5}),"obstructed ground must not spend the selected seeds")
-assert(not plant(token,{quantity=5}))
-assert(not plant(token+1))
-local backupGuide=item("wicker_command_quill",1)
-wilson.components.inventory:GiveItem(backupGuide)
-assert(not Orders.Issue(wilson,backupGuide,"plant",{item=seeds,quantity=4,x=10,z=0,seedToken=token}))
-local replacement=item("dragonfruit_seeds",4)
-wilson.components.inventory:GiveItem(replacement)
-assert(not plant(token,{item=replacement}))
-local original=state.actor
-state.actor=player("replacement")
-assert(not plant(token))
-state.actor=original
-quill._wickerAimGeneration=1
-assert(not plant(token),"a dropped and reacquired Guide invalidates the handoff")
-token=assert(prepare())
-Orders.CancelSeeds(wilson,quill,token)
-assert(not plant(token))
-token=assert(prepare())
-now=now+121
-assert(not plant(token))
-token=assert(prepare())
-seeds.components.stackable.n=2
-assert(not plant(token),"recheck the actual count after the plot was selected")
-seeds.components.stackable.n=12
-token=assert(prepare())
-bag:RemoveItem(seeds)
-assert(not plant(token),"taking a prepared stack out of the pack must invalidate the handoff")
-bag:GiveItem(seeds)
 local pack=state.actor.components.inventory
-pack.CanAcceptCount=function()return 3 end
-assert(not plant(assert(prepare())))
-assert(seeds.components.stackable.n==12 and not state.playerOrder)
-pack.CanAcceptCount=function(_,_,n)return n end
-token=assert(prepare())
-wilson.IsNear=function()return false end
-assert(plant(token),"native ground cast can finish away from the initial handoff")
-wilson.IsNear=function()return true end
-assert(state.playerOrder.remaining==4 and state.playerOrder.x==10 and seeds.components.stackable.n==8)
-assert(not issue("plant",{item=seeds,quantity=4,x=10,z=0}))
-assert(select(2,pack:Has("dragonfruit_seeds"))==4)
+assert(state.playerOrder.kind=="plant" and state.playerOrder.x==10 and not state.playerOrder.material and not state.playerOrder.remaining)
+assert(seeds.components.stackable.n==12 and not pack:Has("dragonfruit_seeds",1),"no seeds change hands")
 assert(not Orders.Issue(other,second,"cancel",{}))
 assert(not Orders.Issue(other,quill,"status",{}))
 assert(issue("status"))
@@ -147,8 +102,6 @@ assert(not issue("cancel") and not state.playerOrder.cancel)
 assert(Orders.Issue(other,quill,"cancel",{}) and state.playerOrder.cancel)
 wilson.components.inventory:GiveItem(other.components.inventory:RemoveItem(quill))
 assert(Orders.Work({}, {},state.playerOrder)=="completed" and state.playerOrder==nil)
-assert(not plant(token),"a completed handoff cannot be replayed")
-assert(select(2,pack:Has("dragonfruit_seeds"))==4 and seeds.components.stackable.n==8)
 for _,n in ipairs({0,1.5,1000,0/0,math.huge}) do assert(not issue("bulbs",{quantity=n})) end
 assert(issue("bulbs",{quantity=57}))
 assert(state.playerOrderSerial==2 and state.playerOrder.remaining==57)
