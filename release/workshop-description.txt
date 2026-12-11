@@ -1,5 +1,5 @@
 [h1]自主维克巴顿[/h1]
-mod 已在 GitHub 开源：[url=https://github.com/FieldDiTian/autonomous-wickerbottom]https://github.com/FieldDiTian/autonomous-wickerbottom[/url]
+mod 已在 GitHub 开源：[url=https://github.com/FieldDiTian/Auto-Wickerbottom]https://github.com/FieldDiTian/Auto-Wickerbottom[/url]
 灵感来自我和 clever liang 玩双人档时，每次刷资源都要先换成维克巴顿，刷完再换回原来的人物。于是我想做一个平时在家自主完成家务、也能听玩家命令的机器人，同时尊重原版生存模式的玩法。机器人与玩家属性完全一致：会饿、会掉理智、会受伤，也会死。
 
 模组基于传统的机器人控制循环（观察、排优先级、执行原版动作），没有用机器学习或大模型。
@@ -38,7 +38,7 @@ mod 已在 GitHub 开源：[url=https://github.com/FieldDiTian/autonomous-wicker
 [img]https://images.steamusercontent.com/ugc/15021529139287138844/CD0E28F1B704245406F0FBFF312F9DF79A119E0E/[/img]
 
 [h1]Autonomous Wickerbottom[/h1]
-The source is on GitHub: [url=https://github.com/FieldDiTian/autonomous-wickerbottom]https://github.com/FieldDiTian/autonomous-wickerbottom[/url]
+The source is on GitHub: [url=https://github.com/FieldDiTian/Auto-Wickerbottom]https://github.com/FieldDiTian/Auto-Wickerbottom[/url]
 The idea came from co-op games with clever liang: whenever we needed to farm resources, one of us had to switch to Wickerbottom, farm, then switch back. So I wanted a bot that runs the house on her own, takes orders from players, and still respects vanilla survival. She has exactly the same stats and rules as a player: she gets hungry, loses sanity, takes damage and can die.
 
 The mod is a classic robot control loop (observe, prioritize, act through vanilla actions). There is no machine learning and no AI model.
