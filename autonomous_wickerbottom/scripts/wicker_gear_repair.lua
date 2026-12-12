@@ -137,7 +137,11 @@ function Repair.Plan(h,home)
     end
     local loose=Spare.Find(h,function(kit) return value(kit,true) end)
     if loose then return step("pickup_kit",loose,loose) end
-    local atHome=home and actor:GetDistanceSqToPoint(home)<=28^2
+    -- A dead band between 28 and 40 keeps the plan (home stock or pocket
+    -- only) from flipping as she walks across the edge of the home.
+    local d2=home and actor:GetDistanceSqToPoint(home)
+    local atHome=home and (d2<=28^2 or h.repairAtHome and d2<=40^2) or false
+    h.repairAtHome=atHome
     if atHome then
         h:eachStock(function(kit,held)
             if not held and kit.components.sewing and inv:CanAcceptCount(kit,1)>0

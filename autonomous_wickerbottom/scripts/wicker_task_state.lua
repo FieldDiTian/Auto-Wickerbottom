@@ -206,6 +206,8 @@ function Machine:Begin(option, snapshot)
         self.current=record
     end
     self.current.binding=option.binding
+    -- Start of this turn at the task, for the commitment window.
+    self.current.committedAt=self.clock and self.clock() or nil
     self.waitProbe=record and record.wait
     self.probeObservation=self.waitProbe and snapshot
     self.current.wait=nil

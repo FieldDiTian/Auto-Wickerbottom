@@ -84,7 +84,8 @@ local function protect(h,rows)
     end
     local function hold(id,n) if id then need[id]=math.max(need[id] or 0,n or 0) end end
     for id,n in pairs(h.tripFood or {}) do hold(id,n) end
-    for id,n in pairs(h.homeRations or {}) do hold(id,n) end
+    local home=h.materialHome and h.actor.components.hunger and require("wicker_rations").HomeCarry(h) or h.homeRations
+    for id,n in pairs(home or {}) do hold(id,n) end
     if h.nightHearth and h.nightHearth:IsValid() then
         hold("log",require("wicker_climate").WoodGoal())
         if h.campFuel and h.campFuel~="log" then hold(h.campFuel,8) end
@@ -135,6 +136,9 @@ local function protect(h,rows)
         end
         if lights[r.id] or c.book or item:HasTag("irreplaceable") or c.inventoryitem.canonlygoinpocket then r.keep=r.n
         elseif c.tool then
+            if not toolKept[r.id] then r.keep=r.n; toolKept[r.id]=true end
+        elseif c.equippable and not c.healer and not c.container then
+            -- One of each piece of gear stays with her; spare copies go home.
             if not toolKept[r.id] then r.keep=r.n; toolKept[r.id]=true end
         elseif c.equippable or c.healer or c.container then r.keep=r.n end
         if r.id=="minerhat" or r.id=="lantern" then hold("lightbulb",2) end
@@ -327,12 +331,15 @@ local function candidates(h,known,mode)
             if stagingStone then r.keep=r.n end
         end
         local knownStock=known[r.id] or preservedFood(item) or item:HasTag("preparedfood") or h:target(r.id,0)>0 or h:reserved(r.id)>0
-        local duplicate=item.components.tool and r.keep==0
-        local tidied=tidy and r.keep==0 and tidyable(item,stored)
+        local duplicate=(item.components.tool or item.components.equippable) and r.keep==0
+        -- Tidying puts away whatever is beyond what she keeps, also the rest
+        -- of a stack she keeps part of (4 twigs for torches, the other 15 go).
+        local tidied=tidy and r.n>r.keep and (tidyable(item,stored) or duplicate)
         -- Fertilizer carried for barren home plants is kept for them.
         if (h.fertilizerNeed or 0)>0 and FERTILIZER[r.id] then r.keep=r.n end
         -- During a field round the seeds she carries are for sowing.
-        if seed(item) and not tidy and (h.farmStatus=="work" or h.farmStatus=="blocked") then r.keep=r.n end
+        if seed(item) and not tidy and (h.farmStatus=="work" or h.farmStatus=="blocked")
+            and h.chore and (h.chore.id=="farm" or h.chore.id=="fertilize_field") then r.keep=r.n end
         if r.n>r.keep and knownStock then
             haul.units=haul.units+r.n-r.keep
             if r.keep==0 then haul.slots=haul.slots+1 end
@@ -349,6 +356,11 @@ local function candidates(h,known,mode)
         if a.n~=b.n then return a.n<b.n end
         return a.item.GUID<b.item.GUID
     end)
+    if tidy then
+        local slots=0
+        for _,r in ipairs(keep) do if r.keep==0 then slots=slots+1 end end
+        haul.tidySlots=slots
+    end
     return keep,pressure,stagingStone,haul
 end
 
@@ -560,11 +572,48 @@ function Storage.Deposit(h,known,mode)
         end
         return 0
     end
+    -- While the store is open, put away everything else whose best home is
+    -- this store too, so one opening does the whole errand.
+    local function others()
+        local done=0
+        for _=1,16 do
+            local moved=false
+            for _,r in ipairs(candidates(h,known,mode)) do
+                local preferred,n=destination(h,r.item,r.n-r.keep)
+                if preferred==store and n>0 then
+                    local put=Storage.Put(h,r.src,r.slot,r.item,store,n)
+                    if put>0 then
+                        print(string.format("[Wickerbot] HOUSEWORK %s %s x%d in %s",plan.tidy and "TIDY" or "STORE",r.id,put,store.prefab))
+                        done,moved=done+1,true
+                        break
+                    end
+                end
+            end
+            if not moved then break end
+        end
+        return done
+    end
+    local function forStore()
+        for _,r in ipairs(candidates(h,known,mode)) do
+            local preferred,n=destination(h,r.item,r.n-r.keep)
+            if preferred==store and n>0 then return true end
+        end
+        return false
+    end
     dispatched=h:atContainer(store,function()
         local n=movable()
-        if n<=0 then return false end
+        if n<=0 then
+            -- The planned item changed its mind (a task now keeps it); the
+            -- visit still puts away whatever else belongs here.
+            local extra=others()
+            if extra<=0 then
+                print(string.format("[Wickerbot] STORE_SKIP %s at %s: no longer surplus or no longer best here",id,store.prefab))
+            end
+            return extra>0
+        end
         local moved=Storage.Put(h,src,slot,item,store,n)
         if moved<=0 then return false end
+        others()
         -- Keep unloading the rest of the haul while standing at the stores.
         h.unloadUntil=GetTime()+10
         if model and not learned then
@@ -574,7 +623,7 @@ function Storage.Deposit(h,known,mode)
         end
         print(string.format("[Wickerbot] HOUSEWORK %s %s x%d in %s",plan.tidy and "TIDY" or "STORE",id,moved,store.prefab))
         return true
-    end,function() return movable()>0 end,"STORE_"..id)
+    end,function() return movable()>0 or forStore() end,"STORE_"..id)
     return dispatched
 end
 

@@ -1,7 +1,7 @@
 name = "Autonomous Wickerbottom"
 description = "Summon Wickerbottom with the Wickerbottom Singularity, then give her orders with the Wickerbottom Guide."
 author = "Di Tian"
-version = "0.3.18"
+version = "0.3.19"
 api_version = 10
 dst_compatible = true
 server_only_mod = false
@@ -42,6 +42,16 @@ configuration_options = {
             {description="Protect the registered observer",data=true},
         },
         default=false,
+    },
+    {
+        name = "debug_log",
+        label = "Bot debug log / 机器人调试日志",
+        hover = "Keeps her recent decisions in save/wickerbot_debug.txt for bug reports / 在存档 save/wickerbot_debug.txt 里保留最近的决策记录，便于反馈问题",
+        options = {
+            {description="On / 开",data=true},
+            {description="Off / 关",data=false},
+        },
+        default=true,
     },
     {
         name = "learning",

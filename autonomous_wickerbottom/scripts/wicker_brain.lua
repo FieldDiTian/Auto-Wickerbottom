@@ -540,6 +540,7 @@ local function achieved(id,action,binding,context)
     local label=action.wickerStep
     if id=="equip_backpack" then
         return (label=="WEAR_GROUND_BACKPACK" or label=="SWAP_BACKPACK") and action.wickerEffect or label=="EMPTY_OLD_BACKPACK"
+            or label=="EQUIP_BACKPACK"
     end
     if id=="repair_gear" then return label=="REPAIR_GEAR" and action.wickerEffect==true end
     if id=="prepare_walking_cane" then return label=="EQUIP_WALKING_CANE" end
@@ -1147,7 +1148,7 @@ function Brain:Step()
         if b and b.signal and not (st and st.hold) then return held end
     end
     -- One-trip momentum applies only while no chore holds the worker.
-    Decision.Sequence(s,ranked,chore,not holding() and m.momentum or nil,m.clock())
+    Decision.Sequence(s,ranked,chore,not holding() and m.momentum or nil,m.clock(),not directed and (m.current or chore) or nil)
     local function eligible(o)
         if not Decision.MayStart(s,o) then return false end
         if directed then return true end
@@ -1208,6 +1209,7 @@ function Brain:Step()
         m:Finish("interrupted",danger,now)
         self:StopMovement()
     elseif self.flight and m.current and Decision.Preempt(m.current,best,m.phase) and m:MayInterrupt(best.id,readiness(best)) then
+        print(string.format("[Wickerbot] DECIDE preempt %s from=%s priority=%s reason=%s",best.id,m.current.id,tostring(best.priority),tostring(best.reason)))
         m:Finish("interrupted",best.id=="hound_shelter" and "hound warning" or best.reason,now)
         self:StopMovement()
     end
@@ -1252,9 +1254,24 @@ function Brain:Step()
             m:Finish("interrupted","waiting for task inputs",now)
         end
     end
+    -- Debug log: what she weighed whenever she takes up a different task.
+    local function decideLine(o,why)
+        local parts={}
+        for i=1,math.min(5,#ranked) do
+            local r=ranked[i]
+            parts[#parts+1]=string.format("%s(t%s p%s%s%s%s)",r.id,tostring(r.tier),tostring(r.priority or 0),
+                r.continues and " cont" or "",r.deferred and " wait" or "",eligible(r) and "" or " no")
+        end
+        print(string.format("[Wickerbot] DECIDE %s %s from=%s reason=%s | %s",why,o.id,
+            tostring(m.current and m.current.id or self.lastDecided or "-"),tostring(o.reason),table.concat(parts," ")))
+    end
     for _,o in ipairs(ranked) do
         local key=readiness(o)
         if eligible(o) and m:Available(o.id,key) then
+            if (not m.current or m.current.id~=o.id) and self.lastDecided~=o.id then
+                decideLine(o,"take")
+                self.lastDecided=o.id
+            end
             m:Consider(o,now)
             local swing=self.swing
             if swing and not swing.ready and GetTime()<swing.at and sameSwing(self,swing)

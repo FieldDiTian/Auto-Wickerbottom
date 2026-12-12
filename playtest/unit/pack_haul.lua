@@ -145,7 +145,10 @@ inv:put(item("cutgrass",9)); inv:put(item("rocks",4)); inv:put(item("log",5,{fue
 grassChest.components.container.slots[1].components.fuel={}
 local plan=assert(h:storagePlan())
 assert(plan.haul.units==18 and plan.haul.slots==3,"the haul counts every carried surplus unit")
-for _=1,3 do assert(h:deposit() and finish(h)) end
+-- One opening also stores the rest that belongs in the same chest.
+local visits=0
+for _=1,3 do if not h:deposit() then break end assert(finish(h)) visits=visits+1 end
+assert(visits>=1 and visits<3,"chests holding several matches are filled in one visit")
 local grassSlots=0
 for _,v in pairs(grassChest.components.container.slots) do if v.prefab=="cutgrass" then grassSlots=grassSlots+1 end end
 assert(n(inv,"cutgrass")==0 and stored(grassChest,"cutgrass")==15 and grassSlots==1,"grass stacks onto the existing stack")
@@ -269,8 +272,12 @@ assert(plan.item.prefab=="cutgrass","room is made with the harvest, not the sowi
 h.spaceFor=nil
 h.farmStatus="work"
 inv.slots[2]=nil
+h.chore={id="farm"}
 plan=h:storagePlan()
 assert(not plan or plan.item.prefab~="potato_seeds","during a field round her sowing seeds are not put away")
+h.chore=nil
+plan=h:storagePlan()
+assert(plan and plan.item.prefab=="potato_seeds","outside a farm chore the seeds go back to storage")
 h.farmStatus=nil
 print("PASS a full pack frees room with the harvest, never the sowing seeds")
 print("PASS haul ranking waits for the round, then carries the harvest home")
@@ -356,7 +363,7 @@ plan=assert(h:storagePlan("tidy"))
 option=select(2,rank({storage=plan}))
 assert(plan.tidy and option.tier==1 and option.reason=="tidy the pack into home storage")
 assert(h:deposit("tidy") and finish(h))
-assert(h:deposit("tidy") and finish(h))
+if h:storagePlan("tidy") then assert(h:deposit("tidy") and finish(h)) end
 assert(not h:storagePlan("tidy"))
 assert(n(inv,"silk")==0 and n(inv,"beefalo_horn")==0)
 assert(n(inv,"brush")==1 and n(inv,"book_gardening")==1 and n(inv,"axe")==1 and n(inv,"blue_cap_relic")==1)

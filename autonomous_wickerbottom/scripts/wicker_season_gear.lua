@@ -132,7 +132,41 @@ local function craftable(h,names)
     end
 end
 
+-- Sandstorms and moon storms: goggles (desert goggles, astroggles, a
+-- brightshade helmet, a pumpkin lantern hat: anything tagged "goggles")
+-- let her see and walk at full speed. Whatever she wears on the head comes
+-- off for them, except a light she needs in the dark.
+local stormRecipes={"deserthat","moonstorm_goggleshat"}
+
+function Season.InStorm(actor)
+    local w=actor.components.stormwatcher
+    return w and w.stormlevel and w.stormlevel>0 and w.currentstorm~=STORM_TYPES.NONE or false
+end
+
+local function goggles(item) return item and item:HasTag("goggles") end
+
+local function stormGear(h,s)
+    local actor=h.actor
+    if not Season.InStorm(actor) or not s or s.need or s.danger or actor:HasTag("playerghost") then return end
+    local c=actor.components
+    if c.rider and c.rider:IsRiding() or c.inventory:GetActiveItem() then return end
+    local inv=c.inventory
+    local head=inv:GetEquippedItem(EQUIPSLOTS.HEAD)
+    if goggles(head) and lasting(head) then return end
+    if head and (head.components.equippable.preventunequipping or Dark.NeedsEquippedLight(actor,head,nil)) then return end
+    local carried=inv:FindItem(function(v) return goggles(v) and wearable(h,v,EQUIPSLOTS.HEAD) end)
+    if carried then return {kind="equip",goal="storm",item=carried,eta=1,storm=true,reason="wear goggles in the storm"} end
+    if s.home and (s.homeDistance or math.huge)<=Storage.RADIUS then
+        local c2=choose(h,s.home,function(v) return goggles(v) and wearable(h,v,EQUIPSLOTS.HEAD) end,function() return 1 end)
+        if c2 then return plan(c2.kind,"storm",c2.item,c2.box,"fetch goggles for the storm") end
+        local name=craftable(h,stormRecipes)
+        if name then return {kind="craft",goal="storm",name=name,eta=4,storm=true,reason="make goggles for the storm"} end
+    end
+end
+
 function Season.Observe(h,s)
+    local storm=stormGear(h,s)
+    if storm then return storm end
     -- Observe every pass, not only when idle: she is rarely idle at home,
     -- and a hat is a better answer to the cold than walking to the furnace.
     local winter,spring=Season.Phase()
@@ -143,7 +177,9 @@ function Season.Observe(h,s)
     if winter and t and t.overheattemp and t:GetCurrent()<t.overheattemp-10 then
         -- A warm hat, unless the head is lighting the way.
         local head=inv:GetEquippedItem(EQUIPSLOTS.HEAD)
-        if not (head and Dark.NeedsEquippedLight(actor,head,nil)) and not (head and head.components.equippable.preventunequipping) then
+        -- Goggles stay on while the storm lasts.
+        if not (head and goggles(head) and Season.InStorm(actor))
+            and not (head and Dark.NeedsEquippedLight(actor,head,nil)) and not (head and head.components.equippable.preventunequipping) then
             local worn=warmth(head)
             local c=choose(h,home,function(v) return wearable(h,v,EQUIPSLOTS.HEAD) and warmth(v)>worn and v~=head end,warmth)
             if c then return plan(c.kind,"head",c.item,c.box,"wear a warm hat for winter") end

@@ -146,7 +146,9 @@ function Decision.Rank(s, active, predict, travelCost)
         -- work but behind ripe crops and due deadlines.
         local p=s.seasonGear
         local urgency=p.kind=="equip" and 80 or p.kind=="craft" and 62 or 77
-        add("season_gear",3,urgency,p.eta or 3,"hat, vest, stone or rain cover",
+        -- Putting on goggles in a storm is one quick step that may cut in.
+        local tier=p.goal=="storm" and p.kind=="equip" and 4 or 3
+        add("season_gear",tier,urgency,p.eta or 3,"hat, vest, stone, rain cover or goggles",
             "dress for the season before going out",p.reason,p)
     end
     if s.walkingCane then
@@ -267,7 +269,12 @@ function Decision.Rank(s, active, predict, travelCost)
                 p.haulNow=true
                 tier,urgency,reason=3,80,"unload the harvest to keep picking"
             elseif blocked then tier,urgency,reason=3,78,"free a slot for a pending task"
-            elseif p and p.tidy then tier,urgency,reason=1,34,"tidy the pack into home storage"
+            elseif p and p.tidy then
+                -- A cluttered pack is tidied before routine work; a little
+                -- clutter waits for a quiet moment.
+                local cluttered=(p.haul and p.haul.tidySlots or 0)>=3 or (s.packSlots or math.huge)<=3
+                if cluttered then tier,urgency,reason=2,60,"tidy a cluttered pack into home storage"
+                else tier,urgency,reason=1,34,"tidy the pack into home storage" end
             elseif haul and haul.units>0 then
                 -- Carry the harvest home once the picking round is over, when
                 -- the haul is large or the pack nearly full, and keep
@@ -305,7 +312,7 @@ function Decision.Rank(s, active, predict, travelCost)
     end
     if s.backpack then
         local kind=s.backpack.kind
-        add("equip_backpack",2,kind=="wear" and 88 or 70,2,"body slot",
+        add("equip_backpack",2,(kind=="wear" or kind=="equip") and 88 or 70,2,"body slot",
             kind=="empty" and "move her things into the new backpack" or kind=="swap" and "swap to a roomier backpack" or "wear a spare backpack",
             kind or "empty backpack slot",s.backpack)
     end
@@ -430,6 +437,8 @@ function Decision.Precedence(s,o)
     if id=="prepare_survival" and (s.holdNightLight or s.holdShelter or s.localExposure
         or s.untilDark and s.untilDark<=8 and (s.lightSeconds or 0)<8) then return 3 end
     if id=="read_book" and o.target and o.target.entity and o.target.entity.prefab=="book_fire" and o.target.point then return 3 end
+    -- In a sandstorm or moon storm, goggles first: she is half blind and slow.
+    if id=="season_gear" and o.target and o.target.goal=="storm" then return o.target.kind=="equip" and 4 or 3 end
     return 0
 end
 
@@ -458,15 +467,60 @@ function Decision.CarriesOn(s,o,momentum,now,topTier)
     return d~=nil and d<=Decision.MOMENTUM_RANGE
 end
 
-function Decision.Sequence(s,options,chore,momentum,now)
+-- Commitment. Once she takes up a task she sees it through: for
+-- COMMIT_SECONDS after it starts, the task keeps its turn at every step
+-- boundary, and routine work that would otherwise cut in between steps
+-- (picking, storing, fertilizing, packing for later) waits. Needs, danger,
+-- the Guide and anything above precedence 3 still come first. After the
+-- window, a long chore (planting a big field) lets ripe crops and the
+-- fresh harvest in between steps again so nothing rots.
+Decision.COMMIT_SECONDS=60
+
+local function preparatory(reason)
+    reason=reason or ""
+    return reason:find("^pack ") or reason:find("^carry ") or reason:find("spare torch")
+        or reason:find("^prebuild") or reason:find("^save the lit torch")
+end
+Decision.Preparatory=preparatory
+
+-- Precedence-3 work that cuts in between steps (not a need).
+function Decision.WorkInterrupt(s,o)
+    local id=o.id
+    if id=="harvest" then return not (s.need=="hunger" and o.target and o.target.food) end
+    if id=="fertilize_transplant" or id=="store" or id=="repair_gear" then return true end
+    if id=="forage_supplies" then return o.target and o.target.reserveFish and s.need~="hunger" or false end
+    if id=="prepare_survival" then return preparatory(o.reason) and true or false end
+    return false
+end
+
+local function bound(record,o)
+    return not record.binding or not o.binding or record.binding.guid==o.binding.guid and
+        (record.binding.round or record.binding.site)==(o.binding.round or o.binding.site)
+end
+
+function Decision.Committed(record,now)
+    return record and record.committedAt and now and now>=record.committedAt
+        and now-record.committedAt<Decision.COMMIT_SECONDS or false
+end
+
+function Decision.Sequence(s,options,chore,momentum,now,incumbent)
     -- Preserve the ranker's ordering among eligible new jobs and emergencies.
     local topTier=options[1] and options[1].tier
+    local committed
+    if incumbent and Decision.Committed(incumbent,now) and not (s.need or s.retreat or s.raid or s.hounds) then
+        for _,o in ipairs(options) do
+            if o.id==incumbent.id and bound(incumbent,o) then committed=incumbent break end
+        end
+    end
     for index,o in ipairs(options) do
         o.priority=Decision.Precedence(s,o)
         o.rank=index
-        o.continues=chore and chore.id==o.id and
-            (not chore.binding or not o.binding or chore.binding.guid==o.binding.guid and
-            (chore.binding.round or chore.binding.site)==(o.binding.round or o.binding.site))
+        o.deferred=nil
+        if committed and o.id~=committed.id and o.priority==3 and Decision.WorkInterrupt(s,o) then
+            o.priority,o.deferred=0,true
+        end
+        o.continues=chore and chore.id==o.id and bound(chore,o)
+            or committed and committed.id==o.id or nil
         -- The caller passes momentum only while no chore holds the worker.
         o.carriesOn=not o.continues and Decision.CarriesOn(s,o,momentum,now,topTier) or nil
         if o.carriesOn then o.continues=true end
@@ -478,10 +532,23 @@ function Decision.Sequence(s,options,chore,momentum,now)
     end)
 end
 
+-- Survival needs that may stop her mid-walk at precedence 3. Other work
+-- with precedence 3 (storing a haul, picking between field steps,
+-- fertilizing) waits until the step under way settles, so she does not turn
+-- around on the road to one job for another.
+Decision.SURVIVAL={self_meal=true,treat_injury=true,recover_sanity=true,prepare_survival=true,
+    retreat_recover=true,forage_supplies=true,emergency_ration=true,season_gear=true}
+
 function Decision.Preempt(current,nextTask)
     if not current or not nextTask or current.id==nextTask.id then return false end
     local priority=nextTask.priority or Decision.Precedence({},nextTask)
-    return priority>0 and priority>(current.priority or Decision.Precedence({},current))
+    if not (priority>0 and priority>(current.priority or Decision.Precedence({},current))) then return false end
+    if priority>=4 then return true end
+    if not Decision.SURVIVAL[nextTask.id] then return false end
+    -- Packing food, wood or a spare torch for later is preparation, not an
+    -- emergency: it waits for the step under way like other work.
+    if nextTask.id=="prepare_survival" and preparatory(nextTask.reason) then return false end
+    return true
 end
 
 return Decision

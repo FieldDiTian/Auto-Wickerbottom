@@ -167,14 +167,28 @@ end
 
 local function updated(house,plan) return Rations.Plan(house,plan.seconds,plan.trip) end
 
+-- The half day of carried food she keeps on her. Storage and the ration
+-- fetch read the same answer, computed from the pack every time (memoized
+-- per frame and stock change), so it does not flicker with the time of day,
+-- her hunger or her distance from home.
+function Rations.HomeCarry(house)
+    local actor=house.actor
+    if not house.materialHome or not house.stores or #house.stores==0 or not actor.components.eater
+        or not actor.components.hunger or burn(actor)<=0 then return nil end
+    return require("robot/perception").Memo("home_rations",house,function()
+        local plan=Rations.Plan(house,TUNING.TOTAL_DAY_TIME/2,{id="home_rations",home=house.materialHome})
+        return plan.carried,plan
+    end)
+end
+
 function Rations.HomePack(house,home)
     local actor=house.actor
     if not home or not TheWorld.state.isday or not TheWorld.state.season or not house.stores or #house.stores==0
         or not actor.components.eater or burn(actor)<=0
         or actor.components.hunger:GetPercent()<.42 or actor:GetPosition():DistSq(home)>28^2 then return end
-    local plan=Rations.Plan(house,TUNING.TOTAL_DAY_TIME/2,{id="home_rations",home=home})
-    house.homeRations=plan.carried
-    if plan.kind=="fetch" and actor:IsNear(plan.source,18) then return plan end
+    local carried,plan=Rations.HomeCarry(house)
+    house.homeRations=carried
+    if plan and plan.kind=="fetch" and actor:IsNear(plan.source,18) then return plan end
 end
 
 function Rations.Work(house,plan)

@@ -111,6 +111,8 @@ function Survivor:ForgetResident()
 end
 
 function Survivor:OnSave()
+    -- The debug log is written with every world save.
+    require("wicker_debug_log").Flush()
     local record, refs = self.record, self.pendingRefs
     if self.actor and self.actor:IsValid() then record,refs=self.actor:GetSaveRecord() end
     local tasks=self.machine and self.machine:Save() or self.taskState

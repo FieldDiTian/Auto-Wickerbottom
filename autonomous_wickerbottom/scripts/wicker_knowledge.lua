@@ -370,7 +370,18 @@ local function runPlan(house,plan,place)
             local fresh = plan()
             return fresh and fresh.kind == "fetch" and fresh.prefab == step.prefab and fresh.total == step.total
         end
-        return house:fetch(step.prefab, step.total, needed, eligible)
+        -- The recipe's other missing ingredients come along in the same visit.
+        local also={}
+        local builder=house.actor.components.builder
+        local inv=house.actor.components.inventory
+        for _,ing in ipairs(step.recipe and step.recipe.ingredients or {}) do
+            if ing.type~=step.prefab then
+                local amount=math.max(1,RoundBiasedUp(ing.amount*builder.ingredientmod))
+                local _,held=inv:Has(ing.type,amount)
+                if held<amount then also[#also+1]={prefab=ing.type,total=amount} end
+            end
+        end
+        return house:fetch(step.prefab, step.total, needed, eligible, also)
     elseif step.kind == "station" then
         local position = step.station:GetPosition()
         local heading = step.station:GetAngleToPoint(house.actor.Transform:GetWorldPosition()) * DEGREES

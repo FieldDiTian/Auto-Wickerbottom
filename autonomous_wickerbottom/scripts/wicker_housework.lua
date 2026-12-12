@@ -381,7 +381,11 @@ function House:atContainer(target, operate, valid, label)
     local function transfer(action)
         if target:IsValid() and container:IsOpenedBy(actor) then
             local moved = allowed() and actor:IsNear(target, 4) and operate(action)
-            if not moved then self:failed(target) end
+            if not moved then
+                print(string.format("[Wickerbot] CONTAINER_IDLE %s step=%s allowed=%s near=%s",target.prefab,tostring(label),
+                    tostring(allowed()),tostring(actor:IsNear(target,4))))
+                self:failed(target)
+            end
             container:Close(actor)
             return moved == true
         end
@@ -422,7 +426,9 @@ function House:pickup(item, needed, collected, label)
     end,label)
 end
 
-function House:fetch(prefab, desiredTotal, valid, eligible)
+-- also: optional {{prefab=,total=},...} taken from the same store while it
+-- is open (the other ingredients of one recipe), so one opening is enough.
+function House:fetch(prefab, desiredTotal, valid, eligible, also)
     if Storage.IsPlayerSupply(prefab) then return false end
     local actor = self.actor
     local inventory = actor.components.inventory
@@ -457,6 +463,22 @@ function House:fetch(prefab, desiredTotal, valid, eligible)
             local taken = missing - shortfall()
             if taken > 0 then
                 print(string.format("[Wickerbot] WITHDRAW %s x%d target_total=%d",prefab,taken,desiredTotal))
+                for _,extra in ipairs(also or {}) do
+                    for s2=1,container:GetNumSlots() do
+                        local _,have=inventory:Has(extra.prefab,extra.total)
+                        local want=extra.total-have
+                        if want<=0 then break end
+                        local v=container:GetItemInSlot(s2)
+                        if v and v.prefab==extra.prefab and (not eligible or eligible(v)) then
+                            local n=inventory:CanAcceptCount(v,want)
+                            if n>0 then
+                                container:MoveItemFromCountOfSlot(s2,actor,n,actor)
+                                local _,after=inventory:Has(extra.prefab,extra.total)
+                                if after>have then print(string.format("[Wickerbot] WITHDRAW %s x%d target_total=%d (same visit)",extra.prefab,after-have,extra.total)) end
+                            end
+                        end
+                    end
+                end
             end
             return taken > 0
         end, canFetch,"WITHDRAW_"..prefab) then return true end
