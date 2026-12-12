@@ -2,7 +2,7 @@ local Forage=require("wicker_foraging")
 local Knowledge=require("wicker_knowledge")
 local Climate={}
 local heaters={hot={coldfire=true,coldfirepit=true,staffcoldlight=true},cold={campfire=true,firepit=true,stafflight=true,dragonflyfurnace=true}}
-local lamps={minerhat=true,torch=true,lantern=true,molehat=true,yellowamulet=true}
+local lamps={minerhat=true,torch=true,lantern=true,molehat=true}
 local reserveDegrees=3
 local summerGearSight=60
 

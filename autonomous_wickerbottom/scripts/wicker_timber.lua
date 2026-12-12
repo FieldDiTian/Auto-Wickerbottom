@@ -68,6 +68,8 @@ function Timber.Scan(h,site)
     end
     for _,v in ipairs(TheSim:FindEntities(site.x,0,site.z,site.radius,nil,exclude,tags)) do
         local method=actionAt(v,site,needsWood)
+        -- An area chop leaves the stumps for one shovel pass at the end.
+        if method=="DIG" and site.skipDig then pending=true;method=nil end
         if method then
             pending=true
             if h:available(v) and require("wicker_foraging").SafeAt(h.actor,v:GetPosition()) then

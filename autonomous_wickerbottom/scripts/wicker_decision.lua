@@ -205,8 +205,16 @@ function Decision.Rank(s, active, predict, travelCost)
         if s.resources then
             local r=s.resources
             local tier=r.kind=="withdraw" and 3 or (r.penTransit or r.following or r.observeHere) and 2 or 1
-            add(r.kind=="feed_transplant" and "fertilize_transplant" or "resources",tier,r.urgency,r.seconds or 4,
+            if r.kind=="feed_transplant" and r.held then tier=2 end
+            add(r.kind=="feed_transplant" and "fertilize_transplant" or "resources",tier,r.kind=="feed_transplant" and r.held and 88 or r.urgency,r.seconds or 4,
                 "materials or tool wear","maintain home resources",r.reason,r)
+        end
+        local feed=s.transplantFeed
+        if feed and not (s.resources and s.resources.kind=="feed_transplant") then
+            -- With the fertilizer already in hand, feed the plants on the
+            -- spot before carrying the harvest home.
+            add("fertilize_transplant",feed.held and 2 or 1,feed.held and 88 or feed.urgency,feed.seconds or 4,
+                "fertilizer","maintain home resources",feed.reason,feed)
         end
         if s.timber then
             add("timber_cleanup",2,s.timber.method=="CHOP" and 54 or 82,4,"tool or pack space","finish clearing the working grove",s.timber.method,s.timber)
@@ -243,11 +251,22 @@ function Decision.Rank(s, active, predict, travelCost)
         end
         if s.surplus then
             local p=s.storage
+            -- A full pack that still stacks what she is picking keeps
+            -- picking: every ripe plant around is taken before the trip home.
+            local field=type(s.field)=="table" and s.field or nil
             local canKeepPicking=s.resources and s.resources.surfaceBatch and s.resources.method=="pick"
-            local blocked=p and not p.stoneStaging and p.makesRoom and (s.capacityBlocked or s.full and not canKeepPicking)
+                or s.ripe or field and field.action=="harvest"
+            local spaceNeeded=s.spaceNeeded
+            if spaceNeeded==nil then spaceNeeded=s.capacityBlocked and not s.full end
+            local blocked=p and not p.stoneStaging and p.makesRoom and (spaceNeeded or s.full and not canKeepPicking)
             local tier,urgency,reason=1,44,"pack contains surplus"
             local haul=p and p.haul
-            if blocked then tier,urgency,reason=3,78,"free a slot for a pending task"
+            -- A full pack that holds harvest unloads the harvest itself, not
+            -- the seeds or tools the next task needs.
+            if blocked and haul and haul.units>0 and not spaceNeeded and (p.preserve or p.harvest) then
+                p.haulNow=true
+                tier,urgency,reason=3,80,"unload the harvest to keep picking"
+            elseif blocked then tier,urgency,reason=3,78,"free a slot for a pending task"
             elseif p and p.tidy then tier,urgency,reason=1,34,"tidy the pack into home storage"
             elseif haul and haul.units>0 then
                 -- Carry the harvest home once the picking round is over, when
@@ -259,7 +278,9 @@ function Decision.Rank(s, active, predict, travelCost)
                     or field and (field.action=="harvest" or field.action=="collect_giant" or field.action=="open_giant")
                     or r and (gathering[r.kind] or r.kind=="stone_fruit" and r.stage~="salt")
                 local unloading=s.unloading and (p.distance or math.huge)<=8
-                if unloading or haul.slots>=4 or (s.packSlots or math.huge)<=2 then
+                -- Like a shadow servant clearing a patch, she picks every ripe
+                -- plant around while the pack can take it, then goes home once.
+                if unloading or not canKeepPicking and (haul.slots>=4 or (s.packSlots or math.huge)<=2) then
                     tier,urgency,reason=2,74,"carry the harvest home"
                 elseif not harvesting then
                     tier,urgency,reason=2,66,"carry the harvest home"
@@ -273,7 +294,7 @@ function Decision.Rank(s, active, predict, travelCost)
                 local chore=s.chore and s.chore.id
                 local pickingNow=s.ripe or field and (field.action=="harvest" or field.action=="collect_giant" or field.action=="open_giant")
                     or chore=="resources" or chore=="gather" or chore=="harvest_book" or chore=="harvest"
-                p.haulNow=(p.preserve or p.harvest) and not pickingNow or nil
+                p.haulNow=(p.preserve or p.harvest) and (not pickingNow or s.ripeBlocked and not s.ripe) or nil
                 if p.haulNow then
                     tier,urgency,reason=2,86,p.preserve and "keep the fresh harvest in cold storage" or "put the harvest away at home"
                 end
@@ -287,6 +308,10 @@ function Decision.Rank(s, active, predict, travelCost)
         add("equip_backpack",2,kind=="wear" and 88 or 70,2,"body slot",
             kind=="empty" and "move her things into the new backpack" or kind=="swap" and "swap to a roomier backpack" or "wear a spare backpack",
             kind or "empty backpack slot",s.backpack)
+    end
+    -- Lowest of the chores: pick up loose materials on the home ground.
+    if s.litter and not s.loot and not s.full then
+        add("tidy_ground",1,16,2,"inventory space","put loose materials away","loose materials on the home ground",s.litter)
     end
     if s.loot then add("gather", (not s.home or s.need and s.loot.food) and 3 or 1, 47, 2, "inventory space", "pick up a useful ground item", "visible supplies", s.loot) end
     -- Preparing for optional foraging is also optional. A dry plot should not
@@ -375,7 +400,7 @@ end
 function Decision.Precedence(s,o)
     local id=o.id
     if id=="harvest" and betweenFieldSteps(s) then return 3 end
-    if id=="fertilize_transplant" and betweenFieldSteps(s) then return 3 end
+    if id=="fertilize_transplant" and (betweenFieldSteps(s) or o.target and o.target.held and not s.foodUrgent) then return 3 end
     if id=="fertilize_field" or id=="fertilize_transplant" then return -1 end
     if id:match("^survive_") then return 6 end
     if id=="giant_raid" or id=="hound_shelter" or id=="emergency_ration" then return 5 end
@@ -408,14 +433,43 @@ function Decision.Precedence(s,o)
     return 0
 end
 
-function Decision.Sequence(s,options,chore)
+-- One-trip rule. A chore that just finished a step with a confirmed effect
+-- keeps the worker while the same kind of work waits close by: the next
+-- tree, bush, pile or chest is done before she walks off to something else,
+-- so one job is never split into two trips. Needs, danger, the Guide and
+-- any option with its own precedence still come first.
+Decision.MOMENTUM_SECONDS=5
+Decision.MOMENTUM_RANGE=16
+local noMomentum={standby=true,self_meal=true,team_meal=true,return_home=true,pack_rations=true,
+    read_book=true,equip_backpack=true,force_move=true,player_order=true}
+-- topTier: the best tier among this pass's options. Back home after a
+-- finished step, a home chore of that tier goes before leaving again, so
+-- errands at the chests, pots and lamps are done in one visit.
+function Decision.CarriesOn(s,o,momentum,now,topTier)
+    if not momentum or (o.priority or 0)~=0 or noMomentum[o.id] then return false end
+    local errand=momentum.id~=o.id and topTier and o.tier>=topTier and o.tier>=1
+        and s.home and (s.homeDistance or math.huge)<=Decision.MOMENTUM_RANGE
+    if momentum.id~=o.id and not errand then return false end
+    if o.tier>=4 or not now or now<momentum.at or now-momentum.at>Decision.MOMENTUM_SECONDS then return false end
+    if s.need or s.foodUrgent or s.retreat or s.raid or s.hounds or s.playerOrder or s.moveOrder then return false end
+    -- A resource job watching for an event on the spot (a pig eating) keeps its turn.
+    if s.resources and s.resources.observeHere and o.id~="resources" then return false end
+    local d=o.target and o.target.distance
+    return d~=nil and d<=Decision.MOMENTUM_RANGE
+end
+
+function Decision.Sequence(s,options,chore,momentum,now)
     -- Preserve the ranker's ordering among eligible new jobs and emergencies.
+    local topTier=options[1] and options[1].tier
     for index,o in ipairs(options) do
         o.priority=Decision.Precedence(s,o)
         o.rank=index
         o.continues=chore and chore.id==o.id and
             (not chore.binding or not o.binding or chore.binding.guid==o.binding.guid and
             (chore.binding.round or chore.binding.site)==(o.binding.round or o.binding.site))
+        -- The caller passes momentum only while no chore holds the worker.
+        o.carriesOn=not o.continues and Decision.CarriesOn(s,o,momentum,now,topTier) or nil
+        if o.carriesOn then o.continues=true end
     end
     table.sort(options,function(a,b)
         local ap=a.priority>0 and a.priority or a.continues and 2 or 0

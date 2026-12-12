@@ -52,7 +52,7 @@ local function portable(actor)
     local seconds=0
     for _,v in pairs(actor.components.inventory.equipslots) do
         local f=v.components.fueled
-        if (not f or not f:IsEmpty()) and (v.prefab=="minerhat" or v.prefab=="molehat" or v.prefab=="yellowamulet"
+        if (not f or not f:IsEmpty()) and (v.prefab=="minerhat" or v.prefab=="molehat"
             or v.prefab=="lantern" and v.components.machine and v.components.machine:IsOn()
             or v.prefab=="torch" and v.components.burnable and v.components.burnable:IsBurning()) then
             local rate=f and f.rate*f.rate_modifiers:Get() or 0

@@ -441,16 +441,36 @@ function Orders.Move(h)
         owner.lastPlayerOrder="已到达指定点 / Reached the marked point"
         return "completed",owner.lastPlayerOrder
     end
+    -- A distant mark: the game's own pathfinder looks for a land route
+    -- first (as the Auto Walking mod does). She walks it around rivers and
+    -- bays, and rows only when the land does not connect.
+    local Route=require("wicker_long_route")
+    local goal=p
+    if not h.actor:GetCurrentPlatform() and not move.boat and h.actor:GetPosition():DistSq(p)>16^2 then
+        local found=Route.Status(h.actor,move,p)
+        if found=="searching" then
+            move.message="正在寻找陆路 / Finding a land route"
+            return false,move.message,.5
+        end
+        if found=="found" then
+            move.landRoute=true
+            goal=Route.Next(h.actor,move) or p
+        end
+    end
     -- Across the sea she rows; everywhere else she walks.
     local sailing,why,delay=require("wicker_boat_trip").Step(h,move,p)
     if sailing~=nil then
         if why then move.message=why end
         return sailing,why,delay
     end
-    local act=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,p)
+    local act=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,goal)
     act.wickerStep="WALK_TO_MARK"
     act.validfn=function() return owner.moveOrder==move end
-    act:AddFailAction(function() move.message="路径受阻，等待重试 / Path blocked, retrying" end)
+    act:AddFailAction(function()
+        move.message="路径受阻，等待重试 / Path blocked, retrying"
+        -- Search again from where she stands.
+        Route.Kill(move.longRoute);move.longRoute,move.landRoute=nil,nil
+    end)
     h.submit(act)
     return true
 end

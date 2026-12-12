@@ -2,7 +2,7 @@
 -- attack stategraph, combat component and armor still settle every hit.
 local Combat={}
 local groups={"spider","hound","pig","merm","rabbitman"}
-local lights={torch=true,lantern=true,minerhat=true,molehat=true,yellowamulet=true}
+local lights={torch=true,lantern=true,minerhat=true,molehat=true}
 local omit={"INLIMBO","FX","NOCLICK","playerghost"}
 
 local function protected(actor,v)
@@ -342,7 +342,8 @@ function Combat.Work(h,target,forHunt)
     if p.wait then return false,"waiting for native attack cooldown",p.wait,"combat_cooldown" end
     local actor=h.actor
     local a
-    if p.equip then
+    if p.equip and require("wicker_amulet").Is(p.equip) then return false
+    elseif p.equip then
         local picker=actor.components.playeractionpicker
         a=h.findAction(picker:GetInventoryActions(p.equip,false),ACTIONS.EQUIP)
             or h.findAction(picker:GetInventoryActions(p.equip,true),ACTIONS.EQUIP)

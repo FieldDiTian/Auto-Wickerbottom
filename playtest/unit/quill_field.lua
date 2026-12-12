@@ -261,8 +261,18 @@ guardian.components.combat={}
 h.work=function(_,v,act,recipe,stillNeeded)
     assert(act==ACTIONS.CHOP and recipe=="axe" and stillNeeded());action={v=v,valid=stillNeeded};return true
 end
+-- Before the first tree she packs the shovel for the stumps. Getting one
+-- can take two steps (withdraw flint, then craft); both run before the axe.
+local packed=0
+local realPack=Landwork.PackTools
+Landwork.PackTools=function(_,kind) packed=packed+1;assert(kind=="chop");return packed<=2 end
+action=nil
 order={kind="chop",id=7,x=4,z=0}
-assert(Landwork.Work(h,s,order)==true and action.v==one)
+assert(Landwork.Work(h,s,order)==true and packed==1 and not action,"bring the shovel before the first tree")
+assert(Landwork.Work(h,s,order)==true and packed==2 and not action,"the second tool step also comes first")
+assert(Landwork.Work(h,s,order)==true and action.v==one and packed==3,"chopping starts once the shovel is packed")
+Landwork.PackTools=realPack
+assert(Landwork.Work(h,s,order)==true and packed==3,"tools are checked once per order")
 -- A transformed or burning tree invalidates the accepted swing.
 one.tags.smolder=true;assert(not action.valid())
 assert(Landwork.Work(h,s,order)==true and action.v==two)
@@ -275,6 +285,28 @@ assert(Landwork.Work(h,s,order)==true and action.action==ACTIONS.WALKTO)
 actorPos=Vector3(4,0,0)
 assert(Landwork.Work(h,s,order)=="done" and outside:IsValid() and burnt:IsValid() and stump:IsValid() and guardian:IsValid())
 print("PASS area tilling preserves neighbouring holes and crops, prepares every vacant site; area chopping rechecks standing safe targets through interruption")
+do
+    -- PackTools: a held shovel needs nothing; one at home is fetched; with
+    -- none anywhere she crafts one. Other area orders carry one tool only.
+    local saved=package.loaded.wicker_knowledge
+    local found
+    package.loaded.wicker_knowledge={FindTool=function(_,act,target)
+        assert(act==ACTIONS.DIG and target==nil,"any shovel digs a stump; never ask about the tree")
+        return found and found.tool,found and found.held,found and found.ground end}
+    local calls={}
+    local hh={actor={components={inventory={GetEquippedItem=function() end,Has=function() return false,0 end}}},
+        fetch=function(_,name) calls[#calls+1]="fetch "..name;return true end,
+        craft=function(_,name) calls[#calls+1]="craft "..name;return true end}
+    found={tool={prefab="shovel"},held=true}
+    assert(Landwork.PackTools(hh,"chop",one)==false)
+    found={tool={prefab="shovel"},held=false}
+    assert(Landwork.PackTools(hh,"chop",one)==true and calls[1]=="fetch shovel")
+    found=nil
+    assert(Landwork.PackTools(hh,"chop",one)==true and calls[2]=="craft shovel")
+    assert(Landwork.PackTools(hh,"mine",one)==false and #calls==2)
+    package.loaded.wicker_knowledge=saved
+end
+print("PASS an area chop packs its shovel before the first tree")
 
 -- Native felling switches the same entity to DIG and throws logs onto the ground.
 -- Keep the order open for both the original loot and the additional stump log.
@@ -308,6 +340,29 @@ assert(Landwork.Work(h,s,order)==false)
 room=true;extra.gone=true
 assert(Landwork.Work(h,s,order)=="done" and not outsideLog.gone)
 print("PASS marked logging clears the stump and both drops with full wood stock, a full pack and a teammate taking a stack")
+
+do
+    -- Greedy chop: every standing tree with the axe in hand first, then all
+    -- stumps in one shovel pass, instead of swapping tools per tree.
+    local stumpy=tree(5);stumpy.tags.stump=true;stumpy.tags.DIG_workable=true
+    stumpy.components.workable.GetWorkAction=function() return ACTIONS.DIG end
+    local standing=tree(9)
+    h.work=function(_,v,act) action={target=v,act=act};return true end
+    local o2={kind="chop",id=9,x=4,z=0,toolsChecked=true}
+    assert(Landwork.Work(h,s,o2) and action.target==standing and action.act==ACTIONS.CHOP,"trees before stumps")
+    standing.gone=true
+    assert(Landwork.Work(h,s,o2) and action.target==stumpy and action.act==ACTIONS.DIG,"then the stumps")
+    -- No shovel came along (crafting failed earlier): get one now instead
+    -- of waiting at the stumps forever.
+    local realWork,realPack,asked=h.work,Landwork.PackTools,0
+    h.work=function() return false end
+    Landwork.PackTools=function(_,kind) asked=asked+1;assert(kind=="chop");return true end
+    action=nil
+    assert(Landwork.Work(h,s,o2)==true and asked==1,"fetch a shovel for the stumps")
+    h.work,Landwork.PackTools=realWork,realPack
+    stumpy.gone=true
+end
+print("PASS an area chop fells every tree before one shovel pass over the stumps")
 
 -- Guide mining/digging must finish a circle even after interruption and a native
 -- ground-stack merge. Ground material and the team garden have separate rules.

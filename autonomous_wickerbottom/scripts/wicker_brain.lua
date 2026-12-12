@@ -736,6 +736,16 @@ local function runTask(self,option,s)
     if id=="store" then return h:deposit(option.target and option.target.tidy and "tidy" or nil) end
     if id=="food_storage" then return require("wicker_food_storage").Work(h,option.target) end
     local v=option.target.entity
+    if id=="tidy_ground" then
+        local Storage=require("wicker_storage")
+        -- Remember the kind, so the pickup is carried home like a harvest.
+        h.tidiedLitter=h.tidiedLitter or {}
+        h.tidiedLitter[v.prefab]=true
+        return h:pickup(v,function()
+            local item=v:IsValid() and v.components.inventoryitem
+            return item and not item.owner and item.canbepickedup and Storage.Destination(h,v,1)~=nil
+        end)
+    end
     if id=="gather" then
         local name=option.target.stockProduct
         return h:pickup(v,function()
@@ -746,11 +756,23 @@ local function runTask(self,option,s)
     if id=="tend" then return h:action(v,ACTIONS.INTERACT_WITH,nil,function() return v:HasTag("tendable_farmplant") end,function() return Farm.Tended(h,v) end) end
     if id=="harvest" then
         local product=option.target.product
-        return h:action(v,ACTIONS.PICK,nil,function()
+        local function stillWanted()
             return v:HasTag("pickable") and (not product or h:canReceive(product))
-                and (not product or not s.home or option.target.orchard or s.need=="hunger" and option.target.food
+                and (not product or not s.home or option.target.orchard or option.target.garden
+                or s.need=="hunger" and option.target.food
                 or (h:counts()[product] or 0)<BookHarvest.Goal(h,product))
-        end)
+        end
+        -- Bring fertilizer for plants this round leaves barren, once per
+        -- round, so feeding them needs no second trip home.
+        if s.home and (option.target.garden or option.target.orchard)
+            and (not h.fertilizerFetchFailed or GetTime()-h.fertilizerFetchFailed>120) then
+            local name,total=Resources.FertilizerToCarry(h)
+            if name then
+                if h:fetch(name,total,stillWanted) then return true end
+                h.fertilizerFetchFailed=GetTime()
+            end
+        end
+        return h:action(v,ACTIONS.PICK,nil,stillWanted)
     end
 end
 
@@ -926,7 +948,22 @@ function Brain:Step()
             if home then
                 local ongoing=m.current and m.current.id=="resources" and m.current or m.paused.resources
                 if ongoing and (ongoing.chore or ongoing.confirmed>0 and not ongoing.wait) then s.resourceSubject=m.subjects.resources end
-                s.resources=Resources.Observe(self.house,s)
+                -- The resource survey is the costliest observer. Between chores
+                -- that do not use it, reuse the last survey for two seconds
+                -- while her stock and orders are unchanged.
+                local memo=self.resourceMemo
+                local now=GetTime()
+                local busy=s.playerOrder or ongoing or m.current and (m.current.id=="fertilize_transplant" or m.current.id=="resources")
+                local version=require("robot/perception").Version()
+                if not busy and memo and now-memo.at<2 and memo.version==version and memo.home==home
+                    and (not memo.r or not memo.r.entity or memo.r.entity:IsValid()) then
+                    for k,v in pairs(memo.fields) do s[k]=v end
+                    s.resources=memo.r
+                else
+                    s.resources=Resources.Observe(self.house,s)
+                    self.resourceMemo={at=now,version=version,home=home,r=s.resources,fields={transplantFeed=s.transplantFeed,
+                        orderedBulbs=s.orderedBulbs,manureGap=s.manureGap,pigStoneBait=s.pigStoneBait,orderedVillage=s.orderedVillage}}
+                end
                 s.timber=require("wicker_timber").Observe(self.house)
                 s.bookHarvest=BookHarvest.Observe(self.house,s)
                 s.pendingBookHarvest=TheWorld.components.wicker_survivor.bookHarvest~=nil
@@ -1089,11 +1126,25 @@ function Brain:Step()
         end
         m.legacyCurrent=nil
     end
-    Decision.Sequence(s,ranked,chore)
+    -- A committed chore holds the worker while it can take its next step,
+    -- or while it watches for a specific game event (a pig eating, a pot
+    -- finishing). Deferred after a failure, stalled, or not offered this
+    -- tick, it never keeps other work waiting.
+    local function holding()
+        local held=m:Chore()
+        local o=held and byID[held.id]
+        if not o or not Decision.MayStart(s,o) then return nil end
+        if m:Available(o.id,readiness(o)) then return held end
+        local b=m.blocked[o.id]
+        local st=m.stalls[o.id]
+        if b and b.signal and not (st and st.hold) then return held end
+    end
+    -- One-trip momentum applies only while no chore holds the worker.
+    Decision.Sequence(s,ranked,chore,not holding() and m.momentum or nil,m.clock())
     local function eligible(o)
         if not Decision.MayStart(s,o) then return false end
         if directed then return true end
-        local held=m:Chore()
+        local held=holding()
         if o.priority<0 and held then return false end
         if o.priority>0 or o.continues or not held then return true end
         -- Keep only prerequisites of the committed autonomous chore.

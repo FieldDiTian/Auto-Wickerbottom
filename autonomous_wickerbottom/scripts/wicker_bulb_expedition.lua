@@ -9,7 +9,7 @@ local Exp={}
 local STEP,SIGHT=11,21
 local NEXT_BEARING=4*(3-math.sqrt(5)) -- golden angle in eighths of a turn
 local OMIT={"INLIMBO","NOCLICK","FX","burnt","outofreach"}
-local LIGHT={torch=true,lantern=true,minerhat=true,molehat=true,yellowamulet=true}
+local LIGHT={torch=true,lantern=true,minerhat=true,molehat=true}
 local function now() return GetTime() end
 local function dayTime() return (TheWorld.state.cycles+TheWorld.state.time)*TUNING.TOTAL_DAY_TIME end
 local function xy(pt) return {x=pt.x,z=pt.z} end

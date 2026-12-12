@@ -204,6 +204,9 @@ function actor:GetPosition() return actorPos end
 function actor:GetDistanceSqToInst(v) return actorPos:DistSq(v:GetPosition()) end
 nearPlant.components.growable.targettime=time+200
 farPlant.components.growable.targettime=time+16
+-- The grass was picked earlier; with ripe grass still in reach the
+-- one-trip rule would correctly pick it before walking to the field.
+ripeGrass=false
 tick()
 assert(queued.target==nearPlant and m.phase=="travel")
 local walking=m.pending.token
@@ -457,3 +460,18 @@ world.wicker_survivor.playerOrder=nil
 tick()
 assert(queued.target==grass and m.current.run==picking)
 print("PASS held Guide interrupts a normal action, waits for tools, performs tilling and releases the original harvest")
+
+-- A step that fails is deferred. The held chore then no longer keeps other
+-- work waiting until its retry is due.
+local deposited=false
+storeWhileWaiting=true
+local baseDeposit=h.deposit
+function h:deposit() deposited=true; return false,"stores are full",8,"storage" end
+brain.approaches.Blocked=noop
+m:Result(queued.token,false,"pick blocked"); queued=nil; tick()
+local failedHarvest=m.paused.harvest
+assert(failedHarvest and failedHarvest.chore,"the failed harvest keeps its checkpoint")
+if m:Available("harvest",nil) then tick() end
+assert(deposited,"a deferred chore does not hold the worker")
+h.deposit,storeWhileWaiting=baseDeposit,false
+print("PASS a failed, deferred chore releases the worker until its retry")

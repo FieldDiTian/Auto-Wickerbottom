@@ -24,6 +24,9 @@ House.Orchard = ORCHARD
 local ORCHARD_REACH = 40
 local produce={cutgrass=true,twigs=true,cutreeds=true,berries=true,berries_juicy=true,cave_banana=true,rock_avocado_fruit=true}
 House.Produce = produce
+-- Loose building materials lying around home are tidied into its chests.
+local LITTER={cutgrass=true,twigs=true,cutreeds=true,log=true,rocks=true,flint=true}
+House.Litter = LITTER
 local STOCK = { cutgrass=true, twigs=true, cutreeds=true, berries=true, berries_juicy=true,
     cave_banana=true, rock_avocado_fruit=true, seeds=true, beefalofeed=true, bird_egg=true, goldnugget=true }
 for _, plant in pairs(plants) do
@@ -45,11 +48,12 @@ local function hands(actor)
     return result
 end
 
-function House:eachStock(visit)
+local function stockList(self)
+    local list,byPrefab={},{}
     for _, owner in ipairs(hands(self.actor)) do
         for i=1,owner:GetNumSlots() do
             local item = owner:GetItemInSlot(i)
-            if item and not Storage.IsPlayerSupply(item.prefab) then visit(item, true) end
+            if item and not Storage.IsPlayerSupply(item.prefab) then list[#list+1]=item;list[#list+1]=true end
         end
     end
     for _, store in ipairs(self.stores or {}) do
@@ -57,16 +61,57 @@ function House:eachStock(visit)
         if c and not c:IsOpenedByOthers(self.actor) then
             for i=1,c:GetNumSlots() do
                 local item = c:GetItemInSlot(i)
-                if item and not Storage.IsPlayerSupply(item.prefab) then visit(item, false) end
+                if item and not Storage.IsPlayerSupply(item.prefab) then list[#list+1]=item;list[#list+1]=false end
             end
         end
+    end
+    for i=1,#list,2 do
+        local name=list[i].prefab
+        local rows=byPrefab[name]
+        if not rows then rows={};byPrefab[name]=rows end
+        rows[#rows+1]=list[i];rows[#rows+1]=list[i+1]
+    end
+    return list,byPrefab
+end
+
+-- The stock is read many times per decision and again in every frame's
+-- action check while she walks. The item list only changes when an item
+-- enters or leaves a watched container or her inventory (the stock version),
+-- so it is kept until then, and at most one second. Stack sizes are read live
+-- from the items, and an item that left since is skipped.
+local Perception=require("robot/perception")
+local STOCK_TTL=1
+local function stockIndex(self)
+    local memo=self._stockMemo
+    local now,version=GetTime(),Perception.Version()
+    if memo and memo.version==version and memo.stores==self.stores and memo.home==self.materialHome
+        and now>=memo.at and now-memo.at<STOCK_TTL then return memo.list,memo.byPrefab end
+    local list,byPrefab=stockList(self)
+    self._stockMemo={version=version,at=now,stores=self.stores,home=self.materialHome,list=list,byPrefab=byPrefab}
+    return list,byPrefab
+end
+function House:eachStock(visit)
+    local list=stockIndex(self)
+    for i=1,#list,2 do
+        local item=list[i]
+        if item:IsValid() then visit(item,list[i+1]) end
+    end
+end
+
+-- The same stock, one prefab only, without walking every chest slot.
+function House:eachStockOf(prefab,visit)
+    local _,byPrefab=stockIndex(self)
+    local rows=byPrefab and byPrefab[prefab]
+    if not rows then return end
+    for i=1,#rows,2 do
+        local item=rows[i]
+        if item:IsValid() and item.prefab==prefab then visit(item,rows[i+1]) end
     end
 end
 
 -- Stock counts are read many times per decision pass. Memoize them on the
 -- sim time and the stock version (bumped by any inventory or container event
 -- and by every confirmed native action), and hand out copies.
-local Perception=require("robot/perception")
 local function copyCounts(t)
     local b={}
     for k,v in pairs(t) do b[k]=v end
@@ -162,6 +207,8 @@ function House:action(target, wanted, item, valid, settled, label)
 end
 
 function House:inventoryAction(item, wanted, valid, label)
+    -- She never puts on or uses an amulet herself; only the player may.
+    if require("wicker_amulet").Is(item) then return false end
     local function allowed()
         if not item:IsValid() or not self:available(item) or valid and not valid() then return false end
         if wanted==ACTIONS.EQUIP then
@@ -512,6 +559,9 @@ function House:observe(home)
     local function target(v)
         return {entity=v, distance=math.sqrt(actor:GetDistanceSqToInst(v))}
     end
+    for name in pairs(self.tidiedLitter or {}) do
+        if not actor.components.inventory:Has(name,1) then self.tidiedLitter[name]=nil end
+    end
     s.inExtension=home and require("wicker_home_range").InExtension(actor:GetPosition())
     s.backpack=require("wicker_backpack").Observe(self)
     local feedInPot, freePot, doneMeal = nil, false, false
@@ -525,7 +575,7 @@ function House:observe(home)
     local function storable(product)
         if stashRoom[product]==nil then
             local sample
-            self:eachStock(function(item) if not sample and item.prefab==product then sample=item end end)
+            self:eachStockOf(product,function(item) if not sample then sample=item end end)
             stashRoom[product]=not sample or Storage.Destination(self,sample,1)~=nil
         end
         return stashRoom[product]
@@ -581,18 +631,35 @@ function House:observe(home)
                 -- The field observer owns managed crops for the entire visit.
                 -- Keep an immediately needed food harvest available to survival.
                 local fieldCrop=crop and Farm.ManagedPlant(home,v)
-                if room and needed and not fieldCrop and (not crop or require("wicker_crop_group").Ready(v,maturity)) and (home or food)
-                    and priority>ripePriority and (not s.ripe or s.ripe.entity.GUID~=focus) then
+                -- Among plants of the same kind of value, the nearest goes next,
+                -- so a patch is cleared in one sweep instead of crisscrossing.
+                local nearer=priority==ripePriority and s.ripe and v.GUID~=s.ripe.entity.GUID
+                    and actor:GetDistanceSqToInst(v)<s.ripe.distance^2
+                local pickable=needed and not fieldCrop and (not crop or require("wicker_crop_group").Ready(v,maturity)) and (home or food)
+                -- Ripe plants that only wait for a free pack slot send the
+                -- harvest home first, then the round continues.
+                if pickable and not room and home then s.ripeBlocked=true end
+                if room and pickable
+                    and (priority>ripePriority or nearer or priority==ripePriority and v.GUID==focus) and (not s.ripe or s.ripe.entity.GUID~=focus) then
                     ripePriority=priority
                     s.ripe=target(v)
                     s.ripe.food,s.ripe.crop,s.ripe.product,s.ripe.staple=not not food,crop,product,staple
                     s.ripe.orchard=orchard
+                    s.ripe.garden=home~=nil and GARDEN[v.prefab] or nil
                 end
             end
             local item=v.components.inventoryitem
             local food=item and not item.owner and Meals.SafeFood(actor,v) and v.components.edible:GetHunger(actor)>0
             local wantsLoose=not home or not produce[v.prefab] or need=="hunger" and food or
                 (counts[v.prefab] or 0)<BookHarvest.Goal(self,v.prefab)
+            if home and LITTER[v.prefab] and item and not item.owner and item.canbepickedup and not v:HasTag("NOCLICK")
+                and (not s.litter or actor:GetDistanceSqToInst(v)<s.litter.distance^2)
+                and require("wicker_home_range").Contains(home,v:GetPosition(),Storage.RADIUS)
+                and not require("wicker_pig_village").IsFieldStock(v)
+                and not Giants.LeaveMixed(TheWorld.components.wicker_hearth,v)
+                and inv:CanAcceptCount(v,1)>0 and Storage.Destination(self,v,1)~=nil then
+                s.litter=target(v)
+            end
             if wantsLoose and not s.loot and item and not item.owner and Materials.LocalDrop(actor,home,v)
                 and not require("wicker_pig_village").IsFieldStock(v)
                 and not Giants.LeaveMixed(TheWorld.components.wicker_hearth,v) and (home and STOCK[v.prefab] or
@@ -627,6 +694,7 @@ function House:observe(home)
         s.storageVersion=Storage.Signature(self)
         s.surplus=s.storage~=nil
         s.capacityBlocked=self.spaceFor~=nil or s.full
+        s.spaceNeeded=self.spaceFor~=nil
     end
     local parts={}
     for name,units in pairs(counts) do parts[#parts+1]=name.."="..units end

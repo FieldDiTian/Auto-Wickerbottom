@@ -50,7 +50,8 @@ local function freeHand(h,s)
     local w=h.workTool
     local m=machine()
     if w and hand==w.item and m and (m.current==w.task or m.choice and m.choice.old==w.task)
-        and w.target:IsValid() and (not w.valid or w.valid()) then return false end
+        -- Tilling records a ground point instead of a target entity.
+        and (w.target and w.target:IsValid() or not w.target and w.point) and (not w.valid or w.valid()) then return false end
     return true
 end
 

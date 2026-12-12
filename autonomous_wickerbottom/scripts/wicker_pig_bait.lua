@@ -1,4 +1,9 @@
 local Bait={}
+-- One prefab of her stock; mock houses without the index walk it all.
+local function stockOf(h,name,fn)
+    if h.eachStockOf then return h:eachStockOf(name,fn) end
+    h:eachStock(function(v,held) if v.prefab==name then fn(v,held) end end)
+end
 local flesh,shell="rock_avocado_fruit_ripe","rock_avocado_fruit"
 local freePlants={petals=true,petals_evil=true,foliage=true}
 local function size(v) return v.components.stackable and v.components.stackable:StackSize() or 1 end
@@ -34,7 +39,7 @@ local function healthySurplus(h)
     local p=pantry(h)
     if not p.hasSalt then return math.huge end
     local count=0
-    h:eachStock(function(v) if v.prefab==flesh and fresh(v) then count=count+size(v) end end)
+    stockOf(h,flesh,function(v) if fresh(v) then count=count+size(v) end end)
     return math.max(0,count-p.target)
 end
 function Bait.Allowance(h,counts,item)
@@ -165,7 +170,7 @@ end
 -- filtered slots come first so all return cargo shares one inventory budget.
 local function fitReturn(h,slots,assigned,name,needed,defaultMax)
     local sample
-    h:eachStock(function(v) if not sample and v.prefab==name and not v.skinname then sample=v end end)
+    stockOf(h,name,function(v) if not sample and not v.skinname then sample=v end end)
     local stack=sample and sample.components.stackable
     local filled=0
     for pass=1,3 do

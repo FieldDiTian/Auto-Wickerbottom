@@ -3,7 +3,7 @@ local Knowledge = require("wicker_knowledge")
 local Need = require("wicker_sanity_need")
 local Spare = require("wicker_spare_gear")
 local Sanity = {}
-local lights = {minerhat=true,molehat=true,yellowamulet=true,lantern=true,torch=true}
+local lights = {minerhat=true,molehat=true,lantern=true,torch=true}
 local flowerTags, beeTags = {"flower"}, {"beebox"}
 local exclude = {"INLIMBO","NOCLICK","FX","outofreach","fire","smolder","burnt"}
 
@@ -261,6 +261,7 @@ function Sanity.Work(h,s,plan)
         end,function() return not wild(item) and actor.components.sanity.current>before end,"PICK_SANITY_FLOWER")
     end
     local function eligible()
+        if require("wicker_amulet").Is(item) then return false end
         if not item:IsValid() or not needsRecovery(h) or improvement(actor,item)<=0 then return false end
         local keep=h:reserved(item.prefab)
         return keep==0 or (h:counts()[item.prefab] or 0)>keep

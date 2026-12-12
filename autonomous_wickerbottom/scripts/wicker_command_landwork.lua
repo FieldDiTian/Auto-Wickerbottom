@@ -92,17 +92,12 @@ local function workArea(h,s,o,center,rule)
         and h:available(active.target) and safe(h,active.target:GetPosition()) then
         return work(active.target)
     end
+    -- Greedy: the nearest work that needs no tool change comes next, so a
+    -- chop fells every tree and picks up logs on the way with the axe in
+    -- hand, then digs all stumps in one shovel pass. Work one trip can
+    -- finish is never split into two.
     local pending
-    if o.kind=="chop" then
-        local timber=require("wicker_timber")
-        local cleanup
-        cleanup,pending=timber.Scan(h,{x=center.x,z=center.z,radius=radius,grove=true})
-        if cleanup then
-            local lighting,reason=Field.LightAt(h,cleanup.entity:GetPosition())
-            if lighting~=nil then return lighting,reason end
-            if timber.Work(h,cleanup) then return true end
-        end
-    else
+    if o.kind~="chop" then
         local collecting,reason=require("wicker_landwork_loot").Collect(h,s,o,center,radius,safe,Field.LightAt)
         if collecting~=nil then return collecting,reason end
     end
@@ -115,12 +110,51 @@ local function workArea(h,s,o,center,rule)
                 and h:available(v) and safe(h,v:GetPosition()) then best,distance=v,d end
         end
     end
+    -- Before setting out, bring every tool the area needs in one trip.
+    -- Getting a shovel can take several steps (withdraw flint, craft), so
+    -- this repeats until nothing is left to do, at most a few times.
+    if best and not o.toolsChecked then
+        o.toolSteps=(o.toolSteps or 0)+1
+        if o.toolSteps<=6 and Landwork.PackTools(h,o.kind) then return true end
+        o.toolsChecked=true
+    end
+    local stumpsWaiting
+    if o.kind=="chop" then
+        local timber=require("wicker_timber")
+        local cleanup
+        cleanup,pending=timber.Scan(h,{x=center.x,z=center.z,radius=radius,grove=true,skipDig=best~=nil})
+        if cleanup and (not best or cleanup.distance^2<distance) then
+            local lighting,reason=Field.LightAt(h,cleanup.entity:GetPosition())
+            if lighting~=nil then return lighting,reason end
+            if timber.Work(h,cleanup) then return true end
+            stumpsWaiting=cleanup.method=="DIG"
+        end
+    end
+    if best then return work(best) end
     if not best then
         if hasWork then return false,"等候安全通路，继续处理圈内目标 / Waiting for safe access to the remaining targets" end
+        -- Stumps are left and no shovel came along: get one now.
+        if stumpsWaiting and Landwork.PackTools(h,o.kind) then return true end
         if pending then return false,"waiting for tools, pack space or safe access to finish collecting logs and digging stumps" end
         return inspectOrFinish(h,center,radius,"已检查选区，当前作业完成 / No remaining work in the marked area")
     end
     return work(best)
+end
+
+-- The second tool a chop order needs: a shovel for the stumps. Fetch it
+-- from home or craft it before the first tree, instead of a trip per stump.
+function Landwork.PackTools(h,kind)
+    if kind~="chop" then return false end
+    local Knowledge=require("wicker_knowledge")
+    -- Any shovel digs a stump. Asking about a tree would rule them all out.
+    local tool,held,ground=Knowledge.FindTool(h,ACTIONS.DIG,nil)
+    if tool and (held or h.actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)==tool) then return false end
+    if tool and not ground then
+        local _,already=h.actor.components.inventory:Has(tool.prefab,1)
+        return h:fetch(tool.prefab,already+1,nil,function(v) return v==tool end)
+    end
+    if not tool then return h:craft("shovel") end
+    return false
 end
 
 function Landwork.Work(h,s,o)

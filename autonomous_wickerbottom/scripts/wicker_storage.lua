@@ -1,5 +1,5 @@
 local Storage={RADIUS=28}
-local lights={torch=true,lantern=true,minerhat=true,molehat=true,yellowamulet=true,lighter=true}
+local lights={torch=true,lantern=true,minerhat=true,molehat=true,lighter=true}
 local feeds={beefalofeed=1,twigs=4}
 local function units(item) return item.components.stackable and item.components.stackable:StackSize() or 1 end
 
@@ -31,7 +31,8 @@ function Storage.CanReceive(h,prefab)
     local inv=h.actor.components.inventory
     local sample
     local allowed=false
-    h:eachStock(function(item)
+    local each=h.eachStockOf and function(fn) h:eachStockOf(prefab,fn) end or function(fn) h:eachStock(fn) end
+    each(function(item)
         if item.prefab==prefab and not item.components.inventoryitem.islockedinslot then
             sample=item
             if not allowed and inv:CanAcceptCount(item,1)>0 then allowed=true end
@@ -69,6 +70,7 @@ end
 -- Native generic and typed seeds share deployedfarmplant. Fresh harvests
 -- carry the oversized-produce weighing tag even at their ordinary size.
 local function seed(item) return item:HasTag("deployedfarmplant") end
+local FERTILIZER={spoiled_food=true,rottenegg=true,poop=true,guano=true,compost=true}
 local function farmFood(item) return item:HasTag("weighable_OVERSIZEDVEGGIES") end
 Storage.IsFarmSeed=seed
 
@@ -325,6 +327,10 @@ local function candidates(h,known,mode)
         local knownStock=known[r.id] or preservedFood(item) or item:HasTag("preparedfood") or h:target(r.id,0)>0 or h:reserved(r.id)>0
         local duplicate=item.components.tool and r.keep==0
         local tidied=tidy and r.keep==0 and tidyable(item,stored)
+        -- Fertilizer carried for barren home plants is kept for them.
+        if (h.fertilizerNeed or 0)>0 and FERTILIZER[r.id] then r.keep=r.n end
+        -- During a field round the seeds she carries are for sowing.
+        if seed(item) and not tidy and (h.farmStatus=="work" or h.farmStatus=="blocked") then r.keep=r.n end
         if r.n>r.keep and knownStock then
             haul.units=haul.units+r.n-r.keep
             if r.keep==0 then haul.slots=haul.slots+1 end
@@ -420,10 +426,14 @@ function Storage.Plan(h,known,mode)
             local plan={entity=best,item=r.item,source=r.src,slot=r.slot,count=bestCount,stoneStaging=stagingStone or nil,
                 freesSlot=r.canFree and bestCount>=r.n,makesRoom=r.canFree and sum>=r.n,haul=haul,
                 preserve=own and preservedFood(r.item) and r.item.components.perishable~=nil and rank>=1 or nil,
-                harvest=own and (h.Produce and h.Produce[r.id] or preservedFood(r.item) and rank>=1) or nil,
+                harvest=own and (h.Produce and h.Produce[r.id] or preservedFood(r.item) and rank>=1
+                    or h.tidiedLitter and h.tidiedLitter[r.id]) or nil,
                 tidy=mode=="tidy" or nil,distance=math.sqrt(h.actor:GetDistanceSqToInst(best))}
             if pressure then
-                if plan.makesRoom then return plan end
+                -- Free room with the harvest first; seeds and set-aside items
+                -- stay with her for the task that needs them.
+                if plan.makesRoom and own then return plan end
+                if plan.makesRoom then first=first or plan end
                 partial=partial or plan
             elseif plan.preserve then
                 -- Fresh food goes into cold storage before the rest of the haul.
@@ -435,6 +445,7 @@ function Storage.Plan(h,known,mode)
             end
         end
     end
+    if pressure then return first or partial end
     return partial or produce or first
 end
 

@@ -1,6 +1,11 @@
 local Knowledge=require("wicker_knowledge")
 local Surface=require("wicker_surface_bulbs")
 local Fuel={}
+-- One prefab of her stock; mock houses without the index walk it all.
+local function stockOf(h,name,fn)
+    if h.eachStockOf then return h:eachStockOf(name,fn) end
+    h:eachStock(function(v,held) if v.prefab==name then fn(v,held) end end)
+end
 local BASE_RADIUS=28
 local IGNORE={"INLIMBO","FX","playerghost"}
 local SIGHT=21
@@ -107,7 +112,7 @@ local function bulbSample(h)
     local sample=h:held("lightbulb")
     if not sample or sample.skinname then
         sample=nil
-        h:eachStock(function(v) if not sample and v.prefab=="lightbulb" and not v.skinname then sample=v end end)
+        stockOf(h,"lightbulb",function(v) if not sample and not v.skinname then sample=v end end)
     end
     return sample
 end
@@ -277,8 +282,7 @@ local function nightGear(h,seconds,usesHands)
     local body=inv:GetEquippedItem(EQUIPSLOTS.BODY)
     local hand=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
     if TheWorld.state.isfullmoon and not TheWorld:HasTag("cave") then return true end
-    if head and (head.prefab=="minerhat" or head.prefab=="molehat") and duration(head)>=seconds
-        or body and body.prefab=="yellowamulet" and duration(body)>=seconds then return true end
+    if head and (head.prefab=="minerhat" or head.prefab=="molehat") and duration(head)>=seconds then return true end
     if actor.components.playervision and actor.components.playervision:HasNightVision()
         and (not head or head.prefab~="molehat") then return true end
     if not usesHands and hand and duration(hand)>=seconds then
@@ -286,7 +290,7 @@ local function nightGear(h,seconds,usesHands)
             or hand.prefab=="lantern" and hand.components.machine and hand.components.machine:IsOn() then return true end
     end
     local light=inv:FindItem(function(v)
-        return (v.prefab=="minerhat" or v.prefab=="molehat" or v.prefab=="yellowamulet") and duration(v)>=seconds
+        return (v.prefab=="minerhat" or v.prefab=="molehat") and duration(v)>=seconds
     end)
     return light~=nil,light
 end

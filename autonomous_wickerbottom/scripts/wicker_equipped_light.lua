@@ -1,7 +1,7 @@
 -- A server-controlled player has no nearby network client to wake the
 -- native light. Keep the stock entities that illuminate this actor simulated.
 local M={}
-local supported={torch=true,lantern=true,minerhat=true,yellowamulet=true}
+local supported={torch=true,lantern=true,minerhat=true}
 local hearths={firepit=true,campfire=true,coldfirepit=true,coldfire=true}
 local omitted={"INLIMBO","burnt","smolder"}
 local near=12

@@ -183,6 +183,7 @@ function Machine:Begin(option, snapshot)
         self.blocked[id],self.retries[id]=nil,nil
     end
     self.subjects[id]=option.subject
+    if self.momentum and self.momentum.id~=id then self.momentum=nil end
     if self.current and self.current.id==option.id then
         if option.binding then self.current.binding=option.binding end
         self.current.reason,self.current.tier,self.current.priority=option.reason,option.tier,option.priority
@@ -257,6 +258,13 @@ function Machine:Finish(event, reason, snapshot)
     end
     if event=="failed" then noteStall(self,current,reason)
     elseif event=="completed" or event=="retired" then self.stalls[current.id]=nil end
+    -- One-trip rule: remember a chore that just got real work done, so the
+    -- next decision can carry on with the same work nearby.
+    if (event=="completed" or event=="retired") and current.confirmed>0 then
+        self.momentum={id=current.id,at=self.clock()}
+    else
+        self.momentum=nil
+    end
     self.pending, self.current,self.waitProbe,self.probeObservation=nil,nil,nil,nil
     self.mode,self.phase="recovering","replan"
     if event=="interrupted" or (current.chore or current.confirmed>0) and (event=="failed" or event=="unavailable") then

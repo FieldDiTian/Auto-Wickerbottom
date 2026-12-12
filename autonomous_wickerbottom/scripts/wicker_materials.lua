@@ -159,15 +159,21 @@ function Materials.Visible(h,name)
     return best,total
 end
 
-function Materials.FarmFertilizer(h,shortage,stock)
-    local best,bestGain,bestDistance
-    local total,groups={0,0,0},{}
+-- Ground fertilizer near home: every pile is checked for reach, safety and
+-- pens. The scan does not depend on the field's shortage, so it is reused
+-- for two seconds; taking a pile re-validates it before acting.
+local SCAN_TTL=2
+local function fertilizerScan(h,stock)
+    local now=GetTime()
+    local memo=h.fertilizerScan
+    if memo and now-memo.at<SCAN_TTL and memo.home==h.materialHome then return memo.rows end
+    local rows={}
     local itemsByName=index(h)
     for name in pairs(h.materialFertilizers or {}) do
         local heldForTeam=math.max(0,h:reserved(name)-(stock[name] or 0))
         local units,uses,nearest,distance=0,0,nil,nil
         local nutrients
-        for _,v in ipairs(itemsByName[name]) do
+        for _,v in ipairs(itemsByName[name] or {}) do
             local c=v:IsValid() and v.components
             local fert=c and c.fertilizer
             if fert and fert.nutrients and c.deployable and name~="treegrowthsolution" then
@@ -185,6 +191,18 @@ function Materials.FarmFertilizer(h,shortage,stock)
                 end
             end
         end
+        rows[#rows+1]={name=name,units=units,uses=uses,nearest=nearest,distance=distance,nutrients=nutrients}
+    end
+    h.fertilizerScan={at=now,home=h.materialHome,rows=rows}
+    return rows
+end
+
+function Materials.FarmFertilizer(h,shortage,stock)
+    local best,bestGain,bestDistance
+    local total,groups={0,0,0},{}
+    for _,row in ipairs(fertilizerScan(h,stock)) do
+        local name,units,uses,nearest,distance,nutrients=row.name,row.units,row.uses,row.nearest,row.distance,row.nutrients
+        if nearest and not nearest:IsValid() then nearest=nil end
         if nearest and units>0 and uses>0 then
             local gain=0
             for i=1,3 do

@@ -245,6 +245,7 @@ function Timing.Work(h,v,intent,gear)
     if plan.point then
         a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,plan.point)
         a.wickerStep=plan.stage=="dodge" and "DODGE_"..string.upper(profile.ally) or "APPROACH_"..string.upper(profile.ally)
+    elseif plan.item and require("wicker_amulet").Is(plan.item) then return false
     elseif plan.item then
         local picker=actor.components.playeractionpicker
         a=h.findAction(picker:GetInventoryActions(plan.item,false),ACTIONS.EQUIP) or

@@ -1,5 +1,5 @@
 local M={}
-local portable={torch=true,lantern=true,minerhat=true,molehat=true,yellowamulet=true}
+local portable={torch=true,lantern=true,minerhat=true,molehat=true}
 local nearby={"campfire","staffstar","lighter","_inventoryitem","lightsource"}
 local exclude={"INLIMBO","NOCLICK"}
 

@@ -4,20 +4,11 @@ local Presence={}
 local exclude={"INLIMBO","playerghost"}
 local pigs={"pig"}
 
+-- The stock "can sleep" switch wakes the pig on the next update. Never
+-- re-parent it to wake it faster: a physics body moved under another entity
+-- and back keeps animating and swinging but no longer moves.
 local function wake(actor,pig)
     pig.entity:SetCanSleep(false)
-    if not pig:IsAsleep() or actor:IsAsleep() or pig.entity:GetParent() or pig:GetCurrentPlatform() then return end
-    -- SetCanSleep alone does not wake an already dormant network root. Hand
-    -- it to the awake stock player and restore its world transform in the same
-    -- call, before the physics or replication tick. The sleeper component still
-    -- controls ordinary naps, nighttime behaviour and eating.
-    local x,y,z=pig.Transform:GetWorldPosition()
-    local rotation=pig.Transform:GetRotation()
-    pig.entity:SetParent(actor.entity)
-    pig.Transform:SetPosition(actor.entity:WorldToLocalSpace(x,y,z))
-    pig.entity:SetParent(nil)
-    pig.Transform:SetPosition(x,y,z)
-    pig.Transform:SetRotation(rotation)
 end
 
 local function release(actor)

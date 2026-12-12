@@ -208,7 +208,71 @@ assert(first=="store" and option.tier==2,"keep unloading while standing at the s
 for i=1,3 do inv:put(item("flint",i)) end
 plan=assert(h:storagePlan())
 first,option=rank({storage=plan,ripe=ripe})
-assert(plan.haul.slots>=4 and first=="store" and option.urgency==74,"a large haul goes home before more picking")
+assert(plan.haul.slots>=4 and first=="harvest","a large haul still keeps picking while plants around are ripe")
+first,option=rank({storage=plan,ripe=ripe,packSlots=0,full=true,capacityBlocked=true,spaceNeeded=false})
+assert(first=="harvest" and option.tier<3,"a full pack that still stacks the crop keeps picking")
+first,option=rank({storage=plan,packSlots=1})
+assert(first=="store" and option.urgency>=74,"once nothing is ripe the haul goes home")
+first,option=rank({storage=plan,packSlots=0,full=true,capacityBlocked=true,spaceNeeded=false,ripeBlocked=true,
+    field={action="sow",continuing=true,urgency=81,reason="sow"},chore={id="farm"}})
+assert(first=="store" and option.target.haulNow and option.reason=="unload the harvest to keep picking",
+    "ripe plants waiting for a slot send the harvest home before more field work")
+-- Loose materials around home are tidied only when nothing else is due.
+local litter={entity=obj("twigs"),distance=5}
+first=rank({litter=litter})
+assert(first=="tidy_ground","loose materials are picked up when the day is free")
+first=rank({litter=litter,ripe=ripe})
+assert(first=="harvest","ripe plants come before tidying")
+first=rank({litter=litter,field={action="sow",continuing=true,urgency=81,reason="sow"}})
+assert(first=="farm","field work comes before tidying")
+local _,_,tidy=(function()
+    local s={home=point(0,0),speed=5,homeDistance=0,foodSeconds=500,packSlots=10,litter=litter}
+    for _,o in ipairs(Decision.Rank(s)) do if o.id=="tidy_ground" then return nil,nil,o end end
+end)()
+assert(tidy and tidy.tier==1 and tidy.urgency<=20,"tidying is the lowest chore")
+do
+    local s={home=point(0,0),speed=5,homeDistance=0,foodSeconds=500,packSlots=10,
+        resources={kind="stone_fruit",entity=obj("rock_avocado_bush"),distance=3,urgency=68,seconds=4,reason="store the stone-fruit byproduct"},
+        transplantFeed={kind="feed_transplant",entity=obj("bananabush"),distance=4,item="poop",urgency=60,seconds=4,reason="fertilize barren home bananabush"}}
+    local found
+    for _,o in ipairs(Decision.Rank(s)) do if o.id=="fertilize_transplant" then found=o end end
+    assert(found and found.target.item=="poop","another resource chore does not hide feeding barren plants")
+end
+do
+    -- Fertilizer in hand: feed the barren plants before the trip home, and
+    -- the fertilizer is not unloaded as part of the harvest.
+    h,inv=setup(6)
+    chest=store("treasurechest",6); h.stores={chest}
+    inv:put(item("cutgrass",8)); inv:put(item("spoiled_food",2))
+    h.fertilizerNeed=2
+    plan=assert(h:storagePlan())
+    assert(plan.item.prefab=="cutgrass","fertilizer for barren plants stays in the pack")
+    h.fertilizerNeed=0
+    local feed={kind="feed_transplant",entity=obj("bananabush"),distance=4,item="spoiled_food",urgency=60,seconds=4,
+        reason="fertilize barren home bananabush",held=true}
+    local first=rank({storage=plan,transplantFeed=feed})
+    assert(first=="fertilize_transplant","feed the plants on the spot before carrying the harvest home")
+    feed.held=nil
+    first=rank({storage=plan,transplantFeed=feed})
+    assert(first=="store","without fertilizer in hand the harvest goes home first")
+end
+print("PASS a full pack unloads the harvest to keep picking; loose materials are tidied last")
+
+-- A full pack frees room with the harvest, never the seeds carried for sowing.
+h,inv=setup(2)
+chest=store("treasurechest",6); h.stores={chest}
+local sowing=crop("potato_seeds",3); sowing.tags.deployedfarmplant=true
+inv:put(sowing); inv:put(item("cutgrass",4))
+h.spaceFor=item("rock_avocado_fruit",1)
+plan=assert(h:storagePlan())
+assert(plan.item.prefab=="cutgrass","room is made with the harvest, not the sowing seeds")
+h.spaceFor=nil
+h.farmStatus="work"
+inv.slots[2]=nil
+plan=h:storagePlan()
+assert(not plan or plan.item.prefab~="potato_seeds","during a field round her sowing seeds are not put away")
+h.farmStatus=nil
+print("PASS a full pack frees room with the harvest, never the sowing seeds")
 print("PASS haul ranking waits for the round, then carries the harvest home")
 
 -- Fresh harvest: once the field's picking is done, the crops go into the

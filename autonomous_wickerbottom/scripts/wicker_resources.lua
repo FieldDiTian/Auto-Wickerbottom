@@ -325,6 +325,43 @@ local function gardenFertilizer(h,counts)
     end
 end
 
+-- Before a picking round: plants that this pick leaves barren (a
+-- transplant on its last cycle) or that already are barren need fertilizer.
+-- Returns the cheapest spare fertilizer at home and how many to carry, so
+-- the picking trip brings it along instead of making a second trip.
+local FERTILIZER_SET={}
+for _,name in ipairs(gardenFertilizers) do FERTILIZER_SET[name]=true end
+local function fertilizerNeed(h)
+    local need=0
+    for _,v in ipairs(h.nearby or {}) do
+        local p=gardenPlants[v.prefab] and v:IsValid() and v.components.pickable
+        if p and (barrenTransplant(v) or p.transplanted and p.cycles_left==1 and not p.protected_cycles
+            and v:HasTag("pickable")) then need=need+1 end
+    end
+    return need
+end
+Resources.FertilizerKinds=FERTILIZER_SET
+
+function Resources.FertilizerToCarry(h)
+    local need=fertilizerNeed(h)
+    if need==0 then return end
+    local inv,carried=h.actor.components.inventory,0
+    for name in pairs(FERTILIZER_SET) do
+        local _,n=inv:Has(name,1)
+        carried=carried+n
+    end
+    -- One trip only: with any fertilizer in hand she does not go back for more
+    -- in the middle of a round.
+    if carried>0 then return end
+    local counts=h:counts()
+    local name=gardenFertilizer(h,counts)
+    if not name then return end
+    local _,owned=inv:Has(name,1)
+    local spare=(counts[name] or 0)-h:reserved(name)-owned
+    local want=math.min(need-carried,spare)
+    if want>0 then return name,owned+want end
+end
+
 function Resources.Observe(h,s)
     if not s.home then return end
     local best,score,bestCommitted,transplantPlan
@@ -484,6 +521,15 @@ function Resources.Observe(h,s)
         if not score or priority>score then return pasture end
     end
     -- A barren home bush yields nothing until fed: ahead of routine gathering.
+    -- Feeding barren home plants is offered on its own, so another resource
+    -- chore never hides it.
+    s.transplantFeed=transplantPlan
+    -- Fertilizer she carries for these plants stays with her until they are fed.
+    h.fertilizerNeed=fertilizerNeed(h)
+    if transplantPlan then
+        local _,held=h.actor.components.inventory:Has(transplantPlan.item,1)
+        transplantPlan.held=held>0 or nil
+    end
     if transplantPlan and (not best or (best.urgency or 0)<transplantPlan.urgency) then return transplantPlan end
     return best or transplantPlan
 end

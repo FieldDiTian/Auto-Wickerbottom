@@ -3,6 +3,11 @@ local Meals=require("wicker_meals")
 local Stone=require("wicker_stone_fruit")
 local Storage=require("wicker_storage")
 local Pie={}
+-- One prefab of her stock; mock houses without the index walk it all.
+local function stockOf(h,name,fn)
+    if h.eachStockOf then return h:eachStockOf(name,fn) end
+    h:eachStock(function(v,held) if v.prefab==name then fn(v,held) end end)
+end
 local fruit,flesh,product="dragonfruit","rock_avocado_fruit_ripe","dragonpie"
 local batch={fruit,flesh,flesh,flesh}
 local function units(v) return v.components.stackable and v.components.stackable:StackSize() or 1 end
@@ -81,7 +86,7 @@ end
 local function clock() return (TheWorld.state.cycles+TheWorld.state.time)*TUNING.TOTAL_DAY_TIME end
 local function shells(h,home)
     local n=0
-    h:eachStock(function(v) if v.prefab=="rock_avocado_fruit" then n=n+units(v) end end)
+    stockOf(h,"rock_avocado_fruit",function(v) n=n+units(v) end)
     for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,28,{"_inventoryitem"},{"INLIMBO","FX"})) do
         if v.prefab=="rock_avocado_fruit" and v:IsValid() and not v.components.inventoryitem.owner then n=n+units(v) end
     end

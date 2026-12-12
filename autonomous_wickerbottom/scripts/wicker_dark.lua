@@ -1,7 +1,7 @@
 local Forage=require("wicker_foraging")
 local EquippedLight=require("wicker_equipped_light")
 local Dark={}
-Dark.Portable={minerhat=true,lantern=true,torch=true,yellowamulet=true,molehat=true}
+Dark.Portable={minerhat=true,lantern=true,torch=true,molehat=true}
 local lamps={"INLIMBO","burnt","outofreach"}
 local storage={treasurechest=true,icebox=true,saltbox=true}
 
