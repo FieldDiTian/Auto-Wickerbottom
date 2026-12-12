@@ -276,8 +276,12 @@ local function soil(tile)
     return {TheWorld.components.farming_manager:GetTileNutrients(TheWorld.Map:GetTileCoordsAtPoint(tile:Get()))}
 end
 
+function Farm.CanWater(house)
+    return not TheWorld.state.iswinter or Water.NearbySpring(house)
+end
+
 local function supplies(house)
-    local stock=Water.Supplies(house)
+    local stock=Farm.CanWater(house) and Water.Supplies(house) or {water=0,skipWater=true}
     stock.fert=Nutrients.Stock(house)
     return stock
 end
@@ -290,6 +294,31 @@ local function teamNeedsFood(house,stock)
     local hounds=TheWorld.components.hounded
     return hounds and hounds:GetWarning()
 end
+
+-- The map's till check searches for nearby entities at every point. Keep the
+-- nine answers per tile until something on the tile appears or disappears
+-- (the GUID sum changes) or three seconds pass.
+local tillMemo={}
+local function tillable(tile,scene,i,p)
+    local sig=#scene.holes*4096+#scene.plants*64+#scene.debris
+    for _,list in ipairs({scene.holes,scene.plants,scene.debris}) do
+        for _,v in ipairs(list) do sig=sig+v.GUID end
+    end
+    local key=math.floor(tile.x+.5)..","..math.floor(tile.z+.5)
+    local m=tillMemo[key]
+    local now=GetTime()
+    if not m or m.sig~=sig or now-m.at>3 or now<m.at then
+        m={sig=sig,at=now}
+        tillMemo[key]=m
+    end
+    local v=m[i]
+    if v==nil then
+        v=TheWorld.Map:CanTillSoilAtPoint(p:Get()) and true or false
+        m[i]=v
+    end
+    return v
+end
+Farm._tillMemo=tillMemo
 
 local function positions(tile,scene,hoe,ordinary)
     local pts={}
@@ -304,7 +333,9 @@ local function positions(tile,scene,hoe,ordinary)
         local step=TILE_SCALE/3
         for x=-1,1 do for z=-1,1 do
             local p=tile+Vector3(x*step,0,z*step)
-            if at(scene.holes,p) or TheWorld.Map:CanTillSoilAtPoint(p:Get()) then add(p) end
+            -- A crop or debris already on the point means the map would say no.
+            if at(scene.holes,p) or not at(scene.plants,p) and not at(scene.debris,p)
+                and tillable(tile,scene,(x+1)*3+z+2,p) then add(p) end
         end end
     end
     table.sort(pts,function(a,b) return a.x<b.x or a.x==b.x and a.z<b.z end)
@@ -589,7 +620,7 @@ end
 local function irrigate(house,tile,batch,crops,orderNeeded)
     local function dry() return Moisture.Needs(tile) end
     local function needed()
-        if orderNeeded and not orderNeeded() then return false end
+        if not Farm.CanWater(house) or orderNeeded and not orderNeeded() then return false end
         if TheWorld.Map:GetTileAtPoint(tile:Get())==WORLD_TILES.FARMING_SOIL and dry() then
             for _,v in ipairs(crops) do if growing(v) and tileKey(v:GetPosition())==tileKey(tile) then return true end end
         end
@@ -1207,8 +1238,8 @@ function Farm.Observe(house,home,stock)
             end
         end
         local waterNeeded,rainPending=Moisture.Needs(tile)
-        if rainPending then blocked(plot) end
-        if waterNeeded then
+        if not gear.skipWater and rainPending then blocked(plot) end
+        if not gear.skipWater and waterNeeded then
             for _,v in ipairs(scene.plants) do
                 if growing(v) then
                     if availableWater(house,gear,tile,deadline) then candidate(tile,"water","dry soil under growing crops",85,nil,deadline)

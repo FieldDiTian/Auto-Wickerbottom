@@ -301,10 +301,47 @@ local function duration(actor,d,work)
     return d/math.max(.1,actor.components.locomotor:GetRunSpeed())+work
 end
 
+-- A spring in a distant work plot is beyond the bank-by-bank planner. Its
+-- trip uses walking lengths from her long-range A*; the walk itself follows
+-- that route through her normal navigation. Animal ponds stay local, where
+-- every bank and leg is checked against their frogs and mosquitoes.
+local FAR=56 -- beyond the 48-unit home scan, where the bank planner works
+local function routeLength(h,from,to,slot)
+    local Route=require("wicker_long_route")
+    -- Routes are reused for two minutes, then searched again (terrain,
+    -- walls and the field may have changed).
+    if not h.waterRoutes or GetTime()-(h.waterRoutesAt or 0)>120 or GetTime()<(h.waterRoutesAt or 0) then
+        h.waterRoutes,h.waterRoutesAt={},GetTime()
+    end
+    local key=slot..":"..math.floor(from.x/16)..":"..math.floor(from.z/16)..">"..math.floor(to.x)..":"..math.floor(to.z)
+    local holder=h.waterRoutes[key]
+    if not holder then
+        holder={}
+        h.waterRoutes[key]=holder
+    end
+    local origin={GetPosition=function() return from end,components=h.actor.components}
+    local status=Route.Status(origin,holder,to)
+    if status=="found" then return Route.Length(holder) end
+end
+local function farTrip(h,v,tile,window)
+    if v.components.childspawner or window then return end
+    local actor=h.actor
+    local p,q=actor:GetPosition(),v:GetPosition()
+    local out=p:Dist(q)<=FAR and p:Dist(q) or routeLength(h,p,q,"out")
+    local back=tile:Dist(q)<=FAR and tile:Dist(q) or routeLength(h,q,tile,"back")
+    if not out or not back then return end
+    local seconds=duration(actor,out+back,5)
+    local lit,lamp=waterLight(h,seconds,p,{q},{tile},true)
+    if not lit then return end
+    return {length=out+back,score=seconds,seconds=seconds,lamp=lamp,bank=q,outward={q},back={tile},source=v,far=true}
+end
+Water._FAR=FAR
+
 local function trip(h,v,tile,window,blockers,ignore)
     if not sourceReady(h,v) then return end
     local actor=h.actor
     local p,q=actor:GetPosition(),v:GetPosition()
+    if p:Dist(q)>FAR or tile:Dist(q)>FAR then return farTrip(h,v,tile,window) end
     local shores=banks(actor,v,tile)
     local release,peak=spawnWindow(v)
     local earliest=duration(actor,math.max(0,p:Dist(q)-actor:GetPhysicsRadius(0)-v:GetPhysicsRadius(0)-.25),2)
@@ -365,10 +402,29 @@ local function sources(h)
     -- never the safety, child-spawn state or reachability of an individual pond.
     if h.waterScene~=h.nearby or h.waterHome~=h.materialHome or not h.waterSources then
         local p=h.materialHome
-        h.waterSources=TheSim:FindEntities(p.x,0,p.z,RADIUS,{"watersource"},EXCLUDE)
+        -- Work plots the player added count as home: a spring inside one
+        -- is a water source however far it lies.
+        h.waterSources=require("wicker_home_range").Entities(p,RADIUS,EXCLUDE,{"watersource"})
         h.waterScene,h.waterHome=h.nearby,p
     end
     return h.waterSources
+end
+
+-- Use the home scan, never the actor's distance from a distant spring.
+-- Both springs expose the native watersource component when filled. A
+-- spring within reach of home, or inside a work plot the player added,
+-- keeps winter watering on; otherwise she skips watering in winter.
+function Water.NearbySpring(h)
+    local home=h.materialHome
+    if not home then return false end
+    local Range=require("wicker_home_range")
+    for _,v in ipairs(sources(h)) do
+        if (v.prefab=="hotspring" or v.prefab=="hermithotspring") and sourceReady(h,v) then
+            local q=v:GetPosition()
+            if home:DistSq(q)<=RADIUS*RADIUS or Range.InExtension(q) then return true end
+        end
+    end
+    return false
 end
 
 local function quietWindow(clock,child)
@@ -600,12 +656,14 @@ local function remaining(pos,points)
     return rest
 end
 
-local function stillSafe(h,source,tile,outward,back,allowEquip)
+local function stillSafe(h,source,tile,outward,back,allowEquip,far)
     local actor=h.actor
     local p=actor:GetPosition()
     local bank=outward[#outward]
     local seconds=duration(actor,length(p,outward)+length(bank,back),5)
     if not sourceReady(h,source) then return false end
+    -- A far trip walks her long route; only the light is checked here.
+    if far then return waterLight(h,seconds,p,outward,back,allowEquip) end
     local scene=hazards(p,source:GetPosition(),tile)
     if not clearPath(actor,p,outward,0,scene,source) or not clearPath(actor,bank,back,duration(actor,length(p,outward),4),scene,source) then return false end
     return waterLight(h,seconds,p,outward,back,allowEquip)
@@ -629,6 +687,13 @@ local function pourPath(h,tile,can,blockers,ignore)
     if ignore and (not safeLeg(actor,p,ignore:GetPosition(),0,scene)
         or not waterLight(h,duration(actor,p:Dist(ignore:GetPosition()),delay),p,{ignore:GetPosition()},{},false,nil,busy)) then return end
     local memo=h.waterReturn
+    if p:Dist(tile)>FAR then
+        -- Back from a far spring: her long route leads to the field.
+        local seconds=duration(actor,p:Dist(tile)*1.5,2)
+        local lit,lamp=waterLight(h,seconds,p,{tile},{},true,nil,busy)
+        if lit then return {tile},memo and memo.pond,lamp end
+        return
+    end
     if memo and memo.item==can and memo.tile:Dist(tile)<.1 then
         local rest=remaining(p,memo.points)
         local seconds=duration(actor,length(p,rest),2)+delay
@@ -719,7 +784,7 @@ function Water.Work(h,tile,needed,onWatered)
         local memo=h.waterOutbound
         if can and memo and memo.can==can.item and memo.tile:Dist(tile)<.1 then
             local rest=remaining(h.actor:GetPosition(),memo.outward)
-            local safe,lamp=stillSafe(h,memo.source,tile,rest,memo.back,true)
+            local safe,lamp=stillSafe(h,memo.source,tile,rest,memo.back,true,memo.far)
             if safe then
                 memo.outward,memo.lamp=rest,lamp
                 memo.seconds=duration(h.actor,length(h.actor:GetPosition(),rest)+length(memo.bank,memo.back),5)
@@ -789,13 +854,13 @@ function Water.Work(h,tile,needed,onWatered)
             local lamp=course.lamp
             return h:inventoryAction(lamp,ACTIONS.EQUIP,function()
                 if not stillChosen() or item.components.finiteuses:GetUses()>0 then return false end
-                local safe,selected=stillSafe(h,source,tile,outward,course.back,true)
+                local safe,selected=stillSafe(h,source,tile,outward,course.back,true,course.far)
                 return safe and selected==lamp
             end,"EQUIP_POND_LIGHT")
         end
         local function safeFill()
             return stillChosen() and can.uses==item.components.finiteuses:GetUses()
-                and stillSafe(h,source,tile,outward,course.back)
+                and stillSafe(h,source,tile,outward,course.back,nil,course.far)
         end
         if #outward>1 or course.alternate and actor:GetPosition():Dist(course.bank)>.75 then
             return walk(h,"WATER_TO_BANK",outward[1],safeFill)
@@ -808,11 +873,11 @@ function Water.Work(h,tile,needed,onWatered)
             local d=p:Dist(q)
             local r=source:GetPhysicsRadius(0)+actor:GetPhysicsRadius(0)+.25
             local near=d<=r and p or Vector3(q.x+(p.x-q.x)*r/d,0,q.z+(p.z-q.z)*r/d)
-            return stillSafe(h,source,tile,{near},course.back)
+            return stillSafe(h,source,tile,{near},course.back,nil,course.far)
         end,function()
             if not item:IsValid() or item.components.finiteuses:GetUses()<=can.uses then return false end
             h.waterOutbound=nil
-            h.waterReturn={tile=tile,item=item,pond=source,points=course.back}
+            h.waterReturn={tile=tile,item=item,pond=source,points=course.back,far=course.far}
             return true
         end,"FILL_WATERING_CAN")
     end
@@ -860,7 +925,7 @@ function Water.Work(h,tile,needed,onWatered)
         local p=actor:GetPosition()
         local seconds=duration(actor,length(p,back),2)
         return waterLight(h,seconds,p,back,{},false,nil,item.components.equippable and item.components.equippable.equipslot)
-            and clearPath(actor,p,back,0,hazards(p,tile,tile),pond)
+            and (p:Dist(tile)>FAR or clearPath(actor,p,back,0,hazards(p,tile,tile),pond))
     end
     if #back>1 then return walk(h,"WATER_TO_FIELD",back[1],safePour) end
     return h:point(tile,item,ACTIONS.POUR_WATER_GROUNDTILE,safePour,function()

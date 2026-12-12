@@ -216,6 +216,9 @@ local function workArea(h,s,order,center)
         end
     end
     local map=TheWorld.Map
+    if kind=="water" and TheWorld.state.iswinter and not Farm.CanWater(h) then
+        return "done","家附近没有可用温泉，冬季跳过浇水 / Skipping winter watering without a usable hot spring near home"
+    end
     if kind=="water" and not TheWorld.components.farming_manager then return false,"waiting for field moisture observations" end
     local group=require("wicker_crop_group")
     -- Ripe crops follow the same rule as her own harvest: each waits only

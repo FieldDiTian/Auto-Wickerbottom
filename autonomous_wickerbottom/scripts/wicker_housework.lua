@@ -517,9 +517,14 @@ function House:scan(home)
     end
     local bound=self.chore and self.chore.binding
     local guid=bound and bound.guid
+    -- Measure each distance once; the sort compares many pairs.
+    local dist={}
+    for _,v in ipairs(self.nearby) do dist[v]=actor:GetDistanceSqToInst(v) end
     table.sort(self.nearby,function(a,b)
         if guid and (a.GUID==guid or b.GUID==guid) then return a~=b and a.GUID==guid end
-        return actor:GetDistanceSqToInst(a)<actor:GetDistanceSqToInst(b)
+        local da,db=dist[a],dist[b]
+        if da~=db then return da<db end
+        return a.GUID<b.GUID
     end)
     self.stores = {}
     Perception.Watch(actor)
@@ -679,11 +684,14 @@ function House:observe(home)
     local care=s.beefaloCare
     if care and care.method=="use" and care.pen and care.pen.gate==self.openGate then s.pen=false end
     s.feedSeconds=(counts.beefalofeed or 0)>0 and 3 or feedInPot and feedInPot+3 or TUNING.BASE_COOK_TIME+6
-    s.field=home and Farm.Observe(self,home,counts)
+    local Spread=require("wicker_observe_spread")
+    local fresh=self.observeFresh or {}
+    s.field=home and Spread.Run(self,"farm",fresh.farm,function() return Farm.Observe(self,home,counts) end,
+        function() return self.farmStatus end,function(status) self.farmStatus=status end)
     s.partialPot=home and require("wicker_partial_pot").Observe(self,home)
     s.kitchen=home and (doneMeal or freePot and counts.preparedfood<self:target("preparedfood",2))
     if home then
-        s.foodStorage=require("wicker_food_storage").Observe(self)
+        s.foodStorage=Spread.Run(self,"food_storage",fresh.food_storage,function() return require("wicker_food_storage").Observe(self) end)
         s.storage=self:storagePlan()
         -- With no harvest or home stock left to carry, tidy the pack only
         -- while she is already inside the home range.

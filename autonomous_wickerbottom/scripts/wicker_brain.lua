@@ -18,6 +18,7 @@ local Trade = require("wicker_trade")
 local Books = require("wicker_books")
 local BookHarvest = require("wicker_book_harvest")
 local Resources = require("wicker_resources")
+local Spread = require("wicker_observe_spread")
 local PigPresence = require("wicker_pig_presence")
 local BulbExpedition=require("wicker_bulb_expedition")
 local Farm = require("wicker_farm")
@@ -354,9 +355,15 @@ function Brain:Submit(action,onTimeout,alreadyQueued)
         self.landRoute=self.landRoute or {}
         local waypoint
         waypoint,refusal=Nav.Plan(actor,action,self.landRoute)
+        local finding=refusal==Nav.Searching
+        if finding then
+            -- The long-range search finishes within a few frames: hold
+            -- position for one step, then the task replans and walks it.
+            refusal,waypoint=nil,actor:GetPosition()
+        end
         if waypoint then
             action=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,waypoint)
-            action.wickerStep="FOLLOW_COAST"
+            action.wickerStep=finding and "FIND_ROUTE" or "FOLLOW_COAST"
             detour={coast=true}
             local checkedAt=-math.huge
             local targetAt=original.target and original.target:GetPosition()
@@ -915,6 +922,13 @@ function Brain:Step()
         self.house.farmStatus=nil
         local chore=m:Chore()
         self.house.chore=chore
+        -- The costly home observers take turns (wicker_observe_spread); the
+        -- one feeding the chore under way always runs fresh.
+        local cur=m.current and m.current.id
+        local function engaged(a,b) return cur==a or cur==b or m.paused[a]~=nil or b~=nil and m.paused[b]~=nil end
+        self.house.observeFresh={farm=engaged("farm","fertilize_field") or self.house.farmSubject~=nil,
+            food_storage=engaged("food_storage")}
+        Spread.Begin(self.house,require("robot/perception").Version(),home)
         s=self.house:observe(home)
         s.foodUrgent=actor.components.hunger:GetPercent()<.40
         if not s.need then self.house.foodSearchSince,self.house.foodSearchRange=nil,nil end
@@ -949,21 +963,13 @@ function Brain:Step()
                 local ongoing=m.current and m.current.id=="resources" and m.current or m.paused.resources
                 if ongoing and (ongoing.chore or ongoing.confirmed>0 and not ongoing.wait) then s.resourceSubject=m.subjects.resources end
                 -- The resource survey is the costliest observer. Between chores
-                -- that do not use it, reuse the last survey for two seconds
-                -- while her stock and orders are unchanged.
-                local memo=self.resourceMemo
-                local now=GetTime()
+                -- that do not use it, it takes its turn with the other costly
+                -- observers and the last survey stands in meanwhile.
                 local busy=s.playerOrder or ongoing or m.current and (m.current.id=="fertilize_transplant" or m.current.id=="resources")
-                local version=require("robot/perception").Version()
-                if not busy and memo and now-memo.at<2 and memo.version==version and memo.home==home
-                    and (not memo.r or not memo.r.entity or memo.r.entity:IsValid()) then
-                    for k,v in pairs(memo.fields) do s[k]=v end
-                    s.resources=memo.r
-                else
-                    s.resources=Resources.Observe(self.house,s)
-                    self.resourceMemo={at=now,version=version,home=home,r=s.resources,fields={transplantFeed=s.transplantFeed,
-                        orderedBulbs=s.orderedBulbs,manureGap=s.manureGap,pigStoneBait=s.pigStoneBait,orderedVillage=s.orderedVillage}}
-                end
+                local FIELDS={"transplantFeed","orderedBulbs","manureGap","pigStoneBait","orderedVillage"}
+                s.resources=Spread.Run(self.house,"resources",busy,function() return Resources.Observe(self.house,s) end,
+                    function() local t={} for _,k in ipairs(FIELDS) do t[k]=s[k] end return t end,
+                    function(t) for _,k in ipairs(FIELDS) do s[k]=t[k] end end)
                 s.timber=require("wicker_timber").Observe(self.house)
                 s.bookHarvest=BookHarvest.Observe(self.house,s)
                 s.pendingBookHarvest=TheWorld.components.wicker_survivor.bookHarvest~=nil
@@ -1009,6 +1015,7 @@ function Brain:Step()
             s.seasonGear=SeasonGear.Observe(self.house,s)
         end
     end
+    Spread.End(self.house)
     self.house.pendingTrade=s.exchange
     self.observation=s
     local now=snapshot(actor,home)

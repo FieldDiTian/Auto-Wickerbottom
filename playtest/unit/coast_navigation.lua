@@ -45,7 +45,14 @@ here=bank;p,denied=Nav.Plan(actor,pick,{})
 assert(not p and not denied,"use native PICK as soon as the vine is within reach")
 -- The world pushes onterraform when a tile changes; the mock map does not.
 here=pos(-6,2);shore=function(x,z)return x<0 or x>=8 end;require("robot/perception").TerrainChanged()
-assert(select(2,Nav.Plan(actor,walk(finish),{}))==Nav.NoRoute,"disconnected island has no walking route")
+-- The long-range search runs over a few frames, then finds no land path.
+local island,why={},nil
+for _=1,3000 do
+    why=select(2,Nav.Plan(actor,walk(finish),island))
+    if why~=Nav.Searching then break end
+    require("wicker_long_route").Pump()
+end
+assert(why==Nav.NoRoute,"disconnected island has no walking route")
 shore=function(x,z)return x<0 end;require("robot/perception").TerrainChanged()
 here=pos(.1,2)
 assert(Nav.Leg(actor,here,pos(-2,2)) and not Nav.Leg(actor,here,pos(3,2)),"recover onto land from an overhang")

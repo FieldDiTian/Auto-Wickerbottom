@@ -91,6 +91,7 @@ local function reachable(h,spot)
     local _,why=Nav.Plan(actor,BufferedAction(actor,nil,ACTIONS.WALKTO,nil,spot),{})
     return why~=Nav.NoRoute
 end
+Boat._reachable=reachable
 
 -- The walkable land spot to board this boat from: a hop spot by the deck,
 -- or a little inland of it when her navigation refuses the shoreline.
@@ -233,9 +234,16 @@ function Boat.Step(h,move,dest)
         if not launch then return nil end
         -- Her own land navigation decides: the same check that plans and
         -- vets every walk she makes.
-        local Nav=require("wicker_land_navigation")
-        local _,why=Nav.Plan(actor,BufferedAction(actor,nil,ACTIONS.WALKTO,nil,dest),{})
-        if why~=Nav.NoRoute then move.landRoute=true;return nil end
+        -- A long search the move order already finished is the answer.
+        local known=move.longRoute and move.longRoute.status
+        if known=="found" then move.landRoute=true;return nil end
+        if known~="none" then
+            local Nav=require("wicker_land_navigation")
+            move.navCache=move.navCache or {}
+            local _,why=Nav.Plan(actor,BufferedAction(actor,nil,ACTIONS.WALKTO,nil,dest),move.navCache)
+            if why==Nav.Searching then return false,"正在寻找陆路 / Finding a land route",.5 end
+            if why~=Nav.NoRoute then move.landRoute=true;return nil end
+        end
         -- The last dry sample sits on the shoreline, which her navigation
         -- may refuse as a goal; step inland until it accepts one.
         local dx,dz=here.x-launch.x,here.z-launch.z

@@ -4,6 +4,7 @@ local Nav={}
 local TILE=4
 local LIMIT=400
 local NO_ROUTE="no walkable land route"
+local SEARCHING="finding a long land route"
 local Keep=require("wicker_keepout")
 
 local function platform(actor)
@@ -332,7 +333,7 @@ local function fails(cache,from,dest,task)
     return nil,NO_ROUTE
 end
 
-function Nav.Plan(actor,a,cache)
+function Nav.Plan(actor,a,cache,shortOnly)
     cache=cache or {}
     local map=TheWorld.Map
     local id=a.action.id
@@ -381,16 +382,40 @@ function Nav.Plan(actor,a,cache)
     for _,p in ipairs(goals) do
         if visible(actor,from,p) then return p end
     end
-    local path=search(actor,from,goals)
-    if path then
-        local p=nextPoint(actor,path,from)
-        if p then
-            cache.route={path=path,dest=dest,task=key,expires=GetTime()+45}
-            return p
+    -- A long route already found for this destination keeps leading.
+    local Route=require("wicker_long_route")
+    local long=cache.long
+    if long and (long.task~=key or not closeEnough(long.dest,dest,1)) then
+        Route.Kill(long.longRoute);long=nil;cache.long=nil
+    end
+    if not long or not long.longRoute or long.longRoute.status~="found" then
+        local path=search(actor,from,goals)
+        if path then
+            local p=nextPoint(actor,path,from)
+            if p then
+                cache.route={path=path,dest=dest,task=key,expires=GetTime()+45}
+                return p
+            end
         end
     end
+    if shortOnly then return fails(cache,from,dest,key) end
+    -- Beyond the short tile search: her long-range A* (wicker_long_route,
+    -- modelled on the Auto Walking mod). The search runs over a few frames;
+    -- the caller waits in place meanwhile.
+    if not long then long={task=key,dest=dest};cache.long=long end
+    local status=Route.Status(actor,long,goals[1])
+    if status=="searching" then return nil,SEARCHING end
+    if status=="found" then
+        local p=Route.Next(actor,long)
+        if p then return p end
+        -- Pushed off the route: search again from here.
+        Route.Kill(long.longRoute);cache.long=nil
+        return nil,SEARCHING
+    end
+    cache.long=nil
     return fails(cache,from,dest,key)
 end
 
 Nav.NoRoute=NO_ROUTE
+Nav.Searching=SEARCHING
 return Nav

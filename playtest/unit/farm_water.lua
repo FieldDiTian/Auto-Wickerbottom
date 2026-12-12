@@ -199,6 +199,58 @@ stock={{empty,true},{ice,false}}
 TheWorld.state.iswinter=false
 assert(not work() and not Water.Supplies(h).ice,"no ice for the can outside winter")
 TheWorld.state.iswinter=true
+do
+    assert(not Water.NearbySpring(h),"ice and frozen ponds do not qualify")
+    local home=h.materialHome
+    for _,name in ipairs({"hermithotspring","hotspring"}) do
+        local spring=ent(name,-48,0,{watersource=true})
+        spring.components.watersource={available=true}
+        h.nearby={spring}
+        assert(Water.NearbySpring(h) and work() and pending.kind==ACTIONS.FILL and pending.target==spring,name)
+        spring.components.watersource.available=false
+        assert(not Water.NearbySpring(h) and not pending.valid(),"empty spring cancels refill")
+        spring.components.watersource.available=true
+        spring.pos=Vector3(-49,0,0)
+        actor.pos=spring.pos
+        assert(not Water.NearbySpring(h),"range is measured from home even while at the spring")
+        actor.pos=home
+        spring.removed=true
+        h.waterOutbound=nil
+    end
+    h.nearby={}
+end
+do
+    -- A spring in a distant work plot the player added: winter watering
+    -- uses it, planning the trip with her long-range A* and walking it.
+    local Route=require("wicker_long_route")
+    local saved=stock
+    local full=can(0)
+    stock={{full,true}}
+    local spring=ent("hotspring",-160,0,{watersource=true})
+    spring.components.watersource={available=true}
+    h.nearby={}
+    assert(not Water.NearbySpring(h),"a far spring outside any work plot does not count")
+    TheWorld.components.wicker_hearth={areas={{x=-160,z=0,r=16}}}
+    h.nearby={}
+    assert(Water.NearbySpring(h),"a spring inside a work plot counts however far")
+    pending=nil
+    for _=1,200 do
+        if work() and pending and pending.kind==ACTIONS.FILL then break end
+        Route.Pump()
+    end
+    assert(pending and pending.kind==ACTIONS.FILL and pending.target==spring and pending.valid(),"fill at the far spring")
+    assert(h.waterOutbound.far and h.waterOutbound.seconds>160/6,"the trip uses the walking length")
+    full.components.finiteuses.n=40
+    actor.pos=Vector3(-158,0,0)
+    assert(pending.settled() and h.waterReturn.far)
+    assert(work() and pending.kind==ACTIONS.POUR_WATER_GROUNDTILE and pending.valid(),"carry the water back along her long route")
+    actor.pos=h.materialHome
+    full.components.finiteuses.n=0
+    spring.removed=true
+    TheWorld.components.wicker_hearth=nil
+    h.waterOutbound,h.waterReturn,h.nearby=nil,nil,{}
+    stock=saved
+end
 assert(work() and pending.kind=="take" and pending.count==1 and pending.exact(ice))
 reserve.ice=1
 assert(not pending.valid() and not work(),"a teammate's last reserved ice is kept")

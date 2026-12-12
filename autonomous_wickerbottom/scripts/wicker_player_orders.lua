@@ -454,7 +454,13 @@ function Orders.Move(h)
         end
         if found=="found" then
             move.landRoute=true
-            goal=Route.Next(h.actor,move) or p
+            goal=Route.Next(h.actor,move)
+            if not goal then
+                -- Pushed off the route: search again from here.
+                Route.Kill(move.longRoute);move.longRoute,move.landRoute=nil,nil
+                move.message="正在寻找陆路 / Finding a land route"
+                return false,move.message,.5
+            end
         end
     end
     -- Across the sea she rows; everywhere else she walks.

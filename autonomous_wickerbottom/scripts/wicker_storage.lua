@@ -208,13 +208,15 @@ function Storage.PackSurplus(h,id,extra,quantity)
     return total,rows
 end
 
+local Range
 function Storage.AtHome(h,store,expected)
     if not store:IsValid() or store:HasTag("INLIMBO") or store:HasTag("burnt") or store:HasTag("fire") then return false end
     local home=h.materialHome
     if h.currentHome then home=h.currentHome() end
     if not home then return false end
     if expected and home:DistSq(expected)>1 then return false end
-    return require("wicker_home_range").Contains(home,store:GetPosition(),Storage.RADIUS)
+    Range=Range or require("wicker_home_range")
+    return Range.Contains(home,store:GetPosition(),Storage.RADIUS)
 end
 
 local function usable(h,store)
