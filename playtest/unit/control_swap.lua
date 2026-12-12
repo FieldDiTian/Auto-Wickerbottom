@@ -74,7 +74,7 @@ local function body(prefab,userid,x,z,stats)
         moisture={value=stats.moisture or 0},
         leader={followers={}},
         petleash={pets={}},
-        builder={recipes=stats.recipes or {}},
+        builder={recipes=stats.recipes or {},buffered_builds=stats.kits or {}},
         seamlessplayerswapper={main_data={},swap_data={}},
         skilltreeupdater={names=stats.skills or {}},
     }
@@ -94,8 +94,12 @@ local function body(prefab,userid,x,z,stats)
     function c.petleash:GetPets() return self.pets end
     function c.petleash:DetachPet(p) self.pets[p]=nil end
     function c.petleash:AttachPet(p) self.pets[p]=p return true end
-    function c.builder:OnSave() return {recipes=deepcopy(self.recipes)} end
-    function c.builder:OnLoad(d) for k,v in pairs(d.recipes) do self.recipes[k]=v end end
+    function c.builder:OnSave() return {recipes=deepcopy(self.recipes),buffered_builds=self.buffered_builds} end
+    function c.builder:OnLoad(d)
+        for k,v in pairs(d.recipes) do self.recipes[k]=v end
+        for k in pairs(d.buffered_builds or {}) do self:SetBuildBuffered(k,true) end
+    end
+    function c.builder:SetBuildBuffered(k,v) self.buffered_builds[k]=v or nil end
     local tree=c.skilltreeupdater
     function tree:GetActivatedSkills() return self.names end
     function tree:SetSkipValidation() end
@@ -112,6 +116,8 @@ local function body(prefab,userid,x,z,stats)
     local function engine(newPrefab)
         local nb=body(newPrefab,b.userid,b.x,b.z)
         nb.components.seamlessplayerswapper.main_data=swapper.main_data
+        -- LoadForReroll: the builder (recipes, unplaced kits) moves along.
+        nb.components.builder:OnLoad(deepcopy(b.components.builder:OnSave()))
         for k,v in pairs(shallowcopy(b.components.inventory.itemslots)) do
             b.components.inventory.itemslots[k]=nil
             nb.components.inventory:GiveItem(v)
@@ -165,9 +171,9 @@ local function inv(b) return b.components.inventory end
 -- Wilson (the player) at (0,0); the robot at (50,50).
 local axe,log,guide=item("axe","hands"),item("log"),item("wicker_command_quill")
 local book,pack=item("book_birds"),item("backpack","body")
-local wilson=body("wilson","KU_me",0,0,{health=90,hunger=40,sanity=120,recipes={spear=true},skills={wilson_torch_1=true,wilson_beard_1=true}})
+local wilson=body("wilson","KU_me",0,0,{health=90,hunger=40,sanity=120,recipes={spear=true},kits={treasurechest=true},skills={wilson_torch_1=true,wilson_beard_1=true}})
 inv(wilson):Equip(axe); inv(wilson):GiveItem(log,3); inv(wilson):GiveItem(guide,5)
-local robot=body("wickerbottom","",50,50,{health=140,hunger=120,sanity=180,temperature=12,skills={wickerbottom_x=true}})
+local robot=body("wickerbottom","",50,50,{health=140,hunger=120,sanity=180,temperature=12,kits={firepit=true},skills={wickerbottom_x=true}})
 inv(robot):GiveItem(book,1); inv(robot):Equip(pack)
 local pig={IsValid=function() return true end,components={}}
 robot.components.leader:AddFollower(pig)
@@ -188,6 +194,11 @@ assert(inv(bot).equipslots.hands==axe and inv(bot).itemslots[3]==log)
 assert(bot.components.health.currenthealth==90 and bot.components.sanity.current==120)
 local botTree=bot.components.skilltreeupdater
 assert(bot.components.builder.recipes.spear and botTree.names.wilson_torch_1 and botTree.names.wilson_beard_1 and botTree.ran==2)
+-- A crafted chest waiting to be placed stays with the player; the fire pit
+-- she made stays with the robot.
+local function kitsOf(e) return e.components.builder.buffered_builds end
+assert(kitsOf(me).treasurechest and not kitsOf(me).firepit,"the player's unplaced chest stays with the player")
+assert(kitsOf(bot).firepit and not kitsOf(bot).treasurechest,"the robot gets no copy of the player's chest")
 -- The Guide stays with the player, never the robot.
 assert(guide.components.inventoryitem.owner==me and not inv(bot):FindItems(function(v) return v==guide end)[1])
 assert(me:HasTag(Swap.TAG) and survivor.swap.userid=="KU_me" and survivor.swap.robotSkills.names.wickerbottom_x)
@@ -206,6 +217,8 @@ assert(back.x==0 and back.z==0 and bot2.x==50 and bot2.z==50)
 assert(inv(back).equipslots.hands==axe and inv(back).itemslots[3]==log and guide.components.inventoryitem.owner==back)
 assert(inv(bot2).itemslots[1]==book and inv(bot2).equipslots.body==pack)
 assert(bot2.components.skilltreeupdater.names.wickerbottom_x,"she gets her own skills back")
+assert(kitsOf(back).treasurechest and not kitsOf(back).firepit,"the chest comes back with the player")
+assert(kitsOf(bot2).firepit and not kitsOf(bot2).treasurechest,"her fire pit stays with her")
 -- The player's character tree goes through the stock handshake blob.
 local backTree=back.components.skilltreeupdater
 assert(backTree.skilltreeblob=="wilson_beard_1,wilson_torch_1|0" and backTree.skilltreeblobprefab=="wilson","Wilson's tree comes back")

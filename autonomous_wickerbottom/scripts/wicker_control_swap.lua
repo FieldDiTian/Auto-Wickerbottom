@@ -86,16 +86,43 @@ local function holdsRecord(t, depth)
     return false
 end
 
+-- Crafted structures waiting to be placed (a chest made from the crafting
+-- menu, not yet put down) belong to whoever made them. The stock swap
+-- already carries the player's to their new body, so the builder data
+-- copied between bodies leaves them out; the robot's own kits move
+-- separately.
+local function withoutKits(name, data)
+    if name ~= "builder" or type(data) ~= "table" or data.buffered_builds == nil then return data end
+    local copy = shallowcopy(data)
+    copy.buffered_builds = nil
+    return copy
+end
+
 local function componentData(src, forPlayer)
     local out = {}
     if not (src and src:IsValid()) then return out end
     for name, cmp in pairs(src.components) do
         if not SKIP[name] and cmp.OnSave and not (forPlayer and name == "skinner") then
             local ok, data, refs = pcall(cmp.OnSave, cmp)
-            if ok and data ~= nil and refs == nil and not holdsRecord(data, 0) then out[name] = data end
+            if ok and data ~= nil and refs == nil and not holdsRecord(data, 0) then
+                out[name] = withoutKits(name, data)
+            end
         end
     end
     return out
+end
+
+local function kits(e)
+    local b = e and e:IsValid() and e.components.builder
+    return b and shallowcopy(b.buffered_builds or {}) or {}
+end
+
+local function giveKits(e, list)
+    local b = e and e.components.builder
+    if not b then return end
+    for name in pairs(list or {}) do
+        if IsRecipeValid == nil or IsRecipeValid(name) then b:SetBuildBuffered(name, true) end
+    end
 end
 
 local function loadComponents(dst, data)
@@ -402,6 +429,7 @@ local function complete(body, p)
     attachPets(robot, p.pets)
     moveDebuffs(body, robot)
     copyComponents(old, robot)
+    giveKits(robot, kits(bot))
     applyStats(robot, mine)
     setSkills(robot, p.skills)
     -- Robot's body -> player.
@@ -471,6 +499,7 @@ function Swap.Leave(player)
             attachPets(robot, detachPets(player))
             moveDebuffs(player, robot)
             copyComponents(player, robot)
+            giveKits(robot, kits(bot))
             applyStats(robot, mine)
             setSkills(robot, s.swap.robotSkills)
             moveItems(bot, player, guides, nil, {overflow=robot})
