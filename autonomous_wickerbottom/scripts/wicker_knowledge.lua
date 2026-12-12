@@ -356,6 +356,8 @@ function Knowledge.Plan(house,name,onHandOnly)
 end
 
 function Knowledge.PlanPlacement(house,recipe)
+    -- Check before buffered builds too, including kits from older saves.
+    if recipe.name~="campfire" and recipe.name~="coldfire" then return nil end
     if house.actor.components.builder:IsBuildBuffered(recipe.name) then return {kind="place",recipe=recipe} end
     return planRecipe(house,recipe.name,false,recipe)
 end

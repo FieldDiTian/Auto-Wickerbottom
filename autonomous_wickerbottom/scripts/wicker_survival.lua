@@ -403,49 +403,6 @@ function Survival.PackFireKit(h,home)
     return false
 end
 
-local function campHasHearth(home)
-    for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,24,{"structure"},{"INLIMBO","burnt"})) do
-        if v.prefab=="firepit" or v.prefab=="coldfirepit" or v.prefab=="dragonflyfurnace" then return true end
-    end
-    return false
-end
-
--- An established camp may have no accessible hearth or grass for torches.
--- A stock stone fire pit uses logs and rocks and can be relit for many nights.
-function Survival.HomeFirepit(h,home)
-    local a=h.actor
-    if not home or not TheWorld.state.isday or not TheWorld.state.season or not TheWorld.Map
-        or not TheWorld.Map.CanDeployRecipeAtPoint or a:GetPosition():DistSq(home)>24^2
-        or a.components.hunger:GetPercent()<.4 or campHasHearth(home) then return end
-    local stock=h:counts()
-    local recipe
-    for _,name in ipairs(TheWorld.state.issummer and {"coldfirepit","firepit"} or {"firepit"}) do
-        local definition=GetValidRecipe(name)
-        if definition and (a.components.builder:IsBuildBuffered(name) or name=="coldfirepit" and (stock.nitre or 0)>=2
-            or name=="firepit" and (stock.rocks or 0)>=12 and (stock.log or 0)>=2)
-            and Knowledge.PlanPlacement(h,definition) then recipe=definition;break end
-    end
-    if not recipe then return end
-    for _,radius in ipairs({9,12,16}) do
-        for i=0,7 do
-            local angle=i*math.pi/4
-            local p=Vector3(home.x+radius*math.cos(angle),0,home.z+radius*math.sin(angle))
-            if TheWorld.Map:GetTileAtPoint(p:Get())~=WORLD_TILES.FARMING_SOIL and TheWorld.Map:CanDeployRecipeAtPoint(p,recipe,0,a)
-                and Forage.SafePoint(a,p) and require("wicker_land_navigation").Leg(a,a:GetPosition(),p,true) then return recipe,p end
-        end
-    end
-end
-
-function Survival.BuildHomeFirepit(h,home)
-    local recipe,point=Survival.HomeFirepit(h,home)
-    if recipe then
-        return Knowledge.Place(h,recipe,point,function()
-            local current=h.currentHome and h.currentHome() or home
-            return current and current:DistSq(home)<1 and not campHasHearth(home)
-        end)
-    end
-end
-
 local function emergencyFire(house,cool,raid)
     local actor=house.actor
     local name=cool and "coldfire" or "campfire"

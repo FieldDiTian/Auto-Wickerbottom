@@ -257,17 +257,21 @@ end
 
 -- 2: the store has a same-prefab stack with room, 1: it already holds this
 -- category, 0: neither. A native move fills existing stacks before a free slot.
+-- How well a store suits this item: an open stack of it first, then the
+-- store holding the most stacks of the same item, then the most of the
+-- same category.
 local function grouping(c,item,category)
-    local found=0
+    local same,kin=0,0
     for slot=1,c:GetNumSlots() do
         local v=c:GetItemInSlot(slot)
         if v then
             local stack=v.components.stackable
-            if v.prefab==item.prefab and stack and stack:RoomLeft()>0 then return 2 end
-            if found==0 and Storage.Category(v)==category then found=1 end
+            if v.prefab==item.prefab and stack and stack:RoomLeft()>0 then return 1e6 end
+            if v.prefab==item.prefab then same=same+1
+            elseif Storage.Category(v)==category then kin=kin+1 end
         end
     end
-    return found
+    return same*1000+kin
 end
 
 -- Tidying at home puts away ordinary stackables, perishable food and copies
@@ -397,25 +401,41 @@ local function destination(h,item,count,filter)
             end
         end
     end
-    return best,quantity,total
+    return best,quantity,total,rank
 end
 
 -- mode "tidy" also offers ordinary carried items that belong in home storage.
 function Storage.Plan(h,known,mode)
     local rows,pressure,stagingStone,haul=candidates(h,known,mode)
-    local partial
+    local partial,produce,first
     for _,r in ipairs(rows) do
         local count=r.n-r.keep
-        local best,bestCount,sum=destination(h,r.item,count)
+        local best,bestCount,sum,rank=destination(h,r.item,count)
         if best then
+            -- preserve: carried harvest food that a salt box or fridge will
+            -- keep fresh. harvest: produce picked at home or in the field.
+            -- Seeds carried for sowing and anything a task has set aside are
+            -- part of neither.
+            local own=not seed(r.item) and h:reserved(r.id)<=0
             local plan={entity=best,item=r.item,source=r.src,slot=r.slot,count=bestCount,stoneStaging=stagingStone or nil,
                 freesSlot=r.canFree and bestCount>=r.n,makesRoom=r.canFree and sum>=r.n,haul=haul,
+                preserve=own and preservedFood(r.item) and r.item.components.perishable~=nil and rank>=1 or nil,
+                harvest=own and (h.Produce and h.Produce[r.id] or preservedFood(r.item) and rank>=1) or nil,
                 tidy=mode=="tidy" or nil,distance=math.sqrt(h.actor:GetDistanceSqToInst(best))}
-            if not pressure or plan.makesRoom then return plan end
-            partial=partial or plan
+            if pressure then
+                if plan.makesRoom then return plan end
+                partial=partial or plan
+            elseif plan.preserve then
+                -- Fresh food goes into cold storage before the rest of the haul.
+                return plan
+            elseif plan.harvest then
+                produce=produce or plan
+            else
+                first=first or plan
+            end
         end
     end
-    return partial
+    return partial or produce or first
 end
 
 -- Include hinges that change eligibility even when team totals remain constant:

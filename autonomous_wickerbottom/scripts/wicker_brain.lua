@@ -1180,6 +1180,10 @@ function Brain:Step()
             elseif m.current.id=="farm" and self.house.farmStatus=="blocked" then
                 m:Park("plot still needs care but supplies or target are unavailable",3,"farm_inputs",
                     signature(nil,s,"farm_inputs",self.house),now)
+                -- Waiting on a blocked plot never holds the worker: other
+                -- chores (ripe crops, storing the harvest) run meanwhile and
+                -- the field resumes when its inputs return.
+                if m.paused.farm then m.paused.farm.chore=nil end
             elseif m.current==s.chore and s.choreObserved then
                 m:Park("waiting for safe travel or supplies",2,nil,nil,now)
             elseif s.retreat and m.current.tier<5 then m:Finish("interrupted",s.retreat.reason,now)
@@ -1231,6 +1235,8 @@ function Brain:Step()
                 local parked=o.id=="resources" and m.paused.resources
                 if parked and parked.chore and parked.binding and parked.binding.site
                     and parked.binding.site:match("^food/") then parked.chore=nil end
+                -- Likewise a field waiting for its pond, rain or growth.
+                if o.id=="farm" and m.paused.farm then m.paused.farm.chore=nil end
                 if signal=="meal_shortage" and o.id=="self_meal" and home and not s.retreat and not s.forageChecked then
                     self:WakeForDecision()
                     return

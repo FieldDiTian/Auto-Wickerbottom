@@ -193,3 +193,11 @@ do
     assert(s and s.kind=="craft" and s.recipe.name=="book_birds")
 end
 print("PASS craft planner, spellbooks only when a read order has no copy")
+
+local buffered={actor={components={builder={IsBuildBuffered=function() return true end}}}}
+for _,name in ipairs({"firepit","coldfirepit","firesuppressor","researchlab","treasurechest"}) do
+    assert(not K.PlanPlacement(buffered,{name=name}),name)
+end
+for _,name in ipairs({"campfire","coldfire"}) do
+    assert(K.PlanPlacement(buffered,{name=name}).kind=="place")
+end

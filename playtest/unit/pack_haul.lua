@@ -152,6 +152,17 @@ assert(n(inv,"cutgrass")==0 and stored(grassChest,"cutgrass")==15 and grassSlots
 assert(stored(stoneChest,"rocks")==4 and stored(empty,"rocks")==0,"stone joins the mineral chest")
 assert(stored(grassChest,"log")==5,"logs join the fuel chest")
 assert(h.unloadUntil and h.unloadUntil>now)
+-- With no open stack, the chest holding the most of the same item wins,
+-- then the one holding the most of the same category.
+h,inv=setup(6)
+local fewGrass,manyGrass,mixed=store("treasurechest",6),store("treasurechest",6),store("treasurechest",6)
+fewGrass.components.container:put(item("cutgrass",20))
+manyGrass.components.container:put(item("cutgrass",20)); manyGrass.components.container:put(item("cutgrass",20))
+mixed.components.container:put(item("twigs",3)); mixed.components.container:put(item("rocks",4)); mixed.components.container:put(item("flint",2))
+fewGrass.pos,manyGrass.pos,mixed.pos=point(1,0),point(9,0),point(1,0)
+h.stores={fewGrass,mixed,manyGrass}
+inv:put(item("cutgrass",7))
+assert(h:storagePlan().entity==manyGrass,"grass joins the chest with the most grass")
 print("PASS harvest materials stack onto matching stacks and join same-category chests")
 
 -- Perishable crops keep the salt box ahead of a chest that already holds
@@ -187,9 +198,11 @@ local ripe={entity=obj("grass"),distance=3,food=false,crop=false,staple=true,pro
 local first,option=rank({storage=plan,ripe=ripe})
 assert(first=="harvest" and option.tier==1,"a small haul waits while the patch is still ripe")
 first,option=rank({storage=plan,kitchen=true})
-assert(first=="store" and option.tier==2 and option.reason=="carry the harvest home","harvest round over")
-first,option=rank({storage=plan,resources={kind="CHOP",entity=obj("evergreen"),distance=10,urgency=45,seconds=8,reason="chop"}})
+assert(first=="store" and option.tier==2 and option.reason=="put the harvest away at home","harvest round over")
+first,option=rank({storage=plan,chore={id="resources"},resources={kind="CHOP",entity=obj("evergreen"),distance=10,urgency=45,seconds=8,reason="chop"}})
 assert(first=="resources" and option.tier==1,"a supply round keeps chopping before the trip home")
+first,option=rank({storage=plan,loot={entity=obj("seeds"),distance=4},field={action="sow",continuing=true,urgency=81,reason="sow"}})
+assert(option.target.haulNow,"a stray seed on the ground does not keep the harvest in the pack")
 first,option=rank({storage=plan,ripe=ripe,unloading=true})
 assert(first=="store" and option.tier==2,"keep unloading while standing at the stores")
 for i=1,3 do inv:put(item("flint",i)) end
@@ -197,6 +210,73 @@ plan=assert(h:storagePlan())
 first,option=rank({storage=plan,ripe=ripe})
 assert(plan.haul.slots>=4 and first=="store" and option.urgency==74,"a large haul goes home before more picking")
 print("PASS haul ranking waits for the round, then carries the harvest home")
+
+-- Fresh harvest: once the field's picking is done, the crops go into the
+-- salt box or fridge ahead of the rest of the haul and of further field care.
+h,inv=setup(6)
+chest=store("treasurechest",6)
+salt=store("saltbox",4,function(v) return v.components.perishable~=nil and v.components.cookable~=nil end)
+h.stores={chest,salt}
+inv:put(item("cutgrass",8)); inv:put(crop("potato",4))
+plan=assert(h:storagePlan())
+assert(plan.preserve and plan.item.prefab=="potato" and plan.entity==salt,"fresh food goes to cold storage first")
+local function sequenced(field)
+    local s={home=point(0,0),speed=5,homeDistance=0,foodSeconds=500,packSlots=10,storage=plan,surplus=true,field=field}
+    local options=Decision.Rank(s,"farm")
+    Decision.Sequence(s,options,{id="farm"})
+    local byId={}
+    for _,o in ipairs(options) do byId[o.id]=o end
+    return options[1].id,byId.store
+end
+local tending={action="tend",continuing=true,urgency=82,reason="tend"}
+first,option=sequenced(tending)
+assert(first=="store" and option.priority>0 and option.reason=="keep the fresh harvest in cold storage","store the harvest before tending")
+first,option=sequenced({action="harvest",continuing=true,urgency=87,reason="pick"})
+assert(first=="farm" and option.priority==0,"keep picking while the field still has ripe crops")
+-- Seeds she carries for sowing are not harvest to put back in the fridge.
+h,inv=setup(6)
+local fridge=store("icebox",4,function(v) return v.components.perishable~=nil end)
+h.stores={fridge}
+local seeds=crop("potato_seeds",3); seeds.tags.deployedfarmplant=true
+inv:put(seeds)
+local seedPlan=h:storagePlan()
+assert(not (seedPlan and seedPlan.preserve),"seeds carried for sowing never get cold-storage priority")
+first=select(1,(function() plan=seedPlan; return sequenced(tending) end)())
+assert(first=="farm","sowing is not interrupted to put its seeds back")
+h,inv=setup(6)
+h.stores={chest,salt}
+inv:put(item("cutgrass",8)); inv:put(crop("potato",4))
+salt.components.container.numslots=0
+plan=assert(h:storagePlan())
+assert(not plan.preserve and plan.harvest,"a full salt box gives no cold-storage priority")
+first,option=sequenced(tending)
+assert(first=="store" and option.reason=="put the harvest away at home","the rest of the harvest still goes home between field steps")
+h,inv=setup(6)
+h.stores={store("treasurechest",4)}
+inv:put(item("flint",3))
+plan=assert(h:storagePlan())
+first=sequenced(tending)
+assert(first=="farm","carried materials that were not harvested wait for the field round")
+print("PASS fresh harvest goes to cold storage between field steps")
+
+-- Ripe plants at home go between routine field steps; a growth deadline
+-- about to pass on the field goes first, and cooking is never interrupted.
+local function homeFirst(field,chore)
+    local s={home=point(0,0),speed=5,homeDistance=0,foodSeconds=500,packSlots=10,field=field,
+        ripe={entity=obj("bananabush"),distance=6,food=true,crop=false,product="cave_banana"},chore=chore}
+    local options=Decision.Rank(s,chore and chore.id)
+    Decision.Sequence(s,options,chore)
+    return options[1].id
+end
+assert(homeFirst({action="sow",continuing=true,urgency=81,reason="sow"},{id="farm"})=="harvest","ripe bushes before routine sowing")
+assert(homeFirst({action="tend",continuing=true,urgency=94,deadlineDue=true,reason="tend"},{id="farm"})=="farm","a due growth stage goes first")
+assert(homeFirst({action="sow",continuing=true,urgency=81,reason="sow"},{id="team_meal"})~="harvest","cooking is not interrupted for picking")
+local s2={home=point(0,0),speed=5,homeDistance=0,foodSeconds=500,packSlots=10,chore={id="farm"},
+    field={action="sow",continuing=true,urgency=81,reason="sow"},
+    resources={kind="feed_transplant",entity=obj("grass"),item="poop",urgency=60,seconds=4,reason="fertilize barren home grass"}}
+local o2=Decision.Rank(s2,"farm"); Decision.Sequence(s2,o2,s2.chore)
+assert(o2[1].id=="fertilize_transplant","barren home plants are fed between routine field steps")
+print("PASS ripe home plants are picked between routine field steps")
 
 -- Tidy: with no home stock left to carry, put ordinary stackables and a
 -- copy of something already stored away. Gear, books and a unique item stay.

@@ -113,7 +113,7 @@ function Decision.Rank(s, active, predict, travelCost)
         return rank(options,active)
     end
     if s.flingomatic then
-        add("flingomatic",3,84,3,"fuel or building supplies","protect home from summer fires",s.flingomatic.kind,s.flingomatic)
+        add("flingomatic",3,84,3,"fuel or an existing machine","protect home from summer fires",s.flingomatic.kind,s.flingomatic)
     end
     if s.treatment and not s.danger and not s.retreat then
         local p=s.treatment
@@ -235,7 +235,10 @@ function Decision.Rank(s, active, predict, travelCost)
         if s.foodStorage then
             local p=s.foodStorage
             local cold=p.mode=="icebox" or p.cold or p.name=="lightbulb"
-            add("food_storage",1,p.stage=="take" and 23 or 29,4,cold and "available ice box" or "available salt box",
+            -- Raw food sitting in an ordinary chest is spoiling: move it ahead
+            -- of other routine chores.
+            local spoiling=p.stage=="take" and p.exposed
+            add("food_storage",spoiling and 2 or 1,spoiling and 62 or p.stage=="take" and 23 or 29,4,cold and "available ice box" or "available salt box",
                 cold and "refrigerate "..p.name or "preserve shared raw ingredients",p.reason,p)
         end
         if s.surplus then
@@ -260,6 +263,19 @@ function Decision.Rank(s, active, predict, travelCost)
                     tier,urgency,reason=2,74,"carry the harvest home"
                 elseif not harvesting then
                     tier,urgency,reason=2,66,"carry the harvest home"
+                end
+                -- Once the picking (in the field and at home) is done, the
+                -- harvest goes home before other field care: fresh food into
+                -- the salt box or fridge, the rest onto matching stacks.
+                -- Only picking that actually comes first holds it: ripe home
+                -- plants, a field harvest, or a gathering chore under way. A
+                -- stray seed on the ground never keeps the haul in the pack.
+                local chore=s.chore and s.chore.id
+                local pickingNow=s.ripe or field and (field.action=="harvest" or field.action=="collect_giant" or field.action=="open_giant")
+                    or chore=="resources" or chore=="gather" or chore=="harvest_book" or chore=="harvest"
+                p.haulNow=(p.preserve or p.harvest) and not pickingNow or nil
+                if p.haulNow then
+                    tier,urgency,reason=2,86,p.preserve and "keep the fresh harvest in cold storage" or "put the harvest away at home"
                 end
             end
             add("store",tier,urgency,4,"free storage","deposit surplus",reason,p)
@@ -346,8 +362,20 @@ end
 
 -- Scores select the next chore. Once a worker has issued a native step,
 -- only immediate needs and the Guide may take the actor away from it.
+-- Home garden work (picking what is ripe, then feeding plants left barren
+-- or withered) fits between routine field steps. Only a growth deadline
+-- about to pass on the field goes first, and a chore that is using food
+-- (cooking, a meal) is never interrupted.
+local function betweenFieldSteps(s)
+    local chore=s.chore and s.chore.id
+    return s.home and (s.field or chore=="farm") and not (type(s.field)=="table" and s.field.deadlineDue)
+        and (not chore or chore=="farm")
+end
+
 function Decision.Precedence(s,o)
     local id=o.id
+    if id=="harvest" and betweenFieldSteps(s) then return 3 end
+    if id=="fertilize_transplant" and betweenFieldSteps(s) then return 3 end
     if id=="fertilize_field" or id=="fertilize_transplant" then return -1 end
     if id:match("^survive_") then return 6 end
     if id=="giant_raid" or id=="hound_shelter" or id=="emergency_ration" then return 5 end
@@ -363,6 +391,11 @@ function Decision.Precedence(s,o)
         return (o.target.kind=="sew" or (o.target.distance or math.huge)<=10) and 4 or 3
     end
     if id=="retreat_recover" then return 3 end
+    -- The fresh harvest goes into cold storage between field steps; it never
+    -- interrupts a chore that is using food (cooking, a meal, a pie).
+    if id=="store" and o.target and o.target.haulNow and not s.foodUrgent
+        and not (type(s.field)=="table" and s.field.deadlineDue)
+        and (not s.chore or s.chore.id=="farm") then return 3 end
     if id=="forage_supplies" and o.target and o.target.reserveFish then return 3 end
     if id=="bird_trade" and o.target and o.target.forFood then return 4 end
     if id=="farm" and s.need=="hunger" and o.target and o.target.action=="harvest" then return s.foodUrgent and 4 or 3 end

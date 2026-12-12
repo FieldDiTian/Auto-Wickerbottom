@@ -1283,7 +1283,10 @@ function Farm.Observe(house,home,stock)
         sowPick.weight=nil
         best=sowPick
     end
-    if preferred and house.farmStatus=="blocked" and best and not best.continuing then return nil end
+    -- A blocked round keeps its field, except that ripe crops elsewhere at
+    -- home never wait on it.
+    if preferred and house.farmStatus=="blocked" and best and not best.continuing
+        and best.action~="harvest" then return nil end
     return best or fallback
 end
 

@@ -371,7 +371,6 @@ function Summer.Install(survival)
         if home and survival.DayTorch(h) and h.actor.components.hunger:GetPercent()>=.18 then return "save the lit torch for nightfall",true end
         if survival.TorchStock(h,home) then return "pack grass and twigs for two emergency torches",true end
         if survival.NeedsNightSupplies(h,home) then return "insufficient light for the return trip",true end
-        if survival.HomeFirepit(h,home) then return "build a permanent hearth near the pantry",true end
         if require("wicker_climate").SummerCover(h,home) then return "prepare summer shade",true end
         local plan=Summer.Plan(h,home)
         if plan then return plan.reason,true end
@@ -407,7 +406,6 @@ function Summer.Install(survival)
             local sheltered=climate.CampNightFire(h,home,survival)
             if sheltered then return sheltered end
         elseif not requiredLight then
-            if survival.BuildHomeFirepit(h,home) then return true end
             local gear,request=climate.SummerCover(h,home)
             if gear then return climate.WearSummerCover(h,home,gear,request) end
             local plan=Summer.Plan(h,home)

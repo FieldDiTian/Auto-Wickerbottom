@@ -85,8 +85,9 @@ local h={actor=actor,farmTiles={home},farmOrigin=home,nextFarmScan=math.huge,nea
     held=function(_,name)return name=="wateringcan" and can end,
     eachStock=function(_,fn)fn(can,true) end}
 local brain=setmetatable({actor=actor,house=h,fixture=home,machine=m,approaches={Arrived=noop}},Brain)
+local ripeGrass=true
 function h:observe()
-    return {home=home,speed=6,homeDistance=0,foodSeconds=300,counts={},ripe={entity=grass,distance=2,food=false},
+    return {home=home,speed=6,homeDistance=0,foodSeconds=300,counts={},ripe=ripeGrass and {entity=grass,distance=2,food=false} or nil,
         surplus=true,storage={distance=12},field=Farm.Observe(self,home,{})}
 end
 local queued
@@ -101,7 +102,11 @@ local function submit(target,id,valid,settle)
 end
 function h:action(v,action,item,valid,settle)return submit(v,action.id,valid,settle) end
 function h:point(pos,item,action,valid,settle)return submit(nil,action.id,valid,settle) end
-function h:deposit()error("storage must not interrupt plot care") end
+local storeWhileWaiting=false
+function h:deposit()
+    if not storeWhileWaiting then error("storage must not interrupt plot care") end
+    return false,"stores are full",8,"storage"
+end
 local function tick(n)
     time=time+(n or 1)
     TheWorld.state.cycles,TheWorld.state.time=0,time/TUNING.TOTAL_DAY_TIME
@@ -119,6 +124,10 @@ local function count(id,event)
     local n=0;for _,row in ipairs(events) do if row.id==id and row.e==event then n=n+1 end end;return n
 end
 assert(Farm.ManagedPlant(home,plants[1]))
+-- A ripe plant at home is picked before routine field care starts.
+tick()
+assert(queued and queued.target==grass,"ripe home plants are picked between routine field steps")
+resolved();ripeGrass=false
 tick()
 assert(queued and queued.id=="INTERACT_WITH" and queued.target==plants[1])
 local initial=m.current
@@ -130,13 +139,13 @@ assert(m.current==initial and initial.confirmed==1 and queued.id=="POUR_WATER_GR
 assert(m:Save().current.binding.site=="0,0")
 resolved();tick()
 assert(m.current==initial and queued.target==plants[3] and initial.confirmed==2)
-resolved();tick()
+ripeGrass=true;resolved();tick()
 assert(count("farm","selected")==1 and count("farm","completed")==1 and initial.confirmed==3 and queued.target==grass)
-resolved();plants[1].tend=true;tick()
+ripeGrass=false;resolved();plants[1].tend=true;tick()
 assert(queued.target==plants[1] and count("farm","selected")==2)
 danger="cold";queued=nil;tick()
 assert(count("farm","interrupted")==1,"a native survival emergency must interrupt plot work")
-danger=nil;soil=false;tick()
+ripeGrass=true;danger=nil;soil=false;tick()
 assert(count("farm","retired")==1 and queued.target==grass,"removed soil retires the old plot")
 print("PASS same farm checkpoint across tending and irrigation, teammate skips, emergency and plot removal")
 
@@ -216,6 +225,7 @@ for i=1,4 do
     second[i].GetPosition=function() return other end
 end
 function TheWorld.Map:GetEntitiesOnTileAtPoint(x) return x>=2 and second or first end
+ripeGrass=false
 tick()
 local run=m.current.run
 for i=1,4 do assert(queued.target==first[i]); resolved(); tick() end
@@ -233,7 +243,7 @@ for i=1,3 do assert(queued.target==second[i]); resolved(); tick() end
 units=0
 local dry=true
 world.farming_manager.IsSoilMoistAtPoint=function(_,x) return x>=2 or not dry end
-assert(queued.target==second[4]); resolved();tick()
+assert(queued.target==second[4]); ripeGrass=true; resolved();tick()
 assert(m.paused.farm and m.paused.farm.run==run and m.paused.farm.confirmed==8)
 assert(count("farm","selected")==1 and count("farm","retired")==0 and count("farm","completed")==0)
 dry=false
@@ -241,7 +251,11 @@ local manure=0
 world.farming_manager.GetTileNutrients=function(_,x) return 100,100,x==0 and manure or 100 end
 local rot=plant(304);rot.HasTag=function(_,tag) return tag=="farm_plant" or tag=="farm_plant_killjoy" end
 table.insert(first,rot)
-assert(not queued,"unrelated harvest must wait for the committed plot");tick()
+-- The plot is waiting for its inputs: ripe crops elsewhere at home are
+-- picked meanwhile, and the field keeps its paused checkpoint.
+assert(queued and queued.target==grass,"a waiting plot does not hold back a ripe harvest elsewhere")
+assert(m.paused.farm and m.paused.farm.run==run and count("farm","retired")==0)
+ripeGrass,storeWhileWaiting=false,true;resolved();tick()
 assert(h.farmStatus=="blocked" and m.paused.farm and count("farm","completed")==0,"rotten crop has no usable shovel")
 table.remove(first)
 assert(not queued);danger="cold";tick()
@@ -253,6 +267,7 @@ manure=100
 for _,row in ipairs(events) do
     if row.id=="farm" and row.e=="completed" then assert(row.run==run and row.n==8) end
 end
+ripeGrass,storeWhileWaiting=false,false
 print("PASS eight confirmed native actions on one connected field through reload, water, fertilizer, rotten crop and danger")
 
 -- An undisturbed round supplies exactly one elapsed-time learning sample.
@@ -267,7 +282,7 @@ brain.machine,brain.flight,queued=m,nil,nil
 for i=1,4 do first[i].tend=true;second[i].tend=true end
 tick()
 local key=m.current.estimateKey
-for i=1,8 do assert(queued.id=="INTERACT_WITH"); resolved();tick() end
+for i=1,8 do assert(queued.id=="INTERACT_WITH"); ripeGrass=i==8; resolved();tick() end
 assert(key:match("/field/0,0$") and #learned==1 and learned[1].key==key and math.abs(learned[1].seconds-8)<.001)
 print("PASS one measured duration for an uninterrupted eight-action field round")
 
@@ -276,6 +291,7 @@ print("PASS one measured duration for an uninterrupted eight-action field round"
 brain:StopMovement()
 m=Machine.new(GetTime,record)
 brain.machine,queued=m,nil
+ripeGrass=false
 first[1].tend=true; first[2].tend=true; first[3].tend=true
 package.loaded.wicker_survival.RaidLight=no
 package.loaded.wicker_retreat.PondEscape=function() return submit(nil,"RETREAT_POND") end
@@ -388,6 +404,20 @@ h.storagePlan=function()return {entity=grass,makesRoom=true} end
 assert(offer().action=="unload" and offer().continuing)
 room=true;contents[8]={}
 assert(offer().entity==remoteDeadline and not offer().continuing and h.farmStatus=="clear")
+-- A blocked round (a teammate holds the plant it must tend) keeps its field
+-- against routine care elsewhere, but never against a ripe crop.
+local held=plant(420);held.GetPosition=function()return centers[1] end
+contents[0]={held}
+local baseAvailable=h.available
+h.available=function(_,v)return v~=held end
+local farTend=plant(421);farTend.GetPosition=function()return centers[4] end
+contents[24]={farTend}
+assert(not offer() and h.farmStatus=="blocked","routine care elsewhere waits for the blocked round")
+contents[24]={}
+local farRipe=ripe(422,24)
+local f2=offer()
+assert(f2 and f2.entity==farRipe and f2.action=="harvest" and not f2.continuing,"ripe crops elsewhere never wait on a blocked round")
+h.available,contents[0],contents[24]=baseAvailable,{},{remoteDeadline}
 print("PASS one-tile paths, bounded farm visit, nearest ripe plant, confirmed field loot and full-pack unloading")
 
 -- Dispatch a normal book order while an unrelated harvest is active. An order
@@ -403,6 +433,7 @@ function h:observe(...)
     return result
 end
 world.wicker_survivor.playerOrder=nil
+ripeGrass=true
 actor.components.health.GetPercentWithPenalty=function()return 1 end
 package.loaded.wicker_player_orders={Work=function()
     if mayWork then return submit(nil,"TILL") end

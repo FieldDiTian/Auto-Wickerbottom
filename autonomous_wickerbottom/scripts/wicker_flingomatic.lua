@@ -1,5 +1,4 @@
 local Flinger={}
-local Craft=require("wicker_knowledge")
 local function machines(home)
     local found={}
     for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,TUNING.FIRE_DETECTOR_RANGE,{"hasemergencymode"},{"INLIMBO","burnt"})) do
@@ -45,19 +44,6 @@ function Flinger.Plan(h,home,refuel)
             if fuel:GetPercent()<.35 and refuel(h,v,true,false,nil,true) then return {kind="fuel",target=v} end
         end
     end
-    if #existing>0 then return end
-    local recipe=GetValidRecipe("firesuppressor")
-    if not recipe or not Craft.PlanPlacement(h,recipe) then return end
-    for _,r in ipairs({4,7,10}) do
-        for i=0,7 do
-            local angle=i*math.pi/4
-            local pt=Vector3(home.x+r*math.cos(angle),0,home.z+r*math.sin(angle))
-            if TheWorld.Map:CanDeployRecipeAtPoint(pt,recipe,0,h.actor) and not require("wicker_land_navigation").NearHole(TheWorld.Map,pt)
-                and require("wicker_foraging").SafePoint(h.actor,pt) then
-                return {kind="build",point=pt,recipe=recipe}
-            end
-        end
-    end
 end
 
 function Flinger.Work(h,home,plan,refuel)
@@ -66,9 +52,7 @@ function Flinger.Work(h,home,plan,refuel)
         if h.currentHome then current=h.currentHome() end
         return TheWorld.state.issummer and current and current:DistSq(home)<1
     end
-    if plan.kind=="build" then
-        return Craft.Place(h,plan.recipe,plan.point,function() return summer() and #machines(home)==0 end)
-    end
+    if plan.kind~="fuel" and plan.kind~="on" then return false end
     local v=plan.target
     local function needed()
         if not summer() or not v:IsValid() or v:HasOneOfTags("burnt","INLIMBO") then return false end

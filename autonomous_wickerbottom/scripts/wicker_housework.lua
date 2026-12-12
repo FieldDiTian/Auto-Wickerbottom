@@ -17,10 +17,13 @@ local GARDEN = { grass=true, depleted_grass=true, sapling=true, sapling_moon=tru
     rock_avocado_bush=true, berrybush=true, berrybush2=true, berrybush_juicy=true }
 -- Fruit bushes at home are picked whenever ripe, whatever the stock: the
 -- player planted them to be harvested, and a picked bush regrows sooner.
+-- Grass, saplings and the rest of the home garden are picked whenever ripe
+-- too, as long as home storage can take the product.
 local ORCHARD = { bananabush=true, rock_avocado_bush=true, berrybush=true, berrybush2=true, berrybush_juicy=true }
 House.Orchard = ORCHARD
 local ORCHARD_REACH = 40
 local produce={cutgrass=true,twigs=true,cutreeds=true,berries=true,berries_juicy=true,cave_banana=true,rock_avocado_fruit=true}
+House.Produce = produce
 local STOCK = { cutgrass=true, twigs=true, cutreeds=true, berries=true, berries_juicy=true,
     cave_banana=true, rock_avocado_fruit=true, seeds=true, beefalofeed=true, bird_egg=true, goldnugget=true }
 for _, plant in pairs(plants) do
@@ -517,6 +520,16 @@ function House:observe(home)
     local focus=bound and bound.guid
     local maturity={}
     local ripePriority=-1
+    -- A home chest still has room for this product (checked once per scan).
+    local stashRoom={}
+    local function storable(product)
+        if stashRoom[product]==nil then
+            local sample
+            self:eachStock(function(item) if not sample and item.prefab==product then sample=item end end)
+            stashRoom[product]=not sample or Storage.Destination(self,sample,1)~=nil
+        end
+        return stashRoom[product]
+    end
     local potStates={}
     local Feed=require("wicker_beefalo_feed")
     local counts=self:counts()
@@ -563,7 +576,7 @@ function House:observe(home)
                 local priority=need=="hunger" and food and 4 or crop and 3 or staple and 2 or food and 1 or 0
                 local orchard=ORCHARD[v.prefab]
                 local needed=not home or not product or orchard or need=="hunger" and food or
-                    (counts[product] or 0)<BookHarvest.Goal(self,product)
+                    (counts[product] or 0)<BookHarvest.Goal(self,product) or GARDEN[v.prefab] and storable(product)
                 local room=not s.full or product and self:canReceive(product)
                 -- The field observer owns managed crops for the entire visit.
                 -- Keep an immediately needed food harvest available to survival.

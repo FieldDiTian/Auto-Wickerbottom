@@ -115,7 +115,7 @@ local function can(n,name)
     local v=ent(name or "wateringcan",0,0,{wateringcan=true,usesdepleted=n==0})
     v.components.fillable={acceptsoceanwater=false}
     v.components.wateryprotection={addwetness=20}
-    v.components.finiteuses={n=n,GetUses=function(f)return f.n end}
+    v.components.finiteuses={n=n,total=40,GetUses=function(f)return f.n end}
     return v
 end
 local crop=true
@@ -196,6 +196,9 @@ local ice=ent("ice",0,0,{watersource=true})
 ice.components.inventoryitem={}
 ice.components.watersource={available=true,override_fill_uses=1}
 stock={{empty,true},{ice,false}}
+TheWorld.state.iswinter=false
+assert(not work() and not Water.Supplies(h).ice,"no ice for the can outside winter")
+TheWorld.state.iswinter=true
 assert(work() and pending.kind=="take" and pending.count==1 and pending.exact(ice))
 reserve.ice=1
 assert(not pending.valid() and not work(),"a teammate's last reserved ice is kept")
@@ -208,6 +211,34 @@ stock[2]=nil
 assert(pending.settled() and work() and pending.kind==ACTIONS.POUR_WATER_GROUNDTILE)
 empty.components.finiteuses.n=0; wet=true
 assert(pending.settled() and not work(),"one piece of ice waters one dry tile")
+-- A stack of ice is fetched in one trip and poured in until the can is full
+-- or the spare ice runs out, not one piece per trip.
+wet=false
+local pile=ent("ice",0,0,{watersource=true})
+pile.components.inventoryitem={}
+pile.components.watersource={available=true,override_fill_uses=1}
+pile.components.stackable={StackSize=function() return pile.size end}
+pile.size=5
+empty.components.finiteuses.n=0
+stock={{empty,true},{pile,false}}
+assert(work() and pending.kind=="take" and pending.count==5 and pending.exact(pile),"fetch the whole spare stack at once")
+stock[2][2]=true
+local before=inv.Has
+inv.Has=function(_,name)
+    if name=="ice" then return pile.size>0,pile.size end
+    return before(inv,name)
+end
+for i=1,5 do
+    assert(work() and pending.kind==ACTIONS.FILL and pending.can==pile,"fill "..i)
+    empty.components.finiteuses.n=empty.components.finiteuses.n+1
+    pile.size=pile.size-1
+    if pile.size==0 then stock[2]=nil end
+    assert(pending.settled(),"fill "..i.." settled")
+end
+assert(work() and pending.kind==ACTIONS.POUR_WATER_GROUNDTILE and empty.components.finiteuses.n==5,"pour once the spare ice is used up")
+inv.Has=before
+empty.components.finiteuses.n=0;wet=true;h.iceTopUp=nil
+TheWorld.state.iswinter=false
 print("PASS water: native fill/pour, spawn phases, route changes, interrupted care, reserves and no duplicate can")
 
 -- Geometry is implemented by the fixture independently of the planner. The
@@ -383,6 +414,7 @@ print("PASS native spawn/regen timing, external vs local timers, queued and visi
 -- schedule changes; a living frog or blocked geometry still invalidates it.
 TheWorld.state.isday,TheWorld.state.isdusk=true,false
 untilPhase.dusk=3
+TheWorld.state.iswinter=true
 local soon=timedPond("pond",12,"frog",true)
 soon.components.childspawner.spawning=true
 timerState(soon,1,.3,30)
@@ -407,9 +439,7 @@ soon.components.childspawner.spawning=false
 growth.components.growable.targettime=GetTime()+80
 assert(work() and pending.target==soon,"re-observe the actual pond when the safe phase arrives")
 growth.components.growable.targettime=GetTime()+4
-assert(work() and pending.can==ice and pending.valid(),"pond open but a carried piece of ice alone can make this growth stage")
-growth.components.growable.targettime=GetTime()+80
-assert(not pending.valid() and work() and pending.target==soon,"cancel ice use if a safe trip can now make the deadline")
+assert(work() and pending.target==soon and pending.can~=ice,"an open pond fills the whole can: go there even with a growth stage due")
 print("PASS brief phase wait versus unreserved ice, growth deadline and final-action recheck")
 
 -- Night departures evaluate what actually lights the whole trip. A lamp in

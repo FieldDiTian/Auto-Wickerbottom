@@ -23,11 +23,6 @@ assert(not shade.Near(origin) and not shade.ClearLeg(robot,v3(40,0,0)))
 assert(shade.Near(v3(7,0,0))==root and shade.ClearLeg(robot,v3(0,0,8)))
 root.remove();local vine=plant("lunarthrall_plant_vine_end","lunarthrall_plant_end",5)
 assert(shade.Near(origin)==vine);vine.remove();assert(shade.ClearLeg(robot,v3(40,0,0)))
-local planable=true
-local placing
-package.loaded.wicker_knowledge={PlanPlacement=function()return planable end,
-    Place=function(_,_,point,needed) placing=needed;return needed() end}
-package.loaded.wicker_foraging={SafePoint=yes}
 local F=require("wicker_flingomatic")
 local existing={}
 TheSim={FindEntities=function()return existing end}
@@ -45,9 +40,9 @@ local function refuel(_,v,stores,_,needed,inspect)
     if needed() then fuel.n=.6;return true end
 end
 local p=F.Plan(h,origin,refuel)
-assert(p.kind=="build" and F.Work(h,origin,p,refuel))
-planable=false;assert(not F.Plan(h,origin,refuel))
-existing={inst};assert(not placing(),"a teammate's new machine cancels placement")
+assert(not p,"do not build a missing flinger")
+assert(not F.Work(h,origin,{kind="build",recipe=recipe},refuel))
+existing={inst}
 function h:action(v,action,_,valid,settled)
     assert(v==inst and action==ACTIONS.TURNON and valid());machine.on=true;return settled()
 end

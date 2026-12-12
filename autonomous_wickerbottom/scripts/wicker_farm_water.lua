@@ -454,9 +454,10 @@ function Water.Source(h,tile,deadline)
     return row[1],copyPlan(row[2]),copyPlan(row[3]),row[4]
 end
 
--- Ice is a stock, one-use water source when a pond is frozen or its banks
--- are unsafe. Only spend units above the team's reserve.
+-- Ice is a winter-only stock water source, for when the ponds are frozen or
+-- their banks are unsafe. Only spend units above the team's reserve.
 local function spareIce(h)
+    if not TheWorld.state.iswinter then return end
     local units,chosen,carried=0,nil,false
     h:eachStock(function(v,held)
         local source=v.components.watersource
@@ -529,10 +530,14 @@ local function growthRemaining(tile)
     return left
 end
 
+-- A pond she can reach now always wins: it fills the whole can in one trip,
+-- while each piece of ice adds a single use. Ice covers a frozen or unsafe
+-- pond, or a growth stage due before the next safe window opens.
 local function chooseWater(h,tile,course,later,left)
+    if course then return end
     local ice,held=spareIce(h)
-    if not course and not later then return ice end
-    local eta=math.min(course and course.seconds or math.huge,later and later.seconds+2 or math.huge)
+    if not later then return ice end
+    local eta=later.seconds+2
     if ice and eta>left then
         local actor=h.actor
         local p=actor:GetPosition()
@@ -541,9 +546,7 @@ local function chooseWater(h,tile,course,later,left)
         local seconds=duration(actor,p:Dist(pickup)+pickup:Dist(tile),held and 2 or 4)
         if seconds<left then return ice end
     end
-    if later and (not course or later.score+2<course.score and (later.seconds+2<=left or course.seconds>left)) then
-        return nil,later
-    end
+    return nil,later
 end
 
 local function clearance(h,tile,course,ice,wait,blocked,left,only,geometryOnly)
@@ -704,7 +707,14 @@ function Water.Work(h,tile,needed,onWatered)
     local can,_,blocked=cans(h)
     if not can and blocked then h:needRoom(blocked.item); return false end
     local source,course,later,ice,heldIce,animals,clear
-    if not can or can.uses<=0 then
+    -- Filling from ice keeps going until the can is full or the spare ice
+    -- runs out, so one fetch serves many tiles.
+    if can and can.held and h.iceTopUp==can.item and can.uses>0 then
+        local f=can.item.components.finiteuses
+        if f:GetUses()<f.total then ice,heldIce=spareIce(h) end
+    end
+    if not ice then h.iceTopUp=nil end
+    if not ice and (not can or can.uses<=0) then
         local deadline=growthRemaining(tile)
         local memo=h.waterOutbound
         if can and memo and memo.can==can.item and memo.tile:Dist(tile)<.1 then
@@ -807,20 +817,27 @@ function Water.Work(h,tile,needed,onWatered)
         end,"FILL_WATERING_CAN")
     end
     if ice then
+        local uses=item.components.finiteuses
+        local fill=ice.components.watersource.override_fill_uses or 1
         local function iceNeeded()
-            if not stillChosen() or item.components.finiteuses:GetUses()~=0 or spareIce(h)~=ice then return false end
+            if not stillChosen() or uses:GetUses()>=uses.total or spareIce(h)~=ice then return false end
+            if uses:GetUses()>0 then return h.iceTopUp==item end
             local left=growthRemaining(tile)
             local _,current,soon=Water.Source(h,tile,left)
             return chooseWater(h,tile,current,soon,left)==ice
         end
         if not heldIce then
             local _,owned=h.actor.components.inventory:Has("ice",1)
-            return h:fetch("ice",owned+1,iceNeeded,function(v) return v==ice end)
+            local _,_,free=spareIce(h)
+            local want=math.max(1,math.min(free or 1,math.ceil((uses.total-uses:GetUses())/fill)))
+            return h:fetch("ice",owned+want,iceNeeded,function(v) return v==ice end)
         end
         local _,before=h.actor.components.inventory:Has("ice",1)
         return h:action(item,ACTIONS.FILL,ice,iceNeeded,function()
             local _,after=h.actor.components.inventory:Has("ice",1)
-            return item:IsValid() and item.components.finiteuses:GetUses()>0 and after<before
+            if not (item:IsValid() and uses:GetUses()>0 and after<before) then return false end
+            h.iceTopUp=uses:GetUses()<uses.total and spareIce(h)~=nil and item or nil
+            return true
         end,"FILL_CAN_FROM_ICE")
     end
     local uses=item.components.finiteuses:GetUses()
