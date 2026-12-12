@@ -820,6 +820,9 @@ function Brain:Step()
         or held=="hot" and bodyTemp:GetCurrent()>(bodyTemp.overheattemp or 70)-5)
     local override
     override,held=Homeostasis.Hold(held,drives,danger,lingering)
+    -- A move order outranks every survival and danger response: the player
+    -- is steering her (often out of trouble), so nothing pauses the walk.
+    if owner.moveOrder and directedAlive then override=nil end
     if directedAlive and override then
         directedAlive=nil
         if not self.safetyOverride then

@@ -75,7 +75,7 @@ local function body(prefab,userid,x,z,stats)
         petleash={pets={}},
         builder={recipes=stats.recipes or {}},
         seamlessplayerswapper={main_data={},swap_data={}},
-        skilltreeupdater={selection=stats.skills},
+        skilltreeupdater={names=stats.skills or {}},
     }
     local c=b.components
     function c.health:SetPenalty(p) self.penalty=p end
@@ -95,8 +95,16 @@ local function body(prefab,userid,x,z,stats)
     function c.petleash:AttachPet(p) self.pets[p]=p return true end
     function c.builder:OnSave() return {recipes=deepcopy(self.recipes)} end
     function c.builder:OnLoad(d) for k,v in pairs(d.recipes) do self.recipes[k]=v end end
-    function c.skilltreeupdater:GetPlayerSkillSelection() return self.selection end
-    function c.skilltreeupdater:SetPlayerSkillSelection(s) self.selection=s end
+    local tree=c.skilltreeupdater
+    function tree:GetActivatedSkills() return self.names end
+    function tree:SetSkipValidation() end
+    function tree:ActivateSkill_Server(name) self.ran=(self.ran or 0)+1 end
+    tree.skilltree={ActivateSkill=function(_,name,prefab)
+        assert(prefab==b.prefab)
+        if tree.names[name] then return false end
+        tree.names[name]=true
+        return true
+    end}
     local swapper=c.seamlessplayerswapper
     -- The engine: a new player body, the old body's items (no slots kept)
     -- and stat percentages, then the swap event.
@@ -156,9 +164,9 @@ local function inv(b) return b.components.inventory end
 -- Wilson (the player) at (0,0); the robot at (50,50).
 local axe,log,guide=item("axe","hands"),item("log"),item("wicker_command_quill")
 local book,pack=item("book_birds"),item("backpack","body")
-local wilson=body("wilson","KU_me",0,0,{health=90,hunger=40,sanity=120,recipes={spear=true},skills={1}})
+local wilson=body("wilson","KU_me",0,0,{health=90,hunger=40,sanity=120,recipes={spear=true},skills={wilson_torch_1=true,wilson_beard_1=true}})
 inv(wilson):Equip(axe); inv(wilson):GiveItem(log,3); inv(wilson):GiveItem(guide,5)
-local robot=body("wickerbottom","",50,50,{health=140,hunger=120,sanity=180,temperature=12,skills={7}})
+local robot=body("wickerbottom","",50,50,{health=140,hunger=120,sanity=180,temperature=12,skills={wickerbottom_x=true}})
 inv(robot):GiveItem(book,1); inv(robot):Equip(pack)
 local pig={IsValid=function() return true end,components={}}
 robot.components.leader:AddFollower(pig)
@@ -177,10 +185,11 @@ assert(me.components.leader.followers[pig] and pig.leader==me)
 -- The robot has the player's character, items in their slots, stats and skills.
 assert(inv(bot).equipslots.hands==axe and inv(bot).itemslots[3]==log)
 assert(bot.components.health.currenthealth==90 and bot.components.sanity.current==120)
-assert(bot.components.builder.recipes.spear and bot.components.skilltreeupdater.selection[1]==1)
+local botTree=bot.components.skilltreeupdater
+assert(bot.components.builder.recipes.spear and botTree.names.wilson_torch_1 and botTree.names.wilson_beard_1 and botTree.ran==2)
 -- The Guide stays with the player, never the robot.
 assert(guide.components.inventoryitem.owner==me and not inv(bot):FindItems(function(v) return v==guide end)[1])
-assert(me:HasTag(Swap.TAG) and survivor.swap.userid=="KU_me" and survivor.swap.robotSkills[1]==7)
+assert(me:HasTag(Swap.TAG) and survivor.swap.userid=="KU_me" and survivor.swap.robotSkills.names.wickerbottom_x)
 assert(Swap.Swapped("KU_me"))
 
 -- Someone else can't swap back.
@@ -195,7 +204,10 @@ assert(back.prefab=="wilson" and bot2.prefab=="wickerbottom" and not bot:IsValid
 assert(back.x==0 and back.z==0 and bot2.x==50 and bot2.z==50)
 assert(inv(back).equipslots.hands==axe and inv(back).itemslots[3]==log and guide.components.inventoryitem.owner==back)
 assert(inv(bot2).itemslots[1]==book and inv(bot2).equipslots.body==pack)
-assert(bot2.components.skilltreeupdater.selection[1]==7,"she gets her own skills back")
+assert(bot2.components.skilltreeupdater.names.wickerbottom_x,"she gets her own skills back")
+-- The player's character tree goes through the stock handshake blob.
+local backTree=back.components.skilltreeupdater
+assert(backTree.skilltreeblob=="wilson_beard_1,wilson_torch_1|0" and backTree.skilltreeblobprefab=="wilson","Wilson's tree comes back")
 assert(back.components.health.currenthealth==90 and bot2.components.health.currenthealth==140)
 assert(not back:HasTag(Swap.TAG) and survivor.swap==nil)
 
@@ -244,4 +256,23 @@ end
 Swap.Join(leaving)
 local home=leaving.replacedBy
 assert(home and home.prefab=="wilson" and home.components.hunger.current==33)
+
+-- Client guard: removing the stock hearing component also drops its equip
+-- listeners and pending first update, so a late equip event can't crash.
+local hearingChunk=loadstring("return function(inst) end","@scripts/components/playerhearing.lua")()
+local otherFn=function() end
+local cancelled=false
+local task={fn=hearingChunk,Cancel=function() cancelled=true end}
+local player={event_listeners={equip={},unequip={}},pendingtasks={[task]=true}}
+player.event_listeners.equip[player]={hearingChunk,otherFn}
+player.event_listeners.unequip[player]={hearingChunk}
+function player:RemoveEventCallback(event,fn)
+    local list=self.event_listeners[event][self]
+    for i=#list,1,-1 do if list[i]==fn then table.remove(list,i) end end
+end
+local hearing={}
+Swap.GuardHearing(hearing,player)
+hearing:OnRemoveFromEntity()
+assert(#player.event_listeners.equip[player]==1 and player.event_listeners.equip[player][1]==otherFn)
+assert(#player.event_listeners.unequip[player]==0 and cancelled)
 print("control swap ok")

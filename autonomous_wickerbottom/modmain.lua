@@ -16,6 +16,7 @@ require("wicker_quill_ui").Register(env)
 require("wicker_quill_dismiss").Register(env)
 require("wicker_pack").Register(env)
 require("wicker_brightshade").Register(AddPrefabPostInit)
+require("wicker_keepout").Register(AddPrefabPostInit)
 AddComponentPostInit("inventory", require("wicker_guide_inventory").RestoreLegacySlot)
 AddComponentPostInit("migrationmanager", require("wicker_buzzard_guard").Install)
 AddPrefabPostInit("nutrients_overlay",require("wicker_field_moisture").Track)
@@ -23,6 +24,7 @@ AddPrefabPostInit("nutrients_overlay",require("wicker_field_moisture").Track)
 -- character while a player has swapped control with her.
 AddPlayerPostInit(require("wicker_activity").Init)
 AddPlayerPostInit(require("wicker_control_swap").Player)
+AddComponentPostInit("playerhearing",require("wicker_control_swap").GuardHearing)
 for _,name in G.ipairs({"boat","boat_grass","boat_ancient"}) do
     AddPrefabPostInit(name,function(inst)
         if G.TheWorld.ismastersim then require("wicker_boat_trip").Launched(inst) end

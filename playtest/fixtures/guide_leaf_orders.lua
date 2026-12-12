@@ -180,7 +180,7 @@ return function(ui)
     number(80);ui.flush("issue")
     local bulbOrder=check("bulbs",{quantity=80,remaining=80})
     local manage=ui.wheel.items[10]
-    assert(manage.nestedwheel.name=="wicker_manage" and #manage.nestedwheel.items==8 and not manage.execute)
+    assert(manage.nestedwheel.name=="wicker_manage" and #manage.nestedwheel.items==10 and not manage.execute)
     ui.choose(10,1);ui.flush("issue")
     assert(state.playerOrder==bulbOrder and messages[#messages]:find("0/80",1,true))
     ground(10,3)

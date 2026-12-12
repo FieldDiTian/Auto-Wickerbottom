@@ -255,7 +255,7 @@ end
 -- the same queue, pre-emption and workers as a Guide order.
 local SCRIPTED={standby=true,end_standby=true,offline=true,till=true,chop=true,mine=true,dig=true,tend=true,plant=true,water=true,harvest=true,read=true,
     fertilize=true,pasture_manure=true,bulbs=true,battle=true,beefalo=true,cook=true,
-    move=true,cancel=true,status=true}
+    move=true,cancel=true,status=true,home_area=true,avoid_area=true}
 function Orders.Scripted(userid,kind,args)
     local owner=state()
     if not owner or not (TheNet and TheNet.IsDedicatedOfflineCluster and TheNet:IsDedicatedOfflineCluster()) then
@@ -275,6 +275,24 @@ function issue(owner,player,quill,kind,args)
     if kind=="swap" then
         if not player.components then return false,"需要玩家 / Needs a player" end
         return require("wicker_control_swap").Request(player)
+    end
+    if kind=="home_area" or kind=="avoid_area" then
+        if type(args)~="table" or not require("wicker_command_area").IsGround(args.x,args.z) then
+            return false,"请选择可通行的地面 / Choose passable ground"
+        end
+        local p=Vector3(args.x,0,args.z)
+        if kind=="home_area" then
+            local added=TheWorld.components.wicker_hearth:ToggleArea(p,TILE_SCALE)
+            if added==nil then return false,"请先在本分片安家 / Set up her home on this shard first" end
+            wake(actor)
+            return true,added and "已加入维护区域：这一格周围也当作家 / Added: she looks after this spot as home"
+                or "已取消这个维护区域 / Home spot cleared"
+        end
+        local added=require("wicker_keepout").Toggle(args.x,args.z)
+        if added==nil then return false,"本分片不可用 / Shard unavailable" end
+        wake(actor)
+        return true,added and "已标记避开区域：以后干活和走路都绕开这一格 / Marked: she keeps out of this spot"
+            or "已取消这个避开区域 / Keep-out spot cleared"
     end
     if kind=="end_standby" then
         if not owner.standby then return false,"奶奶没有在待机 / She is not standing by" end

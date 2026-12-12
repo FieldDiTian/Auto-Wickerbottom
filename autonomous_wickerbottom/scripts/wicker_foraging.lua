@@ -61,7 +61,7 @@ end
 local hearths={firepit=true,campfire=true,coldfirepit=true,coldfire=true}
 local function harmless(actor,p)
     if not TheWorld.Map:IsAboveGroundAtPoint(p:Get()) or Nav.NearHole(TheWorld.Map,p) then return false end
-    if require("wicker_brightshade").Near(p) then return false end
+    if require("wicker_brightshade").Near(p) or require("wicker_keepout").Contains(p) then return false end
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,8,nil,{"INLIMBO","FX"},{"hostile","fire","tentacle","lava"})) do
         if v:HasTag("lava") and v.components.propagator and v.components.propagator.spreading
             and p:DistSq(v:GetPosition())<=(v.components.propagator.damagerange+.5)^2 then return false end

@@ -13,8 +13,19 @@ function Shade.Register(post)
     end
 end
 
+-- A frozen Brightshade (an Ice Staff, an Ice Crystaleyezer's cold) grows no
+-- vines and its vines stop; it is a threat again once it starts thawing.
+local function frozen(v)
+    local f=v.components.freezable
+    if f then return f:IsFrozen() and not (f.IsThawing and f:IsThawing()) end
+    return v.sg~=nil and v.sg:HasStateTag("frozen")
+end
+Shade.Frozen=frozen
+
 function Shade.Radius(v)
     if v.components.health and v.components.health:IsDead() then return end
+    local plant=v.parentplant
+    if frozen(v) or plant and plant:IsValid() and frozen(plant) then return end
     if v:HasTag(tags[1]) then return TUNING.LUNARTHRALL_PLANT_RANGE+2 end
     if v:HasTag(tags[2]) or v:HasTag(tags[3]) then return TUNING.LUNARTHRALL_PLANT_VINE_ATTACK_RANGE+2 end
 end

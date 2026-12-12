@@ -42,6 +42,8 @@ local submenus = {
         {"offline", "到指定地点下线（身上物品掉在那里）", "Log out at a point (drops belongings there)", "bedroll_straw.tex"},
         {"map_move", "在地图上选目的地，让她过去", "Pick a destination on the map", "compass.tex"},
         {"swap", "交换控制权：你操控奶奶，她操控你的角色", "Swap control: you play Wickerbottom, she plays your character", "waxwelljournal.tex"},
+        {"home_area", "把这里也当作家来维护（半径一格地皮，再标一次取消）", "Look after this spot as home (one turf; mark again to clear)", "homesign.tex"},
+        {"avoid_area", "以后干活和走路都避开这里（半径一格地皮，再标一次取消）", "Keep out of this spot for work and walking (one turf; mark again to clear)", "trap_teeth.tex"},
     },
     farm_menu = {
         {"till", "锄这片田", "Till this area", "golden_farm_hoe.tex"},
@@ -338,6 +340,8 @@ local iconFit = {
     cook_now = {72, -2, 10},
     map_move = {66, -2, 4},
     swap = {70, 0, 3},
+    home_area = {70, 0, 3},
+    avoid_area = {70, 0, 3},
     cook_menu = {72, -2, 10},
     beefalo_menu = {75, -1, 4},
     farm_menu = {78, -2, 5},

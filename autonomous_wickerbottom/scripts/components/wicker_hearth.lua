@@ -18,6 +18,21 @@ function Hearth:IncludeDestination(p)
     self.areas[#self.areas+1]={x=p.x,z=p.z}
 end
 
+-- A spot the Guide holder marked as part of home: one turf around it.
+-- Marking inside a marked spot again clears it.
+function Hearth:ToggleArea(p,r)
+    if not self.origin then return nil end
+    self.areas=self.areas or {}
+    for i,a in ipairs(self.areas) do
+        if a.marked and (p.x-a.x)^2+(p.z-a.z)^2<=a.r*a.r then
+            table.remove(self.areas,i)
+            return false
+        end
+    end
+    self.areas[#self.areas+1]={x=p.x,z=p.z,r=r,marked=true}
+    return true
+end
+
 function Hearth:GetHome()
     return self.origin
 end
@@ -60,7 +75,7 @@ function Hearth:OnSave()
     for _,guid in ipairs(extra or {}) do refs[#refs+1]=guid end
     if gate then refs[#refs+1]=gate end
     return {origin=self.origin and {x=self.origin.x,z=self.origin.z},
-        areas=self.areas,reserves=self.reserves,targets=self.targets,farmPlans=self.farmPlans,giantHarvest=owned,
+        areas=self.areas,avoid=self.avoid,reserves=self.reserves,targets=self.targets,farmPlans=self.farmPlans,giantHarvest=owned,
         pen=gate,exitX=gate and self.exitPoint.x,exitZ=gate and self.exitPoint.z},refs
 end
 
@@ -69,6 +84,7 @@ function Hearth:OnLoad(data)
     self.farmPlans = data.farmPlans or {}
     self:SetHome(data.origin)
     self.areas=data.areas or {}
+    self.avoid=data.avoid or {}
 end
 
 function Hearth:LoadPostPass(entities, data)

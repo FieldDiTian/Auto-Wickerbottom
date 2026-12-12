@@ -27,7 +27,7 @@ end
 -- Moving her, standing her by and logging her out take a mark anywhere on
 -- screen without walking the reader closer first. Work areas keep the stock
 -- casting distance.
-local FAR={move=true,standby=true,offline=true}
+local FAR={move=true,standby=true,offline=true,home_area=true,avoid_area=true}
 local function setRange(inst,kind)
     local aoe=inst.components.aoetargeting
     if not aoe then return end

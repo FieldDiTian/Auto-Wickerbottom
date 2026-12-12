@@ -2,7 +2,7 @@
 local Area={}
 local defaultTiles={tend=4,water=4,plant=4,till=4,harvest=4,chop=4,mine=4,dig=4}
 local tiles={}
-Area.Targeted={move=true,read=true,fertilize=true,standby=true,offline=true}
+Area.Targeted={move=true,read=true,fertilize=true,standby=true,offline=true,home_area=true,avoid_area=true}
 for kind in pairs(defaultTiles) do Area.Targeted[kind]=true end
 
 function Area.Configure(getConfig)
@@ -14,6 +14,8 @@ end
 
 function Area.Radius(kind)
     if kind=="fertilize" then return 4*TILE_SCALE end
+    -- Home and keep-out marks cover one turf around the mark.
+    if kind=="home_area" or kind=="avoid_area" then return TILE_SCALE end
     local n=tiles[kind] or defaultTiles[kind]
     return n and n*TILE_SCALE
 end

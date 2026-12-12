@@ -202,14 +202,48 @@ local function moveDebuffs(src, dst)
     if src:IsValid() and src.components.debuffable then src.components.debuffable:TransferComponent(dst) end
 end
 
+-- Skill trees travel by skill name: the engine's selection bitfield holds
+-- only the first 32 skills.
 local function skills(e)
     local s = e.components.skilltreeupdater
-    return s and s:GetPlayerSkillSelection() or nil
+    local names = s and s:GetActivatedSkills()
+    if not names then return nil end
+    local copy = {}
+    for name in pairs(names) do copy[name] = true end
+    return {prefab=e.prefab, names=copy}
 end
 
-local function setSkills(e, selection)
+local function valid(e, saved)
+    return saved and saved.prefab == e.prefab and e.components.skilltreeupdater ~= nil
+end
+
+-- The robot has no client to network to, so record each skill and run its
+-- server effects directly (tags, recipes, stat changes), as a load would.
+local function setSkills(e, saved)
+    if not valid(e, saved) then return end
     local s = e.components.skilltreeupdater
-    if s and selection then pcall(s.SetPlayerSkillSelection, s, selection) end
+    s:SetSkipValidation(true)
+    for name in pairs(saved.names) do
+        if s.skilltree:ActivateSkill(name, e.prefab) then
+            local ok, err = pcall(s.ActivateSkill_Server, s, name)
+            if not ok then print("[Wickerbot] SWAP skill", name, err) end
+        end
+    end
+    s:SetSkipValidation(false)
+end
+
+-- A player body gets its tree through the stock handshake: the server
+-- applies the stored blob once the client reports in, validates it against
+-- the client's experience and networks every skill. The stock swap left the
+-- previous character's blob here, which this character would ignore.
+local function giveSkills(body, saved)
+    if not valid(body, saved) then return end
+    local list = {}
+    for name in pairs(saved.names) do list[#list + 1] = name end
+    table.sort(list)
+    local s = body.components.skilltreeupdater
+    s.skilltreeblob = (#list > 0 and table.concat(list, ",") or "!") .. "|0"
+    s.skilltreeblobprefab = body.prefab
 end
 
 local function dismount(e)
@@ -335,6 +369,10 @@ local function complete(body, p)
     local mine = stats(old:IsValid() and old or body)
     local hers = stats(bot)
     local robotSkills = not p.back and skills(bot) or nil
+    -- Swapping back, the robot's body carries the player's tree.
+    -- The tree recorded at the swap wins: a reloaded robot body keeps only
+    -- the stored blob, not live skills.
+    local returning = p.back and (s.swap.playerSkills or skills(bot)) or nil
     pause(bot)
     local robot = rebody(old.prefab, here)
     if not robot then
@@ -358,6 +396,7 @@ local function complete(body, p)
     moveDebuffs(bot, body)
     copyComponents(bot, body)
     applyStats(body, hers)
+    if returning then giveSkills(body, returning) end
     teleport(body, there, rot)
     giveGuides(body, guides)
     bot:Remove()
@@ -365,7 +404,7 @@ local function complete(body, p)
         s.swap = nil
         markSwapped(body, false)
     else
-        s.swap = {userid=body.userid, robotSkills=robotSkills}
+        s.swap = {userid=body.userid, robotSkills=robotSkills, playerSkills=p.skills}
         markSwapped(body, true)
     end
     fx(here)
@@ -378,6 +417,7 @@ end
 -- A player who logged out while swapped comes back as Wickerbottom carrying
 -- their own character's things: switch them back to their character.
 local function restore(body, p)
+    giveSkills(body, p.restore.skills)
     loadComponents(body, p.restore.comps)
     applyStats(body, p.restore.stats)
     markSwapped(body, false)
@@ -404,6 +444,7 @@ function Swap.Leave(player)
         local here = player:GetPosition()
         store.stats = stats(bot)
         store.comps = componentData(bot, true)
+        store.skills = s.swap.playerSkills or skills(bot)
         local mine = stats(player)
         pause(bot)
         pause(player)
@@ -447,6 +488,34 @@ function Swap.Join(player)
     if store and swapper.main_data.prefab and swapper.main_data.prefab ~= player.prefab then
         pending[player.userid] = {restore=store}
         swapper:SwapBackToMainCharacter()
+    end
+end
+
+-- Client fix for the stock hearing component. A swap removes it from the
+-- old body (UnregisterHUD) but leaves its equip listeners and its pending
+-- first update behind; the old body's gear then changes as items move out,
+-- and the listener indexes the missing component (playerhearing.lua:43).
+local HEARING_EVENTS = {"equip", "unequip", "inventoryclosed"}
+local function fromHearing(fn)
+    local info = type(fn) == "function" and debug and debug.getinfo and debug.getinfo(fn, "S")
+    return info and info.source and info.source:find("playerhearing", 1, true) ~= nil
+end
+function Swap.GuardHearing(self, inst)
+    local remove = self.OnRemoveFromEntity
+    function self:OnRemoveFromEntity()
+        local listeners = inst.event_listeners
+        for _, event in ipairs(HEARING_EVENTS) do
+            local fns = listeners and listeners[event] and listeners[event][inst]
+            if fns then
+                for i = #fns, 1, -1 do
+                    if fromHearing(fns[i]) then inst:RemoveEventCallback(event, fns[i]) end
+                end
+            end
+        end
+        for task in pairs(inst.pendingtasks or {}) do
+            if fromHearing(task.fn) then task:Cancel() end
+        end
+        if remove then return remove(self) end
     end
 end
 
