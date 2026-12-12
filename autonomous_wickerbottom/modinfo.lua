@@ -1,7 +1,7 @@
 name = "Autonomous Wickerbottom"
 description = "Summon Wickerbottom with the Wickerbottom Singularity, then give her orders with the Wickerbottom Guide."
 author = "Di Tian"
-version = "0.3.13"
+version = "0.3.14"
 api_version = 10
 dst_compatible = true
 server_only_mod = false

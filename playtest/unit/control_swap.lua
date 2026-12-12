@@ -12,8 +12,9 @@ local tasks={}
 TheWorld={ismastersim=true,components={}}
 function TheWorld:DoTaskInTime(_,fn) tasks[#tasks+1]=fn end
 
-local function item(prefab,slot)
+local function item(prefab,slot,tags)
     local it={prefab=prefab,persists=true,slot=slot,dropped=false,valid=true}
+    function it:HasTag(t) return tags~=nil and tags[t]==true end
     it.components={inventoryitem={}}
     function it.components.inventoryitem:IsHeld() return self.owner~=nil end
     function it.components.inventoryitem:OnDropped() it.dropped=true end
@@ -256,6 +257,25 @@ end
 Swap.Join(leaving)
 local home=leaving.replacedBy
 assert(home and home.prefab=="wilson" and home.components.hunger.current==33)
+
+-- A packed building (Moving Box) or other heavy load hauled in the body slot
+-- stays with the player both ways; her backpack stays with the robot.
+local w3=body("wilson","KU_three",0,0)
+local box=item("moving_box_full","body",{heavy=true})
+inv(w3):Equip(box)
+local r3=body("wickerbottom","",40,40)
+local her=item("backpack","body")
+inv(r3):Equip(her)
+survivor.actor,survivor.swap=r3,nil
+assert(Swap.Request(w3))
+local p3=w3.replacedBy
+local b3=survivor.actor
+assert(inv(p3).equipslots.body==box and box.components.inventoryitem.owner==p3,"the packed building stays with the player")
+assert(inv(b3).equipslots.body==her,"her backpack stays with the robot")
+assert(Swap.Request(p3))
+local p4=p3.replacedBy
+assert(inv(p4).equipslots.body==box and p4.prefab=="wilson","still hauled after swapping back")
+assert(inv(survivor.actor).equipslots.body==her)
 
 -- Client guard: removing the stock hearing component also drops its equip
 -- listeners and pending first update, so a late equip event can't crash.

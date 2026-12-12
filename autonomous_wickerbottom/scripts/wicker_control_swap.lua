@@ -127,12 +127,26 @@ local function settle(inv, item, slot)
     end
 end
 
+-- Heavy things the player is hauling in the body slot (a packed building
+-- from the Moving Box mod, a statue, a suspicious marble piece) are the
+-- player's own errand: they stay on the player's body like the Guide.
+local function hauled(item) return item ~= nil and item:HasTag("heavy") end
+
+local function wear(inv, item)
+    local ok = not (item.components.equippable and item.components.equippable:IsRestricted(inv.inst))
+        and inv:Equip(item)
+    if not ok then settle(inv, item) end
+end
+
 -- Move every persistent item from src to dst, keeping slots (or the slots
 -- recorded before the stock swap shuffled them). Guides are set aside for
--- the player.
-local function moveItems(src, dst, guides, slots)
+-- the player. opts.keep: src is the player's body, which keeps what it
+-- hauls. opts.overflow: dst is the player's body; gear for a slot it is
+-- hauling with goes to this other inventory instead.
+local function moveItems(src, dst, guides, slots, opts)
     local si, di = src.components.inventory, dst.components.inventory
     if not si or not di then return end
+    opts = opts or {}
     si:ReturnActiveItem()
     for _, item in ipairs(si:FindItems(isGuide)) do
         local owner = item.components.inventoryitem.owner
@@ -141,12 +155,13 @@ local function moveItems(src, dst, guides, slots)
         if taken then guides[#guides + 1] = taken end
     end
     di.ignoresound, di.silentfull = true, true
-    for slot in pairs(shallowcopy(si.equipslots)) do
-        local equip = si:Unequip(slot)
-        if equip and equip.persists then
-            local ok = not (equip.components.equippable and equip.components.equippable:IsRestricted(dst))
-                and di:Equip(equip)
-            if not ok then settle(di, equip) end
+    for slot, worn in pairs(shallowcopy(si.equipslots)) do
+        if not (opts.keep and hauled(worn)) then
+            local equip = si:Unequip(slot)
+            if equip and equip.persists then
+                local busy = opts.overflow and hauled(di.equipslots[slot])
+                if busy then wear(opts.overflow.components.inventory, equip) else wear(di, equip) end
+            end
         end
     end
     for slot in pairs(shallowcopy(si.itemslots)) do
@@ -382,7 +397,7 @@ local function complete(body, p)
     end
     local guides = {}
     -- Player's character -> robot.
-    moveItems(body, robot, guides, p.slots)
+    moveItems(body, robot, guides, p.slots, {keep=true})
     moveFollowers(old:IsValid() and old or body, robot)
     attachPets(robot, p.pets)
     moveDebuffs(body, robot)
@@ -390,7 +405,7 @@ local function complete(body, p)
     applyStats(robot, mine)
     setSkills(robot, p.skills)
     -- Robot's body -> player.
-    moveItems(bot, body, guides)
+    moveItems(bot, body, guides, nil, {overflow=robot})
     moveFollowers(bot, body)
     attachPets(body, detachPets(bot))
     moveDebuffs(bot, body)
@@ -451,14 +466,14 @@ function Swap.Leave(player)
         local robot = rebody(player.prefab, here)
         if robot then
             local guides = {}
-            moveItems(player, robot, guides)
+            moveItems(player, robot, guides, nil, {keep=true})
             moveFollowers(player, robot)
             attachPets(robot, detachPets(player))
             moveDebuffs(player, robot)
             copyComponents(player, robot)
             applyStats(robot, mine)
             setSkills(robot, s.swap.robotSkills)
-            moveItems(bot, player, guides)
+            moveItems(bot, player, guides, nil, {overflow=robot})
             moveFollowers(bot, player)
             attachPets(player, detachPets(bot))
             moveDebuffs(bot, player)
