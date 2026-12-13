@@ -117,7 +117,7 @@ end
 
 -- Each page carries server nutrition values and part of the saved shared menu.
 -- Read personal favorites before drawing so the grid opens in its final order.
-function Dialogs.DishList(ticket,index,total,data,preferred,stats,player)
+function Dialogs.DishList(ticket,index,total,data,preferred,stats,player,cookers)
     local d=draft
     if not d or d.kind~="cook" or ticket~=d.ticket or not current(d) or d.menuOpen then return end
     if type(index)~="number" or type(total)~="number" or index%1~=0 or total%1~=0
@@ -156,6 +156,8 @@ function Dialogs.DishList(ticket,index,total,data,preferred,stats,player)
     for i,e in ipairs(ranked) do dietOrder[i]=e.id end
     for i,e in ipairs(wanted) do tokens[i]=e.token end
     local playerOrder,playerPins=require("wicker_dish_pins").Split(tokens)
+    local allowed={}
+    for id in (cookers or ""):gmatch("[^,]+") do allowed[#allowed+1]=id end
     if #rows==0 then
         draft=nil
         return notice(label("没有可选锅料理。","No crock pot dishes are available."))
@@ -167,7 +169,7 @@ function Dialogs.DishList(ticket,index,total,data,preferred,stats,player)
         if not current(d) or TheFrontEnd:GetActiveScreen()~=d.player.HUD then return end
         d.screen=require("screens/wicker_order_cookbook")(rows,{
             favorites=favorites,diet=diet,dietOrder=dietOrder,onFavorite=setFavorite,
-            playerOrder=playerOrder,playerPins=playerPins,
+            playerOrder=playerOrder,playerPins=playerPins,cookers=#allowed>0 and allowed or nil,
             isValid=function() return current(d) end,
             onConfirm=function(dishes,changedDiet)
                 if d.pending or not current(d) or dishes==nil and changedDiet==nil then return false end

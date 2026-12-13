@@ -19,7 +19,7 @@ local function safeApproach(h,v)
     local here=actor:GetPosition()
     local distance=here:Dist(p)
     local near=distance>1 and p+(here-p)*(1/distance) or here
-    return require("wicker_foraging").SafeAt(actor,near)
+    return require("wicker_field_safety").SafeAt(actor,near)
 end
 
 function Harvest.Start(owner,growth,point,radius)

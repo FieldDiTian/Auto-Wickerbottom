@@ -263,7 +263,17 @@ assert(not R.Work(h,s,lastMeat) and h.pigDeferWhy=="native trader unavailable: B
 pig.components.trader.AbleToAccept=willing
 assert(R.Work(h,s,lastMeat) and valid())
 pig.were=true
-assert(R.Observe(h,s).kind=="withdraw","even a bystander approaching a transformed pig must not prevent retreat")
+-- Leaving the range is its own task (werepig_withdraw), so no resource chore can hide it.
+local find=TheSim.FindEntities
+TheSim.FindEntities=function(sim,x,y,z,r,must,omit,one)
+    if must and must[1]=="pig" and Vector3(x,0,z):DistSq(pig.p)<=r^2 then return {pig} end
+    return find(sim,x,y,z,r,must,omit,one)
+end
+local exit=R.Withdrawal(h,s)
+assert(exit and exit.kind=="withdraw" and exit.entity==pig,"even a bystander approaching a transformed pig must not prevent retreat")
+local survey=R.Observe(h,s)
+assert(not survey or survey.kind~="withdraw","the resource survey no longer offers the exit itself")
+TheSim.FindEntities=find
 print("PASS native mobile recruitment, actual follower leading, bystander and reserve changes at final feeding")
 
 -- Only a real transfer opens the short, near-pig window. A stable native

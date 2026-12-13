@@ -1,6 +1,6 @@
 local Field=require("wicker_command_field")
 local Farm=require("wicker_farm")
-local Forage=require("wicker_foraging")
+local Forage=require("wicker_field_safety")
 local Area=require("wicker_command_area")
 local Landwork={}
 

@@ -1,4 +1,4 @@
-local Forage=require("wicker_foraging")
+local Forage=require("wicker_field_safety")
 local EquippedLight=require("wicker_equipped_light")
 local Dark={}
 Dark.Portable={minerhat=true,lantern=true,torch=true,molehat=true}
@@ -237,7 +237,7 @@ function Dark.NearbyLamp(h,seconds,stayLit,limit,needed,daylight)
     for _,v in ipairs(found) do
         if usable(v) and not v.components.inventoryitem.owner then
             local function free()
-                return usable(v) and require("wicker_spare_gear").Unclaimed(h,v) and reachable(actor,v:GetPosition(),stayLit)
+                return usable(v) and require("wicker_gear_claims").Unclaimed(h,v) and reachable(actor,v:GetPosition(),stayLit)
             end
             if free() and h:pickup(v,free) then return true end
         elseif storage[v.prefab] and h:available(v) and reachable(actor,v:GetPosition(),stayLit) then
@@ -292,7 +292,7 @@ local function lampSeconds(source)
             powered=true
             local p=item.components.perishable
             if p then
-                local rate=require("wicker_rations").PerishRate(source,item,source)
+                local rate=require("wicker_perish").PerishRate(source,item,source)
                 if rate>0 then seconds=math.min(seconds,(p.perishremainingtime or 0)/rate) end
             end
         end

@@ -1,5 +1,6 @@
 -- Ownership follows observed native entities. Matching a prefab or a plant at
 -- its old coordinates cannot establish who grew, picked or opened that crop.
+local Hunger=require("robot/homeostasis").Hunger
 local Giants={}
 local trackedStacks=setmetatable({},{__mode="k"})
 local watchedClasses=setmetatable({},{__mode="k"})
@@ -173,7 +174,7 @@ local function demand(house,row,stock)
     local product=row.product
     if (stock[product] or 0)<math.max(house:target(product,0),house:reserved(product)) then return true end
     local meals=require("wicker_meals")
-    local hungry=house.actor.components.hunger:GetPercent()<.7
+    local hungry=house.actor.components.hunger:GetPercent()<Hunger.TOPUP
     for _,p in ipairs(AllPlayers or {}) do
         if p.components.hunger and not p:HasTag("playerghost") and p.components.hunger:GetPercent()<.3 then hungry=true end
     end

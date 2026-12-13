@@ -106,12 +106,14 @@ for _,n in ipairs({0,1.5,1000,0/0,math.huge}) do assert(not issue("bulbs",{quant
 assert(issue("bulbs",{quantity=57}))
 assert(state.playerOrderSerial==2 and state.playerOrder.remaining==57)
 local s={speed=6,home={},homeDistance=0,foodSeconds=80,field=true,need="hunger",playerOrder=state.playerOrder}
-assert(Decision.Rank(s)[1].id=="player_order")
+-- Precedence in Sequence is the one scale that lets the Guide outrank other work.
+local function choose(state) local ranked=Decision.Rank(state); Decision.Sequence(state,ranked); return ranked[1] end
+assert(choose(s).id=="player_order")
 s.commandSurvival=true
-assert(Decision.Rank(s)[1].id=="player_order")
+assert(choose(s).id=="player_order")
 s.commandSurvival=nil
 for _,danger in ipairs({"hot","cold","pursuit","dark","ghost"}) do s.danger=danger
-    local best=Decision.Rank(s)[1]
+    local best=choose(s)
     assert(best.id==(danger=="ghost" and "survive_ghost" or "player_order"))
 end
 s.danger=nil

@@ -106,7 +106,7 @@ end,Craft=function(h,name,hand,valid,stored)
     craftGuard=valid
     return true
 end}
-package.loaded.wicker_meals={SanityFood=function(_,v) return v.components.edible and v.components.edible:GetSanity(actor)>0 end}
+package.loaded.wicker_food_policy={SanityFood=function(_,v) return v.components.edible and v.components.edible:GetSanity(actor)>0 end}
 local S=require("wicker_survival")
 local function observe() return S.ObserveSanity(house,{}) end
 local garden=flower("flower",1); garden.planted=true

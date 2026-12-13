@@ -19,8 +19,8 @@ local dark=require("wicker_dark")
 local craft=false
 package.loaded.wicker_knowledge={Craft=function(_,name,now) assert(name=="torch" and now); return craft end,
     Plan=function(_,name,onHand) return name=="torch" and onHand and craft and {kind="craft"} or nil end}
-local forage=package.loaded.wicker_foraging
-forage.TorchMaterial=no
+local forage=require("wicker_field_safety")
+require("wicker_foraging").TorchMaterial=no
 local survival=require("wicker_survival")
 ACTIONS={WALKTO={},PICKUP={},EQUIP={},ADDFUEL={}}
 TUNING={TOTAL_DAY_TIME=480,NIGHT_SEGS_DEFAULT=2,DUSK_SEGS_DEFAULT=4,SEG_TIME=30}

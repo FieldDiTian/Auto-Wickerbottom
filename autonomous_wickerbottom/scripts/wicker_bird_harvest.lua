@@ -5,7 +5,7 @@ local function shortage(h,s,name,n)
     return (s.counts[name] or 0)<math.max(h:reserved(name),h:target(name,n or 0))
 end
 local function safe(h,v)
-    return v:IsValid() and h:available(v) and require("wicker_foraging").SafeAt(h.actor,v:GetPosition())
+    return v:IsValid() and h:available(v) and require("wicker_field_safety").SafeAt(h.actor,v:GetPosition())
 end
 local function cage(h,s,bird)
     if not shortage(h,s,"bird_egg",2) and not shortage(h,s,"goldnugget",6) then return end
@@ -53,7 +53,7 @@ function Birds.CanRead(h,s,p,eggCost)
     for v,k in pairs(claims) do
         if k=="trap" and trapReady(h,v) and not v:IsAsleep() and v.components.trap:IsBaited() and v:GetPosition():DistSq(s.home)<=28^2 then
             local d=v:GetDistanceSqToPoint(p)
-            if d>=36 and d<=144 and demand(h,s,v:GetPosition(),eggCost) and require("wicker_foraging").SafeAt(h.actor,p) then
+            if d>=36 and d<=144 and demand(h,s,v:GetPosition(),eggCost) and require("wicker_field_safety").SafeAt(h.actor,p) then
                 return h:canReceive("crow") and #TheSim:FindEntities(p.x,0,p.z,15,{"bird"},{"INLIMBO"})==0
             end
         end
@@ -133,7 +133,7 @@ function Birds.Work(h,s,chosen)
     end
     local p=h.actor:GetPosition()
     if stage=="set" and p:DistSq(s.home)>20^2 then return h:homeward(s.home) end
-    if not require("wicker_foraging").SafeAt(h.actor,p) then return false end
+    if not require("wicker_field_safety").SafeAt(h.actor,p) then return false end
     return h:point(p,v,ACTIONS.DROP,valid,function()
         if stage=="set" and v:IsValid() and not v.components.inventoryitem.owner and v.components.trap.isset then
             Claims.Mark(owner,v,"trap");return true

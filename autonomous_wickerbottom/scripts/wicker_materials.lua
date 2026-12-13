@@ -1,19 +1,8 @@
-local Forage=require("wicker_foraging")
-local Giants=require("wicker_giant_harvest")
-local Materials={}
+local Forage=require("wicker_field_trip")
 local Yields=require("wicker_yields")
-local Storage=require("wicker_storage")
-
-function Materials.IsStaple(name)
-    return name=="cutgrass" or name=="twigs"
-end
-
--- A loose blade or twig is worth picking up on a visit to the home garden.
--- It is not a destination for a separate supply run.
-function Materials.LocalDrop(actor,home,item)
-    if not home or not Materials.IsStaple(item.prefab) then return true end
-    return item:IsValid() and require("wicker_home_range").Contains(home,item:GetPosition(),Storage.RADIUS) and actor:GetDistanceSqToInst(item)<=TILE_SCALE^2
-end
+local Index=require("wicker_material_index")
+local index=Index.Index
+local Materials={IsStaple=Index.IsStaple,LocalDrop=Index.LocalDrop}
 
 -- These supplies can be harvested by hand without uprooting the plant.
 local handPicked={cutgrass=true,twigs=true,cutreeds=true}
@@ -38,16 +27,8 @@ local function canWork(h,v,row)
 end
 
 local function source(h,v,name,ignoreCapacity)
-    if not v:IsValid() or not h:available(v) or v:IsInLimbo() or v:HasOneOfTags("fire","smolder","outofreach","nocrafting") then return end
-    local ii=v.components.inventoryitem
-    if v.components.tool and v:HasTag("usesdepleted") then return end
-    if ii and not ii.owner and ii.canbepickedup~=false and v.prefab==name and not v:HasTag("heavy")
-        and Materials.LocalDrop(h.actor,h.materialHome,v)
-        and not Giants.LeaveMixed(TheWorld.components.wicker_hearth,v) then
-        local n=v.components.stackable and v.components.stackable:StackSize() or 1
-        return "material_pickup",ignoreCapacity and n or math.min(n,h.actor.components.inventory:CanAcceptCount(v,n))
-    end
-    if ii or not h:canReceive(name) then return end
+    if v.components and v.components.inventoryitem then return Index.Pickup(h,v,name,ignoreCapacity) end
+    if not Index.Accessible(h,v) or not h:canReceive(name) then return end
     for _,row in ipairs(Yields.Describe(v)) do
         if row.product==name then
             local kind=Yields.Method(h,v,row,safePlants[v.prefab] or handPicked[name] and v:HasOneOfTags("plant","grass","sapling","silviculture","reeds"))
@@ -56,45 +37,6 @@ local function source(h,v,name,ignoreCapacity)
             end
         end
     end
-end
-
-local function index(h)
-    if h.materialScene==h.nearby and h.materialIndex then return h.materialIndex,h.materialTools end
-    local groups,seen,tools,fertilizers={},{},{},{}
-    local function add(list)
-        for _,v in ipairs(list) do
-            if not seen[v] and v:IsValid() then
-                seen[v]=true
-                local ii=v.components.inventoryitem
-                local names={}
-                if ii then
-                    names[v.prefab]=true
-                    if not ii.owner and v.components.fertilizer and v.components.deployable then fertilizers[v.prefab]=true end
-                    if not ii.owner and v.components.tool then tools[#tools+1]=v end
-                elseif v.components.pickable or v.components.harvestable or v.components.workable then
-                    for _,row in ipairs(Yields.Describe(v)) do
-                        if row.minimum>0 and row.ready then names[row.product]=true end
-                    end
-                end
-                for name in pairs(names) do
-                    groups[name]=groups[name] or {}
-                    groups[name][#groups[name]+1]=v
-                end
-            end
-        end
-    end
-    add(h.nearby or {})
-    if h.materialHome and h.currentHome then
-        local p=h.materialHome
-        add(TheSim:FindEntities(p.x,0,p.z,48,nil,{"INLIMBO","FX","NOCLICK"},{"pickable","harvestable","CHOP_workable","MINE_workable","_inventoryitem"}))
-    end
-    if h.materialHome and h.actor:GetPosition():DistSq(h.materialHome)>12*12 then
-        local p=h.actor:GetPosition()
-        add(TheSim:FindEntities(p.x,0,p.z,18,nil,{"INLIMBO","FX","NOCLICK"},{"_inventoryitem","pickable"}))
-    end
-    h.materialScene,h.materialIndex,h.materialTools,h.materialFertilizers=h.nearby,groups,tools,fertilizers
-    h.materialRoutes={}
-    return groups,tools
 end
 
 local function accessible(h,v)
@@ -107,7 +49,7 @@ local function accessible(h,v)
         -- Use the pasture job for an enclosed pen. A generic ingredient
         -- pickup cannot open, monitor and close the gate with a cow inside.
         local pen,blocked=require("wicker_beefalo_pen").Find(h,v)
-        if pen or blocked or not require("wicker_pasture").SafePickup(h,v) then return false end
+        if pen or blocked or not require("wicker_pasture_safety").SafePickup(h,v) then return false end
     end
     if h.materialHome and h.actor:GetDistanceSqToInst(v)>4^2 then
         local cache=h.materialRoutes
@@ -127,17 +69,6 @@ local function accessible(h,v)
         return ok
     end
     return true
-end
-
-function Materials.EachGroundTool(h,action,visit)
-    local _,tools=index(h)
-    for _,v in ipairs(tools) do
-        if v:IsValid() and v.components.tool and v.components.tool:CanDoAction(action) then
-            local kind,n=source(h,v,v.prefab,true)
-            if kind=="material_pickup" and n>0 and Forage.SafeAt(h.actor,v:GetPosition())
-                and require("wicker_spare_gear").Ground(h,v) then visit(v) end
-        end
-    end
 end
 
 function Materials.Visible(h,name)

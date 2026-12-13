@@ -14,7 +14,7 @@ local function product(item)
 end
 
 local function ready(actor,item)
-    return Rack.Food[item.prefab] and require("wicker_meals").SafeFood(actor,item)
+    return Rack.Food[item.prefab] and require("wicker_food_policy").SafeFood(actor,item)
         and item.components.edible:GetHunger(actor)>0
 end
 
@@ -27,7 +27,7 @@ local function keep(h,counts,item)
     local name=item.prefab
     local n=h:reserved(name)
     if h.pendingTrade and h.pendingTrade.item==item then return math.huge end
-    local cooking=require("wicker_cooking").Planned(h)[name] or 0
+    local cooking=require("wicker_cook_job").Planned(h)[name] or 0
     -- Leave one for the pot while the home has fewer cooked dishes than its target.
     local kitchen=(counts.preparedfood or 0)<h:target("preparedfood",2) and 1 or 0
     return math.max(n,cooking,kitchen,h.tripFood and h.tripFood[name] or 0)

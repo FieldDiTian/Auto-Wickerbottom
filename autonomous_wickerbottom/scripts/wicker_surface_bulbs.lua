@@ -1,6 +1,6 @@
 -- An observed surface flower bed can supply the same load as a cave trip.
 -- Retain positions and counted stock, never a save-time entity or prediction.
-local Storage=require("wicker_storage")
+local Storage=require("wicker_inventory")
 local Surface={}
 local CELL=16
 local function time() return (TheWorld.state.cycles or 0)*TUNING.TOTAL_DAY_TIME+(TheWorld.state.time or 0)*TUNING.TOTAL_DAY_TIME end

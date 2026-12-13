@@ -120,6 +120,7 @@ local function open()
     return assert(TheFrontEnd.screen)
 end
 local screen=open()
+assert(table.concat(screen.opts.cookers,",")=="cookpot")
 local found={}
 for _,row in ipairs(screen.rows) do found[row.id]=row end
 assert(#screen.rows==88 and found.dragonpie.health==40 and found.meatballs.hunger==62.5)

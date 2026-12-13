@@ -3,7 +3,7 @@
 local Stone=require("wicker_stone_fruit")
 local HomeFood={}
 local function safe(h,v)
-    return require("wicker_foraging").SafeAt(h.actor,v:GetPosition())
+    return require("wicker_field_safety").SafeAt(h.actor,v:GetPosition())
 end
 local function honeyShort(h,s)
     return math.max(h:target("honey",6),h:reserved("honey"))-(s.counts.honey or 0)

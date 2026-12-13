@@ -1,6 +1,6 @@
 -- Destinations are independent circles on this shard. The road between them
 -- stays wilderness. Save coordinates so rebuilt structures are discovered too.
-local Range={}
+local Range={StorageRadius=28}
 local Keep=require("wicker_keepout")
 local function reach(a) return a.r or 4*TILE_SCALE end
 local function areas()

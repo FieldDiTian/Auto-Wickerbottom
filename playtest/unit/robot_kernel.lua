@@ -100,7 +100,7 @@ brain.flight={}; now=now+.1; assert(gov:ShouldDeliberate(brain,nil,d)); brain.fl
 print("PASS governor back-off, event wake, stock wake, retry timer and danger")
 
 -- Learning: hazard map with decay and a bounded travel penalty.
-TheWorld.components.wicker_experience={}
+TheWorld.components.wicker_experience={enabled=true}
 assert(Learning.Hazard(10,10)==0 and Learning.TravelPenalty({target={x=10,z=10}})==0)
 local h=actor({x=10,z=10})
 Learning.Attach(h)
@@ -221,7 +221,7 @@ print("PASS batched ground-hole test matches the stock test")
 -- health trend must not hand her back to the order while the danger lasts.
 do
     local H=require("robot/homeostasis")
-    local on={override=true,overrideReason="cold"}
+    local on={override=true,overrideKind="cold"}
     local off={override=false}
     local o,held=H.Hold(nil,on,"cold")
     assert(o and held=="cold")
@@ -231,9 +231,9 @@ do
     assert(o and held=="cold","barely above freezing: keep control")
     o,held=H.Hold(held,off,nil)
     assert(not o and held==nil,"warm again: release to the order")
-    o,held=H.Hold("low health under attack",off,"pursuit")
-    assert(o and held=="low health under attack")
-    o,held=H.Hold("cold",{override=true,overrideReason="dark"},"dark")
+    o,held=H.Hold("injured_pursuit",off,"pursuit")
+    assert(o and held=="injured_pursuit")
+    o,held=H.Hold("cold",{override=true,overrideKind="dark"},"dark")
     assert(o and held=="dark","a new danger takes over with its own reason")
     print("PASS safety override holds until its danger clears")
 end

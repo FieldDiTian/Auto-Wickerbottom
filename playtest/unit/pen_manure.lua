@@ -142,7 +142,7 @@ assert(Nutrients.VillageSupplyGap(h,{poop=0})==1)
 TILE_SCALE=4
 ACTIONS.DEPLOY_TILEARRIVE={id="DEPLOY_TILEARRIVE"}
 package.loaded.wicker_command_field={LightAt=function()end,VisitForInspection=function()end}
-package.loaded.wicker_foraging={SafeAt=yes}
+package.loaded.wicker_field_safety={SafeAt=yes}
 local Command=require("wicker_command_manure")
 local marked=entity("farm_plant_potato",16,0)
 local outside=entity("farm_plant_potato",16.01,0)

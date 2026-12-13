@@ -19,7 +19,7 @@ function Claims.Mark(owner,item,kind)
     item:ListenForEvent("onputininventory",transferred)
     -- An animal deliberately dropped by a player becomes unclaimed.
     if kind~="trap" then item:ListenForEvent("ondropped",function() claimed[item]=nil end) end
-    if kind:match("^werepig_loot/") then require("wicker_werepig_hunt").RestoreClaim(owner,item,kind) end
+    if kind:match("^werepig_loot/") then require("wicker_pig_claims").RestoreClaim(owner,item,kind) end
 end
 function Claims.Save(owner)
     local ground,held,refs={},{},{}

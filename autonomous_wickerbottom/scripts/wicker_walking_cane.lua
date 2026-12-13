@@ -3,7 +3,7 @@ local Rain=require("wicker_rain")
 local Climate=require("wicker_climate")
 local Knowledge=require("wicker_knowledge")
 local Spare=require("wicker_spare_gear")
-local Storage=require("wicker_storage")
+local Storage=require("wicker_inventory")
 local Cane={}
 local label="EQUIP_WALKING_CANE"
 local ordinary={return_home=true,scout_pig_king=true,gold_trade=true,gather=true,harvest=true,store=true}

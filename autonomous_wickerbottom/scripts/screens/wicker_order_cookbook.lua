@@ -535,7 +535,7 @@ function Cookbook:ClosePins(save)
     local id = self.picking
     if not id then return true end
     if save then
-        if #self.draft == Pins.MAX and not Pins.Makes(self.draft, id) then
+        if #self.draft == Pins.MAX and not Pins.Makes(self.draft, id, self.options.cookers) then
             self.picker.preview:SetColour(WARNING)
             self.picker.grid:SetFocus()
             return false
@@ -581,10 +581,10 @@ function Cookbook:RefreshPicker()
     elseif #self.draft < Pins.MAX then
         text = string.format(tr("已指定 %d 样，其余由奶奶用家里的食材补齐","%d chosen; she fills the rest from home stock"), #self.draft)
     else
-        local outcomes = Pins.Outcomes(self.draft)
+        local outcomes = Pins.Outcomes(self.draft, self.options.cookers)
         local names = {}
         for _,dish in ipairs(outcomes) do names[#names+1] = STRINGS.NAMES[string.upper(dish)] or dish end
-        if Pins.Makes(self.draft, id) then
+        if Pins.Makes(self.draft, id, self.options.cookers) then
             text = #outcomes > 1 and string.format(tr("可能做成：%s","May cook: %s"), table.concat(names, " / "))
                 or tr("这锅会做成这道菜","This pot makes the dish")
         else

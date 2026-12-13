@@ -34,14 +34,14 @@ local function freshness(item)
 end
 
 local function amount(actor,item,stat)
-    local meals=require("wicker_meals")
+    local meals=require("wicker_food_policy")
     if not (stat=="sanity" and meals.SanityFood(actor,item) or meals.SafeFood(actor,item)) then return 0 end
     local e=item.components.edible
     return stat=="health" and e:GetHealth(actor) or stat=="sanity" and e:GetSanity(actor) or e:GetHunger(actor)
 end
 
 local function pickIngredient(h,stat,deficit)
-    local actor,meals=h.actor,require("wicker_meals")
+    local actor,meals=h.actor,require("wicker_food_policy")
     local candidates,loose={},{}
     local counts={}
     h:eachStock(function(item,own)
@@ -96,7 +96,7 @@ local function safeCooker(h,source,item,rawReady,detour)
     local perishable=item and item.components.perishable
     if perishable and perishable.perishremainingtime then
         local owner=item.components.inventoryitem.owner or actor
-        if perishable.perishremainingtime<=eta*require("wicker_rations").PerishRate(actor,item,owner) then return end
+        if perishable.perishremainingtime<=eta*require("wicker_perish").PerishRate(actor,item,owner) then return end
     end
     if c.fueled and (not c.fueled.consuming or c.fueled.currentfuel<=eta*c.fueled.rate*c.fueled.rate_modifiers:Get()) then return end
     if source.prefab=="stafflight" and (not c.timer or (c.timer:GetTimeLeft("extinguish") or 0)<=eta) then return end
@@ -126,7 +126,7 @@ function Roast.AfterPickup(h,source,raw)
         local seconds=(out+back)/speed+6
         local pcap=raw and raw.components.perishable
         if pcap and pcap.perishremainingtime and pcap.perishremainingtime<=seconds*
-            require("wicker_rations").PerishRate(actor,raw,raw.components.inventoryitem.owner) then break end
+            require("wicker_perish").PerishRate(actor,raw,raw.components.inventoryitem.owner) then break end
         -- A green mushroom already closing has a real growtask; it disappears
         -- into the ground when this expires even if it can still be clicked.
         local closing=source.data and source.data.open_time~=TheWorld.state.cavephase and source.growtask
@@ -135,10 +135,10 @@ function Roast.AfterPickup(h,source,raw)
         -- Allow one justified refuelling step for the home pit. Recheck the
         -- original cap, pending harvest, reservations and need at ADDFUEL.
         local refuel=not lit and back<=18 and h.materialHome and fire.prefab=="firepit"
-            and not fire:HasTag("smolder") and require("wicker_survival").FuelForRoast(h,fire,seconds,nil,true)
+            and not fire:HasTag("smolder") and require("wicker_fire_fuel").FuelForRoast(h,fire,seconds,nil,true)
         if (lit or refuel) and dark.SafeApproach(actor,edge,seconds)
             and dark.SafeApproach(actor,q,seconds) and TheWorld.Pathfinder:IsClear(q.x,0,q.z,edge.x,0,edge.z,actor.components.locomotor.pathcaps or {}) then
-            local night=require("wicker_survival").NightWindow()
+            local night=require("wicker_light_budget").NightWindow()
             local needsLight=dark.RequiresLight(actor) or seconds>=night
             local portable=false
             if needsLight then
@@ -153,7 +153,7 @@ function Roast.AfterPickup(h,source,raw)
             local usable=true
             for i=0,n do
                 local at=q+(edge-q)*(i/n)
-                if not require("wicker_foraging").SafePoint(actor,at)
+                if not require("wicker_field_safety").SafePoint(actor,at)
                     or needsLight and not portable and not dark.FixedLightAt(actor,at,seconds) then
                     usable=false; break
                 end
@@ -182,7 +182,7 @@ end
 function Roast.CanGather(h,item)
     local product,recipe=projected(item)
     if not product then return false end
-    local g=require("wicker_meals").PredictedGain(h.actor,recipe,"hunger",.5+.5*freshness(item)) or 0
+    local g=require("wicker_food_policy").PredictedGain(h.actor,recipe,"hunger",.5+.5*freshness(item)) or 0
     return g>0 and cooker(h,item,false)~=nil
 end
 
@@ -210,7 +210,7 @@ function Roast.Work(h,stat,deficit)
     local inv=actor.components.inventory
     local beforeRaw,beforeProduct
     local function valid()
-        if not row.item:IsValid() or require("wicker_meals").NeedsFood(actor,h)~=stat then return false end
+        if not row.item:IsValid() or require("wicker_food_policy").NeedsFood(actor,h)~=stat then return false end
         local fresh,ready=pickIngredient(h,stat,deficit)
         if not fresh or fresh.item~=row.item or fresh.product~=row.product or not safeCooker(h,fire,row.item,ready>0) then return false end
         beforeRaw=select(2,inv:Has(row.item.prefab,1))

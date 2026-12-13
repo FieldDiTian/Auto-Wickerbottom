@@ -32,7 +32,7 @@ end
 package.loaded.cooking={}
 package.loaded.wicker_kitchen={fresh=function(v) return v.components.perishable:GetPercent() end,Eating=function() end}
 package.loaded.wicker_dark={SafeApproach=function() return reach end}
-package.loaded.wicker_rations={PerishRate=function()return 1 end}
+package.loaded.wicker_perish={PerishRate=function()return 1 end}
 local Meals=require("wicker_meals")
 local Roast=require("wicker_roasting")
 local Vec={}

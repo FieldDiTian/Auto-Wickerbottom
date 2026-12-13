@@ -2,7 +2,7 @@
 local f=assert(loadfile("playtest/unit/meals_state.lua"))("fixture")
 package.loaded.wicker_knowledge={FindTool=function()return {} end}
 local Pie=require("wicker_dragonpie")
-local Storage=require("wicker_storage")
+local Storage=require("wicker_inventory")
 local fruit,flesh,shell,name="dragonfruit","rock_avocado_fruit_ripe","rock_avocado_fruit","dragonpie"
 local h=f.setup(100)
 local inv=h.actor.components.inventory
@@ -14,7 +14,7 @@ local drops={}
 TheWorld={components={wicker_survivor={}},state={time=.1,cycles=1}}
 TUNING.ROCK_FRUIT_LOOT={RIPE_CHANCE=.65};TUNING.TOTAL_DAY_TIME=480
 ACTIONS.MINE,ACTIONS.DROP="MINE","DROP"
-package.loaded.wicker_foraging={SafeAt=function()return true end}
+package.loaded.wicker_field_safety={SafeAt=function()return true end}
 TheSim={FindEntities=function()return drops end}
 local function item(id,n,q)
     local v=f.ingredient(id,n,q or 1)

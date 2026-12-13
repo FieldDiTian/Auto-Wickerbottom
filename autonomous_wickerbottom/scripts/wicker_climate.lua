@@ -1,5 +1,6 @@
-local Forage=require("wicker_foraging")
+local Forage=require("wicker_field_safety")
 local Knowledge=require("wicker_knowledge")
+local Hunger=require("robot/homeostasis").Hunger
 local Climate={}
 local heaters={hot={coldfire=true,coldfirepit=true,staffcoldlight=true},cold={campfire=true,firepit=true,stafflight=true,dragonflyfurnace=true}}
 local lamps={minerhat=true,torch=true,lantern=true,molehat=true}
@@ -17,7 +18,7 @@ local function life(actor,item)
     end
     local p=c.perishable
     if p and p.perishremainingtime then
-        local rate=require("wicker_rations").PerishRate(actor,item)
+        local rate=require("wicker_perish").PerishRate(actor,item)
         if rate>0 then left=math.min(left,p.perishremainingtime/rate) end
     end
     return left
@@ -619,17 +620,12 @@ end
 
 -- The cold hearth doubles as light. Stay within its actual light field if
 -- the resident cannot carry enough light to continue through the summer night.
-function Climate.WoodGoal()
-    if TheWorld.state.iswinter then
-        return math.min(20,2+math.ceil(2*TUNING.TOTAL_DAY_TIME/TUNING.MED_FUEL))
-    end
-    return 5
-end
+Climate.WoodGoal=require("wicker_camp_stock").WoodGoal
 
 function Climate.WinterAxe(h,home)
     local a=h.actor
     if TheWorld.state.season~="winter" or not TheWorld.state.isday or not home or a:GetPosition():DistSq(home)>28^2
-        or a.components.hunger:GetPercent()<.4 or h:held("axe") or h:held("goldenaxe") then return end
+        or a.components.hunger:GetPercent()<Hunger.URGENT or h:held("axe") or h:held("goldenaxe") then return end
     local counts=h:counts()
     for _,name in ipairs({"axe","goldenaxe"}) do
         if (counts[name] or 0)>h:reserved(name) then return name end
@@ -725,7 +721,7 @@ function Climate.CampNightFire(h,home,survival)
                 local speed=math.max(1,a.components.locomotor:GetRunSpeed())
                 -- Camp stores can be on the far side of the hearth marker.
                 -- Count the journey to storage and back to this particular fire.
-                local storeRadius=require("wicker_storage").RADIUS
+                local storeRadius=require("wicker_home_range").StorageRadius
                 local supplyTrip=(p:Dist(home)+2*storeRadius+home:Dist(fire:GetPosition()))/speed
                 local canFetch=not TheWorld.state.isnight and untilDark>supplyTrip+20
                 if canFetch and p:DistSq(home)<=storeRadius^2 then
@@ -740,7 +736,7 @@ function Climate.CampNightFire(h,home,survival)
                 if not getThere and demand() and survival.UseFuel(h,fire,canFetch,true,demand) then return true end
                 if burning() then
                     if dist<=2.8 and a:IsInLight() and (not TheWorld.state.isnight or dark.HearthRadius(fire)>0) then
-                        if a.components.hunger:GetPercent()<.26 and require("wicker_meals").CampRation(h) then return true end
+                        if a.components.hunger:GetPercent()<Hunger.CRITICAL and require("wicker_meals").CampRation(h) then return true end
                         return "continue"
                     end
                     if TheWorld.state.isnight and not a:IsInLight() and p:DistSq(point)<.36 then
@@ -798,7 +794,7 @@ function Climate.WearSummerCover(h,home,gear,request,walkingToCool)
     end)
 end
 
-function Climate.Work(h,home,request,refuel,fallback)
+function Climate.Work(h,home,request,refuel,fallback,summer)
     local a=h.actor
     local function active()
         if request.entity and not request.entity:IsValid() then return false end
@@ -826,8 +822,7 @@ function Climate.Work(h,home,request,refuel,fallback)
     if resting and not hot and not h.winterCharge and not TheWorld.state.issummer then
         h.winterCharge={spot=a:GetPosition(),start=GetTime(),expires=GetTime()+150}
     end
-    if hot and home then
-        local summer=require("wicker_summer")
+    if hot and home and summer then
         local ice=summer.Plan(h,home,request)
         if ice and (ice.kind=="chill" or ice.kind=="eat" or ice.kind=="take" or ice.kind=="stage") then
             return summer.Work(h,home,ice,request,active)

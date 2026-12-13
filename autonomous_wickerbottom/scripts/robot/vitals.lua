@@ -195,17 +195,6 @@ function Vitals.Read(actor,state)
     return v
 end
 
--- Durability-weighted summary used by the controller and the Guide status.
-function Vitals.GearSummary(gear)
-    local s={worn={},spare={},lowest=nil}
-    for _,r in ipairs(gear or {}) do
-        local bucket=r.where=="equipped" and s.worn or s.spare
-        bucket[#bucket+1]=r
-        if r.where=="equipped" and r.durability and (not s.lowest or r.durability<s.lowest.durability) then s.lowest=r end
-    end
-    return s
-end
-
 function Vitals.Describe(v)
     if not v then return "" end
     local function pct(m) return math.floor(m.pct*100+.5) end

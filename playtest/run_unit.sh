@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.." || exit 1
 LUA=${1:-${LUA:-lua5.1}}
 : "${DST_SCRIPTS:?set DST_SCRIPTS to the unpacked DST scripts directory}"
 pass=0; fail=0
-for t in playtest/unit/*.lua; do
+for t in playtest/unit/*.lua playtest/architecture_checks.lua; do
     if "$LUA" "$t" >/dev/null 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $t"; fi
 done
 echo "pass=$pass fail=$fail"

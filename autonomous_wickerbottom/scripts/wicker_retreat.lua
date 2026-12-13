@@ -370,7 +370,7 @@ function Retreat.BackAtCamp(house,home)
     if not home then return false end
     local pos=house.actor:GetPosition()
     if pos:DistSq(home)<=5^2 then return true end
-    local range=require("wicker_storage").RADIUS
+    local range=require("wicker_home_range").StorageRadius
     if pos:DistSq(home)>range^2 then return false end
     for _,store in ipairs(house.stores or {}) do
         if store:IsValid() and pos:DistSq(store:GetPosition())<=4^2 and store:GetPosition():DistSq(home)<=range^2 then return true end
@@ -622,7 +622,7 @@ function Retreat.Escape(house,threat,home)
     return false,"no clear escape corridor",1,"retreat"
 end
 
-function Retreat.Work(house,plan)
+function Retreat.Work(house,plan,raidSupplies)
     if not plan then return false end
     local st=episode()
     local scene=sight(house)
@@ -636,14 +636,14 @@ function Retreat.Work(house,plan)
         local hungry=#scene.chasers==0 and bossDistance>20^2 and house.actor.components.hunger:GetPercent()<.35
         if (clearOfBoss or hungry) and require("wicker_foraging").RaidRation(house,plan) then return true end
         if Raid.Exposure(scene,scene.here,plan.center)>=0 and #scene.chasers==0 then
-            if require("wicker_survival").RaidSupplies(house,plan) then return true end
+            if raidSupplies(house,plan) then return true end
             return false,"holding clear of the giant and base",1,"retreat"
         end
-        if #scene.chasers==0 and bossDistance>20^2 and require("wicker_survival").RaidSupplies(house,plan,true) then return true end
+        if #scene.chasers==0 and bossDistance>20^2 and raidSupplies(house,plan,true) then return true end
         local leg=choose(house,"raid",plan.center,scene,st)
         if leg then st.raid.detour=nil else leg=raidDetour(house,scene,plan.center,st) end
         if leg then return walk(house,leg,plan.center) end
-        if #scene.chasers==0 and require("wicker_survival").RaidSupplies(house,plan) then return true end
+        if #scene.chasers==0 and raidSupplies(house,plan) then return true end
         return false,"waiting for an open and lit giant escape route",1,"retreat"
     end
     if #scene.chasers>0 then

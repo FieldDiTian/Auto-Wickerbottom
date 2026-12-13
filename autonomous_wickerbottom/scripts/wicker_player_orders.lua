@@ -1,6 +1,7 @@
 -- A quill requests work. The resident survivor performs it through her ordinary
 -- stategraph. Only plain order data is persisted, including committed quantities.
 local Orders={}
+local Move=require("wicker_move_state")
 -- Admission, status and execution share one definition for every Guide job.
 -- Each worker owns its target scan, native steps and terminal observation.
 local field="wicker_command_field"
@@ -48,11 +49,9 @@ end
 -- is always the head, so every worker keeps reading the order it executes.
 -- Move, log in and log out are not queued: they pre-empt the head and the
 -- queue resumes afterwards.
-Orders.QueueLimit=6
-local function queue(owner)
-    owner.orderQueue=owner.orderQueue or {}
-    return owner.orderQueue
-end
+local Queue=require("wicker_order_queue")
+local queue=Queue.Pending
+Orders.QueueLimit=Queue.Limit
 Orders.Queue=queue
 local function status(o)
     local n=o.remaining and (" · "..(o.quantity-o.remaining).."/"..o.quantity) or ""
@@ -124,15 +123,6 @@ local function checkStack(inv,item,requested)
         return false,"所选数量已不足 / The selected stack has changed"
     end
     return true
-end
--- The Guide holder appends to the queue. A new holder retires the previous
--- holder's queued work, and the old head finishes its cleanup first.
-local function mayQueue(owner,player)
-    local o=owner.playerOrder
-    if not o or o.user~=player.userid then return true end
-    local mine=0
-    for _,q in ipairs(queue(owner)) do if q.user==player.userid then mine=mine+1 end end
-    return mine<Orders.QueueLimit
 end
 local function queueFull(owner)
     return "指令队列已满 / Order queue is full ("..Orders.QueueLimit..")"..queued(owner)
@@ -210,7 +200,7 @@ function Orders.Control(kind)
     elseif kind=="cancel" then
         if owner.moveOrder then
             local logout=owner.moveOrder.logout
-            owner.moveOrder=nil
+            Move.Replace(owner,nil)
             wake(actor)
             return true,logout and "下线指令已撤回 / Logout cancelled" or "移动指令已撤回 / Move cancelled"
         end
@@ -221,17 +211,16 @@ function Orders.Control(kind)
         local q=queue(owner)
         if not o then
             if #q==0 then return end
-            owner.playerOrder=table.remove(q,1)
+            Queue.Advance(owner)
             Learning.OrderStarted(owner.playerOrder)
             wake(actor)
             return true,"已开始下一条 / Started the next order · "..status(owner.playerOrder)
         end
         if o.cancel and #q>0 then
             -- Already finishing: a second cancel withdraws the newest queued order.
-            local dropped=table.remove(q)
+            local dropped=Queue.WithdrawLatest(owner)
             return true,"已撤回排队中的 / Withdrew queued #"..dropped.id.." "..tasks[dropped.kind].label..queued(owner)
         end
-        o.nextOrder=nil
         o.cancel=true
         o.message="正在收尾 / Finishing the current step"
         if o.kind=="bulbs" and travel then travel:RecallOrder(o.id) end
@@ -316,7 +305,7 @@ function issue(owner,player,quill,kind,args)
             wake(actor)
             return true,"待机：她走到标记处原地等候，可在「查看或撤回指令」解除 / Stand-by: she walks to the mark and waits there. End it under View or cancel order."
         end
-        owner.moveOrder={x=args.x,z=args.z,user=player.userid,logout=kind=="offline" or nil}
+        Move.Replace(owner,{x=args.x,z=args.z,user=player.userid,logout=kind=="offline" or nil})
         wake(actor)
         if kind=="offline" then return true,"正在前往指定点下线 / Walking to the mark to log out" end
         return true,"正在前往指定点 / Moving to the marked point"
@@ -331,7 +320,7 @@ function issue(owner,player,quill,kind,args)
     if kind=="beefalo" and args.tendency~=nil and not Training.Valid(args.tendency) then
         return false,"请选择战牛、行牛、宠物牛或普通牛 / Choose a valid beefalo tendency"
     end
-    if not mayQueue(owner,player) then return false,queueFull(owner) end
+    if not Queue.Accepts(owner,player.userid) then return false,queueFull(owner) end
     if not usableActor(actor,travel) then
         return false,"奶奶尚未召唤、正在复活或不在本分片家园 / Summon her here or wait for her return"
     end
@@ -351,7 +340,7 @@ function issue(owner,player,quill,kind,args)
     elseif kind=="cook" and args.fromMenu then
         -- The player's saved menu, in its order, with every dish she can cook.
         local state=TheWorld.components.wicker_survivor
-        local available=require("wicker_command_recipes").Available()
+        local available,cookers=require("wicker_command_recipes").Available()
         local menu,pins={},{}
         for _,id in ipairs(state.playerDishes or {}) do
             if available[id] then
@@ -360,11 +349,15 @@ function issue(owner,player,quill,kind,args)
             end
         end
         if #menu==0 then return false,"请先在「自定义食谱」里定好玩家的菜单 / Choose the player’s menu in Custom recipes first" end
-        o.dishes,o.pins,o.fromMenu=menu,next(pins) and pins or nil,true
+        local clean,why=require("wicker_dish_pins").Validate(pins,menu,cookers)
+        if not clean then return false,why end
+        o.dishes,o.pins,o.fromMenu=menu,next(clean) and clean or nil,true
     elseif kind=="cook" then
-        o.dishes=require("wicker_command_recipes").Selection(args.dishes)
+        local recipes=require("wicker_command_recipes")
+        local available,cookers=recipes.Available()
+        o.dishes=recipes.Selection(args.dishes,available)
         if o.dishes then
-            local pins,why=require("wicker_dish_pins").Validate(args.pins,o.dishes)
+            local pins,why=require("wicker_dish_pins").Validate(args.pins,o.dishes,cookers)
             if not pins then return false,why end
             o.pins=next(pins) and pins or nil
         end
@@ -392,31 +385,26 @@ function issue(owner,player,quill,kind,args)
         o.quantity,o.remaining=n,n
     end
     owner.playerOrderSerial=o.id
-    if owner.moveOrder and owner.moveOrder.user~=player.userid then owner.moveOrder=nil end
-    local q=queue(owner)
-    if previous and previous.user~=player.userid then
-        -- The Guide changed hands. Retire the previous holder's work.
-        for i=#q,1,-1 do if q[i].user~=player.userid then table.remove(q,i) end end
-        previous.nextOrder,previous.cancel=nil,true
+    if owner.moveOrder and owner.moveOrder.user~=player.userid then Move.Replace(owner,nil) end
+    local result=Queue.Push(owner,o)
+    if result=="handoff" then
         if previous.kind=="bulbs" and travel then travel:RecallOrder(previous.id) end
-        table.insert(q,1,o)
-    elseif previous then
-        q[#q+1]=o
+    elseif result=="queued" then
         wake(actor)
-        return true,string.format("已排队 / Queued (%d) · %s",#q,status(o))
+        return true,string.format("已排队 / Queued (%d) · %s",#queue(owner),status(o))
     else
-        owner.playerOrder=o
         Learning.OrderStarted(o)
     end
     wake(actor)
     return true,"已接单 / Accepted · "..status(o)
 end
 
-local function finish(owner,o,message,ok)
+local function finish(h,owner,o,message,ok)
+    if o.kind=="cook" then require("wicker_cook_job").EndOrder(h,o.id) end
     o.message=message
     Learning.OrderFinished(o,ok~=false and not o.cancel)
     owner.lastPlayerOrder=status(o)
-    owner.playerOrder=o.nextOrder or table.remove(queue(owner),1)
+    Queue.Advance(owner)
     if owner.playerOrder then
         Learning.OrderStarted(owner.playerOrder)
         wake(owner.actor)
@@ -430,7 +418,7 @@ function Orders.Move(h)
     if not move then return "completed","移动已取消 / Move cancelled" end
     local p=Vector3(move.x,0,move.z)
     if h.actor:GetPosition():DistSq(p)<=1 then
-        owner.moveOrder=nil
+        Move.Replace(owner,nil)
         if move.logout then
             -- Log out after the brain finishes this tick; the actor is removed.
             owner.lastPlayerOrder="正在下线 / Logging out"
@@ -448,23 +436,24 @@ function Orders.Move(h)
         owner.lastPlayerOrder="已到达指定点 / Reached the marked point"
         return "completed",owner.lastPlayerOrder
     end
-    -- A distant mark: the game's own pathfinder looks for a land route
+    local runtime=Move.Runtime(move)
+    -- A distant mark: the land search looks for a route
     -- first (as the Auto Walking mod does). She walks it around rivers and
     -- bays, and rows only when the land does not connect.
     local Route=require("wicker_long_route")
     local goal=p
-    if not h.actor:GetCurrentPlatform() and not move.boat and h.actor:GetPosition():DistSq(p)>16^2 then
-        local found=Route.Status(h.actor,move,p)
+    if not h.actor:GetCurrentPlatform() and not runtime.boat and h.actor:GetPosition():DistSq(p)>16^2 then
+        local found=Route.Status(h.actor,runtime,p)
         if found=="searching" then
             move.message="正在寻找陆路 / Finding a land route"
             return false,move.message,.5
         end
         if found=="found" then
-            move.landRoute=true
-            goal=Route.Next(h.actor,move)
+            runtime.landRoute=true
+            goal=Route.Next(h.actor,runtime,require("wicker_land_navigation").Leg)
             if not goal then
                 -- Pushed off the route: search again from here.
-                Route.Kill(move.longRoute);move.longRoute,move.landRoute=nil,nil
+                Route.Kill(runtime.longRoute);runtime.longRoute,runtime.landRoute=nil,nil
                 move.message="正在寻找陆路 / Finding a land route"
                 return false,move.message,.5
             end
@@ -482,7 +471,7 @@ function Orders.Move(h)
     act:AddFailAction(function()
         move.message="路径受阻，等待重试 / Path blocked, retrying"
         -- Search again from where she stands.
-        Route.Kill(move.longRoute);move.longRoute,move.landRoute=nil,nil
+        Route.Kill(runtime.longRoute);runtime.longRoute,runtime.landRoute=nil,nil
     end)
     h.submit(act)
     return true
@@ -524,15 +513,15 @@ function Orders.Work(h,s,o)
         if o.kind=="manure" and village and village.orderId==o.id and not village.parked then
             village.back=village.back or "issuer recalled expedition"
         elseif o.kind=="bulbs" and expedition then expedition.stop=expedition.stop or "issuer recalled expedition"
-        elseif o.kind~="pasture_manure" then return finish(owner,o,"已取消 / Cancelled") end
+        elseif o.kind~="pasture_manure" then return finish(h,owner,o,"已取消 / Cancelled") end
     end
     local acted,why=require(tasks[o.kind].worker).Work(h,s,o)
     if acted=="done" then
         if o.cancel and o.kind~="pasture_manure" then why="已取消 / Cancelled" end
-        return finish(owner,o,why or "已完成 / Completed")
+        return finish(h,owner,o,why or "已完成 / Completed")
     end
     if acted=="failed" then
-        finish(owner,o,why or "未完成 / Incomplete",false)
+        finish(h,owner,o,why or "未完成 / Incomplete",false)
         return "failed",owner.lastPlayerOrder
     end
     -- Helpers can settle a subtask (a cave trip or a set of rations). Only
@@ -554,7 +543,7 @@ function Orders.Work(h,s,o)
         o.waited=(o.waited or 0)+math.max(0,math.min(gap,5))
         o.waitingSeen=now
         if o.waited>=ORDER_PATIENCE then
-            finish(owner,o,"等待过久，已放弃："..o.message.." / Gave up after waiting: "..o.message,false)
+            finish(h,owner,o,"等待过久，已放弃："..o.message.." / Gave up after waiting: "..o.message,false)
             return "failed",owner.lastPlayerOrder
         end
     end

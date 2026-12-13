@@ -1,0 +1,454 @@
+local Nav = require("wicker_land_navigation")
+local Dark = require("wicker_dark")
+local Combat = require("wicker_combat")
+local Retreat = require("wicker_retreat")
+local Raid = require("wicker_raid")
+local Pond = require("wicker_pond_threat")
+local Water = require("wicker_farm_water")
+local Cane = require("wicker_walking_cane")
+local WorkTravel = require("wicker_work_travel")
+local Perception = require("robot/perception")
+local signature=require("robot/task_inputs")
+local Tasks=require("robot/tasks")
+local achieved=require("wicker_worker_dispatch").Achieved
+
+-- The brain instance owns one flight. Only this adapter submits and settles it.
+local Actuator={}
+
+local function distance(actor,action)
+    local target=action.target
+    if target and target:IsValid() then
+        if target.components.inventoryitem and target.components.inventoryitem:IsHeldBy(actor) then return 0 end
+        return math.sqrt(actor:GetDistanceSqToInst(target))
+    end
+    local pt=action:GetActionPoint()
+    return pt and actor:GetPosition():Dist(pt) or 0
+end
+
+local function count(inv,prefab)
+    local _,n=inv:Has(prefab,1)
+    return n
+end
+
+-- Verify the effects most likely to differ after a teammate or ground stack moves.
+local function evidence(actor,a)
+    local inv, target, item = actor.components.inventory, a.target, a.invobject
+    local id=a.action.id
+    if id=="WALKTO" then return function() return distance(actor,a)<=2 end end
+    if id=="PICKUP" then
+        local before=count(inv,target.prefab)
+        return function() return require("wicker_inventory").PickupGain(inv,target,before)>0 end
+    end
+    if id=="EAT" then
+        local name,before=item.prefab,count(inv,item.prefab)
+        local c=actor.components
+        local hp,sp,hunger=c.health.currenthealth,c.sanity.current,c.hunger.current
+        return function()
+            return count(inv,name)<before and (c.health.currenthealth>hp or c.sanity.current>sp or c.hunger.current>hunger
+                or a.wickerStep=="EAT_COOLING_FOOD" and a.wickerEffect==true)
+        end
+    end
+    if id=="EQUIP" then
+        local slot=item.components.equippable.equipslot
+        return function() return inv:GetEquippedItem(slot)==item end
+    end
+    if id=="UNEQUIP" then
+        local slot=item.components.equippable.equipslot
+        return function()
+            return item:IsValid() and item.components.inventoryitem:GetGrandOwner()==actor and inv:GetEquippedItem(slot)~=item
+                and (a.wickerStep~="STOW_UNUSED_GEAR" or not item.components.fueled or not item.components.fueled.consuming)
+        end
+    end
+    if id=="BUILD" and a.wickerExpectedProduct then return function() return a.wickerBuilt==true end end
+    if id=="PICK" and target.components.pickable then
+        return function() return a.wickerPicked==true end
+    end
+    if id=="PICK" then return function() return not target:IsValid() or not target:HasTag("pickable") end end
+    if id=="INTERACT_WITH" and target:HasTag("tendable_farmplant") then
+        return function() return not target:IsValid() or not target:HasTag("tendable_farmplant") end
+    end
+    -- Container transfers and GIVE expose their own component-level postconditions.
+    return function() return a.wickerEffect~=false end
+end
+
+local function failure(action, reason)
+    if action.target and not action.target:IsValid() then return "target removed" end
+    if action.invobject and not action.invobject:IsValid() then return "item no longer available" end
+    return tostring(reason or action.reason or "native action failed")
+end
+
+local function changedWorld(actor,target,act)
+    if not target then return end
+    if not target:IsValid() then return "target removed" end
+    local c=target.components
+    local owner=c.inventoryitem and c.inventoryitem:GetGrandOwner()
+    if owner and owner~=actor and owner:HasTag("player") then return "item taken by another player" end
+    if c.container and c.container:IsOpenedByOthers(actor) then return "container in use" end
+    if act.wickerStep=="COOK" and c.stewer and (c.stewer:IsCooking() or c.stewer:IsDone()) then return "pot occupied" end
+    if act.action==ACTIONS.PICK and c.pickable and not c.pickable:CanBePicked() then return "plant no longer ripe" end
+end
+
+-- A native RUMMAGE success opens the lid. Keep the task in flight while the
+-- container is open. Only the owner of this exact step can commit the transfer.
+function Actuator:WaitAtContainer(flight)
+    local a,actor=flight.action,self.actor
+    local target=a.target
+    local box=target:IsValid() and target.components.container
+    if not box or not box:IsOpenedBy(actor) then
+        self.machine:Result(flight.token,false,"container did not open")
+        return
+    end
+    local valid=a.validfn
+    a.validfn=function(act)
+        return target:IsValid() and target.components.container==box and box:IsOpenedBy(actor)
+            and actor:IsNear(target,4) and valid(act)
+    end
+    self.machine:Poll(true,0,true)
+    local seconds=3+2*math.random()
+    print(string.format("[Wickerbot] CONTAINER_OPEN %s wait=%.2fs",target.prefab,seconds))
+    local timer=actor:DoTaskInTime(seconds,function()
+        if self.flight~=flight then return end
+        flight.containerReady=true
+        self:Tick()
+    end)
+    flight.release=function()
+        timer:Cancel()
+        if target:IsValid() and target.components.container==box and box:IsOpenedBy(actor) then box:Close(actor) end
+    end
+end
+
+-- SGwilson checks held work input at frame 14 of the normal chop/mine loop.
+-- Wake at that point, with a new BufferedAction so each hit gets its own receipt.
+local function scheduleSwing(brain,action)
+    local actor,sg=brain.actor,brain.actor.sg
+    local state=action.action==ACTIONS.CHOP and "chop" or action.action==ACTIONS.MINE and "mine" or nil
+    if not state or sg.currentstate.name~=state or sg.statemem.action~=action then return end
+    local target,tool=action.target,action.invobject
+    local work=target and target:IsValid() and target.components.workable
+    if not work or not work:CanBeWorked() or work:GetWorkAction()~=action.action or not tool or not tool:IsValid() then return end
+    local delay=math.max(FRAMES,14*FRAMES-sg:GetTimeInState())
+    local swing={action=action,task=brain.machine.current,at=GetTime()+delay,
+        from=actor:GetPosition(),to=target:GetPosition()}
+    brain.swing=swing
+    actor:DoTaskInTime(delay,function()
+        if brain.swing==swing then
+            swing.ready=true
+            brain:RunTick()
+            if brain.swing==swing then brain.swing=nil end
+        end
+    end)
+end
+
+local function sameSwing(brain,swing)
+    local actor,old=brain.actor,swing.action
+    return brain.machine.current==swing.task and actor.sg.statemem.action==old
+        and old.target:IsValid() and old.invobject:IsValid()
+        and actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)==old.invobject
+        and actor:GetDistanceSqToInst(old.target)<=actor.components.locomotor.arrive_dist^2
+        and actor:GetPosition():DistSq(swing.from)<.01 and old.target:GetPosition():DistSq(swing.to)<.01
+end
+
+function Actuator:Submit(action,onTimeout,alreadyQueued)
+    local m,actor=self.machine,self.actor
+    local swing=self.swing
+    self.swing=nil
+    if not alreadyQueued and not action.wickerRetreat and not action.wickerDuelTarget then
+        local equip=Cane.ForWalk(self.house,self.observation,action,m.current)
+        -- Confirm only the equipment change. The owning task replans its walk
+        -- from the live goal on the next tick and keeps its own arrival receipt.
+        if equip then action,onTimeout=equip,nil end
+    end
+    local original=action
+    local detour,refusal
+    if not alreadyQueued then
+        self.landRoute=self.landRoute or {}
+        local waypoint
+        waypoint,refusal=Nav.Plan(actor,action,self.landRoute)
+        local finding=refusal==Nav.Searching
+        if finding then
+            -- The long-range search finishes within a few frames: hold
+            -- position for one step, then the task replans and walks it.
+            refusal,waypoint=nil,actor:GetPosition()
+        end
+        if waypoint then
+            action=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,waypoint)
+            action.wickerStep=finding and "FIND_ROUTE" or "FOLLOW_COAST"
+            detour={coast=true}
+            local checkedAt=-math.huge
+            local targetAt=original.target and original.target:GetPosition()
+            action.validfn=function()
+                if not original:IsValid() or targetAt and original.target:GetPosition():DistSq(targetAt)>4 then return false end
+                if GetTime()-checkedAt>=.25 then
+                    if not Nav.Leg(actor,actor:GetPosition(),waypoint,true) then return false end
+                    checkedAt=GetTime()
+                end
+                return true
+            end
+        end
+    end
+    if not alreadyQueued and not detour and not refusal and not action.wickerRetreat and not action.wickerDuelTarget and action.wickerStep~="OPEN_RAID_EXIT" and m.current.tier<5 then
+        local waypoint,route=self.approaches:Detour(actor,m.current.id,action)
+        if waypoint then action,detour=waypoint,route end
+    end
+    if swing and not alreadyQueued and swing.action.target==action.target and swing.action.action==action.action
+        and swing.action.invobject==action.invobject and sameSwing(self,swing) and CanEntitySeeTarget(actor,action.target) then
+        -- Both actors are still at the previous hit. Stock held work pushes its
+        -- next swing directly into the stategraph here, without another walk.
+        action.options.do_not_locomote=true
+        action.options.no_predict_fastforward=true
+    end
+    local target=original.target or original.invobject
+    local name=target and target.prefab or action.recipe
+    local point=action.target and action.target:GetPosition() or action:GetActionPoint()
+    local trace={guid=action.target and action.target.GUID or action.invobject and action.invobject.GUID,
+        x=point and point.x,z=point and point.z,item=action.invobject and action.invobject.prefab}
+    local token=m:BeginStep(action.wickerStep or action.action.id,name,distance(actor,action),trace)
+    m.pending.native=action.action.id
+    WorkTravel.Begin(TheWorld.components.wicker_experience,actor,self.observation.home,self.selectedOption,original,detour)
+    self.flight={action=action,token=token,observe=evidence(actor,action),timeout=onTimeout,
+        resourceKind=m.current.id=="resources" and self.observation.resources and self.observation.resources.kind,
+        detour=detour,startedPhase=m.phase,originalTarget=original.target}
+    if action.wickerCombat and action.action==ACTIONS.ATTACK then
+        self.flight.release=Combat.WatchHit(actor,action,function() self:WakeForDecision() end)
+    elseif action.action.id=="PICK" and action.target.components.pickable then
+        local function picked(_,data)
+            if data and data.picker==actor then action.wickerPicked=true end
+        end
+        -- Some plants remove themselves in onpickedfn. The picker receives
+        -- its own loot event before the plant (and its listeners) disappear.
+        local function received(_,data)
+            if data and data.object==action.target then
+                action.wickerPicked=true
+                local plant=data.object
+                if plant.is_oversized and plant.plant_def and data.loot then
+                    local order=TheWorld.components.wicker_survivor.playerOrder
+                    local claim=m.current.id=="player_order" and order and order.kind=="harvest" and order.id or nil
+                    for _,item in ipairs(data.loot.prefab and {data.loot} or data.loot) do
+                        require("wicker_giant_harvest").CommandPicked(self.house,plant.plant_def,item,claim)
+                    end
+                end
+            end
+        end
+        actor:ListenForEvent("picked",picked,action.target)
+        actor:ListenForEvent("picksomething",received)
+        self.flight.release=function()
+            actor:RemoveEventCallback("picked",picked,action.target)
+            actor:RemoveEventCallback("picksomething",received)
+        end
+    end
+    local nativeValid=action.validfn
+    local mobile=not detour and not alreadyQueued and action.target and action.target.components.locomotor and action.target
+    local lastTarget=mobile and mobile:GetPosition()
+    local home=self.observation.home
+    local departingDuringRaid=self.observation.raid~=nil
+    local forced=m.current.id=="force_move"
+    local usesHome=m.current.tier<5 and not action.wickerRetreat
+    -- Personal meals and treatment can outrank routine sheltering. Validate
+    -- their actual destination as well, including a stove beyond the fire.
+    local function litForWork()
+        return forced or not usesHome or not self.observation.holdNightLight
+            or not (action.target or point) or Dark.WorkAccess(actor,action.target,point)
+    end
+    -- The locomotor and stategraph call validfn every frame. The cheap
+    -- ownership checks run each time; route, light and hazard checks (each a
+    -- spatial query) run at most four times per second.
+    local checkedAt,checkedValid=-math.huge,true
+    local function routeStillSafe(a)
+        if not litForWork() then return false end
+        if not forced and m.current.tier<5 and not action.wickerRetreat and not require("wicker_brightshade").ClearLeg(actor,point) then return false end
+        if not forced and m.current.tier<5 and not action.wickerRetreat and action.wickerStep~="OPEN_RAID_EXIT"
+            and actor._wickerPondSight and #actor._wickerPondSight.rows>0 then
+            local animal=action.wickerDuelTarget
+            local intent=animal and Pond.Kind(animal) and Water.Intent(self.house,animal)
+            if not Pond.WorkRoute(actor,point,intent and intent.allowed() and animal or nil) then return false end
+        end
+        local raid=self.observation.raid
+        if departingDuringRaid and raid and not action.wickerRetreat and action.wickerStep~="OPEN_RAID_EXIT"
+            and not Raid.AllowsApproach(raid,actor:GetPosition(),point) then return false end
+        if usesHome then
+            local anchor=self:Home()
+            if (anchor==nil)~=(home==nil) or anchor and anchor:DistSq(home)>1 then return false end
+        end
+        if mobile and mobile:IsValid() then
+            local current=mobile:GetPosition()
+            if current:DistSq(lastTarget)>1 then
+                local newWaypoint,denied=Nav.Plan(actor,a,self.landRoute)
+                if newWaypoint or denied then return false end
+                lastTarget=current
+            end
+        end
+        return true
+    end
+    action.validfn=function(a)
+        if not m.pending or m.pending.token~=token then return false end
+        if m.current.id=="player_order" then
+            local order=TheWorld.components.wicker_survivor.playerOrder
+            if not order or m.current.binding and m.current.binding.site~="quill/"..order.id then return false end
+        end
+        local now=GetTime()
+        if now-checkedAt>=.25 or now<checkedAt or not checkedValid then
+            checkedAt,checkedValid=now,routeStillSafe(a)
+        end
+        if not checkedValid then return false end
+        return not nativeValid or nativeValid(a)
+    end
+    local function result(ok,reason)
+        -- A completed native step may have moved stock. Invalidate memoized views.
+        Perception.Bump()
+        m:Result(token,ok,reason)
+        if ok and m.pending and m.pending.token==token and self.flight and self.flight.token==token then
+            scheduleSwing(self,action)
+            local order=TheWorld.components.wicker_survivor.playerOrder
+            local task=m.current.id
+            local harvest=task=="harvest" or task=="farm" or task=="harvest_book"
+                or task=="player_order" and order and order.kind=="harvest"
+            if harvest and (action.action==ACTIONS.PICK or action.action==ACTIONS.HARVEST or action.action==ACTIONS.PICKUP) then
+                self.nextCrop=true
+                self:WakeForDecision()
+            end
+        end
+        if (self.combatThreat or action.wickerDuelTarget) and self.flight and self.flight.token==token then self:WakeForDecision() end
+    end
+    action:AddSuccessAction(function()
+        if action.wickerContainerTransfer then
+            if self.flight and self.flight.token==token and m.pending and m.pending.token==token then
+                self:WaitAtContainer(self.flight)
+            end
+        else
+            local run=m.current
+            require("wicker_item_use").Note(self.house,action,run)
+            result(true,"native action completed")
+        end
+    end)
+    action:AddFailAction(function() result(false,failure(action,action.reason)) end)
+    if refusal then
+        if onTimeout then onTimeout() end
+        result(false,refusal)
+    elseif not litForWork() then
+        result(false,"work route leaves night light")
+    elseif not alreadyQueued then actor.components.playercontroller:DoAction(action) end
+end
+
+function Actuator:StopMovement()
+    self.swing=nil
+    WorkTravel.Reset(self.actor)
+    if self.flight then
+        self.flight.action.wickerCancelled=true
+        if self.flight.release then self.flight.release() end
+    end
+    self.flight=nil
+    self.actor:ClearBufferedAction()
+    self.actor.components.locomotor:Stop()
+    self.actor.components.locomotor:Clear()
+end
+
+function Actuator:UpdateStep(context,now)
+    local flight,m=self.flight,self.machine
+    if not flight then return end
+    local a=flight.action
+    local valid=m.pending.ok~=nil or a:IsValid()
+    local replaced=flight.checkEquipment and (not valid or m.pending.ok==false and not a:IsValid())
+    flight.checkEquipment=nil
+    -- GetBufferedAction also returns locomotor.bufferedaction during pathfinding.
+    -- The entity's own buffer receives the action when the stategraph takes over.
+    local result,why=m:Poll(valid,distance(self.actor,a),self.actor.bufferedaction==a)
+    if not result then return end
+    if result=="confirm" and Combat.Awaiting(self.actor,a,self.observation.threat) then return end
+    if result=="confirm" and a.wickerDismountUntil and self.actor.components.rider:IsRiding() then
+        if GetTime()<a.wickerDismountUntil then return end
+        a.wickerEffect=false
+        a.wickerMissingEffect="rider still mounted"
+    end
+    local ok=result=="confirm" and flight.observe() and a.wickerEffect~=false
+    WorkTravel.Finish(TheWorld.components.wicker_experience,self.actor,ok)
+    if not ok and result=="confirm" then why=a.wickerMissingEffect or "expected change missing" end
+    local changed=not ok and changedWorld(self.actor,flight.originalTarget,a)
+    if changed and not a.wickerMissingEffect then why=changed end
+    if why=="timeout" and flight.timeout then flight.timeout() end
+    local id=m.current.id
+    local start=m.current.start
+    if not ok and not a.wickerRetreat and m.current.tier<5 and
+        (start.homeX~=now.homeX or start.homeZ~=now.homeZ) then
+        m:Finish("retired","home anchor changed",now)
+        self:StopMovement()
+        return
+    end
+    if not ok and replaced then
+        m:Finish("interrupted","equipment changed during preparation",now)
+        m.blocked[id]=nil
+        self:StopMovement()
+        return
+    end
+    local nextPlan=context[id] and context[id].target
+    local alternative=nextPlan and nextPlan.entity and flight.originalTarget and nextPlan.entity~=flight.originalTarget
+        and (Tasks.Flag(id,"retargets") or changed)
+    local route
+    if not ok and flight.detour and flight.detour.coast then
+        self.landRoute.route=nil
+        if flight.timeout then flight.timeout() end
+    end
+    Retreat.Result(self.house,a,ok,why)
+    if not ok and not (flight.detour and flight.detour.coast) and not alternative and not changed and not a.wickerRetreat and not a.wickerDuelTarget
+        and m.current.tier<5 and (m.pending.reportedPhase or m.phase)=="travel" then
+        route=self.approaches:Blocked(id,flight,why,distance(self.actor,a))
+    end
+    if ok then
+        if a.wickerRepair then m.current.inProgress.trace.repair=a.wickerRepair end
+        m:Confirm(true,why,now)
+        self.approaches:Arrived(id,a,flight.detour)
+        if flight.release then flight.release() end
+        self.flight=nil
+        if not flight.detour and flight.resourceKind~="pasture" and achieved(id,a,m.current.binding,context) then m:Finish("completed","goal observed",now) end
+    else
+        self:StopMovement()
+        local delay=why==Nav.NoRoute and 16 or 4
+        if why==Nav.NoRoute and flight.originalTarget then self.house.retry[flight.originalTarget]=GetTime()+delay end
+        if route and route.retry then
+            if flight.originalTarget then self.house.retry[flight.originalTarget]=nil end
+            delay=1
+        elseif route then
+            delay=45
+            if flight.originalTarget then self.house.retry[flight.originalTarget]=GetTime()+delay end
+        end
+        local order=id=="player_order" and TheWorld.components.wicker_survivor.playerOrder
+        if order and m.current.binding and m.current.binding.site=="quill/"..order.id then
+            -- The failed action can belong to just one site in a large area.
+            -- Leave target backoff in place and let the same order rescan.
+            order.message="重新检查当前指令 / Rechecking the order · "..(why or "action interrupted")
+            local option=context[id] or {id=id,target=order}
+            m:RetryStep(order.message,1,"player_order",signature(option,self.observation,nil,self.house),now)
+            return
+        end
+        m:Confirm(false,why,now)
+        -- A hit can cancel locomotion while the pursuer is still attacking.
+        -- Retreat.Result owns per-route failures. Try another direction now.
+        if alternative then
+            m.blocked[id]=nil
+        elseif a.wickerCombat then
+            Combat.Failed(self.house,a)
+            m.blocked[id]=nil
+        elseif a.wickerDuelTarget then
+            m.blocked[id]=nil
+        elseif a.wickerRetreat and Tasks.Flag(id,"retreatRetry") then
+            m.blocked[id]=nil
+        elseif context[id] then
+            m:Defer(id,signature(context[id],self.observation,nil,self.house),delay,why,not route and 20 or nil)
+        end
+    end
+end
+
+function Actuator:CommitTransfer()
+    local m=self.machine
+    local flight=self.flight
+    if flight.containerReady and m.pending.ok==nil then
+        flight.containerReady=nil
+        local action=flight.action
+        local moved=action:IsValid() and action.wickerContainerTransfer()
+        m:Result(flight.token,moved,moved and "container contents changed" or "container transfer no longer possible")
+    end
+end
+
+Actuator.Distance=distance
+Actuator.SameSwing=sameSwing
+Actuator.Failure=failure
+return Actuator

@@ -15,7 +15,7 @@ local demand,progress,clock=true,0,0
 function GetTime()return clock end
 local owner={Record=function()end}
 TheWorld={components={wicker_survivor=owner},state={time=0,cycles=0},Map={IsPassableAtPoint=yes,IsPointNearHole=no}}
-package.loaded.wicker_storage={AtHome=function(h,v,p)return v:IsValid() and p and p:DistSq(v:GetPosition())<=28^2 end}
+package.loaded.wicker_inventory={AtHome=function(h,v,p)return v:IsValid() and p and p:DistSq(v:GetPosition())<=28^2 end}
 package.loaded.wicker_dark={WorkAccess=yes}
 package.loaded.wicker_knowledge={Craft=function()error("unexpected book construction")end}
 package.loaded.wicker_book_growth={

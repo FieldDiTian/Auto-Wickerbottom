@@ -10,7 +10,7 @@ local function size(v) return v.components.stackable and v.components.stackable:
 local function loose(v)
     return v:IsValid() and not v:IsInLimbo() and v.components.inventoryitem and not v.components.inventoryitem.owner
 end
-local function safe(h,v) return require("wicker_foraging").SafeAt(h.actor,v:GetPosition()) end
+local function safe(h,v) return require("wicker_field_safety").SafeAt(h.actor,v:GetPosition()) end
 local function groundAt(p,r)
     return TheSim:FindEntities(p.x,0,p.z,r,{"_inventoryitem"},excludes)
 end
@@ -24,7 +24,7 @@ local function settled(h,hit)
     local left=hit.source:IsValid() and size(hit.source) or 0
     local used=hit.n-left
     if used<=0 then return end
-    if hit.pie then require("wicker_dragonpie").Opened(h,hit.pie,used) end
+    if hit.pie then require("wicker_pie_batch").Opened(h,hit.pie,used) end
     local gained,total={},0
     local looseOutput
     for _,v in ipairs(groundAt(hit.p,5)) do
@@ -146,7 +146,7 @@ local function observe(h,s,live,preview,pieGap,rolls,pot)
     for _,v in ipairs(area) do
         if (v.prefab==ripe or v.prefab==shell or v.prefab==sprout or v==h.stoneOutput) and loose(v)
             and v:GetPosition():DistSq(s.home)<=28^2 and h:available(v) and not isBait(v) and safe(h,v) then
-            if v.prefab==ripe and (not pieGap or require("wicker_dragonpie").LooseUsable(h,v,pot)) and nearer(v,raw) then raw=v
+            if v.prefab==ripe and (not pieGap or require("wicker_pie_batch").LooseUsable(h,v,pot)) and nearer(v,raw) then raw=v
             elseif v.prefab==shell then
                 looseCount=looseCount+size(v)
                 shells[#shells+1]=v
@@ -289,12 +289,11 @@ function Stone.Work(h,s,plan)
         local fresh=setmetatable({home=s.home,counts=h:counts(),kitchen=s.kitchen,
             pigStoneBait=0,need=require("wicker_meals").NeedsFood(h.actor) or false},{__index=s})
         if (s.pigStoneBait or 0)>0 then
-            local resources=require("wicker_resources")
-            fresh.pigStoneBait=resources.StoneBait and resources.StoneBait(h,fresh) or 0
+            fresh.pigStoneBait=s.refreshStoneBait and s.refreshStoneBait(h,fresh) or 0
         end
         local new
         if plan.forPie then
-            local gap,rolls,pot=require("wicker_dragonpie").Missing(h,fresh)
+            local gap,rolls,pot=require("wicker_pie_batch").Missing(h,fresh)
             new=Stone.ForPie(h,fresh,gap,true,rolls,pot)
         else new=observe(h,fresh,true) end
         if not new or new.stage~=plan.stage or new.entity~=v or new.batch~=plan.batch then return end
@@ -318,7 +317,7 @@ function Stone.Work(h,s,plan)
             local current=needed()
             if not current then return false end
             local r=current.row
-            local moved=require("wicker_storage").Put(h,r.src,r.slot,r.item,v,current.count)
+            local moved=require("wicker_inventory").Put(h,r.src,r.slot,r.item,v,current.count)
             if moved>0 then print("[Wickerbot] STONE_FRUIT salted="..moved) end
             return moved>0
         end,needed,"SALT_STONE_FRUIT")
@@ -349,7 +348,7 @@ function Stone.Work(h,s,plan)
         return needed() and v:IsValid() and v.components.inventoryitem:GetGrandOwner()==h.actor
             and (plan.count==1 or size(v)==plan.count) and not v.components.inventoryitem.islockedinslot
             and TheWorld.Map:IsPassableAtPoint(pt:Get())
-            and not require("wicker_land_navigation").NearHole(TheWorld.Map,pt) and require("wicker_foraging").SafeAt(h.actor,pt)
+            and not require("wicker_land_navigation").NearHole(TheWorld.Map,pt) and require("wicker_field_safety").SafeAt(h.actor,pt)
     end
     if not canPlace() then return false end
     local picker=h.actor.components.playeractionpicker

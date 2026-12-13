@@ -1,3 +1,4 @@
+local Job=require("wicker_cook_job")
 -- The Guide cook order: cook the player's menu for the ice box.
 --
 -- Her own next meals are set aside first. From what is left she gives every
@@ -5,7 +6,7 @@
 -- cheapest four ingredients that make it (wicker_cook_solver), and repeats
 -- passes until the spare ingredients make nothing more on the list. Finished
 -- pots are collected and their dishes put in the ice box.
-local Storage=require("wicker_storage")
+local Storage=require("wicker_inventory")
 local Pins=require("wicker_dish_pins")
 local Solver=require("wicker_cook_solver")
 local Cooking=require("wicker_cooking")
@@ -13,23 +14,6 @@ local Cook={}
 
 local function active(o)
     return TheWorld.components.wicker_survivor.playerOrder==o and not o.cancel
-end
-
--- Where she takes ingredients from, in this order.
-local function sourceRank(carried,source)
-    if carried then return 0 end
-    local p=source and source.prefab
-    return p=="saltbox" and 1 or p=="icebox" and 2 or 3
-end
-Cook.SourceRank=sourceRank
-
-function Cook.Harvested(receipt,ours,before,received)
-    local o=TheWorld.components.wicker_survivor.playerOrder
-    local row=o and o.id==receipt.orderId and o.cook and receipt.orderBatch and o.cook[receipt.orderBatch]
-    if not row or row.phase~="cooking" then return end
-    if ours and received>0 then
-        row.phase,row.due,row.keep="carried",received,before
-    else row.phase="taken" end
 end
 
 local function collect(h,o,row,receipt,pot)
@@ -131,13 +115,8 @@ function Cook.Work(h,s,o)
         local round,searching=plan(h,o,stoves)
         if searching then return false,"检查配方 / Checking recipes" end
         if round then
-            job=Cooking.NewJob("order",round,{orderId=o.id,label="COOK_ORDERED_DISH",started=function(receipt,p,pot)
-                local dish=pot.components.stewer.product
-                o.serial=(o.serial or 0)+1
-                local key=tostring(o.serial)
-                receipt.receipt.orderId,receipt.receipt.orderBatch=o.id,key
-                o.cook[key]={phase="cooking",dish=dish}
-                o.made=(o.made or 0)+1
+            job=Job.New("order",round,{orderId=o.id,label="COOK_ORDERED_DISH",started=function(receipt,p,pot)
+                Job.Started(o,receipt.receipt,pot.components.stewer.product)
             end})
             h.cookJob=job
             print(string.format("[Wickerbot] COOK_ORDER round pots=%d",#round.pots))

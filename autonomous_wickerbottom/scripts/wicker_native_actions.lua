@@ -1,0 +1,348 @@
+-- Build native actions for the selected worker. The submit callback hands
+-- each request to the actuator, which owns the in-flight token and result.
+local Knowledge=require("wicker_knowledge")
+local Dark=require("wicker_dark")
+local Rain=require("wicker_rain")
+local Storage=require("wicker_inventory")
+local Giants=require("wicker_giant_harvest")
+local Materials=require("wicker_material_index")
+local Stock=require("wicker_stock")
+local Actions={}
+
+local function keepStockValidity(action,valid)
+    if not valid then return end
+    local native=action.validfn
+    action.validfn=function(a) return (not native or native(a)) and valid(a) end
+end
+
+function Actions:action(target, wanted, item, valid, settled, label)
+    -- The Guide worker supplies its marked-area maturity and loot checks.
+    -- Autonomous picking uses the connected planting around the crop.
+    if wanted==ACTIONS.PICK and target.plant_def and label~="HARVEST_MARKED_CROP" then
+        local original=valid
+        valid=function()
+            return not Giants.Pending(TheWorld.components.wicker_hearth)
+                and require("wicker_crop_group").Ready(target) and (not original or original())
+        end
+    end
+    if not self:available(target) or (valid and not valid()) then return false end
+    local picker = self.actor.components.playeractionpicker
+    local action
+    for _, right in ipairs({false, true}) do
+        local candidates = item and picker:GetUseItemActions(target, item, right) or picker:GetSceneActions(target, right)
+        action = self.findAction(candidates, wanted)
+        if action then break end
+    end
+    if not action then return false end
+    keepStockValidity(action,valid)
+    action.wickerStep = label
+    local name = target.prefab
+    action:AddFailAction(function() if not action.wickerCancelled then self:failed(target) end end)
+    local function confirm()
+        if action.wickerCancelled then return false end
+        if settled then
+            action.wickerEffect = settled(action) ~= false
+            if not action.wickerEffect then return false end
+        end
+        print("[Wickerbot] HOUSEWORK " .. wanted.id .. " " .. name .. " succeeded")
+        return true
+    end
+    if wanted == ACTIONS.RUMMAGE and settled then
+        action.wickerContainerTransfer = confirm
+    else
+        action:AddSuccessAction(confirm)
+    end
+    self.submit(action, function() self:failed(target) end)
+    return true
+end
+
+function Actions:inventoryAction(item, wanted, valid, label)
+    -- She never puts on or uses an amulet herself; only the player may.
+    if require("wicker_amulet").Is(item) then return false end
+    local function allowed()
+        if not item:IsValid() or not self:available(item) or valid and not valid() then return false end
+        if wanted==ACTIONS.EQUIP then
+            -- Worn-out sewables stay off until mended.
+            if require("wicker_worn_out").Is(item) then return false end
+            local worn=self.actor.components.inventory:GetEquippedItem(item.components.equippable.equipslot)
+            if Dark.NeedsEquippedLight(self.actor,worn,item) and
+                not (label=="EQUIP_RAIN_GEAR" and Dark.AtRainRefuge(self.actor)) then return false end
+            local machine=TheWorld.components.wicker_survivor.machine
+            if not (machine and machine.current and machine.current.tier==5) then
+                if Rain.KeepCover(self.actor,worn,item) then return false end
+                local head=self.actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HEAD)
+                if item.components.tool and worn and (worn.prefab=="umbrella" or worn.prefab=="grass_umbrella")
+                    and not (head and head.prefab=="eyebrellahat") and require("wicker_climate").NeedsCover(self,worn) then return false end
+            end
+        end
+        return true
+    end
+    if not allowed() then return false end
+    if wanted==ACTIONS.EQUIP and GetTime then item._wickerEquippedAt=GetTime() end
+    local picker = self.actor.components.playeractionpicker
+    local action = self.findAction(picker:GetInventoryActions(item, false), wanted)
+        or self.findAction(picker:GetInventoryActions(item, true), wanted)
+    if not action then return false end
+    local stockValid=action.validfn
+    action.validfn=function(a) return allowed() and (not stockValid or stockValid(a)) end
+    action.wickerStep=label
+    self.submit(action, function() self:failed(item) end)
+    return true
+end
+
+function Actions:point(pt, item, wanted, valid, settled, label)
+    if valid and not valid() then return false end
+    local key = string.format("%s:%.2f,%.2f", wanted.id, pt.x, pt.z)
+    self.pointRetry = self.pointRetry or {}
+    if (self.pointRetry[key] or 0) > GetTime() then return false end
+    local picker = self.actor.components.playeractionpicker
+    local action = self.findAction(picker:GetPointActions(pt, item, true), wanted)
+        or self.findAction(picker:GetPointActions(pt, item, false), wanted)
+    if not action then return false end
+    keepStockValidity(action,valid)
+    local function failed() self.pointRetry[key] = GetTime() + 15 end
+    action:AddFailAction(function() if not action.wickerCancelled then failed() end end)
+    action.wickerStep = label
+    action:AddSuccessAction(function()
+        if action.wickerCancelled then return end
+        self.pointRetry[key] = nil
+        if settled then action.wickerEffect=settled()==true end
+    end)
+    self.submit(action, failed)
+    return true
+end
+
+function Actions:work(target, wanted, toolname, valid, lootOrder)
+    local function workable()
+        local w = target:IsValid() and target.components.workable
+        return w and w:CanBeWorked() and w:GetWorkAction() == wanted
+    end
+    local function allowed() return workable() and (not valid or valid()) end
+    if not self:available(target) or not allowed() then return false end
+    local inv=self.actor.components.inventory
+    local hand=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
+    local tool,held,ground,blocked=Knowledge.FindTool(self,wanted,target)
+    if not tool then
+        if blocked then self:needRoom(blocked); return false end
+        if target.components.workable.tough and not self.actor:HasTag("toughworker") then return false end
+        return self:craft(toolname,function()
+            if not allowed() then return false end
+            local ready,_,_,needsSpace=Knowledge.FindTool(self,wanted,target)
+            return not ready and not needsSpace
+        end)
+    end
+    local machine=TheWorld.components.wicker_survivor.machine
+    if machine and machine.current and (held or tool==hand) then
+        self.workTool={item=tool,target=target,task=machine.current,action=wanted,valid=valid}
+    end
+    if tool~=hand then
+        local function stillChosen() return allowed() and Knowledge.FindTool(self,wanted,target)==tool end
+        if ground then return self:pickup(tool,stillChosen,nil,"GET_TOOL") end
+        if held then return self:inventoryAction(tool,ACTIONS.EQUIP,stillChosen) end
+        local _,already=inv:Has(tool.prefab,1)
+        return self:fetch(tool.prefab,already+1,stillChosen,function(v) return v==tool end)
+    end
+    local picker = self.actor.components.playeractionpicker
+    local action = self.findAction(picker:GetEquippedItemActions(target, hand, false), wanted)
+        or self.findAction(picker:GetEquippedItemActions(target, hand, true), wanted)
+    if not action then return false end
+    local work=target.components.workable
+    local before=work:GetWorkLeft()
+    local woodSite=(wanted==ACTIONS.CHOP and target:HasTag("tree") or wanted==ACTIONS.DIG and target:HasTag("stump")) and target:GetPosition()
+    local nativeValid=action.validfn
+    action.validfn=function(a)
+        if not allowed() or target.components.workable~=work or inv:GetEquippedItem(EQUIPSLOTS.HANDS)~=hand
+            or not Knowledge.ToolUsable(self,hand,wanted,target) or nativeValid and not nativeValid(a) then return false end
+        before=work:GetWorkLeft()
+        return true
+    end
+    action:AddSuccessAction(function()
+        if action.wickerCancelled then return end
+        action.wickerWorkFinished=work.lastworker==self.actor and not workable()
+        action.wickerEffect=action.wickerWorkFinished or work.lastworker==self.actor and work:GetWorkLeft()<before
+        if woodSite and action.wickerWorkFinished then require("wicker_timber").Note(woodSite,6) end
+        if not action.wickerEffect and workable() then self:failed(target) end
+    end)
+    local function failed()
+        if allowed() and inv:GetEquippedItem(EQUIPSLOTS.HANDS)==hand and Knowledge.ToolUsable(self,hand,wanted,target) then
+            self:failed(target)
+        end
+    end
+    action:AddFailAction(function() if not action.wickerCancelled then failed() end end)
+    if lootOrder then require("wicker_landwork_loot").Track(self.actor,action,lootOrder) end
+    self.submit(action, failed)
+    return true
+end
+
+function Actions:craft(name,neededFor)
+    return Knowledge.Craft(self,name,nil,neededFor)
+end
+
+function Actions:walkOut(gate, point, valid)
+    if not self:available(gate) or not TheWorld.Map:IsPassableAtPoint(point:Get()) then return false end
+    local action=BufferedAction(self.actor,nil,ACTIONS.WALKTO,nil,point)
+    action.validfn=function() return gate:IsValid() and (not valid or valid()) end
+    self.submit(action,function() self:failed(gate) end)
+    return true
+end
+
+function Actions:homeward(home,submit)
+    local origin=self.actor:GetPosition()
+    local heading=math.atan2(origin.z-home.z,origin.x-home.x)
+    for _,offset in ipairs({0,1,-1,2,-2,3,-3,4}) do
+        local a=heading+offset*math.pi/4
+        local p=Vector3(home.x+3.5*math.cos(a),0,home.z+3.5*math.sin(a))
+        local map=TheWorld.Map
+        if map:IsPassableAtPoint(p:Get()) and not require("wicker_land_navigation").NearHole(map,p) and not map:IsGroundTargetBlocked(p) then
+            local send=submit or self.submit
+            send(BufferedAction(self.actor,nil,ACTIONS.WALKTO,nil,p))
+            return true
+        end
+    end
+    return false,"no open ground beside the hearth",4
+end
+
+-- Opening and closing use the same native container interface as a player.
+-- A queued walk may span several ticks, so re-read the inventory when it opens.
+function Actions:atContainer(target, operate, valid, label)
+    local actor, container = self.actor, target:IsValid() and target.components.container
+    if not container then return false end
+    -- The emergency lamp fetch has its own shorter Grue deadline and route.
+    local function safeAccess()
+        if label=="WITHDRAW_LIGHT" then return true end
+        return Dark.WorkAccess(actor,target)
+    end
+    local home=self.materialHome
+    local shared=false
+    for _,store in ipairs(self.stores or {}) do
+        if store==target then shared=true; break end
+    end
+    local function stillNeeded()
+        return target:IsValid() and target.components.container==container and not container:IsOpenedByOthers(actor)
+            and (not shared or Storage.AtHome(self,target,home)) and (not valid or valid())
+    end
+    if not self:available(target) or not stillNeeded() then return false end
+    local safe,lamp=safeAccess()
+    if not safe then
+        return lamp and self:inventoryAction(lamp,ACTIONS.EQUIP,function()
+            if not stillNeeded() then return false end
+            local _,needed=safeAccess()
+            return needed==lamp
+        end,"EQUIP_FOR_DARK_ROUTE") or false
+    end
+    local function allowed() return stillNeeded() and safeAccess() end
+    local function transfer(action)
+        if target:IsValid() and container:IsOpenedBy(actor) then
+            local moved = allowed() and actor:IsNear(target, 4) and operate(action)
+            if not moved then
+                print(string.format("[Wickerbot] CONTAINER_IDLE %s step=%s allowed=%s near=%s",target.prefab,tostring(label),
+                    tostring(allowed()),tostring(actor:IsNear(target,4))))
+                -- What she counted did not hold at the chest: re-read it.
+                Stock.StockChanged(target)
+                self:failed(target)
+            end
+            container:Close(actor)
+            return moved == true
+        end
+        return false
+    end
+    if container:IsOpenedBy(actor) then
+        return transfer()
+    end
+    return self:action(target, ACTIONS.RUMMAGE, nil, allowed, transfer, label)
+end
+
+function Actions:pickup(item, needed, collected, label)
+    if not item:IsValid() or Storage.IsPlayerSupply(item.prefab) or not item.components.inventoryitem then return false end
+    if item==self.chillingAtPit and TheWorld.state.issummer and label~="RECOVER_CHILLED_STONE" then return false end
+    local fieldPickup=label=="COLLECT_VILLAGE_MANURE" or label=="RECOVER_VILLAGE_BAIT" or label=="COLLECT_WEREPIG_LOOT"
+    local inventory, prefab = self.actor.components.inventory, item.prefab
+    local function collectable()
+        return item:IsValid() and not (item.prefab=="pondfish" and not item.persists) and (fieldPickup or not require("wicker_pig_claims").IsFieldStock(item))
+            and not Giants.LeaveMixed(TheWorld.components.wicker_hearth,item) and not item.components.inventoryitem.owner
+            and not item:IsInLimbo() and TheWorld.Map:IsAboveGroundAtPoint(item.Transform:GetWorldPosition())
+            and inventory:CanAcceptCount(item, 1) > 0 and (not needed or needed())
+    end
+    if not collectable() then
+        if not item.components.inventoryitem.owner and inventory:CanAcceptCount(item,1)<=0
+            and (fieldPickup or not require("wicker_pig_claims").IsFieldStock(item)) and (not needed or needed()) then self:needRoom(item) end
+        return false
+    end
+    local _, before = inventory:Has(prefab, 1)
+    return self:action(item, ACTIONS.PICKUP, nil, collectable, function()
+        local gained=Storage.PickupGain(inventory,item,before)
+        if gained<=0 then
+            self:failed(item)
+            print("[Wickerbot] PICKUP no inventory gain: " .. prefab)
+            return false
+        end
+        if collected then collected(gained) end
+        print(string.format("[Wickerbot] PICKUP %s +%d",prefab,gained))
+    end,label)
+end
+
+-- also: optional {{prefab=,total=},...} taken from the same store while it
+-- is open (the other ingredients of one recipe), so one opening is enough.
+function Actions:fetch(prefab, desiredTotal, valid, eligible, also)
+    if Storage.IsPlayerSupply(prefab) then return false end
+    local actor = self.actor
+    local inventory = actor.components.inventory
+    local function shortfall()
+        local _, held = inventory:Has(prefab, desiredTotal)
+        return desiredTotal - held
+    end
+    local function needed() return shortfall() > 0 and (not valid or valid()) end
+    if not needed() then return false end
+    for _, target in ipairs(self.stores) do
+        local container = target:IsValid() and target.components.container
+        local function source()
+            if not target:IsValid() or not container or container:IsOpenedByOthers(actor) then return end
+            local chosen, found, freshness
+            for slot = 1, container:GetNumSlots() do
+                local item = container:GetItemInSlot(slot)
+                if item and item.prefab == prefab and (not eligible or eligible(item)) and not self:needRoom(item) then
+                    local value = item.components.perishable and item.components.perishable:GetPercent() or 1
+                    if not freshness or value < freshness then chosen, found, freshness = slot, item, value end
+                end
+            end
+            return chosen, found
+        end
+        local function canFetch() return needed() and source() ~= nil end
+        if canFetch() and self:atContainer(target, function()
+            local slot, item = source()
+            if not slot then return false end
+            local missing = shortfall()
+            local count = inventory:CanAcceptCount(item, missing)
+            if count <= 0 then return false end
+            container:MoveItemFromCountOfSlot(slot, actor, count, actor)
+            local taken = missing - shortfall()
+            if taken > 0 then
+                print(string.format("[Wickerbot] WITHDRAW %s x%d target_total=%d",prefab,taken,desiredTotal))
+                for _,extra in ipairs(also or {}) do
+                    for s2=1,container:GetNumSlots() do
+                        local _,have=inventory:Has(extra.prefab,extra.total)
+                        local want=extra.total-have
+                        if want<=0 then break end
+                        local v=container:GetItemInSlot(s2)
+                        if v and v.prefab==extra.prefab and (not eligible or eligible(v)) then
+                            local n=inventory:CanAcceptCount(v,want)
+                            if n>0 then
+                                container:MoveItemFromCountOfSlot(s2,actor,n,actor)
+                                local _,after=inventory:Has(extra.prefab,extra.total)
+                                if after>have then print(string.format("[Wickerbot] WITHDRAW %s x%d target_total=%d (same visit)",extra.prefab,after-have,extra.total)) end
+                            end
+                        end
+                    end
+                end
+            end
+            return taken > 0
+        end, canFetch,"WITHDRAW_"..prefab) then return true end
+    end
+    for _, item in ipairs(self.nearby) do
+        if item.prefab == prefab and Materials.LocalDrop(actor,self.materialHome,item) and
+            (not eligible or eligible(item)) and self:pickup(item, needed) then return true end
+    end
+    return false
+end
+
+return Actions

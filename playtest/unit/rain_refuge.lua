@@ -2,7 +2,7 @@
 package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
 
 local Dark=require("wicker_dark")
-local Forage=require("wicker_foraging")
+local Forage=require("wicker_field_safety")
 local Lights=require("wicker_equipped_light")
 local function yes() return true end
 local function no() return false end
@@ -30,7 +30,7 @@ local actor={components={inventory=inv,locomotor={pathcaps={},GetRunSpeed=functi
     temperature={overheattemp=70,temp=24,GetCurrent=function(c) return c.temp end}},GetPosition=function() return point end}
 function actor:IsInLight() return ambient(point.x,point.z) end
 Lights.Active=function(_,item) return item.active end
-package.loaded.wicker_rations={PerishRate=function(source,item,owner)
+package.loaded.wicker_perish={PerishRate=function(source,item,owner)
     assert(owner==source and item.components.perishable)
     return .25
 end}

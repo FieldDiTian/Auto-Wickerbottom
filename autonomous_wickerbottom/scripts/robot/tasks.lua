@@ -1,0 +1,544 @@
+-- Task catalog: the policy facts of every scheduled task, one entry per task.
+--
+-- Pure: it requires nothing. Functions read the observation `s`, the option
+-- `o`, a task record, and a context `c` that the caller fills with the
+-- actor, house, home, survivor component and the few helpers some rules
+-- need (Survival, Retreat, Resources, signature). The ranker, planner,
+-- brain, actuator and task machine all read the same entry. Execution facts
+-- (which worker runs a task and which confirmed native step completes it)
+-- sit beside the workers in wicker_worker_dispatch. Both catalogs use the
+-- same task IDs; the architecture scan checks that every scheduled option
+-- appears in each.
+--
+-- Fields, all optional. Absent means the ordinary default. Any field may be
+-- a constant in place of a function.
+--
+-- Ranking and admission (wicker_decision, robot/planning)
+--   precedence(s,o)     class of work in Sequence/Preempt (default 0)
+--   rankTier(o)         tier ordering candidates of equal precedence (default o.tier)
+--   command(s)          a Guide assignment: a safety veto keeps it from starting
+--   guide(s,o)          may start while a Guide assignment is active
+--   cutsIn(s,o)         precedence-3 work that cuts in between committed steps
+--   urgent(o)           a survival need that may stop the worker mid-step
+--   momentum=false      never keeps the worker by the one-trip rule
+--   prerequisite(s,o,held) may run while another chore holds the worker
+-- Building candidates (wicker_decision.Rank)
+--   shelterExempt(target) may still be offered while she holds shelter
+--   trade=true          eta is the trade's own estimate, without walking time
+--   tripSupplies=false  never asks for light, climate gear or rations for its trip
+--   foodReserveExempt=true offered even when her food would not last the trip
+--   optionFields(s)     extra fields copied onto the option
+--   garden(target)      marks home garden work as ready this pass
+--   guideTrip(s)        a Guide job whose trip supplies are needed now
+--   tripGearForAll=true while it runs, light and climate gear for any trip are needed
+--   optionalRations=true food for its trip is packed only as tier-1 work
+--   yieldsToOrder=true  not offered as a retreat while a Guide order is active
+--   interruptCause      text recorded when this task preempts another
+-- Binding and estimates (robot/planning, wicker_history, wicker_task_state)
+--   individual=true     bound to one entity (pot, beefalo, plant, item)
+--   boundTarget=true    a saved record without its target is retired on load
+--   bind(entry,c)       sets entry.subject and entry.binding
+--   estimateFields(s)   extra fields for the history key
+--   historyFocus(plan,cell) true and the history key focus when the plan has its own
+--   siteWithFocus=true  the history key keeps the plan focus before the target site
+--   routeEstimate=true  route planning already estimates the remaining leg
+-- Progress (robot/planning, wicker_brain)
+--   goal(task,c,id)     reason text once the goal is observed, else nil
+--   goalWhenReplaced=true checks goal even while a replacement is offered
+--   queued(c)           relevance owned by the Guide queue, before the retreat rule
+--   retreating=true     a retreat does not by itself keep the record relevant
+--   relevant(record,c,id) whether a record not offered this pass stays relevant
+--   absent(record,c)    park spec {reason,delay,signal,key,release} when not offered
+--   releaseOnPark(record) a parked record stops holding the worker
+--   wakeOnPark(signal,c) re-rank on the next frame after parking
+--   onTake(record,o)    copy option facts into the record when taken
+--   transferCompletes(o) an instant container transfer completes the task
+-- Danger handling (wicker_brain, robot/actuator, wicker_task_state)
+--   stallExempt=true    keeps its own failure handling, no livelock hold
+--   dangerExempt(s)     danger does not interrupt it
+--   pursuitGuard(action) "watch" (back off a contested target) or "drop" (give it up)
+--   pursuitDrop(action) a watched step abandoned at once
+--   rerouteOnNewAttacker=true a retreat leg is dropped when a new attacker blocks it
+--   retreatRetry=true   a failed retreat step is retried without back-off
+--   farmScanYields=true a tier-1 trip yields to the due farm scan
+--   mode                task machine mode while it runs
+-- Wake signatures (robot/task_inputs)
+--   inputs(o,s,signal)  wake signature; nil falls back to the shared signals
+local Tasks={}
+local catalog={}
+local FAMILY="survive_"
+
+local function task(id,spec) catalog[id]=spec end
+
+local function value(v,a,b,c)
+    if type(v)=="function" then return v(a,b,c) end
+    return v
+end
+
+-- A critical need with a ready remedy goes ahead of the Guide's order.
+local function remedy(s,id)
+    return s.urgentRemedies and s.urgentRemedies[id] and not s.moveOrder
+end
+
+-- Home garden work (picking what is ripe, then feeding plants left barren
+-- or withered) fits between routine field steps. Only a growth deadline
+-- about to pass on the field goes first, and a chore that is using food
+-- (cooking, a meal) is never interrupted.
+local function betweenFieldSteps(s)
+    local chore=s.chore and s.chore.id
+    return s.home and (s.field or chore=="farm") and not (type(s.field)=="table" and s.field.deadlineDue)
+        and (not chore or chore=="farm")
+end
+
+local function commandSurvival(s) return s.commandSurvival and true or false end
+local function survivalPrecedence(s) return s.commandSurvival and 5 or 3 end
+-- Urgent hunger never ranks below ordinary hunger: under commandSurvival
+-- both take 5 (before 2026-12 urgent hunger took 4, ordinary hunger 5).
+local function urgentHunger(s) return s.commandSurvival and 5 or 4 end
+
+local function gearInputs(o,s)
+    local p=o.target
+    return table.concat({p.kind,p.item and p.item.GUID or 0,p.kit and p.kit.GUID or 0,
+        s.stockVersion or "",s.packSlots or 0},"/")
+end
+
+-- Pursuit guards. A withdrawal from storage or a pick near a pursuer is
+-- watched: a second approach within a minute gives the target up.
+local function withdrawing(action)
+    return action.action==ACTIONS.RUMMAGE and action.wickerStep and action.wickerStep:match("^WITHDRAW_") and "watch" or nil
+end
+local function picking(action)
+    return (action.action==ACTIONS.PICK or action.action==ACTIONS.PICKUP) and "watch" or nil
+end
+
+-- A trade trip stays relevant while the exchange it started is open.
+local function tradeRelevant(_,c,id)
+    local trip=c.survivor.exchange
+    return trip and (trip.id==id or trip.forGold and id=="gold_trade")
+end
+
+---------------------------------------------------------------- Guide
+task("force_move",{precedence=8,momentum=false,stallExempt=true,guideTrip=true,
+    guide=function(s) return s.moveOrder~=nil end})
+task("player_order",{precedence=7,command=true,momentum=false,guideTrip=true,
+    guide=function(s) return not s.moveOrder and s.playerOrder~=nil end,
+    queued=function(c) return c.survivor.playerOrder~=nil end,
+    bind=function(entry)
+        entry.subject="quill/"..entry.target.id
+        entry.binding={site=entry.subject}
+    end,
+    inputs=function(o,s)
+        local order=o.target
+        return table.concat({order.id,order.cancel and "cancel" or order.remaining or "",s.stockVersion or "",s.potAccess or "",
+            s.packSlots or 0,TheWorld.state.phase},"/")
+    end})
+task("standby",{precedence=7,command=true,momentum=false,
+    guide=function(s) return not (s.playerOrder or s.moveOrder or s.orderedCaveTrip) end,
+    queued=function(c) return c.survivor.standby~=nil end})
+task("bulb_expedition",{
+    precedence=function(s) return s.orderedCaveTrip and 7 or 0 end,
+    command=function(s) return s.orderedCaveTrip end,
+    guide=function(s) return not s.moveOrder and s.orderedCaveTrip end,
+    guideTrip=function(s) return s.orderedCaveTrip end,
+    -- Once under way, the trip continues to the cave even while sheltering.
+    shelterExempt=function(target) return target.tripActive end})
+
+---------------------------------------------------------------- Danger
+-- Every survive_<danger> option. Specific dangers add a member entry that
+-- inherits these fields.
+task(FAMILY,{precedence=6,guide=true,stallExempt=true,retreating=true,
+    goal="danger cleared"})
+local function member(danger,spec)
+    catalog[FAMILY..danger]=setmetatable(spec,{__index=catalog[FAMILY]})
+end
+member("ghost",{mode="ghost",goal=false})
+member("pursuit",{rerouteOnNewAttacker=true,retreatRetry=true})
+member("pond_animals",{retreatRetry=true})
+member("fire",{retreatRetry=true})
+member("hot",{pursuitGuard=withdrawing})
+member("cold",{pursuitGuard=withdrawing})
+member("dark",{pursuitGuard=picking})
+task("giant_raid",{precedence=5,guide=true,stallExempt=true,retreating=true,retreatRetry=true,
+    goal=function(_,c) if not c.s.raid then return "local warning ended and the raid area stayed clear" end end})
+task("hound_shelter",{precedence=5,guide=true,stallExempt=true,retreating=true,interruptCause="hound warning"})
+task("emergency_ration",{precedence=5,guide=true,urgent=true,
+    dangerExempt=function(s) return s.crisisHunger end})
+-- A fed pig turned werepig nearby: step out of its range before it targets her.
+task("werepig_withdraw",{precedence=5,guide=true,urgent=true,stallExempt=true,individual=true})
+task("retreat_recover",{precedence=3,guide=true,urgent=true,stallExempt=true,retreating=true,yieldsToOrder=true,
+    goal=function(_,c)
+        if not c.s.retreat and c.Retreat.BackAtCamp(c.house,c.home) then return "reached home after retreat" end
+    end})
+
+---------------------------------------------------------------- Needs
+task("treat_injury",{urgent=true,guide=commandSurvival,
+    precedence=function(s)
+        if remedy(s,"treat_injury") then return 7.5 end
+        return survivalPrecedence(s)
+    end,
+    goal=function(_,c)
+        if c.actor.components.health:GetPercentWithPenalty()>.55 then return "health recovered above treatment threshold" end
+    end})
+task("self_meal",{urgent=true,momentum=false,guide=commandSurvival,
+    precedence=function(s)
+        if remedy(s,"self_meal") and (s.need=="hunger" or s.need=="health") then return 7.5 end
+        if s.foodUrgent and s.need=="hunger" then return urgentHunger(s) end
+        return survivalPrecedence(s)
+    end,
+    estimateFields=function(s) return {need=s.need} end,
+    relevant=function(_,c) return c.s.need~=nil end,
+    pursuitGuard=withdrawing,
+    -- A confirmed shortage unlocks foraging: decide again next frame.
+    wakeOnPark=function(signal,c)
+        return signal=="meal_shortage" and c.home and not c.s.retreat and not c.s.forageChecked
+    end})
+task("forage_supplies",{urgent=true,guide=commandSurvival,siteWithFocus=true,
+    precedence=function(s,o)
+        if remedy(s,"forage_supplies") and s.need=="hunger" then return 7.5 end
+        local t=o.target
+        if t and t.nativeHarvest and s.foodUrgent and not s.thermalDeadline
+            and s.untilDark and s.untilDark>(t.roundTrip or 0)+6 then return 5 end
+        if t and t.reserveFish then return 3 end
+        if s.foodUrgent and s.need=="hunger" then return urgentHunger(s) end
+        if s.need=="hunger" then return survivalPrecedence(s) end
+        return 0
+    end,
+    cutsIn=function(s,o) return o.target and o.target.reserveFish and s.need~="hunger" or false end,
+    pursuitGuard=function(action)
+        return (action.action==ACTIONS.PICK or action.action==ACTIONS.HARVEST) and "drop" or nil
+    end})
+task("recover_sanity",{urgent=true,
+    precedence=function(s) return s.need=="sanity" and survivalPrecedence(s) or 0 end,
+    goal=function(_,c) if c.Survival.SanityRecovered(c.actor,c.house) then return "sanity restored" end end})
+task("prepare_survival",{shelterExempt=true,tripGearForAll=true,
+    optionFields=function(s) return {preparation=s.preparation} end,
+    precedence=function(s,o)
+        if s.thermalDeadline or s.hearthDeadline then return 5 end
+        if s.holdNightLight or s.holdShelter or s.localExposure
+            or s.untilDark and s.untilDark<=8 and (s.lightSeconds or 0)<8 then return 3 end
+        -- Taking off a lamp in daylight or gear she does not need is one
+        -- quick step at the next step boundary.
+        if o.preparation=="stow" then return 3 end
+        return 0
+    end,
+    guide=function(s)
+        return s.requiredLight or s.requiredClimate or s.thermalDeadline or s.holdNightLight or s.localExposure
+    end,
+    cutsIn=function(_,o) return o.preparation=="provision" end,
+    -- Packing food, wood or a spare torch for later is preparation, not an
+    -- emergency: it waits for the step under way like other work.
+    urgent=function(o) return not (o.preparation=="provision" or o.preparation=="stow") end,
+    -- Light or climate gear for the committed chore's trip.
+    prerequisite=function(s) return s.requiredLight or s.requiredClimate end,
+    estimateFields=function(s) return {preparation=s.preparation} end,
+    goal=function(_,c)
+        if not c.byID.prepare_survival and not c.s.retreat then return "supplies and exposure rechecked" end
+    end,
+    pursuitGuard=function(action) return withdrawing(action) or picking(action) end,
+    -- Grass and twigs for a torch are not worth a second approach.
+    pursuitDrop=function(action)
+        return action.wickerStep=="WITHDRAW_cutgrass" or action.wickerStep=="WITHDRAW_twigs"
+    end})
+task("season_gear",{urgent=true,inputs=gearInputs,
+    -- In a sandstorm or moon storm, goggles first: she is half blind and slow.
+    precedence=function(_,o)
+        if o.target and o.target.goal=="storm" then return o.target.kind=="equip" and 4 or 3 end
+        return 0
+    end})
+task("repair_gear",{cutsIn=true,inputs=gearInputs,
+    -- Take a nearby summer stone kit when passing its chest on the way to the pond.
+    precedence=function(s,o)
+        local t=o.target
+        if t and t.summerStone and not s.foodUrgent and not s.hearthDeadline and not s.thermalDeadline
+            and not s.holdShelter and not s.playerOrder and not s.moveOrder then
+            return (t.kind=="sew" or (t.distance or math.huge)<=10) and 4 or 3
+        end
+        return 0
+    end})
+task("prepare_walking_cane",{inputs=gearInputs})
+task("pack_rations",{momentum=false,
+    guide=function(s,o)
+        local trip=o.target and o.target.trip
+        return trip and (trip.id=="player_order" or trip.id=="bulb_expedition" and s.orderedCaveTrip)
+    end,
+    -- Food for the committed chore's own trip.
+    prerequisite=function(_,o,held) return o.target.trip.id==held.id end,
+    onTake=function(record,o) record.tripGoal=o.target.trip.id end,
+    goal=function(task,c)
+        if not c.byID.pack_rations and c.byID[task.tripGoal or ""] then return "food for the trip and return is ready" end
+    end})
+task("equip_backpack",{momentum=false})
+task("flingomatic",{})
+
+---------------------------------------------------------------- Home
+task("farm",{garden=true,
+    -- A field round can include several native tasks and a trip to the pond.
+    -- Keep other chores in the list in case no action in this round can start.
+    rankTier=function(o) return o.target and o.target.continuing and 2.5 or o.tier end,
+    -- A ripe crop at home is food. While hungry, picking it ranks with foraging.
+    precedence=function(s,o)
+        if s.need=="hunger" and o.target and o.target.action=="harvest" then return s.foodUrgent and 4 or 3 end
+        return 0
+    end,
+    bind=function(entry)
+        if entry.target.plot then
+            entry.subject=entry.target.round or entry.target.plot
+            entry.binding={site=entry.target.plot,round=entry.subject}
+        elseif entry.target.entity then
+            local v=entry.target.entity
+            entry.subject="giant/"..v.GUID
+            entry.binding={guid=v.GUID,prefab=v.prefab,group="giant"}
+        end
+    end,
+    historyFocus=function(plan)
+        if plan.round then return true,"field/"..plan.round end
+        if plan.plot then return true,"plot/"..plan.plot end
+    end,
+    goalWhenReplaced=true,
+    goal=function(task,c)
+        local s,home,field=c.s,c.home,task.binding
+        if not s.retreat and not s.hounds and home and task.start.homeX==home.x and task.start.homeZ==home.z
+            and field and field.site and (field.round or field.site)==c.house.farmSubject
+            and c.house.farmStatus=="clear" then return "no further work needed in this field now" end
+    end,
+    relevant=function(_,c) if c.house.farmStatus=="blocked" then return true end end,
+    -- Waiting on a blocked plot never holds the worker: other chores (ripe
+    -- crops, storing the harvest) run meanwhile and the field resumes when
+    -- its inputs return.
+    absent=function(_,c)
+        if c.house.farmStatus=="blocked" then
+            return {reason="plot still needs care but supplies or target are unavailable",delay=3,
+                signal="farm_inputs",key=c.signature(nil,c.s,"farm_inputs",c.house),release=true}
+        end
+    end,
+    -- Likewise a field waiting for its pond, rain or growth.
+    releaseOnPark=true})
+task("fertilize_field",{precedence=-1})
+task("fertilize_transplant",{cutsIn=true,
+    precedence=function(s,o)
+        if betweenFieldSteps(s) or o.target and o.target.held and not s.foodUrgent then return 3 end
+        return -1
+    end})
+task("harvest",{individual=true,farmScanYields=true,
+    garden=function(target) return target and target.staple end,
+    precedence=function(s) return betweenFieldSteps(s) and 3 or 0 end,
+    cutsIn=function(s,o) return not (s.need=="hunger" and o.target and o.target.food) end})
+task("tend",{individual=true})
+task("gather",{individual=true,farmScanYields=true})
+task("tidy_ground",{})
+-- The fresh harvest goes into cold storage between field steps; it never
+-- interrupts a chore that is using food (cooking, a meal, a pie).
+task("store",{cutsIn=true,retargets=true,transferCompletes=true,
+    precedence=function(s,o)
+        if o.target and o.target.haulNow and not s.foodUrgent
+            and not (type(s.field)=="table" and s.field.deadlineDue)
+            and (not s.chore or s.chore.id=="farm") then return 3 end
+        return 0
+    end,
+    guide=function(_,o) return o.tier>=3 and o.target and o.target.makesRoom end,
+    -- Making room for the committed chore's haul.
+    prerequisite=function(_,o) return o.tier>=3 and o.target and o.target.makesRoom end})
+task("food_storage",{tripSupplies=false})
+task("feed_beefalo",{individual=true,relevant=function(_,c) return c.s.cow~=nil end})
+task("care_beefalo",{individual=true,
+    guide=function(_,o) return o.target and o.target.mounted end})
+task("close_pen",{relevant=function(_,c) return c.house.openGate~=nil end})
+task("recover_pot",{individual=true})
+task("collect_dishes",{momentum=false})
+task("dragonpie",{
+    relevant=function(_,c) return c.s.piePending end,
+    absent=function(_,c)
+        if c.s.piePending then
+            return {reason="waiting for dragonpie or access to its pot",delay=3,signal="dragonpie_pot",key=c.s.potAccess}
+        end
+    end,
+    transferCompletes=function(o) return o.target.kind=="deliver" end})
+task("return_home",{momentum=false,foodReserveExempt=true})
+task("resources",{boundTarget=true,farmScanYields=true,siteWithFocus=true,
+    bind=function(entry,c)
+        local plan=entry.target
+        entry.subject=c.Resources.Subject(plan)
+        if plan.kind=="pasture" or plan.stockSite then entry.binding={site=entry.subject}
+        else
+            -- Resources groups several werepig actions under one animal.
+            local group=entry.subject:match("^(.+)/%d+$")
+            entry.binding={guid=plan.entity.GUID,prefab=plan.entity.prefab,group=group}
+        end
+    end,
+    -- A stone-fruit session holds the worker only while it can act. Its
+    -- paused record resumes when the next step is executable.
+    releaseOnPark=function(record)
+        return record.binding and record.binding.site and record.binding.site:match("^food/")
+    end})
+task("timber_cleanup",{
+    goal=function(_,c)
+        if not c.s.timber and not next(c.survivor.timberSites or {}) then return "grove cleared" end
+    end})
+task("harvest_book",{
+    bind=function(entry)
+        entry.subject="book_harvest/"..entry.target.id
+        entry.binding={site=entry.subject}
+    end,
+    goal=function(_,c)
+        if not c.survivor.bookHarvest then return "book harvest rechecked against stock and ripe targets" end
+    end,
+    relevant=function(_,c) return c.survivor.bookHarvest~=nil end,
+    absent=function(_,c)
+        if c.survivor.bookHarvest and not c.s.retreat then
+            return {reason="book-grown supplies are pending access or pack space",delay=3,signal="book_stock",key=c.s.stockVersion}
+        end
+    end})
+task("read_book",{momentum=false,
+    precedence=function(_,o)
+        local t=o.target
+        return t and t.entity and t.entity.prefab=="book_fire" and t.point and 3 or 0
+    end,
+    relevant=function(_,c) return c.survivor.reading~=nil end,
+    historyFocus=function(plan,cell)
+        if plan.name and plan.point then return true,plan.name.."/"..cell(plan.point.x,plan.point.z) end
+    end,
+    inputs=function(o,s,signal)
+        if signal then return nil end
+        local b=o.target or {}
+        local t=b.entity
+        return table.concat({b.phase or "read",b.bookName or t and t.prefab or "",t and t.GUID or 0,
+            s.stockVersion or "",s.packSlots or 0}, "/")
+    end})
+
+---------------------------------------------------------------- Trips
+task("bird_trade",{trade=true,precedence=function(_,o) return o.target and o.target.forFood and 4 or 0 end,
+    relevant=tradeRelevant})
+task("gold_trade",{trade=true,routeEstimate=true,relevant=tradeRelevant,
+    historyFocus=function(plan) if plan.lane then return true,plan.lane.key end end})
+task("scout_pig_king",{optionalRations=true})
+
+---------------------------------------------------------------- Lookup
+function Tasks.Get(id)
+    return id and (catalog[id] or id:sub(1,#FAMILY)==FAMILY and catalog[FAMILY]) or nil
+end
+
+function Tasks.IDs()
+    local ids={}
+    for id in pairs(catalog) do ids[#ids+1]=id end
+    table.sort(ids)
+    return ids
+end
+
+local function field(id,name)
+    local t=Tasks.Get(id)
+    return t and t[name]
+end
+
+function Tasks.Precedence(s,o)
+    local v=field(o.id,"precedence")
+    if v==nil then return 0 end
+    return value(v,s,o)
+end
+
+function Tasks.Command(s,o) return value(field(o.id,"command"),s,o) or false end
+function Tasks.DuringGuide(s,o) return value(field(o.id,"guide"),s,o) or false end
+function Tasks.CutsIn(s,o) return value(field(o.id,"cutsIn"),s,o) or false end
+function Tasks.Urgent(o) return value(field(o.id,"urgent"),o) or false end
+function Tasks.Momentum(id) return field(id,"momentum")~=false end
+function Tasks.Individual(id) return field(id,"individual")==true end
+function Tasks.BoundTarget(id) return Tasks.Individual(id) or field(id,"boundTarget")==true end
+function Tasks.StallExempt(id) return field(id,"stallExempt")==true end
+function Tasks.Flag(id,name) return field(id,name)==true end
+
+function Tasks.RankTier(o)
+    local v=field(o.id,"rankTier")
+    if v~=nil then return value(v,o) end
+    return o.tier
+end
+
+function Tasks.Prerequisite(s,o,held)
+    local v=field(o.id,"prerequisite")
+    return v~=nil and value(v,s,o,held) or false
+end
+
+function Tasks.ShelterExempt(id,target) return value(field(id,"shelterExempt"),target) or false end
+function Tasks.TripSupplies(id) return field(id,"tripSupplies")~=false end
+function Tasks.Garden(id,target) return value(field(id,"garden"),target) or false end
+function Tasks.GuideTrip(id,s) return value(field(id,"guideTrip"),s) or false end
+
+function Tasks.OptionFields(id,s)
+    local v=field(id,"optionFields")
+    return v and v(s) or nil
+end
+
+function Tasks.InterruptCause(o) return field(o.id,"interruptCause") or o.reason end
+
+-- Sets entry.subject/binding. Returns true when the entry is bound.
+function Tasks.Bind(entry,c)
+    local bind=field(entry.id,"bind")
+    if bind then bind(entry,c) return true end
+    if Tasks.Individual(entry.id) and entry.target then
+        local v=entry.target.entity
+        entry.subject=v.GUID
+        entry.binding={guid=v.GUID,prefab=v.prefab}
+        return true
+    end
+    return false
+end
+
+function Tasks.EstimateFields(id,s)
+    local v=field(id,"estimateFields")
+    return v and v(s) or nil
+end
+
+function Tasks.HistoryFocus(id,plan,cell)
+    local v=field(id,"historyFocus")
+    if not v then return false end
+    return v(plan,cell)
+end
+
+-- Reason text when the task's goal is observed.
+function Tasks.Goal(id,task,c,replaced)
+    local t=Tasks.Get(id)
+    if not t or not t.goal then return nil end
+    if replaced and not t.goalWhenReplaced then return nil end
+    return value(t.goal,task,c,id) or nil
+end
+
+-- Whether a record not offered this pass stays relevant.
+function Tasks.Relevant(id,record,c)
+    local t=Tasks.Get(id)
+    if t and t.queued then return t.queued(c) end
+    if c.s.retreat and not (t and t.retreating) then return true end
+    if record==c.s.chore and c.s.choreObserved then return true end
+    if t and t.relevant then return t.relevant(record,c,id) end
+end
+
+function Tasks.Absent(id,record,c)
+    local v=field(id,"absent")
+    return v and v(record,c) or nil
+end
+
+function Tasks.ReleaseOnPark(id,record)
+    return value(field(id,"releaseOnPark"),record) or false
+end
+
+function Tasks.WakeOnPark(id,signal,c)
+    local v=field(id,"wakeOnPark")
+    return v and v(signal,c) or false
+end
+
+function Tasks.OnTake(record,o)
+    local v=field(o.id,"onTake")
+    if v then v(record,o) end
+end
+
+function Tasks.TransferCompletes(o) return value(field(o.id,"transferCompletes"),o) or false end
+function Tasks.DangerExempt(id,s) return value(field(id,"dangerExempt"),s) or false end
+function Tasks.PursuitGuard(id,action) return value(field(id,"pursuitGuard"),action) end
+function Tasks.PursuitDrop(id,action) return value(field(id,"pursuitDrop"),action) or false end
+function Tasks.Mode(id) return field(id,"mode") end
+
+-- nil when the task has no signature of its own.
+function Tasks.Inputs(o,s,signal)
+    local v=o and field(o.id,"inputs")
+    if not v then return nil end
+    return v(o,s,signal)
+end
+
+return Tasks

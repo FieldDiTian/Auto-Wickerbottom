@@ -1,4 +1,5 @@
-local Bait={}
+local Cargo=require("wicker_pig_cargo")
+local Bait={Packed=Cargo.Packed,HeldCargo=Cargo.HeldCargo}
 -- One prefab of her stock; mock houses without the index walk it all.
 local function stockOf(h,name,fn)
     if h.eachStockOf then return h:eachStockOf(name,fn) end
@@ -11,7 +12,7 @@ local function life(h,item)
     local p=item.components.perishable
     if not p then return math.huge end
     -- Once packed the former icebox/saltbox no longer preserves it.
-    local rate=require("wicker_rations").PerishRate(h.actor,item)
+    local rate=require("wicker_perish").PerishRate(h.actor,item)
     return rate>0 and (p.perishremainingtime or 0)/rate or math.huge
 end
 local function fresh(v)
@@ -75,7 +76,7 @@ function Bait.Eligible(h,item,seconds,pig)
         grade=4
     elseif name==flesh then
         local holder=item.components.inventoryitem and item.components.inventoryitem.owner
-        if holder and require("wicker_storage").IsSalt(holder) and not require("wicker_stone_fruit").BaitAvailable(item) then return end
+        if holder and require("wicker_inventory").IsSalt(holder) and not require("wicker_stone_fruit").BaitAvailable(item) then return end
         grade=nearRot and 4 or fresh(item) and 1 or 2
     elseif freePlants[name] then grade=nearRot and 4 or 3
     elseif p and (nearRot or fraction<=.5) then grade=nearRot and 3 or 2
@@ -217,35 +218,6 @@ function Bait.Meat(h,counts,seconds,pig)
 end
 Bait.MeatEligible=meatEligible
 
-function Bait.Packed()
-    local state=TheWorld and TheWorld.components and TheWorld.components.wicker_survivor
-    local t=state and state.pigVillage and state.pigVillage.trip
-    return t and not t.back and not t.parked and t.pack or nil
-end
--- Distinguish the field cargo from edible rations sharing a prefab. Unstored
--- items in the pack are authoritative even if another player moved a chest.
-function Bait.HeldCargo(h)
-    local pack=Bait.Packed()
-    if not pack then return end
-    local rows,assigned,shares={},{},{}
-    h:eachStock(function(item,held)
-        if held and (pack[item.prefab] or 0)>0 then
-            local p=item.components.perishable
-            rows[#rows+1]={item=item,quality=p and p:GetPercent() or 1}
-        end
-    end)
-    table.sort(rows,function(a,b)
-        if a.quality~=b.quality then return a.quality<b.quality end
-        return a.item.GUID<b.item.GUID
-    end)
-    for _,r in ipairs(rows) do
-        local name=r.item.prefab
-        local n=math.min(size(r.item),pack[name]-(assigned[name] or 0))
-        shares[r.item]=n
-        assigned[name]=(assigned[name] or 0)+n
-    end
-    return shares,pack
-end
 local function affordableBatch(h,counts,seconds,pig,withLoot,maximum)
     for _,n in ipairs({80,40}) do
         if not maximum or n<=maximum then

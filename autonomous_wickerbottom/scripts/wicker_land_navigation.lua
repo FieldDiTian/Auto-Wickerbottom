@@ -406,7 +406,7 @@ function Nav.Plan(actor,a,cache,shortOnly)
     local status=Route.Status(actor,long,goals[1])
     if status=="searching" then return nil,SEARCHING end
     if status=="found" then
-        local p=Route.Next(actor,long)
+        local p=Route.Next(actor,long,Nav.Leg)
         if p then return p end
         -- Pushed off the route: search again from here.
         Route.Kill(long.longRoute);cache.long=nil

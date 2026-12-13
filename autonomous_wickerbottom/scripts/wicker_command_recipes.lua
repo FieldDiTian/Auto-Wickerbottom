@@ -9,10 +9,10 @@ function Recipes.Available()
     local home = world.wicker_hearth and world.wicker_hearth:GetHome()
     local actor = world.wicker_survivor and world.wicker_survivor.actor
     if home and actor then
-        local meals = require("wicker_meals")
-        local radius = require("wicker_storage").RADIUS
+        local oracle = require("wicker_recipe_oracle")
+        local radius = require("wicker_home_range").StorageRadius
         for _,pot in ipairs(TheSim:FindEntities(home.x,0,home.z,radius,{"stewer"},{"INLIMBO","burnt","fire"})) do
-            if meals.IsCooker(actor,pot) then types[pot.prefab] = true end
+            if oracle.IsCooker(actor,pot) then types[pot.prefab] = true end
         end
     end
     local cookers = {}
@@ -29,7 +29,7 @@ function Recipes.Available()
             end
         end
     end
-    return ids
+    return ids,cookers
 end
 
 -- Include the game's cookbook (including chef specials) for browsing and for

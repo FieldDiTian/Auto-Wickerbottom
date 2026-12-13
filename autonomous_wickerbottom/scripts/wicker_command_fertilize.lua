@@ -4,7 +4,7 @@
 -- (grass, saplings, berry, banana and stone fruit bushes, monkey tails...)
 -- with the vanilla FERTILIZE action, exactly where vanilla accepts it.
 local Area=require("wicker_command_area")
-local Forage=require("wicker_foraging")
+local Forage=require("wicker_field_safety")
 local Fertilize={}
 
 local SKIP={"INLIMBO","FX","fire","burnt"}

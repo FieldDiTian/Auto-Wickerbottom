@@ -72,7 +72,7 @@ function Timber.Scan(h,site)
         if method=="DIG" and site.skipDig then pending=true;method=nil end
         if method then
             pending=true
-            if h:available(v) and require("wicker_foraging").SafeAt(h.actor,v:GetPosition()) then
+            if h:available(v) and require("wicker_field_safety").SafeAt(h.actor,v:GetPosition()) then
                 if method=="PICKUP" and not h:canReceive("log") then h:needRoom(v)
                 else
                     local p={entity=v,site=site,method=method,distance=math.sqrt(h.actor:GetDistanceSqToInst(v))}
@@ -102,7 +102,7 @@ function Timber.Work(h,p)
     local v,method=p.entity,p.method
     local function needed()
         return actionAt(v,p.site,function() return belowTarget(h) end)==method and h:available(v)
-            and require("wicker_foraging").SafeAt(h.actor,v:GetPosition())
+            and require("wicker_field_safety").SafeAt(h.actor,v:GetPosition())
     end
     if method=="PICKUP" then return h:pickup(v,needed,nil,"COLLECT_FELLED_LOG") end
     return h:work(v,ACTIONS[method],method=="DIG" and "shovel" or "axe",needed)

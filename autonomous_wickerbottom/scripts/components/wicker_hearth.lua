@@ -56,7 +56,7 @@ function Hearth:WatchStructure(ent)
     ent._wickerWatchStructure=true
     local function record(cause,worker)
         local home=self:GetHome()
-        if require("wicker_home_range").Contains(home,ent:GetPosition(),require("wicker_storage").RADIUS) then
+        if require("wicker_home_range").Contains(home,ent:GetPosition(),require("wicker_home_range").StorageRadius) then
             TheWorld.components.wicker_survivor:RecordIncident("building_lost",ent,cause,worker)
         end
     end

@@ -9,6 +9,7 @@ local Dark = require("wicker_dark")
 local Nutrients = require("wicker_farm_nutrients")
 local Farm = {}
 local plants = require("prefabs/farm_plant_defs").PLANT_DEFS
+local Hunger=require("robot/homeostasis").Hunger
 local capacity = TUNING.FARM_PANT_OVERCROWDING_MAX_PLANTS
 local kinds = {}
 for _, def in pairs(plants) do kinds[def.seed] = def end
@@ -289,7 +290,7 @@ end
 local function teamNeedsFood(house,stock)
     if (stock.preparedfood or 0)<house:target("preparedfood",2) then return true end
     for _,player in ipairs(AllPlayers) do
-        if not player:HasTag("playerghost") and player.components.hunger and player.components.hunger:GetPercent()<.4 then return true end
+        if not player:HasTag("playerghost") and player.components.hunger and player.components.hunger:GetPercent()<Hunger.URGENT then return true end
     end
     local hounds=TheWorld.components.hounded
     return hounds and hounds:GetWarning()

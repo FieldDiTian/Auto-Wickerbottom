@@ -1,0 +1,91 @@
+local History = require("wicker_history")
+local Decision = require("wicker_decision")
+local Tasks = require("robot/tasks")
+local Survival = require("wicker_survival")
+local Retreat = require("wicker_retreat")
+local Resources = require("wicker_resources")
+local WorkTravel = require("wicker_work_travel")
+local Learning = require("robot/learning")
+local signature=require("robot/task_inputs")
+
+local Planning={}
+
+function Planning.Rank(self,s,now,model)
+    local actor,m,home=self.actor,self.machine,s.home
+    local ranked=Decision.Rank(s,m.current and m.current.id,function(id,target,reason,default,tier)
+        local extra=Tasks.EstimateFields(id,s) or {}
+        local key=History.Key({id=id,target=target,preparation=extra.preparation,need=extra.need},now)
+        if Tasks.Flag(id,"routeEstimate") and target and target.lane then
+            -- Route planning already estimates the remaining leg from the
+            -- actor's position. A completed task includes the whole return.
+            return default,model:Predict(target.lane.key,"blocked",0),key,model:Predict(key,"lightUse",0)
+        end
+        local seconds=model:Predict(key,"seconds",default)
+        local incumbent=m.current and m.current.id==id and m.current or m.paused[id]
+        return History.Remaining(model,incumbent,key,seconds),Learning.FailureRisk(model,key,id,tier),key,model:Predict(key,"lightUse",0)
+    end,function(option) return WorkTravel.Cost(model,actor,home,option,s.speed)+Learning.TravelPenalty(option) end)
+    local byID={}
+    self.house.tripFood=s.tripFood
+    local bindContext={Resources=Resources}
+    for _,entry in ipairs(ranked) do
+        byID[entry.id]=entry
+        -- Each task names its own subject and binding (robot/tasks `bind`).
+        Tasks.Bind(entry,bindContext)
+    end
+    return ranked,byID
+end
+
+-- Reconcile only after the actuator has verified the preceding native step.
+function Planning.Sequence(self,s,now,ranked,byID)
+    local actor,m,home,danger=self.actor,self.machine,s.home,s.danger
+    -- What the task rules in robot/tasks may read this pass.
+    local c={s=s,actor=actor,house=self.house,home=home,byID=byID,
+        survivor=TheWorld.components.wicker_survivor,Survival=Survival,Retreat=Retreat}
+    local function observedGoal(id,task,replaced)
+        if task.confirmed==0 or danger then return end
+        return Tasks.Goal(id,task,c,replaced)
+    end
+    local directed=s.playerOrder or s.moveOrder or s.orderedCaveTrip or s.standby
+    if not danger then
+        m:Reconcile(byID,now,function(id,record)
+            return Tasks.Relevant(id,record,c)
+        end,observedGoal,function(record)
+            return record.chore and (directed or s.retreat or s.need)
+        end)
+    end
+    local function readiness(option)
+        local b=m.blocked[option.id]
+        return b and signature(option,s,b.signal,self.house)
+    end
+    m:ReleaseStale()
+    local chore=m:ReconcileChore(byID,not directed and not s.retreat,function(option)
+        return Decision.Precedence(s,option)==0
+    end)
+    -- A committed chore holds the worker while it can take its next step,
+    -- or while it watches for a specific game event (a pig eating, a pot
+    -- finishing). Deferred after a failure, stalled, or not offered this
+    -- tick, it never keeps other work waiting.
+    local function holding()
+        local held=m:Chore()
+        local o=held and byID[held.id]
+        if not o or not Decision.MayStart(s,o) then return nil end
+        if m:Available(o.id,readiness(o)) then return held end
+        local b=m.blocked[o.id]
+        local st=m.stalls[o.id]
+        if b and b.signal and not (st and st.hold) then return held end
+    end
+    -- One-trip momentum applies only while no chore holds the worker.
+    Decision.Sequence(s,ranked,chore,not holding() and m.momentum or nil,m.clock(),not directed and (m.current or chore) or nil)
+    local function eligible(o)
+        if not Decision.MayStart(s,o) then return false end
+        if directed then return true end
+        local held=holding()
+        if o.priority<0 and held then return false end
+        if o.priority>0 or o.continues or not held then return true end
+        -- Keep only prerequisites of the committed autonomous chore.
+        return Tasks.Prerequisite(s,o,held)
+    end
+    return {eligible=eligible,readiness=readiness,observedGoal=observedGoal,directed=directed,chore=chore}
+end
+
+return Planning

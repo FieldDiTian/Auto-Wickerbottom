@@ -52,7 +52,7 @@ package.loaded.wicker_meals={NeedsFood=noop,Estimate=function(_,id,default)retur
 package.loaded.wicker_trade={Observe=noop,Remember=noop}
 package.loaded.wicker_books={Observe=noop}
 package.loaded.wicker_dragonpie={Observe=noop}
-package.loaded.wicker_resources={Observe=noop,Remember=noop}
+package.loaded.wicker_resources={Observe=noop,Withdrawal=noop,Remember=noop}
 package.loaded.wicker_rations={Plan=function()return {kind="ready"} end}
 package.loaded.wicker_retreat={Observe=noop,Result=noop}
 package.loaded.wicker_survival={Danger=function()return danger end,LightSupply=zero,NightWindow=function()return 200,20 end,

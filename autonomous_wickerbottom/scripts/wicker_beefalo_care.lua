@@ -1,39 +1,11 @@
 local Pen=require("wicker_beefalo_pen")
 local Knowledge=require("wicker_knowledge")
-local Storage=require("wicker_storage")
-local Forage=require("wicker_foraging")
+local Storage=require("wicker_inventory")
+local Forage=require("wicker_field_safety")
 local Training=require("wicker_beefalo_training")
 local Care={}
-
--- A bell kept by a different player, including one left on the ground,
--- remains their bond. No binding, unbinding or unseating as part of care.
-function Care.Trainee(actor,cow,assign)
-    local c=cow:IsValid() and cow.components
-    local d=c and c.domesticatable
-    if not d or d:IsDomesticated() or (d:GetDomestication()<=0 and not assign and not Training.Goal(cow)) or not c.health or c.health:IsDead()
-        or not c.rideable or c.rideable:IsBeingRidden() or Pen.UnsafeCow(cow) then return false end
-    local leader=c.follower and c.follower.leader
-    return not leader or leader==actor or cow.GetBeefBellOwner and cow:GetBeefBellOwner()==actor
-end
-
-local function home(h) return h.currentHome and h.currentHome() or h.materialHome end
-
-function Care.AtHome(h,cow)
-    local at=home(h)
-    if not at or cow:GetPosition():DistSq(at)>Storage.RADIUS^2 then return false end
-    if cow.GetBeefBellOwner and cow:GetBeefBellOwner()==h.actor then return true end
-    for _,v in ipairs(h.nearby) do
-        if v.prefab=="saltlick" and v:IsValid() and cow:IsNear(v,TUNING.SALTLICK_CHECK_DIST) then return true end
-    end
-    local pen,blocked=Pen.Find(h,cow)
-    return pen~=nil or blocked==true
-end
-
-function Care.Resident(h,cow,assign)
-    if not Care.Trainee(h.actor,cow,assign) then return false end
-    local at=home(h)
-    return Training.Goal(cow) and at and cow:GetPosition():DistSq(at)<=Storage.RADIUS^2 or Care.AtHome(h,cow)
-end
+local Home=require("wicker_beefalo_home")
+Care.AtHome,Care.Resident,Care.Trainee=Home.AtHome,Home.Resident,Home.Trainee
 
 local function brushDue(cow)
     local b=cow.components.brushable

@@ -78,7 +78,7 @@ package.loaded.wicker_dark={Unsafe=function()return dark end,NeedsEquippedLight=
     WorkAccess=function()return pathLit end}
 package.loaded.wicker_rain={NeedsWornCover=function()return wet end}
 package.loaded.wicker_climate={NeedsCover=function()return heat end}
-package.loaded.wicker_storage={RADIUS=28,AtHome=yes}
+package.loaded.wicker_inventory={RADIUS=28,AtHome=yes}
 TheWorld.components.hounded={GetWarning=function() return warning end,GetAttacking=no}
 local Cane=require("wicker_walking_cane")
 local s={home=pt(0),homeDistance=0,speed=6}

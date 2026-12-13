@@ -1,5 +1,5 @@
 -- The original bookstation repairs the actual item in its container over time.
-local Storage=require("wicker_storage")
+local Storage=require("wicker_inventory")
 local Dark=require("wicker_dark")
 local Shelf={}
 
@@ -92,7 +92,7 @@ function Shelf.Observe(h,s,chosen,order)
         if chosen and chosen.entity==book and (not row or not row.used) then return end
         local f=book.components.finiteuses
         if not book.components.book or not f or not row and (f:GetPercent()>=1 or chosen)
-            or not h:available(book) or not require("wicker_books").Rules[book.prefab] then return end
+            or not h:available(book) or not require("wicker_book_catalog").Rules[book.prefab] then return end
         for _,station in ipairs(h.nearby or {}) do
             if station.prefab=="bookstation" and accepts(h,s,station,book) then
                 local p=station:GetPosition()

@@ -47,7 +47,7 @@ function TheSim:FindEntities(x,_,z,r,must,cant,one)
     end
     return list
 end
-package.loaded.wicker_foraging={SafeAt=yes}
+package.loaded.wicker_field_safety={SafeAt=yes}
 local inspected
 package.loaded.wicker_command_field={LightAt=function()end,
     VisitForInspection=function() inspected=true end}

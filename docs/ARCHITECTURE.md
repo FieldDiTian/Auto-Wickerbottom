@@ -1,55 +1,59 @@
-# Autonomous Wickerbottom 机器人架构 / Robot Architecture
+# Autonomous Wickerbottom 机器人架构 / Robot architecture
 
-本文说明奶奶在服务器端怎样感知、决策、执行和学习。指南界面（书、圆环、纸条）没有改动。
+[12 张执行图与全部任务 / Logic atlas](ROBOT_LOGIC.md) · [故障复现与修复记录 / Findings and verification](ARCHITECTURE_AUDIT.md)
 
-This document describes how Wickerbottom senses, decides, acts and learns on the server. The Guide UI (book, ring, paper) is unchanged.
+**先区分两件事。** 遣散再召唤时，上一位奶奶的任务、候补指令、行程和锅具记录清空。重开同一世界或让同一角色重新上线时，保留玩家的明确指令和已确认进度。两条路径都会重新看周围的田地、库存和锅。任务列表由当前观察生成，旧的动作不会直接重放。
 
-## 分层 / Layers
+**Fresh summon or resume?** Dismissal clears resident-specific work. Restoring the same resident preserves explicit orders and confirmed progress. Both paths reassess the world and generate fresh candidates. A picked crop, an emptied chest or an occupied pot can change what happens next.
 
-```
- Guide (book · ring · paper) ──RPC──► Command layer      wicker_player_orders.lua  (FIFO queue, pre-empt)
-                                            │
- Perception ── vitals · danger · home ──►  Planner         wicker_decision.lua      (utility rank, precedence)
-      ▲                                     │              robot/governor.lua       (when to re-plan)
-      │        Homeostasis ◄── vitals ──────┤              robot/homeostasis.lua    (drives, safety envelope)
-      │             │                       ▼
-      └── outcomes ─┴──────────────►  Executive            wicker_brain.lua         (native BufferedActions)
-                                            │
-                                       Learning            robot/learning.lua + components/wicker_experience
-```
+## 分层与数据所有权 / Layers and data ownership
 
-| 层 / Layer | 文件 / Files | 作用 / Role |
+以下路径相对于 `autonomous_wickerbottom/scripts/`。表中“拥有”指谁负责创建、更新和清除该数据。The owner controls a value’s lifetime. The worker can read shared state through the interfaces below.
+
+| 层 / Layer | 入口与所有者 / Owner | 输入、输出和边界 / Contract |
 |---|---|---|
-| 定位 Localization | `wicker_land_navigation.lua`, `wicker_storage.lua`, `wicker_survivor` | 家的锚点、离家距离、可走地面（带缓存）。Home anchor, distance home, walkable ground (cached). |
-| 感知 Perception | `robot/perception.lua`, `robot/vitals.lua`, `wicker_housework.lua` | 本体状态、装备账本、家里库存。库存和地形变化时才重算。Body state, gear ledger, home stock; recomputed only when stock or terrain changes. |
-| 下层控制 Lower controller | `robot/effects.lua`, `robot/homeostasis.lua` | 把各项数值变成"驱动力"，处理组合情况，给出安全包络。Turns each variable into a drive, handles combinations, defines the safety envelope. |
-| 规划 Planning | `wicker_decision.lua`, `wicker_task_state.lua`, `robot/governor.lua` | 家务清单、排序、阻塞和重试；调度器决定何时需要重新规划。To-do list, ranking, blocking and retry; the governor decides when a new plan is needed. |
-| 控制 Control | `wicker_brain.lua`, `wicker_*` skill modules | 每项技能都用原版动作（BufferedAction / playercontroller）。Every skill uses native actions. |
-| 指令 Commands | `wicker_player_orders.lua`, `wicker_command_*.lua` | 持书人的指令队列。Guide holder's order queue. |
-| 学习 Learning | `robot/learning.lua`, `components/wicker_experience.lua` | 危险地图、指令耗时、任务成功率。Hazard map, order durations, task success rates. |
+| 世界与角色 / World | `components/wicker_survivor`, `wicker_hearth`, `wicker_shard_travel` 组件 | 角色、家、预留、订单、进度、跨分片交接。The server restores persistent records and rebinds entity references. |
+| 玩家意图 / Commands | `wicker_player_orders`, `wicker_order_queue`, `wicker_move_state` | 校验请求，管理当前单、候补、待机、移动与赴点下线。Queue transitions are separate from task scheduling. |
+| 感知 / Sensing | `robot/kernel`, `robot/vitals`, `robot/perception`, `wicker_stock` | 身体、近期趋势、装备、库存与变更事件。Reading cached counts never commits a transfer. |
+| 仲裁 / Arbitration | `robot/homeostasis`, `robot/arbitration`, `robot/governor` | 本轮谁能下令、是否中断、是否重算。One verdict applies to continued actions, ranking and admission. |
+| 观察 / Observation | `robot/observation`, `wicker_housework`, `robot/task_inputs` | 紧急或普通快照、候选目标和唤醒条件。The observation is valid for this pass only. |
+| 规划 / Planning | `robot/planning`, `wicker_decision`, `robot/tasks` | 估算、绑定、排序、准入与抢占。每个任务和别的任务不一样的地方都登记在 `robot/tasks`：优先级、指南期间能否开始、插队与打断、绑定对象、完成目标、未被提出时是否仍有效或该暂停、遇险时怎样处理手上的目标、唤醒签名。Produces choices without submitting game actions. |
+| 任务状态 / Task state | `wicker_task_state` | 当前任务、暂停断点、等待、退避、步骤编号。Only a matching step token can report a result. |
+| 调度与分派 / Execution | `wicker_brain`, `wicker_worker_dispatch` | 主循环协调各层，把入选任务交给对应技能。每个任务由谁执行、哪一步原版动作算完成，登记在 `wicker_worker_dispatch`。The worker owns its sequence, recovery and completion test. |
+| 物资与动作 / Actions | `wicker_inventory`, `wicker_storage`, `wicker_native_actions`, `robot/actuator` | 区分库存操作与收纳策略。技能构造原版动作，执行层持有在途动作并复核效果。A confirmed step may still leave the job unfinished. |
+| 经验 / Feedback | `wicker_history`, `robot/learning`, `components/wicker_experience` | 世界保存有上限的统计。Prediction may change costs, never safety or ownership. |
 
-## 仲裁顺序 / Arbitration order
+**每轮调用顺序 / Tick order**
 
-从高到低 / Highest first:
+1. `Brain.Step → Kernel.Sense → Arbitration.Resolve`。先判断安全和指令，再决定是否沿用当前动作。An active veto forces a fresh decision.
+2. `Observation.Build → Planning.Rank → Actuator.UpdateStep → Planning.Sequence`。上一动作的结果先核实，再决定谁能接手。The new candidates provide the context for checking the previous result.
+3. `Machine.Consider → Dispatch.Run → worker.Work`。家务与指南执行器使用同一个工作上下文。The worker chooses a step, a wait or an explicit terminal result.
+4. `wicker_native_actions → Actuator.Submit → DST → Machine.Result`。在已打开的箱子里即时转移、锅具开煮和已由建造菜单提交的动作另有确认路径。See diagrams 09–11 for native callbacks, direct transfers and interruptions.
 
-1. **安全反射 / Safety reflex**：`Homeostasis` 的 `override`。起火、黑暗、亮茄，冷热伤害且生命低于一半，生命低于 35% 时被追或被围，或预计 20 秒内死亡。这时直接执行生存技能，连玩家指令也会暂停，脱险后自动恢复。
-   Lethal danger pauses even player orders. She resumes them when the danger passes.
-2. **抢占指令 / Pre-empting commands**：移动到指定点（`force_move`，优先级 8）、上线/下线（直接由 `wicker_shard_travel` 处理）。
-   Force-move (precedence 8) and online/offline (handled directly by shard travel).
-3. **排队指令 / Queued commands**：持书人的指令按先后执行（优先级 7），最多排 6 条。
-   The Guide holder's orders run first-in, first-out (precedence 7), up to 6 queued.
-4. **生存驱动 / Survival drives**：吃饭、治疗、理智、取暖、降温（优先级 3–6）。取暖降温随时可以插进指令中间；驱动力达到 0.75 时，吃饭、采集食物和治疗也可以。
-   Eating, healing, sanity, warming, cooling (precedence 3–6). Warming and cooling may always interrupt an order; at urgency 0.75 or higher, eating, foraging and healing may too.
-5. **家务 / Home agenda**：其余家务按效用排序（优先级 0）。
-   Everything else, ranked by utility (precedence 0).
+## 仲裁顺序 / Arbitration
 
-## 指令队列 / Command queue
+- 鬼魂进入原版复活流程。活人强制移动或赴点下线为 P8，保留原有的避险例外。Ghost recovery precedes movement. A living forced move takes precedence over survival.
+- 普通指令、指定洞穴行程与待机可被安全否决。起火、危险黑暗、亮茄，冷热伤害且生命低于 80% 或预计不足 60 秒，追击或池边威胁且生命低于 35%，以及预计不足 20 秒死亡，均触发相应接管。冷热接管有 5 度缓冲。A veto suppresses commands for the whole pass, including a rapid health drop without a named threat. It preserves the queue.
+- 无否决时，最高驱动属于饥饿、健康、冷或热且达到 0.75，可让进食、治疗和觅食参与。饥饿低于 12% 或生命低于 40% 时，匹配且可执行的补救动作升到 P7.5，超过普通指令 P7。没有可行补救时仍可做指令。Admission at 0.75 alone does not guarantee preemption. Critical matching remedies may interrupt a runnable order.
+- 家务按等级、效用、承诺及可执行性排序。收装备与预备物资分别使用 `stow` 和 `provision`。Text shown to the user is independent of the preparation code.
+- **只有一套优先级。** `robot/tasks` 里每个任务的 `precedence` 决定哪一类工作先做：强制移动 8、紧急补救 7.5、指令与待机 7、危险 6、袭击/猎犬/撤离变身猪人/应急口粮 5，插队 3–4，普通工作 0，延后 -1。`Decision.Rank` 只按 tier（任务可用 `rankTier` 调整）和分数排“同一类里谁先”，不再单独抬高指令。One precedence scale decides the class of work; tier and score only order candidates inside a class.
+- **饥饿与健康档位只有一份。** `Homeostasis.Hunger`（EMPTY .05、REMEDY .12、CRISIS .15、CRITICAL .26、LOW .32、NEED .36、URGENT .40、TOPUP .70）和 `Homeostasis.Health`（INJURED .40、NEED .65）。仲裁、观察和各技能都引用这些常量；依赖扫描会拒绝对饥饿直接写这些档位的数字。只在单个活动里用的调参值留在该技能里。Shared bands live in homeostasis; the scan rejects a bare hunger literal at a band value.
+- **安全子项不藏在资源任务里。** 普通喂猪时猪变身，离开它的攻击范围是独立任务 `werepig_withdraw`（precedence 5，可在指令期间开始，可打断走到一半的步骤）。每次完整决策都单独检查身边的猪，不受资源调查缓存和资源任务承诺影响；走在半路时要等当前步骤结束或被其他事件唤醒，猪真正追她时由追击危险接管。猪村行程和猎杀变身猪人各自保留行程内的撤离步骤。Leaving a werepig's range is its own task, checked on every full decision pass.
 
-- 同一个持书人再下指令：排到队尾，回复"已排队 (n)"。A new order from the same holder joins the end of the queue.
-- 换了持书人：旧持书人的排队指令作废，新指令插到最前。A different holder's order clears the old holder's queue and goes first.
-- 第一次"取消"结束当前指令；当前指令正在收尾时再按"取消"，撤回最新排队的那条。The first cancel ends the current order; a second cancel during wrap-up withdraws the newest queued one.
-- "状态"会显示当前指令、排队数量、预计耗时（来自学习层）和生命、饥饿、理智、体温、潮湿。Status shows the current order, queue size, learned ETAs and vitals.
-- 队列随存档保存。旧存档里的 `nextOrder` 会自动迁移到队首。The queue is saved; a legacy `nextOrder` migrates to the front.
+## 指令与存档 / Commands and saves
+
+- 一条当前单加最多六条候补。换人时旧单收尾，新持书人的首单替换原候补，后续指令按顺序追加。先检查容量，再交接物资。One active job and six waiting jobs. The pending issuer controls FIFO during handoff.
+- 首次撤回要求当前单结束。收尾期间再次撤回，取消最新候补。移动撤回只清除移动意图。Withdrawal during cleanup removes the newest waiting order. A move is independent of the queue.
+- `Move.Intent` 只存 `x / z / user / logout`。搜索堆、函数、路点缓存和船只操控存在 `Move.Runtime`。读档后据当前位置和所在平台重算。No live search is serialized. This cannot repair snapshots that fail before the component loader runs.
+- `Survivor.OnLoad → Queue.Restore` 把 0.3.5 的替换单 `nextOrder` 迁入候补一次。任务机只对缺少优先级的旧断点检查原目标是否仍能继续。旧纸饰组件在建筑恢复时清理旧标签后自移除。New workers only see the current queue and current target bindings.
+
+## 扩展规则 / Adding a capability
+
+1. 新家务先实现观察与可执行检查，再在 `Decision.Rank` 提出候选，并在两张登记表里各加一项：`robot/tasks` 写策略（优先级、指南期间能否开始、插队、打断、唤醒签名），`wicker_worker_dispatch` 写执行（`run` 与完成判定）。两张表只写与默认值不同的字段，字段含义写在 `robot/tasks` 文件开头；依赖扫描会拒绝只登记了一边的任务。需要绑定时在任务条目的 `bind` 里指明实体、地点或订单。规划、主循环、执行器和任务状态机里不再写 `id=="某任务"`：扫描只允许指令通道（`player_order`、`force_move`）、田地旧存档迁移和少数构造选项的地方按 ID 判断。Register every new task in both catalogs; the scan rejects a task that appears in only one, and rejects task-ID checks in the scheduling core.Add a completion predicate and a test that interrupts work and changes the target.
+2. 指南子任务登记到 `wicker_player_orders`。让执行器负责准备、执行、收尾和撤回。Only `done` or `failed` from the Guide worker closes an assignment. Helpers may complete smaller steps.
+3. 新的生存判断交给 `homeostasis` 和 `arbitration`，在 `wicker_survival_policy` 明示优先级与回退。Keep threshold tests on both sides of the boundary. Avoid replacing another skill’s functions at import time.
+4. 新经验先定义记录事件、上限、样本要求和默认值。Test learning on and off. A learned estimate cannot bypass a reserve, override, action validity check or receipt.
+5. 跨技能共享库存判断、目标归属或回执时，把它放到共同依赖的模块。需要反向协作时由调用者显式传入操作。Run the dependency scan and the regression suite before merging.
 
 ## 下层控制 / Lower controller
 
@@ -77,9 +81,9 @@ This document describes how Wickerbottom senses, decides, acts and learns on the
 
 ## 规划调度 / Governor
 
-旧版每秒都完整扫描家里一次。现在 `robot/governor.lua` 只在以下情况重新规划：
+`robot/governor.lua` 在下列情况下允许完整规划。
 
-The old brain rescanned the whole home every second. The governor now re-plans only when:
+These conditions enable a full planning pass.
 
 - 背包、箱子、装备有变化，挨打，下了新指令，开始冻伤或过热，昼夜/下雨/季节变化；Inventory, chest or equipment changes, damage, new orders, freezing or overheating, and phase, rain or season changes.
 - 有危险、正在逃跑或战斗、有正在执行的任务；Danger, flight or combat, or a running task.
@@ -95,19 +99,21 @@ The old brain rescanned the whole home every second. The governor now re-plans o
 - **任务结果 / Task outcomes**：按任务和季节统计成功率。Success rate per task and season.
 - 原有的 `wicker_experience` 继续记录耗时、失败和照明使用。The existing per-key duration, failure and light-use records are kept.
 
-学习层只调整成本和提示，不会绕过安全规则。Learning only adjusts costs and hints; it never overrides the safety rules.
+默认 `learning=false` 只记录。耗时采用默认值，危险格不扣分，状态不显示学习得到的 ETA。开启后，普通低等级家务优先使用具体目标的失败率。缺少该估计时，同季节同类任务有至少三次完成或失败才使用平滑成功率，中断不计入分母。
+
+Record-only mode preserves observations without using learned estimates, hazard costs or ETA hints. When enabled, a specific failure estimate wins. Routine chores can fall back to a seasonal prior after three completed or failed trials. Interruptions do not count as failures.
 
 ## 决策与任务状态 / Decisions and task state
 
 普通世界和隔离家园都通过同一个入口选择任务。每次决策读取角色属性、危险、库存、设施和目标。估计一件家务能否做完并安全返回，再用紧迫性和耗时排序。已有任务有小幅优先权。遇袭或进入饥饿等更紧急状况时可以中断。等待一锅蒸树枝时，其他可做的任务继续运行。[决策机](../autonomous_wickerbottom/scripts/wicker_decision.lua)
 
-任务分别记录准备、前往、交互、等待确认和结算。原版动作通过后，取料要看到库存增加，喂牛要看到牛的饱食度提高。遇到目标消失或动作超时会重新观察，暂缓受影响的任务。重载同一世界后从角色、库存和锅的现状继续。[状态机](../autonomous_wickerbottom/scripts/wicker_task_state.lua) · [原版动作调度](../autonomous_wickerbottom/scripts/wicker_brain.lua)
+任务分别记录准备、前往、交互、等待确认和结算。原版动作通过后，取料要看到库存增加，喂牛要看到牛的饱食度提高。遇到目标消失或动作超时会重新观察，暂缓受影响的任务。重载同一世界后从角色、库存和锅的现状继续。[状态机](../autonomous_wickerbottom/scripts/wicker_task_state.lua) · [原版动作调度](../autonomous_wickerbottom/scripts/robot/actuator.lua)
 
 锅在煮、书的效果尚未出现或交易回报还没掉落时，等待中的任务保留已确认步骤，老奶奶可以去做别的家务。熟锅状态、背包或目标改变会唤醒相应任务。普通交互寻路受阻时，最多换两次站位。状态查询还会显示正在等什么、最近确认的动作和当前目标。
 
 一段家务动作结束后，她可以先检查紧急任务的条件。检查发现锅仍被占时，原任务保留已确认的步骤；真正开始进食、撤退或取料才会交出控制。家里缺饭时，她会使用点着的营火烤一份有益的食材，也会在饱食和剩余日照允许时外出觅食。隔离服的一次同局场景里，锅正煮蒸树枝，她采了距临时营地 34 单位的浆果丛，吃下刚摘的同一颗浆果，饱食增加 9.38。
 
-An unavailable kitchen leaves the current chore's checkpoint intact. During the dedicated-server foraging scenario, Wickerbottom picked and ate the same berry in 7.5 seconds. 同局记录 / Session log
+An unavailable kitchen leaves the current chore's checkpoint intact. During the dedicated-server foraging scenario, Wickerbottom picked and ate the same berry in 7.5 seconds.
 
 Both game modes use the same scheduler. The world saves the bot, task checkpoints and the latest 128 task events. The server console command `dumptable(TheWorld.components.wicker_survivor:GetStatus())` shows the current task, state, action and phase. The component’s `history` records the reasons for selections and interruptions alongside confirmed steps.
 
@@ -120,9 +126,9 @@ TheWorld.components.wicker_hearth:SetReserve("bird_egg", 4)
 TheWorld.components.wicker_hearth:SetTarget("goldnugget", 10)
 ```
 
-运行 `python3 -B playtest/core_world.py` 可以在新建的隔离专用服重现取料中箱子被拆、锅在煮时重启、收锅时遇袭和所有锅被占时进食。这条脚本只启动本轮的专用服。Run the same command to reproduce these scenarios with the stock game server. 隔离服记录 / Server evidence
+运行 `python3 -B playtest/core_world.py` 可以在新建的隔离专用服重现取料中箱子被拆、锅在煮时重启、收锅时遇袭和所有锅被占时进食。这条脚本只启动本轮的专用服。Run the same command to reproduce these scenarios with the stock game server.
 
-游戏里的交易使用原版给予和拾取。喂鸟前检查怪物肉新鲜度、预留量和笼中鸟种类；她记住亲眼遇到的猪王，出发换金前比较队伍储备、蛋的剩余时间、天色和往返耗时。支付与收取分别结算，金块直到实际进包才计入收益。交易记录
+游戏里的交易使用原版给予和拾取。喂鸟前检查怪物肉新鲜度、预留量和笼中鸟种类；她记住亲眼遇到的猪王，出发换金前比较队伍储备、蛋的剩余时间、天色和往返耗时。支付与收取分别结算，金块直到实际进包才计入收益。
 
 开发时查日常玩法可用 titkitty 的《主线引导手册》。本地创意工坊包里可直接读 `data/side.json` 的任务步骤、材料和完成条件。[主线引导手册（客户端版）](https://steamcommunity.com/sharedfiles/filedetails/?id=3825818675)
 
@@ -147,9 +153,11 @@ The mod spawns the stock prefab, attaches the stock action picker and controller
 |---|---|
 | 空闲退避的规划调度 Governor with idle back-off | `robot/governor.lua` |
 | 地面可走性缓存（5 秒，地形变化即失效）Footing cache (5 s, invalidated on terraform) | `wicker_land_navigation.lua` |
-| 家中库存和合成库存按"库存版本"缓存 Stock memo keyed on stock version | `wicker_housework.lua`, `wicker_knowledge.lua` |
+| 家中库存和合成库存按"库存版本"缓存 Stock memo keyed on stock version | `wicker_stock.lua`, `wicker_knowledge.lua` |
 | 配方索引 60 秒或配方表变化时才重建 Recipe index rebuilt every 60 s or on registry change | `wicker_knowledge.lua` |
-| 动作有效性检查：路线安全检查每 0.25 秒一次 Route-safety validation at most every 0.25 s | `wicker_brain.lua` |
+| 动作有效性检查：路线安全检查每 0.25 秒一次 Route-safety validation at most every 0.25 s | `robot/actuator.lua` |
+
+以下数据来自此前的性能优化，未在本次职责拆分后重新测量。These historical measurements predate the current module split.
 
 测量方法见 `playtest/profile_world.py`（离线专用服务器，按指令数采样）。Measured with `playtest/profile_world.py` (offline dedicated server, instruction-count sampling).
 
@@ -174,7 +182,7 @@ Same test home, offline dedicated server, 180 s at 2× speed; units are thousand
 
 ## 防卡死 / Livelock guards
 
-- 任务机（`wicker_task_state.lua`）：同一任务 20 秒内失败 3 次且没有任何确认进展，就暂停 5 秒，之后每次翻倍，最长 60 秒；完成一次即清零。求生反射、强制移动、撤退恢复不受限制。A task that fails 3 times in 20 s without a confirmed step is held for 5 s, doubling to 60 s; a completion clears it. Survival reflexes, forced moves and retreat recovery are exempt.
+- 任务机（`wicker_task_state.lua`）：同一目标的同一任务在 20 秒内失败 3 次且没有任何确认进展，就暂停 5 秒，之后每次翻倍，最长 60 秒；完成、退役或改绑其他具体目标后清零。求生反射、强制移动、撤退恢复不受限制。A task that fails 3 times in 20 s without a confirmed step is held for 5 s, doubling to 60 s; a completion clears it. Survival reflexes, forced moves and retreat recovery are exempt.
 - 家务耐心（`wicker_task_state.lua`）：已经开始的家务暂缓或失败后，最多占住她 40 秒；40 秒内没有新的确认进展，就放开占用，让她先做别的家务。该家务保留已确认的步骤，缺的东西到了再接着做；有新进展会重新计时。指南指令和求生任务不受影响。A started chore that is parked or failing holds her for at most 40 s without a confirmed step; then other chores may run. It keeps its confirmed steps and resumes when its inputs return; new progress restarts the clock. Guide orders and survival tasks are unaffected.
 - 开石果批量（`wicker_stone_pantry.lua`）：盐盒低于一半时开一批，一次开家里现有整果的一半，最多 40 个加上已为做饭和疯猪预留的果肉数；盐盒没空位才提前收尾。A stone-fruit batch opens half the whole fruit at home, at most 40 plus flesh already set aside for meals and werepig trades, and ends early only when the salt boxes are full.
 - 备战指令（`wicker_village_gear.lua`）：没有可取、可捡、可做的装备时等 60 秒，然后以已有装备完成（或说明缺什么而失败）；如果别的需要（遮阳伞、雨伞、灯）把武器换下 3 次，就算"装备已随身"完成，不再抢手。The battle order waits 60 s when nothing more can be fetched or made, then finishes with what is worn (or fails with a reason); after 3 hand-slot swaps with another need it finishes with the gear carried.
@@ -195,10 +203,12 @@ Same test home, offline dedicated server, 180 s at 2× speed; units are thousand
 
 ## 做饭 / Cooking
 
-做饭的每个场景都用同一套模块。Every cooking case goes through the same modules:
+普通菜单、自用和路粮共用选料与取料逻辑。专用配方还要通过各自的数量、保鲜和归属检查。The server supplies the usable cooker types for both the catalog and the pin validator. Specialized recipes retain their own checks.
 
 | 模块 / Module | 作用 / Role |
 |---|---|
+| `wicker_ingredients.lua`, `wicker_food_transfer.lua` | 剩余保鲜时间至少 60 秒。取料和入锅前复核物品、锁、归属和预留。Recheck eligibility at the chest and pot. |
+| `wicker_cook_job.lua` | 未开锅计划只占用本轮用量，收尾按订单号释放。开锅后锅具回执独立保留。Release matching plans without discarding pot receipts. |
 | `wicker_recipe_oracle.lua` | 用原版 `GetCandidateRecipes` 算四样食材能出什么，结果按「锅 + 排序后的四个名字」记住。The game's own recipe tests, remembered per cooker and sorted four names. |
 | `wicker_ingredient_price.lua` | 食材价格 = 生吃价值（饱食 + 生命 + 一半理智，最低 3，树枝和冰按 10）× 新鲜度 × 稀缺度；成品价值按同一尺度算，一锅总价不能超过成品价值的 2 倍。Unit price and dish worth on one scale; a pot may cost at most twice what it makes. |
 | `wicker_cook_solver.lua` | 把食材按价格排序，用小根堆按四样总价从低到高枚举，第一组合格的就是最便宜的做法。每帧最多算 300 组新组合，查表命中不计；单道菜最多走 8000 组。多锅时按优先级轮流分配。Cheapest-first search over four-ingredient multisets, a shared 300-new-evaluations-per-frame budget, round-robin pots. |
@@ -214,9 +224,9 @@ Same test home, offline dedicated server, 180 s at 2× speed; units are thousand
 
 Right-clicking her opens `scripts/widgets/wicker_pack_panel.lua` on the HUD's chest layer (`controls.containerroot`), not a full-screen window, so the game keeps running. The middle panel uses the vanilla Super Tackle Box 3×5 art for her 15 slots; the left uses the 3×1 chest art for hands, body and head; the right uses her backpack's own vanilla art. Slots reuse the vanilla frame, hover scale, stack count, durability percentage and freshness meter.
 
-物品始终在服务器上。`scripts/wicker_pack.lua` 每 0.5 秒发一次快照（有变化才发），并用原版物品栏调用执行每次点击：鼠标空时拿起整组（Shift 直接进你的物品栏），鼠标有物品时放进、叠加或交换。点击带着玩家看到的物品 GUID，快照过期的点击不生效。装备位只读。
+物品始终在服务器上。`scripts/wicker_pack.lua` 每 0.5 秒发一次快照（有变化才发），并用原版物品栏调用执行每次点击：鼠标空时拿起整组（Shift 直接进你的物品栏），鼠标有物品时放进、叠加或交换。点击带着玩家看到的物品 GUID，快照过期的点击不生效。装备位可卸下装备，或用同部位的装备交换。
 
-Items stay on the server. `scripts/wicker_pack.lua` sends a snapshot every 0.5 s when it changes and applies each click with native inventory calls: with an empty cursor, take the stack (Shift: straight into the player's inventory); with a cursor item, place, stack or swap. Each click carries the item GUID the player saw, so a click on a stale snapshot does nothing. Equipment slots are read-only.
+Items stay on the server. `scripts/wicker_pack.lua` sends a snapshot every 0.5 s when it changes and applies each click with native inventory calls: with an empty cursor, take the stack (Shift: straight into the player's inventory); with a cursor item, place, stack or swap. Each click carries the item GUID the player saw, so a click on a stale snapshot does nothing. Equipment can be removed or swapped for another item that fits the same slot.
 
 ## 生存试验 / Survival trials
 
@@ -233,7 +243,9 @@ python3 playtest/trial_report.py training/runs/<run>
 ## 测试 / Tests
 
 ```bash
-DST_SCRIPTS=/path/to/dst/scripts playtest/run_unit.sh
+LUAC=luac5.1 python3 playtest/architecture_scan.py
+DST_SCRIPTS=/path/to/dst/scripts sh playtest/run_unit.sh
+python3 -m unittest discover -s playtest -p 'test_*.py'
 ```
 
 测试分类和试验命令见 [playtest/README.md](../playtest/README.md)。See [playtest/README.md](../playtest/README.md) for the test categories and trial commands.

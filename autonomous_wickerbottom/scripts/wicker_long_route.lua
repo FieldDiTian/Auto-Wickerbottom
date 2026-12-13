@@ -296,15 +296,14 @@ end
 -- The next waypoint: the farthest step within sight and reach, so the walk
 -- skips the grid corners. Nil when no step is in sight any more (she was
 -- pushed off the route); the caller searches again.
-function Route.Next(actor,holder)
+function Route.Next(actor,holder,clearLeg)
     local r=holder.longRoute
     if not r or r.status~="found" then return end
-    local Nav=require("wicker_land_navigation")
     local here=actor:GetPosition()
     while r.index<#r.steps and here:DistSq(r.steps[r.index])<=2.25 do r.index=r.index+1 end
     for i=#r.steps,r.index,-1 do
         local p=r.steps[i]
-        if here:DistSq(p)<=LOOKAHEAD^2 and Nav.Leg(actor,here,p,true) then r.index=i;return p end
+        if here:DistSq(p)<=LOOKAHEAD^2 and clearLeg(actor,here,p,true) then r.index=i;return p end
     end
 end
 

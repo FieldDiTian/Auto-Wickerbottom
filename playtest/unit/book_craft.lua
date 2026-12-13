@@ -14,9 +14,9 @@ local recipes={
 function GetValidRecipe(id) return recipes[id] end
 local owner={}
 TheWorld={components={wicker_survivor=owner}}
-package.loaded.wicker_storage={AtHome=function(h,v,p) return v:IsValid() and p~=nil end}
+package.loaded.wicker_inventory={AtHome=function(h,v,p) return v:IsValid() and p~=nil end}
 package.loaded.wicker_dark={WorkAccess=yes}
-package.loaded.wicker_books={Rules={book_birds={},book_brimstone={},book_fire={}}}
+package.loaded.wicker_book_catalog={Rules={book_birds={},book_brimstone={},book_fire={}}}
 local planned,crafted={},0
 package.loaded.wicker_knowledge={
     Plan=function(_,name) return planned.step,planned.why end,

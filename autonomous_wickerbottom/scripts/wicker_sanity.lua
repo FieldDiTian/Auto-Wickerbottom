@@ -1,4 +1,4 @@
-local Forage = require("wicker_foraging")
+local Forage = require("wicker_field_safety")
 local Knowledge = require("wicker_knowledge")
 local Need = require("wicker_sanity_need")
 local Spare = require("wicker_spare_gear")
@@ -176,7 +176,7 @@ function Sanity.Observe(h,s)
     local inv=actor.components.inventory
     local result,bestBenefit,food=nil,0,false
     local counts=s.counts or h:counts()
-    local Meals=require("wicker_meals")
+    local Meals=require("wicker_food_policy")
     h:eachStock(function(item,held)
         local ii=item.components.inventoryitem
         if not ii or ii.islockedinslot or (counts[item.prefab] or 0)<=h:reserved(item.prefab)
@@ -238,7 +238,7 @@ function Sanity.Work(h,s,plan)
         return Knowledge.Craft(h,plan.name,not (home and actor:GetPosition():Dist(home)<=24),stillChosen,true)
     end
     if plan.kind=="pickup" then return Spare.Work(h,item,stillChosen,"PICK_UP_SANITY_GEAR") end
-    if plan.kind=="fuel_cap" then return require("wicker_survival").FuelForRoast(h,plan.fire,plan.eta,stillChosen,false) end
+    if plan.kind=="fuel_cap" then return require("wicker_fire_fuel").FuelForRoast(h,plan.fire,plan.eta,stillChosen,false) end
     if plan.kind=="roast_cap" then return require("wicker_roasting").Work(h,"sanity",Need.Deficit(actor,h)) end
     if plan.kind=="fetch_cap" then
         local _,held=inv:Has("green_cap",1)

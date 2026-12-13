@@ -2,6 +2,7 @@ local BookShelf=require("wicker_book_shelf")
 -- The stock user-session serializer skips players without a network user ID.
 -- Store their stock player record in the same snapshot as the pots and chests.
 local History=require("wicker_history")
+local Move=require("wicker_move_state")
 local Fauna=require("wicker_fauna_claims")
 local PigVillage=require("wicker_pig_village")
 local Meals=require("wicker_meals")
@@ -96,7 +97,8 @@ end
 -- world knowledge, history and monotonic order IDs; discard the old player's
 -- interruptions, personal claims and pending action receipts on both shards.
 function Survivor:ForgetResident()
-    self.offline,self.moveOrder,self.swap=nil,nil,nil
+    Move.Replace(self,nil)
+    self.offline,self.swap=nil,nil
     if self.playerOrder or self.orderQueue and #self.orderQueue>0 then self.lastPlayerOrder="指令因遣散结束 / Order ended on dismissal" end
     self.orderQueue=nil
     self.actor,self.machine,self.taskState,self.record=nil,nil,nil,nil
@@ -127,7 +129,7 @@ function Survivor:OnSave()
     for _,id in ipairs(pigRefs) do combined[#combined+1]=id end
     local village,villageRefs=PigVillage.Save(self)
     for _,id in ipairs(villageRefs or {}) do combined[#combined+1]=id end
-    return {swap=self.swap,offline=self.offline,moveOrder=self.moveOrder,standby=self.standby,preferredDishes=self.preferredDishes,playerDishes=self.playerDishes,playerPins=self.playerPins,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
+    return {swap=self.swap,offline=self.offline,moveOrder=Move.Intent(self.moveOrder),standby=self.standby,preferredDishes=self.preferredDishes,playerDishes=self.playerDishes,playerPins=self.playerPins,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
         player=record,references=refs,history=self.history,incidents=self.incidents,reading=self.reading,
         timberSites=self.timberSites,bookLoans=BookShelf.Save(self),bookHarvest=self.bookHarvest,bookHarvestSerial=self.bookHarvestSerial,saltTransfer=self.saltTransfer,stonePantry=self.stonePantry,
         meals=self.meals,retreat=self.retreat,pastures=self.pastures,bulbPatches=self.bulbPatches,surfaceBulbs=self.surfaceBulbs,
@@ -140,7 +142,7 @@ end
 function Survivor:OnLoad(data)
     self.offline=data and data.offline
     self.swap=data and data.swap
-    self.moveOrder=data and data.moveOrder
+    Move.Replace(self,Move.Intent(data and data.moveOrder))
     self.preferredDishes=data and data.preferredDishes or {}
     self.playerDishes=data and data.playerDishes or {}
     self.playerPins=data and data.playerPins
@@ -149,11 +151,7 @@ function Survivor:OnLoad(data)
     if self.standby then self.standby.arrived=nil end
     self.orderQueue=data and data.orderQueue or {}
     self.robot=data and data.robot
-    -- Saves before the queue stored one follow-up order on the head.
-    if self.playerOrder and self.playerOrder.nextOrder then
-        table.insert(self.orderQueue,1,self.playerOrder.nextOrder)
-        self.playerOrder.nextOrder=nil
-    end
+    require("wicker_order_queue").Restore(self)
     self.playerOrderSerial=data and data.playerOrderSerial
     self.lastPlayerOrder=data and data.lastPlayerOrder
     self.history = data and data.history or {}

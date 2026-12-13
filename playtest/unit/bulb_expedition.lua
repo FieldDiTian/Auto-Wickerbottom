@@ -50,7 +50,7 @@ package.loaded.wicker_light_fuel={IsBulbPlant=function(v) return v.prefab=="flow
     ExpeditionBatch=function()return batch,packRoom,coldRoom end}
 local bulb=ent("lightbulb",0)
 local boxCount=0
-package.loaded.wicker_storage={PackSurplus=function()
+package.loaded.wicker_inventory={PackSurplus=function()
     return stock.bulbs,{{id="lightbulb",item=bulb,n=stock.bulbs,keep=0,slot=1}}
 end,Destination=function(_,_,n) return fridge,n end,Usable=yes,Put=function(_,src,slot,item,store,count)
     assert(item==bulb and store==fridge);stock.bulbs=stock.bulbs-count;boxCount=boxCount+count;return count

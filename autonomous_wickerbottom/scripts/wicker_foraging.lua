@@ -1,4 +1,5 @@
 local Nav=require("wicker_land_navigation")
+local Hunger=require("robot/homeostasis").Hunger
 -- Field supplies before settlement and personal food when the pantry cannot feed the player.
 local Forage = {}
 local omit={"INLIMBO","NOCLICK","FX","fire","burnt","outofreach"}
@@ -9,10 +10,10 @@ end
 
 local function wildCalories(actor,product)
     if safeProduce(product) then return VEGGIES[product].hunger end
-    if (product=="blue_cap" or product=="green_cap") and actor.components.hunger:GetPercent()<.26 then
+    if (product=="blue_cap" or product=="green_cap") and actor.components.hunger:GetPercent()<Hunger.CRITICAL then
         return TUNING.CALORIES_SMALL
     end
-    if product=="honey" and actor.components.hunger:GetPercent()<.26 then return TUNING.CALORIES_TINY end
+    if product=="honey" and actor.components.hunger:GetPercent()<Hunger.CRITICAL then return TUNING.CALORIES_TINY end
 end
 local function edible(actor,item)
     local e=item.components.edible
@@ -58,34 +59,11 @@ local function isSource(v,actor)
     if farm and farm:CanBeHarvested() and (farm.produce or 0)>0 then return farm.product,"harvest" end
 end
 
-local hearths={firepit=true,campfire=true,coldfirepit=true,coldfire=true}
-local function harmless(actor,p)
-    if not TheWorld.Map:IsAboveGroundAtPoint(p:Get()) or Nav.NearHole(TheWorld.Map,p) then return false end
-    if require("wicker_brightshade").Near(p) or require("wicker_keepout").Contains(p) then return false end
-    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,8,nil,{"INLIMBO","FX"},{"hostile","fire","tentacle","lava"})) do
-        if v:HasTag("lava") and v.components.propagator and v.components.propagator.spreading
-            and p:DistSq(v:GetPosition())<=(v.components.propagator.damagerange+.5)^2 then return false end
-        -- Eyeplants are rooted. Outside their native stop-attack range they
-        -- cannot chase a survivor around the neighbouring berry bushes.
-        local beyondEye=false
-        if v.prefab=="eyeplant" then
-            local engaged=v.components.combat and v.components.combat.target==actor
-            local radius=engaged and TUNING.EYEPLANT_STOPATTACK_DIST or TUNING.EYEPLANT_ATTACK_DIST
-            beyondEye=p:DistSq(v:GetPosition())>(radius+actor:GetPhysicsRadius(.5))^2
-        end
-        -- The bulb takes damage but has no attack of its own. Its individual
-        -- eyeplants above determine which parts of a garden can be reached.
-        if v~=actor and (v:HasTag("fire") and not hearths[v.prefab] or v.prefab~="lureplant" and v.components.combat
-            and not beyondEye
-            and not (v.components.health and v.components.health:IsDead())
-            and not actor.components.combat:IsAlly(v)) then
-            return false
-        end
-    end
-    return true
-end
-Forage.SafePoint=harmless
-Forage.SafeAt=harmless
+local Field=require("wicker_field_safety")
+local harmless,safeLeg,fieldRoute=Field.SafePoint,Field.SafeLeg,Field.FieldRoute
+Forage.SafePoint,Forage.SafeAt=harmless,harmless
+Forage.SafeLeg,Forage.FieldRoute=safeLeg,fieldRoute
+Forage.CanFishInHeat=Field.CanFishInHeat
 
 local function needFood(actor)
     -- Carry enough safe food for at least a third of a day and a short detour.
@@ -93,116 +71,13 @@ local function needFood(actor)
         actor.components.hunger.hungerrate*TUNING.TOTAL_DAY_TIME/3+6)
 end
 
-local function houndWarning()
-    local pack=TheWorld.components.hounded
-    return pack and (pack:GetWarning() or pack:GetAttacking())
-end
-
--- A Singularity can be released on a solid structure. Budget and check the
--- walk back to its usable edge from the food, including hazards on that leg.
-local function safeLeg(actor,from,to,night)
-    if not Nav.Leg(actor,from,to,true) then return false end
-    local delta=to-from
-    local steps=math.max(1,math.ceil(from:Dist(to)/(night and 1.5 or 5)))
-    for i=1,steps do
-        local p=from+delta*(i/steps)
-        if not harmless(actor,p) or night and TheSim:GetLightAtPoint(p.x,0,p.z,.09)<.09 then return false end
-    end
-    return true
-end
-
-local function fieldRoute(actor,from,to,night)
-    return Nav.Itinerary(actor,from,to,true,function(a,p,q) return safeLeg(a,p,q,night) end,night and "lit field" or "day field")
-end
-
-Forage.SafeLeg=safeLeg
-Forage.FieldRoute=fieldRoute
-
-local function tripDistance(actor,from,to,night)
-    if safeLeg(actor,from,to,night) then return from:Dist(to) end
-    local coastal=fieldRoute(actor,from,to,night)
-    if not coastal then return end
-    local total=0
-    for _,point in ipairs(coastal) do
-        if not safeLeg(actor,from,point,night) then return end
-        total=total+from:Dist(point)
-        from=point
-    end
-    return total
-end
-
-local function homeTrip(h,home,q,product,gain,s)
-    local actor=h.actor
-    local p=actor:GetPosition()
-    local outward,back=p:Dist(q),home:Dist(q)
-    local night=TheWorld:HasTag("cave") or TheWorld.state.isnight and not require("wicker_dark").Moonlit(actor)
-    local lamp=night and gain and gain>0 and outward<=28 and actor.components.hunger:GetPercent()<.26
-        and require("wicker_dark").WornLightSeconds(actor) or 0
-    -- When stranded and running out of food, budget a real serving against
-    -- the walk to it and back to the current safe ground.
-    local fieldMeal=gain and gain>0 and product~="fish" and product~="monstermeat" and product~="cookedmonstermeat"
-        and actor.components.hunger:GetPercent()<.26 and outward<=96 and
-        (p:DistSq(home)>60^2 or lamp>0 or actor.components.hunger:GetPercent()<.18 and outward<=48)
-    local knownPond=h.fishedPond
-    local limit=h.foodSearchRange or 48
-    if knownPond and knownPond:IsValid() and knownPond:GetPosition():DistSq(q)<=9^2 then
-        limit=math.max(limit,home:Dist(knownPond:GetPosition())+10)
-    end
-    if (not fieldMeal and back>limit) or houndWarning() then return end
-    local speed=math.max(.1,actor.components.locomotor:GetRunSpeed())
-    if not harmless(actor,q) then return end
-    local reach=product and (product=="green_cap" or product=="blue_cap") and 2 or 1
-    local approach=not product and q or outward>reach and q+(p-q)*(reach/outward) or p
-    local refuge=h.nightHearth
-    local destination=fieldMeal and p or refuge and refuge:IsValid() and refuge:GetPosition() or home
-    local homeDistance=back
-    back=q:Dist(destination)
-    if not product and refuge and back>80 and (require("wicker_survival").LightSupply(actor) or math.huge)<16 then return end
-    local edge=back>2 and destination+(q-destination)*(1.6/back) or approach
-    local needsLitGround=night and lamp<=0
-    local outLength=tripDistance(actor,p,approach,needsLitGround)
-    local backLength=outLength and tripDistance(actor,approach,edge,needsLitGround)
-    if not backLength then return end
-    outward,back=math.max(outward,outLength),math.max(back,backLength)
-    local arrival=outward/speed+3
-    local roundTrip=arrival+back/speed+(refuge and 14 or 4)
-    if night then
-        if not product or not actor:IsInLight() then return end
-        if outward>4 or math.min(homeDistance,back)>8 then
-            local _,toDawn=require("wicker_survival").NightWindow()
-            if lamp<math.max(roundTrip+10,toDawn+5) then return end
-        end
-    else
-        local untilDark=s and s.untilDark or require("wicker_survival").NightWindow()
-        if roundTrip+3>untilDark then return end
-        local temp=actor.components.temperature
-        if refuge and TheWorld.state.issummer and temp and temp.rate>0 and temp.delta>0
-            and temp:GetCurrent()>=52 and temp:GetCurrent()+temp.delta>=temp.overheattemp then
-            local safeSeconds=(temp.overheattemp-temp:GetCurrent())/temp.rate
-            if arrival+back/speed+5>=safeSeconds then return end
-        end
-    end
-    local hunger=actor.components.hunger
-    local rate=math.max(.001,hunger.hungerrate*hunger.burnrate*hunger.burnratemodifiers:Get())
-    local foodSeconds=hunger.current/rate
-    if foodSeconds<roundTrip then
-        -- Only a visible, immediately edible serving may pay for the return.
-        -- Blind searching must leave enough hunger to make it home unaided.
-        if not gain or gain<=0 or foodSeconds+gain/rate<roundTrip then return end
-        local keep=h:reserved(product)
-        if keep>0 and (h:counts()[product] or 0)<keep then return end
-        if foodSeconds+actor.components.health.currenthealth/math.max(.001,hunger.hurtrate)<=arrival+1 then return end
-    end
-    return roundTrip
-end
-
-function Forage.SupplyTrip(h,to,product)
-    return homeTrip(h,h.materialHome,to,product)
-end
+local Trip=require("wicker_field_trip")
+local houndWarning,tripDistance,homeTrip=Trip.HoundWarning,Trip.Distance,Trip.Home
+Forage.SupplyTrip=Trip.SupplyTrip
 
 local function homeYield(actor,v,product,kind)
     if kind=="pickup" then
-        return (edible(actor,v) or require("wicker_meals").EmergencyFood(actor,v)) and v.components.edible:GetHunger(actor)*actor.components.eater.hungerabsorption or 0
+        return (edible(actor,v) or require("wicker_food_policy").EmergencyFood(actor,v)) and v.components.edible:GetHunger(actor)*actor.components.eater.hungerabsorption or 0
     end
     return (wildCalories(actor,product) or 0)*actor.components.eater.hungerabsorption
 end
@@ -211,7 +86,7 @@ local function homeHungry(h,home)
     local current
     if h.currentHome then current=h.currentHome()
     else current=TheWorld.components.wicker_hearth:GetHome() end
-    return current and current:DistSq(home)<.25 and require("wicker_meals").NeedsFood(h.actor)=="hunger"
+    return current and current:DistSq(home)<.25 and require("wicker_food_policy").NeedsFood(h.actor)=="hunger"
         and not houndWarning()
 end
 
@@ -237,7 +112,7 @@ local function urgentHarvest(h,v,item,standing)
     local rate=math.max(.001,hunger.hungerrate*hunger.burnrate*hunger.burnratemodifiers:Get())
     if hunger.current/rate+a.components.health.currenthealth/math.max(.001,hunger.hurtrate)<=approach+1 then return end
     local seconds=2*approach+2
-    if seconds<require("wicker_survival").NightWindow() and harmless(a,standing or v:GetPosition()) then return seconds end
+    if seconds<require("wicker_light_budget").NightWindow() and harmless(a,standing or v:GetPosition()) then return seconds end
 end
 
 -- A berry bush can overlap a rooted enemy while one side is safe for a
@@ -273,7 +148,7 @@ local function torchTrip(h,v,refuge)
     back=tripDistance(actor,edge,shelter,false)
     if not back then return false end
     return (outward+back)/math.max(1,actor.components.locomotor:GetRunSpeed())+15
-        <require("wicker_survival").NightWindow()
+        <require("wicker_light_budget").NightWindow()
 end
 
 local function source(h,food,materials,radius,s,torchRefuge,pantryShort)
@@ -287,8 +162,8 @@ local function source(h,food,materials,radius,s,torchRefuge,pantryShort)
         local item,action=isSource(v,pantryShort and actor or nil)
         local light=missing[item]
         local meal=item and food and (action=="pickup" and edible(actor,v) or action~="pickup" and (wildCalories(actor,item) or 0)>0)
-        if item and s and food and not meal and action=="pickup" and v.components.edible and actor.components.hunger:GetPercent()<.26 then
-            meal=require("wicker_meals").EmergencyFood(actor,v)
+        if item and s and food and not meal and action=="pickup" and v.components.edible and actor.components.hunger:GetPercent()<Hunger.CRITICAL then
+            meal=require("wicker_food_policy").EmergencyFood(actor,v)
         end
         if item and food and not meal and action=="pickup" and v.components.cookable then
             meal=require("wicker_roasting").CanGather(h,v)
@@ -348,7 +223,7 @@ function Forage.ShelterRation(h,clear)
     if not plan then return false end
     local point=plan.entity:GetPosition()
     local seconds=2*plan.distance/math.max(1,a.components.locomotor:GetRunSpeed())+6
-    if seconds>=require("wicker_survival").NightWindow() or not clear(point) then return false end
+    if seconds>=require("wicker_light_budget").NightWindow() or not clear(point) then return false end
     return Forage.Work(h,nil,plan)
 end
 
@@ -367,7 +242,7 @@ function Forage.LocalTorchMaterial(h,searchField)
     if near or not searchField or not h.materialHome or origin:DistSq(h.materialHome)<=60^2 then return near end
     -- A bare stretch of coast can separate the resident from every grass
     -- tuft. Use the daylight left for a checked round trip from this shore.
-    local daylight=require("wicker_survival").NightWindow()
+    local daylight=require("wicker_light_budget").NightWindow()
     local reach=math.min(220,(daylight-10)*a.components.locomotor:GetRunSpeed()/2)
     if reach>80 then return source(h,false,true,reach,nil,origin) end
 end
@@ -390,10 +265,10 @@ function Forage.RaidRation(h,raid)
         or actor.components.hunger:GetPercent()>=.58 or not needFood(actor) then return false end
     local p=actor:GetPosition()
     local speed=math.max(1,actor.components.locomotor:GetRunSpeed())
-    local dark=require("wicker_survival").NightWindow()
+    local dark=require("wicker_light_budget").NightWindow()
     local allowed=require("wicker_raid").AllowsApproach
     local best,score
-    local hungry=actor.components.hunger:GetPercent()<.26
+    local hungry=actor.components.hunger:GetPercent()<Hunger.CRITICAL
     local radius=hungry and math.max(88,math.min(132,(dark-12)*speed/2)) or 88
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,radius,nil,omit,{"_inventoryitem","pickable","harvestable"})) do
         local item,kind=isSource(v,hungry and actor or nil)
@@ -461,14 +336,8 @@ local function reserveAtPond(h)
     return packedFood(h.actor)<math.min(.7*hunger.max,daily)
 end
 
-function Forage.CanFishInHeat(actor)
-    local t=actor.components.temperature
-    if not TheWorld.state.issummer or not t or not t.overheattemp then return true end
-    return t:GetCurrent()<t.overheattemp-10 or (t.rate or 0)<0 and t:GetCurrent()<t.overheattemp-4
-end
-
 local function fishingLight()
-    return TheWorld.state.isday or TheWorld.state.isdusk and require("wicker_survival").NightWindow()>24
+    return TheWorld.state.isday or TheWorld.state.isdusk and require("wicker_light_budget").NightWindow()>24
 end
 
 local function pondMeal(h,s)
@@ -587,7 +456,7 @@ function Forage.Observe(h,s,hasLight)
         h.foodSearchSince=h.foodSearchSince or GetTime()
         local rod=s.counts and h:held("fishingrod")
         if rod and rod.components.fishingrod:IsFishing() then return pondMeal(h,s) end
-        local hungry=h.actor.components.hunger:GetPercent()<.26
+        local hungry=h.actor.components.hunger:GetPercent()<Hunger.CRITICAL
         local lit=TheWorld.state.isday or TheWorld.state.isdusk and hungry and (s.untilDark or 0)>20
         local radius=lit and math.min(144,math.max(hungry and 96 or 48,h.foodSearchRange or 0)) or hungry and 28 or 16
         local plan=source(h,true,false,radius,s,nil,true)
@@ -688,8 +557,8 @@ function Forage.Work(h,s,plan)
         local from,to=actor:GetPosition(),v:GetPosition()
         local d=from:Dist(to)
         local night=TheWorld:HasTag("cave") or TheWorld.state.isnight and not require("wicker_dark").Moonlit(actor)
-        if night and d<=28 and actor.components.hunger:GetPercent()<.26 and homeYield(actor,v,plan.product,plan.kind)>0 then
-            local _,toDawn=require("wicker_survival").NightWindow()
+        if night and d<=28 and actor.components.hunger:GetPercent()<Hunger.CRITICAL and homeYield(actor,v,plan.product,plan.kind)>0 then
+            local _,toDawn=require("wicker_light_budget").NightWindow()
             if require("wicker_dark").WornLightSeconds(actor)>=math.max((plan.roundTrip or 0)+10,toDawn+5) then night=false end
         end
         if d>3 then

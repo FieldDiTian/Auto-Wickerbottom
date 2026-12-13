@@ -13,6 +13,22 @@ DST_SCRIPTS=/path/to/dst/scripts playtest/run_unit.sh
 DST_SCRIPTS=/path/to/dst/scripts lua5.1 playtest/unit/core.lua
 ```
 
+## 架构回归 / Architecture checks
+
+`run_unit.sh` 也执行 `playtest/architecture_checks.lua`，覆盖订单、仲裁、库存、烹饪、重载和学习开关。需要逐条结果时单独运行。依赖扫描会检查分层、正式任务和执行器注册、延迟引用形成的循环。
+
+The unit runner includes the cross-module checks. Run them directly for detailed results. The dependency scan checks registration, layer boundaries and cycles, including delayed loads.
+
+```sh
+LUAC=luac5.1 python3 playtest/architecture_scan.py --json /tmp/wicker-module-graph.json
+DST_SCRIPTS=/path/to/dst/scripts lua5.1 playtest/architecture_checks.lua
+python3 -m unittest discover -s playtest -p 'test_*.py'
+```
+
+用 `python3 playtest/architecture_world.py` 在同一局离线专服连续检查湿冷返程、追击、复活、上线和遣散重召。服务端直接调用召唤入口，不经过客户端。针对移动和开锅重载的测试见[复测记录](../docs/ARCHITECTURE_AUDIT.md)。
+
+Run `python3 playtest/architecture_world.py` for one offline session covering exposure, pursuit, revival, rejoining, dismissal and a fresh summon. This exercises server entry points. See the [verification report](../docs/ARCHITECTURE_AUDIT.md) for targeted reload tests.
+
 ## 场景测试 / Scenario tests — `playtest/*_world.py`
 
 在本机离线专用服务器上搭一个小场景，看她用原版动作完成某类家务。场景脚本在 `playtest/fixtures/`，`launch.py` 负责找游戏、开服务器和客户端。

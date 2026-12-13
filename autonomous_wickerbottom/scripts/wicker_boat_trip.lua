@@ -1,3 +1,4 @@
+local Move=require("wicker_move_state")
 -- Crossing water to a marked destination, with the game's own boat actions.
 --
 -- The move order first asks her land navigation for a walking route. Only
@@ -214,20 +215,21 @@ end
 -- One step of a move order that may need a boat. Returns nil when she should
 -- simply walk, true when an action was submitted, or false and a status.
 function Boat.Step(h,move,dest)
+    local runtime=Move.Runtime(move)
     local actor=h.actor
     local platform=actor:GetCurrentPlatform()
-    local trip=move.boat
+    local trip=runtime.boat
     if platform and usableBoat(platform) then
         if not trip then
             -- Already aboard: row toward the destination's shore.
             local _,landing=Boat.Crossing(actor:GetPosition(),dest)
             trip={landing=landing or dest}
-            move.boat=trip
+            runtime.boat=trip
         end
         if trip.sailed then return nil end
         return sail(h,trip,platform)
     end
-    if move.landRoute or trip and trip.sailed then return nil end
+    if runtime.landRoute or trip and trip.sailed then return nil end
     local here=actor:GetPosition()
     if not trip then
         local launch,landing=Boat.Crossing(here,dest)
@@ -235,14 +237,14 @@ function Boat.Step(h,move,dest)
         -- Her own land navigation decides: the same check that plans and
         -- vets every walk she makes.
         -- A long search the move order already finished is the answer.
-        local known=move.longRoute and move.longRoute.status
-        if known=="found" then move.landRoute=true;return nil end
+        local known=runtime.longRoute and runtime.longRoute.status
+        if known=="found" then runtime.landRoute=true;return nil end
         if known~="none" then
             local Nav=require("wicker_land_navigation")
-            move.navCache=move.navCache or {}
-            local _,why=Nav.Plan(actor,BufferedAction(actor,nil,ACTIONS.WALKTO,nil,dest),move.navCache)
+            runtime.navCache=runtime.navCache or {}
+            local _,why=Nav.Plan(actor,BufferedAction(actor,nil,ACTIONS.WALKTO,nil,dest),runtime.navCache)
             if why==Nav.Searching then return false,"正在寻找陆路 / Finding a land route",.5 end
-            if why~=Nav.NoRoute then move.landRoute=true;return nil end
+            if why~=Nav.NoRoute then runtime.landRoute=true;return nil end
         end
         -- The last dry sample sits on the shoreline, which her navigation
         -- may refuse as a goal; step inland until it accepts one.
@@ -255,7 +257,7 @@ function Boat.Step(h,move,dest)
         end
         if not shore then return false,"走不到岸边 / Cannot reach the shore" end
         trip={launch=shore,landing=landing}
-        move.boat=trip
+        runtime.boat=trip
         print(string.format("[Wickerbot] BOAT_TRIP launch=%.0f,%.0f landing=%.0f,%.0f",launch.x,launch.z,landing.x,landing.z))
     end
     local function valid() return TheWorld.components.wicker_survivor.moveOrder==move end
@@ -309,7 +311,8 @@ local function launching()
     local w=TheWorld.components.wicker_survivor
     local actor=w and w.actor
     local move=w and w.moveOrder
-    return actor and actor:IsValid() and move and move.boat and not move.boat.sailed and actor or nil
+    local trip=move and Move.Runtime(move).boat
+    return actor and actor:IsValid() and trip and not trip.sailed and actor or nil
 end
 function Boat.Launched(boat)
     if not launching() then return end

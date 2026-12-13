@@ -2,9 +2,9 @@ local Area=require("wicker_command_area")
 local Field=require("wicker_command_field")
 local Nutrients=require("wicker_farm_nutrients")
 local Materials=require("wicker_materials")
-local Forage=require("wicker_foraging")
+local Forage=require("wicker_field_safety")
 local Pasture=require("wicker_pasture")
-local Storage=require("wicker_storage")
+local Storage=require("wicker_inventory")
 local Command={}
 
 local function fertilize(h,s,o)

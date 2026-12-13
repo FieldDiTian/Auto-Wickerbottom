@@ -186,7 +186,7 @@ function Partial.Observe(h,home)
     for _,row in pairs(s.partialPots) do
         local pot=Ents[row.guid]
         local owned=inspect(s,row,pot)
-        if owned and home and pot:GetPosition():DistSq(home)<=require("wicker_storage").RADIUS^2
+        if owned and home and pot:GetPosition():DistSq(home)<=require("wicker_home_range").StorageRadius^2
             and h:available(pot) and not pot.components.container:IsOpenedByOthers(h.actor) then
             for _,e in ipairs(owned) do
                 if returnable(h,e) then
@@ -208,7 +208,7 @@ function Partial.Work(h,plan)
     if not row or row.id~=plan.row then return false end
     local function allowed()
         local home=h.currentHome and h.currentHome() or h.materialHome
-        if not home or not pot:IsValid() or pot:GetPosition():DistSq(home)>require("wicker_storage").RADIUS^2
+        if not home or not pot:IsValid() or pot:GetPosition():DistSq(home)>require("wicker_home_range").StorageRadius^2
             or s.partialPots[tostring(pot.GUID)]~=row or pot.components.container:IsOpenedByOthers(h.actor) then return false end
         for _,e in ipairs(inspect(s,row,pot) or {}) do if returnable(h,e) then return true end end
         return false

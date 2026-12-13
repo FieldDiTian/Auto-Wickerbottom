@@ -13,7 +13,7 @@ function V.__add(a,b)return Vector3(a.x+b.x,0,a.z+b.z)end
 function V.__sub(a,b)return Vector3(a.x-b.x,0,a.z-b.z)end
 function V.__mul(a,n)return Vector3(a.x*n,0,a.z*n)end
 local clear=true
-package.loaded.wicker_foraging={SafeAt=function()return clear end,SafePoint=function()return clear end}
+package.loaded.wicker_field_safety={SafeAt=function()return clear end,SafePoint=function()return clear end}
 local recipes=0
 package.loaded.wicker_knowledge={Plan=function() recipes=recipes+1 end}
 package.loaded.wicker_summer={Plan=nilfn}
@@ -304,7 +304,7 @@ field.components.fueled={currentfuel=185,maxfuel=200}
 h.fieldFire=field
 sources={}
 function a:IsNear(v,r) return self:GetDistanceSqToInst(v)<=r*r end
-local forage=package.loaded.wicker_foraging
+local forage=package.loaded.wicker_field_safety
 forage.SafeLeg=yes
 forage.FieldRoute=function() error("a clear field-fire approach needs no detour") end
 assert(Survival.FieldWarmth(h,home) and issued.source==field and issued.valid(),

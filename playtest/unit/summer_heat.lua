@@ -12,7 +12,7 @@ function vector:DistSq(b)return (self.x-b.x)^2+(self.z-b.z)^2 end
 function vector:Dist(b)return math.sqrt(self:DistSq(b)) end
 local origin=pt(0)
 local safe=true
-package.loaded.wicker_foraging={SafePoint=function()return safe end}
+package.loaded.wicker_field_safety={SafePoint=function()return safe end}
 package.loaded.wicker_meals={SafeFood=function(_,v)return v.safe==true end}
 local S=require("wicker_summer")
 local clock=0

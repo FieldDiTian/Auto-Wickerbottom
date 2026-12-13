@@ -71,49 +71,10 @@ function Hunt.TrackHut(v)
     end
     persist(v,"_wickerPigHut")
 end
-function Hunt.Protected(pig)
-    local c=pig.components
-    local home=c.homeseeker and c.homeseeker.home
-    local f=c.follower
-    return pig._wickerPigCustody=="protected" or f and (f:GetLeader() or f.cached_player_leader_userid)
-        or home and home._wickerPigHut~="wild" or pig.franken or pig:HasAnyTag("guard","shadowthrall_parasite_hosted")
-end
+local Claims=require("wicker_pig_claims")
+local credit,label=Claims.Credit,Claims.Label
+Hunt.Protected,Hunt.RestoreClaim=Claims.Protected,Claims.RestoreClaim
 
-local function credit(kind)
-    if type(kind)~="string" then return end
-    local id,n=kind:match("^werepig_loot/(%d+)/(%d+)$")
-    return tonumber(id),tonumber(n)
-end
-local function label(id,n) return "werepig_loot/"..id.."/"..n end
-
--- An automatic stack merge is attributable only if both operands belong to
--- the same confirmed kill. A mixed pile stays where it is.
-function Hunt.RestoreClaim(state,item,kind)
-    local id,n=credit(kind)
-    local rows=state.fauna
-    if not id or item.components.inventoryitem.owner or size(item)~=n then rows[item]=nil;return end
-    local st=item.components.stackable
-    if st and not st._wickerHuntReceiver then
-        st._wickerHuntReceiver=true
-        local put=st.Put
-        st.Put=function(self,donor,...)
-            local source,from=credit(rows[donor])
-            local dest,before=credit(rows[item])
-            local old=self:StackSize()
-            local known=dest and dest==source and old==before and donor:IsValid() and size(donor)==from
-            local function settle(...)
-                if item:IsValid() and self:StackSize()>old then
-                    local left=donor:IsValid() and size(donor) or 0
-                    rows[item]=known and from-left==self:StackSize()-old and label(dest,self:StackSize()) or nil
-                    if source and donor:IsValid() then rows[donor]=label(source,left) end
-                end
-                return ...
-            end
-            return settle(put(self,donor,...))
-        end
-    end
-    item:ListenForEvent("onputininventory",function() rows[item]=nil end)
-end
 function Hunt.TrackPig(pig)
     pig._wickerPigCustody="wild"
     -- The prefab runs SetNormalPig before mod post-inits. Keep its current
@@ -127,7 +88,7 @@ function Hunt.TrackPig(pig)
     end
     pig:ListenForEvent("leaderchanged",function(_,data)
         local a,b=data and data.old,data and data.new
-        local village=require("wicker_pig_village")
+        local village=Claims
         if a and a:HasTag("player") and not village.OwnRecruit(pig,a)
             or b and b:HasTag("player") and not village.OwnRecruit(pig,b) then pig._wickerPigCustody="protected" end
     end)
@@ -141,7 +102,7 @@ function Hunt.TrackPig(pig)
         pig._wickerHuntKilled=last and last.id+1 or 1
         local p=pig:GetPosition()
         owner().huntResult={id=pig._wickerHuntKilled,x=p.x,z=p.z,day=TheWorld.state.cycles,produced={},collected={}}
-        if pig._wickerFeedingHouse==h then require("wicker_pig_village").Killed(pig,pig._wickerHuntKilled) end
+        if pig._wickerFeedingHouse==h then Claims.Killed(pig,pig._wickerHuntKilled) end
         h.werepigHunt=nil
     end
     pig:ListenForEvent("death",function(_,data)
@@ -168,7 +129,7 @@ local function session(h,pig,context)
         current={pig=pig}
         h.feedingHunt=current
     end
-    current.context=context
+    current.context,current.work=context,Hunt.WorkFeedingStrike
     pig._wickerFeedingHouse=h
     if h.wakeForDecision and not pig._wickerWatchesFeeding then
         pig._wickerWatchesFeeding=true

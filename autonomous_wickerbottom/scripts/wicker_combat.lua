@@ -15,7 +15,7 @@ end
 local function liveEnemy(actor,v,hunting,pond,recentHound)
     if not v or not v:IsValid() or protected(actor,v) or v:HasTag("brightmare_gestalt") then return false end
     local c=v.components
-    if v.prefab=="pigman" and v:HasTag("werepig") and require("wicker_werepig_hunt").Protected(v) then return false end
+    if v.prefab=="pigman" and v:HasTag("werepig") and require("wicker_pig_claims").Protected(v) then return false end
     return c.health and not c.health:IsDead() and not c.health:IsInvincible() and c.combat and
         (c.combat.target==actor or not c.combat.target and (hunting and v.prefab=="pigman" and v:HasTag("werepig")
             or pond and (v.prefab=="frog" or v.prefab=="mosquito") or recentHound and v.prefab=="hound"))
@@ -319,7 +319,7 @@ function Combat.Work(h,target,forHunt)
     if not target or not target:IsValid() then return false end
     local feeding=h.feedingHunt
     if not forHunt and feeding and feeding.pig==target then
-        return require("wicker_werepig_hunt").WorkFeedingStrike(h,target,feeding.context)
+        return feeding.work(h,target,feeding.context)
     end
     local guard=forHunt or h.werepigHunt and h.werepigHunt.pig==target and h.werepigHunt.guard
     if guard and not guard() then
@@ -332,7 +332,7 @@ function Combat.Work(h,target,forHunt)
         local timing=require("wicker_combat_timing")
         if timing.Kind(target) then
             if target.prefab=="pigman" and (h.manurePig==target or
-                (require("wicker_pig_village").Trip() or {}).pig==target) then return false end
+                (require("wicker_pig_claims").Trip() or {}).pig==target) then return false end
             return Combat.Encounter(h,target)
         end
         if target:HasTag("hound") or target.prefab=="lunarfrog" then return false end

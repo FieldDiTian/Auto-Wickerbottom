@@ -3,8 +3,9 @@
 local Fuel=require("wicker_light_fuel")
 local Search=require("wicker_trade_search")
 local Rations=require("wicker_rations")
-local Storage=require("wicker_storage")
+local Storage=require("wicker_inventory")
 local Equipped=require("wicker_equipped_light")
+local Hunger=require("robot/homeostasis").Hunger
 local Exp={}
 local STEP,SIGHT=11,21
 local NEXT_BEARING=4*(3-math.sqrt(5)) -- golden angle in eighths of a turn
@@ -310,7 +311,7 @@ local function readyAtHome(h,s)
     end
     if s.hounds or hazard(h) or s.retreat then return waiting("威胁解除后再出发 / Waiting for the danger to pass") end
     local commanded=h.playerOrder and h.playerOrder.kind=="bulbs"
-    if s.commandSurvival or s.need and (not commanded or h.actor.components.hunger:GetPercent()<.32
+    if s.commandSurvival or s.need and (not commanded or h.actor.components.hunger:GetPercent()<Hunger.LOW
         or h.actor.components.health:GetPercentWithPenalty()<.5) then
         return waiting("需先补足自身状态 / Recovering before the cave trip")
     end
@@ -448,7 +449,7 @@ function Exp.Observe(h,s)
         t.goal=math.min(t.goal,currentBatch)
         local homeETA=distance(h,vec(t.home))/math.max(1,h.actor.components.locomotor:GetRunSpeed())*1.6
         local surveySteps=t.orderId and math.ceil((t.surfaceRadius or 96)/STEP)+8 or 15
-        if hazard(h) or h.actor.components.hunger:GetPercent()<.32 or total<60+homeETA or not TheWorld.state.isday
+        if hazard(h) or h.actor.components.hunger:GetPercent()<Hunger.LOW or total<60+homeETA or not TheWorld.state.isday
             or s.untilDark and s.untilDark<homeETA+12
             or (not ptSeen and (t.surfaceSteps or 0)>=surveySteps) or t.goal<=0 then
             step,reason="turn_back","surface supplies, daylight or search budget changed"

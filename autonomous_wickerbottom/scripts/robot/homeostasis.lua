@@ -34,6 +34,24 @@ Homeostasis.SetPoints={
     heat=15,
     wet={start=.35,full=1},
 }
+-- Named hunger and health bands shared by every layer. A module that asks
+-- "is she hungry enough to ..." uses one of these, so arbitration, the
+-- ranker and the workers agree where each band starts. Values are fractions
+-- of the stat's maximum; each comparison keeps its original direction.
+Homeostasis.Hunger={
+    EMPTY=.05,     -- nearly starving: even poor food is worth its cost
+    REMEDY=.12,    -- a ready meal may outrank the Guide's order
+    CRISIS=.15,    -- eat carried food while sheltering from danger
+    CRITICAL=.26,  -- eat now: camp rations, prepared food, the nearest crop
+    LOW=.32,       -- eat before continuing or starting an outing
+    NEED=.36,      -- a meal is a need, ahead of the health check
+    URGENT=.40,    -- food is urgent: optional work yields to eating
+    TOPUP=.70,     -- below this a meal is welcome
+}
+Homeostasis.Health={
+    INJURED=.40,   -- a ready treatment may outrank the Guide's order
+    NEED=.65,      -- healing food is a need when not hungry
+}
 Homeostasis.CommandSurvival=.75
 Homeostasis.Horizon=120
 
@@ -115,14 +133,16 @@ function Homeostasis.Evaluate(v,ctx)
     -- Freezing or overheating costs health every second and is quick to stop.
     -- Keep enough health in reserve to survive one darkness hit at night.
     elseif (danger=="cold" or danger=="hot") and (v.health.pct<.8 or deathTTC<60) then override,why=true,danger
-    elseif (danger=="pursuit" or danger=="pond_animals") and v.health.pct<.35 then override,why=true,"low health under attack"
-    elseif deathTTC<20 then override,why=true,"health falling fast" end
+    elseif (danger=="pursuit" or danger=="pond_animals") and v.health.pct<.35 then override,why=true,"injured_pursuit"
+    elseif deathTTC<20 then override,why=true,"health_drop" end
 
     local top=ranked[1]
     local naughty=v.naughty
     return {
         drives=d,ranked=ranked,top=top,rules=rules,
-        override=override,overrideReason=why,
+        override=override,overrideKind=why,
+        overrideReason=why=="injured_pursuit" and "low health under attack"
+            or why=="health_drop" and "health falling fast" or why,
         commandSurvival=override or (top~=nil and top.urgency>=Homeostasis.CommandSurvival
             and (top.var=="hunger" or top.var=="health" or top.var=="cold" or top.var=="heat")),
         noOptionalKills=naughty~=nil and naughty.threshold~=nil and naughty.actions>=naughty.threshold-6,
@@ -138,10 +158,10 @@ end
 -- threshold, so the danger itself flickers.
 function Homeostasis.Hold(held,result,danger,lingering)
     if held and (danger==held or lingering
-        or held=="low health under attack" and (danger=="pursuit" or danger=="pond_animals")) then
+        or held=="injured_pursuit" and (danger=="pursuit" or danger=="pond_animals")) then
         return true,held
     end
-    if result and result.override then return true,result.overrideReason end
+    if result and result.override then return true,result.overrideKind end
     return false,nil
 end
 

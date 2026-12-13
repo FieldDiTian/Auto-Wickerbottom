@@ -65,8 +65,8 @@ function TheSim:FindEntities(x,y,z,r,must,omit,any)
     end
     return found
 end
-package.loaded.wicker_survival={NightWindow=function()return daylight,30 end}
-package.loaded.wicker_meals={NeedsFood=function()return need end}
+package.loaded.wicker_light_budget={NightWindow=function()return daylight,30 end}
+package.loaded.wicker_food_policy={NeedsFood=function()return need end}
 local function reset()
     clock,daylight,warning,base,here,food,world,space,blocked,illuminated,need,action,keep=
         0,120,false,pos(0),pos(0),{berries=13},{},true,no,yes,"hunger",nil,{berries=13}

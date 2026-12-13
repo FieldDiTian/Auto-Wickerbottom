@@ -2,7 +2,7 @@ local Books=require("wicker_books")
 local Farm=require("wicker_farm")
 local Moisture=require("wicker_field_moisture")
 local Dark=require("wicker_dark")
-local Forage=require("wicker_foraging")
+local Forage=require("wicker_field_safety")
 local Area=require("wicker_command_area")
 local Field={}
 local specificSeeds={}
@@ -54,7 +54,7 @@ end
 
 -- When the plot is done, leftover seeds go back to the ice box.
 local function returnSeeds(h)
-    local Storage=require("wicker_storage")
+    local Storage=require("wicker_inventory")
     local inv=h.actor.components.inventory
     for _,src in ipairs({inv,inv:GetOverflowContainer()}) do
         for slot=1,src:GetNumSlots() do

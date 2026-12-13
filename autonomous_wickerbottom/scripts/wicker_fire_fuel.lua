@@ -1,0 +1,152 @@
+local Forage=require("wicker_field_safety")
+local Stock=require("wicker_camp_stock")
+local Hunger=require("robot/homeostasis").Hunger
+local Fuel={}
+local WARMTH = {firepit=true, campfire=true, stafflight=true, dragonflyfurnace=true}
+local EXCLUDE = {"INLIMBO","FX","NOCLICK","burnt"}
+
+local function closest(actor, radius, predicate, tags)
+    local x,y,z = actor.Transform:GetWorldPosition()
+    local best, dist
+    for _, ent in ipairs(TheSim:FindEntities(x,y,z,radius,tags,EXCLUDE)) do
+        if ent ~= actor and predicate(ent) then
+            local d = actor:GetDistanceSqToInst(ent)
+            if not dist or d < dist then best, dist = ent, d end
+        end
+    end
+    return best
+end
+
+function Fuel.IsSupply(hat,item)
+    local f=hat and hat.components.fueled
+    local fuel=item and (item.components.fuel or item.components.fueler)
+    return f~=nil and fuel~=nil and not item.prefab:match("^winter_ornament") and
+        not (item.components.inventoryitem and item.components.inventoryitem.islockedinslot) and f:CanAcceptFuelItem(item)
+end
+
+local function allowedFuel(target,item)
+    local f=target.components.fueled
+    local fuel=item.components.fuel or item.components.fueler
+    if not fuel then return false end
+    if target.prefab=="minerhat" or target.prefab=="lantern" then return Fuel.IsSupply(target,item) end
+    return f and f:CanAcceptFuelItem(item) and (f.fueltype~=FUELTYPE.BURNABLE or
+        f.secondaryfueltype and f.secondaryfueltype==fuel.fueltype or item.prefab=="log" or item.prefab=="driftwood_log" or item.prefab=="glommerfuel" or
+        item.prefab=="cutgrass" or item.prefab=="twigs" or item.prefab=="pinecone" or item.prefab=="charcoal")
+end
+
+local function torchAmount(actor,prefab)
+    local r=GetValidRecipe("torch")
+    for _,ing in ipairs(r and r.ingredients or {}) do
+        if ing.type==prefab then return math.max(1,RoundBiasedUp(ing.amount*actor.components.builder.ingredientmod)) end
+    end
+    return 0
+end
+
+local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdded)
+    local actor=house.actor
+    -- A numeric demand is the fuel actually needed for the remaining night.
+    -- Re-read it at the chest and at the fire: daylight or another player
+    -- can remove the need during either native action.
+    local function demand() return target:IsValid() and (not required or required()) end
+    local budget=demand()
+    if not budget then return false end
+    local function spare(v,fromStock)
+        if not target:IsValid() or not v:IsValid() or not allowedFuel(target,v) then return false end
+        if v.components.edible and actor.components.eater:PrefersToEat(v) and v.components.edible:GetHunger(actor)>0
+            and actor.components.hunger:GetPercent()<Hunger.URGENT then return false end
+        local temp=actor.components.temperature
+        local freezingAtHearth=WARMTH[target.prefab] and temp and temp.IsFreezing
+            and (temp:IsFreezing() or house.rewarming and temp:GetCurrent()<12)
+        if saveTorch and not fromStock and not freezingAtHearth then
+            local need=torchAmount(actor,v.prefab)
+            if need>0 and not actor.components.inventory:Has(v.prefab,need+1) then return false end
+        end
+        local reserved=house:reserved(v.prefab)
+        return reserved==0 or (house:counts()[v.prefab] or 0)>reserved
+    end
+    local item,value=nil,0
+    local function consider(v)
+        if item and v.prefab=="glommerfuel" and item.prefab~="glommerfuel" then return end
+        local component=v.components.fuel or v.components.fueler
+        local n=(component.fuelvalue or 0)*(v:GetIsWet() and TUNING.WET_FUEL_PENALTY or 1)
+        if type(budget)=="number" then
+            local f=target.components.fueled
+            n=n*(f.bonusmult or 1)*(f.multfn and f.multfn(target,v) or 1)
+            local mastery=actor.components.fuelmaster
+            if mastery then n=n*mastery:GetBonusMult(v,target) end
+        end
+        local enough=type(budget)=="number" and value>=budget
+        if n>0 and (item and item.prefab=="glommerfuel" and v.prefab~="glommerfuel" or
+            enough and n>=budget and n<value or not enough and n>value) then item,value=v,n end
+    end
+    for _,v in ipairs(actor.components.inventory:FindItems(function(v) return spare(v,false) end)) do consider(v) end
+    if not item and fromStores then
+        -- A trip to a chest should also bring fuel for the next top-up.
+        -- Comparing loose items in the pack only needs the current shortfall.
+        if type(budget)=="number" and (WARMTH[target.prefab] or COOLING[target.prefab]) then
+            budget=math.max(budget,4*TUNING.SEG_TIME)
+        end
+        house:eachStock(function(v,held)
+            local owner=v.components.inventoryitem and v.components.inventoryitem.owner
+            if not held and (not owner or house:available(owner)) and spare(v,true) then consider(v) end
+        end)
+        if item then
+            if inspect then return true end
+            local candidate=item.prefab
+            local qty=1
+            if type(budget)=="number" then
+                qty=math.min(math.ceil(budget/value),math.max(1,(house:counts()[candidate] or 0)-house:reserved(candidate)))
+                if candidate=="log" and (WARMTH[target.prefab] or COOLING[target.prefab]) then
+                    qty=math.max(qty,math.min(Stock.WoodGoal(),(house:counts().log or 0)-house:reserved("log")))
+                elseif candidate=="nitre" and COOLING[target.prefab] then
+                    -- Keep enough nitre for two more visits before crossing the settlement again.
+                    qty=math.max(qty,math.min(3,(house:counts().nitre or 0)-house:reserved("nitre")))
+                end
+            end
+            local function stillShort()
+                local missing=demand()
+                return missing and (type(missing)=="number" or target.components.fueled:GetPercent()<.4)
+            end
+            local keep=saveTorch and torchAmount(actor,candidate) or 0
+            if house:fetch(candidate,qty+keep,stillShort,function(v) return spare(v,true) end) then return true end
+            item=nil
+        end
+        local drop=closest(actor,16,function(v)
+            local ii=v.components.inventoryitem
+            return ii and not ii.owner and house:available(v) and spare(v) and Forage.SafePoint(actor,v:GetPosition())
+        end,{"_inventoryitem"})
+        if drop and (inspect or house:pickup(drop,function() return demand() and spare(drop) and target.components.fueled:GetPercent()<.4 end)) then return true end
+    end
+    if not item then return false end
+    if inspect then return true end
+    local before=target.components.fueled.currentfuel
+    local function valid() return demand() and spare(item) and item.components.inventoryitem:GetGrandOwner()==actor end
+    local function settled()
+        if target:IsValid() and target.components.fueled.currentfuel>before then
+            if onAdded then onAdded() end
+            return true
+        end
+        return false
+    end
+    return house:action(target,ACTIONS.ADDFUEL,item,valid,settled) or house:action(target,ACTIONS.ADDWETFUEL,item,valid,settled)
+end
+
+Fuel.UseFuel=useFuel
+
+function Fuel.FuelForRoast(h,fire,seconds,needed,inspect)
+    local function missing()
+        local home=h.materialHome
+        if not home or not fire:IsValid() or fire.prefab~="firepit" or fire:GetPosition():Dist(home)>20
+            or not fire.components.cooker or not h:available(fire) or needed and not needed() then return end
+        local f=fire.components.fueled
+        if f then
+            local short=(seconds+3)*f.rate*f.rate_modifiers:Get()-f.currentfuel
+            if short>0 then return short end
+        end
+    end
+    return useFuel(h,fire,true,true,missing,inspect)
+end
+
+Fuel.Closest,Fuel.TorchAmount=closest,torchAmount
+Fuel.Warmth,Fuel.Exclude=WARMTH,EXCLUDE
+return Fuel

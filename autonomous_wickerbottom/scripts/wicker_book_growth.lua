@@ -98,7 +98,7 @@ local function walkable(actor,p)
     if not require("wicker_land_navigation").Ground(p) then return false end
     local q=actor:GetPosition()
     if p:DistSq(q)>1 and not TheWorld.Pathfinder:IsClear(q.x,0,q.z,p.x,0,p.z,actor.components.locomotor.pathcaps or {}) then return false end
-    return require("wicker_foraging").SafeAt(actor,p)
+    return require("wicker_field_safety").SafeAt(actor,p)
 end
 
 Growth.CanStand=walkable

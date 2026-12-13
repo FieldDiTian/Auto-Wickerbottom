@@ -71,9 +71,6 @@ local function run()
     end
     error("order failed to settle")
 end
-assert(Cook.SourceRank(true)==0 and Cook.SourceRank(false,{prefab="saltbox"})==1
-    and Cook.SourceRank(false,{prefab="icebox"})==2 and Cook.SourceRank(false,{prefab="treasurechest"})==3,
-    "ingredients come from her pack, then the salt box, then the ice box")
 -- One round plans every free pot against one shared stock. B and C both
 -- need the only egg, and A would tie with an unlisted dish if it used the
 -- egg, so A takes the vegetable and B the egg. The spare filler is a team
@@ -119,7 +116,7 @@ for _,pot in ipairs(h.nearby) do
     if pot.components.stewer:IsCooking() then
         pot.components.stewer.phase="done"
         local r=require("cooking").recipes.cookpot[pot.components.stewer.product]
-        Cook.Harvested(owner.meals.pending[tostring(pot.GUID)],false,0,1)
+        require("wicker_cook_job").Harvested(owner.playerOrder,owner.meals.pending[tostring(pot.GUID)],false,0,1)
         pot.components.stewer.product,pot.components.stewer.phase=nil,nil
         owner.meals.pending[tostring(pot.GUID)]=nil
     end

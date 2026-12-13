@@ -1,5 +1,6 @@
 local Knowledge=require("wicker_knowledge")
 local Meals=require("wicker_meals")
+local Hunger=require("robot/homeostasis").Hunger
 local Medicine={}
 local trigger=.55
 local function stack(v) return v:IsValid() and (v.components.stackable and v.components.stackable:StackSize() or 1) or 0 end
@@ -7,7 +8,7 @@ local function stack(v) return v:IsValid() and (v.components.stackable and v.com
 local function needs(actor)
     local c=actor.components
     return c.health.canheal and not c.health:IsDead() and c.health:GetPercentWithPenalty()<=trigger
-        and c.hunger:GetPercent()>=.15 and not actor:HasTag("playerghost")
+        and c.hunger:GetPercent()>=Hunger.CRISIS and not actor:HasTag("playerghost")
 end
 
 local function doseFor(actor,v)
@@ -35,7 +36,7 @@ end
 local function shelf(h,v)
     local ii=v.components.inventoryitem
     local source=ii and ii.owner
-    return source and require("wicker_storage").Usable(h,source) and source
+    return source and require("wicker_inventory").Usable(h,source) and source
 end
 
 local function safeTrip(h,home,source)
@@ -43,9 +44,9 @@ local function safeTrip(h,home,source)
     local p,q=h.actor:GetPosition(),source:GetPosition()
     local distance=p:Dist(q)
     local near=distance>1.5 and q+(p-q)*(1.5/distance) or p
-    if not require("wicker_foraging").SafeAt(h.actor,near) then return false end
+    if not require("wicker_field_safety").SafeAt(h.actor,near) then return false end
     if distance<=4 then return true end
-    return require("wicker_foraging").SupplyTrip(h,near,source.prefab)~=nil
+    return require("wicker_field_trip").SupplyTrip(h,near,source.prefab)~=nil
 end
 
 local function quiet(h,s)

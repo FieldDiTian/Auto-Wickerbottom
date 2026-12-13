@@ -2,8 +2,8 @@
 -- BufferedActions, callbacks and entity pointers belong to this session only.
 local Machine = {}
 local History = require("wicker_history")
+local Tasks = require("robot/tasks")
 Machine.__index = Machine
-Machine.Individual={recover_pot=true,feed_beefalo=true,care_beefalo=true,tend=true,harvest=true,gather=true}
 
 local function visit(saved,fn)
     if not saved then return end
@@ -70,7 +70,7 @@ function Machine.new(clock, emit, saved, refsResolved)
         if b and b.site then self.subjects[id]=b.round or b.site
         elseif b and b.guid and refsResolved then
             self.subjects[id]=b.group and b.group.."/"..b.guid or b.guid
-        elseif Machine.Individual[id] or id=="resources" then
+        elseif Tasks.BoundTarget(id) then
             self.paused[id]=nil
             emit("retired",task,"saved target could not be identified")
         end
@@ -96,6 +96,22 @@ function Machine:Chore()
     for _,record in pairs(self.paused) do
         if record.chore then return record end
     end
+end
+
+function Machine:ReconcileChore(byID,autonomous,ordinary)
+    local chore=self:Chore()
+    -- Older saves recorded the active native action but had no commitment flag.
+    local legacy=self.legacyCurrent
+    if legacy and (chore or self.paused[legacy.id]~=legacy) then self.legacyCurrent=nil
+    elseif legacy and byID[legacy.id] and autonomous then
+        local option=byID[legacy.id]
+        if ordinary(option) and self.subjects[legacy.id]==option.subject then
+            legacy.chore=true
+            chore=legacy
+        end
+        self.legacyCurrent=nil
+    end
+    return chore
 end
 
 -- Patience for a started chore that cannot go on. A parked or failed chore
@@ -145,7 +161,7 @@ function Machine:Consider(option,snapshot)
             prior=copy
         end
         self.choice={old=old,id=option.id,prior=prior,mode=self.mode,phase=self.phase,at=snapshot,
-            cause=option.id=="hound_shelter" and "hound warning" or option.reason}
+            cause=Tasks.InterruptCause(option)}
         self.paused[old.id]=old
         self.current=nil
     end
@@ -180,7 +196,7 @@ function Machine:Begin(option, snapshot)
             self.emit("retired",self.paused[id],"previous target replaced",snapshot)
             self.paused[id]=nil
         end
-        self.blocked[id],self.retries[id]=nil,nil
+        self.blocked[id],self.retries[id],self.stalls[id]=nil,nil,nil
     end
     self.subjects[id]=option.subject
     if self.momentum and self.momentum.id~=id then self.momentum=nil end
@@ -213,7 +229,7 @@ function Machine:Begin(option, snapshot)
     self.current.wait=nil
     self.current.reason,self.current.tier,self.current.priority=option.reason,option.tier,option.priority
     self.current.cost, self.current.eta = option.cost, option.eta
-    self.mode = option.id=="survive_ghost" and "ghost" or option.tier==5 and "emergency" or "preparing"
+    self.mode = Tasks.Mode(option.id) or option.tier==5 and "emergency" or "preparing"
     self.phase="prepare"
     if not self.waitProbe then
         local event=record and "resumed" or "selected"
@@ -228,9 +244,7 @@ end
 -- task within 20 s without one confirmed step hold it for 5 s, doubling to a
 -- minute. Survival reflexes and the forced move keep their own handling.
 local STALL_WINDOW,STALL_LIMIT,STALL_FIRST,STALL_CAP=20,3,5,60
-local function exemptFromStall(id)
-    return id=="force_move" or id:match("^survive_")~=nil or id=="retreat_recover" or id=="giant_raid" or id=="hound_shelter"
-end
+local exemptFromStall=Tasks.StallExempt
 local function noteStall(self,record,reason)
     local id,now=record.id,self.clock()
     local st=self.stalls[id]
@@ -279,11 +293,19 @@ function Machine:Finish(event, reason, snapshot)
 end
 
 function Machine:Reconcile(candidates, snapshot, stillRelevant, observedGoal, suspended)
+    -- A failed attempt with no confirmed step may have no paused record.
+    -- Drop retry state as soon as a new concrete subject is offered, before
+    -- Available can exclude it. Preserve per-kind stalls for unbound tasks.
+    for id,option in pairs(candidates) do
+        if option.subject and self.subjects[id] and option.subject~=self.subjects[id] then
+            self.stalls[id],self.blocked[id],self.retries[id]=nil,nil,nil
+        end
+    end
     for id,record in pairs(self.paused) do
         local candidate=candidates[id]
         local replaced=candidate and self.subjects[id] and candidate.subject and self.subjects[id]~=candidate.subject
         if not (suspended and suspended(record)) and (replaced or not candidate and not (stillRelevant and stillRelevant(id,record))) then
-            self.paused[id],self.blocked[id],self.subjects[id],self.retries[id]=nil,nil,nil,nil
+            self.paused[id],self.blocked[id],self.subjects[id],self.retries[id],self.stalls[id]=nil,nil,nil,nil,nil
             local reason=observedGoal and observedGoal(id,record,replaced)
             self.emit(reason and "completed" or "retired",record,reason or (replaced and "previous target replaced" or "goal no longer observed"),snapshot)
         end

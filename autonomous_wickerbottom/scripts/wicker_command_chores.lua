@@ -1,4 +1,4 @@
-local Storage=require("wicker_storage")
+local Storage=require("wicker_inventory")
 local Chores={}
 
 local function bulbs(h,s,o)

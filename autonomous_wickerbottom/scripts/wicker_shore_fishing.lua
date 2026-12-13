@@ -120,7 +120,7 @@ local function lightForTrip(h,s,p)
 end
 local function safe(h,s,p)
     return s.home and not s.hounds and not s.danger and not s.need and p:DistSq(s.home)<=34^2
-        and lightForTrip(h,s,p) and require("wicker_foraging").SafeAt(h.actor,p) and Dark.SafeApproach(h.actor,p,40)
+        and lightForTrip(h,s,p) and require("wicker_field_safety").SafeAt(h.actor,p) and Dark.SafeApproach(h.actor,p,40)
 end
 local function castable(h,p,q,range)
     if p:DistSq(q)>range^2 or not openWater(q) or p:DistSq(q)<4 then return false end

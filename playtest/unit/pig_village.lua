@@ -31,7 +31,7 @@ function inv:GetItemInSlot(i)
     for _,r in ipairs(rows) do if r.held then n=n+1;if n==i then return r.v end end end
 end
 package.loaded.wicker_light_fuel={BulbReserve=function()return 3 end}
-package.loaded.wicker_rations={PerishRate=function()return 1 end}
+package.loaded.wicker_perish={PerishRate=function()return 1 end}
 local demand=3
 package.loaded.wicker_farm_nutrients={VillageSupplyGap=function()return demand end,ManureSupplyGap=function()return demand end}
 local function add(name,qty,life,grade,carry)
@@ -288,7 +288,7 @@ for i=1,2 do
 end
 assert(t.lootPicked.meat==2 and t.lootPicked.pigskin==1 and o.huntResult.collected.meat==2)
 here=s.home
-local storage=require("wicker_storage")
+local storage=require("wicker_inventory")
 local oldRows=storage.PackSurplus
 local citems={}
 local function chest(name)

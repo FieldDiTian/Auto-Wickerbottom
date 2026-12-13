@@ -186,7 +186,7 @@ local function visibleBooks(player, quill, ticket)
         inspect(inventory:GetOverflowContainer())
         local home = world.wicker_hearth and world.wicker_hearth:GetHome()
         if home then
-            local radius = require("wicker_storage").RADIUS
+            local radius = require("wicker_home_range").StorageRadius
             for _, station in ipairs(TheSim:FindEntities(home.x,0,home.z,radius,{"structure"},{"INLIMBO","burnt","fire"})) do
                 if station.prefab == "bookstation" then inspect(station.components.container) end
             end
@@ -215,11 +215,12 @@ local function visibleDishes(player,quill,ticket)
     end
     local recipes=require("wicker_command_recipes")
     local state=TheWorld.components.wicker_survivor
-    local pages=recipes.CatalogPages(recipes.Available(),state and state.preferredDishes,
+    local available,cookers=recipes.Available()
+    local pages=recipes.CatalogPages(available,state and state.preferredDishes,
         state and state.playerDishes,state and state.playerPins)
     for i,page in ipairs(pages) do
         api.SendModRPCToClient(api.GetClientModRPC(namespace,"dish_list"),player.userid,ticket,i,#pages,
-            table.concat(page.ids,","),table.concat(page.diet,","),table.concat(page.stats,","),table.concat(page.player,","))
+            table.concat(page.ids,","),table.concat(page.diet,","),table.concat(page.stats,","),table.concat(page.player,","),table.concat(cookers,","))
     end
 end
 
@@ -293,9 +294,10 @@ local function submitCookbook(player,quill,ticket,orderWire,dietWire,baseline,at
             message="已清空玩家的菜单 / The player’s menu was cleared"
         else
             local dishes,pins=require("wicker_dish_pins").Split(require("wicker_command_recipes").Decode(orderWire))
-            dishes=dishes and require("wicker_command_recipes").Selection(dishes)
+            local available,cookers=require("wicker_command_recipes").Available()
+            dishes=dishes and require("wicker_command_recipes").Selection(dishes,available)
             if not dishes then return reply(false,"请选择她的锅能做的料理 / Choose dishes her crock pots can make") end
-            local clean,why=require("wicker_dish_pins").Validate(pins,dishes)
+            local clean,why=require("wicker_dish_pins").Validate(pins,dishes,cookers)
             if not clean then return reply(false,why) end
             state.playerDishes,state.playerPins=dishes,next(clean) and clean or nil
             message="已保存玩家的菜单 / The player’s menu was saved"
@@ -627,8 +629,8 @@ function Quill.Register(env)
         if type(message) == "string" then ChatHistory:OnSystemMessage(message) end
     end)
     env.AddClientModRPCHandler(namespace,"book_list",refreshLibrary)
-    env.AddClientModRPCHandler(namespace,"dish_list",function(ticket,index,total,data,diet,stats,player)
-        require("wicker_quill_dialogs").DishList(ticket,index,total,data,diet,stats,player)
+    env.AddClientModRPCHandler(namespace,"dish_list",function(ticket,index,total,data,diet,stats,player,cookers)
+        require("wicker_quill_dialogs").DishList(ticket,index,total,data,diet,stats,player,cookers)
     end)
     env.AddClientModRPCHandler(namespace,"cookbook_result",function(ticket,ok,message,latest,attempt)
         if ok=="ok" then ok=true elseif ok=="error" or ok==nil then ok=false end

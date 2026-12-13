@@ -43,7 +43,7 @@ TheWorld={state={cycles=0,time=0},components={wicker_survivor=owner,wicker_heart
         IsPointNearHole=no,IsGroundTargetBlocked=no},
     Pathfinder={IsClear=yes}}
 package.loaded.wicker_dark={WorkAccess=yes}
-package.loaded.wicker_foraging={SafeAt=function(_,p)return pass(p.x,p.z) end}
+package.loaded.wicker_field_safety={SafeAt=function(_,p)return pass(p.x,p.z) end}
 local Books=require("wicker_books")
 local actor={components={},HasTag=no,IsValid=yes,GetPosition=function()return pos end,
     GetDistanceSqToInst=function(_,v)return pos:DistSq(v:GetPosition()) end,

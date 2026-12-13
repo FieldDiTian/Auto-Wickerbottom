@@ -68,7 +68,7 @@ package.loaded.wicker_farm_water={Work=function(h,tile,needed,done)
     action={action="POUR",point=tile,valid=needed,settled=done};return true
 end}
 package.loaded.wicker_books={Rules={book_silviculture=true}}
-package.loaded.wicker_foraging={SafeAt=yes}
+package.loaded.wicker_field_safety={SafeAt=yes}
 package.loaded.wicker_dark={WorkAccess=yes}
 local Field=require("wicker_command_field")
 local actor={components={inventory={GetNumSlots=function()return 0 end,GetOverflowContainer=function()end}},

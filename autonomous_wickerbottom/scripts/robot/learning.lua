@@ -7,9 +7,8 @@
 -- 2. Command durations: an exponential average per Guide order kind, shown as
 --    an ETA in the Guide status.
 -- 3. Skill outcomes: success, failure and interruption counts per task id and
---    season, kept for the status report and offline analysis. The existing
---    wicker_experience estimates (duration, failure risk, light use) remain
---    the planner's predictive model.
+--    season. A routine chore with no more specific failure estimate may
+--    use these counts once there are at least three completed trials.
 -- Data lives on the world's wicker_experience component and saves with it.
 local Learning={}
 
@@ -30,6 +29,11 @@ local function store()
     return r
 end
 Learning.Store=store
+
+local function enabled()
+    local model=TheWorld and TheWorld.components.wicker_experience
+    return model and model.enabled
+end
 
 local function today()
     local w=TheWorld and TheWorld.state
@@ -89,6 +93,7 @@ end
 
 -- A score penalty for routine chores. Zero for unknown or safe places.
 function Learning.TravelPenalty(option)
+    if not enabled() then return 0 end
     local x,z=targetPoint(option)
     if not x then return 0 end
     local w=Learning.Hazard(x,z)
@@ -132,6 +137,7 @@ function Learning.OrderFinished(o,ok)
 end
 
 function Learning.OrderETA(kind)
+    if not enabled() then return nil end
     local r=store()
     local row=r and r.orders[kind]
     return row and row.mean and row.ok>=1 and row.mean or nil
@@ -162,6 +168,14 @@ function Learning.SuccessRate(id)
     local n=row.completed+row.failed
     if n<3 then return nil end
     return (row.completed+1)/(n+2)
+end
+
+function Learning.FailureRisk(model,key,id,tier)
+    if not model.enabled then return 0 end
+    local specific=model:Predict(key,"failure",nil)
+    if specific~=nil then return specific end
+    local rate=tier and tier<=2 and Learning.SuccessRate(id)
+    return rate and 1-rate or 0
 end
 
 return Learning

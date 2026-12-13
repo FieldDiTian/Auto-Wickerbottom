@@ -10,26 +10,23 @@ function Training.Name(goal) return names[goal] end
 
 function Training.Valid(goal) return names[goal]~=nil end
 
-function Training.Goal(cow)
-    local plan=cow.components.wicker_beefalo_training
-    return plan and plan.goal
-end
+local Home=require("wicker_beefalo_home")
+Training.Goal=Home.Goal
 
 function Training.Assign(h,s,goal)
     if not names[goal] then return "failed","未知的驯牛方向 / Unknown training tendency" end
     if not s.home then return false,"等候家园火堆 / Waiting for the home hearth" end
-    local care=require("wicker_beefalo_care")
     local best,priority,distance
     local finished=false
     for _,cow in ipairs(h.nearby) do
         if cow.prefab=="beefalo" and cow:IsValid() and cow.components.wicker_beefalo_training then
-            if care.Resident(h,cow,true) then
+            if Home.Resident(h,cow,true) then
                 local p=Training.Goal(cow) and 1 or 0
                 local d=h.actor:GetDistanceSqToInst(cow)
                 if not best or p>priority or p==priority and (d<distance or d==distance and cow.GUID<best.GUID) then
                     best,priority,distance=cow,p,d
                 end
-            elseif cow.components.domesticatable:IsDomesticated() and care.AtHome(h,cow) then
+            elseif cow.components.domesticatable:IsDomesticated() and Home.AtHome(h,cow) then
                 finished=true
             end
         end

@@ -35,7 +35,15 @@ local C=require("wicker_wetcold")
 local original=0
 local S={PreparationReason=function() return "original" end,Prepare=function() original=original+1;return "original" end,
     Emergency=function() return "existing emergency" end}
-C.Install(S); C.Install(S)
+local fallback=S
+package.loaded.wicker_provisions={Reason=function(_,...)return fallback.PreparationReason(...)end,
+    Work=function(_,...)return fallback.Prepare(...)end}
+local policy=require("wicker_survival_policy")
+local base={BaseEmergency=fallback.Emergency}
+S={PreparationReason=function(...)return policy.Reason(base,...)end,
+   Prepare=function(...)return policy.Prepare(base,...)end,
+   Emergency=function(...)return policy.Emergency(base,...)end}
+assert(C.Work and not C.Install and not base.Prepare)
 assert(S.PreparationReason(h)=="wet and cooling toward freezing")
 assert(S.Prepare(h,pt(0)) and issued.action==ACTIONS.EQUIP and issued.item==coat)
 inv.head=coat

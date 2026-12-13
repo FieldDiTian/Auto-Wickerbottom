@@ -12,7 +12,7 @@ local function item(name,n,product)
     else v.components.edible={GetHunger=function()return 25 end} end
     return v
 end
-package.loaded.wicker_meals={SafeFood=function(_,v)return v.components.edible~=nil end}
+package.loaded.wicker_food_policy={SafeFood=function(_,v)return v.components.edible~=nil end}
 local bag,slots,pantry={},{},{}
 local inv={GetOverflowContainer=no,CanAcceptCount=function()return 1 end}
 local c={GetNumSlots=function()return 3 end,IsOpenedByOthers=no,CanTakeItemInSlot=yes}

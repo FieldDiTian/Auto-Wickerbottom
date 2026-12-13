@@ -85,16 +85,16 @@ local raidFood=forage.RaidRation
 local checked=false
 forage.RaidRation=function(h,raid) checked=h==house and raid==plan;return checked end
 fullness=.10
-assert(R.Work(house,plan) and checked,"look for a permitted food run before starving near the defended base")
+assert(R.Work(house,plan,require("wicker_survival").RaidSupplies) and checked,"look for a permitted food run before starving near the defended base")
 forage.RaidRation,fullness=raidFood,1
-assert(R.Work(house,plan) and action.action==ACTIONS.WALKTO and action.point:Dist(home)>15)
+assert(R.Work(house,plan,require("wicker_survival").RaidSupplies) and action.action==ACTIONS.WALKTO and action.point:Dist(home)>15)
 for _,v in ipairs(assets) do assert(action.point:Dist(v.pos)>8) end
 passable=false
 assert(not action.validfn())
-assert(not R.Work(house,plan))
+assert(not R.Work(house,plan,require("wicker_survival").RaidSupplies))
 passable=true
 pos=Vector3(65,0,0)
-assert(not R.Work(house,Raid.Observe(actor,home)) and not Raid.AllowsApproach(plan,pos,home))
+assert(not R.Work(house,Raid.Observe(actor,home),require("wicker_survival").RaidSupplies) and not Raid.AllowsApproach(plan,pos,home))
 local saved=state.wicker_survivor.retreat
 state.wicker_survivor={retreat={raid={}}}
 for k,v in pairs(saved.raid) do assert(type(v)~="table"); state.wicker_survivor.retreat.raid[k]=v end
@@ -137,7 +137,7 @@ state.sinkholespawner.targets={{next_warning=1,pos=Vector3(150,0,20)}}
 assert(not Raid.Observe(actor,home))
 state.sinkholespawner.targets[1].pos=Vector3(4,0,2)
 plan=Raid.Observe(actor,home)
-assert(plan.reason:find("Antlion") and R.Work(house,plan))
+assert(plan.reason:find("Antlion") and R.Work(house,plan,require("wicker_survival").RaidSupplies))
 assert(action.point:Dist(state.sinkholespawner.targets[1].pos)>14)
 state.sinkholespawner.targets={}
 local hole=ent("antlion_sinkhole",3,1,{NOCLICK=true})
@@ -185,26 +185,26 @@ pos=Vector3(17,0,3.5)
 assert(Raid.Hear(actor,home,{kind="deerclops",point=home}))
 plan=Raid.Observe(actor,home)
 locked=true
-assert(not R.Work(house,plan) and not switch)
+assert(not R.Work(house,plan,require("wicker_survival").RaidSupplies) and not switch)
 locked=false
-assert(R.Work(house,plan) and action.wickerStep=="RETREAT_RAID_GATE")
+assert(R.Work(house,plan,require("wicker_survival").RaidSupplies) and action.wickerStep=="RETREAT_RAID_GATE")
 pos=action.point; assert(pos.x<17 and inside(pos) and action.validfn())
-assert(R.Work(house,plan) and switch and not opened and not house.openGate)
+assert(R.Work(house,plan,require("wicker_survival").RaidSupplies) and switch and not opened and not house.openGate)
 switch()
 assert(house.openGate==gate and activations==1)
-assert(R.Work(house,plan) and action.wickerStep=="RETREAT_RAID_EXIT" and action.validfn())
+assert(R.Work(house,plan,require("wicker_survival").RaidSupplies) and action.wickerStep=="RETREAT_RAID_EXIT" and action.validfn())
 local exit=action.point
 pos=gate.pos
-assert(R.Work(house,plan) and action.wickerStep=="RETREAT_RAID_EXIT" and action.point:DistSq(exit)==0)
+assert(R.Work(house,plan,require("wicker_survival").RaidSupplies) and action.wickerStep=="RETREAT_RAID_EXIT" and action.point:DistSq(exit)==0)
 pos=exit
-assert(not inside(pos) and opened and R.Work(house,plan) and action.wickerStep=="RETREAT_RAID")
+assert(not inside(pos) and opened and R.Work(house,plan,require("wicker_survival").RaidSupplies) and action.wickerStep=="RETREAT_RAID")
 assert(opened and activations==1)
 -- When a teammate left the gate open, escape does not create a close receipt.
 house.openGate,house.exitPoint=nil,nil
 pos=Vector3(17,0,3.5)
-assert(R.Work(house,plan) and action.wickerStep=="RETREAT_RAID_GATE")
+assert(R.Work(house,plan,require("wicker_survival").RaidSupplies) and action.wickerStep=="RETREAT_RAID_GATE")
 pos=action.point
-assert(R.Work(house,plan) and action.wickerStep=="RETREAT_RAID_EXIT")
+assert(R.Work(house,plan,require("wicker_survival").RaidSupplies) and action.wickerStep=="RETREAT_RAID_EXIT")
 pos=action.point
 assert(not inside(pos) and opened and not house.openGate and activations==1)
 -- Clear of the firepit, but a structure 35 units from the survivor can still
@@ -212,9 +212,9 @@ assert(not inside(pos) and opened and not house.openGate and activations==1)
 TheWorld.Pathfinder.IsClear=function() return true end
 assets={ent("treasurechest",26,0,{structure=true})}
 pos=Vector3(61,0,0)
-assert(R.Work(house,plan) and action.wickerStep=="RETREAT_RAID" and action.point:Dist(assets[1].pos)>=45)
+assert(R.Work(house,plan,require("wicker_survival").RaidSupplies) and action.wickerStep=="RETREAT_RAID" and action.point:Dist(assets[1].pos)>=45)
 pos=action.point
-assert(not R.Work(house,plan))
+assert(not R.Work(house,plan,require("wicker_survival").RaidSupplies))
 print("PASS confined raid departure, native owned or player-open gate, locked gate, interrupted crossing and 40-unit structure exclusion")
 
 -- Outside a gate in a crowded compound, the first aisle leads toward home.
@@ -230,20 +230,20 @@ TheWorld.Pathfinder.IsClear=function(_,x,y,z,tx,ty,tz)
     local a,b=stepInAisle(x,z),stepInAisle(tx,tz)
     return a and b and math.abs(a-b)<=1
 end
-assert(R.Work(house,plan) and action.wickerStep=="RETREAT_RAID_DETOUR" and action.point:DistSq(aisle[2])==0)
+assert(R.Work(house,plan,require("wicker_survival").RaidSupplies) and action.wickerStep=="RETREAT_RAID_DETOUR" and action.point:DistSq(aisle[2])==0)
 local start=pos
 for i=2,#aisle do
     assert(action.validfn() and action.point:DistSq(aisle[i])==0)
     pos=action.point
     R.Result(house,action,true)
-    if i<#aisle then assert(R.Work(house,plan)) end
+    if i<#aisle then assert(R.Work(house,plan,require("wicker_survival").RaidSupplies)) end
 end
 assert(pos:Dist(home)>start:Dist(home))
 pos=start; state.wicker_survivor.retreat.raid.detour=nil
 TheSim.GetLightAtPoint=function(_,x) return x<11 and 0 or .8 end
-assert(not R.Work(house,plan),"the only available aisle is dark")
+assert(not R.Work(house,plan,require("wicker_survival").RaidSupplies),"the only available aisle is dark")
 TheSim.GetLightAtPoint=function() return .8 end
 local hazard=ent("tentacle",9,0,{tentacle=true})
 assets={hazard}
-assert(not R.Work(house,plan),"the only available aisle crosses a hostile")
+assert(not R.Work(house,plan,require("wicker_survival").RaidSupplies),"the only available aisle crosses a hostile")
 print("PASS native multi-turn detour through a crowded base with temporary inward motion and hostile/dark aisle rejection")

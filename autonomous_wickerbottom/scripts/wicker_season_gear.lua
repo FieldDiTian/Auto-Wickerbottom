@@ -8,7 +8,7 @@
 local Dark=require("wicker_dark")
 local Knowledge=require("wicker_knowledge")
 local Spare=require("wicker_spare_gear")
-local Storage=require("wicker_storage")
+local Storage=require("wicker_inventory")
 local Season={}
 
 local covers={eyebrellahat=4,umbrella=3,raincoat=2,grass_umbrella=1}

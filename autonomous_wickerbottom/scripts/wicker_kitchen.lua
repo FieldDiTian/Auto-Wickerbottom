@@ -205,7 +205,7 @@ local function watch(house,s,row,pot)
         local ours=doer==house.actor
         local teammate=not ours and doer and doer:HasTag("player")
         if row.orderId then
-            require("wicker_command_cook").Harvested(row,ours,before or 0,received)
+            require("wicker_cook_job").Harvested(TheWorld.components.wicker_survivor.playerOrder,row,ours,before or 0,received)
         end
         local phase=received>0 and (ours and "collected" or teammate and "taken_by_player") or "harvest_unattributed"
         if not phase then phase="harvest_unattributed" end

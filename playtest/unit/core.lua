@@ -44,9 +44,11 @@ end
 garden.field=nil
 assert(Decision.Rank(garden)[1].id=="harvest","harvest home staples before packing for distant pickups")
 garden.playerOrder={kind="till"}
-assert(Decision.Rank(garden)[1].id=="player_order")
+-- Precedence in Sequence is the one scale that lets the Guide outrank other work.
+local function choose(state) local ranked=Decision.Rank(state); Decision.Sequence(state,ranked); return ranked[1] end
+assert(choose(garden).id=="player_order")
 garden.danger="hot"
-assert(Decision.Rank(garden)[1].id=="player_order")
+assert(choose(garden).id=="player_order")
 garden.playerOrder=nil
 assert(Decision.Rank(garden)[1].id=="survive_hot")
 local fallback={home=true,speed=6,homeDistance=0,foodSeconds=200,field={action="fertilizer_supply",urgency=99,continuing=true},
@@ -273,3 +275,11 @@ do
     assert(o.id=="fertilize_field" and o.tier==0,"fetching fertilizer waits for all other work")
 end
 print("core ok")
+
+-- A hungrier resident never ranks her meal lower than a less hungry one.
+for _,id in ipairs({"self_meal","forage_supplies"}) do
+    local calm={need="hunger",commandSurvival=true}
+    local urgent={need="hunger",commandSurvival=true,foodUrgent=true}
+    assert(Decision.Precedence(urgent,{id=id})>=Decision.Precedence(calm,{id=id}),id)
+    assert(Decision.Precedence({need="hunger",foodUrgent=true},{id=id})==4,id)
+end

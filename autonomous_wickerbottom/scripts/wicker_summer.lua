@@ -1,4 +1,5 @@
-local Forage=require("wicker_foraging")
+local Forage=require("wicker_field_safety")
+local Hunger=require("robot/homeostasis").Hunger
 local Summer={}
 
 function Summer.Risk(actor)
@@ -29,7 +30,7 @@ local function campTarget(h)
     end
     -- Cool well below the heat before leaving: summer air warms her again
     -- the moment she steps away from the cold fire.
-    if actor.components.hunger:GetPercent()<.40 then return t.overheattemp-30 end
+    if actor.components.hunger:GetPercent()<Hunger.URGENT then return t.overheattemp-30 end
     return t.overheattemp-45
 end
 
@@ -48,7 +49,7 @@ local function freeFood(h,v)
     if not ii or ii.islockedinslot or not e or (e.temperaturedelta or 0)>=0 or (e.temperatureduration or 0)<=0
         or (e.chill or 0)>=1 or not require("wicker_meals").SafeFood(h.actor,v) or not h:available(v) then return false end
     if h.pendingTrade and h.pendingTrade.item==v then return false end
-    local n=require("wicker_cooking").Planned(h)[v.prefab] or 0
+    local n=require("wicker_cook_job").Planned(h)[v.prefab] or 0
     local keep=math.max(h:reserved(v.prefab),h.tripFood and h.tripFood[v.prefab] or 0,n)
     return keep==0 or (h:counts()[v.prefab] or 0)>keep
 end
@@ -157,7 +158,7 @@ function Summer.Plan(h,home,request)
                             if inv:CanAcceptCount(item,1)<=0 then
                                 needsSlot=true
                             elseif not lowest or temp<lowest then
-                                lowest,chilled=temp,{kind="take",box=box,item=item,reason="carry a chilled thermal stone"}
+                                lowest,chilled=temp,{kind="take",box=box,item=item,preparation="provision",reason="carry a chilled thermal stone"}
                             end
                         end
                     end
@@ -191,7 +192,7 @@ function Summer.Plan(h,home,request)
             end
         end)
         if spare and (h:counts().heatrock or 0)>h:reserved("heatrock") then
-            if byFire then return {kind="fire_stone",item=spare,box=pit,reason="carry a thermal stone to the endothermic fire"} end
+            if byFire then return {kind="fire_stone",item=spare,box=pit,preparation="provision",reason="carry a thermal stone to the endothermic fire"} end
             return {kind="stage",item=spare,box=emptyFridge,reason="move a stored thermal stone to the ice box"}
         end
     end
@@ -211,7 +212,7 @@ function Summer.Plan(h,home,request)
         and (h.summerCooling or t:GetCurrent()>=t.overheattemp-15 and t.rate>0) then
         local function needed() return t:GetCurrent()>campTarget(h) end
         local climate=require("wicker_climate")
-        if climate.SeekSource(h,home,"hot",needed,require("wicker_survival").UseFuel,true) then
+        if climate.SeekSource(h,home,"hot",needed,require("wicker_fire_fuel").UseFuel,true) then
             return {kind="camp",reason="cool down at the summer fire before leaving"}
         end
     elseif not returning then
@@ -232,10 +233,10 @@ function Summer.Work(h,home,plan,request,stillNeeded)
     end
     if plan.kind=="camp" then
         if h.summerPit and a:IsNear(h.summerPit,3) and a:IsInLight() and not t:IsOverheating()
-            and a.components.hunger:GetPercent()<.26 and require("wicker_meals").CampRation(h) then return true end
+            and a.components.hunger:GetPercent()<Hunger.CRITICAL and require("wicker_meals").CampRation(h) then return true end
         local function needed() return t:GetCurrent()>campTarget(h) and (not stillNeeded or stillNeeded()) end
         h.summerCooling=true
-        local acted,resting=require("wicker_climate").SeekSource(h,home,"hot",needed,require("wicker_survival").UseFuel)
+        local acted,resting=require("wicker_climate").SeekSource(h,home,"hot",needed,require("wicker_fire_fuel").UseFuel)
         if resting then return "continue" end
         return acted
     end
@@ -311,7 +312,7 @@ end
 
 -- Make portable shade and a rechargeable stone while there is still
 -- daylight to visit the supplies and the science station.
-local function summerRecipe(h,home)
+function Summer.Recipe(h,home)
     local state=TheWorld.state
     if not home or not state.isday or not (state.issummer or state.isspring and (state.remainingdaysinseason or 99)<=3)
         or h.actor:GetPosition():DistSq(home)>26^2 or h.actor.components.hunger:GetPercent()<.55 then return false end
@@ -351,109 +352,11 @@ local function summerRecipe(h,home)
     if canChill and know.Plan(h,"heatrock") then return "heatrock" end
 end
 
-function Summer.Install(survival)
-    local base=survival._wickerBeforeSummer or {reason=survival.PreparationReason,work=survival.Prepare,emergency=survival.Emergency}
-    survival._wickerBeforeSummer=base
-    local function coolingNow(h,home)
-        local t=h.actor.components.temperature
-        if home and TheWorld.state.issummer and t.overheattemp and t.rate
-            and (Summer.Risk(h.actor) or h.summerCooling or h.summerPit and t:GetCurrent()>=40) then
-            return Summer.Plan(h,home)
-        end
-    end
-    survival.PreparationReason=function(h,home)
-        require("wicker_climate").RememberSummerPit(h,home)
-        local cooling=coolingNow(h,home)
-        if cooling then return cooling.reason,true end
-        if survival.HomeLampDue(h,home) then return "take the lantern or miner hat from home before dark",true end
-        if survival.DuskTorch(h) then return "make a torch from the pack before dark",true end
-        if home and survival.DayTorch(h) and h.actor.components.hunger:GetPercent()>=.18 then return "save the lit torch for nightfall",true end
-        if survival.TorchStock(h,home) then return "pack grass and twigs for two emergency torches",true end
-        if survival.NeedsNightSupplies(h,home) then return "insufficient light for the return trip",true end
-        if require("wicker_climate").SummerCover(h,home) then return "prepare summer shade",true end
-        local plan=Summer.Plan(h,home)
-        if plan then return plan.reason,true end
-        local recipe=summerRecipe(h,home)
-        if recipe then return "prepare "..recipe.." for summer heat",true end
-        if require("wicker_rations").HomePack(h,home) then return "pack food for half a day before leaving the pantry",true end
-        if require("wicker_climate").CampWood(h,home) then return "pack wood for the next cold or dark spell",true end
-        if require("wicker_climate").WinterAxe(h,home) then return "carry an axe for winter firewood",true end
-        if survival.BackupLamp(h,home) then return "make a spare torch while daylight and supplies are available",true end
-        if survival.FireKit(h,home) then return "prebuild a seasonal fire for the next trip",true end
-        return base.reason(h,home)
-    end
-    survival.Prepare=function(h,home,requiredLight,requiredClimate)
-        local climate=require("wicker_climate")
-        local cooling=coolingNow(h,home)
-        if cooling then return Summer.Work(h,home,cooling) end
-        if survival.TakeHomeLamp(h,home) then return true end
-        if survival.DuskTorch(h) and require("wicker_knowledge").Craft(h,"torch",true) then return true end
-        local torch=home and survival.DayTorch(h)
-        if torch and h.actor.components.hunger:GetPercent()<.18 then torch=nil end
-        if torch and h:inventoryAction(torch,ACTIONS.UNEQUIP,function() return survival.DayTorch(h)==torch end,"STOW_DAY_TORCH") then return true end
-        local material,amount=survival.TorchStock(h,home)
-        if material and h:fetch(material,amount,function()
-            return survival.TorchStock(h,home)==material
-        end) then return true end
-        if home and h.nightHearth and h.nightHearth:IsValid() and h.actor:IsNear(h.nightHearth,5) and h.actor:IsInLight() then
-            local meals=require("wicker_meals")
-            local hp=h.actor.components.hunger:GetPercent()
-            if hp<.26 and meals.CampRation(h) then return true end
-            if TheWorld.state.isday and meals.PackCampRation(h) then return true end
-        end
-        if survival.NeedsNightSupplies(h,home) then
-            local sheltered=climate.CampNightFire(h,home,survival)
-            if sheltered then return sheltered end
-        elseif not requiredLight then
-            local gear,request=climate.SummerCover(h,home)
-            if gear then return climate.WearSummerCover(h,home,gear,request) end
-            local plan=Summer.Plan(h,home)
-            if plan then return Summer.Work(h,home,plan) end
-            local recipe=summerRecipe(h,home)
-            if recipe then
-                return require("wicker_knowledge").Craft(h,recipe,false,function() return summerRecipe(h,home)==recipe end)
-            end
-            local rations=require("wicker_rations")
-            local food=rations.HomePack(h,home)
-            if food then return rations.Work(h,food) end
-            local wood,fuel=climate.CampWood(h,home)
-            if wood and h:fetch(fuel,wood,function()
-                local _,needed=climate.CampWood(h,home)
-                return needed==fuel
-            end) then return true end
-            local axe=climate.WinterAxe(h,home)
-            if axe then
-                local function needed() return climate.WinterAxe(h,home)==axe end
-                if axe=="craft" then return h:craft("axe",needed) end
-                return h:fetch(axe,1,needed)
-            end
-            if survival.MakeBackupLamp(h,home) then return true end
-            if survival.PackFireKit(h,home) then return true end
-        end
-        return base.work(h,home,requiredLight,requiredClimate)
-    end
-    survival.Emergency=function(h,why,threat,home)
-        if why=="hot" and home and TheWorld.state.issummer then h.summerCooling=true end
-        if why=="dark" then
-            -- A burning pit can leave the actor in the dark at its edge.
-            -- Try actual light, gear and carried fuel before a camp approach.
-            local acted,reason,delay,signal=base.emergency(h,why,threat,home)
-            if acted or signal~="dark_light" then return acted,reason,delay,signal end
-            if survival.NeedsNightSupplies(h,home) then
-                local sheltered=require("wicker_climate").CampNightFire(h,home,survival)
-                if sheltered then return sheltered end
-            end
-            return false,reason,delay,signal
-        end
-        if why=="hot" then
-            local plan=Summer.Plan(h,home)
-            if plan then
-                local acted,reason,delay,signal=Summer.Work(h,home,plan)
-                if acted or signal then return acted,reason,delay,signal end
-            end
-        end
-        return base.emergency(h,why,threat,home)
+function Summer.CoolingNow(h,home)
+    local t=h.actor.components.temperature
+    if home and TheWorld.state.issummer and t.overheattemp and t.rate
+        and (Summer.Risk(h.actor) or h.summerCooling or h.summerPit and t:GetCurrent()>=40) then
+        return Summer.Plan(h,home)
     end
 end
-
 return Summer

@@ -23,8 +23,8 @@ assert(not D.Preempt(walk,{id="fertilize_transplant",tier=3,priority=3}))
 assert(D.Preempt(walk,{id="self_meal",tier=3,priority=3}),"hunger may still cut in")
 assert(D.Preempt(walk,{id="season_gear",tier=4,priority=4}))
 print("PASS routine work waits until the step under way settles")
-assert(not D.Preempt(walk,{id="prepare_survival",tier=3,priority=3,reason="pack food for half a day before leaving the pantry"}))
-assert(D.Preempt(walk,{id="prepare_survival",tier=3,priority=3,reason="insufficient light for the return trip"}))
+assert(not D.Preempt(walk,{id="prepare_survival",tier=3,priority=3,preparation="provision",reason="备好口粮"}))
+assert(D.Preempt(walk,{id="prepare_survival",tier=3,priority=3,preparation="exposure",reason="pack food for half a day before leaving the pantry"}))
 print("PASS packing for later does not cut into work; a light emergency does")
 
 -- Commitment: a task taken up keeps its turn at step boundaries for a minute.

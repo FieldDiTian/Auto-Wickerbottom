@@ -1,7 +1,7 @@
 -- The caller supplies time until return, including the planned activity.
 -- No stock or availability is retained across decisions or chest transfers.
-local Rations = {}
-local function meals() return require("wicker_meals") end
+local Rations = {PerishRate=require("wicker_perish").PerishRate}
+local Diet=require("wicker_food_policy")
 
 local function units(item)
     return item.components.stackable and item.components.stackable:StackSize() or 1
@@ -12,36 +12,9 @@ local function burn(actor)
     return (h.hungerrate or 0)*(h.burnrate or 1)*(h.burnratemodifiers and h.burnratemodifiers:Get() or 1)
 end
 
--- Use the holder and the weather the food will encounter after withdrawal.
--- A refrigerated chest never extends the life of rations already on the road.
-function Rations.PerishRate(actor,item,owner)
-    local p=item and item.components.perishable
-    local holder=owner or actor
-    local mult=1
-    local preserver=holder.components.preserver
-    if preserver and item then mult=preserver:GetPerishRateMultiplier(item) or 1
-    elseif holder:HasTag("fridge") then
-        mult=item and item:HasTag("frozen") and not holder:HasAnyTag("nocool","lowcool")
-            and TUNING.PERISH_COLD_FROZEN_MULT or TUNING.PERISH_FRIDGE_MULT
-    elseif holder:HasTag("foodpreserver") then mult=TUNING.PERISH_FOOD_PRESERVER_MULT
-    elseif item and holder:HasTag("cage") and item:HasTag("small_livestock") then mult=TUNING.PERISH_CAGE_MULT end
-    if holder:HasTag("spoiler") then mult=mult*TUNING.PERISH_GROUND_MULT end
-    if p and not p.ignorewentness and item:GetIsWet() then mult=mult*TUNING.PERISH_WET_MULT end
-    local pos=holder:GetPosition()
-    local temp=not holder:HasTag("pocketdimension_container") and GetTemperatureAtXZ and GetTemperatureAtXZ(pos.x,pos.z)
-        or TheWorld.state.temperature
-    if temp and temp<0 then
-        if item and item:HasTag("frozen") and not (p and p.frozenfiremult) then mult=TUNING.PERISH_COLD_FROZEN_MULT
-        else mult=mult*TUNING.PERISH_WINTER_MULT end
-    end
-    if p and p.frozenfiremult then mult=mult*TUNING.PERISH_FROZEN_FIRE_MULT end
-    if temp and temp>TUNING.OVERHEAT_TEMP then mult=mult*TUNING.PERISH_SUMMER_MULT end
-    return mult*(p and p:GetLocalMultiplier() or 1)*TUNING.PERISH_GLOBAL_MULT
-end
-
 local function gain(actor,item,seconds,carried)
     local ii=item.components.inventoryitem
-    if not ii or ii.islockedinslot or item.prefab=="beefalofeed" or not meals().SafeFood(actor,item) then return 0 end
+    if not ii or ii.islockedinslot or item.prefab=="beefalofeed" or not Diet.SafeFood(actor,item) then return 0 end
     local c,e,p=actor.components,item.components.edible,item.components.perishable
     local hunger=e:GetHunger(actor)*c.eater.hungerabsorption
     if c.foodmemory then hunger=hunger*c.foodmemory:GetFoodMultiplier(item.prefab) end
@@ -90,14 +63,14 @@ local function pantry(house,seconds,trip,usePigFeed)
     local actor=house.actor
     local cargo=cargoReserve(house,trip)
     local pigItems,pigPack
-    if not usePigFeed then pigItems,pigPack=require("wicker_pig_bait").HeldCargo(house) end
+    if not usePigFeed then pigItems,pigPack=require("wicker_pig_cargo").HeldCargo(house) end
     local blockedSpace=false
     house:eachStock(function(v,carried)
         local ii=v.components.inventoryitem
         if not ii or ii.islockedinslot then return end
         local n=units(v)
         total[v.prefab]=(total[v.prefab] or 0)+n
-        local prepared=meals().IsReady(actor,v)
+        local prepared=Diet.IsReady(actor,v)
         if prepared then ready=ready+n end
         local value,fresh=gain(actor,v,seconds,carried)
         if value<=0 or not house:available(v) then return end
@@ -159,7 +132,7 @@ function Rations.Plan(house, seconds, trip)
     plan.missing=need
     if blockedSpace then plan.kind,plan.reason="wait","backpack full"; return plan end
     for _,pot in ipairs(house.nearby or {}) do
-        if meals().IsCooker(actor,pot) then plan.kind="cook"; return plan end
+        if require("wicker_recipe_oracle").IsCooker(actor,pot) then plan.kind="cook"; return plan end
     end
     plan.kind="wait"
     return plan
@@ -209,6 +182,12 @@ function Rations.HomePack(house,home)
     if plan and plan.kind=="fetch" and actor:IsNear(plan.source,18) then return plan end
 end
 
+function Rations.CookRation(house,missingHunger,seconds,stillNeeded,cargo)
+    if missingHunger<=0 or not stillNeeded() then return false,"travel rations sufficient" end
+    return require("wicker_cooking").Ration(house,{missing=missingHunger,seconds=math.max(0,seconds),needed=stillNeeded,cargo=cargo,
+        perishRate=Rations.PerishRate(house.actor,nil)})
+end
+
 function Rations.Work(house,plan)
     if not plan then return false end
     plan=updated(house,plan)
@@ -220,7 +199,7 @@ function Rations.Work(house,plan)
             if protected and (not fresh or fresh.prefab~=protected.prefab or fresh.keep~=protected.keep) then return false end
             return updated(house,plan).kind=="cook"
         end
-        return meals().CookRation(house,plan.missing,plan.seconds,stillNeeded,protected)
+        return Rations.CookRation(house,plan.missing,plan.seconds,stillNeeded,protected)
     end
     if plan.kind=="wait" then return false,plan.reason or "waiting for usable travel food or a cooker",5,"rations" end
     local source,inv=plan.source,house.actor.components.inventory
@@ -248,14 +227,14 @@ end
 -- In the field, eat from the pack and keep both team and exchange reserves.
 function Rations.EatCarried(house,trip)
     local actor=house.actor
-    if meals().NeedsFood(actor)~="hunger" then return false end
+    if Diet.NeedsFood(actor)~="hunger" then return false end
     local function carried(usePigFeed)
         local rows,spare,teamFoods=pantry(house,0,trip,usePigFeed)
-        local menu=meals().PersonalMenu()
+        local menu=require("wicker_cooking").Menu()
         local fallback
         for _,r in ipairs(rows) do
             if r.carried and spare[r.item.prefab]>0 and (not r.prepared or teamFoods>0)
-                and not meals().PromisedToFridge(actor,r.item.prefab) then
+                and not Diet.PromisedToFridge(actor,r.item.prefab) then
                 if not menu then return r.item end
                 for _,dish in ipairs(menu) do if dish==r.item.prefab then return r.item end end
                 fallback=fallback or r.item
@@ -267,7 +246,7 @@ function Rations.EatCarried(house,trip)
         local item=carried(false)
         if item then return item end
         local hunger=actor.components.hunger
-        if hunger.current<=.15*hunger.max and require("wicker_pig_bait").Packed() then return carried(true) end
+        if hunger.current<=.15*hunger.max and require("wicker_pig_cargo").Packed() then return carried(true) end
     end
     local item=selectItem()
     if not item then return false end
@@ -276,7 +255,7 @@ function Rations.EatCarried(house,trip)
         or house.findAction(picker:GetInventoryActions(item,true),ACTIONS.EAT)
     if not a then return false end
     a.wickerStep="EAT_TRAVEL_FOOD"
-    a.validfn=function() return item:IsValid() and meals().NeedsFood(actor)=="hunger" and selectItem()==item end
+    a.validfn=function() return item:IsValid() and Diet.NeedsFood(actor)=="hunger" and selectItem()==item end
     require("wicker_kitchen").Eating(house,item)
     a:AddFailAction(function()
         if house.mealEating and house.mealEating.item==item then house.mealEating=nil end

@@ -1,3 +1,4 @@
+local Ingredients=require("wicker_ingredients")
 -- Choosing four ingredients.
 --
 -- Every usable ingredient kind gets one price (wicker_ingredient_price). Kinds
@@ -42,17 +43,9 @@ Solver.Fresh=fresh
 -- that would rot on the way stay out. keep[name] units are set aside on top
 -- of the household reserve; skip(item) excludes single stacks (travel cargo).
 function Solver.Pantry(house,keep,skip)
-    local actor=house.actor
-    local Meals=require("wicker_meals")
     local rows={}
     house:eachStock(function(item,carried)
-        local ii=item.components.inventoryitem
-        if not ii or ii.islockedinslot or not Oracle.IsIngredient(item.prefab) then return end
-        if skip and skip(item) or Meals.KeepsSeed(actor,item) or not house:available(item) then return end
-        local owner=ii.owner
-        if not carried and (not owner or not owner.components.container or not house:available(owner)) then return end
-        local p=item.components.perishable
-        if p and p.perishremainingtime and p.perishremainingtime<60 then return end
+        if not Ingredients.Eligible(house,item,carried,skip) then return end
         local row=rows[item.prefab]
         if not row then row={name=item.prefab,count=0,sample=item};rows[item.prefab]=row end
         row.count=row.count+size(item)

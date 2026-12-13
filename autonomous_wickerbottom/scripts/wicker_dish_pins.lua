@@ -4,7 +4,6 @@
 local Pins={}
 Pins.MAX=4
 local Oracle=require("wicker_recipe_oracle")
-local COOKERS=Oracle.COOKERS
 
 local function cooking() return require("cooking") end
 local function dishName(id) return STRINGS.NAMES[string.upper(id)] or id end
@@ -25,10 +24,10 @@ function Pins.Ingredients()
 end
 
 -- The dishes the stock recipe tests allow for exactly these four ingredients.
-function Pins.Outcomes(list)
+function Pins.Outcomes(list,cookers)
     local found,seen={},{}
     if #list~=Pins.MAX then return found end
-    for _,cooker in ipairs(COOKERS) do
+    for _,cooker in ipairs(cookers or Oracle.DefaultCookers) do
         for _,r in ipairs((Oracle.Outcomes(cooker,list))) do
             if not seen[r.name] then
                 seen[r.name]=true
@@ -39,8 +38,8 @@ function Pins.Outcomes(list)
     return found
 end
 
-function Pins.Makes(list,dish)
-    for _,name in ipairs(Pins.Outcomes(list)) do if name==dish then return true end end
+function Pins.Makes(list,dish,cookers)
+    for _,name in ipairs(Pins.Outcomes(list,cookers)) do if name==dish then return true end end
     return false
 end
 
@@ -68,7 +67,7 @@ function Pins.Split(tokens)
 end
 
 -- Server check of pins for the ordered dishes.
-function Pins.Validate(pins,dishes)
+function Pins.Validate(pins,dishes,cookers)
     if pins==nil then return {} end
     if type(pins)~="table" then return nil,"食材无效 / Invalid ingredients" end
     local ordered={}
@@ -81,7 +80,7 @@ function Pins.Validate(pins,dishes)
         for _,p in ipairs(list) do
             if not Pins.IsIngredient(p) then return nil,"不能下锅的食材 / Not a crock pot ingredient: "..tostring(p) end
         end
-        if #list==Pins.MAX and not Pins.Makes(list,dish) then
+        if #list==Pins.MAX and not Pins.Makes(list,dish,cookers) then
             return nil,"这四样做不出"..dishName(dish).." / These four ingredients do not make "..dishName(dish)
         end
         clean[dish]={unpack(list)}

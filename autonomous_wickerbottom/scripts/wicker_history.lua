@@ -1,3 +1,4 @@
+local Tasks=require("robot/tasks")
 local History={}
 
 -- All snapshots must be plain save data. Combine stacks so a ground or bag
@@ -77,20 +78,16 @@ end
 function History.Key(option,now)
     local plan=option.target or {}
     local destination=plan.entity
-    local focus=plan.kind or plan.book or plan.reason or option.reason
-    if type(focus)~="string" then focus=option.reason end
-    if option.id=="gold_trade" and plan.lane then
-        focus=plan.lane.key
-    elseif option.id=="farm" and plan.round then
-        focus="field/"..plan.round
-    elseif option.id=="farm" and plan.plot then
-        focus="plot/"..plan.plot
-    elseif option.id=="read_book" and plan.name and plan.point then
-        focus=plan.name.."/"..cell(plan.point.x,plan.point.z)
+    local focus=plan.kind or plan.book or option.preparation or option.need or option.id
+    if type(focus)~="string" then focus=option.id end
+    -- A task may name its own focus (robot/tasks `historyFocus`).
+    local own,taskFocus=Tasks.HistoryFocus(option.id,plan,cell)
+    if own then
+        focus=taskFocus
     elseif destination and destination:IsValid() then
         local x,_,z=destination.Transform:GetWorldPosition()
         local site=destination.prefab.."/"..cell(x,z)
-        focus=(option.id=="resources" or option.id=="forage_supplies") and (focus or "-").."/"..site or site
+        focus=Tasks.Flag(option.id,"siteWithFocus") and (focus or "-").."/"..site or site
     elseif option.target and option.target.tile then
         local tile=option.target.tile
         focus=(focus or "-").."/"..cell(tile.x,tile.z)

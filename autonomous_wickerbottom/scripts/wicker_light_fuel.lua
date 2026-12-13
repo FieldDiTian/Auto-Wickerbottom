@@ -47,12 +47,7 @@ function Fuel.TrackFireflies(inst)
     inst:ListenForEvent("stacksizechange",function(v,data) if data.stacksize>1 then handled(v) end end)
 end
 
-function Fuel.IsSupply(hat,item)
-    local f=hat and hat.components.fueled
-    local fuel=item and (item.components.fuel or item.components.fueler)
-    return f~=nil and fuel~=nil and not item.prefab:match("^winter_ornament") and
-        not (item.components.inventoryitem and item.components.inventoryitem.islockedinslot) and f:CanAcceptFuelItem(item)
-end
+Fuel.IsSupply=require("wicker_fire_fuel").IsSupply
 
 function Fuel.IsBulbPlant(v)
     local p=v and v:IsValid() and v.components.pickable
@@ -141,7 +136,7 @@ local function slotRoom(c,sample,stockFilter)
 end
 
 local function coldRoom(h,sample)
-    local stores=require("wicker_storage")
+    local stores=require("wicker_inventory")
     local config=package.loaded.containers
     local icebox=config and config.params and config.params.icebox
     local room=0
@@ -176,7 +171,7 @@ local function stockAge(h,counts)
             local p=v.components.perishable
             if p and p.perishremainingtime then
                 local holder=v.components.inventoryitem.owner or h.actor
-                local rate=require("wicker_rations").PerishRate(h.actor,v,holder)
+                local rate=require("wicker_perish").PerishRate(h.actor,v,holder)
                 if rate>0 and p.perishremainingtime<=rate*TUNING.SEG_TIME then expiring=expiring+n end
             end
         end

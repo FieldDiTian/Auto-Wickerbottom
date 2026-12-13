@@ -41,7 +41,7 @@ package.loaded["prefabs/farm_plant_defs"]={PLANT_DEFS={}}
 package.loaded.wicker_farm={Attach=noop,Observe=noop}
 package.loaded.wicker_trade={Observe=noop,Remember=noop}
 package.loaded.wicker_books={Observe=noop}
-package.loaded.wicker_resources={Stock={},Observe=noop,Remember=noop}
+package.loaded.wicker_resources={Stock={},Observe=noop,Withdrawal=noop,Remember=noop}
 local h=f.setup(12)
 local actor,pot,chest=h.actor,h.nearby[1],h.chest
 local hound=f.entity("hound")

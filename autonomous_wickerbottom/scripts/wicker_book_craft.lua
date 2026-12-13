@@ -3,33 +3,16 @@
 -- planner fetches ingredients from home stores and crafts sub-ingredients
 -- (papyrus, a feather pencil). An upgraded book takes its base copy from the
 -- home bookcase. The new copy is read for the order and then shelved.
-local Books=require("wicker_books")
+local Books=require("wicker_book_catalog")
 local Shelf=require("wicker_book_shelf")
 local Dark=require("wicker_dark")
-local Craft={}
+local Order=require("wicker_book_order")
+local current=Order.Current
+local Craft={Allows=Order.Allows}
 
 local function name(prefab) return STRINGS.NAMES[prefab:upper()] or prefab end
-local function current()
-    local owner=TheWorld.components.wicker_survivor
-    local o=owner and owner.playerOrder
-    if o and o.kind=="read" and o.crafting and not o.made and not o.cancel then return o,owner end
-end
-
 function Craft.IsBook(prefab)
     return type(prefab)=="string" and Books.Rules[prefab]~=nil and GetValidRecipe(prefab)~=nil
-end
-
--- Book recipes stay off her own planner. Only a read order that found no
--- usable copy unlocks the ordered book and a base book it is made from.
-function Craft.Allows(product)
-    local o=current()
-    if not o then return false end
-    if product==o.book then return true end
-    local r=GetValidRecipe(o.book)
-    for _,ing in ipairs(r and r.ingredients or {}) do
-        if ing.type==product then return true end
-    end
-    return false
 end
 
 -- Builder:DoBuild pushes builditem with the product before the item lands in

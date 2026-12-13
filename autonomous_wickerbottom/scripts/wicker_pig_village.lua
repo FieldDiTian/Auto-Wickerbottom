@@ -6,7 +6,7 @@ local Search=require("wicker_trade_search")
 local Field=require("wicker_pig_field")
 local Hunt=require("wicker_werepig_hunt")
 local Gear=require("wicker_village_gear")
-local Storage=require("wicker_storage")
+local Storage=require("wicker_inventory")
 local omit={"INLIMBO","FX","NOCLICK"}
 local function owner() return TheWorld.components.wicker_survivor end
 local function clock() return (TheWorld.state.cycles+TheWorld.state.time)*TUNING.TOTAL_DAY_TIME end
@@ -104,37 +104,9 @@ function V.IsBait(item)
     local b=owner().pigVillage
     return b and b.trip and b.trip.bait[item] and not item.components.inventoryitem.owner or false
 end
-function V.Trip()
-    local o=TheWorld and TheWorld.components and TheWorld.components.wicker_survivor
-    local b=o and o.pigVillage
-    return b and b.trip
-end
--- Called by the custody tracker on native leader changes. A different
--- player's recruitment, including one before this outing, stays protected.
-function V.OwnRecruit(pig,leader)
-    local t=V.Trip()
-    return t~=nil and t.pig==pig and t.selectedWild==true and leader==owner().actor
-        and pig._wickerPigCustody~="protected"
-end
-function V.Killed(pig,id)
-    local t=V.Trip()
-    if t and t.pig==pig and t.ownedWere and id then
-        t.huntKilled=id
-        local r=owner().huntResult
-        if r and r.id==id then t.huntLoot=r.produced end
-    end
-end
-local function lootUnits(t,item)
-    local mark=t.huntKilled and owner().fauna and owner().fauna[item]
-    if type(mark)=="string" then
-        local id,n=mark:match("^werepig_loot/(%d+)/(%d+)$")
-        if tonumber(id)==t.huntKilled then return tonumber(n) end
-    end
-end
-function V.IsFieldStock(item)
-    local t=V.Trip()
-    return t and (t.bait[item] or t.poop[item] or lootUnits(t,item)) and not item.components.inventoryitem.owner or false
-end
+local Claims=require("wicker_pig_claims")
+local lootUnits=Claims.LootUnits
+V.Trip,V.OwnRecruit,V.Killed,V.IsFieldStock=Claims.Trip,Claims.OwnRecruit,Claims.Killed,Claims.IsFieldStock
 function V.TripSite()
     local b=owner().pigVillage
     return b and b.trip and pt(b.sites[b.trip.site])

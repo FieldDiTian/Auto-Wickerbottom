@@ -616,7 +616,7 @@ function Books.Work(house,s,plan)
             -- autonomous choice of a better site do not move an explicit read.
             return atMark(p) and not plan.order.cast and not plan.order.rejected
                 and not (item.prefab=="book_birds" and TheWorld.state.islunarhailing)
-                and require("wicker_foraging").SafeAt(actor,p)
+                and require("wicker_field_safety").SafeAt(actor,p)
         elseif plan.growth then
             if lastGrowthPoint and lastGrowthPoint:DistSq(p)<.01 then return growthOK end
             local r=rules[item.prefab]
@@ -778,7 +778,7 @@ function Books.Order(h,s,order)
         return false,"settling the previous read"
     end
     local p=Vector3(order.x,0,order.z)
-    if not TheWorld.Map:IsPassableAtPoint(p:Get()) or not require("wicker_foraging").SafeAt(h.actor,p) then
+    if not TheWorld.Map:IsPassableAtPoint(p:Get()) or not require("wicker_field_safety").SafeAt(h.actor,p) then
         return false,"阅读点暂时不安全 / Reading position is unsafe"
     end
     local lit,lamp=require("wicker_dark").WorkAccess(h.actor,nil,p)

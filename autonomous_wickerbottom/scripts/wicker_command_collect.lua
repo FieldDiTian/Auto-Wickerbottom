@@ -10,7 +10,7 @@
 -- PICKUP puts a hat or tool straight on when that slot is empty, so it is
 -- taken off again before it is dropped).
 local Area=require("wicker_command_area")
-local Storage=require("wicker_storage")
+local Storage=require("wicker_inventory")
 local Backpack=require("wicker_backpack")
 local Collect={}
 local EXCLUDE={"INLIMBO","FX","NOCLICK","fire","smolder","burnt","heavy","outofreach","irreplaceable"}

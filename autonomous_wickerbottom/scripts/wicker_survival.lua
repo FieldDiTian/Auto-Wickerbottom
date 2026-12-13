@@ -1,5 +1,6 @@
 local Combat = require("wicker_combat")
 local Retreat = require("wicker_retreat")
+local Field=require("wicker_field_safety")
 local Forage = require("wicker_foraging")
 local Ghost = require("wicker_ghost")
 local Sanity = require("wicker_sanity")
@@ -15,17 +16,20 @@ Survival.RecoverSanity=Sanity.Work
 Survival.SanityRecovered=Sanity.Recovered
 Survival.GhostStatus=Ghost.Status
 Survival.GhostSignal=Ghost.Signal
+local Budget=require("wicker_light_budget")
+local fueled,lightSeconds=Budget.Fueled,Budget.Seconds
+Survival.LightSupply,Survival.NightWindow=Budget.LightSupply,Budget.NightWindow
 local LIGHTS = Dark.Portable
-local WARMTH = {firepit=true, campfire=true, stafflight=true, dragonflyfurnace=true}
+local Fuel=require("wicker_fire_fuel")
+local Hunger=require("robot/homeostasis").Hunger
+local WARMTH,EXCLUDE=Fuel.Warmth,Fuel.Exclude
+local closest,useFuel,torchAmount=Fuel.Closest,Fuel.UseFuel,Fuel.TorchAmount
+Survival.UseFuel,Survival.FuelForRoast=useFuel,Fuel.FuelForRoast
+Survival.WinterCampGrass=require("wicker_camp_stock").WinterCampGrass
 local COOLING = {coldfirepit=true, coldfire=true, staffcoldlight=true}
-local EXCLUDE = {"INLIMBO","FX","NOCLICK","burnt"}
 
 local function equip(house, item)
     return house:inventoryAction(item, ACTIONS.EQUIP)
-end
-
-local function fueled(item)
-    return not item.components.fueled or not item.components.fueled:IsEmpty()
 end
 
 local function clothing(house, season)
@@ -44,18 +48,6 @@ local function clothing(house, season)
         end
     end
     return best and equip(house, best)
-end
-
-local function closest(actor, radius, predicate, tags)
-    local x,y,z = actor.Transform:GetWorldPosition()
-    local best, dist
-    for _, ent in ipairs(TheSim:FindEntities(x,y,z,radius,tags,EXCLUDE)) do
-        if ent ~= actor and predicate(ent) then
-            local d = actor:GetDistanceSqToInst(ent)
-            if not dist or d < dist then best, dist = ent, d end
-        end
-    end
-    return best
 end
 
 local PURSUIT_STALEMATE=30
@@ -119,12 +111,6 @@ function Survival.Danger(actor)
     if animal then return "pond_animals",animal end
 end
 
-local function lightSeconds(item)
-    if not LIGHTS[item.prefab] or not fueled(item) then return 0 end
-    local f=item.components.fueled
-    return f and f.currentfuel/math.max(.01,f.rate*f.rate_modifiers:Get()) or math.huge
-end
-
 local function portable(actor)
     local best,seconds,total=nil,0,0
     for _,v in ipairs(actor.components.inventory:FindItems(function(i) return LIGHTS[i.prefab] end)) do
@@ -166,150 +152,6 @@ function Survival.RaidLight(house,raid)
     return Knowledge.Craft(house,"torch",true,needed)
 end
 
-function Survival.LightSupply(actor)
-    local total,items=0,{}
-    for _,v in ipairs(actor.components.inventory:FindItems(function(item) return LIGHTS[item.prefab] end)) do
-        local seconds=lightSeconds(v)
-        if seconds==math.huge then return nil,"unlimited" end
-        total=total+seconds
-        items[#items+1]=v.prefab
-    end
-    table.sort(items)
-    return total,table.concat(items,"/")
-end
-
-local function allowedFuel(target,item)
-    local f=target.components.fueled
-    local fuel=item.components.fuel or item.components.fueler
-    if not fuel then return false end
-    if target.prefab=="minerhat" or target.prefab=="lantern" then return require("wicker_light_fuel").IsSupply(target,item) end
-    return f and f:CanAcceptFuelItem(item) and (f.fueltype~=FUELTYPE.BURNABLE or
-        f.secondaryfueltype and f.secondaryfueltype==fuel.fueltype or item.prefab=="log" or item.prefab=="driftwood_log" or item.prefab=="glommerfuel" or
-        item.prefab=="cutgrass" or item.prefab=="twigs" or item.prefab=="pinecone" or item.prefab=="charcoal")
-end
-
-local function torchAmount(actor,prefab)
-    local r=GetValidRecipe("torch")
-    for _,ing in ipairs(r and r.ingredients or {}) do
-        if ing.type==prefab then return math.max(1,RoundBiasedUp(ing.amount*actor.components.builder.ingredientmod)) end
-    end
-    return 0
-end
-
--- Two fresh field fires can be needed during the same Deerclops warning.
-function Survival.WinterCampGrass(actor)
-    local recipe=TheWorld.state.iswinter and GetValidRecipe("campfire")
-    for _,ing in ipairs(recipe and recipe.ingredients or {}) do
-        if ing.type=="cutgrass" then return 2*math.max(1,RoundBiasedUp(ing.amount*actor.components.builder.ingredientmod)) end
-    end
-    return 0
-end
-
-local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdded)
-    local actor=house.actor
-    -- A numeric demand is the fuel actually needed for the remaining night.
-    -- Re-read it at the chest and at the fire: daylight or another player
-    -- can remove the need during either native action.
-    local function demand() return target:IsValid() and (not required or required()) end
-    local budget=demand()
-    if not budget then return false end
-    local function spare(v,fromStock)
-        if not target:IsValid() or not v:IsValid() or not allowedFuel(target,v) then return false end
-        if v.components.edible and actor.components.eater:PrefersToEat(v) and v.components.edible:GetHunger(actor)>0
-            and actor.components.hunger:GetPercent()<.40 then return false end
-        local temp=actor.components.temperature
-        local freezingAtHearth=WARMTH[target.prefab] and temp and temp.IsFreezing
-            and (temp:IsFreezing() or house.rewarming and temp:GetCurrent()<12)
-        if saveTorch and not fromStock and not freezingAtHearth then
-            local need=torchAmount(actor,v.prefab)
-            if need>0 and not actor.components.inventory:Has(v.prefab,need+1) then return false end
-        end
-        local reserved=house:reserved(v.prefab)
-        return reserved==0 or (house:counts()[v.prefab] or 0)>reserved
-    end
-    local item,value=nil,0
-    local function consider(v)
-        if item and v.prefab=="glommerfuel" and item.prefab~="glommerfuel" then return end
-        local component=v.components.fuel or v.components.fueler
-        local n=(component.fuelvalue or 0)*(v:GetIsWet() and TUNING.WET_FUEL_PENALTY or 1)
-        if type(budget)=="number" then
-            local f=target.components.fueled
-            n=n*(f.bonusmult or 1)*(f.multfn and f.multfn(target,v) or 1)
-            local mastery=actor.components.fuelmaster
-            if mastery then n=n*mastery:GetBonusMult(v,target) end
-        end
-        local enough=type(budget)=="number" and value>=budget
-        if n>0 and (item and item.prefab=="glommerfuel" and v.prefab~="glommerfuel" or
-            enough and n>=budget and n<value or not enough and n>value) then item,value=v,n end
-    end
-    for _,v in ipairs(actor.components.inventory:FindItems(function(v) return spare(v,false) end)) do consider(v) end
-    if not item and fromStores then
-        -- A trip to a chest should also bring fuel for the next top-up.
-        -- Comparing loose items in the pack only needs the current shortfall.
-        if type(budget)=="number" and (WARMTH[target.prefab] or COOLING[target.prefab]) then
-            budget=math.max(budget,4*TUNING.SEG_TIME)
-        end
-        house:eachStock(function(v,held)
-            local owner=v.components.inventoryitem and v.components.inventoryitem.owner
-            if not held and (not owner or house:available(owner)) and spare(v,true) then consider(v) end
-        end)
-        if item then
-            if inspect then return true end
-            local candidate=item.prefab
-            local qty=1
-            if type(budget)=="number" then
-                qty=math.min(math.ceil(budget/value),math.max(1,(house:counts()[candidate] or 0)-house:reserved(candidate)))
-                if candidate=="log" and (WARMTH[target.prefab] or COOLING[target.prefab]) then
-                    qty=math.max(qty,math.min(Climate.WoodGoal(),(house:counts().log or 0)-house:reserved("log")))
-                elseif candidate=="nitre" and COOLING[target.prefab] then
-                    -- Keep enough nitre for two more visits before crossing the settlement again.
-                    qty=math.max(qty,math.min(3,(house:counts().nitre or 0)-house:reserved("nitre")))
-                end
-            end
-            local function stillShort()
-                local missing=demand()
-                return missing and (type(missing)=="number" or target.components.fueled:GetPercent()<.4)
-            end
-            local keep=saveTorch and torchAmount(actor,candidate) or 0
-            if house:fetch(candidate,qty+keep,stillShort,function(v) return spare(v,true) end) then return true end
-            item=nil
-        end
-        local drop=closest(actor,16,function(v)
-            local ii=v.components.inventoryitem
-            return ii and not ii.owner and house:available(v) and spare(v) and Forage.SafePoint(actor,v:GetPosition())
-        end,{"_inventoryitem"})
-        if drop and (inspect or house:pickup(drop,function() return demand() and spare(drop) and target.components.fueled:GetPercent()<.4 end)) then return true end
-    end
-    if not item then return false end
-    if inspect then return true end
-    local before=target.components.fueled.currentfuel
-    local function valid() return demand() and spare(item) and item.components.inventoryitem:GetGrandOwner()==actor end
-    local function settled()
-        if target:IsValid() and target.components.fueled.currentfuel>before then
-            if onAdded then onAdded() end
-            return true
-        end
-        return false
-    end
-    return house:action(target,ACTIONS.ADDFUEL,item,valid,settled) or house:action(target,ACTIONS.ADDWETFUEL,item,valid,settled)
-end
-
-Survival.UseFuel=useFuel
-
-function Survival.FuelForRoast(h,fire,seconds,needed,inspect)
-    local function missing()
-        local home=h.materialHome
-        if not home or not fire:IsValid() or fire.prefab~="firepit" or fire:GetPosition():Dist(home)>20
-            or not fire.components.cooker or not h:available(fire) or needed and not needed() then return end
-        local f=fire.components.fueled
-        if f then
-            local short=(seconds+3)*f.rate*f.rate_modifiers:Get()-f.currentfuel
-            if short>0 then return short end
-        end
-    end
-    return useFuel(h,fire,true,true,missing,inspect)
-end
-
 local function shelterSpot(house)
     local actor=house.actor
     local under=actor.components.sheltered
@@ -322,7 +164,7 @@ local function shelterSpot(house)
         if (not dist or d<dist) and house:available(v) and not v:HasOneOfTags("fire","smolder","stump","burnt") then
             local dir=origin-p
             local near=p+(dir:LengthSq()>0 and dir:GetNormalized() or Vector3(1,0,0))*1.35
-            if Forage.SafePoint(actor,near) and TheWorld.Pathfinder:IsClear(origin.x,0,origin.z,near.x,0,near.z,
+            if Field.SafePoint(actor,near) and TheWorld.Pathfinder:IsClear(origin.x,0,origin.z,near.x,0,near.z,
                 actor.components.locomotor.pathcaps or {}) then best,point,dist=v,near,d end
         end
     end
@@ -335,7 +177,7 @@ local function getShelter(house,raining)
     if house.actor:GetPosition():DistSq(near)<.16 then return false,"waiting for tree cover",1,"rain_shelter" end
     return house:walkOut(tree,near,function()
         return (not raining or TheWorld.state.israining) and tree:HasTag("shelter")
-            and not tree:HasOneOfTags("fire","smolder","stump","burnt") and Forage.SafePoint(house.actor,near)
+            and not tree:HasOneOfTags("fire","smolder","stump","burnt") and Field.SafePoint(house.actor,near)
     end)
 end
 
@@ -362,7 +204,7 @@ local function star(house,cold)
                 -- the base (the home hearth, furnace or a torch serve there),
                 -- and keep it well clear of anything that burns.
                 local home=house.materialHome
-                if home and require("wicker_home_range").Contains(home,pt,require("wicker_storage").RADIUS+8) then return false end
+                if home and require("wicker_home_range").Contains(home,pt,require("wicker_home_range").StorageRadius+8) then return false end
                 for _,v in ipairs(TheSim:FindEntities(pt.x,0,pt.z,8,nil,{"INLIMBO","FX"})) do
                     if v~=actor and (v.components.burnable or v:HasTag("player") or v:HasTag("structure")) then return false end
                 end
@@ -379,7 +221,7 @@ end
 function Survival.FireKit(h,home)
     if not home or not TheWorld.state.isday or not TheWorld.state.season or not GetValidRecipe then return end
     local a=h.actor
-    if a:GetPosition():DistSq(home)>28^2 or a.components.hunger:GetPercent()<.40 then return end
+    if a:GetPosition():DistSq(home)>28^2 or a.components.hunger:GetPercent()<Hunger.URGENT then return end
     local name=TheWorld.state.season=="summer" and "coldfire" or "campfire"
     local recipe=GetValidRecipe(name)
     local builder=a.components.builder
@@ -425,7 +267,7 @@ local function emergencyFire(house,cool,raid)
             if not require("wicker_land_navigation").Leg(actor,pos,p,true) then return false end
             local steps=math.ceil(dist/3)
             for i=1,steps do
-                if not Forage.SafePoint(actor,pos+(p-pos)*(i/steps)) then return false end
+                if not Field.SafePoint(actor,pos+(p-pos)*(i/steps)) then return false end
             end
         end
         if not cool then
@@ -474,14 +316,14 @@ local function furnaceWarmth(h,raid)
     local q=best:GetPosition()
     local point=q+(p-q)*(2.2/dist)
     local dark=TheWorld.state.isnight and not require("wicker_equipped_light").Active(actor)
-    if not Forage.SafeLeg(actor,p,point,dark) then
-        local path=Forage.FieldRoute(actor,p,point,dark)
+    if not Field.SafeLeg(actor,p,point,dark) then
+        local path=Field.FieldRoute(actor,p,point,dark)
         point=path and path[1]
     end
-    if not point or not Forage.SafePoint(actor,point) then return end
+    if not point or not Field.SafePoint(actor,point) then return end
     print(string.format("[Wickerbot] WARMTH walk to dragonflyfurnace dist=%.0f temp=%.1f",dist,actor.components.temperature:GetCurrent()))
     return h:walkOut(best,point,function()
-        return best:IsValid() and Forage.SafePoint(actor,point)
+        return best:IsValid() and Field.SafePoint(actor,point)
             and (not raid or require("wicker_raid").AllowsApproach(raid,actor:GetPosition(),point))
     end)
 end
@@ -536,12 +378,12 @@ function Survival.FieldWarmth(h,home,raid)
                     local point=q+(p-q)*(1.6/d)
                     if d>7 then
                         local dark=TheWorld.state.isnight and not require("wicker_equipped_light").Active(actor)
-                        if not Forage.SafeLeg(actor,p,point,dark) then
-                            local path=Forage.FieldRoute(actor,p,point,dark)
+                        if not Field.SafeLeg(actor,p,point,dark) then
+                            local path=Field.FieldRoute(actor,p,point,dark)
                             point=path and path[1]
                         end
                     end
-                    if point and Forage.SafePoint(actor,point) then
+                    if point and Field.SafePoint(actor,point) then
                         return h:walkOut(v,point,function() return v:IsValid() and (v.components.burnable:IsBurning() or canRelight())
                             and (not raid or require("wicker_raid").AllowsApproach(raid,actor:GetPosition(),point)) end)
                     end
@@ -572,7 +414,7 @@ function Survival.FieldWarmth(h,home,raid)
         return v:IsValid() and not v.components.inventoryitem.owner and v.components.inventoryitem.canbepickedup
             and h:available(v) and inv:CanAcceptCount(v,1)>0 and not inv:Has(v.prefab,missing[v.prefab])
             and (not raid or require("wicker_raid").AllowsApproach(raid,actor:GetPosition(),v:GetPosition()))
-            and Forage.SafeLeg(actor,actor:GetPosition(),v:GetPosition(),false)
+            and Field.SafeLeg(actor,actor:GetPosition(),v:GetPosition(),false)
             and (not TheWorld.state.isnight or Dark.WorkAccess(actor,v))
     end
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,12,{"_inventoryitem"},EXCLUDE)) do
@@ -647,7 +489,7 @@ function Survival.RaidSupplies(h,raid,lightingOnly)
         if not route.AllowsApproach(raid,from,to) or not TheWorld.Pathfinder:IsClear(from.x,0,from.z,to.x,0,to.z,actor.components.locomotor.pathcaps or {})
             or TheWorld.state.isnight or Survival.NightWindow()<from:Dist(to)/math.max(1,actor.components.locomotor:GetRunSpeed())+5 then return end
         local steps=math.max(1,math.ceil(from:Dist(to)/3))
-        for i=1,steps do if not Forage.SafePoint(actor,from+(to-from)*(i/steps)) then return end end
+        for i=1,steps do if not Field.SafePoint(actor,from+(to-from)*(i/steps)) then return end end
         return kind,product,lamp
     end
     local best,kind,product,score
@@ -746,7 +588,7 @@ local function lighting(house)
     return false,"in darkness; awaiting a reachable light, usable lamp, fuel or torch ingredients",1,"dark_light"
 end
 
-function Survival.Emergency(house, reason, threat, home)
+function Survival.BaseEmergency(house, reason, threat, home)
     local actor = house.actor
     if reason == "ghost" then return Ghost.Work(house) end
     if reason=="fire" then
@@ -795,24 +637,6 @@ function Survival.ObserveForage(house,s)
 end
 
 Survival.Forage=Forage.Work
-
-function Survival.NightWindow(actor)
-    if Dark.BrightNightForecast() and (not TheWorld.state.isnight or not actor or Dark.Moonlit(actor)) then return math.huge,0 end
-    if actor and TheWorld.state.isnight and Dark.Daylight(actor) then return math.huge,0 end
-    local state=TheWorld.state
-    local clock=TheWorld.net and TheWorld.net.components.clock
-    if clock then
-        if state.isnight then return 0,clock:GetTimeUntilPhase("day") end
-        local dark=clock:GetTimeUntilPhase("night")
-        local dawn=state.isday and (1-state.time)*TUNING.TOTAL_DAY_TIME or clock:GetTimeUntilPhase("day")
-        return dark,math.max(0,dawn-dark)
-    end
-    local left=1-(state.timeinphase or 0)
-    local night=TUNING.SEG_TIME*TUNING.NIGHT_SEGS_DEFAULT
-    local dusk=TUNING.SEG_TIME*TUNING.DUSK_SEGS_DEFAULT
-    if state.isnight then return 0,night*left end
-    return state.isdusk and dusk*left or TUNING.SEG_TIME*TUNING.DAY_SEGS_DEFAULT*left+dusk,night
-end
 
 local function lightNeed(house,home)
     local actor=house.actor
@@ -1001,7 +825,7 @@ function Survival.IdleLamp(house)
 end
 
 local function refuelLamp(house,home,inspect)
-    local nearStock=home and house.actor:GetPosition():DistSq(home)<=require("wicker_storage").RADIUS^2
+    local nearStock=home and house.actor:GetPosition():DistSq(home)<=require("wicker_home_range").StorageRadius^2
     for _,name in ipairs({"minerhat","lantern"}) do
         local lamp=house:held(name)
         if lamp and lamp.components.fueled:GetPercent()<.3 and useFuel(house,lamp,nearStock,false,
@@ -1025,7 +849,7 @@ local refillable={lantern=true,minerhat=true}
 function Survival.HomeLamp(h,home)
     if not home or not TheWorld.state.season or TheWorld:HasTag("cave") then return end
     local actor=h.actor
-    local Storage=require("wicker_storage")
+    local Storage=require("wicker_inventory")
     if actor:GetPosition():DistSq(home)>Storage.RADIUS^2 then return end
     local inv=actor.components.inventory
     for _,v in pairs(inv.equipslots) do if refillable[v.prefab] and lightSeconds(v)>0 then return end end
@@ -1060,7 +884,7 @@ function Survival.TakeHomeLamp(h,home)
         local fresh=Survival.HomeLampDue(h,home)
         return fresh and fresh.item==p.item
     end
-    if p.kind=="pickup" then return require("wicker_spare_gear").Work(h,p.item,needed,"PICK_UP_HOME_LAMP",2*require("wicker_storage").RADIUS) end
+    if p.kind=="pickup" then return require("wicker_spare_gear").Work(h,p.item,needed,"PICK_UP_HOME_LAMP",2*require("wicker_home_range").StorageRadius) end
     local _,n=h.actor.components.inventory:Has(p.item.prefab,1)
     return h:fetch(p.item.prefab,n+1,needed,function(v) return v==p.item end)
 end
@@ -1087,7 +911,7 @@ function Survival.TorchStock(h,home)
     end
 end
 
-function Survival.PreparationReason(house,home)
+function Survival.BaseReason(house,home)
     local actor=house.actor
     if Survival.NeedsNightSupplies(house,home) then return "insufficient light for the return trip",true end
     local upcoming=Climate.Local(house)
@@ -1097,7 +921,7 @@ function Survival.PreparationReason(house,home)
     if gear then
         return lampsToPack[gear.prefab] and "save "..gear.prefab.." fuel for nightfall"
             or require("wicker_worn_out").Is(gear) and "take off worn-out "..gear.prefab
-            or coversToPack[gear.prefab] and "pack unused rain gear" or "take off "..gear.prefab.." she does not need now"
+            or coversToPack[gear.prefab] and "pack unused rain gear" or "take off "..gear.prefab.." she does not need now",nil,"stow"
     end
     local fuel=refuelLamp(house,home,true)
     if fuel then return fuel end
@@ -1119,11 +943,11 @@ function Survival.HoldNightLight(actor)
     return Dark.AtRainRefuge(actor)
 end
 
-function Survival.Prepare(house,home,requiredLight,requiredClimate)
+function Survival.BasePrepare(house,home,requiredLight,requiredClimate)
     local actor=house.actor
     local upcoming=Climate.Local(house) or requiredClimate
     if upcoming and not Survival.NeedsNightSupplies(house,home) and not (Dark.RequiresLight(actor) and (lightNeed(house,home) or requiredLight)) then
-        local acted,why,delay,signal=Climate.Work(house,home,upcoming,useFuel,thermalFallback)
+        local acted,why,delay,signal=Climate.Work(house,home,upcoming,useFuel,thermalFallback,require("wicker_summer"))
         if acted or why then return acted,why,delay,signal end
     end
     local rain,item=rainPlan(house,home)
@@ -1203,6 +1027,17 @@ function Survival.Prepare(house,home,requiredLight,requiredClimate)
     if rain=="hold" then return Rain.Work(house,rain,item,LIGHTS) end
 end
 
-require("wicker_summer").Install(Survival)
-require("wicker_wetcold").Install(Survival)
+local Policy=require("wicker_survival_policy")
+function Survival.PreparationReason(h,home)
+    return Policy.Reason(Survival,h,home)
+end
+
+function Survival.Prepare(h,home,light,climate)
+    return Policy.Prepare(Survival,h,home,light,climate)
+end
+
+function Survival.Emergency(h,why,threat,home)
+    return Policy.Emergency(Survival,h,why,threat,home)
+end
+
 return Survival

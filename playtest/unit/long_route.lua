@@ -62,7 +62,7 @@ for _=1,100 do Route.Pump() end
 assert(Route.Status(actor,holder,dest)=="found" and holder.longRoute.source=="astar" and engine.killed)
 assert(Route.Length(holder)>44,"the route is longer than the straight line")
 -- The farthest visible step comes next.
-local p=Route.Next(actor,holder)
+local p=Route.Next(actor,holder,require("wicker_land_navigation").Leg)
 assert(p and p~=holder.longRoute.steps[1])
 -- With no land route of its own, the engine result is used.
 Route.Walkable=function(x) return not (x>18 and x<26) end

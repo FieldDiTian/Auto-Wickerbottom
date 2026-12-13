@@ -1,11 +1,5 @@
--- What changes each survival variable, and which skill implements the change.
---
--- This is the robot's model of its own plant: for every state variable it
--- lists the native effectors that raise or lower it. The homeostasis
--- controller reads it to choose a remedy skill for a drive, the Guide status
--- reads it to explain a choice, and the learning node keys outcome statistics
--- by (variable, remedy). Skill ids are the existing task ids, so a remedy is
--- always executed by the same verified native-action code.
+-- Skill IDs used to admit matching remedies when a Guide order is active.
+-- World observation and the corresponding worker still own feasibility.
 local Effects={}
 
 -- remedy = existing skill id; gear/env = affordances the skill may use.
@@ -74,7 +68,7 @@ Effects.Table={
     },
 }
 
--- The first remedy skill that is not excluded for this variable and direction.
+-- All registered remedy skills for this variable and direction.
 function Effects.Remedies(var,direction)
     local row=Effects.Table[var]
     local list=row and row[direction or "raise"]

@@ -49,7 +49,7 @@ TheSim={FindEntities=function(_,x,y,z,r)
     for _,v in ipairs(ground)do if v:IsValid() and v:GetPosition():DistSq(p)<=r*r then rows[#rows+1]=v end end
     return rows
 end}
-package.loaded.wicker_foraging={SafeAt=function()return true end}
+package.loaded.wicker_field_safety={SafeAt=function()return true end}
 package.loaded.wicker_knowledge.FindTool=function()return true end
 local want=0
 local homesite=Vector3(0,0,0)
@@ -68,10 +68,10 @@ local function item(name,n,loc)
     return v
 end
 local pigDemand=0
-package.loaded.wicker_resources={StoneBait=function()return pigDemand end}
+local function baitNeeded()return pigDemand end
 local function plan()
     local result
-    local s={home=homesite,counts=h:counts(),pigStoneBait=pigDemand}
+    local s={home=homesite,counts=h:counts(),pigStoneBait=pigDemand,refreshStoneBait=baitNeeded}
     Stone.Observe(h,s,function(v,kind,name,priority,seconds,reason,p) p.kind=kind;result=p end)
     return result,s
 end

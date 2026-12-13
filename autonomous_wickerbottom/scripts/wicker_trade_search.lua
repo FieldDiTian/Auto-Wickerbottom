@@ -147,7 +147,7 @@ local function eligible(h,s,seconds,mayPack)
     if s.need or s.retreat or s.cow or s.pen or s.plant or s.field and s.field.urgent then return false,"more urgent work" end
     if h.actor.components.health:GetPercent()<.75 then return false,"low health" end
     local light,kind=s.lightSeconds,nil
-    if light==nil then light,kind=require("wicker_survival").LightSupply(h.actor) end
+    if light==nil then light,kind=require("wicker_light_budget").LightSupply(h.actor) end
     if kind~="unlimited" and (light or 0)<seconds then return false,"insufficient backup light for the trip" end
     local provision=s.rationPlan and s.rationPlan(seconds,{id=ID,home=s.home})
     if provision and (provision.kind=="ready" or mayPack and provision.kind=="fetch") then return true end

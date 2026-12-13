@@ -97,6 +97,34 @@ local function retreatPoint(h,pig)
     end
 end
 
+-- A pig she was feeding (or would feed for manure) has turned into a
+-- werepig within its targeting range. Observed every normal pass, apart
+-- from the cached resource survey, and ranked as its own safety task.
+-- A village trip and a werepig hunt on the same pig handle their own exit.
+function Resources.Withdrawal(h,s)
+    if not s.home or Village.Trip() then return end
+    local actor=h.actor
+    local range=SpringCombatMod(TUNING.PIG_TARGET_DIST)+2
+    local gap=s.manureGap or manureGap(h,s.counts)
+    local x,y,z=actor.Transform:GetWorldPosition()
+    local best,bestDistance
+    for _,pig in ipairs(TheSim:FindEntities(x,y,z,range,{"pig"},OMIT)) do
+        if pig.prefab=="pigman" and pig.components.werebeast and pig.components.werebeast:IsInWereState()
+            and (gap>0 or h.manurePig==pig) and not pig:IsInLimbo() and h:available(pig)
+            and s.resourceSubject~="werepig_hunt/"..pig.GUID then
+            local distance=math.sqrt(actor:GetDistanceSqToInst(pig))
+            if not best or distance<bestDistance then best,bestDistance=pig,distance end
+        end
+    end
+    return best and {kind="withdraw",entity=best,distance=bestDistance,urgency=92,seconds=5,
+        reason="leave werepig feeding range"} or nil
+end
+
+function Resources.Withdraw(h,plan)
+    local point=retreatPoint(h,plan.entity)
+    return point and h:walkOut(plan.entity,point)
+end
+
 function Resources.Remember(h,home,danger)
     Pasture.Remember(h,home,danger)
     Village.Remember(h,home,danger)
@@ -213,7 +241,9 @@ local function manurePlan(h,s,pig,trip)
     if pig.prefab~="pigman" or not pig.components.werebeast then return end
     local gap=trip and math.max(0,trip.batch-trip.eaten) or s.manureGap or manureGap(h,s.counts)
     if pig.components.werebeast:IsInWereState() and (gap>0 or h.manurePig==pig) then
-        if h.actor:IsNear(pig,SpringCombatMod(TUNING.PIG_TARGET_DIST)+2) then
+        -- Outside a village trip, leaving the range is the werepig_withdraw
+        -- task (Resources.Withdrawal), so no other resource chore can hide it.
+        if trip and h.actor:IsNear(pig,SpringCombatMod(TUNING.PIG_TARGET_DIST)+2) then
             return {kind="withdraw",reason="leave werepig feeding range",urgency=92,seconds=5}
         end
         return
@@ -406,6 +436,7 @@ function Resources.Observe(h,s)
     Pasture.Remember(h,s.home)
     s.manureGap=manureGap(h,s.counts)
     local villageNeed=villageGap(h,s.counts)
+    s.refreshStoneBait=Resources.StoneBait
     s.pigStoneBait=Village.StoneBait(h,s,villageNeed)
     local village=Village.Observe(h,s,villageNeed,manurePlan,nearDanger,retreatPoint)
     if h.playerOrder and h.playerOrder.kind=="manure" then s.orderedVillage=village end
@@ -471,7 +502,7 @@ function Resources.Observe(h,s)
             elseif (atBase or berryPlot or orchard[name] and pos:DistSq(s.home)<=ORCHARD_REACH^2) and barrenTransplant(v) then
                 local fertilizer=gardenFertilizer(h,s.counts)
                 if fertilizer then
-                    if require("wicker_foraging").SafePoint(h.actor,pos) then
+                    if require("wicker_field_safety").SafePoint(h.actor,pos) then
                         offer(v,"feed_transplant",fertilizer,60,4,"fertilize barren home "..name)
                     end
                 end

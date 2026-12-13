@@ -74,8 +74,8 @@ function Oracle.IsCooker(actor,pot)
         and pot.components.container:GetNumSlots()==4 and (not pot:HasTag("mastercookware") or actor:HasTag("masterchef"))
 end
 
--- Cookers whose recipes the cookbook may offer to her.
-Oracle.COOKERS={"cookpot","archive_cookpot"}
+-- Only used by standalone previews and older clients without a server catalog.
+Oracle.DefaultCookers={"cookpot","archive_cookpot"}
 
 function Oracle.Reset() memo,size={},0 end
 return Oracle

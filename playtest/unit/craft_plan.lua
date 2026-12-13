@@ -134,7 +134,7 @@ reserved.grass=1
 assert(not K.Plan(h,"saw"))
 reserved.grass=0
 local title="book_horticulture"
-package.loaded.wicker_books={Rules={[title]={}}}
+package.loaded.wicker_book_catalog={Rules={[title]={}}}
 recipe(title,title,{ing("grass",1)})
 recipe("book_case_tool","book_case_tool",{ing(title,1)})
 assert(not K.Plan(h,title) and not K.Plan(h,"book_case_tool"),"books must be supplied by players, including intermediate recipes")
@@ -180,8 +180,8 @@ assert(materials.LocalDrop(h.actor,hearth,pile),"intentional timber collection r
 -- order unlocks the ordered book.
 do
     local allow=false
-    package.loaded.wicker_books={Rules={book_birds={}}}
-    package.loaded.wicker_book_craft={Allows=function(product) return allow and product=="book_birds" end}
+    package.loaded.wicker_book_catalog={Rules={book_birds={}}}
+    package.loaded.wicker_book_order={Allows=function(product) return allow and product=="book_birds" end}
     recipe("book_birds","book_birds",{ing("grass",1)})
     held.grass,stored.grass=1,0
     require("robot/perception").Bump()

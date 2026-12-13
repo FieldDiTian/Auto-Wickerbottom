@@ -1,12 +1,13 @@
 -- A grazing site is a remembered location, never a live view of a remote herd.
 local Pen=require("wicker_beefalo_pen")
 local Nav=require("wicker_land_navigation")
-local Storage=require("wicker_storage")
+local Storage=require("wicker_inventory")
 local manureGap=require("wicker_farm_nutrients").ManureSupplyGap
 local Pasture={}
-local SIGHT,LEG,ARRIVAL=21,10,7
-local OMIT={"INLIMBO","FX","NOCLICK","outofreach","playerghost"}
-local TAGS={"fertilizer","beefalo","_combat","fire"}
+local Safety=require("wicker_pasture_safety")
+local loose,scene,clearance=Safety.Loose,Safety.Scene,Safety.Clearance
+Pasture.SafePickup=Safety.SafePickup
+local SIGHT,LEG,ARRIVAL=Safety.Sight,10,7
 local PATH={ignorewalls=false,ignorecreep=true,allowocean=false}
 
 local function clock() return (TheWorld.state.cycles+TheWorld.state.time)*TUNING.TOTAL_DAY_TIME end
@@ -19,53 +20,6 @@ end
 local function point(row) return Vector3(row.x,0,row.z) end
 local function siteKey(x,z) return math.floor(x/4)..","..math.floor(z/4) end
 local function routeKey(home,site) return "pasture/"..siteKey(home.x,home.z).."/"..siteKey(site.x,site.z) end
-local function loose(v)
-    return v:IsValid() and v.prefab=="poop" and not v:IsInLimbo() and v.components.inventoryitem and not v.components.inventoryitem.owner
-end
-local function scene(h)
-    local actor=h.actor
-    local pos=actor:GetPosition()
-    local old=h.pastureSight
-    if old and GetTime()<old.untilTime and old.from:DistSq(pos)<9 then return old end
-    local view={from=pos,untilTime=GetTime()+1.5,droppings={},cows={},dangers={}}
-    for _,v in ipairs(TheSim:FindEntities(pos.x,0,pos.z,SIGHT,nil,OMIT,TAGS)) do
-        if v~=actor and v:IsValid() then
-            local cow=v.prefab=="beefalo"
-            if cow then view.cows[#view.cows+1]=v end
-            if loose(v) then view.droppings[#view.droppings+1]=v end
-            if cow or v:HasTag("hostile") or v:HasTag("werepig") or v:HasTag("fire") or v.components.combat and v.components.combat.target==actor then
-                view.dangers[#view.dangers+1]=v
-            end
-        end
-    end
-    h.pastureSight=view
-    return view
-end
-
--- Check both the destination and the approach to it. Starting within a danger
--- radius still permits a step away from the animal.
-local function clearance(h,to,picking)
-    local from=h.actor:GetPosition()
-    local dx,dz=to.x-from.x,to.z-from.z
-    local length=dx*dx+dz*dz
-    for _,v in ipairs(scene(h).dangers) do
-        if v:IsValid() and (v.prefab~="beefalo" or Pen.UnsafeCow(v)) then
-            local p=v:GetPosition()
-            local u=length>0 and math.max(0,math.min(1,((p.x-from.x)*dx+(p.z-from.z)*dz)/length)) or 0
-            local x,z=from.x+u*dx-p.x,from.z+u*dz-p.z
-            local radius=v.prefab=="beefalo" and TUNING.BEEFALO_TARGET_DIST+4 or 9
-            local start=from:DistSq(p)
-            local finish=to:DistSq(p)
-            if x*x+z*z<math.min(start-.01,radius^2) or finish<radius^2 and (picking or finish<=start+.1) then return false end
-        end
-    end
-    return true
-end
-
-function Pasture.SafePickup(h,v)
-    return loose(v) and h.actor:GetPosition():DistSq(v:GetPosition())<=SIGHT^2 and clearance(h,v:GetPosition(),true)
-end
-
 local function penPlan(h,pen,item,leaving)
     local v=leaving and pen.gate or item
     return {kind=leaving and "pen_exit" or "pickup",entity=v,item="poop",pen=pen,penTransit=true,
@@ -143,7 +97,7 @@ local function outsidePen(h,v)
 end
 
 local function wildPile(h,store,v)
-    if not loose(v) or not outsidePen(h,v) or require("wicker_pig_village").IsFieldStock(v) then return false end
+    if not loose(v) or not outsidePen(h,v) or require("wicker_pig_claims").IsFieldStock(v) then return false end
     local pos=v:GetPosition()
     local grazed=TheWorld.Map:GetTileAtPoint(pos:Get())==WORLD_TILES.SAVANNA
     for _,cow in ipairs(scene(h).cows) do
