@@ -48,27 +48,32 @@ function Recipes.Catalog(available)
 end
 
 -- Use the values registered on the server, including recipes added by mods.
-function Recipes.CatalogPages(available, diet)
+-- Each page carries its dishes' ranks in her menu ("id:rank") and in the
+-- player's menu ("id=pins:rank"), so the book opens both lists in order.
+function Recipes.CatalogPages(available, diet, player, pins)
     local all=Recipes.Catalog(available)
-    local names, preferred = {}, {}
+    local names, preferred, wanted = {}, {}, {}
     for id in pairs(all) do names[#names+1]=id end
-    for _,id in ipairs(diet or {}) do preferred[id]=true end
+    for i,id in ipairs(diet or {}) do preferred[id]=id..":"..i end
+    local Pins=require("wicker_dish_pins")
+    for i,id in ipairs(player or {}) do wanted[id]=Pins.Encode(id,pins and pins[id])..":"..i end
     table.sort(names)
-    local pages,page,bytes = {}, {ids={},diet={},stats={}}, 0
+    local pages,page,bytes = {}, {ids={},diet={},stats={},player={}}, 0
     local function stat(value)
         return type(value)=="number" and tostring(value) or ""
     end
     for _,id in ipairs(names) do
         local r=all[id]
         local stats=table.concat({stat(r.hunger),stat(r.health),stat(r.sanity),available[id] and "1" or "0"},"/")
-        local size=#id+#stats+(preferred[id] and #id or 0)+3
+        local size=#id+#stats+(preferred[id] and #preferred[id]+1 or 0)+(wanted[id] and #wanted[id]+1 or 0)+2
         if bytes+size>800 and #page.ids>0 then
             pages[#pages+1]=page
-            page,bytes={ids={},diet={},stats={}},0
+            page,bytes={ids={},diet={},stats={},player={}},0
         end
         page.ids[#page.ids+1]=id
         page.stats[#page.stats+1]=stats
-        if preferred[id] then page.diet[#page.diet+1]=id end
+        if preferred[id] then page.diet[#page.diet+1]=preferred[id] end
+        if wanted[id] then page.player[#page.player+1]=wanted[id] end
         bytes=bytes+size
     end
     pages[#pages+1]=page

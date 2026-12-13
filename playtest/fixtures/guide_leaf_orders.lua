@@ -180,7 +180,7 @@ return function(ui)
     number(80);ui.flush("issue")
     local bulbOrder=check("bulbs",{quantity=80,remaining=80})
     local manage=ui.wheel.items[10]
-    assert(manage.nestedwheel.name=="wicker_manage" and #manage.nestedwheel.items==10 and not manage.execute)
+    assert(manage.nestedwheel.name=="wicker_manage" and #manage.nestedwheel.items==11 and not manage.execute)
     ui.choose(10,1);ui.flush("issue")
     assert(state.playerOrder==bulbOrder and messages[#messages]:find("0/80",1,true))
     ground(10,3)
@@ -210,18 +210,17 @@ return function(ui)
     ui.choose(3,1);ui.flush("dishes")
     assert(#active.rows==2 and active.options.onConfirm({"dragonpie"},{"meatballs"}))
     ui.flush("cookbook_submit")
-    assert(not active and state.preferredDishes[1]=="meatballs" and check("cook").dishes[1]=="dragonpie")
-    run("cook","Waiting for a home")
-    -- The second cooking button cooks her saved menu at once.
-    ui.choose(10,2);ui.flush("issue")
+    -- Confirm saves both menus; cooking starts from the second button.
+    assert(not active and state.preferredDishes[1]=="meatballs" and state.playerDishes[1]=="dragonpie")
+    assert(not state.playerOrder,"confirming the cookbook starts no order")
     ui.choose(3,2);ui.flush("issue")
     local menuOrder=check("cook",{fromMenu=true})
-    assert(menuOrder.dishes[1]=="meatballs" and #menuOrder.dishes==1)
+    assert(menuOrder.dishes[1]=="dragonpie" and #menuOrder.dishes==1,"the button cooks the player's menu")
     run("cook","Waiting for a home")
     ui.choose(10,2);ui.flush("issue")
-    state.preferredDishes={}
+    state.playerDishes={}
     ui.choose(3,2);ui.flush("issue")
-    assert(not state.playerOrder and messages[#messages]:find("Save her menu",1,true))
+    assert(not state.playerOrder and messages[#messages]:find("player’s menu",1,true))
     -- A destination picked on the map becomes the same move order.
     local picked
     package.loaded.wicker_map_pick={Open=function(_,fn) picked=fn end}

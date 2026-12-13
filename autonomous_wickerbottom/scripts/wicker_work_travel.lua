@@ -7,7 +7,7 @@ local MIN_SWITCH = 6
 local MAX_IDLE = 60
 local fieldWork = {tend=true,water=true,clean=true,sow=true,hoe=true,harvest=true,open_giant=true,collect_giant=true,fertilize=true}
 local resourceWork = {pick=true,pickup=true,CHOP=true,DIG=true,MINE=true,feed_transplant=true}
-local simpleWork = {gather=true,harvest=true,harvest_book=true,timber_cleanup=true,tend=true,store=true,team_meal=true}
+local simpleWork = {gather=true,harvest=true,harvest_book=true,timber_cleanup=true,tend=true,store=true,collect_dishes=true}
 local nativeWork = {PICK=true,PICKUP=true,HARVEST=true,CHOP=true,DIG=true,MINE=true,INTERACT_WITH=true,
     PLANTSOIL=true,PLANT=true,TILL=true,FERTILIZE=true,STORE=true,RUMMAGE=true,BRUSH=true,COOK=true,
     HAMMER=true,TRANSFER=true,WALKTO=true,POUR_WATER_GROUNDTILE=true}

@@ -23,7 +23,8 @@ local tasks={
     bulbs={label="补充荧光果 / Stock light bulbs",worker=chores},
     battle={label="备战 / Prepare battle gear",worker=chores},
     beefalo={label="照料牛 / Care for beefalo",worker=chores},
-    cook={label="做饭入冰箱 / Cook for the fridge",worker="wicker_command_cook"},
+    cook={label="按玩家的菜单做饭 / Cook the player’s menu",worker="wicker_command_cook"},
+    collect={label="收纳整理 / Collect and put away",worker="wicker_command_collect"},
 }
 local location=require("wicker_command_area").Targeted
 local Training=require("wicker_beefalo_training")
@@ -255,7 +256,7 @@ end
 -- the same queue, pre-emption and workers as a Guide order.
 local SCRIPTED={standby=true,end_standby=true,offline=true,till=true,chop=true,mine=true,dig=true,tend=true,plant=true,water=true,harvest=true,read=true,
     fertilize=true,pasture_manure=true,bulbs=true,battle=true,beefalo=true,cook=true,
-    move=true,cancel=true,status=true,home_area=true,avoid_area=true}
+    move=true,cancel=true,status=true,home_area=true,avoid_area=true,collect=true}
 function Orders.Scripted(userid,kind,args)
     local owner=state()
     if not owner or not (TheNet and TheNet.IsDedicatedOfflineCluster and TheNet:IsDedicatedOfflineCluster()) then
@@ -348,15 +349,18 @@ function issue(owner,player,quill,kind,args)
     elseif kind=="beefalo" then
         o.tendency=args.tendency
     elseif kind=="cook" and args.fromMenu then
-        -- Her saved menu, in its order, with every dish this world can cook.
-        local recipes=require("wicker_command_recipes")
-        local available=recipes.Catalog(recipes.Available())
-        local menu={}
-        for _,id in ipairs(TheWorld.components.wicker_survivor.preferredDishes or {}) do
-            if available[id] then menu[#menu+1]=id end
+        -- The player's saved menu, in its order, with every dish she can cook.
+        local state=TheWorld.components.wicker_survivor
+        local available=require("wicker_command_recipes").Available()
+        local menu,pins={},{}
+        for _,id in ipairs(state.playerDishes or {}) do
+            if available[id] then
+                menu[#menu+1]=id
+                pins[id]=state.playerPins and state.playerPins[id]
+            end
         end
-        if #menu==0 then return false,"请先在「自定义食谱」里保存她的菜单 / Save her menu in Custom recipes first" end
-        o.dishes,o.fromMenu=menu,true
+        if #menu==0 then return false,"请先在「自定义食谱」里定好玩家的菜单 / Choose the player’s menu in Custom recipes first" end
+        o.dishes,o.pins,o.fromMenu=menu,next(pins) and pins or nil,true
     elseif kind=="cook" then
         o.dishes=require("wicker_command_recipes").Selection(args.dishes)
         if o.dishes then
@@ -365,6 +369,9 @@ function issue(owner,player,quill,kind,args)
             o.pins=next(pins) and pins or nil
         end
         if not o.dishes then return false,"请选择当前锅能制作的料理 / Choose valid, distinct crock pot dishes" end
+        -- The list stays as the player's menu for the next cook order.
+        local state=TheWorld.components.wicker_survivor
+        state.playerDishes,state.playerPins={unpack(o.dishes)},o.pins
     elseif kind=="read" then
         if not require("wicker_command_field").IsBook(args.book) then return false,"请选择可用的书 / Choose a supported book" end
         o.book=args.book

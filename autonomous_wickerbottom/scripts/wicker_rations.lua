@@ -175,10 +175,28 @@ function Rations.HomeCarry(house)
     local actor=house.actor
     if not house.materialHome or not house.stores or #house.stores==0 or not actor.components.eater
         or not actor.components.hunger or burn(actor)<=0 then return nil end
-    return require("robot/perception").Memo("home_rations",house,function()
-        local plan=Rations.Plan(house,TUNING.TOTAL_DAY_TIME/2,{id="home_rations",home=house.materialHome})
-        return plan.carried,plan
-    end)
+    -- Nothing to keep when she carries no food at all.
+    local inv=actor.components.inventory
+    local function hasFood(c)
+        if not c or not c.GetNumSlots then return false end
+        for i=1,c:GetNumSlots() do
+            local v=c:GetItemInSlot(i)
+            if v and v.components.edible then return true end
+        end
+        return false
+    end
+    if not hasFood(inv) and not hasFood(inv.GetOverflowContainer and inv:GetOverflowContainer()) then return nil end
+    -- The plan walks the whole pantry, so it is kept until the stock
+    -- changes, and at most ten seconds (freshness and hunger drift slowly).
+    local Perception=require("robot/perception")
+    local now,version=GetTime(),Perception.Version()
+    local memo=house._homeCarry
+    if memo and memo.version==version and memo.home==house.materialHome and now>=memo.at and now-memo.at<10 then
+        return memo.carried,memo.plan
+    end
+    local plan=Rations.Plan(house,TUNING.TOTAL_DAY_TIME/2,{id="home_rations",home=house.materialHome})
+    house._homeCarry={version=version,home=house.materialHome,at=now,carried=plan.carried,plan=plan}
+    return plan.carried,plan
 end
 
 function Rations.HomePack(house,home)

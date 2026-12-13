@@ -241,7 +241,7 @@ function Decision.Rank(s, active, predict, travelCost)
             local pie=s.dragonpie
             add("dragonpie",2,66,5,"dragonfruit, stone fruit and an available pot","cook and refrigerate the dragonfruit harvest",pie.reason,pie)
         end
-        if s.kitchen then add("team_meal", 1, 61, 12, "four ingredients or prepared meal", "replenish team meals", "kitchen stock below target or dish ready") end
+        if s.kitchen then add("collect_dishes", 1, 61, 4, "a finished pot of hers", "collect a finished dish for the ice box", "her finished dish is waiting in a pot") end
         if s.foodStorage then
             local p=s.foodStorage
             local cold=p.mode=="icebox" or p.cold or p.name=="lightbulb"
@@ -404,6 +404,11 @@ local function betweenFieldSteps(s)
         and (not chore or chore=="farm")
 end
 
+function Decision.Stowing(reason)
+    reason=reason or ""
+    return reason:find("fuel for nightfall$") or reason=="pack unused rain gear" or reason:find("she does not need now$") or reason:find("^take off worn%-out ")
+end
+
 function Decision.Precedence(s,o)
     local id=o.id
     if id=="harvest" and betweenFieldSteps(s) then return 3 end
@@ -437,6 +442,10 @@ function Decision.Precedence(s,o)
     if id=="prepare_survival" and (s.holdNightLight or s.holdShelter or s.localExposure
         or s.untilDark and s.untilDark<=8 and (s.lightSeconds or 0)<8) then return 3 end
     if id=="read_book" and o.target and o.target.entity and o.target.entity.prefab=="book_fire" and o.target.point then return 3 end
+    -- Taking off a lamp in daylight or gear she does not need is one quick
+    -- step: it goes in at the next step boundary instead of waiting for the
+    -- chores to run out, so a lantern is not carried lit all day.
+    if id=="prepare_survival" and Decision.Stowing(o.reason) then return 3 end
     -- In a sandstorm or moon storm, goggles first: she is half blind and slow.
     if id=="season_gear" and o.target and o.target.goal=="storm" then return o.target.kind=="equip" and 4 or 3 end
     return 0
@@ -449,7 +458,7 @@ end
 -- any option with its own precedence still come first.
 Decision.MOMENTUM_SECONDS=5
 Decision.MOMENTUM_RANGE=16
-local noMomentum={standby=true,self_meal=true,team_meal=true,return_home=true,pack_rations=true,
+local noMomentum={standby=true,self_meal=true,collect_dishes=true,return_home=true,pack_rations=true,
     read_book=true,equip_backpack=true,force_move=true,player_order=true}
 -- topTier: the best tier among this pass's options. Back home after a
 -- finished step, a home chore of that tier goes before leaving again, so
@@ -547,7 +556,7 @@ function Decision.Preempt(current,nextTask)
     if not Decision.SURVIVAL[nextTask.id] then return false end
     -- Packing food, wood or a spare torch for later is preparation, not an
     -- emergency: it waits for the step under way like other work.
-    if nextTask.id=="prepare_survival" and preparatory(nextTask.reason) then return false end
+    if nextTask.id=="prepare_survival" and (preparatory(nextTask.reason) or Decision.Stowing(nextTask.reason)) then return false end
     return true
 end
 

@@ -80,7 +80,7 @@ local function projected(a,ambient,hot,seconds)
             end
         end
     end
-    for _,item in ipairs(c.inventory:FindItems(function(v)return v.prefab=="heatrock" end)) do
+    for _,item in ipairs(c.inventory:FindItems(function(v)return v.prefab=="heatrock" and not require("wicker_worn_out").Is(v) end)) do
         local stone,heater=item.components.temperature,item.components.heater
         if stone and heater then
             local heat,mult=heater:GetCarriedHeat(a)
@@ -296,6 +296,7 @@ local function stock(h,request,home)
         return benefit*math.min(1,life(a,v)/request.seconds)
     end
     local function benefit(v,held,loose)
+        if require("wicker_worn_out").Is(v) then return end
         if request.coverOnly and v.prefab~="umbrella" and v.prefab~="eyebrellahat" and v.prefab~="grass_umbrella" then return end
         local c=v.components
         local ii,eq=c.inventoryitem,c.equippable

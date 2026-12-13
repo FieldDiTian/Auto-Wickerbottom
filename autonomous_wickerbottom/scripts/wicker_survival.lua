@@ -152,6 +152,11 @@ function Survival.RaidLight(house,raid)
         if torch and house:inventoryAction(torch,ACTIONS.UNEQUIP,function()
             return Survival.DayTorch(house)==torch
         end,"STOW_RAID_TORCH") then return true end
+        -- A lantern or miner hat left on from the night goes away too.
+        local lamp=Survival.IdleLamp(house)
+        if lamp and house:inventoryAction(lamp,ACTIONS.UNEQUIP,function()
+            return Survival.IdleLamp(house)==lamp
+        end,"STOW_RAID_LAMP") then return true end
     end
     if not Dark.RequiresLight(actor) or require("wicker_equipped_light").Active(actor) then return false end
     local lamp=portable(actor)
@@ -911,6 +916,51 @@ end
 local lampsToPack={torch=1,minerhat=2,lantern=3}
 local coversToPack={umbrella=4,eyebrellahat=5,grass_umbrella=6}
 
+-- Any other worn hat or garment stays on only while it does something now:
+-- goggles in a storm, warmth in winter, cooling or rain cover while needed,
+-- general armor, or a sanity bonus while her sanity is low. Otherwise it
+-- goes back into the pack (tidying takes it home), so she does not walk
+-- around in whatever she last picked up.
+local function servesNow(house,item)
+    local actor=house.actor
+    local c=item.components
+    -- Something she put on herself stays on for two minutes, so a passing
+    -- forecast does not take it off and put it back on again.
+    if item._wickerEquippedAt and GetTime()-item._wickerEquippedAt<120 then return true end
+    if item:HasTag("goggles") and require("wicker_season_gear").InStorm(actor) then return true end
+    local ins=c.insulator
+    if ins then
+        local amount,season=ins:GetInsulation()
+        local s=TheWorld.state
+        local t=actor.components.temperature
+        if amount and amount>0 then
+            -- The climate forecast that put it on keeps it on.
+            local risk=Climate.Local(house)
+            if risk and (risk.direction=="cold")==(season==SEASONS.WINTER) then return true end
+            -- Warm clothes stay on through the season change and on any cold day.
+            if season==SEASONS.WINTER and (require("wicker_season_gear").Phase() or (s.temperature or 30)<15
+                or t and t:GetCurrent()<20) then return true end
+            if season==SEASONS.SUMMER and (Climate.NeedsCover(house,item) or Rain.NeedsWornCover(actor,item)) then return true end
+        end
+    end
+    if c.waterproofer and (c.waterproofer:GetEffectiveness() or 0)>0 and Rain.NeedsWornCover(actor,item) then return true end
+    -- Armor against everything (not a bee-only veil) stays on.
+    if c.armor and not c.armor.tags then return true end
+    local dapper=c.equippable.dapperness or 0
+    if dapper>0 and actor.components.sanity and actor.components.sanity:GetPercent()<.7 then return true end
+    return false
+end
+
+local function idleGarment(house,item)
+    local c=item.components
+    local eq=c.equippable
+    if not eq or c.container or c.tool or c.weapon or c.fueled and Dark.Portable[item.prefab] then return false end
+    if eq.equipslot~=EQUIPSLOTS.HEAD and eq.equipslot~=EQUIPSLOTS.BODY then return false end
+    if lampsToPack[item.prefab] or coversToPack[item.prefab] then return false end
+    if require("wicker_amulet").Is(item) or item:HasTag("backpack") then return false end
+    return not servesNow(house,item)
+end
+
 local function gearToPack(house)
     local actor=house.actor
     local inv=actor.components.inventory
@@ -920,7 +970,8 @@ local function gearToPack(house)
     local descent=trip and trip.kind=="bulbs" and trip.phase=="outbound" and not trip.stop and trip.atDescent
     local enteringCave=descent and actor:GetPosition():DistSq(Vector3(descent.x,0,descent.z))<=8^2
     for _,item in pairs(inv.equipslots) do
-        local priority=lampsToPack[item.prefab] or coversToPack[item.prefab]
+        local wornOut=require("wicker_worn_out").Is(item)
+        local priority=wornOut and 0 or lampsToPack[item.prefab] or coversToPack[item.prefab] or idleGarment(house,item) and 7
         if priority and (not rank or priority<rank) and house:available(item) then
             local ii,eq=item.components.inventoryitem,item.components.equippable
             -- At night a lamp equipped against darkness stays on for 30 s, and
@@ -929,6 +980,7 @@ local function gearToPack(house)
             local recent=actor._wickerDarkLampAt and GetTime()-actor._wickerDarkLampAt<30
             local idle=lampsToPack[item.prefab] and not enteringCave and (Dark.Daylight(actor,Survival.NightWindow) or TheWorld.state.isnight and not recent and Dark.LitHere(actor) and (Dark.FixedLightAt(actor,actor:GetPosition(),30)~=nil or Dark.ExternalEmitterAt(actor,actor:GetPosition())))
                 or coversToPack[item.prefab] and not Rain.NeedsWornCover(actor,item) and not Climate.NeedsCover(house,item)
+                or priority==7 or wornOut
             if idle and ii.cangoincontainer and not ii.islockedinslot and not eq.preventunequipping
                 and not GetGameModeProperty("non_item_equips") then
                 if inv:CanAcceptCount(item,1)>0 then
@@ -940,6 +992,12 @@ local function gearToPack(house)
         end
     end
     return best
+end
+
+-- A worn lantern or miner hat that daylight or a lasting fire makes idle.
+function Survival.IdleLamp(house)
+    local gear=gearToPack(house)
+    if gear and lampsToPack[gear.prefab] and gear.prefab~="torch" then return gear end
 end
 
 local function refuelLamp(house,home,inspect)
@@ -1036,7 +1094,11 @@ function Survival.PreparationReason(house,home)
     if upcoming then return upcoming.reason,true end
     if rainPlan(house,home) then return "rain exposure",true end
     local gear=gearToPack(house)
-    if gear then return lampsToPack[gear.prefab] and "save "..gear.prefab.." fuel for nightfall" or "pack unused rain gear" end
+    if gear then
+        return lampsToPack[gear.prefab] and "save "..gear.prefab.." fuel for nightfall"
+            or require("wicker_worn_out").Is(gear) and "take off worn-out "..gear.prefab
+            or coversToPack[gear.prefab] and "pack unused rain gear" or "take off "..gear.prefab.." she does not need now"
+    end
     local fuel=refuelLamp(house,home,true)
     if fuel then return fuel end
     if lightNeed(house,home) then return "insufficient light for the return trip" end

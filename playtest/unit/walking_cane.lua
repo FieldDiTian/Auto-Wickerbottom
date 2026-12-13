@@ -127,7 +127,7 @@ local crop=instance("berrybush",20)
 assert(shortcut(buffered(ACTIONS.PICK,nil,crop),{id="harvest"}))
 assert(not shortcut(buffered(ACTIONS.CHOP,nil,crop),{id="resources"}))
 assert(not shortcut(buffered(ACTIONS.PICK,nil,crop),{id="farm"}))
-assert(not shortcut(buffered(ACTIONS.RUMMAGE,nil,box),{id="team_meal"}))
+assert(not shortcut(buffered(ACTIONS.RUMMAGE,nil,box),{id="collect_dishes"}))
 assert(not shortcut(buffered(ACTIONS.GIVE,mine,crop),{id="gold_trade"}))
 local emergency=buffered(ACTIONS.WALKTO,nil,nil,50);emergency.wickerRetreat=true
 assert(not shortcut(emergency));emergency.wickerRetreat=nil;emergency.wickerDuelTarget=crop;assert(not shortcut(emergency))

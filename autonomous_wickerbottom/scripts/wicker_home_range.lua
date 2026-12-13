@@ -48,7 +48,8 @@ function Range.FieldTiles(home)
             local key=x..","..z
             if not seen[key] and map:GetTile(x,z)==WORLD_TILES.FARMING_SOIL then
                 local pt=Vector3(map:GetTileCenterPoint(x,z))
-                local inside=not extension or (pt.x-p.x)^2+(pt.z-p.z)^2<=reach(p)^2
+                -- Farm turf touching a marked spot counts: one turf beyond it.
+                local inside=not extension or (pt.x-p.x)^2+(pt.z-p.z)^2<=(reach(p)+(p.marked and TILE_SCALE or 0))^2
                 if not inside then
                     -- A boundary turf may have a crop inside the circle even
                     -- though its centre falls outside it.
@@ -64,7 +65,7 @@ function Range.FieldTiles(home)
         end end
     end
     scan(home,6,false)
-    for _,a in ipairs(areas()) do scan(a,math.ceil(reach(a)/TILE_SCALE)+1,true) end
+    for _,a in ipairs(areas()) do scan(a,math.ceil(reach(a)/TILE_SCALE)+(a.marked and 2 or 1),true) end
     table.sort(tiles,function(a,b) return a:DistSq(home)<b:DistSq(home) end)
     return tiles
 end

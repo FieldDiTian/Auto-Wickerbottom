@@ -86,7 +86,7 @@ assert(not pending() and not observe(),"all pots occupied cancels the native min
 h.nearby[2].components.container.busy=false
 f.recipe("competing",function()return true end,1)
 assert(not observe(),"a tied possible product cannot justify opening shells")
-package.loaded.cooking.recipes.cookpot.competing=nil
+package.loaded.cooking.recipes.cookpot.competing=nil;require("wicker_recipe_oracle").Reset()
 planned=stage("crack");assert(submit(planned))
 box:put(item(flesh,1))
 assert(not pending(),"delivered raw flesh closes the gap before impact")

@@ -193,6 +193,21 @@ Same test home, offline dedicated server, 180 s at 2× speed; units are thousand
 - 家里已有的肥料和浇水、照料同级（第 2 级）；需要到别处取肥料时仍排在最后（第 0 级）。原版里压力过高的作物不掉种子，土壤缺养分会让整块田断种。Fertilizer already at home ranks with field care (tier 2); fetching it from elsewhere stays last (tier 0). In vanilla a highly stressed crop drops no seed, so starved soil ends a bed's replanting.
 - 作物种子（`seeds`、`*_seeds`）不算零食，也不带作口粮；饥饿低于 5% 时才会吃。烤种子照常是食物。Crop seed is neither a snack nor a ration; she eats it only below 5% hunger. Roasted seeds are ordinary food.
 
+## 做饭 / Cooking
+
+做饭的每个场景都用同一套模块。Every cooking case goes through the same modules:
+
+| 模块 / Module | 作用 / Role |
+|---|---|
+| `wicker_recipe_oracle.lua` | 用原版 `GetCandidateRecipes` 算四样食材能出什么，结果按「锅 + 排序后的四个名字」记住。The game's own recipe tests, remembered per cooker and sorted four names. |
+| `wicker_ingredient_price.lua` | 食材价格 = 生吃价值（饱食 + 生命 + 一半理智，最低 3，树枝和冰按 10）× 新鲜度 × 稀缺度；成品价值按同一尺度算，一锅总价不能超过成品价值的 2 倍。Unit price and dish worth on one scale; a pot may cost at most twice what it makes. |
+| `wicker_cook_solver.lua` | 把食材按价格排序，用小根堆按四样总价从低到高枚举，第一组合格的就是最便宜的做法。每帧最多算 300 组新组合，查表命中不计；单道菜最多走 8000 组。多锅时按优先级轮流分配。Cheapest-first search over four-ingredient multisets, a shared 300-new-evaluations-per-frame budget, round-robin pots. |
+| `wicker_cooking.lua` | 决定为谁做：她自己（她的菜单，空菜单时挑最便宜的有用菜）、玩家的菜单（先留出她两顿）、出门干粮、石果缺口；统一执行「取料 → 装锅 → 开煮」。Who the pot is for, and the shared gather → fill → start job. |
+| `wicker_kitchen.lua` | 装锅时复核实际四格，记录每锅的收据，打断和重新进图后据此恢复。Fills the pot, rechecks the real four slots, keeps receipts for recovery. |
+| `wicker_command_cook.lua` | 玩家下令做饭：收熟锅、入冰箱、排下一轮。The player's cook order. |
+
+喂牛的蒸树枝和火龙果派是固定配方，仍由 `wicker_beefalo_feed.lua` 和 `wicker_dragonpie.lua` 直接装锅，共用 `wicker_kitchen.lua` 的装锅和收据。Steamed twigs and dragonpie are fixed recipes and still fill pots through the shared kitchen.
+
 ## 物品面板 / Inventory panel
 
 右键奶奶打开 `scripts/widgets/wicker_pack_panel.lua`。它挂在 HUD 的箱子层（`controls.containerroot`），不是全屏窗口，所以游戏照常进行。中间是原版超级钓具箱的 3×5 底图，对应她的 15 格物品栏；左边是 3×1 箱子底图，放手、身、头三个装备位；右边用她所背背包自己的原版底图。物品格沿用原版的格子、悬停放大、堆叠数字、耐久百分比和新鲜度条。

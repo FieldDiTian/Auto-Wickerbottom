@@ -6,7 +6,9 @@ local function noop() end
 local function yes() return true end
 TUNING.HEALING_SMALL,TUNING.CALORIES_SMALL,TUNING.SANITY_MED,TUNING.PERISH_SLOW=3,12.5,15,7200
 FOODTYPE.GOODIES="goodies"
-TheWorld={components={},state={isday=true}}
+TheWorld={components={wicker_survivor={}},state={isday=true,cycles=0,time=0}}
+TUNING.TOTAL_DAY_TIME=480
+Ents={}
 local t=0
 GetTime=function() return t end
 local recipe={name="taffy",test=function(_,_,tags) return (tags.sweetener or 0)>=3 and not tags.meat end,
@@ -52,6 +54,12 @@ local c=actor.components
 local inv=c.inventory
 local pot=h.nearby[1]
 h.nearby={pot}
+Ents[pot.GUID]=pot
+-- The scheduler observes the kitchen (and its cooking receipts) first.
+local function work(house)
+    Meals.Observe(house,{x=1,z=1})
+    return Meals.Work(house)
+end
 local box,st=pot.components.container,pot.components.stewer
 local steps={}
 c.sanity={current=160,GetPercentWithPenalty=function(s)return s.current/250 end,GetMaxWithPenalty=function()return 250 end,
@@ -92,6 +100,7 @@ function SpawnPrefab(id)
     return v
 end
 function inv:GiveItem(v) self:put(v) end
+function inv:FindItem(fn) for _,v in pairs(self.slots) do if fn(v) then return v end end end
 box.IsFull=function(b) return b.slots[1] and b.slots[2] and b.slots[3] and b.slots[4] end
 box.Close=noop;box.DestroyContents=function(b) b.slots={} end
 pot.DoTaskInTime=function(_,dt,callback,arg)
@@ -145,16 +154,16 @@ h.submit=function(a) eat=a end
 
 -- The human reserves another honey while Wickerbottom approaches the pot.
 h.delay=true
-assert(Meals.Work(h));h.reserves.honey=2
+assert(work(h));h.reserves.honey=2
 assert(not h.later() and box:IsEmpty() and inv:Has("honey",4) and #steps==0)
 h.reserves.honey=1;h.delay=false
-assert(Meals.Work(h) and st:IsCooking() and st.product=="taffy" and not inv:Has("taffy",1))
+assert(work(h) and st:IsCooking() and st.product=="taffy" and not inv:Has("taffy",1))
 assert(select(2,inv:Has("honey",1))==1 and not inv:Has("berries",1))
-local ok,why=Meals.Work(h)
+local ok,why=work(h)
 assert(not ok and why=="meal cooking" and #steps==1)
 st.task.fire()
-assert(st:IsDone() and Meals.Work(h) and inv:Has("taffy",1))
-assert(Meals.Work(h) and eat and eat.wickerStep=="EAT_SANITY_FOOD" and eat.validfn())
+assert(st:IsDone() and work(h) and inv:Has("taffy",1))
+assert(work(h) and eat and eat.wickerStep=="EAT_SANITY_FOOD" and eat.validfn())
 h.bookSanityTarget=nil;assert(not eat.validfn(),"cancel the meal when this book becomes unnecessary")
 h.bookSanityTarget=170.5
 assert(eat.validfn())

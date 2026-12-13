@@ -1,3 +1,11 @@
+-- The Guide's cookbook: two ranked menus edited on one open book.
+--
+-- Left page: every crock pot dish, filtered by a bookmark. Selecting a dish
+-- adds it to the end of the list on the right page, or takes it off.
+-- Right page: the list being edited (her menu or the player's menu, chosen
+-- with the ribbons), numbered in priority order. Each row has its own
+-- buttons: move up, choose ingredients (player's menu only) and remove.
+-- Save sends whichever lists changed; closing with unsaved edits asks once.
 local Screen = require("widgets/screen")
 local Widget = require("widgets/widget")
 local Text = require("widgets/text")
@@ -12,15 +20,22 @@ local stars = "images/global_redux.xml"
 local scrapbook = "images/scrapbook.xml"
 local thresholds = {hunger=60, health=20, sanity=15}
 local bookmarks = {
-    {"favorites", "我的收藏", "Favorites"},
-    {"hunger", "高饱食", "High hunger"},
-    {"health", "高回血", "High health"},
-    {"sanity", "高理智", "High sanity"},
-    {"other", "其他料理", "Other dishes"},
+    {"all", "全部", "All"},
+    {"favorites", "收藏", "Favorites"},
+    {"hunger", "饱食", "Hunger"},
+    {"health", "回血", "Health"},
+    {"sanity", "理智", "Sanity"},
 }
-local destinations = {{"diet","奶奶的菜单","Her menu"}, {"task","当前任务","Current task"}}
+local destinations = {{"diet","奶奶的菜单","Her menu"}, {"task","玩家的菜单","Player’s menu"}}
+local WARNING = {.54, .12, .07, 1}
 local function tr(zh, en)
     return LOC.GetLocaleCode():sub(1, 2) == "zh" and zh or en
+end
+
+local function setOf(list)
+    local result = {}
+    for _,id in ipairs(list or {}) do result[id] = true end
+    return result
 end
 
 local function copySet(source)
@@ -83,13 +98,8 @@ local Cookbook = Class(Screen, function(self, rows, options)
     self.rows = rows
     self.options = options
     self.favorites = copySet(options.favorites)
-    self.diet = copySet(options.diet)
-    self.saved_diet = copySet(options.diet)
-    self.order = {}
-    self.pins = {}
-    self.selected_scroll = {task=1, diet=1}
     self.filter = "all"
-    self.editing_diet = false
+    self.list = "task"
     self.by_id = {}
     for _,row in ipairs(rows) do
         local definition
@@ -103,6 +113,29 @@ local Cookbook = Class(Screen, function(self, rows, options)
         row.icon_tex = source and tex or "cookbook_missing.tex"
         self.by_id[row.id] = row
     end
+    -- Each menu is an ordered list of dish ids: first is most wanted.
+    self.lists = {diet={}, task={}}
+    self.pins = {}
+    local seen = {}
+    for _,id in ipairs(options.dietOrder or {}) do
+        if self.by_id[id] and not seen[id] then seen[id] = true; table.insert(self.lists.diet, id) end
+    end
+    -- An older server sends her menu without ranks: keep catalog order.
+    for _,row in ipairs(rows) do
+        if (options.diet or {})[row.id] and not seen[row.id] then seen[row.id] = true; table.insert(self.lists.diet, row.id) end
+    end
+    local listed = {}
+    for _,id in ipairs(options.playerOrder or {}) do
+        local row = self.by_id[id]
+        if row and row.cookable ~= false and not listed[id] then
+            listed[id] = true
+            table.insert(self.lists.task, id)
+            self.pins[id] = options.playerPins and options.playerPins[id]
+        end
+    end
+    self.saved = {diet=self:Encode("diet"), task=self:Encode("task")}
+    self.saved_diet = setOf(self.lists.diet)
+    self.scroll = {diet=1, task=1}
 
     local shade = self:AddChild(ImageButton("images/global.xml", "square.tex"))
     shade.image:SetVRegPoint(ANCHOR_MIDDLE)
@@ -111,7 +144,7 @@ local Cookbook = Class(Screen, function(self, rows, options)
     shade.image:SetHAnchor(ANCHOR_MIDDLE)
     shade.image:SetScaleMode(SCALEMODE_FILLSCREEN)
     shade.image:SetTint(0, 0, 0, .55)
-    shade:SetOnClick(function() self:Close() end)
+    shade:SetOnClick(function() self:RequestClose() end)
     shade:SetHelpTextMessage("")
 
     self.book = self:AddChild(Widget("OrderBook"))
@@ -130,7 +163,7 @@ local Cookbook = Class(Screen, function(self, rows, options)
     self.recipe_hint = ink(self.book, -200, 184, 17)
     self.selected_title = ink(self.book, 218, 216, 28)
     self.selected_hint = ink(self.book, 218, 181, 17)
-    self.counts = ink(self.book, 218, -175, 17)
+    self.status = ink(self.book, 218, -175, 17)
     self.empty = ink(self.book, 218, 9, 18)
     self.no_recipes = ink(self.book, -205, -8, 19)
     self.tabs = {}
@@ -178,8 +211,7 @@ local Cookbook = Class(Screen, function(self, rows, options)
     self.picker = self:BuildPicker()
     self.confirm_button = self.book:AddChild(Templates.StandardButton(function() self:Submit() end, "", {173,42}))
     self.confirm_button:SetPosition(157, -215)
-    self.back_button = self.book:AddChild(Templates.StandardButton(function() self:Close() end,
-        tr("合上","Close"), {103,42}))
+    self.back_button = self.book:AddChild(Templates.StandardButton(function() self:RequestClose() end, "", {103,42}))
     self.back_button:SetPosition(312, -215)
 
     self.catalog_hint = ink(self.book, -200, -228, 16)
@@ -191,8 +223,8 @@ local Cookbook = Class(Screen, function(self, rows, options)
             return #self.catalog_grid.items > 0 and self.catalog_grid or self.back_button
         end)
     end
-    self.tabs.favorites:SetFocusChangeDir(MOVE_LEFT, self.destinations.diet)
-    self.destinations.diet:SetFocusChangeDir(MOVE_UP, self.tabs.favorites)
+    self.tabs.all:SetFocusChangeDir(MOVE_LEFT, self.destinations.diet)
+    self.destinations.diet:SetFocusChangeDir(MOVE_UP, self.tabs.all)
     self.destinations.diet:SetFocusChangeDir(MOVE_DOWN, self.destinations.task)
     self.destinations.task:SetFocusChangeDir(MOVE_UP, self.destinations.diet)
     for _,tab in pairs(self.destinations) do
@@ -200,10 +232,8 @@ local Cookbook = Class(Screen, function(self, rows, options)
             return #self.catalog_grid.items > 0 and self.catalog_grid or self.back_button
         end)
     end
-    self.catalog_grid:SetFocusChangeDir(MOVE_LEFT, function()
-        return self.editing_diet and self.destinations.diet or self.destinations.task
-    end)
-    self.catalog_grid:SetFocusChangeDir(MOVE_UP, self.tabs.favorites)
+    self.catalog_grid:SetFocusChangeDir(MOVE_LEFT, function() return self.destinations[self.list] end)
+    self.catalog_grid:SetFocusChangeDir(MOVE_UP, self.tabs.all)
     self.catalog_grid:SetFocusChangeDir(MOVE_RIGHT, function()
         return #self.selected_grid.items > 0 and self.selected_grid or self.back_button
     end)
@@ -220,7 +250,7 @@ local Cookbook = Class(Screen, function(self, rows, options)
         end)
     end
     self:Refresh(true)
-    self.default_focus = #self.catalog_grid.items > 0 and self.catalog_grid or self.tabs.favorites
+    self.default_focus = #self.catalog_grid.items > 0 and self.catalog_grid or self.tabs.all
 end)
 
 function Cookbook:FitBook()
@@ -237,6 +267,75 @@ function Cookbook:OnUpdate(dt)
     self:FitBook()
     return Cookbook._base.OnUpdate(self, dt)
 end
+
+------------------------------------------------------------------------------
+-- The two lists.
+
+function Cookbook:Encode(which)
+    local out = {}
+    for i,id in ipairs(self.lists[which]) do
+        out[i] = which == "task" and Pins.Encode(id, self.pins[id]) or id
+    end
+    return table.concat(out, ",")
+end
+
+function Cookbook:Changed(which)
+    if not which then return self:Changed("diet") or self:Changed("task") end
+    return self.saved[which] == nil or self:Encode(which) ~= self.saved[which]
+end
+
+function Cookbook:Selection()
+    return setOf(self.lists[self.list])
+end
+
+function Cookbook:Position(id)
+    for i,v in ipairs(self.lists[self.list]) do if v == id then return i end end
+end
+
+-- Any edit withdraws a pending "close again to discard".
+function Cookbook:Edited()
+    self.discard_armed = nil
+    self.submission_error = nil
+    self:Refresh(false)
+end
+
+function Cookbook:ToggleDish(id)
+    local row = self.by_id[id]
+    if self.submitting or not row then return end
+    local list = self.lists[self.list]
+    local at = self:Position(id)
+    if at then
+        table.remove(list, at)
+        if self.list == "task" then
+            if self.picking == id then self:ClosePins(false) end
+            self.pins[id] = nil
+        end
+    elseif self.list == "task" and row.cookable == false then
+        self:Describe(row)
+        return
+    else
+        list[#list+1] = id
+    end
+    self:Edited()
+end
+
+function Cookbook:MoveUp(id)
+    local at = not self.submitting and self:Position(id)
+    if not at or at <= 1 then return end
+    local list = self.lists[self.list]
+    list[at-1], list[at] = list[at], list[at-1]
+    self:Edited()
+    -- Keep a controller's focus on the dish that moved.
+    if TheInput:ControllerAttached() then
+        self.selected_grid:ScrollToDataIndex(at-1)
+        for _,cell in ipairs(self.selected_grid:GetListWidgets()) do
+            if cell.data and cell.data.id == id then cell.button:SetFocus() end
+        end
+    end
+end
+
+------------------------------------------------------------------------------
+-- Pages.
 
 function Cookbook:BuildCatalog()
     local function make()
@@ -266,7 +365,7 @@ function Cookbook:BuildCatalog()
         if not row then cell:Disable(); return end
         cell:Enable()
         foodImage(cell.food, row, 54)
-        local muted = not self.editing_diet and row.cookable == false
+        local muted = self.list == "task" and row.cookable == false
         cell.food:SetTint(1, 1, 1, muted and .46 or 1)
         show(cell.check, self:Selection()[row.id])
         local texture = self.favorites[row.id] and "star_checked.tex" or "star_uncheck.tex"
@@ -282,24 +381,38 @@ function Cookbook:BuildCatalog()
     })
 end
 
+-- One numbered row: [icon] 1. Dish name   [up] [pot] [x]
 function Cookbook:BuildSelected()
     local function make()
         local cell = Widget("SelectedDish")
+        -- The row body only shows the dish; its own buttons change the list.
         cell.button = fixedButton(cell, "images/ui.xml", "blank.tex", nil, 276, 41)
         cell.food = plate(cell.button, "cookbook_missing.tex", -116, 1, 43, 43)
-        cell.label = ink(cell.button, -14, 2, 19)
+        cell.label = ink(cell.button, -24, 2, 19)
         cell.label:SetHAlign(ANCHOR_LEFT)
-        cell.remove = ink(cell.button, 125, 3, 24, "×")
-        -- Pin crock-pot ingredients for this dish.
-        cell.pin = fixedButton(cell, "images/ui.xml", "blank.tex", nil, 36, 36)
+        plate(cell.button, "quagmire_recipe_line_short.tex", 0, -19, 273, 4)
+        cell.up = fixedButton(cell, atlas, "quagmire_recipe_scroll_arrow.tex", "quagmire_recipe_scroll_arrow_hover.tex", 13, 24)
+        cell.up:SetPosition(64, 2)
+        cell.up:SetHoverText(tr("往前排","Move up"))
+        cell.up:SetOnClick(function() if cell.data then self:MoveUp(cell.data.id) end end)
+        cell.pin = fixedButton(cell, "images/ui.xml", "blank.tex", nil, 34, 34)
         cell.pin:SetPosition(94, 1)
         local potAtlas = GetInventoryItemAtlas("cookpot.tex", true)
-        cell.pin.icon = potAtlas and plate(cell.pin, "cookpot.tex", 0, 0, 32, 32, potAtlas)
+        cell.pin.icon = potAtlas and plate(cell.pin, "cookpot.tex", 0, 0, 30, 30, potAtlas)
             or ink(cell.pin, 0, 0, 15, tr("食材","Ingr."))
         cell.pin:SetHoverText(tr("指定食材","Choose ingredients"))
         cell.pin:SetOnClick(function() if cell.data then self:OpenPins(cell.data.id) end end)
-        plate(cell.button, "quagmire_recipe_line_short.tex", 0, -19, 273, 4)
-        cell.button:SetOnClick(function() if cell.data then self:ToggleDish(cell.data.id) end end)
+        cell.remove = fixedButton(cell, "images/ui.xml", "blank.tex", nil, 26, 30)
+        cell.remove:SetPosition(124, 2)
+        cell.remove.mark = ink(cell.remove, 0, 1, 24, "×")
+        cell.remove:SetHoverText(tr("移出菜单","Remove"))
+        cell.remove:SetOnClick(function() if cell.data then self:ToggleDish(cell.data.id) end end)
+        cell.remove:SetOnGainFocus(function() cell.remove.mark:SetColour(WARNING) end)
+        cell.remove:SetOnLoseFocus(function() cell.remove.mark:SetColour(UICOLOURS.BROWN_DARK) end)
+        -- With a controller the row is the focus: A removes, Y moves up, X opens ingredients.
+        cell.button:SetOnClick(function()
+            if cell.data and TheInput:ControllerAttached() then self:ToggleDish(cell.data.id) end
+        end)
         cell.button:SetOnGainFocus(function()
             if cell.data and self.selected_grid then
                 self.selected_grid:OnWidgetFocus(cell)
@@ -314,14 +427,19 @@ function Cookbook:BuildSelected()
     local function update(_, cell, row)
         cell.data = row
         show(cell.button, row ~= nil)
+        show(cell.up, row ~= nil)
+        show(cell.remove, row ~= nil)
+        show(cell.pin, row ~= nil and self.list == "task")
         if not row then cell:Disable(); return end
         cell:Enable()
+        local rank = self:Position(row.id) or 0
+        show(cell.up, rank > 1)
         foodImage(cell.food, row, 43)
-        local pinned = not self.editing_diet and self.pins[row.id]
-        show(cell.pin, not self.editing_diet)
+        local pinned = self.list == "task" and self.pins[row.id]
+        local text = rank..". "..row.label..(pinned and string.format(tr(" · 指定%d样"," · %d set"), #pinned) or "")
         cell.label:ResetRegionSize()
-        cell.label:SetTruncatedString(row.label..(pinned and string.format(tr(" · 指定%d样"," · %d pinned"), #pinned) or ""), 168, nil, true)
-        cell.label:SetRegionSize(168, 32)
+        cell.label:SetTruncatedString(text, 148, nil, true)
+        cell.label:SetRegionSize(148, 32)
     end
     return scrollGrid(self.book, 209, -5, {
         widget_width=285, widget_height=47, num_columns=1, num_visible_rows=6,
@@ -330,8 +448,10 @@ function Cookbook:BuildSelected()
     })
 end
 
--- Four crock-pot slots over an ingredient grid. Four pins fix the pot; fewer
--- pins go in first and she fills the rest from home stock.
+------------------------------------------------------------------------------
+-- Ingredient picker: four crock-pot slots over an ingredient grid. Four
+-- ingredients fix the pot; fewer go in first and she fills the rest.
+
 function Cookbook:BuildPicker()
     local panel = self.book:AddChild(Widget("IngredientPicker"))
     panel:SetPosition(-200, -12)
@@ -399,7 +519,8 @@ function Cookbook:BuildPicker()
 end
 
 function Cookbook:OpenPins(id)
-    if self.submitting or self.editing_diet or not self.order[id] then return end
+    if self.submitting or self.list ~= "task" or not self:Position(id) then return end
+    if self.picking and not self:ClosePins(true) then return end
     self.picking = id
     self.draft = {unpack(self.pins[id] or {})}
     self.catalog_grid:Hide()
@@ -408,21 +529,25 @@ function Cookbook:OpenPins(id)
     self.picker.grid:SetFocus()
 end
 
+-- Close the picker. Saving four ingredients that do not make the dish is
+-- refused and the picker stays open; returns whether it closed.
 function Cookbook:ClosePins(save)
     local id = self.picking
-    if not id then return end
+    if not id then return true end
     if save then
         if #self.draft == Pins.MAX and not Pins.Makes(self.draft, id) then
-            self.picker.preview:SetColour(.54, .12, .07, 1)
-            return
+            self.picker.preview:SetColour(WARNING)
+            self.picker.grid:SetFocus()
+            return false
         end
         self.pins[id] = #self.draft > 0 and {unpack(self.draft)} or nil
     end
     self.picking, self.draft = nil, nil
     self.picker:Hide()
     self.catalog_grid:Show()
-    self:Refresh(false)
+    self:Edited()
     if #self.selected_grid.items > 0 then self.selected_grid:SetFocus() end
+    return true
 end
 
 function Cookbook:PinIngredient(prefab)
@@ -454,7 +579,7 @@ function Cookbook:RefreshPicker()
     if #self.draft == 0 then
         text = tr("点下方食材放进锅里；留空则由奶奶自己配","Pick ingredients below; leave empty to let her choose")
     elseif #self.draft < Pins.MAX then
-        text = string.format(tr("已指定 %d 样，其余由奶奶用家里的食材补齐","%d pinned; she fills the rest from home stock"), #self.draft)
+        text = string.format(tr("已指定 %d 样，其余由奶奶用家里的食材补齐","%d chosen; she fills the rest from home stock"), #self.draft)
     else
         local outcomes = Pins.Outcomes(self.draft)
         local names = {}
@@ -463,70 +588,56 @@ function Cookbook:RefreshPicker()
             text = #outcomes > 1 and string.format(tr("可能做成：%s","May cook: %s"), table.concat(names, " / "))
                 or tr("这锅会做成这道菜","This pot makes the dish")
         else
-            text = #names > 0 and string.format(tr("做不出这道菜，会变成：%s","Won't make it; would cook: %s"), table.concat(names, " / "))
-                or tr("做不出这道菜","These four don't make the dish")
-            panel.preview:SetColour(.54, .12, .07, 1)
+            text = #names > 0 and string.format(tr("做不出这道菜，会变成：%s。请换一样再点完成","Won't make it; would cook: %s. Change one, then Done"), table.concat(names, " / "))
+                or tr("这四样做不出这道菜，请换一样再点完成","These four don't make the dish. Change one, then Done")
+            panel.preview:SetColour(WARNING)
         end
     end
     panel.preview:SetMultilineTruncatedString(text, 2, 400, nil, true)
 end
 
--- Rows in pick order: dishes already on her menu first, then each dish in
--- the order it was picked.
-function Cookbook:PickOrder()
-    local rows, at = {}, self.picked_at or {}
-    for i,row in ipairs(self.rows) do rows[i] = row end
-    local index = {}
-    for i,row in ipairs(rows) do index[row] = i end
-    table.sort(rows, function(a, b)
-        local x, y = at[a.id] or 0, at[b.id] or 0
-        if x ~= y then return x < y end
-        return index[a] < index[b]
-    end)
-    return rows
-end
-
-function Cookbook:Selection()
-    return self.editing_diet and self.diet or self.order
-end
-
-function Cookbook:DietChanged()
-    for _,row in ipairs(self.rows) do
-        if self.diet[row.id] ~= self.saved_diet[row.id] then return true end
-    end
-    return false
-end
+------------------------------------------------------------------------------
+-- Drawing.
 
 function Cookbook:Matches(row)
     local filter = self.filter
     if filter == "all" then return true end
     if filter == "favorites" then return self.favorites[row.id] end
-    if thresholds[filter] then return (row[filter] or 0) >= thresholds[filter] end
-    for stat, cutoff in pairs(thresholds) do
-        if (row[stat] or 0) >= cutoff then return false end
-    end
-    return true
+    return (row[filter] or 0) >= thresholds[filter]
 end
 
 function Cookbook:Describe(row)
-    if row.cookable == false and not self.editing_diet then
-        self.recipe_hint:SetTruncatedString(row.label.."  ·  "..tr("当前炊具做不了","Unavailable with her cookers"), 390, nil, true)
+    if row.cookable == false and self.list == "task" then
+        self.recipe_hint:SetTruncatedString(row.label.."  ·  "..tr("她的锅做不了这道菜","Her crock pots can't make this"), 390, nil, true)
         return
     end
     self.recipe_hint:SetTruncatedString(string.format(tr("%s   饱食 %s   生命 %s   理智 %s",
         "%s   Hunger %s   Health %s   Sanity %s"), row.label, row.hunger or "?", row.health or "?", row.sanity or "?"), 390, nil, true)
 end
 
+function Cookbook:Hint()
+    if self.waiting_for_server then
+        return tr("仍在等待服务器，可以先合上。","Still waiting for the server. You can close the book."), false
+    elseif self.submitting then
+        return tr("正在保存…","Saving…"), false
+    elseif self.submission_error then
+        return self.submission_error, true
+    elseif self.discard_armed then
+        return tr("修改还没保存。再点「放弃」合上，或点「保存」。","Not saved yet. Select Discard to close, or Save."), true
+    elseif self.list == "diet" then
+        return tr("她需要吃饭时从上往下挑：先吃做好的，再做第一道做得出的。",
+            "When she needs a meal she goes down this list: a ready dish first, then the first she can cook."), false
+    end
+    return tr("在轮盘点「按玩家的菜单做饭」时，用多余食材从上往下轮流做，成品放冰箱。",
+        "“Cook the player’s menu” on the wheel cooks these in turn from spare ingredients, for the ice box."), false
+end
+
 function Cookbook:Refresh(reset)
     local catalog, selected = {}, {}
-    local orderCount, dietCount = 0, 0
-    local picks = self:Selection()
-    for _,row in ipairs(self:PickOrder()) do
+    for _,row in ipairs(self.rows) do
         if self:Matches(row) then catalog[#catalog+1] = row end
-        if picks[row.id] then selected[#selected+1] = row end
-        if self.order[row.id] then orderCount = orderCount + 1 end
-        if self.diet[row.id] then dietCount = dietCount + 1 end
     end
+    for _,id in ipairs(self.lists[self.list]) do selected[#selected+1] = self.by_id[id] end
     local stat = thresholds[self.filter] and self.filter
     table.sort(catalog, function(a, b)
         if self.favorites[a.id] ~= self.favorites[b.id] then return self.favorites[a.id] == true end
@@ -534,25 +645,21 @@ function Cookbook:Refresh(reset)
         if a.label ~= b.label then return a.label < b.label end
         return a.id < b.id
     end)
-    local title = self.tab_caption[self.filter] or tr("全部食谱","All recipes")
+    local title = self.tab_caption[self.filter]
     if stat then title = title.." ≥ "..thresholds[stat] end
     self.catalog_title:SetString(title.."  ·  "..#catalog)
-    self.catalog_hint:SetString(self.filter == "all"
-        and tr("点菜品选择，先选的先做；点星标收藏","Select dishes; she cooks them in the order picked. Star one to keep it first.")
-        or tr("再点当前书签可查看全部食谱","Select this bookmark again to see all recipes."))
-    self.selected_title:SetString((self.editing_diet and tr("奶奶的菜单","Wickerbottom’s menu")
-        or tr("当前任务","Current task")).."  ·  "..#selected)
-    local hint = self.waiting_for_server and tr("仍在等待服务器，可合上后查看当前任务。",
-        "Still waiting. You can close the book and check the current order.")
-        or self.submitting and tr("正在提交，可以先合上食谱。","Sending. You can close the book.")
-        or self.submission_error or (self.editing_diet
-        and tr("需要用餐时，优先做或吃这些菜","Her first choices when she needs a meal")
-        or tr("每道一锅，成品放入家中冰箱","One batch of each for the home ice box"))
-    self.selected_hint:SetColour(self.submission_error and {.54, .12, .07, 1} or UICOLOURS.BROWN_DARK)
+    self.catalog_hint:SetString(tr("点菜品加入或移出右页的菜单；点星标收藏","Select a dish to add or remove it; star it to keep it first"))
+    self.selected_title:SetString((self.list == "diet" and tr("奶奶的菜单","Her menu") or tr("玩家的菜单","Player’s menu")).."  ·  "..#selected)
+    local hint, warn = self:Hint()
+    self.selected_hint:SetColour(warn and WARNING or UICOLOURS.BROWN_DARK)
     self.selected_hint:SetMultilineTruncatedString(hint, 2, 318, nil, true)
-    self.counts:SetString(string.format(tr("当前任务 %d 道  ·  自用菜单 %d 道","Current task %d  ·  Her menu %d"), orderCount, dietCount))
-    self.empty:SetString(self.editing_diet and tr("从左页选择奶奶爱吃的菜","Choose her meals on the left")
-        or tr("从左页选择要做的菜","Choose dishes on the left"))
+    local unsaved = {}
+    if self:Changed("diet") then unsaved[#unsaved+1] = tr("奶奶的菜单","her menu") end
+    if self:Changed("task") then unsaved[#unsaved+1] = tr("玩家的菜单","the player’s menu") end
+    self.status:SetString(#unsaved > 0 and string.format(tr("未保存：%s","Not saved: %s"), table.concat(unsaved, tr("、",", "))) or "")
+    self.status:SetColour(WARNING)
+    self.empty:SetString(self.list == "diet" and tr("从左页点选她爱吃的菜","Choose her dishes on the left")
+        or tr("从左页点选要做的菜","Choose dishes on the left"))
     show(self.empty, #selected == 0)
     self.no_recipes:SetString(self.filter == "favorites" and tr("点菜品上的星标即可收藏","Star a recipe to add it here")
         or tr("这个分类中还没有料理","No dishes in this category"))
@@ -560,23 +667,17 @@ function Cookbook:Refresh(reset)
     if reset then self.recipe_hint:SetString("") end
     self.catalog_grid:SetItemsData(catalog)
     self.selected_grid:SetItemsData(selected)
-    if reset then
-        self.catalog_grid:ScrollToDataIndex(1)
-        self.selected_grid:ScrollToDataIndex(1)
-    end
+    if reset then self.catalog_grid:ScrollToDataIndex(1) end
     if #catalog == 0 then self.recipe_hint:SetString("") end
-    self.confirm_button:SetText(self.submitting and tr("提交中…","Sending…") or tr("确定","Confirm"))
-    if not self.submitting and (orderCount > 0 or self:DietChanged()) then
-        self.confirm_button:Enable()
-    else
-        self.confirm_button:Disable()
-    end
+    self.confirm_button:SetText(self.submitting and tr("保存中…","Saving…") or tr("保存","Save"))
+    if not self.submitting and self:Changed() then self.confirm_button:Enable() else self.confirm_button:Disable() end
+    self.back_button:SetText(self.discard_armed and tr("放弃","Discard") or tr("合上","Close"))
     for id, tab in pairs(self.tabs) do
         local tex = self.filter == id and "quagmire_recipe_tab_active.tex" or "quagmire_recipe_tab_inactive.tex"
         if tab.image_normal ~= tex then tab:SetTextures(atlas, tex, "quagmire_recipe_tab_active.tex") end
     end
     for id, tab in pairs(self.destinations) do
-        local active = (id == "diet") == self.editing_diet
+        local active = id == self.list
         show(tab.selected_edge, active)
         if active then
             tab.ribbon:SetTint(.84,.66,.42,1)
@@ -588,19 +689,22 @@ function Cookbook:Refresh(reset)
     end
 end
 
+------------------------------------------------------------------------------
+-- Commands.
+
 function Cookbook:SetBookmark(id)
-    if self.submitting or not self.tabs[id] then return end
-    self.filter = self.filter == id and "all" or id
+    if self.submitting or not self.tabs[id] or self.filter == id then return end
+    self.filter = id
     self:Refresh(true)
 end
 
 function Cookbook:SetDestination(id)
-    if self.picking then self:ClosePins(true) end
-    if self.submitting or not self.destinations[id] or self.editing_diet == (id == "diet") then return end
-    self.selected_scroll[self.editing_diet and "diet" or "task"] = self.selected_grid.current_scroll_pos
-    self.editing_diet = id == "diet"
+    if self.submitting or not self.destinations[id] or self.list == id then return end
+    if not self:ClosePins(true) then return end
+    self.scroll[self.list] = self.selected_grid.current_scroll_pos
+    self.list = id
     self:Refresh(false)
-    self.selected_grid:ScrollToScrollPos(math.min(self.selected_scroll[id], self.selected_grid.end_pos))
+    self.selected_grid:ScrollToScrollPos(math.min(self.scroll[id] or 1, self.selected_grid.end_pos))
 end
 
 function Cookbook:ToggleFavorite(id)
@@ -611,47 +715,41 @@ function Cookbook:ToggleFavorite(id)
     self:Refresh(false)
 end
 
-function Cookbook:ToggleDish(id)
-    local row = self.by_id[id]
-    if self.submitting or not row then return end
-    local picks = self:Selection()
-    if not self.editing_diet and not picks[id] and row.cookable == false then
-        self:Describe(row)
-        return
-    end
-    picks[id] = not picks[id] or nil
-    -- The order she cooks in is the order dishes were picked.
-    if picks[id] then
-        self.pick_serial = (self.pick_serial or 0) + 1
-        self.picked_at = self.picked_at or {}
-        self.picked_at[id] = self.pick_serial
-    end
-    if not self.editing_diet and not picks[id] then
-        self.pins[id] = nil
-        if self.picking == id then self:ClosePins(false) end
-    end
-    self.submission_error = nil
-    self:Refresh(false)
-end
-
 function Cookbook:Close()
     TheFrontEnd:PopScreen(self)
+end
+
+-- Closing with unsaved edits asks once; a second request discards them.
+function Cookbook:RequestClose()
+    if self.picking and not self.submitting then self:ClosePins(false) end
+    if self.submitting or not self:Changed() or self.discard_armed then
+        self:Close()
+        return
+    end
+    self.discard_armed = true
+    self:Refresh(false)
+    if TheInput:ControllerAttached() then self.back_button:SetFocus() end
 end
 
 function Cookbook:Submit()
     if self.submitting then return end
     if self.options.isValid and not self.options.isValid() then self:Close(); return end
-    local order = {}
-    local menu = self:DietChanged() and {} or nil
-    for _,row in ipairs(self:PickOrder()) do
-        if self.order[row.id] then order[#order+1] = Pins.Encode(row.id, self.pins[row.id]) end
-        if menu and self.diet[row.id] then menu[#menu+1] = row.id end
+    if not self:ClosePins(true) then return end
+    local function ids(which)
+        local out = {}
+        for i,id in ipairs(self.lists[which]) do
+            out[i] = which == "task" and Pins.Encode(id, self.pins[id]) or id
+        end
+        return out
     end
-    if #order == 0 and not menu then return end
-    if self.picking then self:ClosePins(true) end
+    -- Only a changed list is sent; an empty one clears it.
+    local order = self:Changed("task") and ids("task") or nil
+    local menu = self:Changed("diet") and ids("diet") or nil
+    if not order and not menu then return end
     self.submitting = true
     self.waiting_for_server = false
     self.submission_error = nil
+    self.discard_armed = nil
     self:Refresh(false)
     if not self.options.onConfirm(order, menu) then self:CompleteSubmission(false) end
 end
@@ -672,20 +770,34 @@ function Cookbook:CompleteSubmission(ok, message, latestDiet)
         return
     end
     if latestDiet then
-        local rebased = copySet(latestDiet)
+        -- Another player saved her menu meanwhile. Start from theirs and
+        -- reapply this player's own additions and removals.
+        local mine = setOf(self.lists.diet)
+        local rebased = {}
+        for _,id in ipairs(self.lists.diet) do
+            if latestDiet[id] or not self.saved_diet[id] then rebased[#rebased+1] = id end
+        end
         for _,row in ipairs(self.rows) do
             local id = row.id
-            if self.saved_diet[id] ~= self.diet[id] then rebased[id] = self.diet[id] end
+            if latestDiet[id] and not mine[id] and not self.saved_diet[id] then rebased[#rebased+1] = id end
         end
+        self.lists.diet = rebased
         self.saved_diet = copySet(latestDiet)
-        self.diet = rebased
-        self.submission_error = tr("菜单已更新，请核对后再确定。","Her menu changed. Review it and confirm again.")
+        self.saved.diet = nil
+        self.submission_error = tr("有人刚改过奶奶的菜单，已合并。请核对后再保存。","Someone just changed her menu. Their edits are merged in; review and save again.")
         self:SetDestination("diet")
     else
         local zh, en = (message or ""):match("^(.-) / (.+)$")
-        self.submission_error = zh and tr(zh, en) or message or tr("提交失败，请重试。","Could not submit. Please try again.")
+        self.submission_error = zh and tr(zh, en) or message or tr("保存失败，请重试。","Could not save. Please try again.")
     end
     self:Refresh(false)
+end
+
+-- The selected-list row a controller is on, if any.
+function Cookbook:FocusedRow()
+    for _,cell in ipairs(self.selected_grid:GetListWidgets()) do
+        if cell.focus and cell.data then return cell.data end
+    end
 end
 
 function Cookbook:OnControl(control, down)
@@ -700,12 +812,18 @@ function Cookbook:OnControl(control, down)
     if Cookbook._base.OnControl(self, control, down) then return true end
     if down then return false end
     if control == CONTROL_CANCEL or control == CONTROL_MENU_BACK then
-        if self.picking then self:ClosePins(false) else self:Close() end
+        if self.picking then self:ClosePins(false) else self:RequestClose() end
     elseif control == CONTROL_MENU_MISC_1 then
         for _,cell in ipairs(self.catalog_grid:GetListWidgets()) do
             if cell.focus and cell.data then self:ToggleFavorite(cell.data.id); return true end
         end
-        return false
+        local row = self:FocusedRow()
+        if not row then return false end
+        self:MoveUp(row.id)
+    elseif control == CONTROL_MENU_MISC_2 then
+        local row = self:FocusedRow()
+        if not row or self.list ~= "task" then return false end
+        self:OpenPins(row.id)
     elseif control == CONTROL_MENU_L2 or control == CONTROL_MENU_R2 then
         local index = 0
         for i, def in ipairs(bookmarks) do if self.tabs[def[1]].focus then index = i end end
@@ -719,9 +837,17 @@ end
 
 function Cookbook:GetHelpText()
     local function key(control) return TheInput:GetLocalizedControl(TheInput:GetControllerID(), control) end
-    return key(CONTROL_MENU_MISC_1).." "..tr("收藏","Favorite").."    "
-        ..key(CONTROL_MENU_L2).."/"..key(CONTROL_MENU_R2).." "..tr("书签","Bookmarks").."    "
-        ..key(CONTROL_CANCEL).." "..STRINGS.UI.HELP.BACK
+    local parts = {}
+    if self:FocusedRow() then
+        parts[#parts+1] = key(CONTROL_ACCEPT).." "..tr("移出","Remove")
+        parts[#parts+1] = key(CONTROL_MENU_MISC_1).." "..tr("往前排","Move up")
+        if self.list == "task" then parts[#parts+1] = key(CONTROL_MENU_MISC_2).." "..tr("指定食材","Ingredients") end
+    else
+        parts[#parts+1] = key(CONTROL_MENU_MISC_1).." "..tr("收藏","Favorite")
+    end
+    parts[#parts+1] = key(CONTROL_MENU_L2).."/"..key(CONTROL_MENU_R2).." "..tr("书签","Bookmarks")
+    parts[#parts+1] = key(CONTROL_CANCEL).." "..STRINGS.UI.HELP.BACK
+    return table.concat(parts, "    ")
 end
 
 return Cookbook

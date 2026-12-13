@@ -48,89 +48,130 @@ local function hands(actor)
     return result
 end
 
-local function stockList(self)
-    local list,byPrefab={},{}
-    for _, owner in ipairs(hands(self.actor)) do
-        for i=1,owner:GetNumSlots() do
-            local item = owner:GetItemInSlot(i)
-            if item and not Storage.IsPlayerSupply(item.prefab) then list[#list+1]=item;list[#list+1]=true end
-        end
+-- Home stock as per-container tallies (the way the Show Me mod tracks chest
+-- contents). Each container's rows (items, units per prefab, ready meals) are
+-- rebuilt only after that container reports a change. The game pushes these
+-- events on the container itself whoever causes the change (another player,
+-- her, a mod, food spoiling): itemget and itemlose for a slot, stacksizechange
+-- for a partial stack (forwarded by the item to its owner), onopen/onclose.
+-- Decisions read the tallies; freshness, the exact stack and current access
+-- are read at the chest when she opens it. Safety nets: a container without
+-- events is re-read on every use, a failed transfer at a chest re-reads that
+-- chest, and every tally is re-read at least every SAFETY_SECONDS.
+local Perception=require("robot/perception")
+local SAFETY_SECONDS=10
+local TALLY_EVENTS={"itemget","itemlose","stacksizechange","onopen","onclose","onremove","equip","unequip"}
+local tallies=setmetatable({},{__mode="k"})
+local tallyVersion=0
+
+local function tallyFor(ent)
+    local t=tallies[ent]
+    if t then return t end
+    t={dirty=true}
+    tallies[ent]=t
+    -- Only a real game entity (engine userdata behind it) is trusted to push
+    -- container events; anything else is re-read on every use.
+    if ent.ListenForEvent and type(ent.entity)=="userdata" then
+        t.evented=true
+        local function changed() t.dirty=true; tallyVersion=tallyVersion+1 end
+        for _,e in ipairs(TALLY_EVENTS) do ent:ListenForEvent(e,changed) end
     end
-    for _, store in ipairs(self.stores or {}) do
-        local c = Storage.AtHome(self,store,self.materialHome) and store.components.container
-        if c and not c:IsOpenedByOthers(self.actor) then
-            for i=1,c:GetNumSlots() do
-                local item = c:GetItemInSlot(i)
-                if item and not Storage.IsPlayerSupply(item.prefab) then list[#list+1]=item;list[#list+1]=false end
-            end
-        end
-    end
-    for i=1,#list,2 do
-        local name=list[i].prefab
-        local rows=byPrefab[name]
-        if not rows then rows={};byPrefab[name]=rows end
-        rows[#rows+1]=list[i];rows[#rows+1]=list[i+1]
-    end
-    return list,byPrefab
+    return t
 end
 
--- The stock is read many times per decision and again in every frame's
--- action check while she walks. The item list only changes when an item
--- enters or leaves a watched container or her inventory (the stock version),
--- so it is kept until then, and at most one second. Stack sizes are read live
--- from the items, and an item that left since is skipped.
-local Perception=require("robot/perception")
-local STOCK_TTL=1
-local function stockIndex(self)
-    local memo=self._stockMemo
-    local now,version=GetTime(),Perception.Version()
-    if memo and memo.version==version and memo.stores==self.stores and memo.home==self.materialHome
-        and now>=memo.at and now-memo.at<STOCK_TTL then return memo.list,memo.byPrefab end
-    local list,byPrefab=stockList(self)
-    self._stockMemo={version=version,at=now,stores=self.stores,home=self.materialHome,list=list,byPrefab=byPrefab}
-    return list,byPrefab
+-- Mark one container's tally stale (a transfer at the chest did not match).
+function House.StockChanged(ent)
+    local t=ent and tallies[ent]
+    if t then t.dirty=true end
+    tallyVersion=tallyVersion+1
 end
+
+local function readTally(t,owner,held,actor,now)
+    if not t.dirty and t.evented and now>=t.at and now-t.at<SAFETY_SECONDS then return t end
+    local list,byPrefab,counts,ready={},{},{},0
+    for i=1,owner:GetNumSlots() do
+        local item=owner:GetItemInSlot(i)
+        if item and not Storage.IsPlayerSupply(item.prefab) then
+            local name=item.prefab
+            list[#list+1]=item;list[#list+1]=held
+            local rows=byPrefab[name]
+            if not rows then rows={};byPrefab[name]=rows end
+            rows[#rows+1]=item;rows[#rows+1]=held
+            local units=item.components.stackable and item.components.stackable:StackSize() or 1
+            counts[name]=(counts[name] or 0)+units
+            if Meals.IsReady(actor,item) then ready=ready+units end
+        end
+    end
+    t.list,t.byPrefab,t.counts,t.ready,t.at,t.dirty=list,byPrefab,counts,ready,now,false
+    return t
+end
+
+-- The containers that make up the stock this moment: her pockets, her
+-- backpack, and every home store inside the home radius that no one else
+-- holds open. Kept until a watched container changes, and at most one second.
+local function stockIndex(self)
+    local now=GetTime()
+    local memo=self._stockMemo
+    if memo and memo.version==tallyVersion and memo.stores==self.stores and memo.home==self.materialHome
+        and now>=memo.at and now-memo.at<1 and memo.allEvented then return memo end
+    local actor=self.actor
+    local inv=actor.components.inventory
+    local sources,allEvented={},true
+    local function add(ent,owner,held)
+        local t=readTally(tallyFor(ent),owner,held,actor,now)
+        allEvented=allEvented and t.evented
+        sources[#sources+1]=t
+    end
+    add(actor,inv,true)
+    local pack=inv:GetOverflowContainer()
+    if pack then add(pack.inst or pack,pack,true) end
+    for _,store in ipairs(self.stores or {}) do
+        local c=Storage.AtHome(self,store,self.materialHome) and store.components.container
+        if c and not c:IsOpenedByOthers(actor) then add(store,c,false) end
+    end
+    local counts={preparedfood=0}
+    for _,t in ipairs(sources) do
+        for name,n in pairs(t.counts) do counts[name]=(counts[name] or 0)+n end
+        counts.preparedfood=counts.preparedfood+t.ready
+    end
+    memo={version=tallyVersion,at=now,stores=self.stores,home=self.materialHome,sources=sources,counts=counts,allEvented=allEvented}
+    self._stockMemo=memo
+    return memo
+end
+
 function House:eachStock(visit)
-    local list=stockIndex(self)
-    for i=1,#list,2 do
-        local item=list[i]
-        if item:IsValid() then visit(item,list[i+1]) end
+    for _,t in ipairs(stockIndex(self).sources) do
+        local list=t.list
+        for i=1,#list,2 do
+            local item=list[i]
+            if item:IsValid() then visit(item,list[i+1]) end
+        end
     end
 end
 
 -- The same stock, one prefab only, without walking every chest slot.
 function House:eachStockOf(prefab,visit)
-    local _,byPrefab=stockIndex(self)
-    local rows=byPrefab and byPrefab[prefab]
-    if not rows then return end
-    for i=1,#rows,2 do
-        local item=rows[i]
-        if item:IsValid() and item.prefab==prefab then visit(item,rows[i+1]) end
+    for _,t in ipairs(stockIndex(self).sources) do
+        local rows=t.byPrefab[prefab]
+        if rows then
+            for i=1,#rows,2 do
+                local item=rows[i]
+                if item:IsValid() and item.prefab==prefab then visit(item,rows[i+1]) end
+            end
+        end
     end
 end
 
--- Stock counts are read many times per decision pass. Memoize them on the
--- sim time and the stock version (bumped by any inventory or container event
--- and by every confirmed native action), and hand out copies.
-local function copyCounts(t)
-    local b={}
-    for k,v in pairs(t) do b[k]=v end
-    return b
-end
+-- Units of each prefab across the stock, read from the tallies. Callers may
+-- change the table they get, so each gets its own copy.
 function House:counts()
-    return copyCounts(Perception.Memo("house_counts",self,function() return self:countStock() end))
+    local b={}
+    for k,v in pairs(stockIndex(self).counts) do b[k]=v end
+    return b
 end
 
 function House:countStock()
-    local counts = {preparedfood=0}
-    self:eachStock(function(item)
-        local units = item.components.stackable and item.components.stackable:StackSize() or 1
-        counts[item.prefab] = (counts[item.prefab] or 0) + units
-        if Meals.IsReady(self.actor,item) then
-            counts.preparedfood = counts.preparedfood + units
-        end
-    end)
-    return counts
+    return self:counts()
 end
 
 function House:held(name)
@@ -212,6 +253,8 @@ function House:inventoryAction(item, wanted, valid, label)
     local function allowed()
         if not item:IsValid() or not self:available(item) or valid and not valid() then return false end
         if wanted==ACTIONS.EQUIP then
+            -- Worn-out sewables stay off until mended.
+            if require("wicker_worn_out").Is(item) then return false end
             local worn=self.actor.components.inventory:GetEquippedItem(item.components.equippable.equipslot)
             if Dark.NeedsEquippedLight(self.actor,worn,item) and
                 not (label=="EQUIP_RAIN_GEAR" and Dark.AtRainRefuge(self.actor)) then return false end
@@ -226,6 +269,7 @@ function House:inventoryAction(item, wanted, valid, label)
         return true
     end
     if not allowed() then return false end
+    if wanted==ACTIONS.EQUIP and GetTime then item._wickerEquippedAt=GetTime() end
     local picker = self.actor.components.playeractionpicker
     local action = self.findAction(picker:GetInventoryActions(item, false), wanted)
         or self.findAction(picker:GetInventoryActions(item, true), wanted)
@@ -384,6 +428,8 @@ function House:atContainer(target, operate, valid, label)
             if not moved then
                 print(string.format("[Wickerbot] CONTAINER_IDLE %s step=%s allowed=%s near=%s",target.prefab,tostring(label),
                     tostring(allowed()),tostring(actor:IsNear(target,4))))
+                -- What she counted did not hold at the chest: re-read it.
+                House.StockChanged(target)
                 self:failed(target)
             end
             container:Close(actor)
@@ -517,45 +563,57 @@ function House:deposit(mode)
     return Storage.Deposit(self,storedMaterials,mode)
 end
 
-function House:scan(home)
-    self.materialHome=home
-    local actor = self.actor
-    local center = home or actor:GetPosition()
-    self.nearby = home and require("wicker_home_range").Entities(home,Storage.RADIUS,EXCLUDE)
-        or TheSim:FindEntities(center.x,0,center.z,12,nil,EXCLUDE)
-    -- Players often plant fruit bushes in a ring just outside the base.
-    -- Count those up to ORCHARD_REACH from home as home plants too.
-    if home then
-        for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,ORCHARD_REACH,nil,EXCLUDE,{"plant","bush"})) do
-            if ORCHARD[v.prefab] and v:GetPosition():DistSq(home)>Storage.RADIUS^2 then self.nearby[#self.nearby+1]=v end
-        end
-    end
-    -- A Friendly Fruit Fly at home tends every crop near it. She then leaves
-    -- tending to the fly and only tills, sows, waters, fertilizes and
-    -- harvests. A Guide tend order still works.
+-- The home scene: everything inside the home radius.
+--
+-- The full entity search runs once every SCENE_SECONDS. In between she keeps
+-- that list, drops anything removed, picked up, burnt or burning, and adds
+-- whatever a small search around her finds each pass (a harvest drop, a
+-- fresh build, an item put down next to her). The list keeps its identity
+-- while nothing changes, so observers that cache per scene keep their cache.
+--
+-- Her own chores read only the entities she maintains (self.maintained):
+-- beefalo, cookpots, farm plants, the home garden (grass, saplings, bananas,
+-- berries, stone fruit, monkey tails) and loose items on the ground.
+House.SCENE_SECONDS=60
+House.SCENE_LOCAL=8
+House.SCENE_CHECK=5     -- full validity sweep of the kept list
+House.SCENE_RESORT=4    -- re-sort the kept list after she moves this far
+-- Something new may have appeared at home out of her sight (a player built
+-- or planted it): the next scan searches again.
+function House:RefreshScene() self.sceneList=nil end
+
+local function maintained(v)
+    if v.prefab=="beefalo" or GARDEN[v.prefab] or v.components.stewer then return true end
+    local item=v.components.inventoryitem
+    if item then return not item.owner end
+    return v:HasTag("farm_plant") or v:HasTag("tendable_farmplant")
+end
+House.Maintained=maintained
+
+local function gone(v)
+    return not v:IsValid() or v.components.inventoryitem~=nil and v:IsInLimbo()
+end
+
+local function lost(v)
+    return gone(v) or v:IsInLimbo() or v:HasTag("burnt") or v:HasTag("fire")
+end
+
+-- Rebuilds everything derived from the list itself: the maintained list,
+-- the fruit fly, the home stores and the structures the hearth watches.
+local function derive(self,home)
+    local list=self.nearby
+    local keep={}
     self.flyTends=false
-    for _,v in ipairs(self.nearby) do
-        if v.prefab=="friendlyfruitfly" then self.flyTends=true break end
+    for _,v in ipairs(list) do
+        if v.prefab=="friendlyfruitfly" then self.flyTends=true end
+        if maintained(v) then keep[#keep+1]=v end
     end
-    local bound=self.chore and self.chore.binding
-    local guid=bound and bound.guid
-    -- Measure each distance once; the sort compares many pairs.
-    local dist={}
-    for _,v in ipairs(self.nearby) do dist[v]=actor:GetDistanceSqToInst(v) end
-    table.sort(self.nearby,function(a,b)
-        if guid and (a.GUID==guid or b.GUID==guid) then return a~=b and a.GUID==guid end
-        local da,db=dist[a],dist[b]
-        if da~=db then return da<db end
-        return a.GUID<b.GUID
-    end)
-    self.stores = {}
-    Perception.Watch(actor)
-    local pack=actor.components.inventory:GetOverflowContainer()
-    if pack and pack.inst then Perception.Watch(pack.inst) end
+    self.maintainedBase=keep
+    self.stores={}
     if not home then return end
     local cold,dry,chests={},{},{}
     local hearth=TheWorld.components.wicker_hearth
-    for _,ent in ipairs(self.nearby) do
+    for _,ent in ipairs(list) do
         hearth:WatchStructure(ent)
         if ent.components.container then
             if ent.prefab=="icebox" or ent:HasTag("structure") and ent:HasTag("fridge") then cold[#cold+1]=ent
@@ -569,6 +627,93 @@ function House:scan(home)
             Perception.Watch(ent)
         end
     end
+end
+
+local function sortByDistance(actor,list,guid)
+    -- Measure each distance once; the sort compares many pairs.
+    local dist={}
+    for _,v in ipairs(list) do dist[v]=actor:GetDistanceSqToInst(v) end
+    table.sort(list,function(a,b)
+        if guid and (a.GUID==guid or b.GUID==guid) then return a~=b and a.GUID==guid end
+        local da,db=dist[a],dist[b]
+        if da~=db then return da<db end
+        return a.GUID<b.GUID
+    end)
+end
+
+function House:scan(home)
+    self.materialHome=home
+    local actor = self.actor
+    local center = home or actor:GetPosition()
+    local now=GetTime()
+    local p=actor:GetPosition()
+    local bound=self.chore and self.chore.binding
+    local guid=bound and bound.guid
+    local cached=self.sceneList
+    local changed=false
+    if home and cached and self.sceneHome==home and now>=self.sceneAt and now-self.sceneAt<House.SCENE_SECONDS then
+        local sweep=now-(self.sceneCheckedAt or 0)>=House.SCENE_CHECK or now<(self.sceneCheckedAt or 0)
+        local test=sweep and lost or gone
+        local seen,dirty={},false
+        for _,v in ipairs(cached) do
+            seen[v]=true
+            if test(v) then dirty=true end
+        end
+        if sweep then self.sceneCheckedAt=now end
+        local added={}
+        for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,House.SCENE_LOCAL,nil,EXCLUDE)) do
+            if not seen[v] and require("wicker_home_range").Contains(home,v:GetPosition(),Storage.RADIUS) then added[#added+1]=v end
+        end
+        if dirty or #added>0 then
+            local list={}
+            for _,v in ipairs(cached) do if not test(v) then list[#list+1]=v end end
+            for _,v in ipairs(added) do list[#list+1]=v end
+            self.sceneList=list
+            changed=true
+        end
+        self.nearby=self.sceneList
+    else
+        -- Marked home spots reach one more turf, so crops at their edge
+        -- are looked after too.
+        self.nearby = home and require("wicker_home_range").Entities(home,Storage.RADIUS,EXCLUDE,nil,nil,TILE_SCALE)
+            or TheSim:FindEntities(center.x,0,center.z,12,nil,EXCLUDE)
+        -- Players often plant fruit bushes in a ring just outside the base.
+        -- Count those up to ORCHARD_REACH from home as home plants too.
+        if home then
+            for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,ORCHARD_REACH,nil,EXCLUDE,{"plant","bush"})) do
+                if ORCHARD[v.prefab] and v:GetPosition():DistSq(home)>Storage.RADIUS^2 then self.nearby[#self.nearby+1]=v end
+            end
+        end
+        -- Only real game entities are kept between passes; test scenes and
+        -- trips away from home search every pass.
+        if home and type(actor.entity)=="userdata" then
+            self.sceneList,self.sceneHome,self.sceneAt,self.sceneCheckedAt=self.nearby,home,now,now
+        else
+            self.sceneList=nil
+        end
+        changed=true
+    end
+    -- Other observers read the full list nearest first; re-sort it after she
+    -- has moved a few steps or the chore's target changed.
+    local last=self.sceneSortedAt
+    if changed or not last or guid~=self.sceneSortedGuid
+        or (p.x-last.x)^2+(p.z-last.z)^2>=House.SCENE_RESORT^2 then
+        sortByDistance(actor,self.nearby,guid)
+        self.sceneSortedAt,self.sceneSortedGuid=p,guid
+    end
+    if changed then derive(self,home) end
+    -- The maintained list is small: check it and sort it on every pass.
+    -- (A list fresh from the search needs no check.)
+    local list={}
+    local kept=self.sceneList~=nil and not changed
+    for _,v in ipairs(self.maintainedBase or {}) do
+        if not kept or not lost(v) then list[#list+1]=v end
+    end
+    sortByDistance(actor,list,guid)
+    self.maintained=list
+    Perception.Watch(actor)
+    local pack=actor.components.inventory:GetOverflowContainer()
+    if pack and pack.inst then Perception.Watch(pack.inst) end
 end
 
 function House:observe(home)
@@ -591,7 +736,7 @@ function House:observe(home)
     end
     s.inExtension=home and require("wicker_home_range").InExtension(actor:GetPosition())
     s.backpack=require("wicker_backpack").Observe(self)
-    local feedInPot, freePot, doneMeal = nil, false, false
+    local feedInPot = nil
     local flyTends=self.flyTends
     local bound=self.chore and self.chore.binding
     local focus=bound and bound.guid
@@ -614,7 +759,7 @@ function House:observe(home)
         TheWorld.components.wicker_hearth:SetPen(nil,nil)
         self.openGate,self.exitPoint,s.pen=nil,nil,false
     end
-    for _,v in ipairs(self.nearby) do
+    for _,v in ipairs(self.maintained or self.nearby) do
         if self:available(v) then
             if home and not s.cow and v.prefab=="beefalo" and Feed.Hungry(v,self) then
                 s.cow=target(v)
@@ -632,8 +777,7 @@ function House:observe(home)
                 end
                 if stew.product=="beefalofeed" then feedInPot=stew:GetTimeToCook()
                     s.feedPotState=stew:IsDone() and "ready" or "cooking"
-                elseif stew:IsDone() then doneMeal=true end
-                freePot=freePot or c:IsEmpty() and not c:IsOpenedByOthers(actor) and not stew:IsCooking() and not stew:IsDone()
+                end
             end
             if v:HasTag("tendable_farmplant") and not v:HasTag("weed") and not Farm.ManagedPlant(home,v) and not flyTends then
                 local growing=v.components.growable
@@ -711,15 +855,20 @@ function House:observe(home)
     s.field=home and Spread.Run(self,"farm",fresh.farm,function() return Farm.Observe(self,home,counts) end,
         function() return self.farmStatus end,function(status) self.farmStatus=status end)
     s.partialPot=home and require("wicker_partial_pot").Observe(self,home)
-    s.kitchen=home and (doneMeal or freePot and counts.preparedfood<self:target("preparedfood",2))
+    s.kitchen=home and require("wicker_cooking").Leftover(self,need)~=nil
     if home then
         s.foodStorage=Spread.Run(self,"food_storage",fresh.food_storage,function() return require("wicker_food_storage").Observe(self) end)
-        s.storage=self:storagePlan()
-        -- With no harvest or home stock left to carry, tidy the pack only
-        -- while she is already inside the home range.
-        if not s.storage and require("wicker_home_range").Contains(home,actor:GetPosition(),Storage.RADIUS) then
-            s.storage=self:storagePlan("tidy")
-        end
+        -- The storage plan takes its turn with the other costly observers;
+        -- while she is putting things away it follows every step.
+        s.storage=Spread.Run(self,"storage",fresh.storage,function()
+            local plan=self:storagePlan()
+            -- With no harvest or home stock left to carry, tidy the pack only
+            -- while she is already inside the home range.
+            if not plan and require("wicker_home_range").Contains(home,actor:GetPosition(),Storage.RADIUS) then
+                plan=self:storagePlan("tidy")
+            end
+            return plan
+        end)
         s.unloading=(self.unloadUntil or 0)>GetTime()
         s.storageVersion=Storage.Signature(self)
         s.surplus=s.storage~=nil

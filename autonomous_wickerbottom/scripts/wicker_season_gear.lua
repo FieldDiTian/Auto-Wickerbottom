@@ -30,6 +30,7 @@ end
 
 local function lasting(item)
     local c=item.components
+    if require("wicker_worn_out").Is(item) then return false end
     if c.fueled and c.fueled:GetPercent()<.1 then return false end
     if c.perishable and c.perishable:GetPercent()<.1 then return false end
     if c.armor and c.armor:GetPercent()<.1 then return false end
@@ -48,6 +49,7 @@ end
 local function warmStone(item)
     local c=item and item.components
     return item and item.prefab=="heatrock" and c.temperature and c.inventoryitem and not c.inventoryitem.islockedinslot
+        and not require("wicker_worn_out").Is(item)
 end
 
 local function free(h,s)
@@ -164,11 +166,19 @@ local function stormGear(h,s)
     end
 end
 
+-- Goggles for a storm: checked on every pass, a storm can start any time.
+function Season.Storm(h,s)
+    return stormGear(h,s)
+end
+
 function Season.Observe(h,s)
-    local storm=stormGear(h,s)
-    if storm then return storm end
-    -- Observe every pass, not only when idle: she is rarely idle at home,
-    -- and a hat is a better answer to the cold than walking to the furnace.
+    return stormGear(h,s) or Season.Seasonal(h,s)
+end
+
+-- Winter clothes and spring rain cover. The brain refreshes this with the
+-- other costly observers (every 10 seconds); it searches her pack, the home
+-- chests and the ground for the best garment.
+function Season.Seasonal(h,s)
     local winter,spring=Season.Phase()
     if not winter and not spring or not free(h,s) then return end
     local actor,home=h.actor,s.home

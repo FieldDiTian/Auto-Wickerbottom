@@ -1,5 +1,7 @@
--- Her backpack: wear one when she has none, swap up to a roomier one left on
--- the ground at home, and empty the old one into the new.
+-- Her backpack. She no longer looks for backpacks on the ground by herself:
+-- the Guide's collect order (wicker_command_collect) points at one and she
+-- picks it up and wears it. Here she only puts on a backpack that ended up
+-- in a pocket, and after a swap empties the old pack into the new one.
 --
 -- Stock PICKUP does the swap: with a backpack already worn it drops the old
 -- one (contents inside) and equips the new. She then opens the dropped pack
@@ -76,17 +78,6 @@ function Backpack.Observe(h)
             and not v.components.equippable:IsRestricted(actor) and (not held or Backpack.Value(v)>Backpack.Value(held)) then held=v end
     end
     if held then return {entity=held,distance=0,kind="equip"} end
-    local home=h.materialHome
-    local atHome=home and actor:GetPosition():DistSq(home)<=HOME_REACH^2
-    local radius=atHome and HOME_REACH or 24
-    local p=atHome and home or actor:GetPosition()
-    local best,score
-    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,radius,{"backpack"},{"INLIMBO","NOCLICK"})) do
-        local value=Backpack.Value(v)
-        if value>floor and (not best or value>score or value==score and v.GUID<best.GUID)
-            and usable(h,v,radius+16) then best,score=v,value end
-    end
-    return best and {entity=best,distance=math.sqrt(actor:GetDistanceSqToInst(best)),kind=current and "swap" or "wear"}
 end
 
 local function empty(h,old)
@@ -124,9 +115,18 @@ function Backpack.Work(h,target)
                 and not neededBody(h.actor)
         end,"EQUIP_BACKPACK")
     end
-    return h:action(item,ACTIONS.PICKUP,nil,function()
+    return Backpack.Wear(h,item,function()
         return item:IsValid() and Backpack.Value(item)>floor and usable(h,item,HOME_REACH+16)
-    end,function()
+    end)
+end
+
+-- Picks up a backpack from the ground and wears it. With one already worn,
+-- stock PICKUP drops the old one (contents inside) and equips the new; she
+-- then moves her things over ("empty" above). Used by the Guide's collect
+-- order, the one way she takes a backpack from the ground.
+function Backpack.Wear(h,item,valid)
+    local before=worn(h)
+    return h:action(item,ACTIONS.PICKUP,nil,valid,function()
         local inv=h.actor.components.inventory
         if inv:GetEquippedItem(item.components.equippable.equipslot)~=item then
             -- The body slot was busy: the pack went into a pocket and is put
@@ -139,6 +139,7 @@ function Backpack.Work(h,target)
         end
         if before and before:IsValid() and not before.components.inventoryitem.owner then
             h.droppedBackpack=before
+            before._wickerSwappedOut=GetTime()
             print(string.format("[Wickerbot] BACKPACK swapped %s for %s",before.prefab,item.prefab))
         end
         return true

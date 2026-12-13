@@ -8,7 +8,7 @@ local chores={
     -- The feed task confirms a native pot harvest only after a fresh
     -- serving of steamed twigs actually enters the actor's inventory.
     feed_beefalo={GIVE=true,HARVEST=true},close_pen={ACTIVATE=true},tend={INTERACT_WITH=true},
-    harvest={PICK=true},gather={PICKUP=true},team_meal={COOK=true,HARVEST=true},
+    harvest={PICK=true},gather={PICKUP=true},collect_dishes={HARVEST=true},
     farm={TILL=true,PICK=true,PLANTSOIL=true,POUR_WATER_GROUNDTILE=true,FERTILIZE_TILE=true,INTERACT_WITH=true},
     resources={CHOP=true,DIG=true,MINE=true,PICK=true,PICKUP=true,FERTILIZE=true,ADVANCE_TREE_GROWTH=true},
 }
@@ -22,7 +22,7 @@ local function householdEffect(e,previous)
     end
     return e.event=="step" and (chores[e.task] and chores[e.task][action] or
         (e.task=="store" or e.task=="resources") and action:match("^STORE_") or
-        e.task=="team_meal" and action:match("^COOK_"))
+        e.task=="self_meal" and action:match("^COOK"))
 end
 local function log(r,event,detail)
     local actor=r.actor

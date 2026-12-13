@@ -231,6 +231,7 @@ TheWorld.components.wicker_survivor.exchange=nil
 h,inv,bag=setup(2,2); newChest=store("treasurechest",6); h.stores={newChest}
 local function axe(uses) return item("axe",nil,{tool={},equippable={},finiteuses={GetPercent=function() return uses end}}) end
 local best,bad=axe(.9),axe(.1); inv:put(best); bag:put(bad); inv:put(item("torch")); bag:put(item("lantern"))
+require("wicker_item_use").Mark(h,best,"chop")
 assert(round(h) and n(inv,"axe")==1 and inv:GetItemInSlot(1)==best and h:freeSlots()==1)
 local payload=item("bird_egg",1)
 bag:put(payload); assert(h:deposit()); h.pendingTrade={item=payload}

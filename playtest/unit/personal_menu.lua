@@ -2,9 +2,17 @@
 local f=assert(loadfile("playtest/unit/meals_state.lua"))("fixture")
 local Meals=require("wicker_meals")
 local Kitchen=require("wicker_kitchen")
+-- The scheduler observes the kitchen (and its cooking receipts) before each
+-- meal decision.
+local function work(h)
+    Meals.Observe(h,{x=1,z=1})
+    return Meals.Work(h)
+end
 local recipes=package.loaded.cooking
 local owner={preferredDishes={"dragonpie"}}
-TheWorld={components={wicker_survivor=owner},state={}}
+TheWorld={components={wicker_survivor=owner},state={cycles=0,time=0}}
+TUNING.TOTAL_DAY_TIME=480
+Ents={}
 f.recipe("dragonpie",function(_,names) return names.dragonfruit==1 and names.twigs==3 end,35,20)
 f.recipe("meatballs",function(_,names) return names.meat==4 end,60)
 
@@ -17,6 +25,7 @@ local function serving(name,hunger)
 end
 local function home(food)
     local h=f.setup(food)
+    for _,pot in ipairs(h.nearby) do Ents[pot.GUID]=pot end
     local actor=h.actor
     actor.components.playeractionpicker={GetInventoryActions=function(_,v)
         return {{action=ACTIONS.EAT,invobject=v,AddFailAction=function()end}}
@@ -57,44 +66,44 @@ local h,inv=home(50)
 inv:put(serving("meatballs",60))
 inv:put(f.ingredient("dragonfruit",1,.8))
 inv:put(f.ingredient("twigs",3,1))
-assert(Meals.Work(h) and not h.ate)
+assert(work(h) and not h.ate)
 local pot=h.lastTarget
 assert(pot.components.stewer.product=="dragonpie" and inv:Has("meatballs",1))
-assert(not Meals.Work(h) and not h.ate,"wait for a safe personal meal already cooking")
+assert(not work(h) and not h.ate,"wait for a safe personal meal already cooking")
 pot.components.stewer.phase="done"
-assert(Meals.Work(h) and inv:Has("dragonpie",1))
-assert(Meals.Work(h) and h.ate=="dragonpie" and inv:Has("meatballs",1))
+assert(work(h) and inv:Has("dragonpie",1))
+assert(work(h) and h.ate=="dragonpie" and inv:Has("meatballs",1))
 
 h,inv=home(50)
 inv:put(serving("meatballs",60))
 h.chest.components.container:put(serving("dragonpie",10))
-assert(Meals.Work(h) and inv:Has("dragonpie",1) and not h.ate)
-assert(Meals.Work(h) and h.ate=="dragonpie","prefer an already cooked and safely accessible dish")
+assert(work(h) and inv:Has("dragonpie",1) and not h.ate)
+assert(work(h) and h.ate=="dragonpie","prefer an already cooked and safely accessible dish")
 h,inv=home(50)
 inv:put(serving("meatballs",60))
 inv:put(f.ingredient("dragonfruit",1,.8)); inv:put(f.ingredient("twigs",3,.8))
 h.reserves.dragonfruit=1
-assert(Meals.Work(h) and h.ate=="meatballs" and inv:Has("dragonfruit",1),"respect reserved ingredient and take feasible fallback")
+assert(work(h) and h.ate=="meatballs" and inv:Has("dragonfruit",1),"respect reserved ingredient and take feasible fallback")
 h,inv=home(10)
 inv:put(serving("meatballs",60))
 inv:put(f.ingredient("dragonfruit",1,.8)); inv:put(f.ingredient("twigs",3,.8))
-assert(Meals.Work(h) and h.ate=="meatballs","hunger emergency cannot be postponed to cook a preferred dish")
+assert(work(h) and h.ate=="meatballs","hunger emergency cannot be postponed to cook a preferred dish")
 h,inv=home(50)
 inv:put(serving("meatballs",60));inv:put(serving("dragonpie",35))
 owner.playerOrder={id=9,kind="cook",cook={dragonpie={phase="carried",due=1}}}
-assert(Meals.Work(h) and h.ate=="meatballs" and inv:Has("dragonpie",1),"a fridge delivery is not a free serving")
+assert(work(h) and h.ate=="meatballs" and inv:Has("dragonpie",1),"a fridge delivery is not a free serving")
 h,inv=home(50)
 inv:put(serving("meatballs",60))
 pot=h.nearby[1]
 pot.components.stewer.phase,pot.components.stewer.product="done","dragonpie"
 owner.playerOrder.cook.dragonpie={phase="cooking"}
-owner.meals={pending={[tostring(pot.GUID)]={orderId=9}}}
-assert(Meals.Work(h) and h.ate=="meatballs" and pot.components.stewer:IsDone(),"respect the team's paid pot")
+owner.meals={pending={[tostring(pot.GUID)]={orderId=9,intent="order",guid=pot.GUID,product="dragonpie"}},journal={}}
+assert(work(h) and h.ate=="meatballs" and pot.components.stewer:IsDone(),"respect the team's paid pot")
 owner.playerOrder,owner.meals=nil,nil
 h,inv=home(50)
 inv:put(f.ingredient("dragonfruit",1,.8)); inv:put(f.ingredient("twigs",3,.8))
 h.delay=true
-assert(Meals.Work(h) and h.later)
+assert(work(h) and h.later)
 owner.preferredDishes={}
 assert(not h.later() and inv:Has("dragonfruit",1),"cleared preference invalidates an uncommitted trip to the pot")
 function Class(init)

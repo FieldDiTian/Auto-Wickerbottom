@@ -97,7 +97,7 @@ t.bellytemperaturedelta=-30;t.bellytime=clock+12
 buffered.succeed();assert(buffered.wickerEffect and not S.Plan(h,nil),"do not consume another ice while the first dose is active")
 t.rate=-.5;assert(S.Plan(h,nil).kind=="recover")
 t.bellytime=0
-h.mealSearch={plan={"ice","twigs","twigs","twigs"}};assert(not S.Plan(h,nil));h.mealSearch=nil
+h.cookJob={total={ice=1,twigs=3}};assert(not S.Plan(h,nil));h.cookJob=nil
 ice.safe=false;assert(not S.Plan(h,nil),"no unsafe cooling food")
 -- Start with a warm stone in a regular chest, then put it in an ice box
 -- and pick it up on a hot day before the next emergency.

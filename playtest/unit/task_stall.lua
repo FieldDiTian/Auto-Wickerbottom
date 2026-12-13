@@ -34,10 +34,10 @@ fail("self_meal","a"); fail("self_meal","b"); fail("self_meal","c")
 assert(not m:Available("self_meal","d"))
 t=t+60
 -- Failures spread over more than 20 s are not a livelock.
-fail("team_meal","a"); t=t+25
-fail("team_meal","b"); t=t+25
-fail("team_meal","c"); t=t+.1
-assert(m:Available("team_meal","d"),"slow failures keep the ordinary back-off only")
+fail("collect_dishes","a"); t=t+25
+fail("collect_dishes","b"); t=t+25
+fail("collect_dishes","c"); t=t+.1
+assert(m:Available("collect_dishes","d"),"slow failures keep the ordinary back-off only")
 -- Survival reflexes and the forced move are never held by this guard.
 for i=1,5 do fail("survive_cold","s"..i); t=t+.1 end
 assert(m:Available("survive_cold","fresh"))

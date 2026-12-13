@@ -12,7 +12,7 @@ end
 
 local function coolingStone(item,actor)
     local c=item.components
-    if item.prefab~="heatrock" or not c.heater or not c.temperature then return false end
+    if item.prefab~="heatrock" or not c.heater or not c.temperature or require("wicker_worn_out").Is(item) then return false end
     -- Stock HeatFn refreshes the heater's thermic mode on this call.
     local heat,mult=c.heater:GetCarriedHeat(actor)
     return heat and mult>0 and c.heater:IsEndothermic() and heat<actor.components.temperature:GetCurrent()
@@ -48,8 +48,7 @@ local function freeFood(h,v)
     if not ii or ii.islockedinslot or not e or (e.temperaturedelta or 0)>=0 or (e.temperatureduration or 0)<=0
         or (e.chill or 0)>=1 or not require("wicker_meals").SafeFood(h.actor,v) or not h:available(v) then return false end
     if h.pendingTrade and h.pendingTrade.item==v then return false end
-    local n=0
-    for _,id in ipairs(h.mealSearch and h.mealSearch.plan or {}) do if id==v.prefab then n=n+1 end end
+    local n=require("wicker_cooking").Planned(h)[v.prefab] or 0
     local keep=math.max(h:reserved(v.prefab),h.tripFood and h.tripFood[v.prefab] or 0,n)
     return keep==0 or (h:counts()[v.prefab] or 0)>keep
 end

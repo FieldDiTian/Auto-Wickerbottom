@@ -82,7 +82,9 @@ function Lending.Update(world)
     local actor=survivor and survivor.actor
     local here=present(actor)
     for _,player in ipairs(AllPlayers) do
-        if player~=actor and player:IsValid() then
+        -- While she is offline only a player still holding borrowed
+        -- bookcraft needs a look (to hand it back).
+        if player~=actor and player:IsValid() and (here or player._wickerBorrowedBookcraft) then
             local ghost=player:HasTag("playerghost")
             local near=false
             if here and not ghost then

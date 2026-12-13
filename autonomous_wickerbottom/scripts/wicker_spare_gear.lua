@@ -4,6 +4,7 @@ local Pond=require("wicker_pond_threat")
 local Route=require("wicker_trade_search")
 local Spare={}
 local function equipment(v)
+    if require("wicker_worn_out").Is(v) then return false end
     return v.components.equippable or v.components.saddler or v.components.brush or v.components.sewing
         or v.prefab=="heatrock" and v.components.heater
 end

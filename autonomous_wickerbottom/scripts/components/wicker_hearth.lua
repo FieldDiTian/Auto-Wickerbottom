@@ -4,8 +4,22 @@ local Hearth = Class(function(self)
     self.reserves, self.targets, self.farmPlans = {}, {}, {}
 end)
 
+-- Spots the Guide holder marked as home stay marked while she is offline
+-- or away, and come back when her home is set again nearby. Only the
+-- automatic destinations reset with the home.
+Hearth.MARK_KEEP=200
+
 function Hearth:SetHome(point)
-    if not point or not self.origin or self.origin.x~=point.x or self.origin.z~=point.z then self.areas={} end
+    if not point or not self.origin or self.origin.x~=point.x or self.origin.z~=point.z then
+        local marked={}
+        for _,a in ipairs(self.areas or {}) do if a.marked then marked[#marked+1]=a end end
+        for _,a in ipairs(self.parkedAreas or {}) do marked[#marked+1]=a end
+        self.areas,self.parkedAreas={},{}
+        for _,a in ipairs(marked) do
+            if point and (a.x-point.x)^2+(a.z-point.z)^2<=Hearth.MARK_KEEP^2 then self.areas[#self.areas+1]=a
+            else self.parkedAreas[#self.parkedAreas+1]=a end
+        end
+    end
     self.origin=point and Vector3(point.x,0,point.z) or nil
 end
 
@@ -75,7 +89,7 @@ function Hearth:OnSave()
     for _,guid in ipairs(extra or {}) do refs[#refs+1]=guid end
     if gate then refs[#refs+1]=gate end
     return {origin=self.origin and {x=self.origin.x,z=self.origin.z},
-        areas=self.areas,avoid=self.avoid,reserves=self.reserves,targets=self.targets,farmPlans=self.farmPlans,giantHarvest=owned,
+        areas=self.areas,parkedAreas=self.parkedAreas,avoid=self.avoid,reserves=self.reserves,targets=self.targets,farmPlans=self.farmPlans,giantHarvest=owned,
         pen=gate,exitX=gate and self.exitPoint.x,exitZ=gate and self.exitPoint.z},refs
 end
 
@@ -84,6 +98,7 @@ function Hearth:OnLoad(data)
     self.farmPlans = data.farmPlans or {}
     self:SetHome(data.origin)
     self.areas=data.areas or {}
+    self.parkedAreas=data.parkedAreas or {}
     self.avoid=data.avoid or {}
 end
 

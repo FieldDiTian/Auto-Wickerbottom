@@ -6,7 +6,7 @@ local function kitchenShort(h,s)
     if s.fishFoodCounts==s.counts then return s.fishFoodShort end
     local goal=h:target("preparedfood",2)
     local servings=s.counts.preparedfood or 0
-    local needed=s.kitchen and servings<goal and (s.counts.meat or 0)<=h:reserved("meat")
+    local needed=s.need=="hunger" and servings<goal and (s.counts.meat or 0)<=h:reserved("meat")
     if needed then
         for _,name in ipairs(meat) do if (s.counts[name] or 0)>h:reserved(name) then needed=false;break end end
     end

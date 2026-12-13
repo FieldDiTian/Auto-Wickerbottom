@@ -341,7 +341,7 @@ local function homeFirst(field,chore)
 end
 assert(homeFirst({action="sow",continuing=true,urgency=81,reason="sow"},{id="farm"})=="harvest","ripe bushes before routine sowing")
 assert(homeFirst({action="tend",continuing=true,urgency=94,deadlineDue=true,reason="tend"},{id="farm"})=="farm","a due growth stage goes first")
-assert(homeFirst({action="sow",continuing=true,urgency=81,reason="sow"},{id="team_meal"})~="harvest","cooking is not interrupted for picking")
+assert(homeFirst({action="sow",continuing=true,urgency=81,reason="sow"},{id="collect_dishes"})~="harvest","cooking is not interrupted for picking")
 local s2={home=point(0,0),speed=5,homeDistance=0,foodSeconds=500,packSlots=10,chore={id="farm"},
     field={action="sow",continuing=true,urgency=81,reason="sow"},
     resources={kind="feed_transplant",entity=obj("grass"),item="poop",urgency=60,seconds=4,reason="fertilize barren home grass"}}
@@ -358,6 +358,8 @@ h.stores={chest}
 inv:put(item("silk",3)); inv:put(item("beefalo_horn")); inv:put(item("brush"))
 inv:put(item("book_gardening",nil,{book={}})); inv:put(item("axe",nil,{tool={},equippable={}}))
 inv:put(item("blue_cap_relic",nil)); inv.slots[6].tags.irreplaceable=true
+-- The axe is the tool of the chore she just did.
+require("wicker_item_use").Mark(h,inv.slots[5],"chop")
 assert(not h:storagePlan(),"ordinary items are not part of a harvest haul")
 plan=assert(h:storagePlan("tidy"))
 option=select(2,rank({storage=plan}))

@@ -74,6 +74,7 @@ local FERTILIZER={spoiled_food=true,rottenegg=true,poop=true,guano=true,compost=
 local function farmFood(item) return item:HasTag("weighable_OVERSIZEDVEGGIES") end
 Storage.IsFarmSeed=seed
 
+local Use=require("wicker_item_use")
 local function protect(h,rows)
     local need,toolKept={},{}
     local torches,otherLight=0,false
@@ -106,11 +107,7 @@ local function protect(h,rows)
     local pending=h.pendingTrade
     if pending and pending.item then hold(pending.item.prefab,1) end
     for id,n in pairs(feeds) do if h.needsFodder then hold(id,n) end end
-    if h.mealSearch and h.mealSearch.plan then
-        local recipe={}
-        for _,id in ipairs(h.mealSearch.plan) do recipe[id]=(recipe[id] or 0)+1 end
-        for id,n in pairs(recipe) do hold(id,n) end
-    end
+    for id,n in pairs(require("wicker_cooking").Planned(h)) do if n>0 then hold(id,n) end end
     for _,item in pairs(h.actor.components.inventory.equipslots) do
         observeLight(item)
         if item.components.tool then toolKept[item.prefab]=true end
@@ -128,18 +125,18 @@ local function protect(h,rows)
         if pending and pending.item==item then r.keep=1 end
         if r.id=="sewing_kit" and c.sewing and (not c.finiteuses or c.finiteuses:GetUses()>0)
             and h:reserved(r.id)==0 then hold(r.id,1) end
-        if r.id=="heatrock" and c.temperature and h:reserved(r.id)==0 then
+        if r.id=="heatrock" and c.temperature and h:reserved(r.id)==0 and not require("wicker_worn_out").Is(item) then
             local value=c.temperature:GetCurrent()
             if TheWorld.state.issummer then value=-value
             elseif not TheWorld.state.iswinter then value=c.fueled and c.fueled:GetPercent() or 0 end
             if not stone or value>thermalValue then stone,thermalValue=r,value end
         end
         if lights[r.id] or c.book or item:HasTag("irreplaceable") or c.inventoryitem.canonlygoinpocket then r.keep=r.n
-        elseif c.tool then
-            if not toolKept[r.id] then r.keep=r.n; toolKept[r.id]=true end
-        elseif c.equippable and not c.healer and not c.container then
-            -- One of each piece of gear stays with her; spare copies go home.
-            if not toolKept[r.id] then r.keep=r.n; toolKept[r.id]=true end
+        elseif c.tool or c.equippable and not c.healer and not c.container then
+            -- One of each tool or piece of gear she is using now or uses
+            -- often stays with her (wicker_item_use); the rest and spare
+            -- copies go home.
+            if not toolKept[r.id] and Use.Keep(h,item) then r.keep=r.n; toolKept[r.id]=true end
         elseif c.equippable or c.healer or c.container then r.keep=r.n end
         if r.id=="minerhat" or r.id=="lantern" then hold("lightbulb",2) end
         if c.edible and h.actor.components.eater:PrefersToEat(item) and c.edible:GetHealth(h.actor)>=0
@@ -257,7 +254,9 @@ function Storage.Category(item)
     local c=item.components
     if seed(item) then return "seed" end
     if item:HasTag("preparedfood") or c.perishable and (c.edible or c.cookable) then return "food" end
-    if c.equippable or c.tool or c.weapon or c.armor then return "gear" end
+    -- Tools go to the chest that already holds tools, clothes to clothes.
+    if c.tool or c.weapon then return "tool" end
+    if c.equippable or c.armor then return "gear" end
     if minerals[item.prefab] or item:HasTag("molebait") or item:HasTag("gem") then return "mineral" end
     if c.fuel then return "fuel" end
     return "material"
@@ -283,7 +282,8 @@ local function grouping(c,item,category)
 end
 
 -- Tidying at home puts away ordinary stackables, perishable food and copies
--- of anything the home already stores. Gear, books and containers stay.
+-- of anything the home already stores. Books and containers stay; tools and
+-- gear go home unless she is using them or uses them often (protect).
 local function tidyable(item,stored)
     local c=item.components
     if c.equippable or c.tool or c.book or c.container or c.healer or item:HasTag("irreplaceable") then return false end
@@ -349,6 +349,23 @@ local function candidates(h,known,mode)
             r.rank=(pressure and r.canFree and 10 or 0)+(knownStock and 3 or duplicate and 2 or tidied and 1 or 0)
             keep[#keep+1]=r
         end
+    end
+    -- The Guide's collect order: only what she picked up at the mark,
+    -- h.collectWant[prefab] units of each, whatever she would keep otherwise.
+    if mode=="collect" then
+        local want,only={},{}
+        for id,n in pairs(h.collectWant or {}) do want[id]=n end
+        for _,r in ipairs(rows) do
+            local n=math.min(r.n,want[r.id] or 0)
+            if n>0 then
+                want[r.id]=want[r.id]-n
+                r.keep=r.n-n
+                r.canFree=r.keep==0
+                r.rank=1
+                only[#only+1]=r
+            end
+        end
+        keep=only
     end
     table.sort(keep,function(a,b)
         if a.rank~=b.rank then return a.rank>b.rank end

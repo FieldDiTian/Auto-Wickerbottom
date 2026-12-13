@@ -84,10 +84,18 @@ local function toolStats(actor,item,action,target)
         fraction=f and f:GetPercent() or 1,special=special~=nil and special~=false}
 end
 
+-- Better tools first among those she carries: brightshade and thulecite,
+-- then gold, then flint.
+local TIER={multitool_axe_pickaxe=3,pickaxe_lunarplant=3,shovel_lunarplant=3,
+    goldenaxe=2,goldenpickaxe=2,goldenshovel=2,golden_farm_hoe=2,goldenpitchfork=2}
+Knowledge.ToolTier=function(item) return TIER[item.prefab] or 1 end
+
 local function preferable(a,b)
     if not b then return true end
     if a.finish~=b.finish then return a.finish end
     if a.held~=b.held then return a.held end
+    local ta,tb=TIER[a.item.prefab] or 1,TIER[b.item.prefab] or 1
+    if ta~=tb then return ta>tb end
     if a.ground~=b.ground then return a.ground end
     if a.special~=b.special then return not a.special end
     if math.abs(a.loss-b.loss)>.000001 then return a.loss<b.loss end
@@ -351,7 +359,22 @@ local function planRecipe(house, name, onHandOnly, placement)
     return nil, reason
 end
 
+-- With more than GOLD_RESERVE gold nuggets at home, a basic tool is made in
+-- gold instead (it lasts several times longer), when she can craft it.
+Knowledge.GOLD_RESERVE=40
+local golden={axe="goldenaxe",pickaxe="goldenpickaxe",shovel="goldenshovel",
+    farm_hoe="golden_farm_hoe",pitchfork="goldenpitchfork"}
+Knowledge.Golden=golden
+
 function Knowledge.Plan(house,name,onHandOnly)
+    local better=golden[name]
+    if better and GetValidRecipe(better) then
+        local counts=stock(house)
+        if (counts.goldnugget or 0)>Knowledge.GOLD_RESERVE then
+            local plan=planRecipe(house,better,onHandOnly)
+            if plan then return plan end
+        end
+    end
     return planRecipe(house,name,onHandOnly)
 end
 

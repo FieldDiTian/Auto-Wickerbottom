@@ -109,7 +109,7 @@ local function shortage(h,s,pantry)
     if not pantry.hasSalt and explicit>0 then return explicit,"requested fresh stone fruit" end
     if not pantry.hasSalt and (s.pigStoneBait or 0)>0 then return s.pigStoneBait,"fresh vegetable needed for the current werepig" end
     if immediateFood(h,s.need) then return 1,"stone fruit for immediate hunger" end
-    if s.kitchen then
+    if s.need then
         local n=require("wicker_meals").StoneIngredientGap(h,s.need)
         if n>0 then return n,"missing fresh vegetable for a verified crock-pot meal" end
     end

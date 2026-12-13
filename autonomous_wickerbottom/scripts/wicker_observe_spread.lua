@@ -1,14 +1,23 @@
 -- Spreads the costly home observers over several brain passes.
 --
 -- Each full pass may refresh only BUDGET stale observers, the oldest first;
--- the others reuse their last result for up to MAX_AGE seconds. An observer
--- whose chore is under way (fresh=true) runs on every pass, and a remembered
--- plan whose target is gone or taken by someone else is never reused.
+-- the others reuse their last result for up to MAX_AGE seconds. A result
+-- refreshes once it is TTL seconds old (resources, farm, storage: every 10
+-- seconds). An observer whose chore is under way (fresh=true) reruns after
+-- each of its steps lands, and a remembered plan whose target is gone or
+-- taken by someone else is never reused.
 local Spread={}
 
-Spread.TTL=1
-Spread.MAX_AGE=3
+Spread.TTL=10
+Spread.MAX_AGE=20
 Spread.BUDGET=1
+-- A stock change (any item moving, even into her own pocket) makes an
+-- observer stale only once its result is at least this old, so a harvest
+-- does not re-run every scan on every pick.
+Spread.VERSION_AGE=10
+-- The observer of the chore under way reruns after each step it took lands
+-- (the stock version changes), otherwise at most this often.
+Spread.FRESH_AGE=3
 
 local function state(house)
     house.spread=house.spread or {memo={},chosen={},version=nil}
@@ -26,7 +35,7 @@ function Spread.Begin(house,version,home)
     local stale={}
     for key,row in pairs(st.memo) do
         if row.home~=home or t<row.at then st.memo[key]=nil
-        elseif t-row.at>=Spread.TTL or row.version~=version then stale[#stale+1]={key=key,at=row.at} end
+        elseif t-row.at>=Spread.TTL or row.version~=version and t-row.at>=Spread.VERSION_AGE then stale[#stale+1]={key=key,at=row.at} end
     end
     table.sort(stale,function(a,b) return a.at<b.at or a.at==b.at and a.key<b.key end)
     st.chosen={}
@@ -57,8 +66,13 @@ function Spread.Run(house,key,fresh,fn,save,load)
     local st=state(house)
     local row=st.memo[key]
     local t=now()
-    if st.active and not fresh and row and not st.chosen[key] and t-row.at<Spread.MAX_AGE and t>=row.at
-        and row.home==st.home and usable(house,row.values[1]) then
+    local reuse=st.active and row and t>=row.at and row.home==st.home
+        and (not fresh and not st.chosen[key] and t-row.at<Spread.MAX_AGE
+            -- The chore's own observer: fresh, but not twice within a second
+            -- unless the stock changed (a step it took landed).
+            or fresh and t-row.at<Spread.FRESH_AGE and row.version==st.version)
+        and usable(house,row.values[1])
+    if reuse then
         if load then load(row.extra) end
         return unpack(row.values,1,row.n)
     end

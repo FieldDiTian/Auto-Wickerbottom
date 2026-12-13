@@ -1,24 +1,13 @@
-local cooking = require("cooking")
+local function cooking() return require("cooking") end
+local Oracle = require("wicker_recipe_oracle")
+-- Filling a crock pot with a chosen batch, and the receipts that follow each
+-- batch of hers until it is eaten, stored, taken or lost.
 local Kitchen = {}
 local Partial=require("wicker_partial_pot")
--- Vanilla's three historical ingredient names are local to cooking.lua.
-local aliases = {cookedsmallmeat="smallmeat_cooked", cookedmonstermeat="monstermeat_cooked", cookedmeat="meat_cooked"}
 
+-- What the cooker can make from these four ingredients (see the oracle).
 function Kitchen.outcomes(cooker, ingredients)
-    local names, tags = {}, {}
-    for _, prefab in ipairs(ingredients) do
-        local name = aliases[prefab] or prefab
-        local info = cooking.ingredients[name]
-        if not info then return {} end
-        names[name] = (names[name] or 0) + 1
-        for tag, value in pairs(info.tags) do tags[tag] = (tags[tag] or 0) + value end
-    end
-    local candidates = GetCandidateRecipes(cooker, {names=names, tags=tags})
-    local outcomes = {}
-    for _, recipe in ipairs(candidates) do
-        if (recipe.weight or 1) > 0 then outcomes[#outcomes+1] = recipe end
-    end
-    return #outcomes > 0 and outcomes or candidates
+    return (Oracle.Outcomes(cooker, ingredients))
 end
 
 function Kitchen.fresh(item)
@@ -118,7 +107,6 @@ local function state(house)
     local owner=TheWorld and TheWorld.components.wicker_survivor
     if not owner or not house.mealBase then return end
     owner.meals=owner.meals or {pending={},journal={}}
-    owner.meals.teamDemand=nil -- learned team demand from older saves
     return owner.meals
 end
 
@@ -135,18 +123,6 @@ local function event(s,phase,row,fields)
     for k,v in pairs(fields or {}) do e[k]=v end
     if #s.journal>=48 then table.remove(s.journal,1) end
     s.journal[#s.journal+1]=e
-end
-
-function Kitchen.TeamSupplied(house) end
-
--- Cooking times are the game's own: recipe cook time on this pot, plus a
--- few seconds to collect. Nothing is learned from past meals.
-function Kitchen.SourceTime(house,store,raw) return raw end
-function Kitchen.FinishTime(house,pot,rawCook,selfMeal) return rawCook+3 end
-function Kitchen.MealTime(house,product,estimated) return estimated end
-function Kitchen.Estimate(house,id,default,readySeconds) return default end
-function Kitchen.PotCost(house,pot,travel,selfMeal)
-    return travel+Kitchen.FinishTime(house,pot,TUNING.BASE_COOK_TIME*pot.components.stewer.cooktimemult,selfMeal)
 end
 
 function Kitchen.Withdrawal(house,store)
@@ -167,15 +143,6 @@ function Kitchen.Preparing(house,job,stat)
     if s.preparing and s.preparing~=job.receipt then event(s,"replanned",s.preparing) end
     s.preparing=job.receipt
     event(s,"preparing",job.receipt,{ingredients={unpack(job.plan)}})
-end
-
-function Kitchen.WaitForPot(house,selfMeal)
-    local s=state(house)
-    if s and not s.wait then
-        s.wait={started=clock(),base=house.mealBase,intent=selfMeal and "self" or "team"}
-        event(s,"waiting_for_pot",s.wait)
-    end
-    return 10
 end
 
 local function clearWatch(pot,watch)
@@ -265,7 +232,7 @@ function Kitchen.Started(house,job,pot,ingredients)
     row.guid,row.product,row.pot=pot.GUID,st.product,targetKey(row.base,pot)
     row.cookedAt=clock()
     row.readyAt=row.cookedAt+math.max(0,st:GetTimeToCook())
-    local recipe=cooking.GetRecipe(pot.prefab,st.product)
+    local recipe=cooking().GetRecipe(pot.prefab,st.product)
     row.servings=recipe and recipe.stacksize or 1
     if s.preparing==row then s.preparing=nil end
     s.pending[tostring(row.guid)]=row
@@ -350,7 +317,7 @@ function Kitchen.Task(owner,eventName,task,reason)
     if not s then return end
     local emergency=task.tier==5 and (eventName=="selected" or eventName=="resumed")
     if not emergency and (eventName~="interrupted" and eventName~="failed"
-        or task.id~="self_meal" and task.id~="team_meal") then return end
+        or task.id~="self_meal") then return end
     if s.preparing then
         s.preparing.disrupted=true
         event(s,reason or eventName,s.preparing)
@@ -362,16 +329,6 @@ function Kitchen.Task(owner,eventName,task,reason)
         if emergency or row.intent~="team" and task.id=="self_meal" then row.disrupted=true end
     end
     for _,row in pairs(s.held or {}) do row.disrupted=true end
-end
-
-function Kitchen.TeamWait(house,needed)
-    local s=state(house)
-    if not s then return end
-    if needed then Kitchen.WaitForPot(house,false)
-    elseif s.wait and s.wait.intent=="team" then
-        event(s,"supplied_while_waiting",s.wait)
-        s.wait=nil
-    end
 end
 
 function Kitchen.Refs(owner)

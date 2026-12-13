@@ -32,7 +32,7 @@ assert(decide(h)==0,"the available pantry can now supply the whole recipe")
 f.recipe("danger",vegetable,25,-1)
 h=f.setup(100);h.actor.components.inventory:put(f.ingredient("meat",2,1))
 assert(decide(h)==0,"mixed possible products do not justify breaking stone fruit")
-cooking.recipes.cookpot.danger=nil
+cooking.recipes.cookpot.danger=nil;require("wicker_recipe_oracle").Reset()
 h=f.setup(100);h.actor.components.inventory:put(f.ingredient("meat",2,1))
 for _,p in ipairs(h.nearby)do p.components.container.busy=true end
 assert(decide(h)==0,"no speculative batch for unavailable pots")

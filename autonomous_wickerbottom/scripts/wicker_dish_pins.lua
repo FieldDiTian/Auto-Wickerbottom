@@ -3,25 +3,21 @@
 -- from home stock. Shared by the cookbook screen (client) and the order (server).
 local Pins={}
 Pins.MAX=4
--- cooking.lua keys three cooked meats under names that are not prefabs.
-local toIngredient={cookedsmallmeat="smallmeat_cooked",cookedmonstermeat="monstermeat_cooked",cookedmeat="meat_cooked"}
-local toPrefab={}
-for prefab,name in pairs(toIngredient) do toPrefab[name]=prefab end
-local COOKERS={"cookpot","portablecookpot","archive_cookpot"}
+local Oracle=require("wicker_recipe_oracle")
+local COOKERS=Oracle.COOKERS
 
 local function cooking() return require("cooking") end
 local function dishName(id) return STRINGS.NAMES[string.upper(id)] or id end
 
 function Pins.IsIngredient(prefab)
-    return type(prefab)=="string" and prefab:match("^[%w_]+$")~=nil
-        and cooking().ingredients[toIngredient[prefab] or prefab]~=nil
+    return type(prefab)=="string" and prefab:match("^[%w_]+$")~=nil and Oracle.IsIngredient(prefab)
 end
 
 -- Every ingredient prefab the crock pot accepts, for the picker.
 function Pins.Ingredients()
     local list={}
     for name in pairs(cooking().ingredients) do
-        local prefab=toPrefab[name] or name
+        local prefab=Oracle.ToPrefab[name] or name
         if prefab:match("^[%w_]+$") then list[#list+1]=prefab end
     end
     table.sort(list)
@@ -32,17 +28,9 @@ end
 function Pins.Outcomes(list)
     local found,seen={},{}
     if #list~=Pins.MAX then return found end
-    local names,tags={},{}
-    for _,prefab in ipairs(list) do
-        local name=toIngredient[prefab] or prefab
-        local info=cooking().ingredients[name]
-        if not info then return found end
-        names[name]=(names[name] or 0)+1
-        for tag,v in pairs(info.tags) do tags[tag]=(tags[tag] or 0)+v end
-    end
     for _,cooker in ipairs(COOKERS) do
-        for _,r in ipairs(GetCandidateRecipes(cooker,{names=names,tags=tags})) do
-            if (r.weight or 1)>0 and not seen[r.name] then
+        for _,r in ipairs((Oracle.Outcomes(cooker,list))) do
+            if not seen[r.name] then
                 seen[r.name]=true
                 found[#found+1]=r.name
             end
@@ -116,12 +104,12 @@ function Pins.Fits(batch,names,pins)
     return true
 end
 
--- Name the pinned ingredients missing from her reachable stock.
-function Pins.Missing(list,stock)
+-- Name the pinned ingredients missing from her spare stock (left[name]).
+function Pins.Missing(list,left)
     local need,rows={},{}
     for _,p in ipairs(list or {}) do need[p]=(need[p] or 0)+1 end
     for p,n in pairs(need) do
-        local have=stock[p] and stock[p].available or 0
+        local have=left[p] or 0
         if have<n then rows[#rows+1]=string.format("%s %d/%d",STRINGS.NAMES[string.upper(p)] or p,have,n) end
     end
     table.sort(rows)

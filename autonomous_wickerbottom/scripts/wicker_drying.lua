@@ -27,9 +27,8 @@ local function keep(h,counts,item)
     local name=item.prefab
     local n=h:reserved(name)
     if h.pendingTrade and h.pendingTrade.item==item then return math.huge end
-    local cooking=0
-    for _,id in ipairs(h.mealSearch and h.mealSearch.plan or {}) do if id==name then cooking=cooking+1 end end
-    -- Leave a cooking ingredient while the kitchen is below its team target.
+    local cooking=require("wicker_cooking").Planned(h)[name] or 0
+    -- Leave one for the pot while the home has fewer cooked dishes than its target.
     local kitchen=(counts.preparedfood or 0)<h:target("preparedfood",2) and 1 or 0
     return math.max(n,cooking,kitchen,h.tripFood and h.tripFood[name] or 0)
 end

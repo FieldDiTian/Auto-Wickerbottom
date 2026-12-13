@@ -1,5 +1,6 @@
 -- Real order planner, Kitchen callbacks and Storage.Put against the meal fixtures.
 local f=assert(loadfile("playtest/unit/meals_state.lua"))("fixture")
+STRINGS={NAMES={C="Dish C"}}
 local Cook=require("wicker_command_cook")
 local Kitchen=require("wicker_kitchen")
 local registry=require("cooking").recipes.cookpot
@@ -10,6 +11,7 @@ register("a",function(_,n) return n.apple==1 and (n.egg==1 or n.veg==1) and n.fi
 register("b",function(_,n) return n.egg==1 and n.pepper==1 and n.filler==2 end,2)
 register("c",function(_,n) return n.egg==1 and n.tomato==1 and n.filler==2 end)
 register("ambiguous",function(_,n) return n.egg==1 and n.apple==1 and n.filler==2 end)
+register("hers",function(_,n) return n.mushroom==4 end)
 local cookingLog={}
 function BufferedAction(_,pot,act)
     assert(act==ACTIONS.COOK)
@@ -25,7 +27,9 @@ function BufferedAction(_,pot,act)
         return true
     end}
 end
-local owner={}
+-- Her own menu dish cannot be made from this stock, so nothing is held back
+-- for her until the last section.
+local owner={preferredDishes={"hers"}}
 TheWorld={components={wicker_survivor=owner},state={cycles=1,time=.1}}
 TUNING.TOTAL_DAY_TIME=480
 Ents={}
@@ -58,6 +62,7 @@ h.reserves.filler=1
 local function run()
     local result,msg
     for i=1,200 do
+        f.nextFrame()
         result,msg=Cook.Work(h,{home=h.materialHome},o)
         for _,pot in ipairs(h.nearby) do
             if pot.components.stewer:IsCooking() then pot.components.stewer.phase="done" end
@@ -75,14 +80,15 @@ assert(Cook.SourceRank(true)==0 and Cook.SourceRank(false,{prefab="saltbox"})==1
 -- reserve and is never used. Dishes go to the fridge; then the order ends.
 assert(#h.nearby>=2)
 local first,_=Cook.Work(h,{home=h.materialHome},o)
-assert(first==true and h.cookRound and #h.cookRound.pots==2,"both free pots are planned in one round")
-assert(h.cookRound.total.filler==4 and h.cookRound.total.egg==1 and h.cookRound.total.veg==1)
-local planned=h.cookRound
+assert(first==true and h.cookJob and #h.cookJob.pots==2,"both free pots are planned in one round")
+assert(h.cookJob.total.filler==4 and h.cookJob.total.egg==1 and h.cookJob.total.veg==1)
+local planned=h.cookJob
 for i=1,40 do
     if #cookingLog>0 then break end
+    f.nextFrame()
     Cook.Work(h,{home=h.materialHome},o)
 end
-assert(#cookingLog==1 and h.cookRound==planned and planned.total.filler==2,"a filled pot keeps the rest of the round")
+assert(#cookingLog==1 and h.cookJob==planned and planned.total.filler==2,"a filled pot keeps the rest of the round")
 local result,msg=run()
 assert(result=="done" and msg:find("2 pots made",1,true),msg)
 assert(cookingLog[1]=="a" and cookingLog[2]=="b" and #cookingLog==2,"highest priority first")
@@ -104,6 +110,7 @@ for id,n in pairs({apple=1,veg=1,filler=2}) do stock:put(f.ingredient(id,n,.5)) 
 assert(Cook.Work(h,{home=h.materialHome},o))
 for i=1,40 do
     if #cookingLog>0 then break end
+    f.nextFrame()
     Cook.Work(h,{home=h.materialHome},o)
 end
 assert(#cookingLog==1)
@@ -123,5 +130,20 @@ assert(result=="done" and o.made==1)
 -- Nothing on the list can be made: the order reports it and ends.
 o={id=4,dishes={"c"},kind="cook"}
 owner.playerOrder=o
-assert(run()=="failed" and not o.made)
-print("PASS cook order: all pots per round, shared stock, priority until ingredients run out, source order, teammate pickup")
+result,msg=run()
+assert(result=="failed" and not o.made and msg:find("Dish C",1,true),msg)
+-- Two of her own meals are set aside before the player's order.
+owner.preferredDishes={"a"}
+for id,n in pairs({apple=2,veg=2,filler=4}) do stock:put(f.ingredient(id,n,.5)) end
+o={id=5,dishes={"a"},kind="cook"}
+owner.playerOrder=o
+result,msg=run()
+assert(result=="failed" and not o.made and msg:find("two of her meals",1,true),msg)
+stock:put(f.ingredient("apple",1,.5));stock:put(f.ingredient("veg",1,.5));stock:put(f.ingredient("filler",2,.5))
+cookingLog={}
+o={id=6,dishes={"a"},kind="cook"}
+owner.playerOrder=o
+result,msg=run()
+assert(result=="done" and o.made==1 and #cookingLog==1,msg)
+assert(stock:Has("apple",2) and stock:Has("veg",2),"her two meals are still in the ice box")
+print("PASS cook order: all pots per round, shared stock, priority until ingredients run out, source order, teammate pickup, her two meals kept")

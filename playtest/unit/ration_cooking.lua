@@ -5,7 +5,15 @@ local h=fixture.setup(100)
 local inv=h.actor.components.inventory
 local current=true
 local function needed() return current end
-TheWorld={state={},components={}}
+TheWorld={state={cycles=0,time=0},components={wicker_survivor={}}}
+TUNING.TOTAL_DAY_TIME=480
+Ents={}
+for _,pot in ipairs(h.nearby) do Ents[pot.GUID]=pot end
+-- The scheduler observes the kitchen (and its cooking receipts) first.
+local function cookRation(...)
+    Meals.Observe(h,{x=1,z=1})
+    return Meals.CookRation(...)
+end
 TUNING.PERISH_GLOBAL_MULT=1
 function h.actor:GetPosition() return {x=0,z=0} end
 function h.actor.components.eater:CanProcessSpoiledItem() return false end
@@ -28,26 +36,26 @@ recipes.ordinary.perishtime=100
 inv:put(item("fruit",12,nil,300))
 h.chest.components.container:put(item("old_team_meal",2,30,10)) -- enough servings on hand, too short-lived for this trip
 assert(Meals.SafeFood(h.actor,h.chest.components.container.slots[1]))
-assert(not Meals.CookRation(h,20,110,needed) and inv:Has("fruit",12),"batches that spoil on the road cannot start")
+assert(not cookRation(h,20,110,needed) and inv:Has("fruit",12),"batches that spoil on the road cannot start")
 -- A second possible product can invalidate even an otherwise suitable recipe.
 fixture.recipe("beefalofeed",function(_,v)return v.fruit==4 end,90)
-assert(not Meals.CookRation(h,20,12,needed) and inv:Has("fruit",12),"cattle feed cannot enter the ration plan")
-recipes.beefalofeed=nil
-assert(not Meals.CookRation(h,20,12,needed,{prefab="fruit",keep=10}) and inv:Has("fruit",12),"preserve exchange cargo")
+assert(not cookRation(h,20,12,needed) and inv:Has("fruit",12),"cattle feed cannot enter the ration plan")
+recipes.beefalofeed=nil;require("wicker_recipe_oracle").Reset()
+assert(not cookRation(h,20,12,needed,{prefab="fruit",keep=10}) and inv:Has("fruit",12),"preserve exchange cargo")
 h.delay=true
-assert(Meals.CookRation(h,20,12,needed))
+assert(cookRation(h,20,12,needed))
 current=false
 assert(not h.later() and inv:Has("fruit",12),"another serving met the need on the way to the pot")
 current=true
-assert(Meals.CookRation(h,20,12,needed))
+assert(cookRation(h,20,12,needed))
 local chosen=h.lastTarget
 local other=h.nearby[1]==chosen and h.nearby[2] or h.nearby[1]
+-- A teammate's dish in another pot is theirs; she still fills her own.
 other.components.stewer.phase,other.components.stewer.product="cooking","ordinary"
-assert(not h.later() and inv:Has("fruit",12),"a teammate started a suitable dish on another pot")
+assert(h.later() and not inv:Has("fruit",9),"another player's pot is not her ration")
 other.components.stewer.phase,other.components.stewer.product=nil,nil
 h.delay=false
-assert(Meals.CookRation(h,20,12,needed) and not inv:Has("fruit",9))
-local ok,why,_,signal=Meals.CookRation(h,20,12,needed)
+local ok,why,_,signal=cookRation(h,20,12,needed)
 assert(not ok and signal=="meal_pot" and why:find("ration") and inv:Has("fruit",8),"wait for the actual pot")
 local pot=h.lastTarget
 pot.components.stewer.phase="done"
@@ -58,17 +66,17 @@ function h:action(target,action,_,valid,settled)
     target.components.stewer.phase,target.components.stewer.product=nil,nil
     assert(settled()); return true
 end
-assert(Meals.CookRation(h,20,12,needed) and inv:Has("ordinary",1))
+assert(cookRation(h,20,12,needed) and inv:Has("ordinary",1))
 current=false
-assert(not Meals.CookRation(h,0,12,needed) and inv:Has("ordinary",1),"keep the collected ration in the pack")
+assert(not cookRation(h,0,12,needed) and inv:Has("ordinary",1),"keep the collected ration in the pack")
 current=true
 -- Four safe 20-hunger raw ingredients must not become only 25 hunger for the trip.
 inv.slots={}
 inv:put(item("fruit",4,20,400))
-assert(not Meals.CookRation(h,30,12,needed) and inv:Has("fruit",4),"require positive net portable hunger")
+assert(not cookRation(h,30,12,needed) and inv:Has("fruit",4),"require positive net portable hunger")
 inv.slots={}
 local payment=item("fruit",1,nil,300)
 inv:put(payment); inv:put(item("fruit",4,nil,300))
-assert(Meals.CookRation(h,20,12,needed,{prefab="fruit",keep=1,item=payment}))
+assert(cookRation(h,20,12,needed,{prefab="fruit",keep=1,item=payment}))
 assert(inv:GetItemSlot(payment) and select(2,inv:Has("fruit",1))==1,"preserve the promised item and cook with its alternatives")
-print("PASS packed-ration cooking: full actor, safe yield, ties, expiry, reserved cargo, ingredient custody, competing cook, single harvest")
+print("PASS packed-ration cooking: full actor, safe yield, ties, expiry, reserved cargo, ingredient custody, her own pot only, single harvest")

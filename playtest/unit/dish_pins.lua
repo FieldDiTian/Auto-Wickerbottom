@@ -44,6 +44,6 @@ assert(Pins.Fits({"fish","twigs","ice","ice"},{"fishsticks"},clean),"unpinned di
 assert(Pins.Fits({"meat"},{"meatballs"},nil))
 
 -- Missing pinned stock is named for the order status.
-local short=Pins.Missing({"meat","meat","ice"},{meat={available=1},ice={available=3}})
+local short=Pins.Missing({"meat","meat","ice"},{meat=1,ice=3})
 assert(short=="Meat 1/2",short)
 print("PASS dish pins: wire format, picker list, four-pin recipe check, partial pins in the search and missing stock")

@@ -17,7 +17,7 @@ local names={
     read_book={"使用藏书","Use a book"}, harvest_book={"采收书籍催生的作物","Collect book-grown crops"},
     food_storage={"保存食材","Preserve food"}, store={"整理储物","Store supplies"}, return_home={"回家","Return home"},
     gather={"拾取物资","Pick up supplies"}, recover_pot={"取回锅中食材","Recover pot ingredients"},
-    team_meal={"准备共享料理","Cook for the group"}, dragonpie={"制作火龙果派","Make dragonpie"},
+    collect_dishes={"收取出锅的菜","Collect finished dishes"}, dragonpie={"制作火龙果派","Make dragonpie"},
     feed_beefalo={"喂牛","Feed beefalo"}, care_beefalo={"照料牛","Care for beefalo"}, close_pen={"关畜栏门","Close pen"},
     flingomatic={"维护灭火器","Maintain flingo"}, pack_rations={"准备口粮","Pack rations"},
     bird_trade={"鸟笼换蛋","Trade for eggs"}, gold_trade={"换取金块","Trade for gold"}, scout_pig_king={"寻找猪王","Find Pig King"},

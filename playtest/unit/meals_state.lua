@@ -7,6 +7,10 @@ package.loaded.cooking=Recipes
 FOODTYPE={GENERIC="generic"}
 TUNING={BASE_COOK_TIME=5,PERISH_FRESH=.5,PERISH_STALE=.2,STALE_FOOD_HEALTH=.33,STALE_FOOD_HUNGER=.67}
 ACTIONS={COOK="COOK",HARVEST="HARVEST",EAT="EAT"}
+-- Game time; the recipe search spends a budget of new checks per frame.
+local clock=0
+GetTime=function() return clock end
+local function nextFrame() clock=clock+1/30 end
 local tested=0
 function GetCandidateRecipes(cooker,data)
     tested=tested+1
@@ -114,6 +118,8 @@ local function setup(hunger)
 end
 local function recipe(id,test,hunger,health)
     Recipes.recipes.cookpot[id]={name=id,test=test,health=health or 0,hunger=hunger,sanity=0,priority=1,weight=1,cooktime=1,perishtime=100}
+    -- The oracle remembers answers for the session; a test that edits recipes clears it.
+    require("wicker_recipe_oracle").Reset()
 end
 local cooked
 function BufferedAction(actor,pot)
@@ -128,7 +134,7 @@ function BufferedAction(actor,pot)
         return true
     end}
 end
-if ...=="fixture" then return {setup=setup,entity=entity,ingredient=ingredient,recipe=recipe} end
+if ...=="fixture" then return {setup=setup,entity=entity,ingredient=ingredient,recipe=recipe,nextFrame=nextFrame} end
 local Meals=require("wicker_meals")
 local Kitchen=require("wicker_kitchen")
 recipe("ordinary",function() return true end,25)
@@ -157,16 +163,20 @@ h.reserves.fruit=3
 assert(not h.later())
 h.delay=false
 assert(not Meals.Work(h))
--- A newly claimed pot is skipped. Team starts a second pot while one serving
--- cooks, then stops once both expected servings cover the base's target of two.
-h=setup(100)
+-- A pot someone else is using is skipped.
+h=setup()
 inv=h.actor.components.inventory
 inv:put(ingredient("fruit",8,.2))
 h.nearby[1].components.stewer.phase="cooking"
 h.nearby[1].components.stewer.product="ordinary"
 assert(Meals.Work(h) and h.lastTarget==h.nearby[2])
+-- With a full stomach she cooks nothing: dishes for the ice box come from a
+-- player's order only.
+h=setup(100)
+inv=h.actor.components.inventory
+inv:put(ingredient("fruit",8,.2))
 local ok,why,_,signal=Meals.Work(h)
-assert(not ok and why=="team meals cooking" and signal=="meal_pot" and inv:Has("fruit",4))
+assert(not ok and why=="no meal needed" and signal=="meal_pot" and inv:Has("fruit",8))
 -- At equal recipe priority a harmful product invalidates the whole combination.
 recipe("danger",function() return true end,100,-8)
 assert(#Kitchen.outcomes("cookpot",{"fruit","fruit","fruit","fruit"})==2)
@@ -183,24 +193,28 @@ assert(not Kitchen.cook(h.actor,v,{"fruit","fruit","fruit","fruit"},function(_,i
     return false
 end))
 assert(v.components.container.slots[1]==stranger and h.actor.components.inventory:Has("fruit",3))
--- A large pantry yields between slices and eventually discovers a viable recipe.
+-- A large pantry spreads new recipe checks over frames and still finds the
+-- one set that works, even when it is the dearest.
 Recipes.recipes.cookpot={}
 recipe("ordinary",function(_,names) return names.last==4 end,25)
 h=setup()
 for i=1,9 do h.actor.components.inventory:put(ingredient("a"..i,4,.1)) end
 h.actor.components.inventory:put(ingredient("last",4,.95))
+local Solver=require("wicker_cook_solver")
 local baseline=tested
 ok,why=Meals.Work(h)
-assert(not ok and why=="evaluating meal ingredients" and tested-baseline<=96)
-for i=1,40 do if Meals.Work(h) then break end end
+assert(not ok and why:find("Checking recipes",1,true) and tested-baseline<=Solver.BUDGET)
+for i=1,40 do nextFrame(); if Meals.Work(h) then break end end
 assert(cooked=="last,last,last,last")
--- With an adequate dish in the oldest four slots, do not scan the whole pantry.
+-- The cheapest set (the oldest food) is checked first, so a working one there
+-- ends the search at once.
 Recipes.recipes.cookpot={}
 recipe("ordinary",function(_,names) return names.wilting==4 end,25)
 h=setup()
 inv=h.actor.components.inventory
 inv:put(ingredient("wilting",4,.4))
 for i=1,9 do inv:put(ingredient("b"..i,4,.95)) end
+nextFrame()
 baseline=tested
 assert(Meals.Work(h) and cooked=="wilting,wilting,wilting,wilting" and tested-baseline<10)
 -- A custom cooker may retain ingredient spoilage. Recheck the actual slots
@@ -215,7 +229,10 @@ h.delay=true
 assert(Meals.Work(h))
 changes.components.perishable.GetPercent=function() return .05 end
 assert(not h.later() and inv:Has("wilting",4) and h.nearby[1].components.container:IsEmpty())
-print("PASS meal search, old-stock withdrawal, transfer-time reservations, concurrent pots, tied products and owned rollback")
+-- Planned at that freshness, the stale batch is not offered again.
+h.delay=false
+assert(not Meals.Work(h) and inv:Has("wilting",4))
+print("PASS meal search, old-stock withdrawal, transfer-time reservations, busy pots, tied products, spoilage-keeping pots and owned rollback")
 
 -- The learning component is the real saved rolling estimator. The small native
 -- method doubles report actual inventory changes and a confirmed oneat event.
@@ -267,7 +284,6 @@ at(10)
 local transferred=Kitchen.Withdrawal(h,store)
 assert(transferred)
 at(24); transferred("fruit",2,.22)
-assert(Kitchen.SourceTime(h,store,1)==1,"travel time is the game's own, never learned")
 local busiest=h.nearby[1]
 local function startBatch(house,pot,tag)
     local j={plan={"fruit","fruit","fruit","fruit"}}
@@ -289,7 +305,6 @@ teammate.player=true
 teammate.components.inventory=slots(teammate,8)
 assert(busiest.components.stewer:Harvest(teammate))
 assert(not next(owner.meals.pending))
-assert(Kitchen.PotCost(h,busiest,0,true)==Kitchen.PotCost(h,h.nearby[2],0,true),"pot cost is native cook time only")
 h.actor.components.inventory:put(ingredient("wilting",4,.4))
 h.actor.components.hunger.hungerrate=6
 assert(Meals.Work(h))
@@ -317,13 +332,6 @@ new.components.stewer.product="ordinary"; new.components.stewer.phase="cooking"
 Meals.Restore(owner,{[busiest.GUID]={entity=new}})
 assert(owner.meals.pending[tostring(new.GUID)]==resumed and resumed.disrupted)
 assert(not owner.meals.pending[tostring(busiest.GUID)])
-h.nearby={h.nearby[2]}
-local c=h.nearby[1].components.container
-c.busy=true
-at(80); assert(Kitchen.WaitForPot(h,true)==10,"a busy pot is rechecked on a fixed interval")
-at(92); c.busy=false
-Meals.Observe(h,home)
-assert(not owner.meals.wait)
 print("PASS meal receipts, missing product, reload and native timings")
 -- Auto Stack mixing another unit into our serving invalidates the specific
 -- batch association. An emergency in another task also excludes its delay.
@@ -342,11 +350,4 @@ at(125); local delayed=startBatch(h,p,"hunger")
 Meals.Task(owner,"selected",{id="survive_pursuit",tier=5},"pursuit")
 at(180); p.components.stewer.phase="done"; assert(p.components.stewer:Harvest(h.actor))
 assert(delayed.disrupted)
--- Record an unfulfilled team queue even while the scheduler is doing other work.
-h=prepareHome(); h.nearby={h.nearby[1]}; p=h.nearby[1]
-p.components.container.busy=true
-h.actor.components.inventory:put(ingredient("fruit",4,1))
-at(200); Meals.Observe(h,home)
-assert(owner.meals.wait and owner.meals.wait.intent=="team")
-at(206); p.components.container.busy=false; Meals.Observe(h,home)
-print("PASS stack merging, emergency interruption and background kitchen queue")
+print("PASS stack merging and emergency interruption")

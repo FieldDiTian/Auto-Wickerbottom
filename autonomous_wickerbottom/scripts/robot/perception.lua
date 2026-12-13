@@ -21,6 +21,8 @@ function Perception.Watch(ent)
     watched[ent]=true
     ent:ListenForEvent("itemget",bump)
     ent:ListenForEvent("itemlose",bump)
+    -- A partial stack added or taken (forwarded by the item to its owner).
+    ent:ListenForEvent("stacksizechange",bump)
     ent:ListenForEvent("onclose",bump)
 end
 

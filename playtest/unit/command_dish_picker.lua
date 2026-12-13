@@ -136,57 +136,64 @@ local function ack()
     handlers.client_cookbook_result(unpack(packet,1,packet.n))
 end
 local function saved() return table.concat(TheWorld.components.wicker_survivor.preferredDishes,",") end
--- An existing assignment rejects the whole submission and both drafts can be retried.
-busy=true
+local function wanted() return table.concat(TheWorld.components.wicker_survivor.playerDishes or {},",") end
+-- Another player edited her menu while this book was open: nothing is saved,
+-- the latest menu comes back, and only one submission is in flight at a time.
+TheWorld.components.wicker_survivor.preferredDishes={"meatballs"}
 assert(screen.opts.onConfirm({"meatballs"},{"dragonpie"}))
 assert(not screen.opts.onConfirm({"meatballs"},{"dragonpie"}))
-assert(issued==0 and saved()=="special")
 ack()
-assert(screen.result==false and TheFrontEnd.screen==screen)
-busy=false
--- Another player edited her personal menu; no fridge order may slip through.
-TheWorld.components.wicker_survivor.preferredDishes={"meatballs"}
-assert(screen.opts.onConfirm({"dragonpie"},{"dragonpie"}))
-ack()
-assert(not screen.result and screen.latest.meatballs and issued==0)
-assert(screen.opts.onConfirm({"dragonpie"},{"dragonpie","meatballs"}))
-assert(issued==1 and saved()=="dragonpie,meatballs")
+assert(screen.result==false and screen.latest.meatballs and TheFrontEnd.screen==screen)
+assert(saved()=="meatballs" and wanted()=="")
+-- Confirm saves both menus and starts no cooking. A late reply to the old
+-- attempt is ignored, and the resent request is answered from its receipt.
+assert(screen.opts.onConfirm({"meatballs"},{"dragonpie","meatballs"}))
 handlers.client_cookbook_result(ticket,false,"late refusal",false,1)
 assert(not screen.result and TheFrontEnd.screen==screen)
--- A repeated network request after assignment cannot create a second order.
 screen.timers[5].call();screen.timers[10].call()
 assert(screen.delayed)
 ack();ack()
-assert(screen.result and not TheFrontEnd.screen and issued==1)
+assert(screen.result and not TheFrontEnd.screen and issued==0)
+assert(saved()=="dragonpie,meatballs" and wanted()=="meatballs")
+-- Reopened, both menus come back in their saved order.
 package.loaded.wicker_dish_favorites=nil
 screen=open()
 assert(screen.opts.favorites.meatballs and screen.opts.diet.dragonpie and not screen.opts.favorites.special)
-assert(not screen.opts.onConfirm({},nil))
+assert(table.concat(screen.opts.dietOrder,",")=="dragonpie,meatballs","her menu keeps its priority order")
+assert(table.concat(screen.opts.playerOrder,",")=="meatballs","the player's menu is filled in")
+assert(not screen.opts.onConfirm(nil,nil),"nothing changed")
+assert(screen.opts.onConfirm({"dragonpie","meatballs"},nil))
+ack()
+assert(screen.result and wanted()=="dragonpie,meatballs" and saved()=="dragonpie,meatballs" and issued==0)
+screen=open()
+assert(table.concat(screen.opts.playerOrder,",")=="dragonpie,meatballs")
+-- Both menus can be cleared.
 assert(screen.opts.onConfirm({},{}))
 ack()
-assert(screen.result and issued==1 and saved()=="")
+assert(screen.result and saved()=="" and wanted()=="")
+-- A dish her crock pots cannot make refuses the whole submission.
 screen=open()
 assert(screen.opts.onConfirm({"special"},{"dragonpie"}))
 ack()
-assert(not screen.result and issued==1 and saved()=="")
+assert(not screen.result and saved()=="" and wanted()=="")
 assert(screen.opts.onConfirm({"dragonpie"},nil))
 ack()
-assert(screen.result and issued==2 and saved()=="")
--- A book already open on the old wire format can submit a fridge-only order.
--- Its first rejection is transmitted as nil; the retry still uses attempt 2.
+assert(screen.result and saved()=="" and wanted()=="dragonpie")
+-- A book open on the old wire format sends an unchanged diet as nil.
 legacy=true
 TheWorld.components.wicker_survivor.preferredDishes={"special"}
 screen=open()
-busy=true
-assert(screen.opts.onConfirm({"dragonpie"},nil))
+assert(screen.opts.onConfirm({"meatballs"},nil))
 ack()
-assert(screen.result==false and screen.message=="already assigned" and saved()=="special" and issued==2)
-busy=false
-assert(screen.opts.onConfirm({"dragonpie"},nil))
-ack()
-assert(screen.result and saved()=="special" and issued==3)
+assert(screen.result and saved()=="special" and wanted()=="meatballs" and issued==0)
+-- An older client sent an empty dish list to mean "no order"; it must not
+-- clear the player's menu.
+screen=open()
+handlers.cookbook_submit(ThePlayer,guide,ticket,"","dragonpie","special",1)
+local reply=table.remove(replies,1)
+assert(reply[2]==true and saved()=="dragonpie" and wanted()=="meatballs")
 legacy=false
 ThePlayer=other
 screen=open()
 assert(not next(screen.opts.favorites))
-print("PASS cookbook: catalog, stars, combined checkout, stale menu, clear, replay, retries and legacy false-to-nil RPC")
+print("PASS cookbook: catalog, stars, saved menus in order, stale menu, clear, replay, retries and legacy wire formats")

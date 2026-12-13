@@ -26,7 +26,7 @@ class HouseholdEvidence(unittest.TestCase):
             self.assertEqual(report["continuous_survival"]["verdict"],"passed")
             self.assertEqual(report["household"]["days_without_confirmed_work"],[11])
             self.assertEqual(report["survival_with_daily_housework"]["verdict"],"failed")
-            log.write_text(prefix+step("team_meal","HARVEST","cookpot")+sample(rows[2]))
+            log.write_text(prefix+step("collect_dishes","HARVEST","cookpot")+sample(rows[2]))
             report = world_report(root,2)[0]
             self.assertEqual(report["household"]["by_day"],{11: {"shared_meal":1}})
             self.assertEqual(report["survival_with_daily_housework"]["verdict"],"passed")

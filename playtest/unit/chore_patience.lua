@@ -27,7 +27,7 @@ m:Consider(choose({farm}),now)
 m:BeginStep("TILL",nil,4)
 m:Confirm(true,"tilled",now)
 m:Park("plot still needs care but supplies or target are unavailable",3,"farm_inputs",1,now)
-local cook=job("team_meal",1)
+local cook=job("collect_dishes",1)
 m:ReleaseStale()
 assert(m:Chore() and m:Chore().id=="farm" and not eligibleOther(cook),"a fresh wait still holds the chore")
 
@@ -40,7 +40,7 @@ assert(m:Chore(),"30 s is within patience")
 clock=40
 m:ReleaseStale()
 assert(not m:Chore() and m.paused.farm and m.paused.farm.confirmed==1,"released after 40 s, progress kept")
-assert(eligibleOther(job("team_meal",1)),"another chore may now start")
+assert(eligibleOther(job("collect_dishes",1)),"another chore may now start")
 
 -- When the seeds arrive the farm resumes from its paused record.
 m:Begin(farm,now)

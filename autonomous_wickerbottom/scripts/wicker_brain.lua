@@ -506,6 +506,8 @@ function Brain:Submit(action,onTimeout,alreadyQueued)
                 self:WaitAtContainer(self.flight)
             end
         else
+            local run=m.current
+            require("wicker_item_use").Note(self.house,action,run)
             result(true,"native action completed")
         end
     end)
@@ -571,7 +573,7 @@ local function achieved(id,action,binding,context)
             (action.wickerStep and action.wickerStep:match("^STORE_")~=nil)
     end
     if id=="forage_supplies" then return native=="PICK" or native=="PICKUP" or native=="BUILD" and action.recipe=="torch" end
-    return id=="team_meal" and native=="HARVEST"
+    return id=="collect_dishes" and native=="HARVEST"
 end
 
 function Brain:UpdateStep(context,now)
@@ -740,7 +742,7 @@ local function runTask(self,option,s)
     if id=="resources" or id=="fertilize_transplant" then return Resources.Work(h,s,option.target) end
     if id=="bulb_expedition" then return BulbExpedition.Work(h,s,option.target) end
     if id=="recover_pot" then return require("wicker_partial_pot").Work(h,option.target) end
-    if id=="team_meal" then return Meals.Work(h) end
+    if id=="collect_dishes" then return require("wicker_cooking").CollectLeftovers(h) end
     if id=="store" then return h:deposit(option.target and option.target.tidy and "tidy" or nil) end
     if id=="food_storage" then return require("wicker_food_storage").Work(h,option.target) end
     local v=option.target.entity
@@ -928,7 +930,7 @@ function Brain:Step()
         local cur=m.current and m.current.id
         local function engaged(a,b) return cur==a or cur==b or m.paused[a]~=nil or b~=nil and m.paused[b]~=nil end
         self.house.observeFresh={farm=engaged("farm","fertilize_field") or self.house.farmSubject~=nil,
-            food_storage=engaged("food_storage")}
+            food_storage=engaged("food_storage"),storage=engaged("store")}
         Spread.Begin(self.house,require("robot/perception").Version(),home)
         s=self.house:observe(home)
         s.foodUrgent=actor.components.hunger:GetPercent()<.40
@@ -1013,7 +1015,9 @@ function Brain:Step()
         if not s.retreat then
             s.gearRepair=Repair.Plan(self.house,home)
             s.walkingCane=Cane.Observe(self.house,s)
-            s.seasonGear=SeasonGear.Observe(self.house,s)
+            local dressing=m.current and m.current.id=="season_gear"
+            s.seasonGear=SeasonGear.Storm(self.house,s) or Spread.Run(self.house,"season_gear",dressing,
+                function() return SeasonGear.Seasonal(self.house,s) end)
         end
     end
     Spread.End(self.house)

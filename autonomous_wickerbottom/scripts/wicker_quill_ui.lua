@@ -6,6 +6,9 @@ local namespace = "wicker_player_orders"
 -- A colon cannot be part of a recipe ID. Empty string means clear the menu.
 -- The game's mod RPC transport decodes a boolean false as a nil argument.
 local noDietChange = ":"
+-- The cookbook's "clear the player's menu"; an empty list means no change,
+-- as it did when the list was a one-off order.
+local clearPlayerMenu = "-"
 local function wheelAtlas()
     return "images/wickerbottom_folio_rim.xml"
 end
@@ -44,6 +47,7 @@ local submenus = {
         {"swap", "交换控制权：你操控奶奶，她操控你的角色", "Swap control: you play Wickerbottom, she plays your character", "waxwelljournal.tex"},
         {"home_area", "把这里也当作家来维护（半径一格地皮，再标一次取消）", "Look after this spot as home (one turf; mark again to clear)", "homesign.tex"},
         {"avoid_area", "以后干活和走路都避开这里（半径一格地皮，再标一次取消）", "Keep out of this spot for work and walking (one turf; mark again to clear)", "trap_teeth.tex"},
+        {"collect", "收纳并整理这里的物品（半径一格地皮；背包直接背上）", "Collect and put away the items here (one turf; a backpack is worn)", "backpack.tex"},
     },
     farm_menu = {
         {"till", "锄这片田", "Till this area", "golden_farm_hoe.tex"},
@@ -63,8 +67,8 @@ local submenus = {
         {"beefalo", "普通牛", "Default", beefalo(), choice="default"},
     },
     cook_menu = {
-        {"cook", "自定义食谱（菜单与指定做菜）", "Custom recipes (menu and chosen dishes)", "cookbook.tex"},
-        {"cook_now", "按菜单立刻做饭，用完家里能用的食材", "Cook from her menu now until usable ingredients run out", "meatballs.tex"},
+        {"cook", "自定义食谱（奶奶的菜单与玩家的菜单）", "Custom recipes (her menu and the player’s menu)", "cookbook.tex"},
+        {"cook_now", "按玩家的菜单做饭，用完多余的食材", "Cook the player’s menu with the spare ingredients", "meatballs.tex"},
     },
     manure_menu = {
         {"manure", "喂疯猪换便便", "Feed a werepig for manure", {bank="pigman",build="pig_build",hide={"hat","ARM_carry_up","ARM_carry"}}},
@@ -130,7 +134,7 @@ end
 
 local function issue(player,quill,kind,quantity,book,x,z,item)
     if not player or not isQuillOf(quill,player) or type(kind)~="string" or needsPoint[kind] then return end
-    -- Cook from her saved menu: the order reads the menu on the server.
+    -- Cook the player's saved menu: the order reads it on the server.
     if kind == "cook_now" then return commit(player,quill,"cook",{fromMenu=true}) end
     -- A destination picked on the map: the same move order, from any distance.
     if kind == "map_move" then
@@ -211,10 +215,11 @@ local function visibleDishes(player,quill,ticket)
     end
     local recipes=require("wicker_command_recipes")
     local state=TheWorld.components.wicker_survivor
-    local pages=recipes.CatalogPages(recipes.Available(),state and state.preferredDishes)
+    local pages=recipes.CatalogPages(recipes.Available(),state and state.preferredDishes,
+        state and state.playerDishes,state and state.playerPins)
     for i,page in ipairs(pages) do
         api.SendModRPCToClient(api.GetClientModRPC(namespace,"dish_list"),player.userid,ticket,i,#pages,
-            table.concat(page.ids,","),table.concat(page.diet,","),table.concat(page.stats,","))
+            table.concat(page.ids,","),table.concat(page.diet,","),table.concat(page.stats,","),table.concat(page.player,","))
     end
 end
 
@@ -269,6 +274,7 @@ local function submitCookbook(player,quill,ticket,orderWire,dietWire,baseline,at
         return reply(false,"请重新打开自己的指南 / Reopen your Guide")
     end
     if dietWire==nil or dietWire==false then dietWire=noDietChange end
+    if orderWire==nil or orderWire==false or orderWire=="" then orderWire=noDietChange end
     if open.receipt then
         if open.orderWire==orderWire and open.dietWire==dietWire then return reply(true,open.receipt) end
         return reply(false,"这本食谱已提交，请重开指南 / This cookbook was submitted. Reopen the Guide.")
@@ -278,17 +284,24 @@ local function submitCookbook(player,quill,ticket,orderWire,dietWire,baseline,at
         menu,reason,latest=validateDiet(dietWire,baseline)
         if not menu then return reply(false,reason,latest) end
     end
-    -- One server callback commits both drafts. Issue validates and commits the
-    -- fridge order synchronously before the already validated menu is assigned.
+    -- One server callback commits both menus. Cooking starts from the wheel.
     local message
-    if orderWire~="" then
-        local dishes,pins=require("wicker_dish_pins").Split(require("wicker_command_recipes").Decode(orderWire))
-        if not dishes then return reply(false,"料理列表无效 / Invalid dish list") end
-        local ok
-        ok,message=require("wicker_player_orders").Issue(player,quill,"cook",{dishes=dishes,pins=pins})
-        if not ok then return reply(false,message) end
+    if orderWire~=noDietChange then
+        local state=TheWorld.components.wicker_survivor
+        if orderWire==clearPlayerMenu then
+            state.playerDishes,state.playerPins={},nil
+            message="已清空玩家的菜单 / The player’s menu was cleared"
+        else
+            local dishes,pins=require("wicker_dish_pins").Split(require("wicker_command_recipes").Decode(orderWire))
+            dishes=dishes and require("wicker_command_recipes").Selection(dishes)
+            if not dishes then return reply(false,"请选择她的锅能做的料理 / Choose dishes her crock pots can make") end
+            local clean,why=require("wicker_dish_pins").Validate(pins,dishes)
+            if not clean then return reply(false,why) end
+            state.playerDishes,state.playerPins=dishes,next(clean) and clean or nil
+            message="已保存玩家的菜单 / The player’s menu was saved"
+        end
     elseif not menu then
-        return reply(false,"请先选菜 / Choose a dish first")
+        return reply(false,"菜单没有变化 / Nothing changed")
     end
     if menu then
         local saved=saveDiet(menu)
@@ -305,7 +318,8 @@ local function send(quill, kind, args)
         return
     end
     if kind=="cookbook_submit" then
-        api.SendModRPCToServer(api.GetModRPC(namespace,kind),quill,args.ticket,table.concat(args.dishes,","),
+        api.SendModRPCToServer(api.GetModRPC(namespace,kind),quill,args.ticket,
+            args.dishes and (#args.dishes>0 and table.concat(args.dishes,",") or clearPlayerMenu) or noDietChange,
             args.diet and table.concat(args.diet,",") or noDietChange,args.baseline,args.attempt)
         return
     end
@@ -342,6 +356,7 @@ local iconFit = {
     swap = {70, 0, 3},
     home_area = {70, 0, 3},
     avoid_area = {70, 0, 3},
+    collect = {70, 0, 3},
     cook_menu = {72, -2, 10},
     beefalo_menu = {75, -1, 4},
     farm_menu = {78, -2, 5},
@@ -612,8 +627,8 @@ function Quill.Register(env)
         if type(message) == "string" then ChatHistory:OnSystemMessage(message) end
     end)
     env.AddClientModRPCHandler(namespace,"book_list",refreshLibrary)
-    env.AddClientModRPCHandler(namespace,"dish_list",function(ticket,index,total,data,diet,stats)
-        require("wicker_quill_dialogs").DishList(ticket,index,total,data,diet,stats)
+    env.AddClientModRPCHandler(namespace,"dish_list",function(ticket,index,total,data,diet,stats,player)
+        require("wicker_quill_dialogs").DishList(ticket,index,total,data,diet,stats,player)
     end)
     env.AddClientModRPCHandler(namespace,"cookbook_result",function(ticket,ok,message,latest,attempt)
         if ok=="ok" then ok=true elseif ok=="error" or ok==nil then ok=false end

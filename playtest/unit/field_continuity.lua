@@ -62,6 +62,9 @@ package.loaded.wicker_emergency_observation={Signal=function()return "cold" end}
 package.loaded.wicker_beefalo_feed={}
 package.loaded.wicker_books.Emergency=noop
 local Farm=require("wicker_farm")
+-- These scenarios swap observer results between one-second ticks; use the
+-- short spread timings so each swap is seen on the next passes.
+do local Spread=require("wicker_observe_spread") Spread.TTL,Spread.MAX_AGE,Spread.VERSION_AGE,Spread.FRESH_AGE=1,3,0,0 end
 -- Each observation here is a separate moment for the pond, though the clock
 -- does not move. The per-frame trip memo and the two-second planning hint
 -- are exercised in farm_water.lua.

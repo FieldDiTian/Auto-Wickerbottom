@@ -19,7 +19,8 @@ def household_step(task, action, target=None):
             "TILL_SLOT", "PLANTSOIL", "INTERACT_WITH", "WATER_TILE", "FERTILIZE_TILE",
             "HARVEST_FIELD_CROP", "PICK", "HARVEST"}:
         return "field"
-    if task == "team_meal" and action == "HARVEST":
+    # team_meal is the name older logs used before collect_dishes.
+    if task in ("collect_dishes", "team_meal") and action == "HARVEST":
         return "shared_meal"
     if task == "store" and action.startswith("STORE_") or task == "food_storage" and action.startswith("PRESERVE_PUT_"):
         return "stocking"

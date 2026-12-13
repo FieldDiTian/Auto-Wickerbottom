@@ -77,16 +77,16 @@ local lost=load(again,{[170]={entity=entity(299,"evergreen")}})
 assert(not next(lost.paused) and not next(lost.subjects))
 -- A different cow with the old number is present; no world reference binds
 -- it to the old task. A genuinely unbound task still resumes and reobserves.
-data.taskState.paused.team_meal={id="team_meal",confirmed=2,wait={reason="pot cooking",signal="meal_pot"}}
+data.taskState.paused.collect_dishes={id="collect_dishes",confirmed=2,wait={reason="pot cooking",signal="meal_pot"}}
 local ambiguous=load(data,{})
-assert(not ambiguous.paused.feed_beefalo and not ambiguous.paused.resources and ambiguous.paused.team_meal.confirmed==2)
+assert(not ambiguous.paused.feed_beefalo and not ambiguous.paused.resources and ambiguous.paused.collect_dishes.confirmed==2)
 local moved=load(data,{[14]={entity=entity(191,"pigman","carrier")}})
 assert(not moved.paused.resources)
 local legacy=copy(data)
 legacy.taskState.current.binding=nil
 legacy.taskState.paused.resources.binding=nil
 local migrated=load(legacy,{[12]={entity=Ents[12]},[14]={entity=newPig}})
-assert(not migrated.paused.resources and not migrated.paused.feed_beefalo and migrated.paused.team_meal)
+assert(not migrated.paused.resources and not migrated.paused.feed_beefalo and migrated.paused.collect_dishes)
 -- A mapped entity may vanish or be replaced after load. A fresh task has
 -- its own result counter and learning key, even for the same crop prefab.
 for _,id in ipairs({"tend","harvest","gather"}) do
