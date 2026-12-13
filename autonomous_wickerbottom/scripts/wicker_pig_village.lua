@@ -27,11 +27,42 @@ local function window(s,seconds)
     return not s.hounds and not s.danger and TheWorld.state.isday and (s.untilDark or 0)>seconds+5
         and (s.foodSeconds or 0)>seconds+6
 end
-local function nearest(h,s,book)
+-- A pig she may feed: awake, not hibernating, not were, nobody's
+-- follower and not fighting. The game hibernates entities away from
+-- players, so a pig at a village nobody is near never counts.
+local function eligible(v)
+    return v.prefab=="pigman" and v:IsValid() and v.components.werebeast and not Hunt.Protected(v)
+        and not v.components.health:IsDead() and not v:IsAsleep() and not v.components.werebeast:IsInWereState()
+        and not Field.Leader(v) and (v.components.werebeast.triggeramount or 0)==0
+        and not v.components.combat.target and not (v.components.sleeper and v.components.sleeper:IsAsleep())
+end
+-- Manure runs go to the active pig nearest home, wherever it stands: pigs
+-- wander and need no village. At least 40 from home, so the werepig never
+-- fights at home. A spot where a recent run failed waits for its retry.
+V.PIG_RANGE=120
+local function pigSite(h,s,book)
     local best,d
-    for _,site in pairs(book and book.sites or {}) do
-        local dd=s.home:DistSq(pt(site))
-        if dd>40^2 and (not site.retry or site.retry<=clock()) and (not d or dd<d) then best,d=site,dd end
+    for _,v in ipairs(TheSim:FindEntities(s.home.x,0,s.home.z,V.PIG_RANGE,{"pig"},omit)) do
+        local p=v:GetPosition()
+        local dd=p:DistSq(s.home)
+        local old=book.sites[coords(p)]
+        if dd>40^2 and (not d or dd<d) and not (old and old.retry and old.retry>clock()) and eligible(v) then best,d=v,dd end
+    end
+    if not best then return end
+    local p=best:GetPosition()
+    return {key=coords(p),x=p.x,z=p.z,vx=p.x,vz=p.z}
+end
+-- Keep the trip's goal on the nearest active pig around it as the pig walks.
+local function follow(site)
+    local p=pt(site)
+    local best,d
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,40,{"pig"},omit)) do
+        local dd=v:GetPosition():DistSq(p)
+        if eligible(v) and (not d or dd<d) then best,d=v,dd end
+    end
+    if best then
+        local q=best:GetPosition()
+        site.x,site.z,site.vx,site.vz=q.x,q.z,q.x,q.z
     end
     return best
 end
@@ -60,15 +91,10 @@ function V.Remember(h,home,danger)
     if t and (danger=="ghost" or danger=="fire" or danger=="cold" or danger=="hot") then t.back=danger end
 end
 
-function V.NeedsSurvey(h,s)
-    if not s.home or not h.eachStock or not s.counts or not h.reserved then return false end
-    local book=owner().pigVillage
-    if book and (book.trip or nearest(h,s,book)) or meat(h,s)<4 then return false end
-    if h.playerOrder and h.playerOrder.kind=="manure" then return h.playerOrder.remaining>0 end
-    local gap=require("wicker_farm_nutrients").VillageSupplyGap(h,s.counts)
-    if gap<=0 then return false end
-    return Bait.Batch(h,s.counts,25)>=40 or Bait.StoneNeeded(h,s.counts,25,40)>0
-end
+-- Manure runs follow active pigs, not remembered villages, and a village
+-- nobody stands near has only hibernating pigs. Scouting for one never
+-- makes a run possible.
+function V.NeedsSurvey() return false end
 local function viableBatch(h,s,site)
     local order=h.playerOrder
     if order and order.kind=="manure" then
@@ -93,7 +119,7 @@ function V.StoneBait(h,s,gap)
     if not s.home or not h.eachStock or gap<=0 or meat(h,s)<4 then return 0 end
     local book=owner().pigVillage
     if not book or book.trip then return 0 end
-    local site=nearest(h,s,book)
+    local site=pigSite(h,s,book)
     if not site or h.actor:GetPosition():DistSq(s.home)>28^2 then return 0 end
     local _,one=budget(h,s,site,40)
     if not window(s,one) then return 0 end
@@ -322,10 +348,7 @@ local function visiblePig(h,site)
     local pos=h.actor:GetPosition()
     local nearest,dist
     for _,v in ipairs(TheSim:FindEntities(pos.x,0,pos.z,30,{"pig"},omit)) do
-        if v.prefab=="pigman" and v:IsValid() and v.components.werebeast and not Hunt.Protected(v)
-            and not v.components.health:IsDead() and not v:IsAsleep() and not v.components.werebeast:IsInWereState()
-            and not Field.Leader(v) and (v.components.werebeast.triggeramount or 0)==0
-            and not v.components.combat.target and not (v.components.sleeper and v.components.sleeper:IsAsleep()) then
+        if eligible(v) then
             local d=v:GetPosition():DistSq(pt(site))
             if d<32^2 and (not dist or d<dist) then nearest,dist=v,d end
         end
@@ -459,7 +482,7 @@ function V.Observe(h,s,gap,manurePlan,nearDanger,exit)
     local book=owner().pigVillage
     if not book then return end
     local t=book.trip
-    local site=t and book.sites[t.site] or nearest(h,s,book)
+    local site=t and book.sites[t.site] or pigSite(h,s,book)
     if not site then return end
     local here=h.actor:GetPosition()
     local order=h.playerOrder and h.playerOrder.kind=="manure" and h.playerOrder
@@ -501,6 +524,8 @@ function V.Observe(h,s,gap,manurePlan,nearDanger,exit)
         not window(s,back/math.max(s.speed or 6,1)+12) or s.home.x~=t.hx or s.home.z~=t.hz) then t.back="conditions changed" end
     if t.back then return choice(site,"return",s.home,back,back/math.max(s.speed or 6,1)+3) end
     if not t.departed then
+        -- The pig may have gone idle or out of reach while she packed.
+        if not follow(site) then t.back="no active pig nearby";return choice(site,"return",s.home,back,5) end
         local batch,hunt=viableBatch(h,s,site)
         t.batch=math.min(t.batch,batch)
         d,seconds=budget(h,s,site,t.batch)
@@ -528,6 +553,7 @@ function V.Observe(h,s,gap,manurePlan,nearDanger,exit)
         return choice(site,"depart",arrival(site),d,seconds)
     end
     if not t.pig and not t.startedPig and not t.recoverOnly then
+        follow(site)
         if here:DistSq(arrival(site))>12^2 then return choice(site,"outbound",arrival(site),d,seconds) end
         local pig=visiblePig(h,site)
         if pig then local p=choice(site,"select_pig",pig:GetPosition(),0,seconds);p.entity=pig;return p end
@@ -587,6 +613,7 @@ function V.Work(h,s,p,gap,nearDanger,exit)
         local order=h.playerOrder and h.playerOrder.kind=="manure" and h.playerOrder
         if n<(order and 1 or 40) then return false end
         local first=p.roundTrip-1.7*n
+        b.sites[p.site.key]=p.site
         local t={orderId=order and order.id,site=p.site.key,hx=s.home.x,hz=s.home.z,started=clock(),deadline=clock()+p.roundTrip+TUNING.SEG_TIME*4+45,
             batch=n,batchVersion=1,road=knownRoad(h,s.home,p.site),trace={},
             bait={},poop={},lootPicked={},stored={},dropped=0,eaten=0,produced=0,picked=0,meatEaten=0,given=0,

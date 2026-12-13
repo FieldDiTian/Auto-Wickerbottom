@@ -75,7 +75,7 @@ local function manure(h,s,o)
     if o.remaining>0 and not trip and not h:held(o.material) then
         return "failed","交付的素食已消耗、变质或遗失 / The supplied bait was consumed, spoiled, or lost"
     end
-    return false,"等候猪村路线、怪物肉或安全的出发时间 / Waiting for a known village, monster meat, or safe departure"
+    return false,"等候有活跃猪人的猪村、怪物肉或安全的出发时间 / Waiting for a village with an active pig, monster meat, or safe departure"
 end
 
 local function beefalo(h,s)

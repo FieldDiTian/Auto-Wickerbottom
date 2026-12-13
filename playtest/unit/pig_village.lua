@@ -49,15 +49,48 @@ local _,n,pack=B.Stock(h,counts,50);assert(n==7 and pack==6,"mixed vegetables ar
 local s={counts=counts,home=here,speed=6,untilDark=400,foodSeconds=400}
 assert(not V.NeedsSurvey(h,s),"less than one stack does not justify a special trip")
 add("foliage",33,500,.75,false)
-assert(V.NeedsSurvey(h,s),"a real supply shortage and forty affordable portions justify looking for a village")
-o.pigVillage={sites={z={key="z",x=80,z=0,vx=76,vz=0}}}
+assert(not V.NeedsSurvey(h,s),"runs follow active pigs, so she never scouts for a village")
+-- Manure runs go to the active pig nearest home, wherever it stands. The
+-- game hibernates pigs nobody is near, and those never count.
+local function idlePig(x,asleep)
+    return {prefab="pigman",x=x,asleep=asleep,IsValid=function()return true end,HasAnyTag=function()return false end,
+        IsAsleep=function(v)return v.asleep end,GetPosition=function(v)return Vector3(v.x,0,0) end,
+        components={health={IsDead=function()return false end},combat={},
+            werebeast={triggeramount=0,IsInWereState=function()return false end}}}
+end
+local villagers={}
+TheSim={FindEntities=function(_,x,y,z,r)
+    local near={}
+    for _,v in ipairs(villagers) do if math.abs(v.x-x)<=r then near[#near+1]=v end end
+    return near
+end}
 local function plan() return V.Observe(h,s,demand,function()end,function()return false end) end
+o.pigVillage={sites={z={key="z",x=80,z=0,vx=76,vz=0}}}
+local homePig,nearPig,farPig,outPig=idlePig(30,false),idlePig(50,true),idlePig(80,true),idlePig(130,false)
+villagers={homePig,nearPig,farPig,outPig}
+assert(plan()==nil,"no run while every pig in reach hibernates; one at home or beyond range never counts")
+farPig.asleep=false
+local first=assert(plan());assert(first.site.x==80 and first.site.vx==80,"an active pig is chosen over a nearer hibernating one")
+nearPig.asleep=false
+assert(plan().site.x==50,"the active pig nearest home wins")
+o.pigVillage.sites["3,0"]={key="3,0",x=50,z=0,retry=1e9}
+assert(plan().site.x==80,"a spot where a run just failed waits for its retry")
+o.pigVillage.sites["3,0"]=nil
+villagers={farPig}
 s.untilDark=30;assert(plan()==nil,"withhold travel when daylight will expire");s.untilDark=400
 local p=assert(plan());assert(p.stage=="prepare" and p.batch==40)
 V.Work(h,s,p,5)
 p=assert(plan());assert(p.stage=="pack_meat" and p.row.item==meat and p.count==5,"pack four sound pieces beyond the rotten carried piece")
 local trip=V.Trip()
 assert(trip.batch==40 and trip.pack.monstermeat==4 and trip.pack.foliage==33)
+-- The pig went idle while she packed: she stays home.
+farPig.asleep=true
+local back=assert(plan());assert(back.stage=="return" and trip.back=="no active pig nearby")
+farPig.asleep,trip.back=false,nil
+-- Otherwise the trip's goal follows the pig as it wanders.
+farPig.x=95
+assert(plan() and o.pigVillage.sites[trip.site].x==95,"the goal moves with its pig")
+farPig.x=80;assert(plan())
 trip.bait[rows[1].v]=3;trip.dropped=3
 local data,refs=V.Save(o);assert(#refs==1)
 V.Restore(o,data,{[1]={entity=rows[1].v}})

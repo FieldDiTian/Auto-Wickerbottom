@@ -39,6 +39,7 @@
 - **只有一套优先级。** `robot/tasks` 里每个任务的 `precedence` 决定哪一类工作先做：强制移动 8、紧急补救 7.5、指令与待机 7、危险 6、袭击/猎犬/撤离变身猪人/应急口粮 5，插队 3–4，普通工作 0，延后 -1。`Decision.Rank` 只按 tier（任务可用 `rankTier` 调整）和分数排“同一类里谁先”，不再单独抬高指令。One precedence scale decides the class of work; tier and score only order candidates inside a class.
 - **饥饿与健康档位只有一份。** `Homeostasis.Hunger`（EMPTY .05、REMEDY .12、CRISIS .15、CRITICAL .26、LOW .32、NEED .36、URGENT .40、TOPUP .70）和 `Homeostasis.Health`（INJURED .40、NEED .65）。仲裁、观察和各技能都引用这些常量；依赖扫描会拒绝对饥饿直接写这些档位的数字。只在单个活动里用的调参值留在该技能里。Shared bands live in homeostasis; the scan rejects a bare hunger literal at a band value.
 - **安全子项不藏在资源任务里。** 普通喂猪时猪变身，离开它的攻击范围是独立任务 `werepig_withdraw`（precedence 5，可在指令期间开始，可打断走到一半的步骤）。每次完整决策都单独检查身边的猪，不受资源调查缓存和资源任务承诺影响；走在半路时要等当前步骤结束或被其他事件唤醒，猪真正追她时由追击危险接管。猪村行程和猎杀变身猪人各自保留行程内的撤离步骤。Leaving a werepig's range is its own task, checked on every full decision pass.
+- **换便便找离家最近的活跃猪人。** 不依赖记住的猪村：猪人会四处走动，只有猪王固定。在家周围 120 格内，选离家最近（至少 40 格，免得疯猪打到家里）、当前活跃的猪人；活跃指没被游戏挂起（远离所有玩家的实体会被挂起）、没睡、没变身、没有主人、没在战斗。出发前和路上都把目的地更新到附近最近的活跃猪人；打包期间找不到就取消行程。也不再为换便便出门侦察猪村。持书人的换便便指令会一直等候。模组不唤醒、不改动游戏的实体挂起。Manure runs target the active pig nearest home and follow it; the mod never wakes hibernated entities.
 
 ## 指令与存档 / Commands and saves
 

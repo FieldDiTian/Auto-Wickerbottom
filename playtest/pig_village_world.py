@@ -1,4 +1,4 @@
-"""Observe a native manure run, its werepig fight and the loot deposited at home."""
+"""Observe a native manure run to the nearest active pig, its werepig fight and the loot deposited at home."""
 import argparse
 import os
 import tempfile
@@ -58,6 +58,8 @@ local salt
 local meals={petals=0,lightbulb=0,rock_avocado_fruit_ripe=0}
 local combat={hits=0,eating=0,pulls=0,maxDist=0,minHp=a.components.health.currenthealth,loot={}}
 h:SetTarget("meat",0);h:SetTarget("pigskin",0)
+-- Listeners go on the pig that stays awake (see the watch below).
+local function trackCombat()
 pig:ListenForEvent("attacked",function(v,data)
     if data.attacker~=a or not v:HasTag("werepig") then return end
     local gear=a.components.combat:GetWeapon()
@@ -86,17 +88,20 @@ pig:DoPeriodicTask(3*FRAMES,function()
     end
     combat.minHp=math.min(combat.minHp,a.components.health.currenthealth)
 end)
+end
 h:SetTarget("rock_avocado_fruit_ripe",1)
 TheWorld:PushEvent("ms_setclocksegs",{day=16,dusk=0,night=0})
 TheWorld:PushEvent("ms_setphase","day")
-local nMines,stage,last=0,0
+local nMines,stage,last,idleUntil=0,0
 a:ListenForEvent("working",function(_,d) if d.target and d.target.prefab=="rock_avocado_fruit" then nMines=nMines+1 end end)
+local function trackMeals()
 pig:ListenForEvent("oneat",function(v,data)
     local name=data.food.prefab
     if v:HasTag("werepig") and meals[name] then meals[name]=meals[name]+1 end
     print("[PigVillageQA] PIG_ATE",name,v:HasTag("werepig"))
 end)
 pig:ListenForEvent("transformwere",function(v)print("[PigVillageQA] TRANSFORM",v.GUID) end)
+end
 local watch=TheWorld:DoPeriodicTask(.5,function()
     local _,ripe=a.components.inventory:Has("rock_avocado_fruit_ripe",1)
     local _,stored=chest.components.container:Has("rock_avocado_fruit_ripe",1)
@@ -112,6 +117,23 @@ local watch=TheWorld:DoPeriodicTask(.5,function()
         give("petals",19*batches,chest.components.container)
         h:SetTarget("poop",target)
         print("[PigVillageQA] MINED",nMines,ripe,stored)
+        idleUntil=GetTime()+20
+    end
+    -- Nobody is near the village, so the game hibernates its pig: she must
+    -- not set out. Then a pig that stays awake, as one would with a player
+    -- standing there, takes its place and the run goes ahead. SetCanSleep
+    -- only keeps an awake entity awake, so the pig is spawned fresh.
+    if idleUntil then
+        if o.pigVillage.trip then
+            stage=2;print("[PigVillageQA] FAIL","manure trip started without an active pig");return
+        elseif GetTime()>=idleUntil then
+            idleUntil=nil;print("[PigVillageQA] NO_TRIP_WHILE_IDLE",pig:IsAsleep())
+            pig:Remove()
+            pig=place("pigman",site+Vector3(0,0,2));pig.entity:SetCanSleep(false)
+            trackCombat();trackMeals()
+            PIGCASE.pig=pig
+        end
+        return
     end
     local t=o.pigVillage.trip
     if t then
