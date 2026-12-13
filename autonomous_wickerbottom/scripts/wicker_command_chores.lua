@@ -60,22 +60,14 @@ local function manure(h,s,o)
         end
     end
     if s.orderedVillage then
-        local acted,why=require("wicker_resources").Work(h,s,s.orderedVillage)
-        if acted=="completed" or acted=="failed" then return false,why end
-        return acted,why
-    end
-    local search=require("wicker_trade_search")
-    local needed=require("wicker_pig_village").NeedsSurvey(h,s)
-    local p=needed and search.Observe(h,s,false,true) or s.exchange and s.exchange.id=="scout_pig_king" and s.exchange
-    if p then
-        local acted,why=search.Work(h,s,p)
+        local acted,why=require("wicker_resources").WorkManureOrder(h,s,o)
         if acted=="completed" or acted=="failed" then return false,why end
         return acted,why
     end
     if o.remaining>0 and not trip and not h:held(o.material) then
         return "failed","交付的素食已消耗、变质或遗失 / The supplied bait was consumed, spoiled, or lost"
     end
-    return false,"等候有活跃猪人的猪村、怪物肉或安全的出发时间 / Waiting for a village with an active pig, monster meat, or safe departure"
+    return false,"等候活跃猪人、怪物肉或安全的出发时间 / Waiting for an active pig, monster meat or a safe time to leave"
 end
 
 local function beefalo(h,s)

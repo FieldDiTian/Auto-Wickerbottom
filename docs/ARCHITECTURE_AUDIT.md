@@ -40,6 +40,8 @@ The original five failed assertions covered four defects. The dedicated server e
 
 ## 结构与重复实现 / Structure and duplication
 
+下表和本机验证记录是当次重构的历史结果。当前依赖和任务数由 `python3 playtest/architecture_scan.py` 重新统计，检查范围包括 `package.loaded` 隐式引用。The table and test counts below describe the earlier audit. Run the scanner for current totals.
+
 | 静态检查 / Static check | 0.3.20 | 本地 / Local |
 |---|---:|---:|
 | Lua 文件和行数 / Files and lines | 161 · 41,505 | 194 · 41,978 |

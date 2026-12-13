@@ -41,9 +41,8 @@ local minerals={rock_ice=true,rock_ice_temperature=true,marbletree=true,
     stalagmite=true,stalagmite_full=true,stalagmite_med=true,stalagmite_low=true,
     stalagmite_tall=true,stalagmite_tall_full=true,stalagmite_tall_med=true,stalagmite_tall_low=true,
     cavein_boulder=true}
-local wildPlants={grass=true,sapling=true,sapling_moon=true,berrybush=true,berrybush2=true,berrybush_juicy=true,
-    marsh_bush=true,monkeytail=true,bananabush=true,rock_avocado_bush=true,
-    red_mushroom=true,green_mushroom=true,blue_mushroom=true}
+local wildPlants={marsh_bush=true,red_mushroom=true,green_mushroom=true,blue_mushroom=true}
+for name in pairs(require("wicker_garden").Transplants) do wildPlants[name]=true end
 
 local function mine(v)
     if nativeRocks[v.prefab] or minerals[v.prefab] then return true end
@@ -51,7 +50,7 @@ local function mine(v)
         local growth=v.components.growable
         return growth and growth.stage==#growth.stages
     end
-    return v.prefab=="rock_avocado_fruit" and not require("wicker_pig_village").IsFieldStock(v)
+    return v.prefab=="rock_avocado_fruit" and not require("wicker_pig_claims").IsFieldStock(v)
 end
 
 local function dig(v)

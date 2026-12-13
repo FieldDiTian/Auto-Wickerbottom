@@ -21,16 +21,20 @@
 | 任务状态 / Task state | `wicker_task_state` | 当前任务、暂停断点、等待、退避、步骤编号。Only a matching step token can report a result. |
 | 调度与分派 / Execution | `wicker_brain`, `wicker_worker_dispatch` | 主循环协调各层，把入选任务交给对应技能。每个任务由谁执行、哪一步原版动作算完成，登记在 `wicker_worker_dispatch`。The worker owns its sequence, recovery and completion test. |
 | 物资与动作 / Actions | `wicker_inventory`, `wicker_storage`, `wicker_native_actions`, `robot/actuator` | 区分库存操作与收纳策略。技能构造原版动作，执行层持有在途动作并复核效果。A confirmed step may still leave the job unfinished. |
+| 物品归属 / Claims | `wicker_pig_claims`, `wicker_order_delivery` | 投料、产物和战利品按实际掉落和堆叠归属。库存核对转出与转入数量，交付模块复核当前订单再记账。Only the active order receives credit after a verified transfer. |
+| 植物分类 / Plants | `wicker_garden` | 采收、挖掘、补肥和收纳共用植物与肥料分类。Orchard reach is 40 units. Berry fertilization retains its 48-unit reach. |
 | 经验 / Feedback | `wicker_history`, `robot/learning`, `components/wicker_experience` | 世界保存有上限的统计。Prediction may change costs, never safety or ownership. |
 
 **每轮调用顺序 / Tick order**
 
-1. `Brain.Step → Kernel.Sense → Arbitration.Resolve`。先判断安全和指令，再决定是否沿用当前动作。An active veto forces a fresh decision.
+1. `Brain.Step → Survival.Danger → Kernel.Sense → Arbitration.Resolve`。先判断安全和指令，再决定是否沿用当前动作。An active veto forces a fresh decision.
 2. `Observation.Build → Planning.Rank → Actuator.UpdateStep → Planning.Sequence`。上一动作的结果先核实，再决定谁能接手。The new candidates provide the context for checking the previous result.
 3. `Machine.Consider → Dispatch.Run → worker.Work`。家务与指南执行器使用同一个工作上下文。The worker chooses a step, a wait or an explicit terminal result.
 4. `wicker_native_actions → Actuator.Submit → DST → Machine.Result`。在已打开的箱子里即时转移、锅具开煮和已由建造菜单提交的动作另有确认路径。See diagrams 09–11 for native callbacks, direct transfers and interruptions.
 
 ## 仲裁顺序 / Arbitration
+
+- `Survival.Danger` 统一判定追击、复温、袭击和猎犬短暂失去目标的情况。连续 30 秒没有逼近或命中的追击者过期，重新逼近或命中会再次触发。主循环只用上轮威胁判断是否需要换逃跑方向。The brain uses the previous threat only to reroute. It cannot revive a stale pursuit.
 
 - 鬼魂进入原版复活流程。活人强制移动或赴点下线为 P8，保留原有的避险例外。Ghost recovery precedes movement. A living forced move takes precedence over survival.
 - 普通指令、指定洞穴行程与待机可被安全否决。起火、危险黑暗、亮茄，冷热伤害且生命低于 80% 或预计不足 60 秒，追击或池边威胁且生命低于 35%，以及预计不足 20 秒死亡，均触发相应接管。冷热接管有 5 度缓冲。A veto suppresses commands for the whole pass, including a rapid health drop without a named threat. It preserves the queue.
@@ -39,7 +43,7 @@
 - **只有一套优先级。** `robot/tasks` 里每个任务的 `precedence` 决定哪一类工作先做：强制移动 8、紧急补救 7.5、指令与待机 7、危险 6、袭击/猎犬/撤离变身猪人/应急口粮 5，插队 3–4，普通工作 0，延后 -1。`Decision.Rank` 只按 tier（任务可用 `rankTier` 调整）和分数排“同一类里谁先”，不再单独抬高指令。One precedence scale decides the class of work; tier and score only order candidates inside a class.
 - **饥饿与健康档位只有一份。** `Homeostasis.Hunger`（EMPTY .05、REMEDY .12、CRISIS .15、CRITICAL .26、LOW .32、NEED .36、URGENT .40、TOPUP .70）和 `Homeostasis.Health`（INJURED .40、NEED .65）。仲裁、观察和各技能都引用这些常量；依赖扫描会拒绝对饥饿直接写这些档位的数字。只在单个活动里用的调参值留在该技能里。Shared bands live in homeostasis; the scan rejects a bare hunger literal at a band value.
 - **安全子项不藏在资源任务里。** 普通喂猪时猪变身，离开它的攻击范围是独立任务 `werepig_withdraw`（precedence 5，可在指令期间开始，可打断走到一半的步骤）。每次完整决策都单独检查身边的猪，不受资源调查缓存和资源任务承诺影响；走在半路时要等当前步骤结束或被其他事件唤醒，猪真正追她时由追击危险接管。猪村行程和猎杀变身猪人各自保留行程内的撤离步骤。Leaving a werepig's range is its own task, checked on every full decision pass.
-- **换便便找离家最近的活跃猪人。** 不依赖记住的猪村：猪人会四处走动，只有猪王固定。在家周围 120 格内，选离家最近（至少 40 格，免得疯猪打到家里）、当前活跃的猪人；活跃指没被游戏挂起（远离所有玩家的实体会被挂起）、没睡、没变身、没有主人、没在战斗。出发前和路上都把目的地更新到附近最近的活跃猪人；打包期间找不到就取消行程。也不再为换便便出门侦察猪村。持书人的换便便指令会一直等候。模组不唤醒、不改动游戏的实体挂起。Manure runs target the active pig nearest home and follow it; the mod never wakes hibernated entities.
+- **换便便找离家最近的活跃猪人。** 初选、跟随、到达和执行前都检查 120 格家园范围、地点冷却、活动状态和归属。家门口的猪也可选，最后一次喂食前必须离家至少 44 格并确认撤离路线。持书人的换肥指令只执行本单的行程，找不到目标就等待。金块侦察由交易任务发起，其他行程只能通过 `wicker_survey_routes` 查路。All stages use the same pig eligibility rules. A manure order can use a known route and cannot start a Pig King survey.
 
 ## 指令与存档 / Commands and saves
 
@@ -50,7 +54,7 @@
 
 ## 扩展规则 / Adding a capability
 
-1. 新家务先实现观察与可执行检查，再在 `Decision.Rank` 提出候选，并在两张登记表里各加一项：`robot/tasks` 写策略（优先级、指南期间能否开始、插队、打断、唤醒签名），`wicker_worker_dispatch` 写执行（`run` 与完成判定）。两张表只写与默认值不同的字段，字段含义写在 `robot/tasks` 文件开头；依赖扫描会拒绝只登记了一边的任务。需要绑定时在任务条目的 `bind` 里指明实体、地点或订单。规划、主循环、执行器和任务状态机里不再写 `id=="某任务"`：扫描只允许指令通道（`player_order`、`force_move`）、田地旧存档迁移和少数构造选项的地方按 ID 判断。Register every new task in both catalogs; the scan rejects a task that appears in only one, and rejects task-ID checks in the scheduling core.Add a completion predicate and a test that interrupts work and changes the target.
+1. 新家务先实现观察与可执行检查，再在 `Decision.Rank` 提出候选，并在两张登记表里各加一项：`robot/tasks` 写策略（优先级、指南期间能否开始、插队、打断、唤醒签名），`wicker_worker_dispatch` 写执行（`run` 与完成判定）。两张表只写与默认值不同的字段，字段含义写在 `robot/tasks` 文件开头；依赖扫描会拒绝只登记了一边的任务。需要绑定时在任务条目的 `bind` 里指明实体、地点或订单。规划、主循环、执行器和任务状态机里不再写 `id=="某任务"`：扫描只允许指令通道（`player_order`、`force_move`）、田地旧存档迁移和少数构造选项的地方按 ID 判断。Register every new task in both catalogs; the scan rejects a task that appears in only one, and rejects task-ID checks in the scheduling core. Add a completion predicate and a test that interrupts work and changes the target.
 2. 指南子任务登记到 `wicker_player_orders`。让执行器负责准备、执行、收尾和撤回。Only `done` or `failed` from the Guide worker closes an assignment. Helpers may complete smaller steps.
 3. 新的生存判断交给 `homeostasis` 和 `arbitration`，在 `wicker_survival_policy` 明示优先级与回退。Keep threshold tests on both sides of the boundary. Avoid replacing another skill’s functions at import time.
 4. 新经验先定义记录事件、上限、样本要求和默认值。Test learning on and off. A learned estimate cannot bypass a reserve, override, action validity check or receipt.
@@ -148,6 +152,8 @@ The mod spawns the stock prefab, attaches the stock action picker and controller
 
 ## 性能 / Performance
 
+`Spread.Run` 缓存整组返回值，包括没有计划时的农田状态。`Spread.Observe` 只收集本次资源观察写出的字段，命中缓存时把整组结果放入新快照，包括复核函数和显式的 `false`。换单、撤回、剩余数量变化或换家时重新观察。Cached and fresh surveys publish the same results. A different order or home cannot reuse the previous plan.
+
 服务器在云上运行，所以重活都做了缓存或节流 / Built for a cloud server:
 
 | 改动 / Change | 文件 / File |
@@ -182,6 +188,8 @@ Same test home, offline dedicated server, 180 s at 2× speed; units are thousand
 剩下的约 6.2 万次 `map.lua:216` 调用来自游戏自身代码。The remaining ~62k `map.lua:216` calls come from the game's own code.
 
 ## 防卡死 / Livelock guards
+
+- `Machine:Park` 统一决定是否让出家务。农田缺物资和石果加工暂缓时立即让出，恢复时保留原进度。换目标、换家或任务结束会清除原记录的等待、失败、重试和 40 秒计时。调度器从 `Machine:NextRetry` 读取下一次检查时间。A pause retains progress. Replacement and retirement clear the old attempt’s deadlines before admission.
 
 - 任务机（`wicker_task_state.lua`）：同一目标的同一任务在 20 秒内失败 3 次且没有任何确认进展，就暂停 5 秒，之后每次翻倍，最长 60 秒；完成、退役或改绑其他具体目标后清零。求生反射、强制移动、撤退恢复不受限制。A task that fails 3 times in 20 s without a confirmed step is held for 5 s, doubling to 60 s; a completion clears it. Survival reflexes, forced moves and retreat recovery are exempt.
 - 家务耐心（`wicker_task_state.lua`）：已经开始的家务暂缓或失败后，最多占住她 40 秒；40 秒内没有新的确认进展，就放开占用，让她先做别的家务。该家务保留已确认的步骤，缺的东西到了再接着做；有新进展会重新计时。指南指令和求生任务不受影响。A started chore that is parked or failing holds her for at most 40 s without a confirmed step; then other chores may run. It keeps its confirmed steps and resumes when its inputs return; new progress restarts the clock. Guide orders and survival tasks are unaffected.

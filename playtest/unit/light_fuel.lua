@@ -472,6 +472,7 @@ print("PASS continuous surface flower bed harvest, reload and pursuit interrupti
 -- A player's exact request bypasses the autonomous threshold and counts
 -- units physically transferred to a home ice box. Existing stock earns no credit.
 h.playerOrder={id=7,kind="bulbs",quantity=17,remaining=17}
+TheWorld.components.wicker_survivor.playerOrder=h.playerOrder
 cold.slots={group(40),group(40)}
 main.slots={};bag.slots={}
 targets.lightbulb=0
@@ -483,6 +484,7 @@ assert(amt==17 and cold.slots[3].units==17 and h.playerOrder.remaining==0)
 local done=require("wicker_command_chores").Work(h,s,h.playerOrder)
 assert(done=="done" and main.slots[1].units==8)
 h.playerOrder={id=8,kind="bulbs",quantity=130,remaining=130}
+TheWorld.components.wicker_survivor.playerOrder=h.playerOrder
 main.slots={};cold.slots={}
 batch(80,80,120)
 h.playerOrder.remaining=13;batch(13,80,120)
@@ -499,6 +501,7 @@ end
 main.equipslots={head=hat};main.slots={};bag.slots={}
 cold.slots={group(40),group(40),group(39)}
 h.playerOrder={id=9,kind="bulbs",quantity=1,remaining=1}
+TheWorld.components.wicker_survivor.playerOrder=h.playerOrder
 batch(3,80,1)
 main.slots[1]=group(1);batch(2,79,1)
 main.slots[1].units=2;batch(1,78,1)

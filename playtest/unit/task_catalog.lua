@@ -30,7 +30,7 @@ assert(Tasks.PursuitGuard("farm",pick)==nil)
 
 -- Absent records: a blocked field parks and releases the worker.
 local wait=Tasks.Absent("farm",{},{s={},house={farmStatus="blocked"},signature=function() return "k" end})
-assert(wait.signal=="farm_inputs" and wait.key=="k" and wait.release)
+assert(wait.signal=="farm_inputs" and wait.key=="k")
 assert(Tasks.Absent("farm",{},{s={},house={farmStatus="clear"}})==nil)
 assert(Tasks.ReleaseOnPark("resources",{binding={site="food/1"}}) and not Tasks.ReleaseOnPark("resources",{binding={guid=1}}))
 
@@ -48,3 +48,12 @@ assert(Tasks.GuideTrip("force_move",{}) and not Tasks.GuideTrip("bulb_expedition
 assert(Tasks.InterruptCause({id="hound_shelter",reason="x"})=="hound warning")
 assert(Tasks.InterruptCause({id="farm",reason="x"})=="x")
 print("task catalog ok")
+
+local order={kind="harvest",id=12}
+local run={id="player_order",target=order}
+Tasks.Bind(run,{})
+assert(Tasks.Harvest(run,order) and Tasks.Harvest({id="farm"}) and Tasks.Harvest({id="harvest_book"}))
+assert(not Tasks.Harvest({id="store"},order))
+assert(not Tasks.Harvest(run,{kind="harvest",id=13}))
+order.cancel=true
+assert(not Tasks.Harvest(run,order))

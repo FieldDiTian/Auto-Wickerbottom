@@ -54,7 +54,7 @@ def dispatch_ids(text):
     options.update(re.findall(r'\bid="(\w+)"', text["wicker_retreat"]))
     options.update(re.findall(r'^\s*(\w+)=\{target="', text["wicker_trade"], re.M))
     options.update(re.findall(r'local ID="(\w+)"', text["wicker_trade_search"]))
-    danger = text["wicker_survival"].split("function Survival.Danger(", 1)[1].split("\nend", 1)[0]
+    danger = text["wicker_survival"].split("local function immediateDanger(", 1)[1].split("local function portable(", 1)[0]
     emergencies = {"survive_" + value for value in re.findall(r'return "(\w+)"', danger)}
     worker = text["wicker_worker_dispatch"]
     dispatched = set(re.findall(r'^def\("(\w+)"', worker, re.M))
@@ -103,6 +103,15 @@ def inspect(compiler):
             if (key, expr) not in {(SCENARIOS, "fixtures[r.name]"), (SCENARIOS, "fixtures[name]"),
                                    ("wicker_player_orders", "tasks[o.kind].worker")}:
                 errors.append(f"{key} unclassified dynamic import {expr}")
+        # Reading another mod module from the loader cache bypasses require
+        # and can hide a cycle. Native container config is the only lookup.
+        for lookup in re.finditer(r"\bpackage\s*\.\s*loaded\b", text[key]):
+            match = re.match(r"""\s*(?:\.\s*(\w+)|\[\s*["']([^"']+)["']\s*\])""", text[key][lookup.end():])
+            target = (match[1] or match[2]) if match else None
+            if target in files:
+                edges[key].add(target)
+            if target != "containers":
+                errors.append(f"{key} hidden package.loaded dependency {target or 'dynamic'}")
         # Stock component loading and PrefabFiles are not literal require calls.
         for component in re.findall(r':AddComponent\("?(wicker_\w+)"?\)', text[key]):
             edges[key].add("components/" + component)
@@ -139,6 +148,17 @@ def inspect(compiler):
             errors.append("policy calls controller or actuator: " + src)
         if re.search(r'\b(?:BufferedAction|DoAction|SpawnPrefab|SetInvincible)\s*\(', text[src]):
             errors.append("actuation inside policy/state " + src)
+    for src in ("wicker_command_chores", "wicker_pig_village", "wicker_bulb_expedition", "wicker_pasture"):
+        if "wicker_trade_search" in edges[src] or "s.exchange" in text[src]:
+            errors.append(f"{src} must not dispatch an unrelated trade survey")
+    for src in ("wicker_brain", "robot/actuator", "robot/planning", "robot/observation"):
+        if re.search(r"\.(?:blocked|paused|stuck|stalls|retries)(?:\.\w+|\[[^\]]+\])(?:\.chore)?\s*=(?!=)", text[src]):
+            errors.append(f"{src} changes task state outside wicker_task_state")
+    for src in ("wicker_rain", "wicker_walking_cane"):
+        if re.search(r"\b(?:m|machine)\.(?:current|choice|paused)\b", text[src]):
+            errors.append(f"{src} must query the task machine for tool ownership")
+    if re.search(r"\b(?:order|o)\.(?:remaining|pastureDue|pastureStored)\s*=(?!=)", text["wicker_inventory"]):
+        errors.append("Guide delivery accounting belongs in wicker_order_delivery")
     # Shared hunger bands live in robot/homeostasis (Homeostasis.Hunger).
     bands = re.findall(r'^\s+[A-Z]+=(\.\d+),', text["robot/homeostasis"].split("Homeostasis.Hunger={", 1)[1].split("}", 1)[0], re.M)
     band_values = {float(v) for v in bands}
@@ -181,7 +201,8 @@ def inspect(compiler):
             errors.append(f"{src} imports orchestration {sorted(forbidden)}")
     # The ranker may read only the pure task catalog, which reads nothing.
     allowed = {"wicker_decision": {"robot/tasks"}}
-    for src in ("wicker_order_queue", "wicker_cook_job", "wicker_decision", "robot/tasks"):
+    for src in ("wicker_order_queue", "wicker_cook_job", "wicker_decision", "robot/tasks",
+                "wicker_garden", "wicker_order_delivery", "wicker_pig_claims"):
         if edges[src] - allowed.get(src, set()):
             errors.append(f"{src} must stay independent of workers and components")
     if errors:

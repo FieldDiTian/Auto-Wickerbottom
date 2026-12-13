@@ -1,3 +1,5 @@
+local Delivery=require("wicker_order_delivery")
+local PigClaims=require("wicker_pig_claims")
 local Storage={RADIUS=require("wicker_home_range").StorageRadius}
 local lights={torch=true,lantern=true,minerhat=true,molehat=true,lighter=true}
 local feeds={beefalofeed=1,twigs=4}
@@ -70,7 +72,6 @@ end
 -- Native generic and typed seeds share deployedfarmplant. Fresh harvests
 -- carry the oversized-produce weighing tag even at their ordinary size.
 local function seed(item) return item:HasTag("deployedfarmplant") end
-local FERTILIZER={spoiled_food=true,rottenegg=true,poop=true,guano=true,compost=true}
 local function farmFood(item) return item:HasTag("weighable_OVERSIZEDVEGGIES") end
 Storage.IsFarmSeed=seed
 
@@ -93,12 +94,7 @@ local function protect(h,rows)
     end
     if h.fishedPond then hold("pondfish",6) end
     local state=TheWorld.components.wicker_survivor
-    local order=state and state.playerOrder
-    if order and order.material then hold(order.material,order.remaining) end
-    local pasture=state and state.pastures and state.pastures.trip
-    if order and order.kind=="pasture_manure" and pasture and pasture.orderId==order.id then
-        hold("poop",pasture.picked)
-    end
+    Delivery.Reserve(state,hold)
     local trade=state and state.exchange
     if trade then
         if trade.phase=="offering" or trade.phase=="outbound" then hold(trade.input,trade.beforeInput or 1) end
@@ -364,9 +360,8 @@ Storage.CountIn=countIn
 function Storage.Put(h,src,slot,item,store,n)
     local inv,c=h.actor.components.inventory,usable(h,store)
     if not c or not item:IsValid() or src~=inv and src~=inv:GetOverflowContainer() or src:GetItemInSlot(slot)~=item then return 0 end
-    local order=h.playerOrder
-    local ordered=order and order.kind=="bulbs" and item.prefab=="lightbulb" and store.prefab=="icebox" and order.remaining>0
-    if ordered then n=math.min(n,order.remaining) end
+    local order
+    n,order=Delivery.Begin(h,item,store,n)
     n=room(c,item,math.min(n,units(item)))
     if n<=0 then return 0 end
     local id=item.prefab
@@ -391,21 +386,14 @@ function Storage.Put(h,src,slot,item,store,n)
     local _,after=inv:Has(id,1)
     local moved=before-after
     if moved<=0 or countIn(c,id)-stored~=moved then return 0 end
-    if ordered then
-        order.remaining=math.max(0,order.remaining-moved)
-    end
-    if order and order.kind=="pasture_manure" and id=="poop" and (order.pastureDue or 0)>0 then
-        local credited=math.min(moved,order.pastureDue)
-        order.pastureDue=order.pastureDue-credited
-        order.pastureStored=(order.pastureStored or 0)+credited
-    end
+    if order then Delivery.Confirm(h,order,moved)
+    else PigClaims.Stored(h,id,moved) end
     return moved
 end
 
 Storage.Units=units
 Storage.Locations=locations
 Storage.Seed=seed
-Storage.FERTILIZER=FERTILIZER
 Storage.Protect=protect
 Storage.Capacity=capacity
 Storage.PreservedFood=preservedFood

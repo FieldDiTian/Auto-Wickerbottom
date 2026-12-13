@@ -33,7 +33,7 @@ package.loaded.wicker_knowledge={
 }
 package.loaded.wicker_dark={NeedsEquippedLight=function(_,v)return v and v.light and dark end,Unsafe=function()return dark end,
     WorkAccess=function(_,v)return not v.unsafe end}
-package.loaded.wicker_trade_search={LocalRoute=function(_,p)return p.x>=0 end}
+package.loaded.wicker_survey_routes={LocalRoute=function(_,p)return p.x>=0 end}
 local Gear=require("wicker_village_gear")
 local count=0
 local function entity(name,x,slot,damage,uses,absorb,condition)

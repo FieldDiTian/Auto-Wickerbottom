@@ -43,14 +43,6 @@ local function band(drives)
     return top.var..":"..math.floor(top.urgency*4)
 end
 
-local function earliestRetry(machine,now)
-    local soonest
-    for _,b in pairs(machine and machine.blocked or {}) do
-        if b.untilTime and b.untilTime>now and (not soonest or b.untilTime<soonest) then soonest=b.untilTime end
-    end
-    return soonest
-end
-
 -- True when Brain:Tick should run its full observe-rank-act pass.
 function Governor:ShouldDeliberate(brain,danger,drives)
     local now=self.clock()
@@ -84,7 +76,7 @@ function Governor:Done(brain,idle)
     if idle then self.backoff=math.min(Governor.MaxBackoff,self.backoff*2)
     else self.backoff=1 end
     local nextAt=now+self.backoff
-    local retry=earliestRetry(brain.machine,now)
+    local retry=brain.machine and brain.machine:NextRetry(now)
     if retry and retry<nextAt then nextAt=retry end
     self.nextAt=nextAt
 end

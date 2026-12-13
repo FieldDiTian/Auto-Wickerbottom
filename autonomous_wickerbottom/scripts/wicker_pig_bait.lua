@@ -20,9 +20,8 @@ local function fresh(v)
     return p and (p.IsFresh and p:IsFresh() or not p.IsFresh and p:GetPercent()>.5)
 end
 local function pantry(h)
-    local stone=require("wicker_stone_fruit")
     local home=h.currentHome and h.currentHome() or h.materialHome
-    return stone.Pantry(h,home)
+    return require("wicker_stone_pantry").Inspect(h,home)
 end
 local function orderBait(h,name)
     local o=h.playerOrder
@@ -76,7 +75,7 @@ function Bait.Eligible(h,item,seconds,pig)
         grade=4
     elseif name==flesh then
         local holder=item.components.inventoryitem and item.components.inventoryitem.owner
-        if holder and require("wicker_inventory").IsSalt(holder) and not require("wicker_stone_fruit").BaitAvailable(item) then return end
+        if holder and require("wicker_inventory").IsSalt(holder) and not require("wicker_stone_pantry").BaitAvailable(item) then return end
         grade=nearRot and 4 or fresh(item) and 1 or 2
     elseif freePlants[name] then grade=nearRot and 4 or 3
     elseif p and (nearRot or fraction<=.5) then grade=nearRot and 3 or 2

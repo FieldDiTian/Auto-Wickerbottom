@@ -63,7 +63,6 @@ local function issue(kind,args)
     return Orders.Issue(wilson,quill,kind,args or {})
 end
 package.loaded.wicker_command_field={IsSeed=function(v)return v.prefab=="dragonfruit_seeds" end}
-package.loaded.wicker_pig_village={Trip=function()return nil end}
 local seeds=item("dragonfruit_seeds",12)
 local bag=inventory(wilson);wilson.components.inventory.bag=bag
 bag:GiveItem(seeds)

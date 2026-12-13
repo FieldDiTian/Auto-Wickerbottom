@@ -3,7 +3,6 @@ local Decision = require("wicker_decision")
 local Machine = require("wicker_task_state")
 local Survival = require("wicker_survival")
 local Dark = require("wicker_dark")
-local Combat = require("wicker_combat")
 local EquippedLight = require("wicker_equipped_light")
 local Raid = require("wicker_raid")
 local Meals = require("wicker_meals")
@@ -119,7 +118,8 @@ function Brain.new(actor, fixture, findAction)
     end)
     actor:ListenForEvent("wicker_order_changed",function()
         self.orderChanged=true
-        self.machine.blocked.force_move,self.machine.blocked.player_order=nil,nil
+        self.machine:Unblock("force_move")
+        self.machine:Unblock("player_order")
         self:WakeForDecision()
     end)
     self:ListenForDanger()
@@ -164,17 +164,10 @@ function Brain:Step()
     EquippedLight.Attach(actor)
     EquippedLight.Sync(actor)
     local home=self:Home()
-    local danger,threat=Survival.Danger(actor)
-    if not danger and self.house.rewarming and actor.components.temperature:GetCurrent()<8 then danger="cold" end
+    local danger,threat,raid=Survival.Danger(actor,self.house,home)
     local owner=TheWorld.components.wicker_survivor
     local travel=TheWorld.components.wicker_shard_travel
     local caveOrder=not home and travel and travel.trip and travel.trip.orderId
-    local raid=danger~="ghost" and Raid.Observe(actor,home) or nil
-    if not danger and not raid then
-        local hound=Combat.Lingering(self.house)
-        if hound then danger,threat="pursuit",hound end
-    end
-    if raid and danger=="pond_animals" then danger,threat=nil,nil end
     local homeSeconds
     if home then
         local x,_,z=actor.Transform:GetWorldPosition()
@@ -202,12 +195,7 @@ function Brain:Step()
         m:Finish("interrupted",danger,Observation.Snapshot(actor,home))
         self:StopMovement()
     end
-    local previous=self.pursuer
-    if not directedAlive and not danger and previous and previous:IsValid() and previous.components.combat
-        and previous.components.combat.target==actor and not (previous.components.health and previous.components.health:IsDead())
-        and actor:GetDistanceSqToInst(previous)<20*20 then
-        danger,threat="pursuit",previous
-    end
+    local previous=self.combatThreat
     if danger and self.house.careRide then self.house.careRide.interrupted=true end
     if danger=="pursuit" and previous~=threat and self.flight and m.pending.ok==nil
         and Tasks.Flag(m.current.id,"rerouteOnNewAttacker") then
@@ -217,8 +205,7 @@ function Brain:Step()
             self:StopMovement()
         end
     end
-    self.pursuer=danger=="pursuit" and threat or nil
-    self.combatThreat=self.pursuer or danger=="pond_animals" and threat or nil
+    self.combatThreat=(danger=="pursuit" or danger=="pond_animals") and threat or nil
     Resources.Remember(self.house,home,danger)
     BulbExpedition.Remember(self.house,home,danger or raid and raid.reason)
     Trade.Remember(self.house)
@@ -308,9 +295,7 @@ function Brain:Step()
             if m.current.chore and (directed or s.retreat or s.need) then
                 m:Finish("interrupted","responding to a command or survival need",now)
             elseif wait then
-                local id=m.current.id
                 m:Park(wait.reason,wait.delay,wait.signal,wait.key,now)
-                if wait.release and m.paused[id] then m.paused[id].chore=nil end
             elseif m.current==s.chore and s.choreObserved then
                 m:Park("waiting for safe travel or supplies",2,nil,nil,now)
             elseif s.retreat and m.current.tier<5 then m:Finish("interrupted",s.retreat.reason,now)
@@ -372,9 +357,6 @@ function Brain:Step()
             else
                 m:Park(reason or "no executable action",delay or (signal and 2 or o.tier==5 and 1 or 5),
                     signal,signature(o,s,signal,self.house),now)
-                -- robot/tasks `releaseOnPark`: the parked record stops holding the worker.
-                local parked=m.paused[o.id]
-                if parked and Tasks.ReleaseOnPark(o.id,parked) then parked.chore=nil end
                 if Tasks.WakeOnPark(o.id,signal,{s=s,home=home}) then
                     self:WakeForDecision()
                     return
@@ -382,8 +364,7 @@ function Brain:Step()
             end
         end
     end
-    if danger then m.mode,m.phase=danger=="ghost" and "ghost" or "emergency","observe"
-    else m:Wait(home~=nil) end
+    m:Wait(home~=nil,danger)
 end
 
 return Brain

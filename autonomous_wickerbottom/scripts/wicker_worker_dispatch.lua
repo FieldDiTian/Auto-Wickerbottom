@@ -5,7 +5,7 @@
 -- Fields:
 --   run(h,option,s)   start or continue the task; returns the worker result
 --   completedBy       a confirmed native action ID that completes the task
---   achieved(action,label,native,binding,context)
+--   achieved(action,label,native,binding,context,resourceKind)
 --                     whether a confirmed native step completes the task
 -- A task with neither completedBy nor achieved completes only through its
 -- worker's own result or the planner's observed goal.
@@ -195,7 +195,8 @@ def("dragonpie",{run=function(h,option,s) return Dragonpie.Work(h,s,option.targe
 def("return_home",{completedBy="WALKTO",run=function(h,_,s) return h:homeward(s.home) end})
 local resourceActions={PICK=true,PICKUP=true,FERTILIZE=true,ADVANCE_TREE_GROWTH=true,LIGHT=true}
 def("resources",{run=resources,
-    achieved=function(action,label,native,binding,context)
+    achieved=function(action,label,native,binding,context,resourceKind)
+        if resourceKind=="pasture" then return false end
         -- Opening, collecting, picking and salting stone fruit form one
         -- session. It ends when the fresh observation offers no further step.
         local site=binding and binding.site
@@ -238,14 +239,14 @@ end
 
 -- A confirmed native step does not always finish the enclosing task.
 -- Fetching a tool or material is a preparation step for every task.
-function Dispatch.Achieved(id,action,binding,context)
+function Dispatch.Achieved(id,action,binding,context,resourceKind)
     local native=action.action.id
     local label=action.wickerStep
     if label=="GET_TOOL" or label=="PICK_UP_COMBAT_GEAR" or label=="PICK_UP_SPARE_GEAR"
         or label and (label:match("^GET_MATERIAL_") or label:match("^PICK_MATERIAL_")) then return false end
     local w=Dispatch.Get(id)
     if not w then return false end
-    if w.achieved then return w.achieved(action,label,native,binding,context) end
+    if w.achieved then return w.achieved(action,label,native,binding,context,resourceKind) end
     if w.completedBy then return w.completedBy==native end
     return false
 end

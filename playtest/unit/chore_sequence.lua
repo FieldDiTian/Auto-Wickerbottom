@@ -22,6 +22,13 @@ local book=job("read_book",4)
 assert(choose({},{book,urgent,crop})==crop and not D.Preempt(m.current,book))
 m:Confirm(true,"tilled",now)
 m:Park("waiting for a usable can",2,"farm_inputs",0,now)
+assert(not m:Chore() and choose({},{book,urgent,crop})==book)
+assert(m.paused.farm.run==run and m.paused.farm.confirmed==1)
+-- Once the can is ready the same record can start a step. An interruption
+-- during that step preserves the commitment through the Guide and reload.
+m:Consider(choose({},{crop}),now)
+m:BeginStep("WATER",nil,2)
+m:Finish("interrupted","following the Guide assignment",now)
 assert(choose({},{book,urgent,crop})==crop)
 local order=job("player_order",3.5,"quill/1")
 assert(choose({},{book,crop,order})==order)

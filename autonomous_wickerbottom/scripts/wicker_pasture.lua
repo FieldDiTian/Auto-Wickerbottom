@@ -298,7 +298,7 @@ local function survey(h,s,o)
     for i=0,7 do
         local a=((o.heading or 0)+i)*math.pi/4
         local p=Vector3(from.x+16*math.cos(a),0,from.z+16*math.sin(a))
-        if not examined[cell(p)] and clearance(h,p) and require("wicker_trade_search").LocalRoute(h,p) then
+        if not examined[cell(p)] and clearance(h,p) and require("wicker_survey_routes").LocalRoute(h,p) then
             local score=(TheWorld.Map:GetTileAtPoint(p:Get())==WORLD_TILES.SAVANNA and 10000 or 0)+p:Dist(s.home)-i/8
             if not rank or score>rank then best,rank=p,score end
         end

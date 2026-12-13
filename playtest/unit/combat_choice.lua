@@ -185,7 +185,8 @@ pig.components.werebeast={_reverttask={left=100}}
 local elapsed,busy,lunge=.51,"eat",false
 pig.components.combat.GetCooldown=function()return math.max(0,2-elapsed) end
 pig.sg={currentstate={name=busy},GetTimeInState=function() return elapsed end,
-    HasStateTag=function(_,tag) return tag=="jumping" and lunge end}
+    HasStateTag=function(sg,tag) return tag=="jumping" and lunge
+        or tag=="moving" and sg.currentstate.name=="run_start" end}
 pig.AnimState={GetCurrentAnimationLength=function()return 1.45 end,GetCurrentAnimationTime=function()return elapsed end}
 function actor:GetPosition() return Vector3(self.x,0,0) end
 function pig:GetPosition() return Vector3(self.x,0,0) end
@@ -212,6 +213,10 @@ assert(Hunt.WorkFeedingStrike(h,pig,ctx)); local paid=proposed
 assert(paid.action==ACTIONS.ATTACK and paid.validfn())
 allowed=false;assert(not paid.validfn());allowed=true
 pig.components.health.currenthealth=20;assert(not paid.validfn(),"leave the animal alive for its final paid bite")
+actor.x=4.8
+local staging=Hunt.FeedingStrike(h,pig,ctx)
+assert(staging.stage=="stage" and staging.point.x>2 and staging.point.x<actor.x,"wait outside hit range for the last bite")
+actor.x=2.3
 pig.components.health.currenthealth=525
 pig.sg.currentstate.name="attack";lunge=true;assert(not paid.validfn())
 pig.sg.currentstate.name="eat";lunge=false
@@ -238,6 +243,57 @@ c.health.currenthealth=65;assert(not Hunt.FeedingStrike(h,pig,ctx));c.health.cur
 allowed=false
 assert(not Combat.Work(h,pig) and not h.feedingHunt,"revoked custody hands the pursuit back to ordinary retreat")
 print("PASS 525-HP expedition werepig, timed meal and recovery, protected final portion, exact native hit and measured one-hit withdrawal")
+
+-- A paid trip can leave a positive residue even when the displayed HP
+-- matches the damage. Only the native death receipt ends the encounter.
+do
+    allowed=true
+    local enemy=pig.components.combat
+    local previousCooldown=enemy.GetCooldown
+    enemy.GetCooldown=function(v) return math.max(0,v.laststartattacktime+v.min_attack_period-now) end
+    enemy.laststartattacktime=now-elapsed
+    pig.components.health.currenthealth=34+1.4210854715202e-13
+    actor.x=2.3
+    assert(Hunt.WorkFeedingStrike(h,pig,ctx) and proposed.action==ACTIONS.ATTACK)
+    local release=Combat.WatchHit(actor,proposed)
+    pig.components.health.currenthealth=pig.components.health.currenthealth-34
+    actor.listeners.onhitother(actor,receipt);release()
+    assert(not pig.components.health:IsDead() and h.feedingHunt.withdraw)
+    assert(Combat.Work(h,pig) and proposed.wickerStep=="WITHDRAW_FROM_WEREPIG")
+    local endPoint=proposed.point
+    actor.x=actor.x+1.5
+    assert(Combat.Work(h,pig) and proposed.point:Dist(endPoint)<.001,"a partial withdrawal cannot move the goalposts")
+    actor.x=endPoint.x
+    now=now+2
+    enemy.laststartattacktime=now-elapsed
+    assert(Combat.Work(h,pig) and proposed.action==ACTIONS.ATTACK and proposed.validfn())
+    local follow=proposed
+    now=enemy.laststartattacktime+1.1
+    elapsed=.03
+    pig.sg.laststate={name="attack"}
+    pig.sg.currentstate.name="idle"
+    assert(follow.validfn(),"a spent lunge can finish animating before the buffered hit")
+    actor.x=2.3
+    assert(Hunt.FeedingStrike(h,pig,ctx).stage=="strike","withdrawal can finish just after the animation")
+    pig.sg.laststate=nil
+    assert(Hunt.FeedingStrike(h,pig,ctx).stage~="strike","unrelated idle is not an opening")
+    pig.sg.currentstate.name="run_start"
+    assert(follow.validfn(),"native movement after idle belongs to the same cooldown")
+    food=true;assert(not follow.validfn());food=false
+    allowed=false;assert(not follow.validfn());allowed=true
+    now=enemy.laststartattacktime+1.7
+    assert(not follow.validfn(),"insufficient cooldown to withdraw")
+    elapsed=.75;now=now+2;enemy.laststartattacktime=now-elapsed
+    pig.sg.currentstate.name="attack"
+    assert(not follow.validfn(),"a later lunge cannot authorize a stale action")
+    assert(Combat.Work(h,pig) and proposed.action==ACTIONS.ATTACK)
+    release=Combat.WatchHit(actor,proposed)
+    pig.components.health.currenthealth=0
+    actor.listeners.onhitother(actor,receipt);release()
+    assert(not h.feedingHunt and not pig._wickerFeedingHouse and not Hunt.FeedingStrike(h,pig,ctx))
+    enemy.GetCooldown,enemy.laststartattacktime=previousCooldown,nil
+end
+print("PASS positive fractional HP, same-lunge recovery across idle and movement, stale action rejection and native death")
 
 local Timing=require("wicker_combat_timing")
 local function plain(name,hp,dmg)

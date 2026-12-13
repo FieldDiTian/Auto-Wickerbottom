@@ -40,7 +40,7 @@ function Observation.Build(self,home,danger,threat,raid,control)
         s={home=home, danger=danger, threat=threat, raid=raid, retreat=raid, speed=1,homeDistance=0}
         s.crisisHunger=(danger=="dark" or danger=="cold" or danger=="hot" or raid~=nil) and actor.components.hunger:GetPercent()<Hunger.CRISIS
     else
-        local farm=m.current and m.current.id=="farm" and m.current or m.paused.farm
+        local farm=m:Record("farm")
         local field=farm and farm.binding
         self.house.playerOrder=TheWorld.components.wicker_survivor.playerOrder
         self.house.farmSubject=field and (field.round or field.site)
@@ -50,8 +50,7 @@ function Observation.Build(self,home,danger,threat,raid,control)
         self.house.chore=chore
         -- The costly home observers take turns (wicker_observe_spread); the
         -- one feeding the chore under way always runs fresh.
-        local cur=m.current and m.current.id
-        local function engaged(a,b) return cur==a or cur==b or m.paused[a]~=nil or b~=nil and m.paused[b]~=nil end
+        local function engaged(a,b) return m:Record(a)~=nil or b~=nil and m:Record(b)~=nil end
         self.house.observeFresh={farm=engaged("farm","fertilize_field") or self.house.farmSubject~=nil,
             food_storage=engaged("food_storage"),storage=engaged("store")}
         Spread.Begin(self.house,Perception.Version(),home)
@@ -83,16 +82,15 @@ function Observation.Build(self,home,danger,threat,raid,control)
             if s.need=="health" then s.treatment=require("wicker_medicine").Plan(self.house,s) end
             s.exchange=Trade.Observe(self.house,s)
             if home then
-                local ongoing=m.current and m.current.id=="resources" and m.current or m.paused.resources
-                if ongoing and (ongoing.chore or ongoing.confirmed>0 and not ongoing.wait) then s.resourceSubject=m.subjects.resources end
+                local ongoing,subject=m:Record("resources")
+                if ongoing and (ongoing.chore or ongoing.confirmed>0 and not ongoing.wait) then s.resourceSubject=subject end
                 -- The resource survey is the costliest observer. Between chores
                 -- that do not use it, it takes its turn with the other costly
                 -- observers and the last survey stands in meanwhile.
-                local busy=s.playerOrder or ongoing or m.current and (m.current.id=="fertilize_transplant" or m.current.id=="resources")
-                local FIELDS={"transplantFeed","orderedBulbs","manureGap","pigStoneBait","orderedVillage"}
-                s.resources=Spread.Run(self.house,"resources",busy,function() return Resources.Observe(self.house,s) end,
-                    function() local t={} for _,k in ipairs(FIELDS) do t[k]=s[k] end return t end,
-                    function(t) for _,k in ipairs(FIELDS) do s[k]=t[k] end end)
+                local order=s.playerOrder
+                local busy=order or ongoing or m.current and m.current.id=="fertilize_transplant"
+                local scope=order and table.concat({order.id,order.kind,order.cancel and "cancel" or order.remaining or ""},"/")
+                s.resources=Spread.Observe(self.house,"resources",busy,s,Resources.Observe,scope)
                 s.werepigWithdraw=Resources.Withdrawal(self.house,s)
                 s.timber=require("wicker_timber").Observe(self.house)
                 s.bookHarvest=BookHarvest.Observe(self.house,s)
@@ -107,12 +105,11 @@ function Observation.Build(self,home,danger,threat,raid,control)
             s.bulbExpedition=BulbExpedition.Observe(self.house,s)
             local travel=TheWorld.components.wicker_shard_travel
             s.orderedCaveTrip=not home and travel and travel.trip and travel.trip.orderId
-            local meal=m.paused.self_meal
+            local meal=m:Record("self_meal")
             local shortage=s.need=="hunger" and meal and meal.wait and meal.wait.signal=="meal_shortage"
-            local blocked=m.blocked.self_meal
             local stranded=home and s.homeDistance>60 and s.need=="hunger" and actor.components.hunger:GetPercent()<Hunger.CRITICAL
-            if not home or stranded or shortage and blocked and blocked.signature==signature(nil,s,"meal_shortage",self.house)
-                or home and s.need=="hunger" and s.foodUrgent and meal and meal.wait and meal.wait.signal=="meal_shortage" then
+            if not home or stranded or shortage and not m:MayInterrupt("self_meal",signature(nil,s,"meal_shortage",self.house))
+                or home and s.need=="hunger" and s.foodUrgent and shortage then
                 s.forageChecked=true
                 if home and not s.exchange and ((s.counts.monstermeat or 0)>0 or (s.counts.cookedmonstermeat or 0)>0) then
                     s.exchange=Trade.FoodExchange(self.house,s)

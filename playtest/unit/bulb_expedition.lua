@@ -41,7 +41,7 @@ doer.components.health={GetPercentWithPenalty=function() return 1 end}
 doer.components.locomotor={GetRunSpeed=function() return 6 end}
 local active=false
 package.loaded.wicker_equipped_light={Active=function(_,item) return active and (item==nil or item==light) end}
-package.loaded.wicker_trade_search={LocalRoute=function()return safe end}
+package.loaded.wicker_survey_routes={LocalRoute=function()return safe end}
 package.loaded.wicker_rations={Plan=function() return {kind=rations and "ready" or "wait"} end,Work=function() return false end}
 package.loaded.wicker_light_fuel={IsBulbPlant=function(v) return v.prefab=="flower_cave" or v.prefab=="flower_cave_double" or v.prefab=="flower_cave_triple" end,
     Remember=function()return flowers end,BulbReserve=function() return 2 end,NearbyBulbs=function() return localBulbs end,
@@ -342,9 +342,9 @@ do
     -- Stock pathfinding rejects every start in the false land tile, even
     -- when collision and visual ground extend continuously onto the bank.
     TheWorld.Pathfinder={IsClear=function(_,x,y,z) return not obstructed and map:IsAboveGroundAtPoint(x,y,z) end}
-    local search=package.loaded.wicker_trade_search
+    local search=package.loaded.wicker_survey_routes
     local oldRoute=search.LocalRoute
-    local nativeChecks=assert(loadfile("autonomous_wickerbottom/scripts/wicker_trade_search.lua"))()
+    local nativeChecks=assert(loadfile("autonomous_wickerbottom/scripts/wicker_survey_routes.lua"))()
     search.LocalRoute=nativeChecks.LocalRoute
 
     local function rejectsEdge(why)

@@ -177,8 +177,7 @@ function Decision.Rank(s, active, predict, travelCost)
     if s.exchange then
         local e=s.exchange
         if e.id=="scout_pig_king" then
-            add(e.id,e.tier,e.urgency,e.eta,"daylight and travel rations",e.forManure and
-                "locate a pig village and return home" or "locate the Pig King and return home",e.reason,e)
+            add(e.id,e.tier,e.urgency,e.eta,"daylight and travel rations","locate the Pig King and return home",e.reason,e)
         else add(e.forGold and "gold_trade" or e.id,e.tier,e.urgency,e.eta,"one tradable item","receive "..((e.forGold or e.id=="gold_trade") and "gold" or "an egg"),e.reason,e) end
     end
     if s.home then

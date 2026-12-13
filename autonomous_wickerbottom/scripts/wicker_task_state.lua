@@ -91,6 +91,56 @@ function Machine:Save()
     return {current=self.current, paused=self.paused,taskSequence=self.taskSequence}
 end
 
+-- The record, subject and transient timers have one lifetime. A retry of the
+-- same subject keeps them, a different subject or home starts with none.
+local function resetAttempts(self,id)
+    self.blocked[id],self.retries[id],self.stalls[id],self.stuck[id]=nil,nil,nil,nil
+end
+local function forget(self,id)
+    resetAttempts(self,id)
+    if self.legacyCurrent and self.legacyCurrent.id==id then self.legacyCurrent=nil end
+    self.paused[id],self.subjects[id]=nil,nil
+end
+local function retirePaused(self,id,snapshot,reason,goal)
+    local record=self.paused[id]
+    forget(self,id)
+    if record then self.emit(goal and "completed" or "retired",record,goal or reason,snapshot) end
+end
+local function replaced(self,id,option)
+    local subject=self.subjects[id]
+    return subject and option.subject and subject~=option.subject
+end
+
+local function changedHome(record,snapshot,tier)
+    local start=record and record.start
+    return start and snapshot and (tier or record.tier or 0)<5
+        and (start.homeX~=snapshot.homeX or start.homeZ~=snapshot.homeZ)
+end
+
+function Machine:Record(id)
+    local record=self.current and self.current.id==id and self.current or self.paused[id]
+    return record,self.subjects[id]
+end
+
+function Machine:HomeChanged(snapshot)
+    return changedHome(self.current,snapshot)
+end
+
+function Machine:Current()
+    return self.current
+end
+
+-- Tool ownership survives a speculative choice. Weather preparation can
+-- also protect a paused tool until the same work resumes.
+function Machine:OwnsTool(record,preparation)
+    if not record then return false end
+    if self.current==record then return true end
+    if preparation then
+        return (not self.current or self.current.id==preparation) and self.paused[record.id]==record
+    end
+    return self.choice and self.choice.old==record or false
+end
+
 function Machine:Chore()
     if self.current and self.current.chore then return self.current end
     for _,record in pairs(self.paused) do
@@ -140,7 +190,11 @@ function Machine:ReleaseStale()
     end
 end
 
-function Machine:Wait(hasHome)
+function Machine:Wait(hasHome,danger)
+    if danger then
+        self.mode,self.phase=danger=="ghost" and "ghost" or "emergency","observe"
+        return
+    end
     self.mode, self.phase = hasHome and "safe_wait" or "waiting_base", "observe"
     for _,record in pairs(self.paused) do
         if record.wait then self.phase="await_result"; break end
@@ -189,14 +243,17 @@ end
 
 function Machine:Begin(option, snapshot)
     local id=option.id
-    if option.subject and self.subjects[id] and self.subjects[id]~=option.subject then
+    if replaced(self,id,option) then
         if self.current and self.current.id==id then
             self:Finish("retired","previous target replaced",snapshot)
-        elseif self.paused[id] then
-            self.emit("retired",self.paused[id],"previous target replaced",snapshot)
-            self.paused[id]=nil
+        else
+            retirePaused(self,id,snapshot,"previous target replaced")
         end
-        self.blocked[id],self.retries[id],self.stalls[id]=nil,nil,nil
+    end
+    local record=self.paused[id]
+    if changedHome(record,snapshot,option.tier) then
+        retirePaused(self,id,snapshot,"home anchor changed")
+        record=nil
     end
     self.subjects[id]=option.subject
     if self.momentum and self.momentum.id~=id then self.momentum=nil end
@@ -206,14 +263,7 @@ function Machine:Begin(option, snapshot)
         return
     end
     assert(not self.current and not self.pending)
-    local record=self.paused[option.id]
-    self.paused[option.id]=nil
-    if record and record.start and option.tier<5 and
-        (record.start.homeX~=snapshot.homeX or record.start.homeZ~=snapshot.homeZ) then
-        self.emit("retired",record,"home anchor changed",snapshot)
-        record=nil
-        self.retries[id]=nil
-    end
+    self.paused[id]=nil
     if not record then
         self.taskSequence=self.taskSequence+1
         self.current={id=option.id,run=self.taskSequence,goal=option.goal,start=snapshot,confirmed=0,
@@ -266,17 +316,16 @@ function Machine:Finish(event, reason, snapshot)
     local current=self.current
     if not current then return end
     announceChoice(self,false)
-    if (event=="interrupted" or event=="failed") and current.inProgress then
+    local done=event=="completed" or event=="retired"
+    if done then
+        forget(self,current.id)
+    elseif (event=="interrupted" or event=="failed") and current.inProgress then
         self.retries[current.id]=current.inProgress
-    elseif event=="completed" or event=="retired" then
-        self.retries[current.id]=nil
-        self.blocked[current.id]=nil
     end
-    if event=="failed" then noteStall(self,current,reason)
-    elseif event=="completed" or event=="retired" then self.stalls[current.id]=nil end
+    if event=="failed" then noteStall(self,current,reason) end
     -- One-trip rule: remember a chore that just got real work done, so the
     -- next decision can carry on with the same work nearby.
-    if (event=="completed" or event=="retired") and current.confirmed>0 then
+    if done and current.confirmed>0 then
         self.momentum={id=current.id,at=self.clock()}
     else
         self.momentum=nil
@@ -297,22 +346,23 @@ function Machine:Reconcile(candidates, snapshot, stillRelevant, observedGoal, su
     -- Drop retry state as soon as a new concrete subject is offered, before
     -- Available can exclude it. Preserve per-kind stalls for unbound tasks.
     for id,option in pairs(candidates) do
-        if option.subject and self.subjects[id] and option.subject~=self.subjects[id] then
-            self.stalls[id],self.blocked[id],self.retries[id]=nil,nil,nil
-        end
+        if not self.paused[id] and replaced(self,id,option) then resetAttempts(self,id) end
     end
     for id,record in pairs(self.paused) do
         local candidate=candidates[id]
-        local replaced=candidate and self.subjects[id] and candidate.subject and self.subjects[id]~=candidate.subject
-        if not (suspended and suspended(record)) and (replaced or not candidate and not (stillRelevant and stillRelevant(id,record))) then
-            self.paused[id],self.blocked[id],self.subjects[id],self.retries[id],self.stalls[id]=nil,nil,nil,nil,nil
-            local reason=observedGoal and observedGoal(id,record,replaced)
-            self.emit(reason and "completed" or "retired",record,reason or (replaced and "previous target replaced" or "goal no longer observed"),snapshot)
+        local changed=candidate and replaced(self,id,candidate)
+        if not (suspended and suspended(record)) then
+            if candidate and changedHome(record,snapshot,candidate.tier) then
+                retirePaused(self,id,snapshot,"home anchor changed")
+            elseif changed or not candidate and not (stillRelevant and stillRelevant(id,record)) then
+                local goal=observedGoal and observedGoal(id,record,changed)
+                retirePaused(self,id,snapshot,changed and "previous target replaced" or "goal no longer observed",goal)
+            end
         end
     end
 end
 
-function Machine:BeginStep(name, target, distance, trace)
+function Machine:BeginStep(name, target, distance, trace, native)
     assert(self.current and not self.pending)
     announceChoice(self,true)
     if self.current.priority==0 and not self:Chore() then self.current.chore=true end
@@ -322,7 +372,7 @@ function Machine:BeginStep(name, target, distance, trace)
     end
     self.serial=self.serial+1
     local now=self.clock()
-    self.pending={token=self.serial, name=name, target=target, best=distance,
+    self.pending={token=self.serial,native=native, name=name, target=target, best=distance,
         progressTime=now, started=now, deadline=now+math.max(25, (distance or 0)*2+15)}
     if self.current.tier<5 then self.mode="executing" end
     self.phase=distance and distance>2 and "travel" or "interact"
@@ -338,11 +388,17 @@ function Machine:BeginStep(name, target, distance, trace)
     return self.serial
 end
 
-function Machine:Result(token, ok, reason)
+function Machine:Pending(token)
     local p=self.pending
-    if p and p.token==token and p.ok==nil then
+    return p and p.token==token and p.ok==nil
+end
+
+function Machine:Result(token, ok, reason)
+    if self:Pending(token) then
+        local p=self.pending
         p.ok,p.reason,p.reportedPhase=ok,reason,self.phase
         self.phase="confirm"
+        return true
     end
 end
 
@@ -368,9 +424,7 @@ function Machine:Confirm(ok, reason, snapshot)
         self.phase="settle"
         local step=record.inProgress
         record.inProgress=nil
-        self.retries[record.id]=nil
-        self.blocked[record.id]=nil
-        self.stuck[record.id]=nil
+        resetAttempts(self,record.id)
         record.confirmed=record.confirmed+1
         record.last={action=act.name,target=act.target,at=snapshot,trace=step.trace,retry=step.retry,
             seconds=math.max(0,self.clock()-act.started)}
@@ -400,7 +454,11 @@ function Machine:Park(reason,delay,signal,signature,snapshot)
     record.wait={reason=reason,signal=signal}
     self.current=nil
     self.paused[record.id]=record
-    noteStuck(self,record)
+    if Tasks.ReleaseOnPark(record.id,record) then
+        record.chore,self.stuck[record.id]=nil,nil
+    else
+        noteStuck(self,record)
+    end
     if signal then
         self.blocked[record.id]={signature=signature,signal=signal,untilTime=self.clock()+delay}
     else
@@ -436,9 +494,38 @@ function Machine:MayInterrupt(id,signature)
     return not previous or previous.signature~=signature
 end
 
-function Machine:Available(id, signature)
+function Machine:NextRetry(now)
+    local soonest
+    local function include(t)
+        if t and t>now and (not soonest or t<soonest) then soonest=t end
+    end
+    for _,b in pairs(self.blocked) do include(b.untilTime) end
+    for _,st in pairs(self.stalls) do include(st.hold) end
+    for _,st in pairs(self.stuck) do include(st.at+Machine.PATIENCE) end
+    return soonest
+end
+
+function Machine:Blocked(id)
+    local b=self.blocked[id]
+    return b~=nil,b and b.signal
+end
+
+function Machine:Unblock(id)
+    self.blocked[id]=nil
+end
+
+local function stalled(self,id)
     local st=self.stalls[id]
-    if st and st.hold and self.clock()<st.hold then return false end
+    return st and st.hold and self.clock()<st.hold
+end
+
+function Machine:AwaitingSignal(id)
+    local b=self.blocked[id]
+    return b and b.signal and not stalled(self,id)
+end
+
+function Machine:Available(id, signature)
+    if stalled(self,id) then return false end
     local b=self.blocked[id]
     return not b or b.signature~=signature or self.clock()>=b.untilTime
 end

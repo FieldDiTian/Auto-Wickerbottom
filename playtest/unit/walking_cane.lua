@@ -7,7 +7,7 @@ for _,id in ipairs({"WALKTO","PICK","PICKUP","HARVEST","RUMMAGE","EQUIP","UNEQUI
 local function pt(x)
     return {x=x,z=0,DistSq=function(self,q) return (self.x-q.x)^2 end}
 end
-local m={}
+local m=require("wicker_task_state").new(GetTime,function() end)
 TheWorld={components={wicker_survivor={machine=m}}}
 local hand,ground,chest,bag,keep,warning,wet,heat,dark,pathLit,kit,space,heldHeavy
 local actor={components={},HasTag=no,IsInLight=yes}

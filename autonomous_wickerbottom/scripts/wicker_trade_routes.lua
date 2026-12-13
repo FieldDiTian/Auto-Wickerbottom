@@ -1,5 +1,5 @@
 local Routes={}
-local Search=require("wicker_trade_search")
+local Routes=require("wicker_survey_routes")
 local History=require("wicker_history")
 
 local function clock()
@@ -91,7 +91,7 @@ function Routes.Options(h,home,king,trip,returning)
         add(current)
         if returning and #options>0 then return options end
     end
-    local paths=Search.TradePaths(owner,home,king)
+    local paths=Routes.TradePaths(owner,home,king)
     paths[#paths+1]={name="direct",points={}}
     local at=h.actor:GetPosition()
     for _,lane in ipairs(paths) do
@@ -205,7 +205,7 @@ function Routes.Walk(h,trip,returning,home,finalPoint,valid)
             if leg.invalid then return false end
             if marker and GetTime()>=nextScan and h.actor:GetPosition():DistSq(dest)<=24^2 then
                 nextScan=GetTime()+1
-                local clear,why=Search.LocalRoute(h,dest)
+                local clear,why=Routes.LocalRoute(h,dest)
                 if not clear then leg.obstruction=why end
             end
             return not leg.obstruction

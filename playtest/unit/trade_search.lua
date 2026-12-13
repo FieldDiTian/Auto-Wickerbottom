@@ -93,6 +93,21 @@ local function finishReturn(expected)
     error("never reached the hearth")
 end
 
+-- A valid gold survey must never run through the manure order's worker.
+do
+    local o={kind="manure",material="petals",id=51,remaining=15}
+    owner.playerOrder,h.playerOrder=o,o
+    function h:held() return true end
+    local scene,scout=observe({playerOrder=o})
+    assert(scout and scout.id=="scout_pig_king" and not Decision.MayStart(scene,scout))
+    local acted=require("wicker_player_orders").Work(h,scene,o)
+    assert(not acted and not issued and not owner.kingSurvey.trip and o.remaining==15)
+    scene.orderedVillage={orderId=o.id,kind="pickup"}
+    assert(not require("wicker_player_orders").Work(h,scene,o) and not issued)
+    scene.orderedVillage={orderId=o.id-1,kind="pig_village",stage="prepare"}
+    assert(not require("wicker_player_orders").Work(h,scene,o) and not issued)
+    owner.playerOrder,h.playerOrder,h.held=nil,nil,nil
+end
 food=false;assert(not select(2,observe()));food=true
 food="chest"
 local packing,outing=observe()

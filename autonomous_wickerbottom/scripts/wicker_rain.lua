@@ -50,12 +50,7 @@ local function workTool(h)
     if not work or not work.item:IsValid() or work.target and (not work.target:IsValid() or not h:available(work.target)) then return end
     local survivor=TheWorld.components.wicker_survivor
     local machine=survivor and survivor.machine
-    if not machine then return end
-    -- Consider temporarily makes prepare_survival current. After it starts
-    -- the incumbent is still the same paused record, through fetch and EQUIP.
-    local current=machine.current
-    if current~=work.task and (current and current.id~="prepare_survival"
-        or machine.paused[work.task.id]~=work.task) then return end
+    if not machine or not machine:OwnsTool(work.task,"prepare_survival") then return end
     local w=work.target and work.target.components.workable
     local c=work.item.components
     local usable=work.action==ACTIONS.TILL and work.point and c.farmtiller

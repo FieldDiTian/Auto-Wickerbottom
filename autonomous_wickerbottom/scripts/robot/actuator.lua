@@ -202,10 +202,9 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     local point=action.target and action.target:GetPosition() or action:GetActionPoint()
     local trace={guid=action.target and action.target.GUID or action.invobject and action.invobject.GUID,
         x=point and point.x,z=point and point.z,item=action.invobject and action.invobject.prefab}
-    local token=m:BeginStep(action.wickerStep or action.action.id,name,distance(actor,action),trace)
-    m.pending.native=action.action.id
+    local token=m:BeginStep(action.wickerStep or action.action.id,name,distance(actor,action),trace,action.action.id)
     WorkTravel.Begin(TheWorld.components.wicker_experience,actor,self.observation.home,self.selectedOption,original,detour)
-    self.flight={action=action,token=token,observe=evidence(actor,action),timeout=onTimeout,
+    self.flight={action=action,token=token,trace=trace,observe=evidence(actor,action),timeout=onTimeout,
         resourceKind=m.current.id=="resources" and self.observation.resources and self.observation.resources.kind,
         detour=detour,startedPhase=m.phase,originalTarget=original.target}
     if action.wickerCombat and action.action==ACTIONS.ATTACK then
@@ -217,12 +216,12 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
         -- Some plants remove themselves in onpickedfn. The picker receives
         -- its own loot event before the plant (and its listeners) disappear.
         local function received(_,data)
-            if data and data.object==action.target then
+            if m:Pending(token) and data and data.object==action.target then
                 action.wickerPicked=true
                 local plant=data.object
                 if plant.is_oversized and plant.plant_def and data.loot then
                     local order=TheWorld.components.wicker_survivor.playerOrder
-                    local claim=m.current.id=="player_order" and order and order.kind=="harvest" and order.id or nil
+                    local claim=Tasks.MatchesOrder(m.current,order) and Tasks.Harvest(m.current,order) and order.id or nil
                     for _,item in ipairs(data.loot.prefab and {data.loot} or data.loot) do
                         require("wicker_giant_harvest").CommandPicked(self.house,plant.plant_def,item,claim)
                     end
@@ -283,7 +282,7 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
         if not m.pending or m.pending.token~=token then return false end
         if m.current.id=="player_order" then
             local order=TheWorld.components.wicker_survivor.playerOrder
-            if not order or m.current.binding and m.current.binding.site~="quill/"..order.id then return false end
+            if not Tasks.MatchesOrder(m.current,order) then return false end
         end
         local now=GetTime()
         if now-checkedAt>=.25 or now<checkedAt or not checkedValid then
@@ -295,13 +294,11 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     local function result(ok,reason)
         -- A completed native step may have moved stock. Invalidate memoized views.
         Perception.Bump()
-        m:Result(token,ok,reason)
-        if ok and m.pending and m.pending.token==token and self.flight and self.flight.token==token then
+        if not m:Result(token,ok,reason) then return end
+        if ok and self.flight and self.flight.token==token then
             scheduleSwing(self,action)
             local order=TheWorld.components.wicker_survivor.playerOrder
-            local task=m.current.id
-            local harvest=task=="harvest" or task=="farm" or task=="harvest_book"
-                or task=="player_order" and order and order.kind=="harvest"
+            local harvest=Tasks.Harvest(m.current,order)
             if harvest and (action.action==ACTIONS.PICK or action.action==ACTIONS.HARVEST or action.action==ACTIONS.PICKUP) then
                 self.nextCrop=true
                 self:WakeForDecision()
@@ -310,8 +307,9 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
         if (self.combatThreat or action.wickerDuelTarget) and self.flight and self.flight.token==token then self:WakeForDecision() end
     end
     action:AddSuccessAction(function()
+        if not m:Pending(token) then return end
         if action.wickerContainerTransfer then
-            if self.flight and self.flight.token==token and m.pending and m.pending.token==token then
+            if self.flight and self.flight.token==token then
                 self:WaitAtContainer(self.flight)
             end
         else
@@ -366,16 +364,14 @@ function Actuator:UpdateStep(context,now)
     if changed and not a.wickerMissingEffect then why=changed end
     if why=="timeout" and flight.timeout then flight.timeout() end
     local id=m.current.id
-    local start=m.current.start
-    if not ok and not a.wickerRetreat and m.current.tier<5 and
-        (start.homeX~=now.homeX or start.homeZ~=now.homeZ) then
+    if not ok and not a.wickerRetreat and m:HomeChanged(now) then
         m:Finish("retired","home anchor changed",now)
         self:StopMovement()
         return
     end
     if not ok and replaced then
         m:Finish("interrupted","equipment changed during preparation",now)
-        m.blocked[id]=nil
+        m:Unblock(id)
         self:StopMovement()
         return
     end
@@ -385,7 +381,7 @@ function Actuator:UpdateStep(context,now)
     local route
     if not ok and flight.detour and flight.detour.coast then
         self.landRoute.route=nil
-        if flight.timeout then flight.timeout() end
+        if why~="timeout" and flight.timeout then flight.timeout() end
     end
     Retreat.Result(self.house,a,ok,why)
     if not ok and not (flight.detour and flight.detour.coast) and not alternative and not changed and not a.wickerRetreat and not a.wickerDuelTarget
@@ -393,12 +389,12 @@ function Actuator:UpdateStep(context,now)
         route=self.approaches:Blocked(id,flight,why,distance(self.actor,a))
     end
     if ok then
-        if a.wickerRepair then m.current.inProgress.trace.repair=a.wickerRepair end
+        if a.wickerRepair then flight.trace.repair=a.wickerRepair end
         m:Confirm(true,why,now)
         self.approaches:Arrived(id,a,flight.detour)
         if flight.release then flight.release() end
         self.flight=nil
-        if not flight.detour and flight.resourceKind~="pasture" and achieved(id,a,m.current.binding,context) then m:Finish("completed","goal observed",now) end
+        if not flight.detour and achieved(id,a,m.current.binding,context,flight.resourceKind) then m:Finish("completed","goal observed",now) end
     else
         self:StopMovement()
         local delay=why==Nav.NoRoute and 16 or 4
@@ -411,7 +407,7 @@ function Actuator:UpdateStep(context,now)
             if flight.originalTarget then self.house.retry[flight.originalTarget]=GetTime()+delay end
         end
         local order=id=="player_order" and TheWorld.components.wicker_survivor.playerOrder
-        if order and m.current.binding and m.current.binding.site=="quill/"..order.id then
+        if Tasks.MatchesOrder(m.current,order) then
             -- The failed action can belong to just one site in a large area.
             -- Leave target backoff in place and let the same order rescan.
             order.message="重新检查当前指令 / Rechecking the order · "..(why or "action interrupted")
@@ -422,15 +418,9 @@ function Actuator:UpdateStep(context,now)
         m:Confirm(false,why,now)
         -- A hit can cancel locomotion while the pursuer is still attacking.
         -- Retreat.Result owns per-route failures. Try another direction now.
-        if alternative then
-            m.blocked[id]=nil
-        elseif a.wickerCombat then
-            Combat.Failed(self.house,a)
-            m.blocked[id]=nil
-        elseif a.wickerDuelTarget then
-            m.blocked[id]=nil
-        elseif a.wickerRetreat and Tasks.Flag(id,"retreatRetry") then
-            m.blocked[id]=nil
+        if alternative or a.wickerCombat or a.wickerDuelTarget or a.wickerRetreat and Tasks.Flag(id,"retreatRetry") then
+            if a.wickerCombat and not alternative then Combat.Failed(self.house,a) end
+            m:Unblock(id)
         elseif context[id] then
             m:Defer(id,signature(context[id],self.observation,nil,self.house),delay,why,not route and 20 or nil)
         end

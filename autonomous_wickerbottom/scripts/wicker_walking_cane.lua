@@ -49,7 +49,7 @@ local function freeHand(h,s)
     end
     local w=h.workTool
     local m=machine()
-    if w and hand==w.item and m and (m.current==w.task or m.choice and m.choice.old==w.task)
+    if w and hand==w.item and m and m:OwnsTool(w.task)
         -- Tilling records a ground point instead of a target entity.
         and (w.target and w.target:IsValid() or not w.target and w.point) and (not w.valid or w.valid()) then return false end
     return true
@@ -97,7 +97,8 @@ end
 
 function Cane.Observe(h,s)
     local m=machine()
-    if m and m.current and m.current.id~="prepare_walking_cane" or not freeHand(h,s) then return end
+    local active=m and m:Current()
+    if active and active.id~="prepare_walking_cane" or not freeHand(h,s) then return end
     local hspeed=speed(h.actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS))
     local count,held,stored=inventory(h)
     local keep=h:reserved("cane")
@@ -185,7 +186,7 @@ function Cane.ForWalk(h,s,a,task)
         if native and not native(act) or not freeHand(h,s) or not route(h,a,task) or not Dark.WorkAccess(actor,a.target,point)
             or not usable(h,item) or item.components.inventoryitem:GetGrandOwner()~=actor or not h:available(item) then return false end
         local m=machine()
-        if m and m.current~=task then return false end
+        if m and m:Current()~=task then return false end
         return h:reserved("cane")==0 or inventory(h)>h:reserved("cane")
     end
     equip.wickerStep=label

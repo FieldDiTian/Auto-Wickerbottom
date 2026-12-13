@@ -1,7 +1,7 @@
 -- Only spare equipment presently on the ground is eligible. Pickup is an
 -- ordinary action, with the route, ownership and current need checked again.
 local Pond=require("wicker_pond_threat")
-local Route=require("wicker_trade_search")
+local Route=require("wicker_survey_routes")
 local Claims=require("wicker_gear_claims")
 local equipment=Claims.Equipment
 local Spare={Unclaimed=Claims.Unclaimed}

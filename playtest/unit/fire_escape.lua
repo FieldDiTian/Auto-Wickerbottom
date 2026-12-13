@@ -143,3 +143,48 @@ assert(not S.Danger(actor))
 guard.GetPosition=function() return Vector3(4,0,0) end
 assert(S.Danger(actor)=="pursuit","closing in restores the chase")
 print("PASS a pursuer that neither hits nor closes in for 30 s stops pinning her")
+
+-- Drive the real brain after a stale, still-targeting attacker. No second
+-- combat lookup may turn that same stalemate back into an emergency.
+actor._wickerPursuitWatch,actor._wickerPursuer,actor._wickerLastAttacker=nil,nil,nil
+local function noop() end
+package.loaded.cooking={}
+package.loaded.wicker_raid={Observe=noop}
+for _,name in ipairs({"work_travel","pig_presence","equipped_light","resources","bulb_expedition","trade","farm","housework","worker_dispatch","books","book_harvest","dragonpie","gear_repair","walking_cane","season_gear","timber","flingomatic"}) do
+    package.loaded['wicker_'..name]=setmetatable({},{__index=function() return noop end})
+end
+local selected
+S.LightSupply=function() return 100,1 end
+S.NightWindow=function() return 300,0 end
+S.PreparationReason=noop
+S.ObserveSanity=noop
+S.HoldNightLight=noop
+S.HoldShelter=noop
+S.ObserveForage=noop
+require("wicker_meals").NeedsFood=noop
+require("wicker_retreat").Observe=noop
+TheWorld.state.season="autumn"
+TheWorld.components.wicker_experience={Predict=function(_,_,_,default) return default end}
+actor.components.hunger={current=100,GetPercent=function() return 1 end}
+actor.components.moisture={GetMoisture=function()return 0 end}
+actor.components.sanity={current=100}
+actor.components.temperature.GetCurrent=function()return 30 end
+actor.components.inventory.ForEachItem=noop
+actor.GetBufferedAction=noop
+function h:observe()return {speed=6,homeDistance=0,foodSeconds=400,counts={}} end
+local Brain=require("wicker_brain")
+local m=require("wicker_task_state").new(GetTime,noop)
+local b=setmetatable({actor=actor,house=h,machine=m,Home=noop,UpdateStep=noop},Brain)
+local stop={}
+function m:Consider(o) selected=o.id;error(stop) end
+for _,elapsed in ipairs({0,20,31,65,66}) do
+    t=200+elapsed
+    if elapsed==66 then actor.events.attacked(nil,{attacker=guard}) end
+    selected=nil
+    local ok,msg=pcall(b.Step,b)
+    if not ok and msg~=stop then error(msg) end
+    local chasing=elapsed<30 or elapsed==66
+    assert((b.observation.danger=="pursuit")==chasing and (selected=="survive_pursuit")==chasing,
+        "the planner must respect the pursuit watch at "..elapsed)
+end
+print("PASS stale pursuit stays cleared through planning until a fresh hit")

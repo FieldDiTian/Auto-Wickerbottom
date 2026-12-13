@@ -376,7 +376,7 @@ function issue(owner,player,quill,kind,args)
         if not player:IsNear(actor,6) then
             return false,"请带着饲料走到奶奶旁边 / Stand beside Wickerbottom with the fodder"
         end
-        if require("wicker_pig_village").Trip() then
+        if require("wicker_pig_claims").Trip() then
             return false,"奶奶正在结算上一趟猪村行程 / Wait for the current pig-village trip to finish"
         end
         o.material=v.prefab

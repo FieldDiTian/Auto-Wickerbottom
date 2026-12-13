@@ -88,9 +88,8 @@ function Hunt.TrackPig(pig)
     end
     pig:ListenForEvent("leaderchanged",function(_,data)
         local a,b=data and data.old,data and data.new
-        local village=Claims
-        if a and a:HasTag("player") and not village.OwnRecruit(pig,a)
-            or b and b:HasTag("player") and not village.OwnRecruit(pig,b) then pig._wickerPigCustody="protected" end
+        if a and a:HasTag("player") and not Claims.OwnRecruit(pig,a)
+            or b and b:HasTag("player") and not Claims.OwnRecruit(pig,b) then pig._wickerPigCustody="protected" end
     end)
     persist(pig,"_wickerPigCustody",function(v,value)
         if value=="protected" or not value and v:HasTag("werepig") then v._wickerPigCustody="protected" end
@@ -151,6 +150,19 @@ local function session(h,pig,context)
     return current
 end
 
+-- SGwerepig clears "jumping" at frame 21 and can return to idle or
+-- locomotion before the cooldown started by that lunge expires. Keep a
+-- queued action tied to that cooldown, even across the animation change.
+local function recoveryOpen(pig,started,needed)
+    local combat,sg=pig.components.combat,pig.sg
+    if combat.laststartattacktime~=started or sg:HasStateTag("jumping")
+        or combat:GetCooldown()<needed+.35 then return false end
+    local state=sg.currentstate.name
+    if state=="attack" then return sg:GetTimeInState()>=21*FRAMES end
+    return started~=nil and GetTime()-started>=21*FRAMES
+        and (state=="idle" or state=="howl" or sg:HasStateTag("moving"))
+end
+
 local function opening(pig,ctx,travel)
     local sg=pig.sg
     if not sg or not sg.currentstate then return end
@@ -162,9 +174,12 @@ local function opening(pig,ctx,travel)
         -- do not interrupt the buffered EAT before it produces manure.
         if sg:GetTimeInState()+travel+windup>=20*FRAMES and remaining>=travel+windup+FRAMES then return state end
     elseif not ctx.hasBait() then
-        if state=="attack" and sg:GetTimeInState()>=21*FRAMES and not sg:HasStateTag("jumping")
-            and pig.components.combat:GetCooldown()>=travel+windup+.35 then return state end
         if state=="howl" and remaining>=travel+windup+.2 then return state end
+        -- A withdrawal may finish just as the lunge switches to idle.
+        if state=="attack" or sg.laststate and sg.laststate.name=="attack" then
+            local started=pig.components.combat.laststartattacktime
+            if recoveryOpen(pig,started,travel+windup) then return "recovery",started end
+        end
     end
 end
 
@@ -205,13 +220,17 @@ function Hunt.FeedingStrike(h,pig,ctx)
     if not exit then return end
     local here=h.actor:GetPosition()
     local distance=math.sqrt(h.actor:GetDistanceSqToInst(pig))
-    local radius=math.sqrt(pig.components.combat:CalcHitRangeSq(h.actor))+2.5
+    local hitRange=math.sqrt(pig.components.combat:CalcHitRangeSq(h.actor))
+    local radius=hitRange+2.5
     if withdrawing then
-        if here:DistSq(withdrawing.start)>=2^2 and distance>=radius-.75 then
+        -- The pig can follow during the walk. Count the distance already
+        -- covered from the actual hit instead of restarting the whole step.
+        local moved=here:Dist(withdrawing.start)
+        if moved>=2 and distance>=hitRange+.75 then
             cached.withdraw=nil
             if ctx.onWithdraw then ctx.onWithdraw() end
         else
-            local point=edge(h,pig,exit,math.max(radius,distance+2.5))
+            local point=edge(h,pig,exit,math.max(radius,distance+2.5-moved))
             if point then return {stage="withdraw",point=point} end
             return
         end
@@ -224,11 +243,14 @@ function Hunt.FeedingStrike(h,pig,ctx)
     if not movingIn and not kit.equip and (not ctx.readyToStrike or ctx.readyToStrike())
         and not h.actor.components.combat:InCooldown() and finishAllowed(h,pig,ctx,kit) then
         local travel=math.max(0,distance-kit.reach+.1)/math.max(1,h.actor.components.locomotor:GetRunSpeed())
-        local window=opening(pig,ctx,travel)
+        local window,started=opening(pig,ctx,travel)
         if window and (distance>kit.reach or h.actor.components.combat:CanAttack(pig)) and leg(h,pig:GetPosition()) then
-            return {stage="strike",weapon=kit.weapon,window=window}
+            return {stage="strike",weapon=kit.weapon,window=window,started=started}
         end
     end
+    -- While waiting for the last paid bite, stay outside hit range but
+    -- close enough to use the rest of the meal animation after it settles.
+    if kit.hits==1 and pig.sg.currentstate.name=="eat" then radius=hitRange+1 end
     if distance<radius-.4 then
         local point=edge(h,pig,exit,radius+.6)
         if point then return {stage="dodge",point=point} end
@@ -253,6 +275,7 @@ function Hunt.WorkFeedingStrike(h,pig,ctx)
     if p.stage=="wait" then return false,"waiting clear of the werepig for its next opening",.25,"combat_cooldown" end
     if p.point then
         local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,p.point)
+        a.wickerDuelTarget=pig
         a.wickerStep=p.stage=="stage" and "APPROACH_FEEDING_WEREPIG" or "WITHDRAW_FROM_WEREPIG"
         a.validfn=function() return pig:IsValid() and (p.stage~="stage" or ctx.allowed()
             and not pig.sg:HasStateTag("jumping")) and leg(h,p.point)~=nil end
@@ -267,6 +290,7 @@ function Hunt.WorkFeedingStrike(h,pig,ctx)
     end
     local run=h.feedingHunt
     local a=BufferedAction(actor,pig,ACTIONS.ATTACK)
+    a.wickerDuelTarget=pig
     a.wickerEffect=false
     a.wickerCombat={target=pig,weapon=p.weapon,hunting=true,onConfirmed=function(data)
         if ctx.onHit then ctx.onHit(data) end
@@ -277,11 +301,13 @@ function Hunt.WorkFeedingStrike(h,pig,ctx)
     end}
     a.validfn=function()
         if h.feedingHunt~=run or run.withdraw or not ctx.allowed() or ctx.readyToStrike and not ctx.readyToStrike() or not pig:IsValid()
-            or not pig.sg.currentstate or pig.sg.currentstate.name~=p.window then return false end
+            or not pig.sg.currentstate then return false end
+        if p.window~="eat" and ctx.hasBait() then return false end
+        if p.window=="recovery" then
+            if not recoveryOpen(pig,p.started,0) then return false end
+        elseif pig.sg.currentstate.name~=p.window then return false end
         local kit=Combat.FedKit(h,pig)
-        if not kit or kit.equip or kit.weapon~=p.weapon or not finishAllowed(h,pig,ctx,kit) then return false end
-        if p.window=="attack" and (pig.sg:HasStateTag("jumping") or pig.sg:GetTimeInState()<21*FRAMES) then return false end
-        return p.window=="eat" or not ctx.hasBait()
+        return kit~=nil and not kit.equip and kit.weapon==p.weapon and finishAllowed(h,pig,ctx,kit)
     end
     pig._wickerHuntedBy,pig._wickerHuntUntil=h,GetTime()+3
     h.submit(a)

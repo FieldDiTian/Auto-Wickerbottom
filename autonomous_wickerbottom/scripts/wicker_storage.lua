@@ -4,7 +4,7 @@ local Storage=setmetatable({},{__index=Inventory})
 local units=Inventory.Units
 local locations=Inventory.Locations
 local seed=Inventory.Seed
-local FERTILIZER=Inventory.FERTILIZER
+local FERTILIZER=require("wicker_garden").FertilizerSet
 local protect=Inventory.Protect
 local usable=Inventory.Usable
 local room=Inventory.Room

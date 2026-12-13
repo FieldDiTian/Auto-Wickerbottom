@@ -136,7 +136,7 @@ flowchart TD
   G -.->|复活 Revived| S
 ```
 
-`Survival.Danger` 首个命中顺序为 `ghost → fire → brightshade → pursuit → dark → cold → hot → pond_animals`。另查巨兽、残留追击与复温状态。追击目标长时间没有逼近或命中会过期。袭击可覆盖池边动物判定。待机单独处理，不进入 `directedAlive`。表中是候选与抢占窗口，仍需动作有效、角色可控。
+`Survival.Danger` 首个命中顺序为 `ghost → fire → brightshade → pursuit → dark → cold → hot → pond_animals`。同一入口还检查巨兽、猎犬短暂丢失目标和复温状态。追击目标连续 30 秒没有逼近或命中会过期，主循环不能用旧目标重新触发追击。袭击可覆盖池边动物判定。待机单独处理，不进入 `directedAlive`。表中是候选与抢占窗口，仍需动作有效、角色可控。
 
 The first named danger wins. Raids, lingering pursuit and rewarming add context. Standby follows the normal safety path. A selected task still needs a valid action and an available controller.
 
@@ -223,7 +223,7 @@ flowchart TD
 | [landwork](../autonomous_wickerbottom/scripts/wicker_command_landwork.lua) | `till` `chop` `mine` `dig` | 检查地块、目标与工具，重扫未完成点位、剩余树桩或掉落。Rescan marked work and remaining cleanup. |
 | [field](../autonomous_wickerbottom/scripts/wicker_command_field.lua) | `tend` `plant` `water` `harvest` `read` | 作物阶段、种子、湿度、收获和定点读书。Check crop stage, seed, water, yield or reading. |
 | [manure](../autonomous_wickerbottom/scripts/wicker_command_manure.lua) | `fertilize` `pasture_manure` | 指定田地或移植株施肥，草原收集与回程。Targeted feeding and pasture trips. |
-| [chores](../autonomous_wickerbottom/scripts/wicker_command_chores.lua) | `manure` `bulbs` `battle` `beefalo` | 猪村换肥、荧光果、备战物资、牛的照料与倾向。Pig village, bulbs, supplies and beefalo care. |
+| [chores](../autonomous_wickerbottom/scripts/wicker_command_chores.lua) | `manure` `bulbs` `battle` `beefalo` | 活跃猪人换肥、荧光果、备战物资、牛的照料与倾向。Manure from active pigs, bulbs, supplies and beefalo care. |
 | [cook](../autonomous_wickerbottom/scripts/wicker_command_cook.lua) | `cook` | 按菜单开锅、记批次、收菜和入冰箱。Plan batches and track collection and delivery. |
 | [collect](../autonomous_wickerbottom/scripts/wicker_command_collect.lua) | `collect` | 选择可收物与去处，搬运并复查。Pick up, store and recheck. |
 
@@ -251,7 +251,7 @@ flowchart TD
   H --> S["原版步骤或显式等待与终态<br/>Step / wait / completion"]
 ```
 
-以下按正式分派列出全部 **50 个任务 ID**。指令内部的 17 个 `kind` 共用 `player_order`，无需在主脑重复一套执行逻辑。The table covers all 50 scheduling options. The 17 Guide jobs are subtypes of one option.
+以下按正式分派列出全部 **51 个任务 ID**。指令内部的 17 个 `kind` 共用 `player_order`，无需在主脑重复一套执行逻辑。The table covers all 51 scheduling options. The 17 Guide jobs are subtypes of one option.
 
 | 范围 / Domain | 调度 ID / Scheduler IDs | 下游 / Worker or result |
 |---|---|---|

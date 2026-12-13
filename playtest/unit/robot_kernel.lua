@@ -73,7 +73,7 @@ print("PASS homeostasis drives, combination rules and safety envelope")
 -- Governor: idle back-off, salient events, stock changes and retry timers.
 now=0
 local g,b=actor({})
-local brain={actor=g,machine={blocked={}}}
+local brain={actor=g,machine=require("wicker_task_state").new(GetTime,function() end)}
 local gov=Governor.new(g)
 local d=Homeostasis.Evaluate(Vitals.Read(g,{}),{})
 assert(gov:ShouldDeliberate(brain,nil,d),"first pass always runs")
@@ -91,7 +91,7 @@ assert(gov.backoff==Governor.MaxBackoff)
 now=now+1; assert(not gov:ShouldDeliberate(brain,nil,d))
 Perception.Bump()
 assert(gov:ShouldDeliberate(brain,nil,d),"a container change wakes the planner"); gov:Done(brain,true)
-brain.machine.blocked.self_meal={untilTime=now+2}
+brain.machine:Defer("self_meal",nil,2,"waiting for a meal")
 gov:Done(brain,true)
 now=now+2; assert(gov:ShouldDeliberate(brain,nil,d),"a parked task's retry time wakes the planner")
 assert(gov:ShouldDeliberate(brain,"pursuit",d),"danger always runs the pass")

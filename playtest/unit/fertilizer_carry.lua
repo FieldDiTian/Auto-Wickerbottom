@@ -6,6 +6,15 @@ TheSim={FindEntities=function() return {} end}
 ACTIONS={};FOODTYPE={};TUNING={};EQUIPSLOTS={}
 function GetTime() return 0 end
 local R=require("wicker_resources")
+local Garden=require("wicker_garden")
+local function at(d) return {DistSq=function() return d*d end} end
+for name in pairs(Garden.Orchard) do
+    assert(Garden.Plants[name] and Garden.Fertilizable[name])
+    local reach=Garden.Berries[name] and 48 or 40
+    assert(Garden.InFeedRange(name,{},at(reach)) and not Garden.InFeedRange(name,{},at(reach+.1)))
+end
+assert(Garden.Plants.depleted_grass and not Garden.Fertilizable.depleted_grass)
+assert(not Garden.InFeedRange("grass",{},at(35)))
 local function plant(prefab,cycles,barren)
     local v={prefab=prefab,tags={pickable=not barren},components={}}
     v.components.pickable={transplanted=true,cycles_left=cycles,CanBeFertilized=function() return barren end}

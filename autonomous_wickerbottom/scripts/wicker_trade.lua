@@ -180,10 +180,7 @@ function Trade.Observe(h,s)
     local king=Trade.Remember(h)
     local wantsGold=s.home and (s.counts.goldnugget or 0)<h:target("goldnugget",6)
     local scouting=state.kingSurvey and state.kingSurvey.trip
-    local function survey()
-        local manure=require("wicker_pig_village").NeedsSurvey(h,s)
-        return Search.Observe(h,s,wantsGold,manure)
-    end
+    local function survey() return Search.Observe(h,s,wantsGold) end
     if trip and trip.phase=="outbound" then
         local p=Vector3(trip.x,0,trip.z)
         local known=state.pigKing

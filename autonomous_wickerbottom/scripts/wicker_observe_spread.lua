@@ -60,29 +60,54 @@ local function usable(house,value)
     return true
 end
 
--- Runs fn(), or returns its remembered results. `save` returns extra state
--- the observer leaves on the house; `load` restores it on reuse.
-function Spread.Run(house,key,fresh,fn,save,load)
+-- Pack the full return tuple, including nil plans with a non-nil status.
+local function pack(...) return {n=select("#",...),...} end
+local function valid(house,values,survey)
+    for i=1,values.n do
+        if not usable(house,values[i]) then return false end
+    end
+    if survey then
+        for _,v in pairs(values[2]) do
+            if not usable(house,v) then return false end
+        end
+    end
+    return true
+end
+
+local function run(house,key,fresh,fn,scope,survey)
     local st=state(house)
     local row=st.memo[key]
     local t=now()
-    local reuse=st.active and row and t>=row.at and row.home==st.home
+    local reuse=st.active and row and t>=row.at and row.home==st.home and row.scope==scope
         and (not fresh and not st.chosen[key] and t-row.at<Spread.MAX_AGE
             -- The chore's own observer: fresh, but not twice within a second
             -- unless the stock changed (a step it took landed).
             or fresh and t-row.at<Spread.FRESH_AGE and row.version==st.version)
-        and usable(house,row.values[1])
-    if reuse then
-        if load then load(row.extra) end
-        return unpack(row.values,1,row.n)
-    end
-    local values={fn()}
-    local n=table.maxn(values)
+        and row.survey==survey and valid(house,row.values,survey)
+    if reuse then return unpack(row.values,1,row.values.n) end
+    local values=pack(fn())
     if st.active then
-        st.memo[key]={at=t,version=st.version,home=st.home,values=values,n=n,extra=save and save() or nil}
+        st.memo[key]={at=t,version=st.version,home=st.home,scope=scope,survey=survey,values=values}
     end
     st.chosen[key]=nil
-    return unpack(values,1,n)
+    return unpack(values,1,values.n)
+end
+
+function Spread.Run(house,key,fresh,fn,scope)
+    return run(house,key,fresh,fn,scope,false)
+end
+
+-- An observer reads the current snapshot and writes its own result table.
+-- Publish the same outputs on a hit and a miss. Detach the input snapshot
+-- before caching so last pass's unrelated observations cannot leak forward.
+function Spread.Observe(house,key,fresh,s,observe,scope)
+    local plan,outputs=run(house,key,fresh,function()
+        local result=setmetatable({},{__index=s})
+        local value=observe(house,result)
+        return value,setmetatable(result,nil)
+    end,scope,true)
+    for k,v in pairs(outputs) do s[k]=v end
+    return plan
 end
 
 function Spread.Forget(house,key)

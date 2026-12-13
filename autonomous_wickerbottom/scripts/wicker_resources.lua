@@ -84,11 +84,17 @@ local function nearDanger(pos, actor, except)
     return false
 end
 
-local function retreatPoint(h,pig)
+local function retreatPoint(h,pig,home)
     local pos=pig:GetPosition()
     local start=h.actor:GetPosition()
     local range=SpringCombatMod(TUNING.PIG_TARGET_DIST)+6
     local angle=math.atan2(start.z-pos.z,start.x-pos.x)
+    -- While the pig is eating, circle towards the outer side of the
+    -- feeding ground so its first chase leads away from the house.
+    if home and pig.sg.currentstate.name=="eat" and start:DistSq(home)<pos:DistSq(home) then
+        local away=math.atan2(pos.z-home.z,pos.x-home.x)
+        angle=angle+(math.sin(away-angle)<0 and -.65 or .65)
+    end
     for _,delta in ipairs({0,.65,-.65,1.3,-1.3,2,-2,math.pi}) do
         local pt=pos+Vector3(range*math.cos(angle+delta),0,range*math.sin(angle+delta))
         if TheWorld.Map:IsPassableAtPoint(pt:Get()) and not require("wicker_land_navigation").NearHole(TheWorld.Map,pt) and
@@ -143,13 +149,6 @@ local function hasPendingMeat(pig)
     end)~=nil
 end
 
--- A trader can accept meat even while the server has suspended its brain.
--- A gift is only worthwhile when this animal can run its own eating action.
-local function activePig(pig)
-    local sleeper=pig.components.sleeper
-    return not pig:IsAsleep() and not (sleeper and sleeper:IsAsleep())
-end
-
 -- Once the trader accepts food it belongs to the pig's native inventory.
 -- A watch can spend six seconds near that pig, never a trip solely to wait.
 -- An unchanged hibernating animal stays ineligible even after a world reload.
@@ -172,7 +171,7 @@ local function watchPending(h,pig)
     local state=meatState(pig)
     if not state then ledger[pig]=nil; return false,false end
     local near=h.actor:IsNear(pig,12)
-    local t,awake=GetTime(),activePig(pig)
+    local t,awake=GetTime(),PigField.Active(pig)
     local rec=ledger[pig]
     if not rec or rec.meat~=state or awake and not rec.awake then
         rec={meat=state,awake=awake,untilTime=near and t+PIG_WATCH_SECONDS or t}
@@ -253,7 +252,7 @@ local function manurePlan(h,s,pig,trip)
     if pending then
         return waiting and {kind="wait_pig",reason="wait for pig to eat its accepted meat",urgency=58,seconds=2} or nil
     end
-    if not activePig(pig) then return end
+    if not PigField.Active(pig) then return end
     local ground=trip and Village.Ground(trip,pig) or groundBait(pig)
     if trip and ground==0 and next(trip.bait) then
         local point=PigField.Rejoin(h,s,pig,trip,nearDanger)
@@ -311,7 +310,7 @@ local function manurePlan(h,s,pig,trip)
             reason="bring vegetable feed before leading pig to open ground"}
     end
     if leader==h.actor or remaining==1 then
-        local unsafe=PigField.Unsafe(h,s,pig,retreatPoint)
+        local unsafe=PigField.Unsafe(h,s,pig,retreatPoint,trip and trip.dropped==0 and leader==h.actor)
         if unsafe then
             if leader~=h.actor then return end
             local point=PigField.Next(h,s,pig,nearDanger,trip and Village.TripSite())
@@ -339,18 +338,14 @@ end
 
 -- Home plants that the vanilla Fertilize action revives when barren (picked
 -- out) or withered: transplants, stone fruit and banana bushes alike.
-local gardenPlants={grass=true,sapling=true,sapling_moon=true,monkeytail=true,berrybush=true,berrybush2=true,
-    berrybush_juicy=true,bananabush=true,rock_avocado_bush=true}
--- Fruit bushes planted just outside the base still count as home plants.
-local orchard={bananabush=true,rock_avocado_bush=true,berrybush=true,berrybush2=true,berrybush_juicy=true}
-local ORCHARD_REACH=40
+local Garden=require("wicker_garden")
+local gardenPlants=Garden.Fertilizable
 local function barrenTransplant(v)
     return gardenPlants[v.prefab] and v:IsValid() and require("wicker_command_fertilize").Needs(v)
 end
 
-local gardenFertilizers={"spoiled_food","rottenegg","poop","guano","compost"}
 local function gardenFertilizer(h,counts)
-    for _,name in ipairs(gardenFertilizers) do
+    for _,name in ipairs(Garden.Fertilizers) do
         if (counts[name] or 0)>h:reserved(name) then return name end
     end
 end
@@ -359,8 +354,7 @@ end
 -- transplant on its last cycle) or that already are barren need fertilizer.
 -- Returns the cheapest spare fertilizer at home and how many to carry, so
 -- the picking trip brings it along instead of making a second trip.
-local FERTILIZER_SET={}
-for _,name in ipairs(gardenFertilizers) do FERTILIZER_SET[name]=true end
+local FERTILIZER_SET=Garden.FertilizerSet
 local function fertilizerNeed(h)
     local need=0
     for _,v in ipairs(h.nearby or {}) do
@@ -409,7 +403,7 @@ function Resources.Observe(h,s)
         end
         local recent,following
         if pigSteps[kind] and v==h.manurePig then
-            recent=h.pigGiftAt and GetTime()-h.pigGiftAt<2 and h.actor:IsNear(v,8) and activePig(v)
+            recent=h.pigGiftAt and GetTime()-h.pigGiftAt<2 and h.actor:IsNear(v,8) and PigField.Active(v)
             following=PigField.Leader(v)==h.actor and (v.components.werebeast.triggeramount or 0)>0
             if recent or following then urgency=math.max(urgency,79) end
         end
@@ -439,8 +433,13 @@ function Resources.Observe(h,s)
     s.refreshStoneBait=Resources.StoneBait
     s.pigStoneBait=Village.StoneBait(h,s,villageNeed)
     local village=Village.Observe(h,s,villageNeed,manurePlan,nearDanger,retreatPoint)
-    if h.playerOrder and h.playerOrder.kind=="manure" then s.orderedVillage=village end
-    if village and Village.Trip() then return village end
+    local order=h.playerOrder
+    local trip=Village.Trip()
+    if village and order and order.kind=="manure" and (not trip or trip.orderId==order.id) then
+        village.orderId=order.id
+        s.orderedVillage=village
+    end
+    if village and trip then return village end
     local orderedPasture=h.playerOrder and h.playerOrder.kind=="pasture_manure"
     local pasture=not orderedPasture and Pasture.Observe(h,s,s.manureGap)
     if pasture and (pasture.penTransit or TheWorld.components.wicker_survivor.pastures.trip) then return pasture end
@@ -488,7 +487,6 @@ function Resources.Observe(h,s)
         if v:IsValid() and not v:IsInLimbo() and h:available(v) then
             local name,pos=v.prefab,v:GetPosition()
             local atBase=require("wicker_home_range").Contains(s.home,pos,BASE_RADIUS)
-            local berryPlot=(name=="berrybush" or name=="berrybush2" or name=="berrybush_juicy") and pos:DistSq(s.home)<=48^2
             local gap=deficit(h,s,name)
             if targets[name] and name~="poop" and name~="lightbulb" and gap>0 and isGroundItem(v)
                 and Materials.LocalDrop(h.actor,s.home,v) and h.actor.components.inventory:CanAcceptCount(v,1)>0
@@ -499,7 +497,7 @@ function Resources.Observe(h,s)
                     local option=manurePlan(h,s,v)
                     if option then offer(v,option.kind,option.item,option.urgency,option.seconds,option.reason,option) end
                 end
-            elseif (atBase or berryPlot or orchard[name] and pos:DistSq(s.home)<=ORCHARD_REACH^2) and barrenTransplant(v) then
+            elseif (atBase or Garden.InFeedRange(name,s.home,pos)) and barrenTransplant(v) then
                 local fertilizer=gardenFertilizer(h,s.counts)
                 if fertilizer then
                     if require("wicker_field_safety").SafePoint(h.actor,pos) then
@@ -582,6 +580,17 @@ local function storePlant(h,chest,name)
     end,function() return heldCount(h,name)>0 end,"STORE_"..name)
 end
 
+-- A Guide may run only its own village steps, including recruitment,
+-- retreat and return. A simultaneous autonomous resource plan is unrelated.
+function Resources.WorkManureOrder(h,s,order)
+    local plan,trip=s.orderedVillage,Village.Trip()
+    if h.playerOrder~=order or not plan or plan.orderId~=order.id
+        or trip and trip.orderId~=order.id or not (plan.kind=="pig_village" or pigSteps[plan.kind]) then
+        return false,"等候当前指令的猪人目标 / Waiting for this order's pig"
+    end
+    return Resources.Work(h,s,plan)
+end
+
 function Resources.Work(h,s,plan)
     if not plan then return false end
     if plan.kind=="pig_village" then
@@ -661,7 +670,7 @@ function Resources.Work(h,s,plan)
             if v.components.werebeast:IsInWereState() then return "pig has already transformed" end
             if nearDanger(v:GetPosition(),h.actor) then return "hostile near pig" end
             if kind~="wait_pig" then
-                if not activePig(v) then return "pig is not active to eat" end
+                if not PigField.Active(v) then return "pig is not active to eat" end
                 if hasPendingMeat(v) then return "pig already holds meat" end
                 if meatRemaining(v)<=0 then return "pig has reached the transformation threshold" end
             end

@@ -1,6 +1,7 @@
 package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
 local B=require("wicker_pig_bait")
 local V=require("wicker_pig_village")
+local Claims=require("wicker_pig_claims")
 local o={}
 TheWorld={components={wicker_survivor=o},state={cycles=0,time=.1,isday=true}}
 TUNING={TOTAL_DAY_TIME=480,SEG_TIME=30}; FOODTYPE={VEGGIE="veggie"}
@@ -47,9 +48,7 @@ add("rock_avocado_fruit_ripe",1,300,.9,false);add("monstermeat",1,2,.01,true)
 local meat=add("monstermeat",4,300,.8,false)
 local _,n,pack=B.Stock(h,counts,50);assert(n==7 and pack==6,"mixed vegetables are capped by the actual item reserve")
 local s={counts=counts,home=here,speed=6,untilDark=400,foodSeconds=400}
-assert(not V.NeedsSurvey(h,s),"less than one stack does not justify a special trip")
 add("foliage",33,500,.75,false)
-assert(not V.NeedsSurvey(h,s),"runs follow active pigs, so she never scouts for a village")
 -- Manure runs go to the active pig nearest home, wherever it stands. The
 -- game hibernates pigs nobody is near, and those never count.
 local function idlePig(x,asleep)
@@ -66,9 +65,9 @@ TheSim={FindEntities=function(_,x,y,z,r)
 end}
 local function plan() return V.Observe(h,s,demand,function()end,function()return false end) end
 o.pigVillage={sites={z={key="z",x=80,z=0,vx=76,vz=0}}}
-local homePig,nearPig,farPig,outPig=idlePig(30,false),idlePig(50,true),idlePig(80,true),idlePig(130,false)
+local homePig,nearPig,farPig,outPig=idlePig(30,true),idlePig(50,true),idlePig(80,true),idlePig(130,false)
 villagers={homePig,nearPig,farPig,outPig}
-assert(plan()==nil,"no run while every pig in reach hibernates; one at home or beyond range never counts")
+assert(plan()==nil,"no run while every pig in reach hibernates; one beyond range never counts")
 farPig.asleep=false
 local first=assert(plan());assert(first.site.x==80 and first.site.vx==80,"an active pig is chosen over a nearer hibernating one")
 nearPig.asleep=false
@@ -76,9 +75,14 @@ assert(plan().site.x==50,"the active pig nearest home wins")
 o.pigVillage.sites["3,0"]={key="3,0",x=50,z=0,retry=1e9}
 assert(plan().site.x==80,"a spot where a run just failed waits for its retry")
 o.pigVillage.sites["3,0"]=nil
+homePig.asleep=false
+assert(plan().site.x==30,"a pig by the house counts too")
 villagers={farPig}
 s.untilDark=30;assert(plan()==nil,"withhold travel when daylight will expire");s.untilDark=400
 local p=assert(plan());assert(p.stage=="prepare" and p.batch==40)
+farPig.asleep=true
+assert(not V.Work(h,s,p,5) and not V.Trip(),"stale offers cannot reserve a trip")
+farPig.asleep=false
 V.Work(h,s,p,5)
 p=assert(plan());assert(p.stage=="pack_meat" and p.row.item==meat and p.count==5,"pack four sound pieces beyond the rotten carried piece")
 local trip=V.Trip()
@@ -90,6 +94,29 @@ farPig.asleep,trip.back=false,nil
 -- Otherwise the trip's goal follows the pig as it wanders.
 farPig.x=95
 assert(plan() and o.pigVillage.sites[trip.site].x==95,"the goal moves with its pig")
+farPig.x=121
+assert(plan().stage=="return" and trip.back,"packing must respect the same home range")
+farPig.x,trip.back=95,nil
+assert(plan())
+trip.departed=true
+farPig.x=99
+o.pigVillage.sites["6,0"]={retry=1e9}
+assert(plan().stage=="return","an outbound trip cannot take a pig on cooldown")
+trip.back=nil
+o.pigVillage.sites["6,0"]=nil
+farPig.x=80;assert(plan().stage=="outbound")
+farPig.x=48;assert(plan().stage=="outbound")
+farPig.x=12
+local selected=assert(plan())
+assert(selected.stage=="select_pig" and selected.entity==farPig)
+assert(require("wicker_pig_field").Unsafe(h,s,farPig)=="pig too close to home")
+o.pigVillage.sites["0,0"]={retry=1e9}
+assert(not V.Work(h,s,selected,5) and not trip.pig,"the final selection rechecks eligibility")
+o.pigVillage.sites["0,0"]=nil
+trip.departed=nil
+farPig.x=45;assert(plan())
+assert(require("wicker_pig_field").Unsafe(h,s,farPig,nil,true)=="pig too close to home",
+    "before dropping bait allow for the pig following it back towards home")
 farPig.x=80;assert(plan())
 trip.bait[rows[1].v]=3;trip.dropped=3
 local data,refs=V.Save(o);assert(#refs==1)
@@ -154,7 +181,7 @@ function Stack:Put(source)
     if source.qty==0 then source.removed=true end
     return source.removed and nil or source
 end
-V.WatchStackable(Stack)
+Claims.WatchStackable(Stack)
 local function loose(name,n)
     serial=serial+1
     local v={GUID=serial,prefab=name,qty=n,components={inventoryitem={}},GetPosition=function()return field end}
@@ -178,7 +205,7 @@ pig.components.eater={
 live[pig.GUID]={entity=pig}
 V.Work(h,s,{stage="select_pig",site=new.site,entity=pig},demand)
 assert(t.pig==pig)
-assert(V.OwnRecruit(pig,h.actor) and not V.OwnRecruit(pig,{}) and not V.OwnRecruit({},h.actor))
+assert(Claims.OwnRecruit(pig,h.actor) and not Claims.OwnRecruit(pig,{}) and not Claims.OwnRecruit({},h.actor))
 local function meatMeal()
     local food=loose("monstermeat",1);pig:PushEvent("trade",{giver=h.actor,item=food})
     pig.components.eater.oneatfn(pig,food)
@@ -284,11 +311,11 @@ local bait,other=loose("foliage",20),loose("foliage",3)
 V.Restore(o,{sites=o.pigVillage.sites,trip={site="z",batch=40,batchVersion=1,
     bait={{bait.GUID,20}},poop={{known.GUID,10}}}},live)
 foreign.components.stackable:Put(known)
-assert(not V.IsFieldStock(foreign) and V.Trip().poop[known]==6,"a mixed auto-stack is not claimed, the genuine donor remainder survives")
+assert(not Claims.IsFieldStock(foreign) and V.Trip().poop[known]==6,"a mixed auto-stack is not claimed, the genuine donor remainder survives")
 bait.components.stackable:Put(other)
-assert(not V.IsFieldStock(bait),"foreign units entering an owned bait pile retire its claim")
+assert(not Claims.IsFieldStock(bait),"foreign units entering an owned bait pile retire its claim")
 known:PushEvent("onputininventory",{})
-assert(not V.IsFieldStock(known),"a teammate's pickup relinquishes the claim even if dropped again")
+assert(not Claims.IsFieldStock(known),"a teammate's pickup relinquishes the claim even if dropped again")
 print("PASS mixed native stacks in both directions, partial remainder and teammate pickup")
 
 -- Resume the paid encounter just after the last bite. Its receipts travel
@@ -298,10 +325,10 @@ V.Restore(o,checkpoint,live)
 t=V.Trip();pig.components.werebeast.were=true;t.poop={};here=field
 local raw,skin,foreignMeat=loose("meat",2),loose("pigskin",1),loose("meat",1)
 o.huntResult={id=9,produced={meat=2,pigskin=1},collected={}}
-V.Killed({},3);assert(not t.huntKilled)
-V.Killed(pig,9)
+Claims.Killed({},3);assert(not t.huntKilled)
+Claims.Killed(pig,9)
 o.fauna={[raw]="werepig_loot/9/2",[skin]="werepig_loot/9/1",[foreignMeat]="werepig_loot/8/1"}
-assert(V.IsFieldStock(raw) and not V.IsFieldStock(foreignMeat))
+assert(Claims.IsFieldStock(raw) and not Claims.IsFieldStock(foreignMeat))
 pig.components.health.IsDead=function()return true end
 local cargo={meat=0,pigskin=0}
 local natives=inv.Has
@@ -361,6 +388,11 @@ local ret=plan()
 assert(ret.stage=="return" and not V.Work(h,s,ret,0))
 local unload=plan()
 assert(unload.stage=="unload" and unload.entity==salt)
+Claims.Stored({actor={}},"meat",2)
+Claims.Stored(h,"pigskin",0)
+Claims.Stored(h,"monstermeat",4)
+assert(t.unload.meat==2 and t.unload.pigskin==1 and not next(t.stored),
+    "only this actor's confirmed transfers of checked-in cargo count")
 assert(not V.Work(h,s,unload,0) and not t.stored.meat,"a rejected native transfer does not count as delivery")
 salt.components.container.busy=true
 assert(not V.Work(h,s,unload,0),"a teammate opening the box cancels an already selected deposit")
@@ -368,7 +400,13 @@ salt.components.container.busy=nil
 assert(V.Work(h,s,plan(),0) and t.stored.meat==2)
 local delivered=V.Save(o);V.Restore(o,delivered,live);t=V.Trip()
 assert(t.huntKilled==9 and t.homeLoot.meat==2 and t.stored.meat==2 and not t.unload.meat)
-unload=plan();assert(unload.entity==box and unload.row.id=="pigskin" and V.Work(h,s,unload,0))
+unload=plan();assert(unload.entity==box and unload.row.id=="pigskin")
+-- A higher priority chore can interrupt the trip and ordinary storage can
+-- put the skin away before the village worker resumes.
+local row=unload.row
+assert(storage.Put(h,row.src,row.slot,row.item,row.store,row.n)==1)
+assert(t.stored.pigskin==1 and not t.unload.pigskin,"all confirmed home deposits settle the same cargo")
+assert(not V.Work(h,s,unload,0) and t.stored.pigskin==1,"a stale unload cannot claim it twice")
 assert(V.Work(h,s,plan(),0)=="completed")
 local last=o.pigVillage.last
 assert(last.huntKilled==9 and last.huntLoot.meat==2 and last.lootPicked.pigskin==1 and last.stored.pigskin==1

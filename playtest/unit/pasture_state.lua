@@ -270,7 +270,7 @@ owner.pastures={sites={}}
 home=Vector3(0,0,0);actor.p=home;seen={};bag=0;manureTarget=0;teamReserve=0;advance()
 TheWorld.Map.GetTileAtPoint=function(_,x)return x>34 and WORLD_TILES.SAVANNA or 1 end
 TheWorld.Pathfinder.IsClear=function()return true end
-package.loaded.wicker_trade_search={LocalRoute=function(_,pos)return pos.z==0 and pos.x>actor.p.x end}
+package.loaded.wicker_survey_routes={LocalRoute=function(_,pos)return pos.z==0 and pos.x>actor.p.x end}
 local order={kind="pasture_manure",id=9}
 house.playerOrder=order
 s={home=home,speed=6}

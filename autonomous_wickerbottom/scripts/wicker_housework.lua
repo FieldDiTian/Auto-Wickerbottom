@@ -39,15 +39,14 @@ local House = {
 House.materialSources=Materials.Visible
 House.__index = House
 local EXCLUDE = {"INLIMBO", "FX", "NOCLICK", "fire", "burnt"}
-local GARDEN = { grass=true, depleted_grass=true, sapling=true, sapling_moon=true, monkeytail=true, bananabush=true,
-    rock_avocado_bush=true, berrybush=true, berrybush2=true, berrybush_juicy=true }
+local Garden=require("wicker_garden")
+local GARDEN=Garden.Plants
 -- Fruit bushes at home are picked whenever ripe, whatever the stock: the
 -- player planted them to be harvested, and a picked bush regrows sooner.
 -- Grass, saplings and the rest of the home garden are picked whenever ripe
 -- too, as long as home storage can take the product.
-local ORCHARD = { bananabush=true, rock_avocado_bush=true, berrybush=true, berrybush2=true, berrybush_juicy=true }
-House.Orchard = ORCHARD
-local ORCHARD_REACH = 40
+local ORCHARD=Garden.Orchard
+House.Orchard=ORCHARD
 local produce={cutgrass=true,twigs=true,cutreeds=true,berries=true,berries_juicy=true,cave_banana=true,rock_avocado_fruit=true}
 House.Produce = produce
 -- Loose building materials lying around home are tidied into its chests.
@@ -193,9 +192,9 @@ function House:scan(home)
         self.nearby = home and require("wicker_home_range").Entities(home,Storage.RADIUS,EXCLUDE,nil,nil,TILE_SCALE)
             or TheSim:FindEntities(center.x,0,center.z,12,nil,EXCLUDE)
         -- Players often plant fruit bushes in a ring just outside the base.
-        -- Count those up to ORCHARD_REACH from home as home plants too.
+        -- Count those up to Garden.Reach from home as home plants too.
         if home then
-            for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,ORCHARD_REACH,nil,EXCLUDE,{"plant","bush"})) do
+            for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,Garden.Reach,nil,EXCLUDE,{"plant","bush"})) do
                 if ORCHARD[v.prefab] and v:GetPosition():DistSq(home)>Storage.RADIUS^2 then self.nearby[#self.nearby+1]=v end
             end
         end
@@ -304,7 +303,7 @@ function House:observe(home)
             end
             if (GARDEN[v.prefab] or v:HasTag("farm_plant") and not v:HasTag("farm_plant_killjoy"))
                 and v:HasTag("pickable") then
-                local food=v:HasTag("farm_plant") or string.find(v.prefab,"berrybush",1,true)
+                local food=v:HasTag("farm_plant") or Garden.Berries[v.prefab]
                     or v.prefab=="bananabush"
                 local crop=v:HasTag("farm_plant")
                 local product=BookHarvest.Product(v)
@@ -341,13 +340,13 @@ function House:observe(home)
             if home and LITTER[v.prefab] and item and not item.owner and item.canbepickedup and not v:HasTag("NOCLICK")
                 and (not s.litter or actor:GetDistanceSqToInst(v)<s.litter.distance^2)
                 and require("wicker_home_range").Contains(home,v:GetPosition(),Storage.RADIUS)
-                and not require("wicker_pig_village").IsFieldStock(v)
+                and not require("wicker_pig_claims").IsFieldStock(v)
                 and not Giants.LeaveMixed(TheWorld.components.wicker_hearth,v)
                 and inv:CanAcceptCount(v,1)>0 and Storage.Destination(self,v,1)~=nil then
                 s.litter=target(v)
             end
             if wantsLoose and not s.loot and item and not item.owner and Materials.LocalDrop(actor,home,v)
-                and not require("wicker_pig_village").IsFieldStock(v)
+                and not require("wicker_pig_claims").IsFieldStock(v)
                 and not Giants.LeaveMixed(TheWorld.components.wicker_hearth,v) and (home and STOCK[v.prefab] or
                 not home and (STOCK[v.prefab] or food)) and inv:CanAcceptCount(v,1)>0 then
                 s.loot=target(v)
@@ -367,8 +366,12 @@ function House:observe(home)
     s.feedSeconds=(counts.beefalofeed or 0)>0 and 3 or feedInPot and feedInPot+3 or TUNING.BASE_COOK_TIME+6
     local Spread=require("wicker_observe_spread")
     local fresh=self.observeFresh or {}
-    s.field=home and Spread.Run(self,"farm",fresh.farm,function() return Farm.Observe(self,home,counts) end,
-        function() return self.farmStatus end,function(status) self.farmStatus=status end)
+    if home then
+        s.field,self.farmStatus=Spread.Run(self,"farm",fresh.farm,function()
+            local plan=Farm.Observe(self,home,counts)
+            return plan,self.farmStatus
+        end,self.farmSubject)
+    end
     s.partialPot=home and require("wicker_partial_pot").Observe(self,home)
     s.kitchen=home and require("wicker_cooking").Leftover(self,need)~=nil
     if home then

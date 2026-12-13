@@ -133,4 +133,26 @@ clock=clock+Spread.TTL
 runs={}
 pass(12); pass(12); pass(12)
 assert(runs.a==1 and runs.b==1 and runs.c==1,"after 10 seconds each observer refreshes once, in turn")
+local scans=0
+local function observe(_,s)
+    scans=scans+1
+    s.extra,s.pen,s.check=s.input,false,observer
+    s.alternate={entity=entity()}
+    return nil
+end
+local function survey(input,scope)
+    local s={input=input,pen=true}
+    Spread.Begin(house,12,home)
+    assert(Spread.Observe(house,"survey",true,s,observe,scope)==nil)
+    Spread.End(house)
+    assert(s.pen==false and s.check==observer and s.input==input)
+    return s.extra,s.alternate
+end
+assert(survey("one","order 1")=="one")
+assert(survey("two","order 1")=="one" and scans==1)
+assert(survey("three","order 2")=="three" and scans==2)
+local current,alt=survey("four",nil)
+assert(current=="four" and scans==3)
+alt.entity.valid=false
+assert(survey("five",nil)=="five" and scans==4,"a secondary plan must recheck its target too")
 print("observe_spread ok")

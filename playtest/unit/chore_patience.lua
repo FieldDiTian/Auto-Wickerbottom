@@ -21,42 +21,42 @@ local function eligibleOther(other)
     return other.priority>0 or other.continues or not held
 end
 
--- She tills one site, then runs out of seed: the farm parks and holds her.
-local farm=job("farm",2,"field-1")
-m:Consider(choose({farm}),now)
-m:BeginStep("TILL",nil,4)
-m:Confirm(true,"tilled",now)
-m:Park("plot still needs care but supplies or target are unavailable",3,"farm_inputs",1,now)
+-- A routine resource trip holds the worker while waiting for its inputs.
+local resources=job("resources",2,"pig_village/1")
+m:Consider(choose({resources}),now)
+m:BeginStep("PACK",nil,4)
+m:Confirm(true,"packed",now)
+m:Park("waiting for supplies",3,"resources_inputs",1,now)
 local cook=job("collect_dishes",1)
 m:ReleaseStale()
-assert(m:Chore() and m:Chore().id=="farm" and not eligibleOther(cook),"a fresh wait still holds the chore")
+assert(m:Chore() and m:Chore().id=="resources" and not eligibleOther(cook),"a fresh wait still holds the chore")
 
 -- Re-checks that park again without progress do not restart the clock.
 clock=30
-m:Begin(farm,now)
-m:Park("plot still needs care but supplies or target are unavailable",3,"farm_inputs",1,now)
+m:Begin(resources,now)
+m:Park("waiting for supplies",3,"resources_inputs",1,now)
 m:ReleaseStale()
 assert(m:Chore(),"30 s is within patience")
 clock=40
 m:ReleaseStale()
-assert(not m:Chore() and m.paused.farm and m.paused.farm.confirmed==1,"released after 40 s, progress kept")
+assert(not m:Chore() and m.paused.resources and m.paused.resources.confirmed==1,"released after 40 s, progress kept")
 assert(eligibleOther(job("collect_dishes",1)),"another chore may now start")
 
--- When the seeds arrive the farm resumes from its paused record.
-m:Begin(farm,now)
+-- When supplies arrive the trip resumes from its paused record.
+m:Begin(resources,now)
 assert(m.current.confirmed==1)
-m:BeginStep("PLANT",nil,2)
-assert(m:Chore() and m:Chore().id=="farm","a new step holds the worker again")
-m:Confirm(true,"planted",now)
+m:BeginStep("GIVE",nil,2)
+assert(m:Chore() and m:Chore().id=="resources","a new step holds the worker again")
+m:Confirm(true,"fed",now)
 assert(next(m.stuck)==nil,"progress clears the patience clock")
 
 -- A confirmed step during the wait restarts the patience window.
-m:Park("waiting for water",3,"farm_inputs",2,now)
+m:Park("waiting for bait",3,"resources_inputs",2,now)
 clock=70
-m:Begin(farm,now)
-m:BeginStep("WATER",nil,2)
-m:Confirm(true,"watered",now)
-m:Park("waiting for water",3,"farm_inputs",2,now)
+m:Begin(resources,now)
+m:BeginStep("DROP",nil,2)
+m:Confirm(true,"dropped",now)
+m:Park("waiting for bait",3,"resources_inputs",2,now)
 clock=100
 m:ReleaseStale()
 assert(m:Chore(),"30 s since the last progress")
@@ -88,3 +88,46 @@ clock=400
 m:ReleaseStale()
 assert(m.paused.player_order and not m.paused.player_order.chore and not m.stuck.player_order)
 print("PASS a stuck chore holds the worker for 40 s, then other chores may run; progress and Guide orders are unaffected")
+
+-- Farm waits release immediately, even when parked by a retry callback.
+m=Machine.new(function() return clock end,function() end)
+m:Begin(choose({job("farm",2,"field-1")}),now)
+m:BeginStep("TILL",nil,4)
+m:Confirm(true,"tilled",now)
+m:Park("waiting for seeds",3,"farm_inputs",1,now)
+assert(not m:Chore() and not m.stuck.farm and m.paused.farm.confirmed==1)
+
+local function failAt(guid)
+    local o=job("harvest",2)
+    o.target={entity={GUID=guid,prefab="berrybush"}}
+    require("robot/tasks").Bind(o,{})
+    m:Reconcile({harvest=o},now)
+    m:ReleaseStale()
+    m:Consider(choose({o}),now)
+    m:BeginStep("PICK","berrybush",3)
+    m:Confirm(false,"target changed",now)
+end
+clock=0
+failAt(101)
+clock=38
+failAt(102)
+clock=40
+m:ReleaseStale()
+assert(m:Chore() and m.stuck.harvest.at==38,"a new target owns its whole patience window")
+clock=78
+m:ReleaseStale()
+assert(not m:Chore() and m.paused.harvest)
+failAt(103)
+m:Defer("harvest",true,20,"blocked")
+m:Reconcile({},now)
+for _,tab in ipairs({m.stuck,m.stalls,m.paused,m.blocked,m.retries,m.subjects}) do
+    assert(not tab.harvest,"retirement drops all target-specific state")
+end
+
+failAt(104)
+m:Defer("harvest","input",40,"blocked")
+local otherHome={homeX=20,homeZ=0}
+local candidate=job("harvest",2,104)
+m:Reconcile({harvest=candidate},otherHome)
+assert(m:Available("harvest","input") and not m:Chore() and not m:NextRetry(clock),
+    "old-home delays must clear before the new home's admission check")

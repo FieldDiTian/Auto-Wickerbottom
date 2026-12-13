@@ -51,7 +51,7 @@ local function clothing(house, season)
 end
 
 local PURSUIT_STALEMATE=30
-function Survival.Danger(actor)
+local function immediateDanger(actor)
     if Ghost.Status(actor) then return "ghost" end
     if not actor._wickerWatchCombat then
         actor._wickerWatchCombat=true
@@ -109,6 +109,22 @@ function Survival.Danger(actor)
     if temperature:IsOverheating() then return "hot" end
     local animal=Pond.Observe(actor)
     if animal then return "pond_animals",animal end
+end
+
+-- Resolve the whole threat picture before arbitration. Only the pursuit
+-- detector above can retain an earlier target. A taunting hound has its own
+-- short, targetless animation window.
+function Survival.Danger(actor,house,home)
+    local danger,threat=immediateDanger(actor)
+    if not house or danger=="ghost" then return danger,threat end
+    if not danger and house.rewarming and actor.components.temperature:GetCurrent()<8 then danger="cold" end
+    local raid=require("wicker_raid").Observe(actor,home)
+    if raid and danger=="pond_animals" then return nil,nil,raid end
+    if not danger and not raid then
+        local hound=Combat.Lingering(house)
+        if hound then return "pursuit",hound end
+    end
+    return danger,threat,raid
 end
 
 local function portable(actor)

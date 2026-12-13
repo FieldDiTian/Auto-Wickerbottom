@@ -1,7 +1,7 @@
 -- One real player travels through a paired sinkhole, follows short observed
 -- stretches of walkable ground and returns to the same surface pantry.
 local Fuel=require("wicker_light_fuel")
-local Search=require("wicker_trade_search")
+local Routes=require("wicker_survey_routes")
 local Rations=require("wicker_rations")
 local Storage=require("wicker_inventory")
 local Equipped=require("wicker_equipped_light")
@@ -127,7 +127,7 @@ local function openLeg(h,point)
     if h.actor:HasTag("playerghost") then
         return require("wicker_ghost_search").Open(h.actor,h.actor:GetPosition(),point)
     end
-    return Search.LocalRoute(h,point)
+    return Routes.LocalRoute(h,point)
 end
 -- Native collision allows a small visual overhang outside a land tile. The
 -- pathfinder rejects every path from this starting tile, including the step
@@ -269,7 +269,7 @@ local function nextSurvey(h,t,anchor)
         local q=Vector3(pos.x+STEP*math.cos(angle),0,pos.z+STEP*math.sin(angle))
         local cell=key(q)
         local limit=cave() and (60+t.goal) or t.surfaceRadius or 65
-        if cell~=k and not visited[cell] and q:DistSq(anchor)<=limit^2 and Search.LocalRoute(h,q) then
+        if cell~=k and not visited[cell] and q:DistSq(anchor)<=limit^2 and Routes.LocalRoute(h,q) then
             local rank=q:DistSq(anchor)-i*.1
             if not score or rank>score then best,score=q,rank end
         end
@@ -283,11 +283,11 @@ local function chooseFlower(h,t)
         if Fuel.IsBulbPlant(v) and v.components.pickable:CanBePicked() and h:available(v) then
             local yield=v.components.pickable.numtoharvest or 1
             if yield>room or t.picked+yield>80 then
-                tooLarge=tooLarge or Search.LocalRoute(h,v:GetPosition())
+                tooLarge=tooLarge or Routes.LocalRoute(h,v:GetPosition())
             else
                 local value=yield*3-distance(h,v:GetPosition())
                 if t.picked+yield>t.goal then value=value-100 end
-                if (not rank or value>rank) and Search.LocalRoute(h,v:GetPosition()) then best,rank=v,value end
+                if (not rank or value>rank) and Routes.LocalRoute(h,v:GetPosition()) then best,rank=v,value end
             end
         end
     end
@@ -651,7 +651,7 @@ function Exp.Work(h,s,p)
                 and beforePlant<=Fuel.BulbPackRoom(h) and t.picked+beforePlant<=80
                 and exit and total>returnFuel(h,t,exit:GetPosition())+10
                 and Equipped.Active(h.actor) and Fuel.IsBulbPlant(plant) and plant.components.pickable:CanBePicked()
-                and Search.LocalRoute(h,plant:GetPosition())
+                and Routes.LocalRoute(h,plant:GetPosition())
         end
         return h:action(plant,ACTIONS.PICK,nil,needed,function(a)
             if counted or travel.trip~=t then return false end

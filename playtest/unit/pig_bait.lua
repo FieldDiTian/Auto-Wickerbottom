@@ -6,7 +6,7 @@ TUNING={ROCK_FRUIT_LOOT={RIPE_CHANCE=.65}}
 local yes=function()return true end
 local Bait=require("wicker_pig_bait")
 local cold=false
-package.loaded.wicker_stone_fruit={Pantry=function()return {hasSalt=cold,target=20} end,
+package.loaded.wicker_stone_pantry={Inspect=function()return {hasSalt=cold,target=20} end,
     BaitAvailable=function(v)return v.components.perishable:IsSpoiled() end}
 package.loaded.wicker_inventory={IsSalt=function(v)return v.prefab=="saltbox" or v.salt==true end}
 package.loaded.wicker_light_fuel={BulbReserve=function(h)return h.reserve.lightbulb+2 end}

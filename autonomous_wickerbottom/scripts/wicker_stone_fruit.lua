@@ -117,10 +117,7 @@ local function shortage(h,s,pantry)
     return 0
 end
 
-local function isBait(v)
-    local village=package.loaded.wicker_pig_village
-    return village and village.IsBait and village.IsBait(v)
-end
+local Claims=require("wicker_pig_claims")
 
 -- Ripe home bushes feed an unfinished salt-box batch. A crumbled bush keeps
 -- its pickable flag without a product, so only a real stone-fruit yield counts.
@@ -145,7 +142,7 @@ local function observe(h,s,live,preview,pieGap,rolls,pot)
     local area=live and groundAt(s.home,28) or h.nearby or {}
     for _,v in ipairs(area) do
         if (v.prefab==ripe or v.prefab==shell or v.prefab==sprout or v==h.stoneOutput) and loose(v)
-            and v:GetPosition():DistSq(s.home)<=28^2 and h:available(v) and not isBait(v) and safe(h,v) then
+            and v:GetPosition():DistSq(s.home)<=28^2 and h:available(v) and not Claims.IsFieldStock(v) and safe(h,v) then
             if v.prefab==ripe and (not pieGap or require("wicker_pie_batch").LooseUsable(h,v,pot)) and nearer(v,raw) then raw=v
             elseif v.prefab==shell then
                 looseCount=looseCount+size(v)

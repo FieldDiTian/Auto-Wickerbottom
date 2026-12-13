@@ -49,6 +49,7 @@
 --   retreating=true     a retreat does not by itself keep the record relevant
 --   relevant(record,c,id) whether a record not offered this pass stays relevant
 --   absent(record,c)    park spec {reason,delay,signal,key,release} when not offered
+--   harvest(order) wake on the next crop after a native pick
 --   releaseOnPark(record) a parked record stops holding the worker
 --   wakeOnPark(signal,c) re-rank on the next frame after parking
 --   onTake(record,o)    copy option facts into the record when taken
@@ -120,11 +121,13 @@ end
 ---------------------------------------------------------------- Guide
 task("force_move",{precedence=8,momentum=false,stallExempt=true,guideTrip=true,
     guide=function(s) return s.moveOrder~=nil end})
+local function orderSite(order) return "quill/"..order.id end
 task("player_order",{precedence=7,command=true,momentum=false,guideTrip=true,
+    harvest=function(order) return order and order.kind=="harvest" and not order.cancel end,
     guide=function(s) return not s.moveOrder and s.playerOrder~=nil end,
     queued=function(c) return c.survivor.playerOrder~=nil end,
     bind=function(entry)
-        entry.subject="quill/"..entry.target.id
+        entry.subject=orderSite(entry.target)
         entry.binding={site=entry.subject}
     end,
     inputs=function(o,s)
@@ -271,7 +274,7 @@ task("equip_backpack",{momentum=false})
 task("flingomatic",{})
 
 ---------------------------------------------------------------- Home
-task("farm",{garden=true,
+task("farm",{harvest=true,garden=true,
     -- A field round can include several native tasks and a trip to the pond.
     -- Keep other chores in the list in case no action in this round can start.
     rankTier=function(o) return o.target and o.target.continuing and 2.5 or o.tier end,
@@ -308,7 +311,7 @@ task("farm",{garden=true,
     absent=function(_,c)
         if c.house.farmStatus=="blocked" then
             return {reason="plot still needs care but supplies or target are unavailable",delay=3,
-                signal="farm_inputs",key=c.signature(nil,c.s,"farm_inputs",c.house),release=true}
+                signal="farm_inputs",key=c.signature(nil,c.s,"farm_inputs",c.house)}
         end
     end,
     -- Likewise a field waiting for its pond, rain or growth.
@@ -319,7 +322,7 @@ task("fertilize_transplant",{cutsIn=true,
         if betweenFieldSteps(s) or o.target and o.target.held and not s.foodUrgent then return 3 end
         return -1
     end})
-task("harvest",{individual=true,farmScanYields=true,
+task("harvest",{harvest=true,individual=true,farmScanYields=true,
     garden=function(target) return target and target.staple end,
     precedence=function(s) return betweenFieldSteps(s) and 3 or 0 end,
     cutsIn=function(s,o) return not (s.need=="hunger" and o.target and o.target.food) end})
@@ -374,7 +377,7 @@ task("timber_cleanup",{
     goal=function(_,c)
         if not c.s.timber and not next(c.survivor.timberSites or {}) then return "grove cleared" end
     end})
-task("harvest_book",{
+task("harvest_book",{harvest=true,
     bind=function(entry)
         entry.subject="book_harvest/"..entry.target.id
         entry.binding={site=entry.subject}
@@ -427,6 +430,14 @@ end
 local function field(id,name)
     local t=Tasks.Get(id)
     return t and t[name]
+end
+
+function Tasks.MatchesOrder(record,order)
+    return order and record and record.id=="player_order" and record.binding and record.binding.site==orderSite(order)
+end
+
+function Tasks.Harvest(record,order)
+    return value(field(record.id,"harvest"),Tasks.MatchesOrder(record,order) and order or nil)
 end
 
 function Tasks.Precedence(s,o)

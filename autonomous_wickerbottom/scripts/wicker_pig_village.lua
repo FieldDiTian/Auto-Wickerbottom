@@ -1,8 +1,10 @@
 -- Village trips remember actual sites, paid feed, native consumption and
 -- collected output. Undelivered ingredients never count as harvested manure.
 local V={}
+local Claims=require("wicker_pig_claims")
+local lootUnits=Claims.LootUnits
 local Bait=require("wicker_pig_bait")
-local Search=require("wicker_trade_search")
+local Routes=require("wicker_survey_routes")
 local Field=require("wicker_pig_field")
 local Hunt=require("wicker_werepig_hunt")
 local Gear=require("wicker_village_gear")
@@ -31,70 +33,43 @@ end
 -- follower and not fighting. The game hibernates entities away from
 -- players, so a pig at a village nobody is near never counts.
 local function eligible(v)
-    return v.prefab=="pigman" and v:IsValid() and v.components.werebeast and not Hunt.Protected(v)
-        and not v.components.health:IsDead() and not v:IsAsleep() and not v.components.werebeast:IsInWereState()
-        and not Field.Leader(v) and (v.components.werebeast.triggeramount or 0)==0
-        and not v.components.combat.target and not (v.components.sleeper and v.components.sleeper:IsAsleep())
+    return v.prefab=="pigman" and v:IsValid() and v.components.werebeast and not Claims.Protected(v)
+        and not v.components.health:IsDead() and Field.Active(v) and not v.components.werebeast:IsInWereState()
+        and (v.components.werebeast.triggeramount or 0)==0
+        and not v.components.combat.target
 end
 -- Manure runs go to the active pig nearest home, wherever it stands: pigs
--- wander and need no village. At least 40 from home, so the werepig never
--- fights at home. A spot where a recent run failed waits for its retry.
+-- wander and need no village, and one by the house serves as well as any.
+-- A spot where a recent run failed waits for its retry.
 V.PIG_RANGE=120
-local function pigSite(h,s,book)
-    local best,d
-    for _,v in ipairs(TheSim:FindEntities(s.home.x,0,s.home.z,V.PIG_RANGE,{"pig"},omit)) do
+-- Only the search centre and the ranking change between planning, tracking
+-- and the final check. Range and retry are always relative to the same home.
+local function nearestPig(home,book,center,radius,focus,limit)
+    local best,d=nil,limit and limit^2
+    for _,v in ipairs(TheSim:FindEntities(center.x,0,center.z,radius,{"pig"},omit)) do
         local p=v:GetPosition()
-        local dd=p:DistSq(s.home)
+        local dd=p:DistSq(focus or center)
         local old=book.sites[coords(p)]
-        if dd>40^2 and (not d or dd<d) and not (old and old.retry and old.retry>clock()) and eligible(v) then best,d=v,dd end
+        if (not d or dd<d) and p:DistSq(home)<=V.PIG_RANGE^2
+            and not (old and old.retry and old.retry>clock()) and eligible(v) then best,d=v,dd end
     end
+    return best
+end
+local function pigSite(s,book)
+    local best=nearestPig(s.home,book,s.home,V.PIG_RANGE)
     if not best then return end
     local p=best:GetPosition()
     return {key=coords(p),x=p.x,z=p.z,vx=p.x,vz=p.z}
 end
--- Keep the trip's goal on the nearest active pig around it as the pig walks.
-local function follow(site)
-    local p=pt(site)
-    local best,d
-    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,40,{"pig"},omit)) do
-        local dd=v:GetPosition():DistSq(p)
-        if eligible(v) and (not d or dd<d) then best,d=v,dd end
-    end
-    if best then
-        local q=best:GetPosition()
-        site.x,site.z,site.vx,site.vz=q.x,q.z,q.x,q.z
-    end
-    return best
+local function visiblePig(h,s,book,site)
+    return nearestPig(s.home,book,h.actor:GetPosition(),30,pt(site),32)
 end
 function V.Remember(h,home,danger)
     if not home or not h.actor.Transform then return end
-    local here=h.actor:GetPosition()
-    if h.villageScan and GetTime()<h.villageScan then return end
-    h.villageScan=GetTime()+3
-    local book=stock()
-    for _,v in ipairs(TheSim:FindEntities(here.x,0,here.z,28,nil,omit,{"structure","king"})) do
-        if v.prefab=="pigking" or v.prefab=="pighouse" and v._wickerPigHut=="wild" then
-            local p=v:GetPosition()
-            if p:DistSq(home)>40^2 then
-                local k=coords(p)
-                book.sites[k]=book.sites[k] or {key=k,x=p.x,z=p.z,vx=here.x,vz=here.z}
-            end
-        end
-    end
-    -- Trade's pigKing cache comes only from the survivor's own sight.
-    local king=owner().pigKing
-    if king and king.visitX and home:DistSq(pt(king))>40^2 then
-        local k=coords(king)
-        book.sites[k]=book.sites[k] or {key=k,x=king.x,z=king.z,vx=king.visitX,vz=king.visitZ}
-    end
-    local t=book.trip
+    local t=stock().trip
     if t and (danger=="ghost" or danger=="fire" or danger=="cold" or danger=="hot") then t.back=danger end
 end
 
--- Manure runs follow active pigs, not remembered villages, and a village
--- nobody stands near has only hibernating pigs. Scouting for one never
--- makes a run possible.
-function V.NeedsSurvey() return false end
 local function viableBatch(h,s,site)
     local order=h.playerOrder
     if order and order.kind=="manure" then
@@ -119,20 +94,14 @@ function V.StoneBait(h,s,gap)
     if not s.home or not h.eachStock or gap<=0 or meat(h,s)<4 then return 0 end
     local book=owner().pigVillage
     if not book or book.trip then return 0 end
-    local site=pigSite(h,s,book)
+    local site=pigSite(s,book)
     if not site or h.actor:GetPosition():DistSq(s.home)>28^2 then return 0 end
     local _,one=budget(h,s,site,40)
     if not window(s,one) then return 0 end
     local _,two=budget(h,s,site,80)
     return Bait.StoneNeeded(h,s.counts,one-1.7*40,window(s,two) and 80 or 40)
 end
-function V.IsBait(item)
-    local b=owner().pigVillage
-    return b and b.trip and b.trip.bait[item] and not item.components.inventoryitem.owner or false
-end
-local Claims=require("wicker_pig_claims")
-local lootUnits=Claims.LootUnits
-V.Trip,V.OwnRecruit,V.Killed,V.IsFieldStock=Claims.Trip,Claims.OwnRecruit,Claims.Killed,Claims.IsFieldStock
+V.Trip=Claims.Trip
 function V.TripSite()
     local b=owner().pigVillage
     return b and b.trip and pt(b.sites[b.trip.site])
@@ -144,43 +113,8 @@ local encounter
 function V.SpawnedManure(item)
     if currentMeal then currentMeal[#currentMeal+1]=item end
 end
-local function claim(t,kind,item,n)
-    t[kind][item]=n
-    if not item.ListenForEvent or item._wickerVillageClaim then return end
-    item._wickerVillageClaim=true
-    item:ListenForEvent("onputininventory",function(v)
-        local trip=V.Trip()
-        if trip then trip.bait[v],trip.poop[v]=nil,nil end
-    end)
-end
--- Observe only actual native changes involving our already marked ground
--- stacks. Never claim a teammate's stack if auto-stacking mixes ownership.
-function V.WatchStackable(class)
-    if class._wickerVillageStacks then return end
-    class._wickerVillageStacks=true
-    local put=class.Put
-    class.Put=function(self,donor,...)
-        local t=V.Trip()
-        local receiver=self.inst
-        local kind=receiver.prefab=="poop" and "poop" or "bait"
-        local ledger=t and t[kind]
-        if not ledger or not ledger[receiver] and not ledger[donor] then return put(self,donor,...) end
-        local old,amount=self:StackSize(),units(donor)
-        local ours,source=ledger[receiver]==old,ledger[donor]==amount
-        local function reconcile(...)
-            local moved=self:StackSize()-old
-            if moved>0 then
-                ledger[receiver]=ours and source and old+moved or nil
-                ledger[donor]=source and donor:IsValid() and amount>moved and amount-moved or nil
-            end
-            return ...
-        end
-        return reconcile(put(self,donor,...))
-    end
-end
 local function spend(t,name,n)
-    local o=t.orderId and owner().playerOrder
-    if o and o.id==t.orderId and o.material==name then o.remaining=math.max(0,o.remaining-n) end
+    require("wicker_order_delivery").SpendBait(owner().playerOrder,t.orderId,name,n)
     if t.pack then t.pack[name]=math.max(0,(t.pack[name] or 0)-n) end
 end
 local function followMeals(pig)
@@ -223,7 +157,7 @@ local function followMeals(pig)
             for _,pile in ipairs(spawned) do
                 if pile:IsValid() and not pile.components.inventoryitem.owner and pile:GetPosition():DistSq(v:GetPosition())<1 then
                     t.produced=t.produced+1
-                    if units(pile)==1 then claim(t,"poop",pile,1) end
+                    if units(pile)==1 then Claims.Mark(t,"poop",pile,1) end
                     if wasWere then t.wereProduced=(t.wereProduced or 0)+1 end
                     break
                 end
@@ -231,7 +165,7 @@ local function followMeals(pig)
         elseif food==t.meatItem and (initial~=were.triggeramount or not wasWere and were:IsInWereState()) then
             t.meatEaten=t.meatEaten+1;t.meatItem=nil
             if t.selectedWild and not wasWere and were:IsInWereState() and initial==3
-                and t.given==4 and t.meatEaten==4 and not Hunt.Protected(v) then
+                and t.given==4 and t.meatEaten==4 and not Claims.Protected(v) then
                 t.ownedWere=true
                 if encounter and encounter.trip==t then encounter.arm() end
             end
@@ -249,7 +183,7 @@ function V.ArmDrop(h,pig,item,action)
         h.actor:ListenForEvent("dropitem",function(actor,d)
             local act=actor:GetBufferedAction()
             local current=V.Trip()
-            if not current or not act or act~=h.villageDropAction or not d or not d.item then return end
+            if not current or not act or act~=h.villageDropAction or act.wickerBaitTrip~=current or not d or not d.item then return end
             local dropped=d.item
             if dropped.prefab~=act.wickerBaitName then return end
             h.villageDropAction=nil
@@ -259,10 +193,10 @@ function V.ArmDrop(h,pig,item,action)
             current.dropped=current.dropped+n
             spend(current,dropped.prefab,n)
             act.wickerSpentBait=n
-            claim(current,"bait",dropped,n)
+            Claims.Mark(current,"bait",dropped,n)
         end)
     end
-    action.wickerBaitName=item.prefab
+    action.wickerBaitName,action.wickerBaitTrip=item.prefab,trip
     local before=held(h,item.prefab)
     action:AddSuccessAction(function()
         if V.Trip()==trip and not action.wickerSpentBait then
@@ -344,17 +278,6 @@ local function packing(t,meats,baits)
     keep(meats,4);keep(baits,t.batch)
     t.pack=pack
 end
-local function visiblePig(h,site)
-    local pos=h.actor:GetPosition()
-    local nearest,dist
-    for _,v in ipairs(TheSim:FindEntities(pos.x,0,pos.z,30,{"pig"},omit)) do
-        if eligible(v) then
-            local d=v:GetPosition():DistSq(pt(site))
-            if d<32^2 and (not dist or d<dist) then nearest,dist=v,d end
-        end
-    end
-    return nearest
-end
 local function choice(site,stage,goal,d,seconds,row)
     return {kind="pig_village",stage=stage,site=site,goal=goal,stockSite="pig_village/"..site.key,
         distance=d,seconds=4,roundTrip=seconds,stayAtSite=true,following=stage~="prepare",observeHere=stage=="select_pig" or stage=="watch",urgency=stage=="return" and 78 or 70,
@@ -369,7 +292,7 @@ local function waypoint(h,goal)
     for _,length in ipairs({math.min(17,distance),math.min(8,distance)}) do
         for _,offset in ipairs({0,.45,-.45,.9,-.9}) do
             local q=Vector3(p.x+length*math.cos(angle+offset),0,p.z+length*math.sin(angle+offset))
-            if q:DistSq(goal)<p:DistSq(goal) and Search.LocalRoute(h,q) then return q end
+            if q:DistSq(goal)<p:DistSq(goal) and Routes.LocalRoute(h,q) then return q end
         end
     end
 end
@@ -377,7 +300,7 @@ end
 -- search. Retrace the actual outbound walk if the return aims at the same base.
 local function knownRoad(h,home,site)
     local best,length
-    for _,road in ipairs(Search.TradePaths(owner(),home,pt(site))) do
+    for _,road in ipairs(Routes.TradePaths(owner(),home,pt(site))) do
         local d,prev=0,home
         for _,v in ipairs(road.points) do local q=pt(v); d=d+prev:Dist(q);prev=q end
         d=d+prev:Dist(pt(site))
@@ -441,7 +364,7 @@ local function huntContext(h,s,t,nearDanger,exit)
             if V.Trip()~=t or not t.ownedWere or t.back or t.parked or t.huntKilled or s.hounds
                 or pack and (pack:GetWarning() or pack:GetAttacking())
                 or not pig or pig~=t.pig or not pig:IsValid() or pig.components.health:IsDead()
-                or not pig.components.werebeast:IsInWereState() or Hunt.Protected(pig) then return false end
+                or not pig.components.werebeast:IsInWereState() or Claims.Protected(pig) then return false end
             return t.dropped>=t.batch and ((t.wereProduced or 0)>0 or V.Ground(t,pig)>0)
                 and not nearDanger(pig:GetPosition(),h.actor,pig)
                 and not Field.Unsafe(h,s,pig,exit)
@@ -449,7 +372,7 @@ local function huntContext(h,s,t,nearDanger,exit)
         readyToStrike=function() return (t.wereProduced or 0)>0 end,
         hasBait=function() return pig:IsValid() and V.Ground(t,pig,true)>0 end,
         canFinish=function() return (t.wereProduced or 0)>=t.batch or pig:IsValid() and V.Ground(t,pig,true)==0 end,
-        exit=function() return exit(h,pig) end,
+        exit=function() return exit(h,pig,s.home) end,
         onHit=function() t.huntHits=(t.huntHits or 0)+1 end,
         onWithdraw=function() t.huntWithdrawals=(t.huntWithdrawals or 0)+1 end,
     }
@@ -482,7 +405,7 @@ function V.Observe(h,s,gap,manurePlan,nearDanger,exit)
     local book=owner().pigVillage
     if not book then return end
     local t=book.trip
-    local site=t and book.sites[t.site] or pigSite(h,s,book)
+    local site=t and book.sites[t.site] or pigSite(s,book)
     if not site then return end
     local here=h.actor:GetPosition()
     local order=h.playerOrder and h.playerOrder.kind=="manure" and h.playerOrder
@@ -523,9 +446,15 @@ function V.Observe(h,s,gap,manurePlan,nearDanger,exit)
     if not t.back and (gap<=0 and not paid(t) or s.hounds or here:DistSq(s.home)>28^2 and
         not window(s,back/math.max(s.speed or 6,1)+12) or s.home.x~=t.hx or s.home.z~=t.hz) then t.back="conditions changed" end
     if t.back then return choice(site,"return",s.home,back,back/math.max(s.speed or 6,1)+3) end
+    local seeking=not t.pig and not t.startedPig and not t.recoverOnly
+    if seeking then
+        local target=nearestPig(s.home,book,pt(site),40)
+        if not target then t.back="no active pig nearby";return choice(site,"return",s.home,back,5) end
+        local q=target:GetPosition()
+        site.x,site.z,site.vx,site.vz=q.x,q.z,q.x,q.z
+        d,seconds=budget(h,s,site,t.batch)
+    end
     if not t.departed then
-        -- The pig may have gone idle or out of reach while she packed.
-        if not follow(site) then t.back="no active pig nearby";return choice(site,"return",s.home,back,5) end
         local batch,hunt=viableBatch(h,s,site)
         t.batch=math.min(t.batch,batch)
         d,seconds=budget(h,s,site,t.batch)
@@ -550,12 +479,12 @@ function V.Observe(h,s,gap,manurePlan,nearDanger,exit)
                 p.name,p.count=r.name,held(h,r.name)+math.min(r.units,t.batch-packed);return p
             end end
         end
-        return choice(site,"depart",arrival(site),d,seconds)
     end
-    if not t.pig and not t.startedPig and not t.recoverOnly then
-        follow(site)
-        if here:DistSq(arrival(site))>12^2 then return choice(site,"outbound",arrival(site),d,seconds) end
-        local pig=visiblePig(h,site)
+    if seeking then
+        if here:DistSq(arrival(site))>12^2 then
+            return choice(site,t.departed and "outbound" or "depart",arrival(site),d,seconds)
+        end
+        local pig=visiblePig(h,s,book,site)
         if pig then local p=choice(site,"select_pig",pig:GetPosition(),0,seconds);p.entity=pig;return p end
         t.back="no unowned active pig at village"
         return choice(site,"return",s.home,back,seconds)
@@ -608,14 +537,19 @@ function V.Work(h,s,p,gap,nearDanger,exit)
     local t=b.trip
     if not t then
         if p.stage~="prepare" or gap<=0 then return false end
+        -- A cached preparation offer can outlive its pig. Do not reserve
+        -- supplies or put the location on cooldown for a stale offer.
+        local site=pigSite(s,b)
+        if not site or site.key~=p.site.key then return false,"pig target changed",1,"pig_activity" end
         local counts=h:counts()
-        local n=viableBatch(h,s,p.site)
+        local n=viableBatch(h,s,site)
         local order=h.playerOrder and h.playerOrder.kind=="manure" and h.playerOrder
         if n<(order and 1 or 40) then return false end
-        local first=p.roundTrip-1.7*n
-        b.sites[p.site.key]=p.site
-        local t={orderId=order and order.id,site=p.site.key,hx=s.home.x,hz=s.home.z,started=clock(),deadline=clock()+p.roundTrip+TUNING.SEG_TIME*4+45,
-            batch=n,batchVersion=1,road=knownRoad(h,s.home,p.site),trace={},
+        local _,roundTrip=budget(h,s,site,n)
+        local first=roundTrip-1.7*n
+        b.sites[site.key]=site
+        local t={orderId=order and order.id,site=site.key,hx=s.home.x,hz=s.home.z,started=clock(),deadline=clock()+roundTrip+TUNING.SEG_TIME*4+45,
+            batch=n,batchVersion=1,road=knownRoad(h,s.home,site),trace={},
             bait={},poop={},lootPicked={},stored={},dropped=0,eaten=0,produced=0,picked=0,meatEaten=0,given=0,
             baseDung=held(h,"poop"),baseLoot={meat=held(h,"meat"),pigskin=held(h,"pigskin")}}
         local meats=Bait.Meat(h,counts,first)
@@ -659,7 +593,8 @@ function V.Work(h,s,p,gap,nearDanger,exit)
         end or nil)
     end
     if p.stage=="select_pig" then
-        if p.entity~=visiblePig(h,p.site) then return false end
+        if not p.entity or p.entity~=visiblePig(h,s,b,p.site) then return false end
+        t.departed=true
         t.pig,t.startedPig,t.selectedWild=p.entity,true,true;followMeals(t.pig)
         return false,"wild village pig observed",.1,"village"
     end
@@ -676,13 +611,7 @@ function V.Work(h,s,p,gap,nearDanger,exit)
         end
         return h:atContainer(p.entity,function()
             local r=current()
-            local n=r and Storage.Put(h,r.src,r.slot,r.item,r.store,r.n) or 0
-            if n<=0 then return false end
-            t.unload[r.id]=t.unload[r.id]-n
-            if t.unload[r.id]<=0 then t.unload[r.id]=nil end
-            t.stored=t.stored or {};t.stored[r.id]=(t.stored[r.id] or 0)+n
-            if t.parked and b.last then b.last.stored=t.stored end
-            return true
+            return r and Storage.Put(h,r.src,r.slot,r.item,r.store,r.n)>0
         end,current,"STORE_VILLAGE_"..string.upper(row.id))
     end
     if p.stage=="collect" then
@@ -720,7 +649,10 @@ function V.Work(h,s,p,gap,nearDanger,exit)
             huntKilled=t.huntKilled,huntLoot=loot,lootPicked=t.lootPicked or {},homeLoot=t.homeLoot or {},stored=t.stored or {},
             huntHits=t.huntHits or 0,huntWithdrawals=t.huntWithdrawals or 0,
             transformed=t.transformed or false,seconds=clock()-t.started,reason=t.back}
-        b.sites[t.site].retry=clock()+(t.picked>0 and 60 or TUNING.SEG_TIME*4)
+        local site=b.sites[t.site]
+        site.retry=clock()+(t.picked>0 and 60 or TUNING.SEG_TIME*4)
+        local key=coords(site)
+        if key~=t.site then b.sites[key]={key=key,x=site.x,z=site.z,retry=site.retry} end
         if next(t.poop) or next(t.bait) or hasLoot(t) or next(t.unload or {}) then
             t.parked=true
         else b.trip=nil end
@@ -736,7 +668,7 @@ function V.Work(h,s,p,gap,nearDanger,exit)
     end
     local a=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,dest)
     a.wickerStep="PIG_VILLAGE_"..string.upper(p.stage)
-    a.validfn=function()return b.trip==t and (p.stage=="return" or not t.back) and Search.LocalRoute(h,dest) end
+    a.validfn=function()return b.trip==t and (p.stage=="return" or not t.back) and Routes.LocalRoute(h,dest) end
     a:AddSuccessAction(function()
         a.wickerEffect=h.actor:GetPosition():DistSq(dest)<=4
         if a.wickerEffect and (p.stage=="depart" or p.stage=="outbound") then
@@ -783,19 +715,8 @@ function V.Restore(o,data,ents)
     t.pig=pig and pig.entity or nil
     local meat=t.meatItem and ents[t.meatItem];t.meatItem=meat and meat.entity or nil
     if not t.batchVersion and not t.departed and not paid(t) then b.trip=nil;return end
-    for _,kind in ipairs({"bait","poop"}) do
-        local claims={}
-        for _,entry in ipairs(t[kind] or {}) do
-            local rec=ents[entry[1]]
-            local v=rec and rec.entity
-            if v and v:IsValid() and v.components.inventoryitem and not v.components.inventoryitem.owner then
-                if units(v)==entry[2] then claims[v]=entry[2] end
-            end
-        end
-        t[kind]=claims
-    end
     b.trip=t
-    for _,kind in ipairs({"bait","poop"}) do for v in pairs(t[kind]) do claim(t,kind,v,t[kind][v]) end end
+    Claims.RestoreField(t,ents)
     if t.pig then followMeals(t.pig) end
 end
 return V

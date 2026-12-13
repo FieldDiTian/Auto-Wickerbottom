@@ -124,10 +124,12 @@ p,s=plan();assert(p.entity==flesh and p.stage=="pickup")
 flesh.valid=false;inv:put(item(raw,1))
 assert(plan().stage=="store","one actual fresh fruit satisfies demand, surplus shells go to storage")
 want=0;pigDemand=1
+if ...=="bait_fixture" then return h,homesite,baitNeeded,function(clock) t=clock end end
 p,s=plan();assert(p.stage=="mine" and Stone.Work(h,s,p))
 pigDemand=0;assert(not valid(),"a new cheaper bait cancels mining")
 local planted=item(raw,1);ground[#ground+1]=planted
-package.loaded.wicker_pig_village={IsBait=function(v)return v==planted end}
+TheWorld.components={wicker_survivor={pigVillage={trip={bait={[planted]=1},poop={}}}}}
+assert(require("wicker_pig_claims").IsFieldStock(planted))
 assert(plan().entity~=planted,"never recover the actual bait dropped for an animal")
 print("PASS real four-slot demand, tied unsafe products, strong pick on one fruit only, reservations, real flesh/rock/sprout, pantry and bait changes")
 

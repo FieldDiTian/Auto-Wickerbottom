@@ -8,8 +8,8 @@ local Materials={IsStaple=Index.IsStaple,LocalDrop=Index.LocalDrop}
 local handPicked={cutgrass=true,twigs=true,cutreeds=true}
 -- These stock plants have a safe hand harvest. The running pickable still
 -- decides which product is ready, how many units it gives, and whether to PICK.
-local safePlants={flower_cave=true,flower_cave_double=true,flower_cave_triple=true,berrybush=true,
-    berrybush2=true,berrybush_juicy=true,bananabush=true,cave_banana_tree=true,rock_avocado_bush=true}
+local safePlants={flower_cave=true,flower_cave_double=true,flower_cave_triple=true,cave_banana_tree=true}
+for name in pairs(require("wicker_garden").Orchard) do safePlants[name]=true end
 
 local function canWork(h,v,row)
     local know=require("wicker_knowledge")

@@ -21,7 +21,7 @@ function Planning.Rank(self,s,now,model)
             return default,model:Predict(target.lane.key,"blocked",0),key,model:Predict(key,"lightUse",0)
         end
         local seconds=model:Predict(key,"seconds",default)
-        local incumbent=m.current and m.current.id==id and m.current or m.paused[id]
+        local incumbent=m:Record(id)
         return History.Remaining(model,incumbent,key,seconds),Learning.FailureRisk(model,key,id,tier),key,model:Predict(key,"lightUse",0)
     end,function(option) return WorkTravel.Cost(model,actor,home,option,s.speed)+Learning.TravelPenalty(option) end)
     local byID={}
@@ -54,8 +54,8 @@ function Planning.Sequence(self,s,now,ranked,byID)
         end)
     end
     local function readiness(option)
-        local b=m.blocked[option.id]
-        return b and signature(option,s,b.signal,self.house)
+        local blocked,signal=m:Blocked(option.id)
+        if blocked then return signature(option,s,signal,self.house) end
     end
     m:ReleaseStale()
     local chore=m:ReconcileChore(byID,not directed and not s.retreat,function(option)
@@ -70,9 +70,7 @@ function Planning.Sequence(self,s,now,ranked,byID)
         local o=held and byID[held.id]
         if not o or not Decision.MayStart(s,o) then return nil end
         if m:Available(o.id,readiness(o)) then return held end
-        local b=m.blocked[o.id]
-        local st=m.stalls[o.id]
-        if b and b.signal and not (st and st.hold) then return held end
+        if m:AwaitingSignal(o.id) then return held end
     end
     -- One-trip momentum applies only while no chore holds the worker.
     Decision.Sequence(s,ranked,chore,not holding() and m.momentum or nil,m.clock(),not directed and (m.current or chore) or nil)

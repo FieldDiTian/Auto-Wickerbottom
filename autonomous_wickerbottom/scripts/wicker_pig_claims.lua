@@ -22,12 +22,31 @@ function V.Killed(pig,id)
         if r and r.id==id then t.huntLoot=r.produced end
     end
 end
+-- Ordinary storage may take over between two unloads. Only count a
+-- verified home transfer, capped by this trip's checked-in cargo.
+function V.Stored(h,id,moved)
+    local t=V.Trip()
+    local due=t and t.arrived and t.unload and t.unload[id]
+    if not due or due<=0 or moved<=0 or owner().actor~=h.actor then return end
+    local n=math.min(moved,due)
+    t.unload[id]=due>n and due-n or nil
+    t.stored=t.stored or {}
+    t.stored[id]=(t.stored[id] or 0)+n
+    local book=owner().pigVillage
+    if t.parked and book.last then book.last.stored=t.stored end
+end
+
+local function credit(kind)
+    if type(kind)~="string" then return end
+    local id,n=kind:match("^werepig_loot/(%d+)/(%d+)$")
+    return tonumber(id),tonumber(n)
+end
+local function label(id,n) return "werepig_loot/"..id.."/"..n end
+
 local function lootUnits(t,item)
     local mark=t.huntKilled and owner().fauna and owner().fauna[item]
-    if type(mark)=="string" then
-        local id,n=mark:match("^werepig_loot/(%d+)/(%d+)$")
-        if tonumber(id)==t.huntKilled then return tonumber(n) end
-    end
+    local id,n=credit(mark)
+    if id and id==t.huntKilled then return n end
 end
 function V.IsFieldStock(item)
     local t=V.Trip()
@@ -41,12 +60,52 @@ function V.Protected(pig)
         or home and home._wickerPigHut~="wild" or pig.franken or pig:HasAnyTag("guard","shadowthrall_parasite_hosted")
 end
 
-local function credit(kind)
-    if type(kind)~="string" then return end
-    local id,n=kind:match("^werepig_loot/(%d+)/(%d+)$")
-    return tonumber(id),tonumber(n)
+function V.Mark(t,kind,item,n)
+    t[kind][item]=n
+    if not item.ListenForEvent or item._wickerVillageClaim then return end
+    item._wickerVillageClaim=true
+    item:ListenForEvent("onputininventory",function(v)
+        local trip=V.Trip()
+        if trip then trip.bait[v],trip.poop[v]=nil,nil end
+    end)
 end
-local function label(id,n) return "werepig_loot/"..id.."/"..n end
+-- Observe only actual native changes involving our already marked ground
+-- stacks. Never claim a teammate's stack if auto-stacking mixes ownership.
+function V.WatchStackable(class)
+    if class._wickerVillageStacks then return end
+    class._wickerVillageStacks=true
+    local put=class.Put
+    class.Put=function(self,donor,...)
+        local t=V.Trip()
+        local receiver=self.inst
+        local kind=receiver.prefab=="poop" and "poop" or "bait"
+        local ledger=t and t[kind]
+        if not ledger or not ledger[receiver] and not ledger[donor] then return put(self,donor,...) end
+        local old,amount=self:StackSize(),size(donor)
+        local ours,source=ledger[receiver]==old,ledger[donor]==amount
+        local function reconcile(...)
+            local moved=self:StackSize()-old
+            if moved>0 then
+                ledger[receiver]=ours and source and old+moved or nil
+                ledger[donor]=source and donor:IsValid() and amount>moved and amount-moved or nil
+            end
+            return ...
+        end
+        return reconcile(put(self,donor,...))
+    end
+end
+function V.RestoreField(trip,entities)
+    for _,kind in ipairs({"bait","poop"}) do
+        local saved=trip[kind]
+        trip[kind]={}
+        for _,entry in ipairs(saved or {}) do
+            local rec=entities[entry[1]]
+            local v=rec and rec.entity
+            if v and v:IsValid() and v.components.inventoryitem and not v.components.inventoryitem.owner
+                and size(v)==entry[2] then V.Mark(trip,kind,v,entry[2]) end
+        end
+    end
+end
 
 -- An automatic stack merge is attributable only if both operands belong to
 -- the same confirmed kill. A mixed pile stays where it is.
