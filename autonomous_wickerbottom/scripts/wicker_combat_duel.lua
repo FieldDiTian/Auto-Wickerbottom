@@ -40,6 +40,11 @@ end
 local function clearLeg(actor,a,b,avoid)
     local map=TheWorld.Map
     if not TheWorld.Pathfinder:IsClear(a.x,0,a.z,b.x,0,b.z,{ignorewalls=false,ignorecreep=false,allowocean=false}) then return false end
+    -- The actuator walks only legs its land navigation accepts (footing off
+    -- the shore, marked ground): a refused dodge stood her still through
+    -- four dragonfly swings (duel round c1), the refusal cached for 16 s.
+    local Nav=require("wicker_land_navigation")
+    if require("wicker_keepout").Contains(b) or not Nav.Leg(actor,a,b) then return false end
     local distance=a:Dist(b)
     local steps=math.max(1,math.ceil(distance/.75))
     for i=1,steps do
@@ -60,6 +65,19 @@ function Duel.DodgePoint(actor,v,p,others)
     local away=here-there
     local d=away:Length()
     local heading=d>.01 and math.atan2(away.z,away.x) or 0
+    if p.aimed then
+        -- An aim that chases her (bishop beam) is beaten by moving until the
+        -- shot, not by distance: a sideways walk that lasts the windup.
+        local left=Profiles.HitFrames(v,p)*FRAMES
+        if Profiles.Danger(v,p) then left=math.max(0,left-Profiles.TimeInState(v)) end
+        local length=math.max(1.5,actor.components.locomotor:GetRunSpeed()*(left+3*FRAMES))
+        for _,angle in ipairs({1.57,-1.57,1.2,-1.2,2,-2,.8,-.8,0}) do
+            local dir=heading+angle
+            local goal=Vector3(here.x+math.cos(dir)*length,0,here.z+math.sin(dir)*length)
+            if clearLeg(actor,here,goal,{}) then return goal end
+        end
+        return
+    end
     local clear=Profiles.ThreatRadius(actor,v,p)+MARGIN
     if p.slide then
         -- It keeps sliding through its swing (dragonfly): aim past the radius
@@ -106,12 +124,17 @@ local function watch(h,v,p)
         if h.duel~=run or not actor:IsValid() or GetTime()-run.touched>6 then run.close();return end
         Profiles.Mark(v)
         if not Profiles.Danger(v,p) then return end
+        local move=Profiles.Move(v,p)
         local reach=Profiles.ThreatRadius(actor,v,p)+1.5
         if TheWorld._wickerDuelTrace then
             print(string.format("[Wickerbot] DUEL windup %s state=%s t=%.3f d=%.2f near=%s",v.prefab,v.sg.currentstate.name,GetTime(),math.sqrt(actor:GetDistanceSqToInst(v)),tostring(actor:IsNear(v,reach))))
         end
-        if actor:IsNear(v,reach) then
+        -- A disarm reaches her hands at any distance.
+        if actor:IsNear(v,reach) or move and move.disarm then
             run.windups=(run.windups or 0)+1
+            -- Windups aimed at her keep the chase alive while every one of
+            -- them is dodged (wicker_survival's stalemate rule).
+            actor._wickerWindupBy,actor._wickerWindupTime=v,GetTime()
             if h.reflex then h.reflex() elseif h.wakeForDecision then h.wakeForDecision() end
         end
         local wake=h.reflex or h.wakeForDecision
@@ -133,6 +156,23 @@ local function watch(h,v,p)
     return run
 end
 
+-- Can it hurt her from this state? A disarm takes her weapon, not health.
+local function threatening(v,p)
+    if not Profiles.Danger(v,p) or Profiles.Recovering(v,p) then return false end
+    local move=Profiles.Move(v,p)
+    return not (move and move.disarm)
+end
+
+-- The creature she is dueling, while it lies open (dizzy) and within a run.
+-- The danger picture keeps it as the pursuer so the duel can reach it.
+function Duel.Opening(h)
+    local run=h and h.duel
+    local v=run and run.v
+    if not v or not v:IsValid() or not v.components.health or v.components.health:IsDead() then return end
+    if GetTime()-run.touched>6 then return end
+    if Profiles.Open(v,run.p) and h.actor:IsNear(v,40) then return v end
+end
+
 -- Its speed now: a swing started on the move keeps it (no Physics:Stop).
 function Duel.SlideSpeed(v)
     if not v.Physics then return 0 end
@@ -146,6 +186,8 @@ end
 function Duel.NeedsCane(actor,v,p,kit,goal)
     local cane=kit.cane
     if not cane or actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)==cane then return nil end
+    -- The aimed dodge is sized to her current speed to last the windup.
+    if p.aimed then return nil end
     if p.cane then return cane end
     local left=Profiles.HitFrames(v,p)*FRAMES
     if Profiles.Danger(v,p) then left=left-Profiles.TimeInState(v) end
@@ -206,6 +248,22 @@ function Duel.Assess(h,v,p,kit)
     local distance=here:Dist(there)
     local radius=Profiles.ThreatRadius(actor,v,p)
     local danger=Profiles.Danger(v,p) and not Profiles.Recovering(v,p)
+    local move=Profiles.Move(v,p)
+    if move and move.disarm and danger then
+        -- The disarm (moose honk) drops whatever she holds at its frame and
+        -- deals no damage: empty the hands, close in meanwhile, and take the
+        -- weapon back once the frame has passed (the post-frame wake).
+        local held=actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
+        if held then return {stage="unequip",item=held} end
+        if distance>kit.reach then
+            local away=here-there
+            if away:LengthSq()<.01 then away=Vector3(1,0,0) end
+            local goal=there+away:GetNormalized()*(kit.reach-.25)
+            if clearLeg(actor,here,goal,{}) then return {stage="approach",point=goal} end
+        end
+        return {stage="wait",why="hands empty through its disarm",
+            delay=math.max(FRAMES,(move.hit+2)*FRAMES-Profiles.TimeInState(v))}
+    end
     if danger and p.class~="lock" then
         if distance<radius+.4 then
             local goal=Duel.DodgePoint(actor,v,p,others)
@@ -258,8 +316,21 @@ function Duel.Assess(h,v,p,kit)
             return {stage="wait",why="its next attack is due before her swing lands",delay=math.max(FRAMES,ready)}
         end
     end
-    local wanted=kit.armor or (kit.weapon~=actor.components.combat:GetWeapon() and kit.weapon) or nil
-    if wanted and (not Profiles.Danger(v,p) or distance>radius+.5) then return {stage="equip",item=wanted} end
+    -- Gear changes are instant; inside its recovery they are safe too.
+    local calm=not threatening(v,p) or distance>radius+.5
+    if kit.armor and calm then return {stage="equip",item=kit.armor} end
+    -- Far from its reach (back from a dodge, or after a dizzy mossling) she
+    -- covers the ground with the cane and swaps to the weapon at the edge.
+    if kit.cane and distance>kit.reach+2 and not threatening(v,p) and not actor.sg:HasStateTag("abouttoattack") then
+        local away=here-there
+        if away:LengthSq()<.01 then away=Vector3(1,0,0) end
+        local goal=there+away:GetNormalized()*(kit.reach-.25)
+        if clearLeg(actor,here,goal,{}) then
+            local held=actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
+            return {stage="approach",point=goal,cane=held~=kit.cane and kit.cane or nil}
+        end
+    end
+    if kit.weapon~=actor.components.combat:GetWeapon() and calm then return {stage="equip",item=kit.weapon} end
     local combat=actor.components.combat
     -- (Against a slider the step stays inside its attack range: it does not
     -- set it moving. From 1.9 m, touching it, not even the cane clears 5.5.)
@@ -345,6 +416,27 @@ function Duel.Work(h,v,kitFor)
             -- dodge from where both of them stand by then.
             if early then return not Profiles.Danger(v,p) end
             return Profiles.Danger(v,p) and not Profiles.Recovering(v,p)
+        end
+    elseif plan.stage=="unequip" then
+        local picker=actor.components.playeractionpicker
+        a=h.findAction(picker:GetInventoryActions(plan.item,false),ACTIONS.UNEQUIP)
+            or h.findAction(picker:GetInventoryActions(plan.item,true),ACTIONS.UNEQUIP)
+            or BufferedAction(actor,nil,ACTIONS.UNEQUIP,plan.item)
+        a.wickerStep="DUEL_UNEQUIP"
+        run.unequips=(run.unequips or 0)+1
+    elseif plan.stage=="approach" then
+        if plan.cane then
+            local picker=actor.components.playeractionpicker
+            local equip=h.findAction(picker:GetInventoryActions(plan.cane,false),ACTIONS.EQUIP)
+                or h.findAction(picker:GetInventoryActions(plan.cane,true),ACTIONS.EQUIP)
+            if equip then actor:PushBufferedAction(equip) end
+        end
+        a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,plan.point)
+        a.wickerStep="DUEL_APPROACH"
+        -- Re-aimed often: the creature moves while she closes in.
+        local issued=GetTime()
+        a.validfn=function()
+            return v:IsValid() and not threatening(v,p) and GetTime()-issued<.35
         end
     elseif plan.stage=="space" then
         if plan.cane then

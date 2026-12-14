@@ -152,7 +152,7 @@ local function received(v,attacker,weapon,damage)
     return damage*resistance*c.combat.externaldamagetakenmultipliers:Get()
 end
 
-local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,partial)
+local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,partial,range)
     local combat=actor.components.combat
     local current=combat:GetWeapon()
     local best
@@ -175,7 +175,7 @@ local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,par
             local hits=damage>0 and math.ceil(hp.currenthealth/damage) or math.huge
             local available=(not kiting or preferEquipped) and dart and hits==1 and d2<=reach^2
                 or not dart and (kiting or hits<=(hunting and 12 or 2)) and wearLeft(actor,w)>=(partial and math.min(hits,partial) or hits)
-                    and d2<=math.max(reach,hunting and 24 or 7)^2
+                    and d2<=math.max(reach,range or hunting and 24 or 7)^2
             if available and (not kiting or not (special and next(special))) then
                 local score=hits*10+(w~=current and 1 or 0)+(d2>reach*reach and 25 or 0)+(dart and 4 or 0)
                 if preferEquipped and w==current and w.components.weapon.damage~=(TUNING.UNARMED_DAMAGE or 10) then
@@ -242,7 +242,9 @@ local function duelKit(h,v,p)
     -- No carried weapon outlasts a boss (bearger 6000 HP: 177 spear hits of
     -- 150): one that lands a good share of it will do, and the duel ends when
     -- it breaks and nothing else qualifies.
-    local kit=chooseWeapon(actor,v,items,true,true,true,p.boss and 20 or nil)
+    -- The duel itself decides how far to go: a mossling ends its spin up to
+    -- 30 away, dizzy (Duel.Opening reaches 40).
+    local kit=chooseWeapon(actor,v,items,true,true,true,p.boss and 20 or nil,40)
     if not kit or kit.dart then return nil,"no weapon" end
     local enemy=v.components.combat
     local incoming,special=enemy:CalcDamage(actor,enemy:GetWeapon())
@@ -262,11 +264,14 @@ local function duelKit(h,v,p)
     -- A walking cane turns a step she cannot finish inside a windup into one
     -- she can: equipping is instant (ACTIONS.EQUIP is instant), and moving
     -- after her damage frame drops the backswing anyway.
-    kit.cane=c.inventory:FindItem(function(i)
-        local eq=i.prefab=="cane" and i.components.equippable
+    local function cane(i)
+        local eq=i and i.prefab=="cane" and i.components.equippable
         return eq and eq.equipslot==EQUIPSLOTS.HANDS and eq:GetWalkSpeedMult()>1 and not eq:IsRestricted(actor)
             and not i.components.inventoryitem.islockedinslot and canSpend(h,i)
-    end)
+    end
+    -- FindItem skips the equip slots: the cane in her hands counts too.
+    local held=c.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
+    kit.cane=cane(held) and held or c.inventory:FindItem(cane)
     return kit
 end
 Combat.DuelKit=duelKit

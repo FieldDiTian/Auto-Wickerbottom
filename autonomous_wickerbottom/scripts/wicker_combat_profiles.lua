@@ -39,9 +39,16 @@ local list={
     mutatedhound={class="rhythm",hit=16,hpw=2,leak=0},
     moonhound={class="rhythm",hit=20,hpw=1,leak=0},
     clayhound={class="rhythm",hit=16,hpw=2,leak=.1},
-    -- Its bolt travels after the damage frame: 2 of 16 windups still hit in duels.
-    bishop={class="rhythm",hit=31,hpw=3,leak=.15},
-    bishop_nightmare={class="rhythm",hit=31,hpw=3,leak=.15},
+    -- Aimed beam (SGbishop "attack" + "attack_shoot", prefabs/bishop_charge):
+    -- the aim point chases her (lerp 0.5, falling 0.02 a frame, frozen near
+    -- frame 24), 3 to 12 from the bishop; the shot lands at frame 1 of
+    -- attack_shoot, frame 31 in all, and burns 2.5 around that point for 18
+    -- frames. Simulated: walking until frame 31 always clears it, stopping
+    -- earlier never does (duel round c2: she stood still at 9 m, 6 of 7 hit).
+    bishop={class="rhythm",hit=31,hpw=3,leak=.15,aimed=true,
+        moves={attack={hit=31,radius=14.5},attack_shoot={hit=19,radius=14.5}}},
+    bishop_nightmare={class="rhythm",hit=31,hpw=3,leak=.15,aimed=true,
+        moves={attack={hit=31,radius=14.5},attack_shoot={hit=19,radius=14.5}}},
     knight={class="rhythm",hit=14,hpw=1,leak=0},
     knight_nightmare={class="rhythm",hit=14,hpw=1,leak=0},
     crawlinghorror={class="rhythm",hit=15,hpw=1,leak=0},
@@ -90,15 +97,21 @@ list.dragonfly={class="rhythm",boss=true,cane=true,slide=true,hit=15,hpw=4,leak=
 --   deerclops swipe (SGdeerclops "attack"): ice spikes from frame 31 over
 --            0.25 s, up to 8 ahead in a 35-degree cone and 3 behind, spike
 --            radius 1: damage ends near frame 40, 9.5 around.
---   moose    peck at frame 20, range 5.5. Its disarm (frame 15) drops the
---            held weapon at any distance: a spare weapon is the answer.
+--   moose    peck at frame 20, range 5.5. Its disarm (SGmoose "disarm",
+--            honk at frame 15) drops whatever is in her hands at any
+--            distance and deals no damage: empty the hands before frame 15,
+--            take the weapon back after it and strike during the honk.
 --   mossling zap at frame 20; its spin walks straight ahead at 8 and hits
---            within reach every 35 frames: step to the side, not back.
+--            within reach every 35 frames: step to the side, not back. After
+--            the spin it is dizzy for 4.5 to 5.5 s (spin_pst_loop, busy, no
+--            attack): the opening of the fight.
 list.deerclops={class="rhythm",boss=true,cane=true,hit=40,hpw=4,leak=0,radius=9.5,
     moves={attack={hit=40,radius=9.5}}}
-list.moose={class="rhythm",boss=true,cane=true,hit=20,hpw=3,leak=0}
+list.moose={class="rhythm",boss=true,cane=true,hit=20,hpw=3,leak=0,
+    moves={disarm={hit=15,disarm=true}}}
 list.mossling={class="rhythm",hit=20,hpw=2,leak=0,
-    moves={attack={hit=20},spin_pre={hit=999,radius=3.5,side=true},spin_loop={hit=999,radius=3.5,side=true}}}
+    moves={attack={hit=20},spin_pre={hit=999,radius=3.5,side=true},spin_loop={hit=999,radius=3.5,side=true},
+        spin_pst={open=true},spin_pst_loop={open=true},spin_pst_loop_pst={open=true}}}
 
 -- Measured failures of the reactive dodge, bosses (a later phase with sleep
 -- and support roles) and creatures with no melee opening. Flight handles them.
@@ -115,17 +128,26 @@ function Profiles.Get(v)
     return list[name]
 end
 
--- The current state's move entry, for profiles with per-move data.
+-- The current state's move entry, for profiles with per-move data. An open
+-- move is a helpless state (a mossling dizzy after its spin): no danger, and
+-- the duel keeps chasing it even when it ends far away.
 function Profiles.Move(v,p)
     local state=p.moves and v.sg and v.sg.currentstate
     return state and p.moves[state.name] or nil
+end
+
+function Profiles.Open(v,p)
+    local move=Profiles.Move(v,p)
+    return move~=nil and move.open==true
 end
 
 function Profiles.Danger(v,p)
     local sg=v.sg
     local state=sg and sg.currentstate
     if not state then return false end
-    return sg:HasStateTag("attack") or (p.states and p.states[state.name]) or Profiles.Move(v,p)~=nil
+    local move=Profiles.Move(v,p)
+    if move and move.open then return false end
+    return sg:HasStateTag("attack") or (p.states and p.states[state.name]) or move~=nil
 end
 
 -- Frames from entering the current attack state to its last damage frame.

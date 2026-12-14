@@ -10,7 +10,7 @@ local now=0
 function GetTime() return now end
 local function yes() return true end
 local function no() return false end
-ACTIONS={ATTACK={id="ATTACK"},WALKTO={id="WALKTO"},EQUIP={id="EQUIP"}}
+ACTIONS={ATTACK={id="ATTACK"},WALKTO={id="WALKTO"},EQUIP={id="EQUIP"},UNEQUIP={id="UNEQUIP"}}
 local blocked={}
 TheWorld={Map={IsAboveGroundAtPoint=function(_,x,_,z) return not (blocked[1] and blocked[1](x,z)) end,IsPassableAtPoint=yes},
     Pathfinder={IsClear=yes}}
@@ -20,6 +20,8 @@ function BufferedAction(doer,target,action,item,point)
     return {doer=doer,target=target,action=action,invobject=item,point=point}
 end
 package.loaded.wicker_amulet={Is=no}
+package.loaded.wicker_land_navigation={Leg=yes}
+package.loaded.wicker_keepout={Contains=no}
 
 local Profiles=require("wicker_combat_profiles")
 local Duel=require("wicker_combat_duel")
@@ -134,6 +136,11 @@ blocked[1]=function(x) return x<-.5 end
 goal=Duel.DodgePoint(actor,warrior,p,{})
 assert(goal and goal:Dist(warrior:GetPosition())>=4.1-1e-6 and goal.x>=-.5,"side step when the back is blocked")
 blocked[1]=nil
+-- A leg the actuator's land navigation refuses is not a dodge either.
+package.loaded.wicker_land_navigation.Leg=function(_,_,b) return b.x>=-.5 end
+goal=Duel.DodgePoint(actor,warrior,p,{})
+assert(goal and goal.x>=-.5 and goal:Dist(warrior:GetPosition())>=4.1-1e-6,"navigation-refused leg skipped")
+package.loaded.wicker_land_navigation.Leg=yes
 
 -- Estimate: lock costs one opening hit; rhythm adds the leak per opening.
 assert(Duel.Estimate(Profiles.list.spider,{hits=4,hit=20},1)==20)
@@ -318,5 +325,75 @@ Duel.Work(h,moss,kit())
 local step=submitted.point
 assert(submitted.wickerStep=="DUEL_DODGE" and math.abs(step.z)>math.abs(step.x),"side step from the spin")
 assert(Profiles.Get(creature("deerclops",5)).moves.attack.radius==9.5 and Profiles.Get(creature("moose",5)))
+
+-- Moose disarm: it reaches her hands from any distance and deals no damage.
+-- Empty the hands before frame 15, close in, then take the weapon back.
+reset()
+local moose=creature("moose",3)
+local mp=Profiles.Get(moose)
+Duel.Work(h,moose,kit())
+actor.pos=Vector3(-7,0,0)
+moose.enter("disarm",{busy=true},0)
+moose.listeners.newstate()
+assert(reflexes==1,"the disarm wakes her at any distance")
+assert(actor._wickerWindupBy==moose,"a windup aimed at her keeps the chase alive")
+Duel.Work(h,moose,kit())
+assert(submitted.wickerStep=="DUEL_UNEQUIP" and submitted.invobject==weapon,"hands emptied before the honk")
+held=nil
+Duel.Work(h,moose,kit({cane=cane}))
+assert(submitted.wickerStep=="DUEL_APPROACH" and not pushed,"closes in empty-handed, no cane to lose")
+assert(submitted.validfn(),"the disarm does not cancel the approach")
+actor.pos=Vector3(1,0,0)
+local actedD,whyD=Duel.Work(h,moose,kit())
+assert(actedD==false and whyD:find("disarm"),"waits out the frame in reach")
+now=now+(mp.moves.disarm.hit+3)*FRAMES
+Duel.Work(h,moose,kit())
+assert(submitted.wickerStep=="DUEL_EQUIP" and submitted.invobject==weapon,"weapon back after the frame")
+
+-- Bearger recovery: back from the dodge with the cane in hand, she walks in
+-- with it; inside its swipe radius she swaps to the spear (the trace had her
+-- striking with the cane in hand, refused every frame of the recovery).
+reset()
+bearger=creature("bearger",8.1)
+bearger.enter("attack",{attack=true,busy=true},40*FRAMES)
+held=cane
+bearger.recharge(2)
+Duel.Work(h,bearger,kit({cane=cane,hit=30}))
+assert(submitted.wickerStep=="DUEL_APPROACH" and not pushed,"walks back in with the cane")
+assert(math.abs(submitted.point:Dist(bearger:GetPosition())-2.25)<1e-6)
+actor.pos=Vector3(5.8,0,0)
+Duel.Work(h,bearger,kit({cane=cane,hit=30}))
+assert(submitted.wickerStep=="DUEL_EQUIP" and submitted.invobject==weapon,"spear on inside its recovery")
+-- Out of the cane: the walk back takes the cane from the pack.
+reset()
+bearger=creature("bearger",8.1)
+bearger.recharge(2)
+Duel.Work(h,bearger,kit({cane=cane,hit=30}))
+assert(submitted.wickerStep=="DUEL_APPROACH" and pushed and pushed.invobject==cane)
+
+-- A dizzy mossling far away is the opening: she keeps it as her pursuer and
+-- runs to it with the cane.
+reset()
+moss=creature("mossling",3)
+Duel.Work(h,moss,kit({cane=cane}))
+moss.pos=Vector3(20,0,0)
+moss.enter("spin_pst_loop",{busy=true},0)
+assert(not Profiles.Danger(moss,Profiles.Get(moss)) and Duel.Opening(h)==moss,"dizzy: no danger, still the duel")
+Duel.Work(h,moss,kit({cane=cane}))
+assert(submitted.wickerStep=="DUEL_APPROACH" and pushed and pushed.invobject==cane,"runs to it with the cane")
+moss.enter("idle",{},0)
+assert(Duel.Opening(h)==nil,"awake again: the normal pursuit rules apply")
+
+-- Bishop beam: the aim chases her, so the dodge is a sideways walk sized to
+-- last until the shot, with the speed she has (no cane swap mid-plan).
+reset()
+local bishop=creature("bishop",3)
+bishop.enter("attack",{attack=true,busy=true},0)
+Duel.Work(h,bishop,kit({cane=cane}))
+local bstep=submitted.point
+assert(submitted.wickerStep=="DUEL_DODGE" and not pushed,"aimed dodge keeps her speed")
+assert(math.abs(bstep.x)<.05 and math.abs(bstep:Length()-6*(31+3)*FRAMES)<1e-6,"sideways, as long as the windup")
+bishop.enter("attack_shoot",{attack=true,busy=true},0)
+assert(Profiles.ThreatRadius(actor,bishop,Profiles.Get(bishop))==14.5 and not Profiles.Recovering(bishop,Profiles.Get(bishop)),"the burn lasts 18 frames, 12+2.5 out")
 
 print("combat_duel ok")

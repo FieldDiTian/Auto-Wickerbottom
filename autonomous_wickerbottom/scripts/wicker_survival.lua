@@ -81,8 +81,10 @@ local function immediateDanger(actor)
         local now,d=GetTime(),math.sqrt(actor:GetDistanceSqToInst(ent))
         local w=watch[ent]
         local hit=ent==actor._wickerLastAttacker and actor._wickerHitTime or -math.huge
-        if not w or hit>w.hit or d<w.closest-2 then
-            watch[ent]={since=now,closest=d,hit=hit}
+        -- A windup aimed at her is an attack even when the duel dodges it.
+        local swing=ent==actor._wickerWindupBy and actor._wickerWindupTime or -math.huge
+        if not w or hit>w.hit or swing>(w.swing or -math.huge) or d<w.closest-2 then
+            watch[ent]={since=now,closest=d,hit=hit,swing=swing}
             return false
         end
         return now-w.since>=PURSUIT_STALEMATE
@@ -117,6 +119,12 @@ end
 function Survival.Danger(actor,house,home)
     local danger,threat=immediateDanger(actor)
     if not house or danger=="ghost" then return danger,threat end
+    -- A dueled creature lying dizzy past the pursuit radius is the opening
+    -- of the fight, not the end of the chase.
+    if not danger then
+        local open=require("wicker_combat_duel").Opening(house)
+        if open then danger,threat="pursuit",open end
+    end
     if not danger and house.rewarming and actor.components.temperature:GetCurrent()<8 then danger="cold" end
     local raid=require("wicker_raid").Observe(actor,home)
     if raid and danger=="pond_animals" then return nil,nil,raid end
