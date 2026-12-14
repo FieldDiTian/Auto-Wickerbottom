@@ -175,6 +175,19 @@ assert(not materials.LocalDrop(h.actor,hearth,pile),"do not follow a trail of lo
 assert(materials.LocalDrop(h.actor,nil,pile),"survival before anchoring remains available")
 pile.prefab="log"
 assert(materials.LocalDrop(h.actor,hearth,pile),"intentional timber collection remains available")
+pile.prefab="goldnugget"
+point.x,point.z=136,-572
+homeDistance,travel=960,960
+local oldHearth=TheWorld.components.wicker_hearth
+local spot={x=point.x,z=point.z,r=4}
+TheWorld.components.wicker_hearth={areas={spot}}
+assert(not materials.LocalDrop(h.actor,hearth,pile),"a distant past move cannot supply gold for a hoe")
+spot.marked=true
+assert(materials.LocalDrop(h.actor,hearth,pile),"explicit home areas remain eligible")
+spot.marked=nil
+travel=3
+assert(materials.LocalDrop(h.actor,hearth,pile),"loose supplies can be taken on site")
+TheWorld.components.wicker_hearth=oldHearth
 
 -- Spellbook recipes stay out of her own plans. Only an active Guide craft
 -- order unlocks the ordered book.

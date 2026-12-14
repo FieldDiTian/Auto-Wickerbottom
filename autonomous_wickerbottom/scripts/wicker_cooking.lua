@@ -148,10 +148,9 @@ local function sourceRank(source)
     return p=="saltbox" and 1 or p=="icebox" and 2 or 3
 end
 
--- The job uses the oldest units of each ingredient, wherever they are. Returns
--- the box stack to fetch next and how many of its units the job needs; nil,0
--- when her pack already holds them all; nil,nil when there are too few.
-local function nextFetch(h,job,id,total)
+-- Pick the oldest units across boxes before grouping visits. For the
+-- player's order use units already fetched first, even if a stack merged.
+local function sources(h,job,id,total,visit)
     local stacks={}
     h:eachStock(function(item,carried)
         local ii=item.components.inventoryitem
@@ -162,6 +161,7 @@ local function nextFetch(h,job,id,total)
             rank=carried and 0 or sourceRank(box),count=stack and stack:StackSize() or 1}
     end)
     table.sort(stacks,function(a,b)
+        if job.intent=="order" and a.carried~=b.carried then return a.carried end
         if a.fresh~=b.fresh then return a.fresh<b.fresh end
         if a.rank~=b.rank then return a.rank<b.rank end
         return (a.item.GUID or 0)<(b.item.GUID or 0)
@@ -170,36 +170,39 @@ local function nextFetch(h,job,id,total)
     for _,s in ipairs(stacks) do
         if left<=0 then break end
         local take=math.min(left,s.count)
-        if not s.carried then return s.item,take end
+        if not s.carried then visit(s.item,take) end
         left=left-take
     end
-    if left>0 then return nil,nil end
-    return nil,0
+    return left<=0
 end
 
 local function gather(h,job,valid)
     local inv=h.actor.components.inventory
-    local ids={}
+    local ids,requests={},{}
+    local store
     for id,n in pairs(job.total) do if n>0 then ids[#ids+1]=id end end
     table.sort(ids)
     for _,id in ipairs(ids) do
-        local item,take=nextFetch(h,job,id,job.total[id])
-        if not take then return nil end
-        if item then
-            local _,held=inv:Has(id,1)
-            local goal=held+take
-            -- Take nothing once the batch can no longer be completed.
+        local _,held=inv:Has(id,1)
+        local goal=held
+        local function visit(item,take)
+            local owner=item.components.inventoryitem.owner
+            if (store and store~=owner) or inv:CanAcceptCount(item,take)<=0 then return end
+            store=owner
+            goal=goal+take
             local function shortfall()
                 if not Ingredients.Eligible(h,item,false,job.skip)
                     or Ingredients.Available(h,id,job.skip)<(job.total[id] or 0) then return 0 end
                 local _,now=inv:Has(id,1)
-                return math.max(0,goal-now)
+                return math.min(take,math.max(0,goal-now))
             end
-            if Transfer.Withdraw(h,item,shortfall,valid) then return true end
-            return nil
+            requests[#requests+1]={item=item,id=id,quantity=shortfall}
         end
+        if not sources(h,job,id,job.total[id],visit) then return nil end
     end
-    return false
+    if not store then return false end
+    if Transfer.WithdrawMany(h,store,requests,valid) then return true end
+    return nil
 end
 
 -- The finished dish's freshness, as the vanilla stewer sets it.
@@ -234,12 +237,16 @@ local function settle(job,p)
     for id,n in pairs(p.need) do job.total[id]=math.max(0,(job.total[id] or 0)-n) end
 end
 
+local function ready(inv,p)
+    for id,n in pairs(p.need) do if not inv:Has(id,n) then return false end end
+    return true
+end
+
 local function fill(h,job,valid)
     local inv=h.actor.components.inventory
     for _,p in ipairs(job.pots) do
-        local pot=not p.done and p.pot:IsValid() and p.pot or nil
-        if not p.done and (not pot or not free(h,pot)) then settle(job,p) end
-        if pot and not p.done then
+        local pot=p.pot
+        if not p.done and ready(inv,p) then
             -- Units reserved for others since planning are not hers to use.
             local function unreserved()
                 for id,n in pairs(p.need) do
@@ -250,7 +257,7 @@ local function fill(h,job,valid)
             local function available() return valid() and free(h,pot) and unreserved() end
             return h:atContainer(pot,function()
                 if not available() then return false end
-                for id,n in pairs(p.need) do if not inv:Has(id,n) then return false end end
+                if not ready(inv,p) then return false end
                 local cooked=Kitchen.cook(h.actor,pot,p.batch,function(outcomes,items)
                     return valid() and p.request.accept(outcomes,p.batch,nil,productFresh(pot,items))
                 end,job.keepOne,function(item) return Ingredients.Eligible(h,item,true,job.skip) end)
@@ -271,11 +278,20 @@ end
 -- Advance a job one step. true while acting, false when it has nothing left
 -- to do, nil when an ingredient vanished (plan again).
 function Cooking.Run(h,job,valid)
-    local walking=gather(h,job,valid)
-    if walking then return true end
-    if walking==nil then return nil end
+    -- Release the ingredients of a pot another player took over. A full
+    -- pack can still start a complete batch before fetching the rest.
+    for _,p in ipairs(job.pots) do
+        if not p.done and not free(h,p.pot) then settle(job,p) end
+    end
+    if gather(h,job,valid) then return true end
     if fill(h,job,valid) then return true end
-    for _,p in ipairs(job.pots) do if not p.done then return nil end end
+    for _,p in ipairs(job.pots) do
+        if not p.done then
+            -- Keep this job's ingredients reserved while freeing space.
+            if job.intent=="order" and h.deposit and h:freeSlots()==0 and h:deposit() then return true end
+            return nil
+        end
+    end
     return false
 end
 

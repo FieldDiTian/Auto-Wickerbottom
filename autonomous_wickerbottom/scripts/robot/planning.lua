@@ -12,6 +12,7 @@ local Planning={}
 
 function Planning.Rank(self,s,now,model)
     local actor,m,home=self.actor,self.machine,s.home
+    local rejected=require("wicker_recorder").Enabled() and {} or nil
     local ranked=Decision.Rank(s,m.current and m.current.id,function(id,target,reason,default,tier)
         local extra=Tasks.EstimateFields(id,s) or {}
         local key=History.Key({id=id,target=target,preparation=extra.preparation,need=extra.need},now)
@@ -23,7 +24,7 @@ function Planning.Rank(self,s,now,model)
         local seconds=model:Predict(key,"seconds",default)
         local incumbent=m:Record(id)
         return History.Remaining(model,incumbent,key,seconds),Learning.FailureRisk(model,key,id,tier),key,model:Predict(key,"lightUse",0)
-    end,function(option) return WorkTravel.Cost(model,actor,home,option,s.speed)+Learning.TravelPenalty(option) end)
+    end,function(option) return WorkTravel.Cost(model,actor,home,option,s.speed)+Learning.TravelPenalty(option) end,rejected)
     local byID={}
     self.house.tripFood=s.tripFood
     local bindContext={Resources=Resources}
@@ -32,7 +33,7 @@ function Planning.Rank(self,s,now,model)
         -- Each task names its own subject and binding (robot/tasks `bind`).
         Tasks.Bind(entry,bindContext)
     end
-    return ranked,byID
+    return ranked,byID,rejected
 end
 
 -- Reconcile only after the actuator has verified the preceding native step.
@@ -74,14 +75,33 @@ function Planning.Sequence(self,s,now,ranked,byID)
     end
     -- One-trip momentum applies only while no chore holds the worker.
     Decision.Sequence(s,ranked,chore,not holding() and m.momentum or nil,m.clock(),not directed and (m.current or chore) or nil)
+    -- A blocked field still owns its order. Between retries only take
+    -- single-step chores on a short safe path inside the same home.
+    local function nearbyWhileWaiting(o)
+        if not Tasks.Flag(o.id,"whileAccessBlocked") or not home or not s.playerOrder
+            or s.playerOrder.cancel or s.moveOrder or s.commandVeto or s.danger or s.retreat
+            or s.full or not TheWorld.state.isday then return false end
+        local blocked,signal=m:Blocked("player_order")
+        local order=byID.player_order
+        if not blocked or signal~="home_access" or not order or m:Available(order.id,readiness(order)) then return false end
+        local v=o.target and o.target.entity
+        if not v or not v:IsValid() then return false end
+        local from,to=actor:GetPosition(),v:GetPosition()
+        local radius=require("wicker_home_range").StorageRadius
+        return from:DistSq(to)<=6^2 and from:DistSq(home)<=radius^2 and to:DistSq(home)<=radius^2
+            and not (s.tripClimate and s.tripClimate(6,o.target))
+            and require("wicker_field_safety").SafeLeg(actor,from,to,false)
+    end
     local function eligible(o)
-        if not Decision.MayStart(s,o) then return false end
+        if not Decision.MayStart(s,o) then
+            return nearbyWhileWaiting(o),s.commandVeto and "safety_veto" or directed and "guide_policy" or "local_observation"
+        end
         if directed then return true end
         local held=holding()
-        if o.priority<0 and held then return false end
+        if o.priority<0 and held then return false,"held_chore" end
         if o.priority>0 or o.continues or not held then return true end
         -- Keep only prerequisites of the committed autonomous chore.
-        return Tasks.Prerequisite(s,o,held)
+        return Tasks.Prerequisite(s,o,held),"not_prerequisite"
     end
     return {eligible=eligible,readiness=readiness,observedGoal=observedGoal,directed=directed,chore=chore}
 end

@@ -139,6 +139,35 @@ assert(not plan() and not TheWorld.components.wicker_survivor.retreat,
 h.stores=nil
 here=home
 assert(not plan())
+-- A far combat lock used to reverse every return leg as soon as it entered
+-- the 48-unit scan. Check both planning and the native action validator.
+here=Vector3(42,0,0)
+TheWorld.components.wicker_survivor.retreat={lastDanger=0}
+local bird=ent(0,18,"bird_mutant",{hostile=true},{combat={target=actor}})
+local guard=ent(0,-18,"pigguard",{hostile=true},{combat={target=actor}})
+assets={bird,guard}
+for i=1,6 do
+    local p=plan()
+    if not p then break end
+    assert(not p.hold and K.Work(h,p) and action.wickerStep=="RETREAT_RETURN" and action.validfn())
+    assert(action.point:Dist(home)<here:Dist(home))
+    here=action.point
+    advance(2)
+    K.Result(h,action,true)
+end
+assert(here:Dist(home)<=5 and not plan())
+here=Vector3(30,0,0)
+TheWorld.components.wicker_survivor.retreat={lastDanger=0}
+assets={ent(30,10,"pigguard",{hostile=true},{combat={target=actor}})}
+assert(K.Work(h,plan()) and action.wickerStep=="RETREAT_ESCAPE","a fresh nearby pursuer is still dangerous")
+advance(31)
+assert(K.Work(h,plan()) and action.wickerStep=="RETREAT_RETURN" and action.validfn(),"a stalemate is not a new chase")
+actor._wickerLastAttacker,actor._wickerHitTime=assets[1],tick
+advance(1)
+assert(not action.validfn(),"a fresh hit stops the return immediately")
+here=home
+assets={}
+TheWorld.components.wicker_survivor.retreat=nil
 -- A NOCLICK vine between the resident and her work is absent from the
 -- normal combat search. Its registered prefab still supplies an escape vector.
 local hooks={}

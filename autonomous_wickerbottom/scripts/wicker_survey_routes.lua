@@ -1,6 +1,7 @@
 -- Passive queries shared by expeditions. Reading a route never starts or
 -- resumes the Pig King survey that recorded its waypoints.
 local Routes={}
+local Shade=require("wicker_brightshade")
 local STEP=16
 local function key(i,j) return i..","..j end
 local function clock() return (TheWorld.state.cycles+TheWorld.state.time)*TUNING.TOTAL_DAY_TIME end
@@ -13,13 +14,14 @@ local function localRoute(h,goal,sight)
     if not TheWorld.Pathfinder:IsClear(from.x,0,from.z,goal.x,0,goal.z,actor.components.locomotor.pathcaps or {}) then
         return false,"obstructed path"
     end
+    if not Shade.ClearLeg(actor,goal) then return false,"brightshade on approach" end
     local delta=goal-from
     local hazards=TheSim:FindEntities(from.x,0,from.z,sight,nil,{"INLIMBO","FX","playerghost"},{"hostile","tentacle","fire","werepig","_combat"})
     for _,v in ipairs(hazards) do
         local c=v.components.combat
         local enemy=v:HasTag("hostile") or v:HasTag("werepig") or v:HasTag("tentacle") or c and c.target==actor
         local fire=v:HasTag("fire") and not v:HasTag("campfire")
-        if v~=actor and (fire or enemy and not (v.components.health and v.components.health:IsDead())
+        if v~=actor and (fire or enemy and not Shade.Frozen(v) and not (v.components.health and v.components.health:IsDead())
             and not actor.components.combat:IsAlly(v)) then
             local q=v:GetPosition()-from
             local u=math.max(0,math.min(1,(q.x*delta.x+q.z*delta.z)/math.max(.01,delta:LengthSq())))

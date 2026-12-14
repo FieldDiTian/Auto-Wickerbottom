@@ -53,7 +53,11 @@ local initial=0
 for _,dx in ipairs({0,4}) do
     for x=-1,1 do for z=-1,1 do
         if dx~=0 or z~=0 or x==1 then
-            blockers[#blockers+1]=place("rocks",dx+x*TILE_SCALE/3,z*TILE_SCALE/3)
+            -- Keep these sites unavailable during the interrupt test. Then
+            -- leave one ordinary grass drop for the Guide worker to clear.
+            local v=place(#blockers==0 and "cutgrass" or "rocks",dx+x*TILE_SCALE/3,z*TILE_SCALE/3)
+            v:AddTag("irreplaceable")
+            blockers[#blockers+1]=v
         end
     end end
 end
@@ -105,6 +109,7 @@ local function check()
             assert(lifted and moveIssued and mounds(0)==9 and mounds(4)==9 and mounds(20)==0,
                 "premature completion after "..swings.." swings, mounds "..mounds(0).." + "..mounds(4))
             assert(failedStep,"did not exercise the failed native step")
+            assert(actor.components.inventory:Has("cutgrass",1),"the last loose blocker was not collected")
             -- A permanent structure takes its spot out of the usable layout.
             local hole=assert(TheSim:FindEntities(mark.x,0,mark.z,.1,{"soil"})[1])
             hole:Remove()
@@ -146,7 +151,8 @@ local function check()
         local m=owner.machine
         assert(not m.pending or m.current.id=="player_order","unrelated action during till wait: "..tostring(m.current and m.current.id))
         if GetTime()-waitingSince>=5 then
-            for _,v in ipairs(blockers) do v:Remove() end
+            blockers[1]:RemoveTag("irreplaceable")
+            for i=2,#blockers do blockers[i]:Remove() end
             waitingSince=nil
             lifted=true
         end

@@ -80,6 +80,34 @@ local function accepts(h,s,v,book)
         and c:CanTakeItemInSlot(book,nil) and c:CanAcceptCount(book,1)>=1 and Dark.WorkAccess(h.actor,v)
 end
 
+local function spare(h,book)
+    local owner=TheWorld.components.wicker_survivor
+    local o=h.playerOrder
+    return book.components.book and book.components.finiteuses
+        and not (owner and owner.bookLoans and owner.bookLoans[book])
+        and not (o and o.book==book.prefab)
+        and not (h.bookChoice and h.bookChoice.best and h.bookChoice.best.entity==book)
+        and require("wicker_book_catalog").Rules[book.prefab] and h:available(book)
+end
+
+function Shelf.Tidy(h,rows,incoming)
+    local s={home=h.materialHome}
+    local best
+    for _,r in ipairs(rows) do
+        if spare(h,r.item) and (not incoming or r.src:CanTakeItemInSlot(incoming,r.slot)) then
+            for _,v in ipairs(h.nearby or {}) do
+                if v.prefab=="bookstation" and accepts(h,s,v,r.item) then
+                    local d=math.sqrt(h.actor:GetDistanceSqToInst(v))
+                    if not best or d<best.distance then
+                        best={book=r.item,item=r.item,entity=v,tidy=true,makesRoom=true,freesSlot=true,count=1,distance=d}
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+
 -- Return a used loan first, or an unread loan when its planned cast is no
 -- longer useful. A full, moved or currently occupied shelf can be bypassed.
 function Shelf.Observe(h,s,chosen,order)
@@ -122,6 +150,7 @@ function Shelf.Work(h,s,plan)
     local book,station=plan.book,plan.entity
     local function carried()
         if s.danger or s.hounds or not accepts(h,s,station,book) then return end
+        if plan.tidy and not spare(h,book) then return end
         return heldSlot(h.actor,book)
     end
     return h:atContainer(station,function()
@@ -131,6 +160,7 @@ function Shelf.Work(h,s,plan)
         else src:MoveItemFromCountOfSlot(slot,station,1,h.actor) end
         local moved=book:IsValid() and book.components.inventoryitem.owner==station and station.components.container:GetItemSlot(book)~=nil
         if moved then
+            if plan.tidy then h.unloadUntil=GetTime()+12 end
             local loans=TheWorld.components.wicker_survivor.bookLoans
             if loans then loans[book]=nil end
             print(string.format("[Wickerbot] BOOK_SHELVED %s guid=%d uses=%.2f",book.prefab,book.GUID,book.components.finiteuses:GetUses()))

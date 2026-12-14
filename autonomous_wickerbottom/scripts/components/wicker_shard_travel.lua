@@ -146,7 +146,7 @@ release=function(self,missing,settlingPaper)
         -- The master can grant another actor only after the cave has saved
         -- the absence and all of the actual drops in the same world snapshot.
         self.outbox={epoch=self.epoch,to=SHARDID.MASTER,destSession=session or master and master.session,vacated=true,
-            preferredDishes=self.inst.components.wicker_survivor.preferredDishes or {}}
+            craftPermissions=self.inst.components.wicker_survivor.craftPermissions or {},preferredDishes=self.inst.components.wicker_survivor.preferredDishes or {}}
     end
     if settlingPaper then
         self.inst:DoTaskInTime(0,function() self:RequestCheckpoint() end)
@@ -354,7 +354,7 @@ function Travel:Hear(id,session,isCave,epoch,owner,ports,summoned,x,z,recallId,d
         self.summoned,self.epoch,self.owner=true,self.epoch+1,id
         self.requested,self.sentAt=nil,nil
         self.outbox={epoch=self.epoch,to=id,destSession=session,masterSession=sid(self.inst),vacancy=self.vacancy,
-            firstSpawn={x=x,z=z,requestKey=requestKey or ""},preferredDishes=self.inst.components.wicker_survivor.preferredDishes or {}}
+            firstSpawn={x=x,z=z,requestKey=requestKey or ""},craftPermissions=self.inst.components.wicker_survivor.craftPermissions or {},preferredDishes=self.inst.components.wicker_survivor.preferredDishes or {}}
         self:RequestCheckpoint()
     elseif cave(self.inst) and id==SHARDID.MASTER and self:Peer(id) then
         self.masterSession=session
@@ -425,7 +425,7 @@ function Travel:UsePortal(actor,portal,trip)
         self.epoch=self.epoch+1
         self.owner=dest
         self.outbox={epoch=self.epoch,to=dest,destSession=peer.session,migration=migration,player=record,trip=trip,
-            preferredDishes=s.preferredDishes or {}}
+            craftPermissions=s.craftPermissions or {},preferredDishes=s.preferredDishes or {}}
         self.trip,self.arrival,self.requested=nil,nil,nil
         if s.machine then
             -- Chores and their entity references belong to this shard. The
@@ -466,6 +466,7 @@ function Travel:Receive(payload)
     if d.epoch<self.epoch then return true end
     if d.epoch==self.epoch then return self.durable>=d.epoch end
     if self.owner~=origin or self.inst.components.wicker_survivor.actor or self.incoming or self.firstSpawn then return false end
+    if d.craftPermissions then self.inst.components.wicker_survivor.craftPermissions=d.craftPermissions end
     if d.preferredDishes then self.inst.components.wicker_survivor.preferredDishes=d.preferredDishes end
     if d.vacated then
         vacate(self,d.epoch)

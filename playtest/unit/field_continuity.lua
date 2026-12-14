@@ -349,6 +349,40 @@ units=0;TheWorld.state.isday,TheWorld.state.isdusk=false,true;pond.components.ch
 assert(Farm.Observe(h,home,{}).action=="water","a confirmed quiet pond makes the same dry plot actionable")
 print("PASS deferred pond refill yields to same-field tending and other chores, wakes on full can and actual safe period")
 
+-- A route to the spring has already been accepted. At the bank a new
+-- round-trip estimate is unavailable and a rotten watermelon can be dug.
+do
+    local Water=require("wicker_farm_water")
+    local supplies,subject,focus=Water.Supplies,h.farmSubject,h.farmFocus
+    local bank=Vector3(40,0,0)
+    local spring={prefab="hermithotspring",IsValid=yes,GetPosition=function() return bank end,
+        HasTag=function(_,tag) return tag=="watersource" end,components={watersource={available=true}}}
+    actorPos=bank
+    h.farmSubject,h.farmFocus="0,0","0,0"
+    local lookups=0
+    Water.Supplies=function() lookups=lookups+1;return {water=0,can=true} end
+    ACTIONS.DIG={id="DIG"}
+    rot.prefab="farm_plant_watermelon"
+    rot.components.workable={CanBeWorked=yes,GetWorkAction=function() return ACTIONS.DIG end}
+    table.insert(first,rot)
+    local function observe() return Farm.Observe(h,home,{shovel=1}) end
+    assert(observe().action=="clean","a shovel and the new rotten crop are actionable")
+    lookups=0
+    h.waterGoal={home=home,tile=home,spring=spring,needed=function()return dry end}
+    h.waterOutbound={tile=home,can=can,source=spring}
+    local fill=observe()
+    assert(fill.action=="water" and fill.waterTrip and fill.continuing and fill.tile==home and lookups==0)
+    units,h.waterOutbound,h.waterReturn=40,nil,{item=can,pond=spring,tile=home}
+    spring.components.watersource.available=false
+    assert(observe().waterTrip and lookups==0,"once filled, the return does not require a second refill")
+    dry=false
+    assert(observe().action=="clean" and not h.waterGoal and not h.waterReturn,"release the trip when the soil is wet")
+    Water.Supplies,h.farmSubject,h.farmFocus=supplies,subject,focus
+    units,dry,actorPos=0,true,home
+    table.remove(first)
+    print("PASS spring waypoint, fill and return precede digging rotten watermelon during a route search")
+end
+
 -- Beds separated by a single-tile walkway belong to the local visit. A far
 -- crop about to change stage, and a lucrative unrelated chore, cannot steal
 -- the next native pick from this field. A chain of beds stays bounded.

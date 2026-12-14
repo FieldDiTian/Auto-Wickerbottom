@@ -1,6 +1,7 @@
 -- A quill requests work. The resident survivor performs it through her ordinary
 -- stategraph. Only plain order data is persisted, including committed quantities.
 local Orders={}
+local Feedback=require("wicker_feedback")
 local Move=require("wicker_move_state")
 -- Admission, status and execution share one definition for every Guide job.
 -- Each worker owns its target scan, native steps and terminal observation.
@@ -181,6 +182,7 @@ function Orders.SyncStandby()
 end
 
 function Orders.Control(kind)
+    if kind=="report" then return require("wicker_recorder").Report() end
     local owner=state()
     local o,actor=owner.playerOrder,owner.actor
     local travel=TheWorld.components.wicker_shard_travel
@@ -230,12 +232,19 @@ function Orders.Control(kind)
 end
 
 local issue
+local function submit(owner,player,quill,kind,args)
+    local ok,message=issue(owner,player,quill,kind,args)
+    if ok==false then Feedback.Refused(player,kind,message) end
+    return ok,message
+end
 function Orders.Issue(player,quill,kind,args)
     local owner=state()
     if not owner or not ownsGuide(player,quill) then
-        return false,"请先拿到维克巴顿指南 / Hold the Wickerbottom Guide first"
+        local why="请先拿到维克巴顿指南 / Hold the Wickerbottom Guide first"
+        if player and player.userid then Feedback.Refused(player,kind,why) end
+        return false,why
     end
-    return issue(owner,player,quill,kind,args)
+    return submit(owner,player,quill,kind,args)
 end
 
 -- Headless training worlds have no player to hold the Guide. On an offline
@@ -252,12 +261,19 @@ function Orders.Scripted(userid,kind,args)
         return false,"scripted orders run only on offline training servers"
     end
     if type(userid)~="string" or userid=="" or not SCRIPTED[kind] then return false,"unsupported scripted order" end
-    return issue(owner,{userid=userid},nil,kind,args)
+    return submit(owner,{userid=userid},nil,kind,args)
 end
 
 function issue(owner,player,quill,kind,args)
     local o,actor=owner.playerOrder,owner.actor
     local travel=TheWorld.components.wicker_shard_travel
+    if kind=="report" then
+        if travel and travel.forwardGuide and travel.forwardGuide(player,kind) then return true end
+        if travel and not travel:OwnsPlayer() and not actor then
+            return false,"暂时联系不到奶奶所在的分片 / Her shard is unavailable"
+        end
+        return Orders.Control(kind)
+    end
     if kind=="online" then
         if not travel then return false,"本分片不可用 / Shard unavailable" end
         return travel:SetOnline(true,player)
@@ -399,8 +415,9 @@ function issue(owner,player,quill,kind,args)
     return true,"已接单 / Accepted · "..status(o)
 end
 
-local function finish(h,owner,o,message,ok)
+local function finish(h,owner,o,message,ok,notice)
     if o.kind=="cook" then require("wicker_cook_job").EndOrder(h,o.id) end
+    if notice or ok==false then Feedback.Order(o,notice or "failed",notice=="timeout" and o.message or message) end
     o.message=message
     Learning.OrderFinished(o,ok~=false and not o.cancel)
     owner.lastPlayerOrder=status(o)
@@ -427,6 +444,7 @@ function Orders.Move(h)
                 local ok,message=false,"本分片不可用 / Shard unavailable"
                 if travel then ok,message=travel:SetOnline(false) end
                 owner.lastPlayerOrder=(ok and "已在指定点下线 / Logged out at the mark · " or "下线失败 / Logout failed · ")..tostring(message)
+                if not ok then Feedback.Refused({userid=move.user},"offline",message) end
                 print("[Wickerbot] LOGOUT_AT_MARK "..owner.lastPlayerOrder)
             end)
             return "completed",owner.lastPlayerOrder
@@ -515,10 +533,14 @@ function Orders.Work(h,s,o)
         elseif o.kind=="bulbs" and expedition then expedition.stop=expedition.stop or "issuer recalled expedition"
         elseif o.kind~="pasture_manure" then return finish(h,owner,o,"已取消 / Cancelled") end
     end
-    local acted,why=require(tasks[o.kind].worker).Work(h,s,o)
+    local acted,why,notice=require(tasks[o.kind].worker).Work(h,s,o)
+    if h.awaitCraft and (not acted or acted=="failed") then
+        o.message="等待聊天栏制作许可 / Waiting for crafting permission"
+        return false,o.message
+    end
     if acted=="done" then
         if o.cancel and o.kind~="pasture_manure" then why="已取消 / Cancelled" end
-        return finish(h,owner,o,why or "已完成 / Completed")
+        return finish(h,owner,o,why or "已完成 / Completed",true,notice=="skipped" and notice or nil)
     end
     if acted=="failed" then
         finish(h,owner,o,why or "未完成 / Incomplete",false)
@@ -543,11 +565,11 @@ function Orders.Work(h,s,o)
         o.waited=(o.waited or 0)+math.max(0,math.min(gap,5))
         o.waitingSeen=now
         if o.waited>=ORDER_PATIENCE then
-            finish(h,owner,o,"等待过久，已放弃："..o.message.." / Gave up after waiting: "..o.message,false)
+            finish(h,owner,o,"等待过久，已放弃："..o.message.." / Gave up after waiting: "..o.message,false,"timeout")
             return "failed",owner.lastPlayerOrder
         end
     end
-    return false,o.message,3,"player_order"
+    return false,o.message,3,notice=="home_access" and notice or "player_order"
 end
 
 return Orders

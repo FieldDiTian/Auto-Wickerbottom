@@ -38,6 +38,7 @@ end
 
 local function clearLeg(actor,goal)
     local start=actor:GetPosition()
+    if require("wicker_route_hazards").Crossing(start.x,start.z,goal.x,goal.z) then return false end
     local distance=math.sqrt(start:DistSq(goal))
     if distance>24 then return false end
     local platform=actor:GetCurrentPlatform()
@@ -67,7 +68,7 @@ local function standingPoint(actor,p,radius,attempt)
     for _,angle in ipairs({math.pi/2,math.pi/3,2*math.pi/3,-math.pi/2,-math.pi/3,-2*math.pi/3,0}) do
         local c,s=math.cos(angle),math.sin(angle)*side
         local q=Vector3(p.x+radius*(dx*c-dz*s),0,p.z+radius*(dz*c+dx*s))
-        if here:DistSq(q)>2.25 and clearLeg(actor,q) then return q end
+        if here:DistSq(q)>2.25 and clearLeg(actor,q) and require("wicker_land_navigation").Clearance(actor,q) then return q end
     end
 end
 

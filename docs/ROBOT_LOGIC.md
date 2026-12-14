@@ -276,20 +276,22 @@ flowchart TD
   S -->|预算耗尽 Pending| W["下一帧继续 · Resume"]
   W --> S
   S -->|可做 Feasible| J["分配空锅与用量 · cookJob<br/>intent / orderId / total"]
-  J --> F["取料前再次检查剩余时间 ≥ 60 秒<br/>Ingredients.Eligible → Withdraw"]
+  J --> F["取料前再次检查剩余时间 ≥ 60 秒<br/>Ingredients.Eligible → WithdrawMany"]
   J -.->|撤回或失败 Cancel / fail| X["只释放该订单未开锅的预留<br/>Job.EndOrder"]
   X -.-> B
   F --> K["复核背包四份 → COOK<br/>Kitchen → native stewer"]
   K -->|不完整 Partial| R["recover_pot<br/>核对残留和所有权"]
   K -->|成功 Started| P["锅具回执 · Pot receipt<br/>orderId / batch / product"]
-  P --> H["原版收锅 · HARVEST<br/>比较产品、数量和归属"]
+  P -->|本轮还有空锅 More batches| F
+  P -->|本轮已开锅 Round started| H["原版收锅 · HARVEST<br/>比较产品、数量和归属"]
   H --> D["自吃、交付、冷藏或标记被取走<br/>Eat / deliver / chill / taken"]
   D -.->|余量变化 Stock changed| B
   R -.-> B
 ```
 
 - 菜单先为奶奶预留个人所需，再给可用锅分配一轮。求解器每帧共用 300 次新配方求值预算，搜索有 8,000 次组合访问上限。Oracle 用已注册配方与原版候选判定，缓存上限 60,000。可能返回等待或找不到合格配方。
-- The order worker reserves personal meals, then plans free pots in rounds. Real withdrawal favors older eligible units. Within a freshness tie, carried items precede the salt box, ice box and other boxes. A finished pot updates the matching receipt even when somebody else has taken the dish.
+- The order worker reserves personal meals, plans free pots in rounds and uses ingredients already in the pack first. For withdrawals, older eligible units come first. Freshness ties favor the salt box, then the ice box, then other boxes. A finished pot updates the matching receipt even when somebody else has taken the dish.
+- 做饭和烤食物无需聊天审批。菜单指令按箱取料，先开齐本轮的锅，再按距离收菜。同一箱可接收的成品一起存放，每份都核对收锅前的持有量。Cooking and roasting need no chat approval. The worker groups ingredients by source, starts the planned pots, then collects nearby dishes together. Each delivery protects the quantity already held before harvest.
 - 取料、装锅和规划共用可用性规则。指南同步可用锅型，菜谱和指定配料按同一组锅验证。回执经 `wicker_cook_job` 更新，无需反向调用指南执行器。The shared job tracks each batch, including receipts after cancellation. The server rechecks pinned recipes against the available cookers.
 
 [Cook job](../autonomous_wickerbottom/scripts/wicker_cook_job.lua) · [Eligibility](../autonomous_wickerbottom/scripts/wicker_ingredients.lua) · [Order cook](../autonomous_wickerbottom/scripts/wicker_command_cook.lua) · [Solver](../autonomous_wickerbottom/scripts/wicker_cook_solver.lua) · [Fetch](../autonomous_wickerbottom/scripts/wicker_cooking.lua) · [Kitchen](../autonomous_wickerbottom/scripts/wicker_kitchen.lua) · [Inventory](../autonomous_wickerbottom/scripts/wicker_inventory.lua) · [Storage policy](../autonomous_wickerbottom/scripts/wicker_storage.lua)
@@ -371,7 +373,7 @@ flowchart TD
   A --> C{"回调或轮询 · Callback / Poll"}
   P --> C
   C -->|失败或超时| F
-  C -->|开箱 RUMMAGE| W["等 3–5 秒，再查距离 ≤ 4<br/>复核开箱者与物资"]
+  C -->|开箱 RUMMAGE| W["做饭、收纳、还书和荧光果入库等一帧，其余等 3–5 秒<br/>Recheck range ≤ 4, opener and contents"]
   W --> I["原版容器转移 · Transfer"]
   O["已打开容器 · Open already"] --> I
   I -->|开锅 Cook| K["BufferedAction COOK.Do<br/>读取 stewer 与回执"]

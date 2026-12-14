@@ -22,7 +22,7 @@ end
 local function light(h,p)
     local ok,lamp=Dark.WorkAccess(h.actor,nil,p)
     if ok then return end
-    if lamp then return h:inventoryAction(lamp,ACTIONS.EQUIP,nil,"EQUIP_QUILL_LIGHT") end
+    if lamp then return require("wicker_light_control").Equip(h,lamp,nil,p,nil,"EQUIP_QUILL_LIGHT") end
     return false,"waiting for a lit route to the marked area"
 end
 
@@ -85,7 +85,7 @@ local function plant(h,s,order,center)
         full=full or isFull
     end
     if not site then
-        if waiting then return false,"waiting for safe access to the remaining planting sites" end
+        if waiting then return false,"waiting for safe access to the remaining planting sites","home_access" end
         -- A blocked spot may clear; only a full plot or no seed at all ends the order.
         if #kinds>0 and not full then return false,"no open spot for the seeds in stock yet" end
         if full and not order.plotFull then
@@ -96,7 +96,12 @@ local function plant(h,s,order,center)
         if returnSeeds(h) then return true end
         local sown=order.sown or 0
         if full then return "done",string.format("标记田地已种满，种下 %d 颗 / Marked plot full, %d planted",sown,sown) end
-        return "done",string.format("没有种子了，种下 %d 颗 / Out of seeds, %d planted",sown,sown)
+        return "done",string.format("没有种子了，种下 %d 颗 / Out of seeds, %d planted",sown,sown),"skipped"
+    end
+    if site.clear then
+        local lighting,reason=light(h,site.point)
+        if lighting~=nil then return lighting,reason end
+        return Farm.ClearSite(h,site.point,function() return safe(site.point) end,center,radius)
     end
     if not carried[name] then
         -- Bring enough of this kind from home for the rest of the plot.
@@ -217,7 +222,7 @@ local function workArea(h,s,order,center)
     end
     local map=TheWorld.Map
     if kind=="water" and TheWorld.state.iswinter and not Farm.CanWater(h) then
-        return "done","家附近没有可用温泉，冬季跳过浇水 / Skipping winter watering without a usable hot spring near home"
+        return "done","家附近没有可用温泉，冬季跳过浇水 / Skipping winter watering without a usable hot spring near home","skipped"
     end
     if kind=="water" and not TheWorld.components.farming_manager then return false,"waiting for field moisture observations" end
     local group=require("wicker_crop_group")
@@ -276,10 +281,11 @@ local function workArea(h,s,order,center)
                 return false,"等待整片作物成熟 / Waiting for the crop group to ripen"
             end
             if waitingForRain then return false,"waiting for rain to water the marked field" end
-            return "done","inspected the marked area; no remaining "..kind.." work"
+            return "done","已检查标记区域，没有剩余目标 / Checked the area, no remaining "..kind.." work","skipped"
         end
         if full and s.home and h:deposit() then return true end
-        return false,full and "no room for the crop harvest" or "waiting for safe access to the crops"
+        if full then return false,"no room for the crop harvest" end
+        return false,"waiting for safe access to the crops","home_access"
     end
     local pos=v:GetPosition()
     local function needed() return pending(v,nil,true) and canStand(h,v:GetPosition()) end

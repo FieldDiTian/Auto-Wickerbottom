@@ -3,6 +3,8 @@ from collections import Counter
 import json
 import re
 
+from trial_report import task_event
+
 SHARDS = ("Master", "Caves")
 TASK = re.compile(r"^\[[\d:]+\]: \[Wickerbot\] TASK (\S+) (\S+) cause=(.*?) confirmed=")
 DEATH = re.compile(r"^\[[\d:]+\]: \[Wickerbot\] INCIDENT death .*?cause=(\S+) source=\S+ stimulus=(\S+) day=(\d+)")
@@ -101,6 +103,7 @@ def world_report(root, target_days=None):
                 if not match:
                     continue
                 task, event, reason = match.groups()
+                event = task_event(task, event, reason)
                 tasks[event] += 1
                 if task == "survive_ghost" and event == "waiting":
                     recovery_wait.add(reason)

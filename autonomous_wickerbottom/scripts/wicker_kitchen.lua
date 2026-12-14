@@ -79,7 +79,8 @@ function Kitchen.cook(actor, pot, batch, accept, keepOneItem, eligible)
             actual[#actual+1], items[#items+1] = item.prefab, item
         end
     end
-    if #actual == 4 and ownsPot() and accept(Kitchen.outcomes(pot.prefab,actual),items)
+    local outcomes=#actual==4 and Kitchen.outcomes(pot.prefab,actual)
+    if outcomes and #outcomes>0 and ownsPot() and accept(outcomes,items)
         and ownsPot() and (not tracked or Partial.Matches(actor,pot,receipt,4))
         and BufferedAction(actor,pot,ACTIONS.COOK):Do()
         and (not tracked or pot:IsValid() and (pot.components.stewer:IsCooking() or pot.components.stewer:IsDone())) then

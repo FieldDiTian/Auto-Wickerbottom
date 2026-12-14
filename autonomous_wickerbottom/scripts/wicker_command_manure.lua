@@ -43,7 +43,7 @@ local function fertilize(h,s,o)
         if awaiting then return false,"土壤仍缺养分，等待合适的肥料或安全路线 / Waiting for a matching fertilizer or safe access" end
         local walk,why=Field.VisitForInspection(h,center,radius)
         if walk~=nil then return walk,why end
-        return "done","圈内作物下一生长阶段的养分已够 / Marked crops have enough nutrients for the next stage"
+        return "done","圈内作物下一生长阶段的养分已够 / Marked crops have enough nutrients for the next stage","skipped"
     end
     local tile=best.tile
     local function marked()
@@ -75,7 +75,7 @@ local function deliver(h,o)
     local due=o.pastureDue or 0
     if o.cancel then
         local stored=o.pastureStored or 0
-        return "done",string.format("已返家，已入库 %d 份，尚有 %d 份未入库 / Returned, %d stored and %d undelivered",stored,due,stored,due)
+        return "done",string.format("已返家，已入库 %d 份，尚有 %d 份未入库 / Returned, %d stored and %d undelivered",stored,due,stored,due),"skipped"
     end
     if due<=0 then return "done",string.format("已入库 %d 份草原便便 / %d pasture manure stored",o.pastureStored or 0,o.pastureStored or 0) end
     local _,rows=Storage.PackSurplus(h,"poop")

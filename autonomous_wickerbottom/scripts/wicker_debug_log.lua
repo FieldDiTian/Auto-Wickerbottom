@@ -86,6 +86,7 @@ function Log.Text()
 end
 
 function Log.Flush()
+    require("wicker_recorder").Flush()
     if not enabled or not dirty then return end
     local sim=rawget(_G,"TheSim")
     if not sim or not sim.SetPersistentString then return end
@@ -98,6 +99,7 @@ end
 function Log.Install(world,modVersion,on)
     version=modVersion or version
     enabled=on~=false
+    require("wicker_recorder").Install(world,version,enabled)
     if not enabled then return end
     if not installed then
         installed=true

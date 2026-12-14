@@ -108,7 +108,7 @@ function Harvest.Observe(h,s)
     for _,v in ipairs(TheSim:FindEntities(job.x,0,job.z,job.range+6,nil,omit,tags)) do
         local gathered=v.components.inventoryitem~=nil
         local sites=(gathered and byProduct or byPlant)[v.prefab]
-        if sites then
+        if sites and (not s.home or v:GetPosition():DistSq(s.home)<=48^2 or require("wicker_home_range").GardenPlant(s.home,v)) then
             for _,site in ipairs(sites) do
                 if gathered and loose(v,site) or not gathered and ready(v,site,s.home) then
                     blocked=true

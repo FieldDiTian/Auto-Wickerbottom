@@ -104,7 +104,7 @@ local function combatGround(h,cow,other,origin)
     local p=other:GetPosition()
     if origin:DistSq(p)>12^2 then return false end
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,10,nil,{"INLIMBO","FX"},{"hostile","spiderden","fire","tentacle"})) do
-        if v~=other and v~=h.actor and v~=cow then return false end
+        if v~=other and v~=h.actor and v~=cow and (v:HasTag("fire") or not require("wicker_brightshade").Frozen(v)) then return false end
     end
     local follower=c.follower
     if follower and follower:GetLeader() then return false end

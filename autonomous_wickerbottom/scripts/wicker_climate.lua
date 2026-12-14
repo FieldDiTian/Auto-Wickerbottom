@@ -3,8 +3,9 @@ local Knowledge=require("wicker_knowledge")
 local Hunger=require("robot/homeostasis").Hunger
 local Climate={}
 local heaters={hot={coldfire=true,coldfirepit=true,staffcoldlight=true},cold={campfire=true,firepit=true,stafflight=true,dragonflyfurnace=true}}
-local lamps={minerhat=true,torch=true,lantern=true,molehat=true}
+local lamps=setmetatable({},{__index=function(_,prefab) return require("wicker_light_gear").IsPrefab(prefab) end})
 local reserveDegrees=3
+local localHorizon=24
 local summerGearSight=60
 
 local function life(actor,item)
@@ -50,12 +51,12 @@ end
 -- Forecast away from the current campfire or tree. Use the stock rate cap
 -- for worn insulation, splitting the trip whenever a garment or stone expires.
 -- Positive/negative carried heat represents a temporary change in equilibrium.
-local function projected(a,ambient,hot,seconds)
+local function projected(a,ambient,hot,seconds,exposure,removed)
     local c=a.components
     local temperature=c.temperature
     local season=hot and SEASONS.SUMMER or SEASONS.WINTER
     local winter,summer=temperature:GetInsulation()
-    local ins=hot and summer or winter
+    local ins=(hot and summer or winter)-insulation(removed,season)
     if hot then
         if temperature.sheltered then ins=ins-temperature.shelterinsulation end
         if not TheWorld:HasTag("cave") then
@@ -70,10 +71,10 @@ local function projected(a,ambient,hot,seconds)
         if untilTime<seconds then changes[#changes+1]=untilTime end
     end
     for _,item in pairs(c.inventory.equipslots) do
-        local left=life(a,item)
-        local n=insulation(item,season)
+        local left=item~=removed and life(a,item) or 0
+        local n=item~=removed and insulation(item,season) or 0
         if n>0 and left<seconds then ins=ins-n;add(left,n) end
-        local heater=item.components.heater
+        local heater=item~=removed and item.components.heater
         if heater then
             local heat,mult=heater:GetEquippedHeat(a)
             if heat and mult>0 and (hot and heater:IsEndothermic() or not hot and heater:IsExothermic()) then
@@ -97,7 +98,9 @@ local function projected(a,ambient,hot,seconds)
     end
     changes[#changes+1]=seconds
     table.sort(changes)
-    local current,start=temperature:GetCurrent(),0
+    -- Put the adverse part last so gear that expires on the way back
+    -- cannot be credited with protecting the whole crossing.
+    local current,start=temperature:GetCurrent(),seconds-(exposure or seconds)
     local base=ambient+temperature.totalmodifiers+temperature:GetMoisturePenalty()
     for _,finish in ipairs(changes) do
         if finish>start then
@@ -163,7 +166,48 @@ local function comingPhase(seconds)
     return low-now,high-now
 end
 
-function Climate.Trip(h,home,seconds,target)
+-- An Ice Crystaleyezer can put a freezing base in the middle of summer.
+-- Charge travel to the zones crossed and work time to the destination.
+-- A segment straddling the boundary counts against both safety margins.
+local function exposureTimes(a,pos,dest,home,seconds,bounds,coldLimit,hotLimit)
+    local speed=math.max(1,a.components.locomotor:GetRunSpeed())
+    local cold,hot,travel=0,0,0
+    local function add(dt,lo,hi)
+        if lo<=coldLimit then cold=cold+dt end
+        if hi>=hotLimit then hot=hot+dt end
+    end
+    local function leg(p,q)
+        local dx,dz=q.x-p.x,q.z-p.z
+        local distance=math.sqrt(dx*dx+dz*dz)
+        if distance==0 then return end
+        local n=math.min(16,math.ceil(distance/6))
+        local dt=distance/speed/n
+        local lo,hi=bounds(p)
+        for i=1,n do
+            local nextLo,nextHi=bounds({x=p.x+dx*i/n,z=p.z+dz*i/n})
+            add(dt,math.min(lo,nextLo),math.max(hi,nextHi))
+            lo,hi=nextLo,nextHi
+        end
+        travel=travel+distance/speed
+    end
+    leg(pos,dest)
+    leg(dest,home or pos)
+    add(math.max(0,seconds-travel),bounds(dest))
+    return math.min(seconds,cold),math.min(seconds,hot)
+end
+
+-- Two different jobs can each become eligible as soon as the other one's
+-- hat comes off. Give the trip just prepared a chance to start. Only an
+-- observed equip counts, and local exposure always takes precedence.
+local function departing(h,direction)
+    local d=h.climateDeparture
+    if not d or d.direction==direction or GetTime()>=d.expires
+        or d.entity and not d.entity:IsValid() then return false end
+    return h.actor.components.inventory:GetEquippedItem(d.slot)==d.item
+        and h.actor:GetPosition():DistSq(d.origin)<1
+end
+
+function Climate.Trip(h,home,seconds,target,skipCold)
     local a=h.actor
     local t=a.components.temperature
     if not t or not t.GetInsulation or not TUNING.SEG_TIME or type(TheWorld.state.temperature)~="number" then return end
@@ -171,26 +215,37 @@ function Climate.Trip(h,home,seconds,target)
     local ambient=GetTemperatureAtXZ(pos.x,pos.z)
     local lower,upper=ambient,ambient
     local globalLow,globalHigh=comingPhase(seconds)
+    local function bounds(p)
+        local value=GetTemperatureAtXZ(p.x,p.z)
+        if math.abs(value-TheWorld.state.temperature)<.01 then return value+globalLow,value+globalHigh end
+        return value,value
+    end
     local function sample(p)
         if p then
-            local value=GetTemperatureAtXZ(p.x,p.z)
-            local surface=math.abs(value-TheWorld.state.temperature)<.01
-            lower=math.min(lower,value+(surface and globalLow or 0))
-            upper=math.max(upper,value+(surface and globalHigh or 0))
+            local lo,hi=bounds(p)
+            lower,upper=math.min(lower,lo),math.max(upper,hi)
         end
     end
     local dest=location(target)
     sample(pos);sample(home);sample(dest)
     if dest then sample({x=(pos.x+dest.x)*.5,z=(pos.z+dest.z)*.5}) end
     local offset=t.totalmodifiers+t:GetMoisturePenalty()
+    local coldLimit,hotLimit=reference(t,false)-offset,reference(t,true)-offset
+    local mixed=lower<=coldLimit and upper>=hotLimit
+    local coldTime,hotTime=seconds,seconds
+    if mixed and dest then
+        coldTime,hotTime=exposureTimes(a,pos,dest,home,seconds,bounds,coldLimit,hotLimit)
+    end
     for _,direction in ipairs({"cold","hot"}) do
         local hot=direction=="hot"
         local env=hot and upper or lower
         local limit=reference(t,hot)
-        if hot and env+offset>=limit or not hot and env+offset<=limit then
-            local endTemp=projected(a,env,hot,seconds)
+        if hot and env+offset>=limit or not hot and not skipCold and env+offset<=limit then
+            local endTemp=projected(a,env,hot,seconds,hot and hotTime or coldTime)
             if hot and endTemp>=limit or not hot and endTemp<=limit then
                 return {direction=direction,seconds=seconds,destination=dest,entity=target and target.entity,
+                    deferGear=(home or target) and departing(h,direction) or nil,
+                    opposite=mixed and {ambient=hot and lower or upper,exposure=hot and coldTime or hotTime} or nil,
                     projected=endTemp,reason=hot and "cool down before heat exposure" or "warm up before cold exposure"}
             end
         end
@@ -201,6 +256,21 @@ end
 -- from the heat she cools, so leaving at the bare minimum would bring her
 -- straight back. Keep warming until the target unless she has left the spot.
 Climate.WarmTarget=function(t) return t.overheattemp-25 end
+-- Forecasting a long stay by a cooling device can predict freezing in
+-- midsummer. Keep the raw forecast, but dress for cold only when the
+-- resident herself is cold. Native freezing and wet-cold rescue still run.
+local function summerComfort(t)
+    return TheWorld.state.issummer and t and t:GetCurrent()>9
+end
+function Climate.UnneededWinterHat(actor,v)
+    local c=v.components
+    return summerComfort(actor.components.temperature) and c.equippable and c.equippable.equipslot==EQUIPSLOTS.HEAD
+        and c.insulator and c.insulator:IsType(SEASONS.WINTER)
+end
+function Climate.WorkTrip(h,home,seconds,target)
+    return Climate.Trip(h,home,seconds,target,summerComfort(h.actor.components.temperature))
+end
+
 local function warmCharge(h)
     local c=h.winterCharge
     local a=h.actor
@@ -214,12 +284,12 @@ local function warmCharge(h)
         h.winterCharge=nil
         return
     end
-    return {direction="cold",seconds=24,reason="warm up at the fire before going back to work"}
+    return {direction="cold",seconds=localHorizon,reason="warm up at the fire before going back to work"}
 end
 
 function Climate.Local(h)
     local charge=warmCharge(h)
-    local risk=Climate.Trip(h,nil,24) or charge
+    local risk=Climate.WorkTrip(h,nil,localHorizon) or charge
     local t=h.actor.components.temperature
     if not risk and t and t.rate and t.delta and t.overheattemp then
         -- Native delta already includes nearby heaters, cold flames, wetness
@@ -237,12 +307,13 @@ function Climate.Local(h)
             local p=h.actor:GetPosition()
             local air=GetTemperatureAtXZ and GetTemperatureAtXZ(p.x,p.z)
             local charging=air and (hot and air<current or not hot and air>current) and gap>8
-            if rate>0 and delta>0 and delta>=gap and rate*24>=gap and not charging then
-                risk={direction=direction,seconds=24,reason=hot and "cool down before heat exposure" or "warm up before cold exposure"}
+            if rate>0 and delta>0 and delta>=gap and rate*localHorizon>=gap and not charging then
+                risk={direction=direction,seconds=localHorizon,reason=hot and "cool down before heat exposure" or "warm up before cold exposure"}
                 break
             end
         end
     end
+    if risk and risk.direction=="cold" and summerComfort(t) then return end
     if risk then risk.localOnly=true end
     return risk
 end
@@ -275,7 +346,22 @@ local function approach(a,target,stop,limit,refuge)
 end
 
 local Spare=require("wicker_spare_gear")
-local function stock(h,request,home)
+
+-- If removing this garment would immediately bring back the opposite
+-- warning, try another slot or a refuge. Check both the route and the
+-- local forecast that runs before every travel decision.
+local function losesProtection(a,request,worn)
+    local other=request.opposite
+    local hot=request.direction=="cold"
+    if not other or insulation(worn,hot and SEASONS.SUMMER or SEASONS.WINTER)<=0 then return false end
+    local limit=reference(a.components.temperature,hot)
+    local function unsafe(temp) return hot and temp>=limit or not hot and temp<=limit end
+    if unsafe(projected(a,other.ambient,hot,request.seconds,other.exposure,worn)) then return true end
+    local p=a:GetPosition()
+    return unsafe(projected(a,GetTemperatureAtXZ(p.x,p.z),hot,localHorizon,nil,worn))
+end
+
+local function stock(h,request,home,carriedOnly)
     local a=h.actor
     local inv=a.components.inventory
     local hot=request.direction=="hot"
@@ -311,7 +397,7 @@ local function stock(h,request,home)
             if worn and TheWorld.state.israining and worn.components.waterproofer and
                 worn.components.waterproofer:GetEffectiveness()>(c.waterproofer and c.waterproofer:GetEffectiveness() or 0) then return end
             gain=value(v)-value(worn)
-            if life(a,v)<5 then return end
+            if life(a,v)<5 or gain>0 and losesProtection(a,request,worn) then return end
         elseif not held and v.prefab=="heatrock" and c.heater and c.temperature then
             local heat,mult=c.heater:GetCarriedHeat(a)
             local temp=a.components.temperature:GetCurrent()
@@ -334,6 +420,7 @@ local function stock(h,request,home)
         return value,stone
     end
     local function consider(v,held,loose)
+        if carriedOnly and not held or Climate.UnneededWinterHat(a,v) then return end
         local rating,stone=benefit(v,held,loose)
         local source=held and 1 or loose and 2 or 3
         if rating and (not best or source<best.source or source==best.source and
@@ -342,7 +429,7 @@ local function stock(h,request,home)
         end
     end
     h:eachStock(consider)
-    if not best or best.source>1 then
+    if not carriedOnly and (not best or best.source>1) then
         local loose=Spare.Find(h,function(v) return benefit(v,false,true) end,hot and summerGearSight or nil)
         if loose then consider(loose,false,true) end
     end
@@ -753,6 +840,10 @@ local function useGear(h,request,nextGear,same)
     local v=nextGear.item
     if nextGear.kind=="equip" then
         local submitted=h:inventoryAction(v,ACTIONS.EQUIP,same,"EQUIP_CLIMATE_GEAR")
+        if submitted and not request.localOnly and not request.coverOnly then
+            h.climateDeparture={item=v,slot=v.components.equippable.equipslot,direction=request.direction,
+                origin=h.actor:GetPosition(),entity=request.entity,expires=GetTime()+4}
+        end
         if submitted and request.direction=="hot" and not request.localOnly then
             h.climateCover={item=v,entity=request.entity,untilTime=GetTime()+request.seconds}
         end
@@ -765,6 +856,17 @@ local function useGear(h,request,nextGear,same)
     return h:fetch(v.prefab,n+1,same,function(item)return item==v end)
 end
 
+function Climate.ReturnGear(h)
+    local request=Climate.Local(h)
+    local gear=request and stock(h,request,nil,true)
+    if not gear then return false end
+    return useGear(h,request,gear,function()
+        local risk=Climate.Local(h)
+        local nextGear=risk and risk.direction==request.direction and stock(h,risk,nil,true)
+        return nextGear and nextGear.item==gear.item
+    end)
+end
+
 -- Check shade before leaving on a summer day, while there is time to
 -- retrieve the gear. Keep the light slot available when dusk approaches.
 function Climate.SummerCover(h,home,walkingToCool)
@@ -772,6 +874,10 @@ function Climate.SummerCover(h,home,walkingToCool)
     local t=a.components.temperature
     if not (TheWorld.state.issummer and TheWorld.state.isday and t and t.overheattemp) or t:IsOverheating() and not walkingToCool then return end
     local p=a:GetPosition()
+    -- A cold microclimate is not a reason to put on summer gear. Let
+    -- Trip select shade when there is an actual hot destination.
+    if not walkingToCool and (departing(h,"hot")
+        or GetTemperatureAtXZ and GetTemperatureAtXZ(p.x,p.z)<=reference(t,false)) then return end
     if not walkingToCool and t:GetCurrent()<t.overheattemp-20 and not (home and p:DistSq(home)<=32^2 and GetTemperatureAtXZ
         and GetTemperatureAtXZ(p.x,p.z)>=t.overheattemp) then return end
     local inv=a.components.inventory
@@ -804,8 +910,10 @@ function Climate.Work(h,home,request,refuel,fallback,summer)
         end
         local plan
         if request.localOnly then plan=Climate.Local(h)
-        else plan=Climate.Trip(h,home,request.seconds,{point=request.destination,entity=request.entity}) end
-        return plan and plan.direction==request.direction
+        else plan=Climate.WorkTrip(h,home,request.seconds,{point=request.destination,entity=request.entity}) end
+        if not plan or plan.deferGear or plan.direction~=request.direction then return false end
+        request.opposite=plan.opposite
+        return true
     end
     if not active() then return false end
     local nextGear=stock(h,request,home)
@@ -828,6 +936,7 @@ function Climate.Work(h,home,request,refuel,fallback,summer)
             return summer.Work(h,home,ice,request,active)
         end
     end
+    if not hot and TheWorld.state.issummer then return false end
     local pattern=hot and "strawhat" or "winterhat"
     if home then
         local counts=h:counts()

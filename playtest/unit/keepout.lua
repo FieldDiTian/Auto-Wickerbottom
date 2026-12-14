@@ -50,6 +50,18 @@ TheWorld.components.wicker_hearth=h
 local Range=require("wicker_home_range")
 assert(Range.InExtension(pt(53,0)) and not Range.InExtension(pt(55,0)))
 assert(Range.InExtension(pt(114,0)),"a move-order extension keeps its four turfs")
+local function plant(name,x,transplanted)
+    local p=pt(x,0)
+    function p:DistSq(other) return (self.x-other.x)^2+(self.z-other.z)^2 end
+    return {prefab=name,GetPosition=function() return p end,components={pickable={transplanted=transplanted}}}
+end
+for _,name in ipairs({"grass","sapling","berrybush","berrybush_juicy"}) do
+    assert(not Range.GardenPlant(pt(0,0),plant(name,100)),"a previous walk is not a wild harvest order")
+    assert(Range.GardenPlant(pt(0,0),plant(name,52)),"explicit garden mark")
+    assert(not Range.GardenPlant(pt(0,0),plant(name,36)),"isolated wild plant beyond the base")
+    assert(Range.GardenPlant(pt(0,0),plant(name,36,true)),"a planted outer row")
+    assert(Range.GardenPlant(pt(0,0),plant(name,12)),"near home")
+end
 assert(h:ToggleArea(pt(51,1),4)==false and #h.areas==1 and h.areas[1].x==100)
 h.origin=nil
 assert(h:ToggleArea(pt(50,0),4)==nil,"no home, no home spot")

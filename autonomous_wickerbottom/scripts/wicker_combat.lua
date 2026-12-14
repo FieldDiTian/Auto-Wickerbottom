@@ -1,8 +1,9 @@
 -- Read-only estimates choose a short defensive engagement. The stock
 -- attack stategraph, combat component and armor still settle every hit.
 local Combat={}
+local Pursuit=require("wicker_pursuit")
 local groups={"spider","hound","pig","merm","rabbitman"}
-local lights={torch=true,lantern=true,minerhat=true,molehat=true}
+local lights=setmetatable({},{__index=function(_,prefab) return require("wicker_light_gear").IsPrefab(prefab) end})
 local omit={"INLIMBO","FX","NOCLICK","playerghost"}
 
 local function protected(actor,v)
@@ -12,12 +13,12 @@ local function protected(actor,v)
     return leader and leader:HasTag("player")
 end
 
-local function liveEnemy(actor,v,hunting,pond,recentHound,boss)
+local function liveEnemy(actor,v,hunting,pond,recentHound,bird,boss)
     if not v or not v:IsValid() or protected(actor,v) or v:HasTag("brightmare_gestalt") then return false end
     local c=v.components
     if v.prefab=="pigman" and v:HasTag("werepig") and require("wicker_pig_claims").Protected(v) then return false end
     return c.health and not c.health:IsDead() and not c.health:IsInvincible() and c.combat and
-        (c.combat.target==actor or not c.combat.target and (hunting and v.prefab=="pigman" and v:HasTag("werepig")
+        (bird or c.combat.target==actor or not c.combat.target and (hunting and v.prefab=="pigman" and v:HasTag("werepig")
             or pond and (v.prefab=="frog" or v.prefab=="mosquito") or recentHound and v.prefab=="hound"))
         and not (c.sleeper and c.sleeper:IsAsleep()) and not (c.freezable and c.freezable:IsFrozen())
         and not c.damagereflect and not c.explosive and not c.combat.redirectdamagefn and not c.combat.areahitrange
@@ -92,6 +93,51 @@ local function canSpend(h,item)
     local ii=item.components.inventoryitem
     if ii and not ii.owner and item.IsInLimbo and not item:IsInLimbo() then count(item) end
     return amount>keep
+end
+
+-- A Moonblind Crow or Misshapen Bird has only 10 native health. Let the
+-- stock ATTACK close the gap, including with empty hands. Never follow a
+-- distant combat lock or start a separate trip for gear.
+function Combat.BirdTarget(actor,v)
+    if not Pursuit.Bird(v) or not v:IsValid() or not v.components.combat
+        or not actor:IsNear(v,v.components.combat.target==actor and Pursuit.range or 8)
+        or v.components.inventoryitem and v.components.inventoryitem.owner
+        or actor.components.rider and actor.components.rider:IsRiding() then return false end
+    local skip=actor._wickerBirdRetry
+    if skip and skip[v] and GetTime()<skip[v] then return false end
+    return liveEnemy(actor,v,nil,nil,nil,true) and clearLine(actor,v)
+        and require("wicker_dark").WorkAccess(actor,v)
+end
+
+local function skipBird(actor,v)
+    actor._wickerBirdRetry=actor._wickerBirdRetry or setmetatable({},{__mode="k"})
+    actor._wickerBirdRetry[v]=GetTime()+3
+end
+
+function Combat.ClearBird(h,v)
+    local actor=h.actor
+    local c=actor.components.combat
+    if not Combat.BirdTarget(actor,v) then return false,"bird out of reach",.25,"combat_cooldown" end
+    if c:InCooldown() then return false,"waiting for native attack cooldown",c:GetCooldown(),"combat_cooldown" end
+    local w=c:GetWeapon()
+    if w and (not melee(w) or not canSpend(h,w)) then
+        local function canStow()
+            return c:GetWeapon()==w and w.components.equippable and not w.components.equippable:ShouldPreventUnequipping()
+                and not require("wicker_dark").NeedsEquippedLight(actor,w) and Combat.BirdTarget(actor,v)
+        end
+        if canStow() and h:inventoryAction(w,ACTIONS.UNEQUIP,canStow) then return true end
+        skipBird(actor,v)
+        return false,"keep current equipment",.25,"combat_cooldown"
+    end
+    local a=BufferedAction(actor,v,ACTIONS.ATTACK)
+    a.wickerDuelTarget=v
+    a.wickerCombat={target=v,weapon=w,unarmed=not w,bird=true}
+    a.wickerEffect=false
+    a.validfn=function()
+        return c:GetWeapon()==w and (not w or canSpend(h,w)) and Combat.BirdTarget(actor,v)
+    end
+    h.submit(a)
+    return true
 end
 
 local function absorbs(piece,attacker,weapon,total)
@@ -233,7 +279,7 @@ local function duelKit(h,v,p)
     local actor=h.actor
     local c=actor.components
     -- Profiled bosses (bearger, dragonfly) carry per-move data for the duel.
-    if not liveEnemy(actor,v,nil,nil,nil,p.boss) then return nil,"not a live enemy" end
+    if not liveEnemy(actor,v,nil,nil,nil,nil,p.boss) then return nil,"not a live enemy" end
     if not clearLine(actor,v) then return nil,"no clear line" end
     if c.rider and c.rider:IsRiding() or c.health.takingfiredamage
         or c.temperature and (c.temperature:IsFreezing() or c.temperature:IsOverheating()) then return nil,"her condition" end
@@ -430,6 +476,7 @@ function Combat.Work(h,target,forHunt)
 end
 
 function Combat.Failed(h,action)
+    if action.wickerCombat.bird then skipBird(h.actor,action.wickerCombat.target); return end
     if action.wickerDuelTarget then return end
     h.combatRetry={target=action.wickerCombat.target,untilTime=GetTime()+2}
 end
@@ -453,7 +500,7 @@ function Combat.WatchHit(actor,action,wake)
     local function hit(_,data)
         local weapon=expected.weapon
         if expected.dart then weapon=expected.shot end
-        if data and weapon and data.target==expected.target and data.weapon==weapon and data.from_doattack
+        if data and (weapon or expected.unarmed) and data.target==expected.target and data.weapon==weapon and data.from_doattack
             and not data.redirected and not action.wickerEffect and (data.damageresolved or 0)>0 then
             action.wickerEffect=true
             if expected.onConfirmed then expected.onConfirmed(data) end

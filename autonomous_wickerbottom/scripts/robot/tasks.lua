@@ -130,8 +130,11 @@ task("player_order",{precedence=7,command=true,momentum=false,guideTrip=true,
         entry.subject=orderSite(entry.target)
         entry.binding={site=entry.subject}
     end,
-    inputs=function(o,s)
+    inputs=function(o,s,signal)
         local order=o.target
+        if signal=="home_access" then
+            return table.concat({order.id,order.cancel and "cancel" or "",s.shadeRevision or 0,TheWorld.state.phase},"/")
+        end
         return table.concat({order.id,order.cancel and "cancel" or order.remaining or "",s.stockVersion or "",s.potAccess or "",
             s.packSlots or 0,TheWorld.state.phase},"/")
     end})
@@ -139,6 +142,7 @@ task("standby",{precedence=7,command=true,momentum=false,
     guide=function(s) return not (s.playerOrder or s.moveOrder or s.orderedCaveTrip) end,
     queued=function(c) return c.survivor.standby~=nil end})
 task("bulb_expedition",{
+    surfaceClimateChecked=true,
     precedence=function(s) return s.orderedCaveTrip and 7 or 0 end,
     command=function(s) return s.orderedCaveTrip end,
     guide=function(s) return not s.moveOrder and s.orderedCaveTrip end,
@@ -169,6 +173,7 @@ task("emergency_ration",{precedence=5,guide=true,urgent=true,
 -- A fed pig turned werepig nearby: step out of its range before it targets her.
 task("werepig_withdraw",{precedence=5,guide=true,urgent=true,stallExempt=true,individual=true})
 task("retreat_recover",{precedence=3,guide=true,urgent=true,stallExempt=true,retreating=true,yieldsToOrder=true,
+    preparesFromPack=true,
     goal=function(_,c)
         if not c.s.retreat and c.Retreat.BackAtCamp(c.house,c.home) then return "reached home after retreat" end
     end})
@@ -217,6 +222,7 @@ task("prepare_survival",{shelterExempt=true,tripGearForAll=true,
     optionFields=function(s) return {preparation=s.preparation} end,
     precedence=function(s,o)
         if s.thermalDeadline or s.hearthDeadline then return 5 end
+        if o.preparation=="day_torch" then return 3 end
         if s.holdNightLight or s.holdShelter or s.localExposure
             or s.untilDark and s.untilDark<=8 and (s.lightSeconds or 0)<8 then return 3 end
         -- Taking off a lamp in daylight or gear she does not need is one
@@ -326,13 +332,15 @@ task("harvest",{harvest=true,individual=true,farmScanYields=true,
     garden=function(target) return target and target.staple end,
     precedence=function(s) return betweenFieldSteps(s) and 3 or 0 end,
     cutsIn=function(s,o) return not (s.need=="hunger" and o.target and o.target.food) end})
-task("tend",{individual=true})
-task("gather",{individual=true,farmScanYields=true})
-task("tidy_ground",{})
+task("tend",{individual=true,whileAccessBlocked=true})
+task("gather",{individual=true,farmScanYields=true,whileAccessBlocked=true})
+task("tidy_ground",{whileAccessBlocked=true})
 -- The fresh harvest goes into cold storage between field steps; it never
 -- interrupts a chore that is using food (cooking, a meal, a pie).
 task("store",{cutsIn=true,retargets=true,transferCompletes=true,
     precedence=function(s,o)
+        if o.target and o.target.clearPack and not s.foodUrgent and not s.hounds
+            and (s.full or s.spaceNeeded or not (type(s.field)=="table" and s.field.deadlineDue)) then return 3 end
         if o.target and o.target.haulNow and not s.foodUrgent
             and not (type(s.field)=="table" and s.field.deadlineDue)
             and (not s.chore or s.chore.id=="farm") then return 3 end

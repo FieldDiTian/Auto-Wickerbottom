@@ -1,5 +1,11 @@
 local Activity={}
 local names={
+    collect={"收纳整理","Collect and put away"}, move={"前往指定点","Go to marker"},
+    offline={"下线","Log out"}, online={"上线","Log in"}, swap={"交换控制权","Swap control"},
+    cancel={"撤回指令","Cancel order"}, player_order={"玩家指令","Guide order"},
+    cookbook={"设置食谱","Edit recipes"}, dismiss={"遣散","Dismiss"},
+    home_area={"设置维护区域","Set home area"},avoid_area={"设置避开区域","Set keep-out area"},
+    end_standby={"解除待机","End stand-by"}, tidy_ground={"清理地面","Tidy ground"},
     farm={"照料农田","Farm"}, force_move={"前往指定点","Go to marker"}, standby={"待机","Standing by"}, equip_backpack={"穿上背包","Put on backpack"},
     fertilize_field={"给农田施肥","Fertilize soil"}, fertilize_transplant={"给移植植物施肥","Fertilize transplant"},
     tend={"照料作物","Tend crops"}, harvest={"采收","Harvest"}, water={"浇水","Water crops"},
@@ -24,13 +30,17 @@ local names={
     bulb_expedition={"采荧光果","Collect light bulbs"}, survive_ghost={"寻找复活机会","Seek revival"},
     survive_dark={"寻找照明","Find light"}, survive_fire={"避火","Escape fire"}, survive_hot={"降温","Cool down"},
     survive_cold={"取暖","Warm up"}, survive_pursuit={"应付追击","Evade attacker"},
+    survive_mutant_bird={"清理变异鸟","Fight mutant bird"},
     survive_pond_animals={"避开池塘生物","Avoid pond animals"}, survive_brightshade={"避开致命亮茄","Avoid brightshades"},
+    craft_permission={"等待制作许可","Waiting for crafting permission"}, inspect_pack={"玩家正在查看背包","Inventory open"},
     idle={"查看附近的工作","Looking for work"}, starting={"准备行动","Getting ready"},
 }
 local function title(id,zh)
     local t=names[id]
     return t and t[zh and 1 or 2] or id:gsub("_"," ")
 end
+
+Activity.Title=title
 
 function Activity.Text(wire,zh)
     local job,phase,act,target,guide=wire:match("^([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")
@@ -64,6 +74,10 @@ function Activity.Update(actor,owner)
         elseif order then
             job,phase="player_order","wait"
             if order.waitingForRipeness then phase="ripen" end
+        elseif m and m.paused and m.paused.survive_mutant_bird and m.paused.survive_mutant_bird.wait then
+            job,phase="survive_mutant_bird","wait"
+        elseif m and owner.retreat and m:Record("retreat_recover") then
+            job,phase="retreat_recover","wait"
         elseif m then
             local held=m:Chore()
             job=held and held.id
@@ -73,6 +87,8 @@ function Activity.Update(actor,owner)
     end
     if job=="force_move" or job=="standby" then guide=true
     elseif job=="player_order" and order then job,guide=order.kind,true end
+    if not current and owner._craftQuestion then job,phase,guide="craft_permission","",false end
+    if actor._wickerPackViewers then job,phase,guide,pending="inspect_pack","",false,nil end
     if actor:HasTag("playerghost") then job,guide="survive_ghost",false end
     local wire=table.concat({job or (m and "idle" or "starting"),phase,
         pending and pending.native or "",pending and pending.target or "",guide and "1" or "0"},"|")

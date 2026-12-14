@@ -436,13 +436,13 @@ end
 
 -- Back off only the task that failed and retry immediately if its relevant
 -- observation changes. Other work and all emergency observations stay live.
-function Machine:Defer(id, signature, delay, reason, cap)
+function Machine:Defer(id, signature, delay, reason, cap, accessRestored)
     local old=self.blocked[id]
     local seconds=delay
     if cap and old and old.signature==signature and old.reason==reason and old.delay then
         seconds=math.max(delay,math.min(old.delay*2,cap))
     end
-    self.blocked[id]={signature=signature,reason=reason,delay=seconds,untilTime=self.clock()+seconds}
+    self.blocked[id]={signature=signature,reason=reason,delay=seconds,untilTime=self.clock()+seconds,accessRestored=accessRestored}
 end
 
 -- A pot, spell or trader can finish while another task is using the actor.
@@ -533,8 +533,12 @@ function Machine:AwaitingSignal(id)
 end
 
 function Machine:Available(id, signature)
-    if stalled(self,id) then return false end
     local b=self.blocked[id]
+    if b and b.accessRestored and b.accessRestored() then
+        self.blocked[id],self.stalls[id]=nil,nil
+        return true
+    end
+    if stalled(self,id) then return false end
     return not b or b.signature~=signature or self.clock()>=b.untilTime
 end
 

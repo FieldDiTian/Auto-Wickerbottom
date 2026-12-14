@@ -7,8 +7,10 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 
 from core_world import start
+from decision_trace import capture
 from farm_world import send
 from launch import PROJECT, command, contents, dedicated_bundle, free_port, installed_game, join, observer_profile, wait_for
 
@@ -99,7 +101,43 @@ def check_wheel_actions(server, client, server_log, client_log):
     wait_for(server, server_log, prefix + "DONE", 5, client=client)
 
 
-def run(auto_close=False, actions=False):
+def check_feedback(server, client, server_log, client_log):
+    command(server, "assert(TheNet:IsDedicatedOfflineCluster() and TheWorld.components.wicker_survivor.actor); "
+            "for _,p in ipairs(AllPlayers) do if p.prefab=='wilson' and p.userid~='' then "
+            "assert(p.components.inventory:GiveItem(SpawnPrefab('wicker_command_quill'))); "
+            "print('[GuideFlow] GIVEN') end end")
+    wait_for(server, server_log, r"^\[[\d:]+\]: \[GuideFlow\] GIVEN", 15, client=client)
+    send(client, (PROJECT / "playtest/fixtures/quill_ground.lua").read_text())
+    command(client, "local old=ChatHistory.OnSystemMessage; ChatHistory.OnSystemMessage=function(self,msg,...) "
+            "if msg:find('Issue marked',1,true) then print('[GuideFlow] ACK '..msg); "
+            "ChatHistory.OnSystemMessage=old end; return old(self,msg,...) end; "
+            "WICKER_QUILL_TEST.chooseLeaf('wicker_manage',12)")
+    clicked = wait_for(server, client_log, r"^\[[\d:]+\]: \[GuideFlow\] CLICK wicker_manage -> [^\n]+",
+                       30, client=client, reject=r"^\[[\d:]+\]: \[QuillGround\] FAIL")
+    print(clicked[0], flush=True)
+    saved = wait_for(server, server_log, r"^\[[\d:]+\]: \[Wickerbot\] REPORT (\S+) reason=guide file=(wicker_report_\d+.json)",
+                     12, client=client)
+    ack = wait_for(server, client_log, r"^\[[\d:]+\]: \[GuideFlow\] ACK [^\n]*" + re.escape(saved[1]), 12, client=client)
+    print(ack[0], flush=True)
+    path = server_log.parent / "save" / saved[2]
+    deadline = time.monotonic() + 50
+    while time.monotonic() < deadline:
+        try:
+            doc = capture(path)
+        except (OSError, ValueError):
+            time.sleep(.2)
+            continue
+        assert doc["meta"]["id"] == saved[1]
+        if doc["meta"]["complete"]:
+            assert any(r["type"] == "marker" and r["id"] == saved[1] for r in doc["events"])
+            assert any(r["sim"] > doc["meta"]["marked"] for r in doc["events"])
+            print("PASS client feedback, matching marker and post-event trace", path, flush=True)
+            return
+        time.sleep(.5)
+    raise RuntimeError(f"Missing completed capture {path}")
+
+
+def run(auto_close=False, actions=False, feedback=False):
     root = Path(tempfile.mkdtemp(prefix="wicker-quill-ground-", dir="/tmp"))
     print(root, flush=True)
     app = installed_game()
@@ -114,13 +152,16 @@ def run(auto_close=False, actions=False):
         cache.mkdir(parents=True, exist_ok=True)
         port = free_port(locks=stack, cache=cache)
         env = dict(os.environ, DST_APP=str(private), DST_TEST_PORT=str(port), DST_TEST_MODE="forage",
-                   DST_TEST_AUTO_SUMMON="true" if actions else "false", DST_TEST_CLUSTER_NAME=cluster)
+                   DST_TEST_AUTO_SUMMON="true" if actions or feedback else "false", DST_TEST_CLUSTER_NAME=cluster)
         server = start(stack, ["bash", "run-isolated.sh", str(root)], root/"console.log", env, PROJECT)
         wait_for(server, server_log, r"Telling Client our new session identifier", 120)
         client, _ = join(stack, server, app, root, profile, port, cluster, "wilson", reconnect=None)
         def hand_back(exc_type, error, traceback):
             finish_client(client, server, client_log, server_log, auto_close, error)
         stack.push(hand_back)
+        if feedback:
+            check_feedback(server, client, server_log, client_log)
+            return root
         if actions:
             check_wheel_actions(server, client, server_log, client_log)
             return root
@@ -165,7 +206,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--auto-close", action="store_true",
                         help="close this test client and its server when the check finishes")
-    parser.add_argument("--actions", action="store_true",
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--actions", action="store_true",
                         help="click nested Guide choices and verify Wickerbottom's actual work")
+    group.add_argument("--feedback", action="store_true", help="click Report issue and verify the saved capture")
     args = parser.parse_args()
-    run(auto_close=args.auto_close, actions=args.actions)
+    run(auto_close=args.auto_close, actions=args.actions, feedback=args.feedback)

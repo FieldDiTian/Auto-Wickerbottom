@@ -402,3 +402,59 @@ visible={dog};inv.equipslots.hands=dart;items={dart,hat};actor.x=6
 assert(Combat.Work(h,dog) and proposed.action==ACTIONS.ATTACK and proposed.wickerCombat.dart,
     "an isolated target in range still permits a single ordinary dart with the projectile receipt")
 print("PASS isolated frog, mosquito, hound and aggressive werepig native attack frames, crowd refusal, farm authority and safe withdrawals")
+
+-- Day 273. Two hostile mutant birds can be dispatched without provisions,
+-- without waiting for isolation, and without recording an escape.
+do
+    local before=retreat
+    local crow=enemy("bird_mutant",5,10,20)
+    local spitter=enemy("bird_mutant_spitter",7,10,20)
+    crow.GetPosition,spitter.GetPosition=pig.GetPosition,pig.GetPosition
+    actor.x=0
+    visible={crow,spitter}
+    inv.equipslots.hands=nil
+    c.combat.InCooldown=no
+    c.combat.GetCooldown=function() return .3 end
+    local function attack(v)
+        proposed=nil
+        assert(Survival.Emergency(h,"mutant_bird",v))
+        assert(proposed.action==ACTIONS.ATTACK and proposed.target==v and proposed.validfn())
+        return proposed
+    end
+    local a=attack(crow)
+    local release=Combat.WatchHit(actor,a)
+    actor.listeners.onhitother(actor,{target=spitter,from_doattack=true,damageresolved=10})
+    assert(not a.wickerEffect)
+    actor.listeners.onhitother(actor,{target=crow,from_doattack=true,damageresolved=10})
+    assert(a.wickerEffect,"unarmed hits also require a real damage receipt")
+    release()
+    crow.components.health.currenthealth=0
+    assert(not a.validfn() and not Combat.BirdTarget(actor,crow))
+    c.combat.InCooldown=yes
+    local ok,_,delay,signal=Survival.Emergency(h,"mutant_bird",spitter)
+    assert(not ok and delay==.3 and signal=="combat_cooldown")
+    c.combat.InCooldown=no
+    inv.equipslots.hands=regular
+    spitter.components.combat.target=nil
+    local b=attack(spitter)
+    assert(b.wickerCombat.weapon==regular)
+    spitter.x=12
+    assert(not b.validfn(),"do not chase a departing bird")
+    spitter.components.combat.target=actor
+    assert(b.validfn())
+    spitter.x=40
+    assert(not b.validfn(),"long-range aggro does not trigger a trip")
+    spitter.x=5
+    spitter.components.inventoryitem={owner=teammate}
+    assert(not b.validfn(),"leave captured birds alone")
+    spitter.components.inventoryitem.owner=nil
+    TheWorld.Pathfinder.IsClear=no
+    assert(not b.validfn(),"do not pursue through walls")
+    TheWorld.Pathfinder.IsClear=yes
+    Combat.Failed(h,b)
+    assert(not Combat.BirdTarget(actor,spitter))
+    now=now+4
+    assert(Combat.BirdTarget(actor,spitter))
+    assert(not Combat.BirdTarget(actor,enemy("crow",1,25,0)) and retreat==before)
+    print("PASS close mutant birds, unarmed native hit, cooldown, path, range, captive and ordinary bird exclusions")
+end

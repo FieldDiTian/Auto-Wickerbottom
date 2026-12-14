@@ -33,18 +33,21 @@ function Books.HasSpareUse(item)
     return f:GetUses()>=2+math.max(0,extra)
 end
 
-function Books.RequiredSanity(item,actor)
+function Books.RequiredSanity(item,actor,ordered)
     local stat=actor.components.sanity
     local d=Books.Describe(item,actor)
     if not stat or not d then return end
     local limit=stat:GetMaxWithPenalty()
-    local floor=math.max(.55*limit,(stat.max or limit)*(T.SANITY_BECOME_SANE_THRESH or .175))
+    -- A requested cast can spend the discretionary reserve. Still allow for
+    -- the real reader cost and leave her above DST's sanity recovery line.
+    local floor=(stat.max or limit)*(T.SANITY_BECOME_SANE_THRESH or .175)
+    if not ordered then floor=math.max(.55*limit,floor) end
     return floor+math.max(0,-d.sanity)
 end
 
-function Books.CanRead(item,actor)
+function Books.CanRead(item,actor,ordered)
     if not actor.components.reader or not Books.HasSpareUse(item) then return false end
-    local needed=Books.RequiredSanity(item,actor)
+    local needed=Books.RequiredSanity(item,actor,ordered)
     return needed and actor.components.sanity.current>=needed or false
 end
 
@@ -341,7 +344,7 @@ function Books.Resume(house)
     world:Record("book_result",{id="read_book",goal=job.reason,confirmed=observed>0 and 1 or 0},
         string.format("%s observed=%d uses=%.2f->%.2f sanity=%.1f->%.1f",job.name,observed,
             job.usesBefore,job.usesAfter,job.sanityBefore,job.sanityAfter),at)
-    if job.emergency then
+    if job.emergency or job.released then
         world.reading=nil
     else
         job.phase,job.observed="observed",observed
@@ -546,6 +549,7 @@ function Books.Observe(house,s)
     house.bookSanityTarget=nil
     local job=Books.Resume(house)
     if job then
+        if job.released then return end
         local finished=job.phase=="observed"
         -- Delayed growth is already scheduled in the world. Start repairing
         -- the copy while waiting, without settling or reissuing the spell.
@@ -558,6 +562,11 @@ function Books.Observe(house,s)
         -- including a fire response, can be evaluated on the next tick.
         return {phase="confirm_spell",tier=finished and 4 or 2,urgency=finished and 96 or 50,
             distance=0,eta=math.max(0,job.due-now()),reason=(finished and "settle " or "await ")..job.name}
+    end
+    if s.playerOrder and s.playerOrder.kind=="read" and not s.playerOrder.cancel then
+        -- The order owns its copy and its sanity check, including while walking.
+        house.bookChoice=nil
+        return
     end
     local chosen=routineChoice(house,s)
     if chosen and chosen.tier>=3 then return chosen end
@@ -592,7 +601,7 @@ function Books.Work(house,s,plan)
         return "failed",job.name.." spent a use; target effect unconfirmed"
     end
     local actor,item=house.actor,plan.entity
-    if not Books.CanRead(item,actor) or not bookSurplus(house,item) then return false end
+    if not Books.CanRead(item,actor,plan.order) or not bookSurplus(house,item) then return false end
     local refreshAt=0
     local lastGrowthPoint,growthOK,growthContext
     -- Native locomotion stops within half a movement step of a point. Only
@@ -604,7 +613,7 @@ function Books.Work(house,s,plan)
     end
     local live=shallowcopy(s)
     local function validAt(p)
-        if not Books.CanRead(item,actor) or not bookSurplus(house,item) then return false end
+        if not Books.CanRead(item,actor,plan.order) or not bookSurplus(house,item) then return false end
         if GetTime()>=refreshAt then
             live.counts=house:counts()
             live.hounds=TheWorld.components.hounded and TheWorld.components.hounded:GetWarning()
@@ -687,7 +696,7 @@ function Books.Work(house,s,plan)
     local prior,castGrowth
     local nativeValid=act.validfn
     act.validfn=function(a)
-        if nativeValid and not nativeValid(a) or not Shelf.Unclaimed(house,item) or not Books.CanRead(item,actor) or not bookSurplus(house,item) then return false end
+        if nativeValid and not nativeValid(a) or not Shelf.Unclaimed(house,item) or not Books.CanRead(item,actor,plan.order) or not bookSurplus(house,item) then return false end
         p=actor:GetPosition()
         if plan.order then
             if not validAt(p) or not require("wicker_dark").WorkAccess(actor,nil,p) then return false end
@@ -732,16 +741,44 @@ function Books.Work(house,s,plan)
     end)
     act:AddFailAction(function()
         if act.wickerCancelled then return end
-        house:failed(item)
         -- A stock rejection such as NOHORTICULTURE is an actual result at
         -- this site. Release the order and shelve the loan without recasting.
         if plan.order and act.reason then
             plan.order.rejected=tostring(act.reason)
             Shelf.Mark(TheWorld.components.wicker_survivor,item,nil,true,plan.order.id)
+        else
+            house:failed(item)
         end
     end)
     house.submit(act,function() house:failed(item) end)
     return true
+end
+
+local function declined(reason)
+    if reason=="NOHORTICULTURE" then
+        return "failed","标记处附近没有可催长的作物 / No eligible crops near the reading mark"
+    end
+    return "failed","原版读书动作未生效（"..reason.."） / Native READ declined ("..reason..")"
+end
+
+-- A busy bookcase, an item cooldown or a full pack can hide a copy from
+-- collectBooks. Check for the existing title before asking to craft a new one.
+local function existingCopy(h,s,title)
+    local copy
+    for _,station in ipairs(h.nearby or {}) do
+        if Shelf.IsHome(h,station,s.home) and station.components.container then
+            for _,item in pairs(station.components.container.slots) do
+                if item.prefab==title and item:IsValid() then
+                    if Books.HasSpareUse(item) then return item,station end
+                    copy=item
+                end
+            end
+        end
+    end
+    h:eachStock(function(item,held)
+        if held and item.prefab==title then copy=item end
+    end)
+    return copy
 end
 
 function Books.Order(h,s,order)
@@ -759,16 +796,19 @@ function Books.Order(h,s,order)
                 -- With no bookcase she can return it to from here (none free,
                 -- none in sight from a stand-by post, or the copy came from
                 -- her pack), she keeps the book rather than holding the order.
-                if not shelve and not order.rejected
+                if not shelve
                     and not (job and job.order==order.id and job.phase~="observed") then
                     loans[book]=nil
-                    return "done","已读完，没有可归还的书架空位，书由奶奶带着 / Read done. No bookcase slot to return it to, so she is carrying the book"
+                    if order.rejected then return declined(order.rejected) end
+                    return "done","已读完，没有可归还的书架空位，书由奶奶带着 / Read done. No bookcase slot to return it to, so she is carrying the book","skipped"
                 end
                 return false,"等待家中书架有空位归还 / Waiting for a reachable bookcase with a free slot"
             end
         end
-        if job and job.order==order.id and job.phase~="observed" then return false,"已读完，等待法术生效 / Waiting for the spell effect" end
-        if order.rejected then return "failed","原版读书动作未生效 / Native READ declined: "..order.rejected end
+        if order.rejected then return declined(order.rejected) end
+        -- The native READ spent a charge and the loan has been returned.
+        -- Sample delayed growth in the background without parking the Guide.
+        if job and job.order==order.id then job.released=true end
         return "done","已在标记处读书，确认消耗了一次耐久 / Read at the marked position and confirmed a charge was spent"
     end
     if job then
@@ -783,35 +823,51 @@ function Books.Order(h,s,order)
     end
     local lit,lamp=require("wicker_dark").WorkAccess(h.actor,nil,p)
     if not lit then
-        if lamp then return h:inventoryAction(lamp,ACTIONS.EQUIP,nil,"EQUIP_QUILL_LIGHT") end
+        if lamp then return require("wicker_light_control").Equip(h,lamp,nil,p,nil,"EQUIP_QUILL_LIGHT") end
         return false,"等候去阅读点的照明 / Waiting for a lit route to the reading position"
     end
-    local best,rank,need
+    local best,rank
     for _,entry in ipairs(collectBooks(h,s)) do
         if entry.item.prefab==order.book and (not entry.owner or Shelf.IsHome(h,entry.owner,s.home)) then
-            if Books.CanRead(entry.item,h.actor) then
-                local cost=entry.owner and 1+h.actor:GetDistanceSqToInst(entry.owner) or 0
-                if not best or cost<rank then best,rank=entry,cost end
-            else need=Books.RequiredSanity(entry.item,h.actor) end
+            local cost=entry.owner and 1+h.actor:GetDistanceSqToInst(entry.owner) or 0
+            if not best or cost<rank then best,rank=entry,cost end
         end
     end
+    local stat=h.actor.components.sanity
+    local need=Books.RequiredSanity(best and best.item or order.book,h.actor,true)
+    if h.lastReadOrder~=order.id then
+        h.lastReadOrder=order.id
+        print(string.format("[Wickerbot] READ_ORDER id=%s book=%s sanity=%.2f needed=%.2f source=%s",
+            tostring(order.id),order.book,stat.current,need,best and (best.owner and best.owner.prefab or "inventory") or "unavailable"))
+    end
+    -- Do not start a meal, a recovery trip or a craft on behalf of this order.
+    if stat.current<need then
+        return "failed",string.format("理智不足，当前 %.2f，至少需要 %.2f / Not enough sanity (%.2f, need %.2f)",
+            stat.current,need,stat.current,need)
+    end
     if best then
+        order.crafting=nil
         return Books.Work(h,s,{entity=best.item,owner=best.owner,point=p,order=order,reason="read at the player's marked position"})
     end
-    if need then
-        h.bookSanityTarget=need
-        local meals=require("wicker_meals")
-        if meals.NeedsFood(h.actor,h) and meals.Work(h) then return true end
-        local recovery=require("wicker_sanity")
-        local prep=recovery.Observe(h,s)
-        if prep and recovery.Work(h,s,prep) then return true end
-        return false,"先恢复读这本书所需的理智 / Recovering sanity for the requested book"
+    local copy,station=existingCopy(h,s,order.book)
+    if copy then
+        order.crafting=nil
+        if station and h:needRoom(copy) then
+            if h:deposit("tidy") then return true end
+            return false,"腾出一格取书 / Need a free slot for the book"
+        end
+        local back=Shelf.Observe(h,s)
+        if back and back.book.prefab==order.book then return Shelf.Work(h,s,back) end
+        if not Books.HasSpareUse(copy) then
+            return false,"等待书架恢复耐久，至少需要两次 / Waiting for the book to recharge to two uses"
+        end
+        return false,"已有这本书，等待可以取用 / Waiting for access to the existing copy"
     end
-    -- No copy with a charge to spare: make one from home stock first.
     local crafting,why=require("wicker_book_craft").ForRead(h,s,order)
     if crafting then return true end
-    local back=Shelf.Observe(h,s)
-    if back and back.book.prefab==order.book then return Shelf.Work(h,s,back) end
+    if not why and not order.made and not require("wicker_book_craft").IsBook(order.book) then
+        return "failed","身上和家中书架都没有这本书，也没有可用的制作配方 / No copy in my pack or home bookcase, and no crafting recipe"
+    end
     return false,why or "等待身上或家中书架有可取用的书，读后须至少保留一次耐久 / Waiting for an accessible copy with a charge to spare"
 end
 

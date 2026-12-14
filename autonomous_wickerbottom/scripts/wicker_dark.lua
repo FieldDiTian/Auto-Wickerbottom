@@ -1,23 +1,29 @@
 local Forage=require("wicker_field_safety")
 local EquippedLight=require("wicker_equipped_light")
+local Gear=require("wicker_light_gear")
 local Dark={}
-Dark.Portable={minerhat=true,lantern=true,torch=true,molehat=true}
+-- Light gear by behaviour (wicker_light_gear); indexed by prefab name.
+Dark.Portable=setmetatable({},{__index=function(_,prefab) return Gear.IsPrefab(prefab) end})
 local lamps={"INLIMBO","burnt","outofreach"}
 local storage={treasurechest=true,icebox=true,saltbox=true}
 
-local function workingLight(item)
-    local f=item and item.components.fueled
-    return item and Dark.Portable[item.prefab] and (not f or not f:IsEmpty())
+local workingLight=Gear.Working
+-- Swapping a worn light for gear that gives none (a warm hat, a tool):
+-- the work that follows may walk anywhere, so a fire where she stands is
+-- not enough. Only light all around her (daylight, moonlight, a lit cave)
+-- or another worn light that shines lets it go. Rain cover checks a fixed
+-- refuge itself, frame by frame. Any light gear (wicker_light_gear).
+local function otherShining(actor,except)
+    for _,v in pairs(actor.components.inventory.equipslots or {}) do
+        if v~=except and workingLight(v) and EquippedLight.Active(actor,v) then return true end
+    end
+    return false
 end
 
--- A tool action may travel beyond the campfire before its next observation.
--- Preserve light on the actor throughout the action, including on cave trips.
 function Dark.NeedsEquippedLight(actor,worn,replacement)
-    if not workingLight(worn) or workingLight(replacement) or Dark.AmbientLit(actor) then return false end
-    for _,v in pairs(actor.components.inventory.equipslots) do
-        if v~=worn and workingLight(v) and EquippedLight.Active(actor,v) then return false end
-    end
-    return true
+    if not workingLight(worn) or workingLight(replacement) then return false end
+    if otherShining(actor,worn) then return false end
+    return not Dark.AmbientLit(actor)
 end
 
 function Dark.Unsafe(actor)
@@ -224,6 +230,10 @@ function Dark.NearbyLamp(h,seconds,stayLit,limit,needed,daylight)
     local found=TheSim:FindEntities(p.x,0,p.z,radius,nil,lamps,{"_inventoryitem","structure"})
     table.sort(found,function(a,b)
         local looseA,looseB=a.components.inventoryitem~=nil,b.components.inventoryitem~=nil
+        if looseA and looseB then
+            if Gear.Prefer(a,b) then return true end
+            if Gear.Prefer(b,a) then return false end
+        end
         if looseA~=looseB then return looseA end
         return actor:GetDistanceSqToInst(a)<actor:GetDistanceSqToInst(b)
     end)
@@ -365,6 +375,9 @@ end
 
 -- Only use unknown emitters for a decision about *now*. Their lifetime is
 -- unknown. Recheck both the field and the emitter before stowing a lamp.
+-- A teammate's miner hat, lantern or torch counts like any other light;
+-- wicker_light_control waits a few seconds before acting on it, so someone
+-- walking past cannot flip her lamp, and a dark walk keeps it on.
 function Dark.ExternalEmitterAt(actor,pos,except)
     for _,source in ipairs(TheSim:FindEntities(pos.x,0,pos.z,refugeRange,nil,lamps)) do
         local light=source.Light
@@ -421,7 +434,7 @@ end
 local function litApproach(actor,point,time)
     for _,item in pairs(actor.components.inventory.equipslots) do
         if workingLight(item) and EquippedLight.Active(actor,item)
-            and fuelSeconds(item.components.fueled)>time+2 then return reachable(actor,point,false) end
+            and Gear.Seconds(item)>time+2 then return reachable(actor,point,false) end
     end
     return actor:IsInLight() and reachable(actor,point,true)
 end
@@ -464,15 +477,15 @@ function Dark.WorkAccess(actor,target,point)
     -- Another full torch cannot make an obstructed approach walkable.
     -- Keep the current light while its native FX wakes or a new route is chosen.
     for _,item in pairs(actor.components.inventory.equipslots) do
-        if workingLight(item) and fuelSeconds(item.components.fueled)>seconds+2
+        if workingLight(item) and Gear.Seconds(item)>seconds+2
             and (EquippedLight.Active(actor,item) or EquippedLight.Settling(actor)) then return false end
     end
-    -- A refillable lantern or miner hat before a torch, which burns itself up.
+    -- Lasting gear (refillable or fuel-free) before gear that burns itself up.
     local best
     for _,item in ipairs(actor.components.inventory:FindItems(workingLight)) do
         local eq=item.components.equippable
-        if eq and not eq:IsEquipped() and not eq:IsRestricted(actor) and fuelSeconds(item.components.fueled)>seconds+2
-            and (not best or best.prefab=="torch" and item.prefab~="torch") then
+        if eq and not eq:IsEquipped() and not eq:IsRestricted(actor) and Gear.Seconds(item)>seconds+2
+            and (not best or Gear.PackRank(best)==1 and Gear.PackRank(item)~=1) then
             best=item
         end
     end

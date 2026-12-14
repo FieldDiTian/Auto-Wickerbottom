@@ -42,8 +42,16 @@ local function point() return {x=0,z=0,DistSq=function()return 0 end} end
 h.materialHome=point()
 h.chest.GetPosition=point
 h.chest.components.container.CanTakeItemInSlot=function()return true end
+local pantry,chill,firstHarvest=0,0,nil
+local open=h.atContainer
+function h:atContainer(target,operate,valid,label)
+    if label=="CHILL_ORDERED_DISH" then chill=chill+1 end
+    if label and label:match("^WITHDRAW_") then pantry=pantry+1 end
+    return open(self,target,operate,valid,label)
+end
 function h:action(pot,act,_,allowed,settled)
     assert(act==ACTIONS.HARVEST)
+    firstHarvest=firstHarvest or #cookingLog
     return allowed() and pot.components.stewer:Harvest(self.actor) and settled()
 end
 for _,pot in ipairs(h.nearby) do
@@ -86,7 +94,12 @@ for i=1,40 do
     Cook.Work(h,{home=h.materialHome},o)
 end
 assert(#cookingLog==1 and h.cookJob==planned and planned.total.filler==2,"a filled pot keeps the rest of the round")
+-- The first dish is already done before the second pot can be started.
+for _,pot in ipairs(h.nearby) do
+    if pot.components.stewer:IsCooking() then pot.components.stewer.phase="done" end
+end
 local result,msg=run()
+assert(firstHarvest==2 and pantry==1 and chill==1,"load both first, one pantry visit and one delivery")
 assert(result=="done" and msg:find("2 pots made",1,true),msg)
 assert(cookingLog[1]=="a" and cookingLog[2]=="b" and #cookingLog==2,"highest priority first")
 assert(stock:Has("a",1) and stock:Has("b",2) and not stock:Has("c",1))
@@ -96,9 +109,14 @@ assert(o.made==2)
 cookingLog={}
 o={id=2,dishes={"a","b"},kind="cook"}
 owner.playerOrder=o
+local inv=h.actor.components.inventory
+inv:put(f.ingredient("a",1,.9))
+chill=0
 for id,n in pairs({apple=3,veg=3,filler=6}) do stock:put(f.ingredient(id,n,.5)) end
 result,msg=run()
 assert(result=="done" and #cookingLog==3 and cookingLog[3]=="a" and o.made==3,msg)
+assert(chill==2 and select(2,inv:Has("a",1))==1 and select(2,stock:Has("a",1))==4,
+    "same-dish receipts protect the original serving across two rounds")
 -- A teammate collecting the pot takes that batch; the order still finishes.
 cookingLog={}
 o={id=3,dishes={"a"},kind="cook"}

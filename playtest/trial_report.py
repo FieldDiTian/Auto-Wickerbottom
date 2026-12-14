@@ -24,6 +24,14 @@ def seconds(m):
     return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3))
 
 
+def task_event(task, event, reason):
+    """The Guide queue also closes cancelled assignments with 'completed'."""
+    if task == "player_order" and event == "completed" and reason.strip().lower() in (
+            "已取消 / cancelled", "已取消", "cancelled", "canceled"):
+        return "cancelled"
+    return event
+
+
 def tail_json(text):
     text = text.strip()
     start = text.find("{")
@@ -81,12 +89,13 @@ def world(root):
     for shard in ("Master", "Caves"):
         for kind, m, line in shard_log(root / f"{shard}.log"):
             if kind == "task":
-                task, event, cause, run = m.group(4), m.group(5), m.group(6), m.group(9)
+                task, event, cause, run = m.group(4, 5, 6, 9)
+                event = task_event(task, event, cause)
                 tasks[(task, event)] += 1
                 key = (shard, task, run)
                 if event == "selected":
                     selected_at[key] = seconds(m)
-                elif event in ("completed", "failed", "retired") and key in selected_at:
+                elif event in ("completed", "failed", "retired", "cancelled") and key in selected_at:
                     durations[(task, event)].append(seconds(m) - selected_at.pop(key))
                 if event == "failed":
                     failures[(task, re.sub(r"\d+(\.\d+)?", "N", cause)[:90])] += 1
@@ -119,6 +128,7 @@ def world(root):
     report["tasks"] = {
         "selected": selected,
         "completed": sum(n for (t, e), n in tasks.items() if e == "completed"),
+        "cancelled": tasks.get(("player_order", "cancelled"), 0),
         "failed": sum(n for (t, e), n in tasks.items() if e == "failed"),
         "interrupted": sum(n for (t, e), n in tasks.items() if e == "interrupted"),
         "by_task": {t: {e: n for (tt, e), n in tasks.items() if tt == t} for t in sorted({t for t, _ in tasks})},
@@ -148,7 +158,8 @@ def main():
         t = w["tasks"]
         print(f"== {w['world']}  start day {w['start_day']} ({w['season']})  survived {w.get('survived_days')} days"
               f"  ghost={w['ended_as_ghost']}")
-        print(f"   tasks: {t['selected']} selected, {t['completed']} completed, {t['failed']} failed, {t['interrupted']} interrupted")
+        print(f"   tasks: {t['selected']} selected, {t['completed']} completed, {t['cancelled']} cancelled, "
+              f"{t['failed']} failed, {t['interrupted']} interrupted")
         for d in w["deaths"]:
             print(f"   DEATH day {d.get('day')}: cause={d.get('cause')} afflicter={d.get('afflicter')} task={d.get('task')} "
                   f"order={d.get('order')} hp/hunger/sanity={d.get('hp')}/{d.get('hunger')}/{d.get('sanity')} "

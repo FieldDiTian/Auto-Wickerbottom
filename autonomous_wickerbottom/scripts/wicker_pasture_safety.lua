@@ -10,14 +10,16 @@ local function scene(h)
     local actor=h.actor
     local pos=actor:GetPosition()
     local old=h.pastureSight
-    if old and GetTime()<old.untilTime and old.from:DistSq(pos)<9 then return old end
-    local view={from=pos,untilTime=GetTime()+1.5,droppings={},cows={},dangers={}}
+    local shade=require("wicker_brightshade")
+    if old and GetTime()<old.untilTime and old.from:DistSq(pos)<9 and old.shade==shade.Revision() then return old end
+    local view={from=pos,untilTime=GetTime()+1.5,droppings={},cows={},dangers={},shade=shade.Revision()}
     for _,v in ipairs(TheSim:FindEntities(pos.x,0,pos.z,SIGHT,nil,OMIT,TAGS)) do
         if v~=actor and v:IsValid() then
             local cow=v.prefab=="beefalo"
             if cow then view.cows[#view.cows+1]=v end
             if loose(v) then view.droppings[#view.droppings+1]=v end
-            if cow or v:HasTag("hostile") or v:HasTag("werepig") or v:HasTag("fire") or v.components.combat and v.components.combat.target==actor then
+            if cow or v:HasTag("fire") or not shade.Frozen(v) and (v:HasTag("hostile") or v:HasTag("werepig")
+                or v.components.combat and v.components.combat.target==actor) then
                 view.dangers[#view.dangers+1]=v
             end
         end

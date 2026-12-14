@@ -39,8 +39,15 @@ local function perform(act)
     local bag=inv:GetOverflowContainer()
     if inv:GetActiveItem()~=guide and not inv:GetItemSlot(guide) and not (bag and bag:GetItemSlot(guide)) then return false end
     local world=TheWorld.components
-    return world.wicker_survivor and world.wicker_survivor.actor==actor and world.wicker_shard_travel
+    local dismissed=world.wicker_survivor and world.wicker_survivor.actor==actor and world.wicker_shard_travel
         and world.wicker_shard_travel:Dismiss(actor,Dismiss.DropPossessions) or false
+    if not dismissed then
+        local why=world.wicker_survivor and world.wicker_survivor.swap
+            and "请先换回控制权 / Swap control back first"
+            or "无法在当前分片完成遣散和物品交接 / Could not finish dismissal and item handover on this shard"
+        require("wicker_feedback").Refused(player,"dismiss",why)
+    end
+    return dismissed
 end
 
 function Dismiss.Register(env)

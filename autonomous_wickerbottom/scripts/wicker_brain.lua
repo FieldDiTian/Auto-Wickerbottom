@@ -22,6 +22,7 @@ local Planning=require("robot/planning")
 local Actuator=require("robot/actuator")
 local signature=require("robot/task_inputs")
 local Dispatch=require("wicker_worker_dispatch")
+local Recorder=require("wicker_recorder")
 
 local Brain = {}
 Brain.__index = Brain
@@ -177,8 +178,21 @@ function Brain:Tick()
     end
 end
 
+function Brain:PauseForInspection()
+    local m=self.machine
+    if self.flight and m.pending and m.pending.ok~=nil then
+        -- Settle a native action that already finished on the opening frame.
+        self:UpdateStep({},Observation.Snapshot(self.actor,self:Home()))
+    end
+    if self.flight then
+        m:Finish("interrupted","inventory opened",Observation.Snapshot(self.actor,self:Home()))
+    end
+    self:StopMovement()
+end
+
 function Brain:Step()
     local actor,m=self.actor,self.machine
+    if actor._wickerPackViewers then return end
     WorkTravel.Sample(TheWorld.components.wicker_experience,actor)
     PigPresence.Update(actor)
     EquippedLight.Attach(actor)
@@ -225,9 +239,13 @@ function Brain:Step()
             self:StopMovement()
         end
     end
-    self.combatThreat=(danger=="pursuit" or danger=="pond_animals") and threat or nil
-    Resources.Remember(self.house,home,danger)
-    BulbExpedition.Remember(self.house,home,danger or raid and raid.reason)
+    local bird=danger=="mutant_bird"
+    self.combatThreat=(danger=="pursuit" or danger=="pond_animals" or bird) and threat or nil
+    -- A bird interrupts one action, without abandoning the trip or marking
+    -- the interrupted supply source as guarded by a persistent attacker.
+    local tripDanger=not bird and danger or nil
+    Resources.Remember(self.house,home,tripDanger)
+    BulbExpedition.Remember(self.house,home,tripDanger or raid and raid.reason)
     Trade.Remember(self.house)
     if not raid and not control.veto and not control.remedies and not (directedAlive and self.flight and (m.current.priority or 0)<7) and continuedAction(self,danger,home) then return end
     if self.orderChanged and self.flight and m.current and m.current.id=="player_order" and m.phase=="travel"
@@ -246,7 +264,7 @@ function Brain:Step()
     self.passRan=true
     local s,now=Observation.Build(self,home,danger,threat,raid,control)
     local model=TheWorld.components.wicker_experience
-    local ranked,byID=Planning.Rank(self,s,now,model)
+    local ranked,byID,rejected=Planning.Rank(self,s,now,model)
     self:UpdateStep(byID,now)
     local plan=Planning.Sequence(self,s,now,ranked,byID)
     local eligible,readiness,observedGoal=plan.eligible,plan.readiness,plan.observedGoal
@@ -337,24 +355,36 @@ function Brain:Step()
         print(string.format("[Wickerbot] DECIDE %s %s from=%s reason=%s | %s",why,o.id,
             tostring(m.current and m.current.id or self.lastDecided or "-"),tostring(o.reason),table.concat(parts," ")))
     end
+    local checks=rejected and {}
     for _,o in ipairs(ranked) do
         local key=readiness(o)
-        if eligible(o) and m:Available(o.id,key) then
+        local admitted,why=eligible(o)
+        local ready=admitted and m:Available(o.id,key)
+        if checks then checks[o]=ready and "tried" or (admitted and "backoff" or why or "ineligible") end
+        if ready then
             if (not m.current or m.current.id~=o.id) and self.lastDecided~=o.id then
                 decideLine(o,"take")
                 self.lastDecided=o.id
             end
             m:Consider(o,now)
+            if checks then Recorder.Plan(s,now,ranked,rejected,checks,o) end
             local swing=self.swing
             if swing and not swing.ready and GetTime()<swing.at and Actuator.SameSwing(self,swing)
                 and not (danger or s.retreat or s.raid or s.playerOrder and s.playerOrder.cancel) then
                 return
             end
             Tasks.OnTake(m.current,o)
+            self.house.awaitCraft=nil
             self.selectedOption=o
             local acted,reason,delay,signal=Dispatch.Run(self.house,o,s)
             self.selectedOption=nil
             if self.flight then return end
+            local question=self.house.awaitCraft
+            if question and not acted then
+                question.waiters[o.id]=true
+                m:Park("waiting for crafting permission",60,"craft_permission",signature(o,s,"craft_permission",self.house),now)
+                return
+            end
             if acted=="continue" then return end
             if acted=="completed" then
                 m:Finish(acted,reason,now)
@@ -384,6 +414,7 @@ function Brain:Step()
             end
         end
     end
+    if checks then Recorder.Plan(s,now,ranked,rejected,checks) end
     m:Wait(home~=nil,danger)
 end
 

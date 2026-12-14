@@ -51,7 +51,10 @@ local function near(list,x,z)
         if (p.x-x)^2+(p.z-z)^2<1.25^2 then return v end
     end
 end
-TheSim={FindEntities=function(_,x,_,z) local v=near(blockers,x,z) return v and {v} or {} end}
+TheSim={FindEntities=function(_,x,_,z,r,must,exclude,any)
+    local v=near(any and entities or blockers,x,z)
+    return v and {v} or {}
+end}
 TheWorld={state={season="autumn",remainingdaysinseason=18,cycles=0,time=0},
     Map={GetTileCoordsAtPoint=function(_,x,y,z) return math.floor((x+2)/4),math.floor((z+2)/4) end,
         GetTileAtPoint=function() return 1 end,
@@ -66,7 +69,7 @@ local hoe={prefab="farm_hoe",IsValid=yes,HasTag=no,
 local stock={}
 local fetched,picked,tilled
 local house={farmOrigin=pos,farmTiles={pos},nextFarmScan=math.huge,nearby={},
-    actor={components={inventory={GetEquippedItem=function() return hoe end},
+    actor={components={inventory={GetEquippedItem=function() return hoe end,CanAcceptCount=function() return 1 end},
     locomotor={GetRunSpeed=function() return 6 end}},GetPosition=function() return pos end,ListenForEvent=noop},
     counts=function() return stock end,reserved=function() return 0 end,target=function(_,_,n) return n end,
     held=function(_,name) return name=="farm_hoe" and hoe or nil end,available=yes,eachStock=noop,
@@ -163,13 +166,34 @@ assert(by.carrot_seeds==5 and by.corn_seeds==2 and by.seeds==2 and not by.tomato
 assert(#fetched>0,"seed for the new positions is fetched before the first mound")
 print("PASS a running batch with bare positions is topped up with fitting seed before the bed counts as done")
 
--- A seed dropped on a planned position blocks the hoe: pick it up, keep the slot.
+-- The danger ring touches the first planned slot but leaves the bed centre
+-- and other slots open. Keep the skipped seed assigned to that exact slot.
 local open
 for _,slot in ipairs(batch.slots) do if slot.status=="planned" then open=slot break end end
+house.held=function(_,name) return name=="farm_hoe" and hoe or {prefab=name} end
+do
+    TheWorld.ismastersim=true
+    TUNING.LUNARTHRALL_PLANT_RANGE=12
+    local hooks={}
+    require("wicker_brightshade").Register(function(prefab,fn) hooks[prefab]=fn end)
+    local scale=14.8/math.sqrt(open.x^2+open.z^2)
+    local plant={components={},IsValid=yes,IsInLimbo=no,HasTag=yes,
+        GetPosition=function() return Vector3(open.x*scale,0,open.z*scale) end,
+        ListenForEvent=function(self,_,fn) self.remove=fn end}
+    hooks.lunarthrall_plant(plant)
+    now=now+1
+    assert(require("wicker_route_hazards").At(open.x,open.z))
+    assert(work() and tilled and (tilled.x~=open.x or tilled.z~=open.z))
+    assert(open.status=="planned")
+    plant.remove()
+    now=now+1
+    assert(work() and tilled and tilled.x==open.x and tilled.z==open.z)
+end
+
+-- A seed dropped on a planned position blocks the hoe: pick it up, keep the slot.
 local dropped={prefab="seeds",GetPosition=function() return Vector3(open.x,0,open.z) end,IsValid=yes,HasTag=no,
     HasOneOfTags=no,components={inventoryitem={}}}
 blockers={dropped}
-house.held=function(_,name) return name=="farm_hoe" and hoe or {prefab=name} end
 for _,slot in ipairs(batch.slots) do
     if slot.status=="planned" and slot~=open then slot.status="site unavailable" end
 end
@@ -191,3 +215,35 @@ batch.harvested=1
 now=now+5
 assert(not Farm.Observe(house,pos,stock),"a batch in harvest is not topped up; the next batch fills the plot")
 print("PASS top-up stops once a batch's harvest has begun")
+
+-- No plan exists yet. Only the centre is unplanted, and a player dropped
+-- grass there before the first scan. It must be counted as usable space.
+now=now+6
+log.active,entities={},{}
+for i,p in ipairs(grid) do
+    if i~=5 then entities[#entities+1]=rooted(p,"carrot_seeds") end
+end
+stock={carrot_seeds=1,preparedfood=1}
+local grass={prefab="cutgrass",GetPosition=function() return pos end,IsValid=yes,HasTag=no,
+    HasOneOfTags=no,components={inventoryitem={canbepickedup=true}}}
+blockers={grass}
+local function checkOrder(name)
+    local site=Farm.OrderSlot(house,pos,nil,4,name,yes)
+    assert(site and site.clear and site.point:DistSq(pos)<.01,"orders see the obstructed site")
+end
+TheWorld.Map.IsDeployPointClear=no
+checkOrder("carrot_seeds")
+checkOrder(nil)
+observed=Farm.Observe(house,pos,stock)
+assert(observed and observed.action=="sow" and work() and picked==grass and not tilled)
+local slot=assert(log.active["0,0"].slots[1])
+assert(slot.status=="planned" and slot.x==0 and slot.z==0)
+local room,unloaded
+house.actor.components.inventory.CanAcceptCount=function() return 0 end
+house.needRoom=function(_,v) room=v end
+house.deposit=function() unloaded=true;return true end
+assert(work() and room==grass and unloaded and slot.status=="planned","free space without retiring the blocked slot")
+house.actor.components.inventory.CanAcceptCount=function() return 1 end
+blockers={}
+assert(work() and tilled and tilled:DistSq(pos)<.01,"use the same site as soon as the grass is gone")
+print("PASS grass before the first survey, sow/till orders, making pack space and resuming the same plot")

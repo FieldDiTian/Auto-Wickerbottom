@@ -1,7 +1,7 @@
 name = "Autonomous Wickerbottom"
 description = "Summon Wickerbottom with the Wickerbottom Singularity, then give her orders with the Wickerbottom Guide."
 author = "Di Tian"
-version = "0.3.21"
+version = "0.3.25"
 api_version = 10
 dst_compatible = true
 server_only_mod = false
@@ -46,7 +46,7 @@ configuration_options = {
     {
         name = "debug_log",
         label = "Bot debug log / 机器人调试日志",
-        hover = "Keeps her recent decisions in save/wickerbot_debug.txt for bug reports / 在存档 save/wickerbot_debug.txt 里保留最近的决策记录，便于反馈问题",
+        hover = "Keeps recent decisions and Guide issue reports in the shard save folder / 在分片存档中保留近期决策及指南标记的异常现场",
         options = {
             {description="On / 开",data=true},
             {description="Off / 关",data=false},

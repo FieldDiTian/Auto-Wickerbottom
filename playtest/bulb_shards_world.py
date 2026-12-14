@@ -353,7 +353,42 @@ def verify_trip(servers,logs,arrival,expected,initial):
     print(f"PASS native trip {arrival}: {len(rows)} PICK actions, {actual} new bulbs, 78 refrigerated, 2 carried",flush=True)
 
 
-def run(diagnose=False, order=False):
+FROZEN_HOME = """
+local ward=SpawnPrefab("deerclopseyeball_sentryward")
+local side=Vector3(-dir.z,0,dir.x)
+ward.Transform:SetPosition((home+side*7):Get())
+ward.components.temperatureoverrider:Enable()
+a.components.temperature:SetTemperature(45)
+local plant=SpawnPrefab("lunarthrall_plant")
+plant.Transform:SetPosition((home-side*5):Get())
+local frozen=plant.components.freezable
+local shade=require("wicker_brightshade")
+local hazard=require("wicker_route_hazards")
+local safe=require("wicker_field_safety").SafeAt
+assert(hazard.At(home.x,home.z)=="brightshade" and not safe(a,home))
+frozen:Freeze(360)
+assert(frozen:IsFrozen() and not hazard.At(home.x,home.z) and safe(a,home))
+frozen:Thaw(360)
+assert(frozen:IsThawing() and not shade.Near(home) and safe(a,home))
+local t=GetTemperatureAtXZ(home.x,home.z)
+assert(t<0)
+print("[BulbQA] frozen home ready ambient="..t)
+local confirm
+confirm=TheWorld:DoPeriodicTask(.25,function()
+    if not w.actor or not w.lastPlayerOrder or w.playerOrder then return end
+    confirm:Cancel()
+    assert(frozen:IsFrozen() and not hazard.At(home.x,home.z))
+    frozen:Unfreeze()
+    assert(not frozen:IsFrozen() and shade.Near(home)==plant and hazard.At(home.x,home.z)=="brightshade")
+    assert(not safe(w.actor,home))
+    print("[BulbQA] danger restored after unfreeze")
+end)
+"""
+
+
+def run(diagnose=False, order=False, frozen_home=False, cold_start=False):
+    frozen_home = frozen_home or cold_start
+    order = order or frozen_home
     root = Path(tempfile.mkdtemp(prefix="wicker-bulb-shards-"))
     print(root, flush=True)
     app = dedicated_bundle(installed_game(), root)
@@ -385,6 +420,28 @@ def run(diagnose=False, order=False):
             wait_for(caves,logs["Caves"],r"^\[[\d:]+\]: \[BulbQA\] cave patch ready",30)
             wait_for(master,logs["Master"],r"Spawning player at:",45)
             setup=SURFACE
+            if frozen_home:
+                setup+=FROZEN_HOME
+            if cold_start:
+                setup+="""
+local vest=SpawnPrefab("trunkvest_winter")
+assert(inv:GiveItem(vest))
+if pit.components.burnable:IsBurning() then pit.components.burnable:Extinguish() end
+a.components.temperature:SetTemperature(18)
+local gate=q.portal:GetPosition()
+local probe
+probe=TheWorld:DoPeriodicTask(1,function()
+    if not a:IsValid() or w.actor~=a then probe:Cancel();return end
+    if not a._wickerBrain then return end
+    local body=a.components.temperature
+    local check=require("wicker_climate").WorkTrip(a._wickerBrain.house,home,17,{point=gate})
+    print(string.format("[BulbQA] body=%.1f local=%.1f insulation=%.1f forecast=%s",
+        body:GetCurrent(),GetLocalTemperature(a),body:GetInsulation(),check and check.direction or "clear"))
+end)
+a:ListenForEvent("equip",function(_,data)
+    if data.item==vest then print("[BulbQA] winter vest equipped") end
+end)
+"""
             if order:
                 setup+="""
 local issuer=SpawnPrefab("wilson")
@@ -394,7 +451,25 @@ issuer.components.inventory:Open()
 local guide=SpawnPrefab("wicker_command_quill")
 issuer.components.inventory:GiveItem(guide)
 local orders=require("wicker_player_orders")
-TheWorld:DoTaskInTime(.25,function()
+local box=SpawnPrefab("treasurechest")
+box.Transform:SetPosition((home-dir*2):Get())
+-- This run starts after the mining tool has already been sorted at home.
+local pick=assert(inv:FindItem(function(v) return v.prefab=="pickaxe" end))
+inv:DropItem(pick,true,true,(home-dir*3))
+assert(not pick.components.inventoryitem.owner)
+for slot=1,inv:GetNumSlots() do
+    if not inv:GetItemInSlot(slot) then
+        local stack=SpawnPrefab("rocks")
+        stack.components.stackable:SetStackSize(stack.components.stackable.maxsize)
+        inv:GiveItem(stack,slot)
+    end
+end
+local issue
+issue=TheWorld:DoPeriodicTask(FRAMES,function()
+    if not a._wickerBrain or not require("wicker_guide_inventory").HeldBy(guide,issuer) then return end
+    issue:Cancel()
+    a._wickerBrain.house:RefreshScene()
+    assert(require("wicker_light_fuel").BulbPackRoom(a._wickerBrain.house)==0,"expected a full pack")
     local ok,message=orders.Issue(issuer,guide,"bulbs",{quantity=40})
     assert(ok,message)
     print("[BulbQA] accepted order for 40")
@@ -404,6 +479,7 @@ check=TheWorld:DoPeriodicTask(.25,function()
     local w=TheWorld.components.wicker_survivor
     if not w.playerOrder and w.lastPlayerOrder then
         assert(w.lastPlayerOrder:find("40/40",1,true),w.lastPlayerOrder)
+        assert(box.components.container:Has("rocks",40),"must unload before leaving")
         print("[BulbQA] order completed 40/40")
         check:Cancel()
     end
@@ -412,12 +488,28 @@ end)
             send(master,setup)
             wait_for(master,logs["Master"],r"^\[[\d:]+\]: \[BulbQA\] surface fixture",20)
             if order:
+                if frozen_home:
+                    wait_for(master,logs["Master"],MARK+r"frozen home ready ambient=-",15)
                 wait_for(master,logs["Master"],MARK+r"accepted order for 40",15)
+                if cold_start:
+                    wait_for(master,logs["Master"],r"^\[[\d:]+\]: \[Wickerbot\] BULB_CLIMATE order=\d+ risk=cold",40)
+                    wait_for(master,logs["Master"],MARK+r"winter vest equipped",35)
                 wait_for(master,logs["Master"],MARK+r"order completed 40/40",240)
-                wait_for(master,logs["Master"],MARK+r"settled epoch=2 fridge=40 carried=2 stacks=40",15)
+                trace=logs["Master"].read_text()
+                assert re.search(r"^\[[\d:]+\]: \[Wickerbot\] PICKUP pickaxe \+1",trace,re.M)
+                assert "product=pickaxe " not in trace
+                receipt=wait_for(master,logs["Master"],MARK+r"settled epoch=2 fridge=40 carried=(\d+) stacks=40",15)
+                kept=int(receipt[1])
                 picks=re.findall(MARK+r"PICK epoch=1 flower=(\d+) .* gain=(\d+)",logs["Caves"].read_text(),re.M)
-                assert len({plant for plant,_ in picks})==len(picks) and sum(int(n) for _,n in picks)==42
-                print("PASS guide order, native cave harvest of 42, 40 delivered to fridge and 2 retained for light")
+                # Wild singles and doubles may mix. Stop as soon as the last
+                # whole flower covers the order and two lighting reserves.
+                total=sum(int(n) for _,n in picks)
+                assert picks and len({plant for plant,_ in picks})==len(picks)
+                assert total-int(picks[-1][1])<42<=total and total==40+kept
+                if frozen_home:
+                    wait_for(master,logs["Master"],MARK+r"danger restored after unfreeze",10)
+                    print("PASS cold home, storage and tool pickup during thaw, danger restored on unfreeze")
+                print(f"PASS guide order, native cave harvest of {total}, 40 delivered to fridge and {kept} retained for light")
                 return
             verify_trip(servers,logs,1,80,0)
             send(master,USE_TEAM_STOCK)
@@ -440,5 +532,7 @@ if __name__ == "__main__":
     options = argparse.ArgumentParser(description=__doc__)
     options.add_argument("--diagnose", action="store_true", help="keep the isolated consoles open after a failed check")
     options.add_argument("--order", action="store_true", help="test the player-issued order through both shards")
+    options.add_argument("--frozen-home", action="store_true", help="issue the order in an Ice Crystaleyezer zone beside a frozen Brightshade")
+    options.add_argument("--cold-start", action="store_true", help="also require native cold protection before departure")
     args=options.parse_args()
-    run(args.diagnose,args.order)
+    run(args.diagnose,args.order,args.frozen_home,args.cold_start)

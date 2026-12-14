@@ -28,8 +28,11 @@ local function now() return GetTime() end
 
 -- Choose this pass's refreshes: the oldest observers that are past TTL or
 -- whose stock version changed since they ran.
-function Spread.Begin(house,version,home)
+function Spread.Begin(house,version,home,access)
     local st=state(house)
+    -- A cached empty farm or storage scan may just have become usable.
+    -- Ordinary stock changes still use the staggered refresh budget.
+    if st.access~=access then st.memo,st.access={},access end
     home=home and string.format("%.1f,%.1f",home.x,home.z) or "none"
     local t=now()
     local stale={}

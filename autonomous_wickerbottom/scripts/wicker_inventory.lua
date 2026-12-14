@@ -1,7 +1,7 @@
 local Delivery=require("wicker_order_delivery")
 local PigClaims=require("wicker_pig_claims")
 local Storage={RADIUS=require("wicker_home_range").StorageRadius}
-local lights={torch=true,lantern=true,minerhat=true,molehat=true,lighter=true}
+local lights=setmetatable({},{__index=function(_,prefab) return require("wicker_light_gear").IsPrefab(prefab) end})
 local feeds={beefalofeed=1,twigs=4}
 local function units(item) return item.components.stackable and item.components.stackable:StackSize() or 1 end
 
@@ -78,10 +78,11 @@ Storage.IsFarmSeed=seed
 local Use=require("wicker_item_use")
 local function protect(h,rows)
     local need,toolKept={},{}
+    local needPick=h.bulbNeedsPick and ACTIONS.MINE
     local torches,otherLight=0,false
     local function observeLight(item)
         if lights[item.prefab] and (not item.components.fueled or not item.components.fueled:IsEmpty()) then
-            if item.prefab=="torch" then torches=torches+1 else otherLight=true end
+            if require("wicker_light_gear").PackRank(item)==1 then torches=torches+1 else otherLight=true end
         end
     end
     local function hold(id,n) if id then need[id]=math.max(need[id] or 0,n or 0) end end
@@ -107,7 +108,8 @@ local function protect(h,rows)
     for _,item in pairs(h.actor.components.inventory.equipslots) do
         observeLight(item)
         if item.components.tool then toolKept[item.prefab]=true end
-        if item.prefab=="minerhat" or item.prefab=="lantern" then hold("lightbulb",2) end
+        if needPick and item.components.tool and item.components.tool:CanDoAction(needPick) then needPick=nil end
+        if require("wicker_light_gear").Refillable(item) then hold("lightbulb",2) end
     end
     table.sort(rows,function(a,b)
         if a.quality~=b.quality then return a.quality>b.quality end
@@ -127,7 +129,10 @@ local function protect(h,rows)
             elseif not TheWorld.state.iswinter then value=c.fueled and c.fueled:GetPercent() or 0 end
             if not stone or value>thermalValue then stone,thermalValue=r,value end
         end
-        if lights[r.id] or c.book or item:HasTag("irreplaceable") or c.inventoryitem.canonlygoinpocket then r.keep=r.n
+        if needPick and c.tool and c.tool:CanDoAction(needPick) and not item:HasTag("usesdepleted") then
+            r.keep,toolKept[r.id],needPick=r.n,true,nil
+        elseif lights[r.id] or c.book or item:HasTag("irreplaceable") or c.inventoryitem.canonlygoinpocket
+            or h.waterOutbound and h.waterOutbound.can==item or h.waterReturn and h.waterReturn.item==item then r.keep=r.n
         elseif c.tool or c.equippable and not c.healer and not c.container then
             -- One of each tool or piece of gear she is using now or uses
             -- often stays with her (wicker_item_use); the rest and spare
@@ -251,6 +256,7 @@ function Storage.Category(item)
     if seed(item) then return "seed" end
     if item:HasTag("preparedfood") or c.perishable and (c.edible or c.cookable) then return "food" end
     -- Tools go to the chest that already holds tools, clothes to clothes.
+    if lights[item.prefab] then return "light" end
     if c.tool or c.weapon then return "tool" end
     if c.equippable or c.armor then return "gear" end
     if minerals[item.prefab] or item:HasTag("molebait") or item:HasTag("gem") then return "mineral" end
@@ -258,23 +264,21 @@ function Storage.Category(item)
     return "material"
 end
 
--- 2: the store has a same-prefab stack with room, 1: it already holds this
--- category, 0: neither. A native move fills existing stacks before a free slot.
--- How well a store suits this item: an open stack of it first, then the
--- store holding the most stacks of the same item, then the most of the
--- same category.
+-- Compare only stores which can actually accept the next transfer.
+-- A full matching stack still counts when another slot in that chest is free.
 local function grouping(c,item,category)
-    local same,kin=0,0
+    local largest,total,kin=0,0,0
     for slot=1,c:GetNumSlots() do
         local v=c:GetItemInSlot(slot)
         if v then
-            local stack=v.components.stackable
-            if v.prefab==item.prefab and stack and stack:RoomLeft()>0 then return 1e6 end
-            if v.prefab==item.prefab then same=same+1
+            if v.prefab==item.prefab then
+                local n=units(v)
+                largest=math.max(largest,n)
+                total=total+n
             elseif Storage.Category(v)==category then kin=kin+1 end
         end
     end
-    return same*1000+kin
+    return largest,total,kin
 end
 
 -- Tidying at home puts away ordinary stackables, perishable food and copies
@@ -304,10 +308,11 @@ end
 local function saltbox(store) return store.prefab=="saltbox" or store:HasTag("saltbox") end
 
 local function destination(h,item,count,filter)
+    if not filter and item.prefab=="ice" and h.crystalIce then filter="icebox" end
     local food,isSeed=preservedFood(item),seed(item)
     local category=Storage.Category(item)
     local best,quantity,rank,total=nil,0,-1,0
-    local bestCost,bestGroup=math.huge,-1
+    local bestCost,bestStack,bestTotal,bestKin=math.huge,0,0,0
     for _,store in ipairs(h.stores or {}) do
         local c=usable(h,store)
         local allowed=not filter and not (isSeed and saltbox(store))
@@ -320,19 +325,26 @@ local function destination(h,item,count,filter)
         end
         if n>0 then
             local priority=0
-            if (item.prefab=="lightbulb" or isSeed) and store.prefab=="icebox" then priority=3
+            if (item.prefab=="lightbulb" or item.prefab=="ice" or isSeed) and store.prefab=="icebox" then priority=3
             elseif food and not isSeed then
                 if saltbox(store) then priority=2
                 elseif store.prefab=="icebox" or store:HasTag("fridge") then priority=1 end
             end
             total=total+n
-            -- Within the preservation rank: an existing stack, then a store
-            -- already holding this category, then the larger, nearer space.
-            local group=priority>=rank and grouping(c,item,category) or -1
-            if priority>rank or priority==rank and (group>bestGroup or group==bestGroup and n>=quantity) then
+            -- Keep the existing cold-storage rules for perishables.
+            if priority>=rank then
+                local largest,same,kin=grouping(c,item,category)
                 local cost=accessCost(h,store)
-                if priority>rank or group>bestGroup or n>quantity or cost<bestCost then
-                    best,quantity,rank,bestCost,bestGroup=store,n,priority,cost,group
+                local better
+                if priority~=rank then better=priority>rank
+                elseif largest~=bestStack then better=largest>bestStack
+                elseif same~=bestTotal then better=same>bestTotal
+                elseif kin~=bestKin then better=kin>bestKin
+                elseif n~=quantity then better=n>quantity
+                else better=cost<bestCost end
+                if better then
+                    best,quantity,rank,bestCost=store,n,priority,cost
+                    bestStack,bestTotal,bestKin=largest,same,kin
                 end
             end
         end

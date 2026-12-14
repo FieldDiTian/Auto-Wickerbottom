@@ -42,7 +42,13 @@ function Observation.Build(self,home,danger,threat,raid,control)
     else
         local farm=m:Record("farm")
         local field=farm and farm.binding
-        self.house.playerOrder=TheWorld.components.wicker_survivor.playerOrder
+        local command=TheWorld.components.wicker_survivor.playerOrder
+        if command and command.kind=="read" and command~=self.house.playerOrder then
+            -- The wheel saw live shelves, including any just built outside
+            -- her local scan. Refresh when this read reaches the queue head.
+            self.house:RefreshScene()
+        end
+        self.house.playerOrder=command
         self.house.farmSubject=field and (field.round or field.site)
         self.house.farmFocus=field and field.site
         self.house.farmStatus=nil
@@ -53,13 +59,15 @@ function Observation.Build(self,home,danger,threat,raid,control)
         local function engaged(a,b) return m:Record(a)~=nil or b~=nil and m:Record(b)~=nil end
         self.house.observeFresh={farm=engaged("farm","fertilize_field") or self.house.farmSubject~=nil,
             food_storage=engaged("food_storage"),storage=engaged("store")}
-        Spread.Begin(self.house,Perception.Version(),home)
+        local freezeRevision=require("wicker_brightshade").FreezeRevision()
+        Spread.Begin(self.house,Perception.Version(),home,freezeRevision)
         s=self.house:observe(home)
         s.foodUrgent=actor.components.hunger:GetPercent()<Hunger.URGENT
         if not s.need then self.house.foodSearchSince,self.house.foodSearchRange=nil,nil end
         s.chore=chore
         s.moveOrder=TheWorld.components.wicker_survivor.moveOrder
         s.playerOrder=self.house.playerOrder
+        s.shadeRevision=freezeRevision
         s.standby=TheWorld.components.wicker_survivor.standby
         s.commandVeto,s.commandSurvival,s.urgentRemedies=control.veto,control.admit,control.remedies
         s.untilDark,s.nightSeconds=Survival.NightWindow(actor)

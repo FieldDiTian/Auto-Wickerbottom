@@ -81,13 +81,15 @@ function Fertilize.Work(h,s,o)
     local center=Vector3(o.x,0,o.z)
     local radius=Area.Radius("fertilize")
     local function inside(v) return v:GetPosition():DistSq(center)<=radius^2 end
-    local pending,best,dist=0,nil,nil
+    local pending,best,dist,shade=0,nil,nil,false
     for _,v in ipairs(TheSim:FindEntities(o.x,0,o.z,radius,nil,SKIP,NEEDY)) do
         if Fertilize.Needs(v) and inside(v) then
             pending=pending+1
             if h:available(v) and Forage.SafeAt(h.actor,v:GetPosition()) then
                 local d=h.actor:GetDistanceSqToInst(v)
                 if not dist or d<dist or d==dist and v.GUID<best.GUID then best,dist=v,d end
+            elseif require("wicker_brightshade").Near(v:GetPosition()) then
+                shade=true
             end
         end
     end
@@ -98,14 +100,18 @@ function Fertilize.Work(h,s,o)
         if done>0 then
             return "done",count(done,"圈内植株已不缺肥，共施肥","Nothing left needs fertilizer; plants fertilized:")
         end
-        return "done","圈内没有枯萎或贫瘠、需要施肥的植株 / Nothing in the marked area is withered or barren"
+        return "done","圈内没有枯萎或贫瘠、需要施肥的植株 / Nothing in the marked area is withered or barren","skipped"
     end
     local name=supply(h)
     if not name then
         return "failed",string.format("圈内还有 %d 株缺肥，背包和家里都没有可用肥料（已施 %d 株）/ %d plants still need fertilizer, but none is in her pack or home storage (%d fertilized)",
             pending,done,pending,done)
     end
-    if not best then return false,"等待安全通往缺肥植株的路线 / Waiting for safe access to the barren plants" end
+    if not best then
+        local why=shade and "缺肥植株旁有未冻住的亮茄 / Active Brightshade near the barren plants"
+            or "等待安全通往缺肥植株的路线 / Waiting for safe access to the barren plants"
+        return false,why,"home_access"
+    end
     local v=best
     local function needed()
         return h.playerOrder==o and not o.cancel and Fertilize.Needs(v) and inside(v) and Forage.SafeAt(h.actor,v:GetPosition())

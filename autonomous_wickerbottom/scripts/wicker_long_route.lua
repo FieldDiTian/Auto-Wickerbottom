@@ -11,6 +11,7 @@
 -- On land she never plans over water: a river or bay is walked around
 -- whenever the land connects.
 local Route={}
+local Hazard=require("wicker_route_hazards")
 local NODE=4
 local MAX_WORK=15000
 local FRAME_BUDGET=.0015 -- seconds of search per frame
@@ -75,6 +76,7 @@ function Route.Walkable(x,z)
     if creep and creep.OnCreep and creep:OnCreep(x,0,z) then return false end
     local Keep=require("wicker_keepout")
     if Keep.Any() and Keep.Contains(Vector3(x,0,z)) then return false end
+    if Hazard.At(x,z) then return false end
     return true
 end
 
@@ -172,7 +174,7 @@ function Search:Step(budget,nodes)
                     local ok=walk(px,pz) and walk(x+d[1]*NODE/2,z+d[2]*NODE/2)
                     -- Diagonals never cut a corner of water or wall.
                     if ok and i>4 then ok=walk(x+d[1]*NODE,z) and walk(x,z+d[2]*NODE) end
-                    if ok then
+                    if ok and not Hazard.Crossing(x,z,px,pz) then
                         local step=(i>4 and math.sqrt(2) or 1)*NODE*self.cost(px,pz)
                         if node.dir and node.dir~=i then step=step*TURN_COST end
                         local cost=node.g+step
@@ -246,12 +248,19 @@ end
 -- minute: a full search can walk the whole landmass.
 local UNREACHABLE_SECONDS=60
 local unreachable={}
+local revision
 local function placeKey(p) return math.floor(p.x/16)..":"..math.floor(p.z/16) end
 
 -- Returns "found", "none" or "searching". The route lives on the holder
 -- (a move order or a navigation cache), so a new destination starts over.
 function Route.Status(actor,holder,dest)
+    local current=Hazard.Revision()
+    if revision~=current then unreachable,revision={},current end
     local r=holder.longRoute
+    if holder.shadeRevision~=current then
+        holder.shadeRevision=current
+        if r and r.status=="none" then holder.longRoute,r=nil,nil end
+    end
     if r and (math.abs(r.x-dest.x)>.5 or math.abs(r.z-dest.z)>.5) then kill(r);r=nil end
     if r and r.status~="searching" then return r.status end
     if not r then

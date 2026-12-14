@@ -28,6 +28,7 @@ end
 
 local function source(h,v,name,ignoreCapacity)
     if v.components and v.components.inventoryitem then return Index.Pickup(h,v,name,ignoreCapacity) end
+    if h.materialHome and not require("wicker_home_range").GardenPlant(h.materialHome,v) then return end
     if not Index.Accessible(h,v) or not h:canReceive(name) then return end
     for _,row in ipairs(Yields.Describe(v)) do
         if row.product==name then

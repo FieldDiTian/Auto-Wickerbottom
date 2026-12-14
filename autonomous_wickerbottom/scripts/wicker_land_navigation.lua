@@ -6,6 +6,7 @@ local LIMIT=400
 local NO_ROUTE="no walkable land route"
 local SEARCHING="finding a long land route"
 local Keep=require("wicker_keepout")
+local Hazard=require("wicker_route_hazards")
 
 local function platform(actor)
     return actor.GetCurrentPlatform and actor:GetCurrentPlatform()
@@ -118,14 +119,14 @@ end
 
 -- A segment may start on the wrong side of the graphics overhang when the
 -- actor is already stuck. Permit only a short, passable exit onto solid land.
-function Nav.Leg(actor,a,b,checkWalls)
+function Nav.Leg(actor,a,b,checkWalls,atBank)
     local map=TheWorld.Map
     local deck=platform(actor)
     local r=math.min(.45,actor.GetPhysicsRadius and actor:GetPhysicsRadius(.45) or .45)
     local dx,dz=b.x-a.x,b.z-a.z
     local length=math.sqrt(dx*dx+dz*dz)
     -- Marked and freezing ground: walk around it.
-    if Keep.Blocks(a,b) then return false end
+    if Keep.Blocks(a,b) or Hazard.Crossing(a.x,a.z,b.x,b.z,atBank) then return false end
     if checkWalls and not TheWorld.Pathfinder:IsClear(a.x,0,a.z,b.x,0,b.z,
         deck and {allowocean=true,ignorewalls=false} or actor.components.locomotor.pathcaps or {}) then return false end
     if not map.IsAboveGroundAtPoint then return map:IsPassableAtPoint(b.x,0,b.z) end
@@ -147,6 +148,21 @@ function Nav.Leg(actor,a,b,checkWalls)
     return true
 end
 
+-- No solid body (pot, chest, fire pit, wall) occupies her footprint at p.
+-- A walk to such a point pushes into the building and never arrives.
+local SOLID_SKIP={"INLIMBO","FX","DECOR","player","_inventoryitem"}
+function Nav.Clearance(actor,p,ignore)
+    local mine=actor:GetPhysicsRadius(.5)
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,mine+4,nil,SOLID_SKIP)) do
+        local body=v~=actor and v~=ignore and v.Physics and v:GetPhysicsRadius(0) or 0
+        if body>0 and not (v.components and v.components.locomotor) then
+            local x,_,z=v.Transform:GetWorldPosition()
+            if (x-p.x)^2+(z-p.z)^2<(body+mine+.1)^2 then return false end
+        end
+    end
+    return true
+end
+
 function Nav.Surface(p)
     local map=TheWorld.Map
     if not map:IsPassableAtPoint(p:Get()) or Nav.NearHole(map,p) then return nil end
@@ -159,6 +175,7 @@ end
 -- A boat on the far side of open water is not a walking route.
 function Nav.Connected(actor,p,to)
     local origin=actor:GetPosition()
+    if Hazard.Crossing(origin.x,origin.z,p.x,p.z) then return false end
     local from=actor:GetCurrentPlatform() or false
     local dist=origin:Dist(p)
     if dist<.2 then return from==to end
@@ -208,20 +225,33 @@ end
 
 local function closeEnough(a,b,d) return a:DistSq(b)<=d*d end
 
-local function usableGoals(actor,goal,reach)
+-- Where her body touches a solid target (pot, chest, fire pit). A walk that
+-- ends closer than this pushes into the target and never arrives.
+local function contact(actor,target)
+    local body=target and target.GetPhysicsRadius and target:GetPhysicsRadius(0) or 0
+    if body<=0 then return 0 end
+    return body+actor:GetPhysicsRadius(0)
+end
+Nav.Contact=contact
+
+local function usableGoals(actor,goal,reach,target)
     local goals={}
     local map=TheWorld.Map
     local r=math.min(.45,actor:GetPhysicsRadius(.45))
     local deck=platform(actor)
-    if footing(map,goal.x,goal.z,r,deck) then goals[1]=goal end
+    local touch=contact(actor,target)
+    -- A solid target's centre is inside its own body.
+    if touch==0 and footing(map,goal.x,goal.z,r,deck) then goals[1]=goal end
     if reach<=.2 then return goals end
     local from=actor:GetPosition()
     local angle=math.atan2(from.z-goal.z,from.x-goal.x)
     for i=0,15 do
         local theta=angle+math.ceil(i/2)*(i%2==1 and -1 or 1)*math.pi/8
         -- WALKTO may finish .15 units short. Leave room for that stop
-        -- inside the range of the original action at the edge of the bank.
-        local radius=math.max(0,reach-.30)
+        -- inside the range of the original action at the edge of the bank,
+        -- but stay outside the target's body: the native action covers the
+        -- last step from there.
+        local radius=math.max(0,reach-.30,touch>0 and touch+.15 or 0)
         local x,z=goal.x+radius*math.cos(theta),goal.z+radius*math.sin(theta)
         if footing(map,x,z,r,deck) then goals[#goals+1]=Vector3(x,0,z) end
     end
@@ -329,7 +359,7 @@ function Nav.Itinerary(actor,from,to,checkWalls,canWalk,profile)
 end
 
 local function fails(cache,from,dest,task)
-    cache.failure={from=from,dest=dest,task=task,expires=GetTime()+16}
+    cache.failure={from=from,dest=dest,task=task,expires=GetTime()+16,revision=Hazard.Revision()}
     return nil,NO_ROUTE
 end
 
@@ -355,8 +385,24 @@ function Nav.Plan(actor,a,cache,shortOnly)
     -- No work or walk ends inside ground she keeps out of (the player's own
     -- move or stand-by mark opens its circle).
     if Keep.Contains(dest) then return fails(cache,from,dest,a.wickerStep or id) end
+    if a.wickerSpringBank then
+        -- The water worker has already walked to this bank. Native FILL
+        -- stops at contact, not at the spring's centre.
+        local bank=a.wickerSpringBank
+        if closeEnough(from,bank,3.5) and not Hazard.At(bank.x,bank.z,true)
+            and Nav.Leg(actor,from,bank,true,true) then return end
+        return fails(cache,from,dest,a.wickerStep or id)
+    end
+    if not a.wickerRetreat and not a.wickerDuelTarget then
+        local danger=Hazard.At(dest.x,dest.z)
+        if danger then return nil,"unsafe destination: "..danger,dest end
+    end
     local reach=id=="WALKTO" and 0 or nativeReach(actor,a,target)
     if reach>0 and closeEnough(from,dest,reach) and Nav.Leg(actor,from,from) then return end
+    -- Standing just outside a solid target's reach, the native action takes
+    -- the last half step itself; a waypoint there would only repeat.
+    local touch=reach>0 and contact(actor,target) or 0
+    if touch>0 and closeEnough(from,dest,math.max(reach,touch+.15)+.5) and Nav.Leg(actor,from,from) then return end
     if Nav.Leg(actor,from,dest) then return end
 
     local key=a.wickerStep or id
@@ -365,9 +411,9 @@ function Nav.Plan(actor,a,cache,shortOnly)
         if to~=nil and (platform(actor) or to) and Nav.Connected(actor,dest,to) then return end
     end
     local fail=cache.failure
-    if fail and fail.task==key and fail.expires>GetTime() and closeEnough(fail.dest,dest,1)
+    if fail and fail.revision==Hazard.Revision() and fail.task==key and fail.expires>GetTime() and closeEnough(fail.dest,dest,1)
         and closeEnough(fail.from,from,3) then return nil,NO_ROUTE end
-    local goals=usableGoals(actor,dest,reach)
+    local goals=usableGoals(actor,dest,reach,target)
     if #goals==0 then return fails(cache,from,dest,key) end
     if a.wickerRetreat or a.wickerDuelTarget then
         -- Their planners rank complete threat-checked legs. A waypoint

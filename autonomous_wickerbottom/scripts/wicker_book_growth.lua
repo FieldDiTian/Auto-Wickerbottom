@@ -127,7 +127,7 @@ function Growth.Context(h,s,r)
     end
     for _,v in ipairs(scene) do
         local name,gain,n=source(v,ctx)
-        if name then
+        if name and (v:GetPosition():DistSq(s.home)<=HOME_RANGE^2 or require("wicker_home_range").GardenPlant(s.home,v)) then
             if n>0 then ready[#ready+1]={v=v,product=name,units=n} end
             if gain>0 and spellsOn(v,r.family) and responsive(v) then
                 local goal=ctx.goals[name] or Harvest.Goal(h,name,defaults[name] or 6)

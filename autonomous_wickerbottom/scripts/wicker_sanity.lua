@@ -3,7 +3,7 @@ local Knowledge = require("wicker_knowledge")
 local Need = require("wicker_sanity_need")
 local Spare = require("wicker_spare_gear")
 local Sanity = {}
-local lights = {minerhat=true,molehat=true,lantern=true,torch=true}
+local lights = setmetatable({},{__index=function(_,prefab) return require("wicker_light_gear").IsPrefab(prefab) end})
 local flowerTags, beeTags = {"flower"}, {"beebox"}
 local exclude = {"INLIMBO","NOCLICK","FX","outofreach","fire","smolder","burnt"}
 

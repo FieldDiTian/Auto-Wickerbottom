@@ -86,6 +86,11 @@ end
 
 local function explain(h,o,why)
     why=why or ""
+    local denied=why:match("^craft_not_allowed:(.+)")
+    if denied then
+        local item=name(denied)
+        return false,"缺少制作许可，不能制作"..item.." / No crafting permission for "..item
+    end
     if why:match("^missing:") then
         local short=Craft.Shortages(h,o.book)
         if short=="" then short=name(why:sub(9)) end

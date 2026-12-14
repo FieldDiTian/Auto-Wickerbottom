@@ -89,10 +89,40 @@ function h:atContainer(target,move,guard,label)
     return guard()
 end
 local s={home=here,counts={}}
+package.loaded.wicker_field_safety={SafeAt=yes}
+package.loaded.wicker_book_craft={ForRead=function()error("must not request a duplicate copy")end}
+local ordered={kind="read",id=35,book=tree.prefab,x=0,z=0}
 put(a.components.container,1,tree)
 assert(Books.HasSpareUse(tree)==false and not Books.Observe(h,s),"1.99 raw uses must stay on the shelf")
+assert(not Books.CanRead(tree,actor,true),"a commanded read must also keep the last charge")
+local result,reason=Books.Order(h,s,ordered)
+assert(not result and reason:find("recharge"),"leave the existing book on its shelf")
 tree.components.finiteuses.current=2
+function h:needRoom(item) return inv:CanAcceptCount(item,1)==0 end
+a.components.container.busy=true
+result,reason=Books.Order(h,s,ordered)
+assert(not result and reason:find("access"),"wait for the other player")
+a.components.container.busy=false
+local slots=inv.CanAcceptCount
+inv.CanAcceptCount=function()return 0 end
+local tidy=false
+function h:deposit(mode) tidy=mode=="tidy";return tidy end
+assert(Books.Order(h,s,ordered) and tidy,"make room instead of requesting a new copy")
+inv.CanAcceptCount=slots
+assert(Books.RequiredSanity(tree,actor,true)==76.75)
+stat.current=76.74
+assert(not Books.CanRead(tree,actor,true))
+result,reason=Books.Order(h,s,ordered)
+assert(result=="failed" and reason:find("76.74",1,true) and reason:find("76.75",1,true) and not transfer)
 stat.current=155
+assert(Books.CanRead(tree,actor,true) and not Books.CanRead(tree,actor))
+assert(Books.Order(h,s,ordered) and transfer.valid() and transfer.target==a)
+stat.current=70
+assert(not transfer.valid(),"loss of sanity while walking cancels the checkout")
+stat.current=155
+result,reason=Books.Order(h,s,{id=36,kind="read",book="book_horticulture",rejected="NOHORTICULTURE"})
+assert(result=="failed" and reason:find("No eligible crops"))
+assert(not Books.Observe(h,{home=here,counts={},playerOrder={kind="read"}}) and not h.bookSanityTarget)
 assert(not Books.Observe(h,s) and h.bookSanityTarget==170.5,"obtain enough real sanity for this useful cast")
 demand=false;assert(not Books.Observe(h,s) and not h.bookSanityTarget)
 demand=true;stat.current=250

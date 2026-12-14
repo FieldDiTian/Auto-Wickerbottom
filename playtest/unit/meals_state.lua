@@ -1,5 +1,6 @@
 -- Run from the repository root with Lua 5.1. Exercises the normal Meals.Work entry.
 package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
+EQUIPSLOTS=EQUIPSLOTS or {HANDS="hands",HEAD="head",BODY="body"}
 local Recipes={ingredients={},recipes={cookpot={}}}
 function Recipes.IsCookingIngredient(id) return Recipes.ingredients[id]~=nil end
 function Recipes.GetRecipe(cooker,id) return Recipes.recipes[cooker][id] end
@@ -58,6 +59,8 @@ local function slots(owner,n)
     function c:GetOverflowContainer() return nil end
     function c:IsFull() return false end
     function c:CanAcceptCount(v,amount) return amount end
+    c.equipslots={}
+    function c:GetEquippedItem(slot) return self.equipslots[slot] end
     function c:put(v)
         for i=1,n do
             if not self.slots[i] then self.slots[i]=v; v.components.inventoryitem.owner=self.owner; return end

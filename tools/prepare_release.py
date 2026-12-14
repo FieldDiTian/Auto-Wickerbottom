@@ -24,7 +24,8 @@ SOURCE_PATTERNS = (
     ".gitignore", "README.md", *NOTICES, DESCRIPTION, PREVIEW,
     "tools/prepare_release.py", "tools/build_guide_ground_anim.py", "run-isolated.sh", "test-worldgen.lua",
     "启动测试.command", "playtest/*.lua", "playtest/unit/*.lua", "playtest/*.py", "playtest/fixtures/*.lua",
-    "playtest/training/worlds.json", "playtest/training/observe.lua", "playtest/README.md",
+    "playtest/training/worlds.json", "playtest/training/observe.lua", "playtest/training/resident.lua",
+    "playtest/training/fault.lua", "playtest/run_unit.sh", "playtest/README.md",
     "docs/ARCHITECTURE.md", "docs/BEHAVIOR.md", "docs/SURVIVAL_TRIALS.md",
     "docs/images/decision-logic.html", "docs/images/decision-logic.png", "tools/render_decision_logic.py",
 )

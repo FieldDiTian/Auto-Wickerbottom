@@ -1,7 +1,7 @@
 -- A server-controlled player has no nearby network client to wake the
 -- native light. Keep the stock entities that illuminate this actor simulated.
 local M={}
-local supported={torch=true,lantern=true,minerhat=true}
+local Gear=require("wicker_light_gear")
 local hearths={firepit=true,campfire=true,coldfirepit=true,coldfire=true}
 local omitted={"INLIMBO","burnt","smolder"}
 local near=12
@@ -105,13 +105,9 @@ function M.Active(actor,item)
     end
     local c=item.components
     if not c.equippable or not c.equippable:IsEquipped() or c.fueled and c.fueled:IsEmpty() then return false end
-    if item.prefab=="molehat" then return actor.components.playervision:HasNightVision() end
-    if not supported[item.prefab] or not actor:IsInLight() then return false end
-    if shines(actor,item._light) then return true end
-    for _,fx in ipairs(item.fires or {}) do
-        if fx:IsValid() and (shines(actor,fx._light) or shines(actor,fx)) then return true end
-    end
-    return false
+    if not Gear.Is(item) then return false end
+    if Gear.NightVision(item) then return Gear.Shining(actor,item) end
+    return actor:IsInLight() and Gear.Shining(actor,item)
 end
 
 -- Crossing a shard can restore an equipped hat and its running fuel before
@@ -198,7 +194,7 @@ function M.Sync(actor)
     if actor.Transform and TheSim and not actor:HasTag("playerghost")
         and not (actor.components.health and actor.components.health:IsDead()) then fixed(actor,watch,held) end
     for _,item in pairs(inv.equipslots or {}) do
-        if supported[item.prefab] and item:IsValid() then
+        if Gear.Is(item) and item:IsValid() then
             if item.fires then
                 for _,fx in ipairs(item.fires) do
                     if fx:IsValid() and fx.entity:GetParent()==actor then
@@ -221,7 +217,7 @@ function M.Attach(actor)
     actor._wickerWatchesLights=true
     local function sync() M.Sync(actor) end
     actor:ListenForEvent("equip",function(_,data)
-        if data and data.item and supported[data.item.prefab] then
+        if data and Gear.Is(data.item) then
             actor._wickerEquippingLamp,actor._wickerEquipGrace=data.item,GetTime()+.6
         end
         sync()
