@@ -12,7 +12,7 @@ local home=base
 h.materialHome=base;h.currentHome=function()return home end
 local drops={}
 TheWorld={components={wicker_survivor={}},state={time=.1,cycles=1}}
-TUNING.ROCK_FRUIT_LOOT={RIPE_CHANCE=.65};TUNING.TOTAL_DAY_TIME=480
+TUNING.ROCK_FRUIT_MINES=1;TUNING.ROCK_FRUIT_LOOT={RIPE_CHANCE=.65};TUNING.TOTAL_DAY_TIME=480
 ACTIONS.MINE,ACTIONS.DROP="MINE","DROP"
 package.loaded.wicker_field_safety={SafeAt=function()return true end}
 TheSim={FindEntities=function()return drops end}
@@ -126,7 +126,7 @@ assert(stage("crack").stone.stage=="mine","the same harvest gets another chance 
 j.dragonCracking={x=0,z=0,fruit=1,flesh=0,shells=3,opened=12,retryAt=99999}
 assert(not observe())
 extra.count=4
-assert(stage("crack").stone.stage=="take","new real shell stock reopens the same harvest before the timer")
+assert(stage("crack").stone.stage=="mine","new real shell stock reopens the same harvest before the timer, hit in place")
 extra.count=3
 add(item(flesh,3))
 assert(stage("crack").stone.stage=="pickup","even after the random opening budget, already produced flesh can be used")

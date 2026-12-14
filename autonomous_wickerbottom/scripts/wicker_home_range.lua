@@ -8,11 +8,24 @@ local function areas()
     return hearth and hearth.areas or {}
 end
 
-function Range.InExtension(p)
+function Range.InExtension(p,markedOnly)
     for _,a in ipairs(areas()) do
-        if (p.x-a.x)^2+(p.z-a.z)^2<=reach(a)^2 then return true end
+        if (not markedOnly or a.marked) and (p.x-a.x)^2+(p.z-a.z)^2<=reach(a)^2 then return true end
     end
     return false
+end
+
+-- Old move destinations include the places she visited to recover gear.
+-- Those plots may contain a farm, spring or bookcase, but walking there
+-- once does not make the surrounding wild plants a garden.
+function Range.GardenPlant(home,v)
+    local Garden=require("wicker_garden")
+    if not home or not Garden.Plants[v.prefab] then return true end
+    local p=v:GetPosition()
+    local d=p:DistSq(home)
+    if d<=Range.StorageRadius^2 or Range.InExtension(p,true) then return true end
+    local plant=v.components.pickable
+    return plant and plant.transplanted and d<=Garden.Reach^2 or false
 end
 
 function Range.Contains(home,p,radius)

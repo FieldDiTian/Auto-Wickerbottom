@@ -197,3 +197,14 @@ lit=true;now=23;Light.Sync(actor);assert(calls==count and Light.Active(actor,hat
 lit=false;Light.Sync(actor);owner=nil;slots.head=nil
 callback();assert(parent==nil,"an unequipped lamp must not be attached to its old owner")
 print("PASS awake but dark native lamp, registration delay, retry interval and ownership change")
+
+-- Real EQUIP events include the item even for a non-light hat.
+local eye=node("eyebrellahat",actor,false)
+local crown=node("alterguardianhat",actor,false)
+slots.head=eye
+actor.listeners.equip(actor,{item=eye,eslot="head"})
+assert(not actor._wickerEquippingLamp)
+slots.head=crown
+actor.listeners.equip(actor,{item=crown,eslot="head"})
+assert(actor._wickerEquippingLamp==crown and actor._wickerEquipGrace>now)
+print("PASS native equip event distinguishes the Eyebrella from a light-bearing Crown")

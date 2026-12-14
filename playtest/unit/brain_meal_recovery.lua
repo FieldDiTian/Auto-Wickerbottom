@@ -66,10 +66,10 @@ function actor:GetBufferedAction() return self.buffered end
 function actor:ClearBufferedAction() self.buffered=nil end
 actor.sg={HasStateTag=no}
 FRAMES=1/30
-local wake,containerTimer
+local wake,containerTimer,opening
 function actor:DoTaskInTime(dt,fn)
-    if dt~=FRAMES then
-        assert(dt>=3 and dt<=5 and not containerTimer,"one 3–5 second wait per open")
+    if opening or dt~=FRAMES then
+        assert(dt>=2 and dt<=3 and not containerTimer,"one 2-3 second pause per opening")
         local timer={seconds=dt,callback=fn}
         function timer:Cancel() if containerTimer==self then containerTimer=nil end end
         containerTimer=timer
@@ -143,7 +143,9 @@ local function settle(holdOpen)
         actor:oneat({food=a.invobject,feeder=actor})
         inventory.slots[slot]=nil
     else error("unexpected action "..a.action.id) end
+    opening=a.action==ACTIONS.RUMMAGE
     for _,fn in ipairs(a.succ) do fn() end
+    opening=nil
     if a.action==ACTIONS.RUMMAGE and not holdOpen then
         local timer=assert(containerTimer)
         t=t+timer.seconds
@@ -162,7 +164,8 @@ tick(.1)
 assert(brain.machine.phase=="travel","an action queued by locomotion has not reached its target")
 settle(true)
 local staleTimer=assert(containerTimer)
-tick(2.9)
+assert(staleTimer.seconds>=2 and staleTimer.seconds<=3,"ingredient transfers keep the visible rummage delay")
+tick(FRAMES/2)
 assert(ice:IsOpenedBy(actor) and not inventory:Has("ingredient",1) and containerTimer==staleTimer)
 hound._combat=true; hound.components.combat={target=actor}
 visible[#visible+1]=hound

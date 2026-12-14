@@ -56,9 +56,19 @@ Route.Cost=function() return 1 end
 local actor={components={locomotor={pathcaps={allowocean=true}}},GetPosition=function() return Vector3(0,0,0) end}
 local holder={}
 local dest=Vector3(44,0,0)
+-- Pump slices are CPU-time limited. A full no-path search can take more
+-- than 100 slices, so check the engine fallback only once A* has settled.
+local function finishSearch()
+    local search=holder.longRoute.search
+    for _=1,1000 do
+        if search.status~=0 then return end
+        Route.Pump()
+    end
+    assert(search.status~=0,"A* did not finish within the test budget")
+end
 assert(Route.Status(actor,holder,dest)=="searching")
 assert(engine.caps.allowocean==false and engine.caps.player,"the engine fallback never plans over water")
-for _=1,100 do Route.Pump() end
+finishSearch()
 assert(Route.Status(actor,holder,dest)=="found" and holder.longRoute.source=="astar" and engine.killed)
 assert(Route.Length(holder)>44,"the route is longer than the straight line")
 -- The farthest visible step comes next.
@@ -68,14 +78,14 @@ assert(p and p~=holder.longRoute.steps[1])
 Route.Walkable=function(x) return not (x>18 and x<26) end
 holder={};engine.status=0
 assert(Route.Status(actor,holder,dest)=="searching")
-for _=1,100 do Route.Pump() end
+finishSearch()
 assert(Route.Status(actor,holder,dest)=="searching","waits for the engine")
 engine.status=1
 assert(Route.Status(actor,holder,dest)=="found" and holder.longRoute.source=="engine")
 -- Both find nothing: none, so a move order may take a boat.
 holder={};engine.status=2
-for _=1,100 do Route.Pump() end
-Route.Status(actor,holder,dest);for _=1,100 do Route.Pump() end
+assert(Route.Status(actor,holder,dest)=="searching")
+finishSearch()
 assert(Route.Status(actor,holder,dest)=="none")
 -- A new destination starts over.
 assert(Route.Status(actor,holder,Vector3(-40,0,0))=="searching")

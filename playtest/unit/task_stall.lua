@@ -43,4 +43,10 @@ for i=1,5 do fail("survive_cold","s"..i); t=t+.1 end
 assert(m:Available("survive_cold","fresh"))
 for i=1,5 do fail("force_move","s"..i); t=t+.1 end
 assert(m:Available("force_move","fresh"))
+local open=false
+for i=1,4 do fail("prepare_survival","route"..i); t=t+.1 end
+m:Defer("prepare_survival","blocked",20,"unsafe destination",nil,function() return open end)
+assert(not m:Available("prepare_survival","blocked"))
+open=true
+assert(m:Available("prepare_survival","blocked") and not m:Blocked("prepare_survival"),"safe access wakes a stalled chore")
 print("PASS livelock guard holds repeated no-progress failures, doubles, clears on success, exempts reflexes")

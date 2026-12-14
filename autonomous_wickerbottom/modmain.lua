@@ -7,15 +7,21 @@ for frame = 1, 8 do
 end
 RegisterInventoryItemAtlas("images/inventoryimages/wicker_summoning_papyrus.xml", "wicker_summoning_papyrus.tex")
 require("wicker_update_notice").Install(G, modinfo.name)
+require("wicker_autopause").Install(G)
+AddClassPostConstruct("screens/redux/pausescreen", function(screen) require("wicker_autopause").PauseMenu(screen, G) end)
 local Ritual = require("wicker_summoning")
 Ritual.Register(env)
 local ShadowRitual=require("wicker_shadow_ritual")
 ShadowRitual.Register(env)
 require("wicker_command_area").Configure(GetModConfigData)
 require("wicker_quill_ui").Register(env)
+require("wicker_feedback").Register(env)
 require("wicker_quill_dismiss").Register(env)
 require("wicker_pack").Register(env)
+local CraftPermission=require("wicker_craft_permission")
+CraftPermission.Register(env,G)
 require("wicker_brightshade").Register(AddPrefabPostInit)
+require("wicker_route_hazards").Register(AddPrefabPostInit)
 require("wicker_keepout").Register(AddPrefabPostInit)
 AddComponentPostInit("inventory", require("wicker_guide_inventory").RestoreLegacySlot)
 AddComponentPostInit("migrationmanager", require("wicker_buzzard_guard").Install)
@@ -59,6 +65,7 @@ local function addWorldComponents(inst)
             SendModRPCToShard(GetShardModRPC("wicker_unique_guide","registry"),id,...)
         end
         inst:AddComponent("wicker_survivor")
+        inst.components.wicker_survivor._craftChat=CraftPermission.Send
         require("wicker_debug_log").Install(inst,modinfo.version,debugLog~=false)
         require("wicker_control_swap").Install(inst)
         require("wicker_book_lending").Install(inst)
@@ -99,6 +106,7 @@ AddShardModRPCHandler(shardNS,"guide_control",function(id,kind,userid,session)
     local orders=require("wicker_player_orders")
     local ok,message=orders.Control(kind)
     if ok==nil then ok,message=orders.NoOrder(kind) end
+    if not ok then return require("wicker_feedback").Refused({userid=userid},kind,message) end
     SendModRPCToShard(GetShardModRPC(shardNS,"guide_reply"),G.tostring(id),userid,message)
 end)
 AddShardModRPCHandler(shardNS,"guide_reply",function(_,userid,message)
@@ -240,6 +248,8 @@ AddSimPostInit(function()
         activity()
         actor:DoPeriodicTask(.2,activity)
         ShadowRitual.WatchDeath(actor)
+        require("wicker_recovery").Track(actor)
+        require("wicker_light_gear").Watch(actor)
         -- With no client nearby the engine otherwise suspends entity updates.
         actor.entity:SetCanSleep(false)
         local refreshAudience=gateReplication(actor, world)
@@ -263,6 +273,7 @@ AddSimPostInit(function()
             survivor.record,survivor.worldEntities,survivor.pendingRefs=record,nil,nil
         end
         local restored = survivor:Attach(actor)
+        CraftPermission.Attach(survivor,actor)
         if not restored then
             if point then ritualActor,ritualPosition=actor,point end
             G.SpawnNewPlayerOnServerFromSim(actor.GUID, "wickerbottom_none", "", "", "", "", nil, { 0 })

@@ -141,7 +141,14 @@ h.findAction=function(actions,wanted) return actions[1].action==wanted and actio
 package.loaded.cooking={}
 package.loaded["prefabs/farm_plant_defs"]={PLANT_DEFS={}}
 h.inventoryAction=require("wicker_housework").inventoryAction
-assert(survival.PreparationReason(h,nil)=="save torch fuel for nightfall")
+-- Light gear comes off only after the shared judgement has said "not
+-- needed" for wicker_light_control.IDLE seconds of regular decisions.
+local function settledReason()
+    local r
+    for _=1,7 do r=survival.PreparationReason(h,nil); now=now+1 end
+    return r
+end
+assert(settledReason()=="save torch fuel for nightfall")
 do
     -- At night a campfire may take over from the torch only with 30 s of
     -- fuel left, and never right after the torch went on against darkness.
@@ -153,19 +160,68 @@ do
     fire.components.burnable={IsBurning=yes,fxchildren={{components={firefx={light=glow}}}}}
     fire.components.fueled={currentfuel=100,rate=1,rate_modifiers={Get=function() return 1 end},consuming=true,
         IsEmpty=function(f) return f.currentfuel<=0 end,GetPercent=function(f) return f.currentfuel/180 end}
-    local r=survival.PreparationReason(h,nil)
+    local r=settledReason()
     assert(r=="save torch fuel for nightfall","a lasting fire covers her: "..tostring(r))
     fire.components.fueled.currentfuel=10
-    assert(survival.PreparationReason(h,nil)~="save torch fuel for nightfall","a dying fire cannot replace the torch")
+    assert(settledReason()~="save torch fuel for nightfall","a dying fire cannot replace the torch")
     fire.components.fueled.currentfuel=100
     actor._wickerDarkLampAt=now
-    assert(survival.PreparationReason(h,nil)~="save torch fuel for nightfall","a lamp just equipped against darkness stays on")
+    assert(settledReason()~="save torch fuel for nightfall","a lamp just equipped against darkness stays on")
     actor._wickerDarkLampAt=now-31
-    assert(survival.PreparationReason(h,nil)=="save torch fuel for nightfall")
+    assert(settledReason()=="save torch fuel for nightfall")
     actor._wickerDarkLampAt=nil
+    -- A lamp put on for a dark walk to a far fridge stays on beside the
+    -- fire until she reaches the fridge (Scaled Furnace loop).
+    local fridge=ent("icebox",20)
+    require("wicker_light_control").Request(actor,fridge)
+    assert(settledReason()~="save torch fuel for nightfall","the dark walk keeps its lamp")
+    fridge.pt=Vector3(3,0,0)
+    assert(settledReason()=="save torch fuel for nightfall","arrived: the fire covers her again")
+    assert(actor._wickerLampWalk==nil)
+    require("wicker_light_control").Request(actor,fridge)
+    fridge.pt=Vector3(20,0,0)
+    now=now+61
+    assert(settledReason()=="save torch fuel for nightfall","the hold ends after a minute")
+    for k,v in ipairs(world) do if v==fridge then table.remove(world,k) break end end
     for k,v in ipairs(world) do if v==fire then table.remove(world,k) break end end
+    -- A teammate's miner hat lights her spot like any other light. Someone
+    -- only walking past does not take her lamp off; one who stays does, and
+    -- she needs her own again once they leave.
+    local visitor=ent("wilson",1,{player=true})
+    visitor.components.locomotor={}
+    local hat={IsValid=yes,IsAsleep=no,tags={},HasTag=function() return false end,
+        entity={GetParent=function() return visitor end},components={},
+        Light={IsEnabled=yes,GetCalculatedRadius=function() return 8 end}}
+    visitor.entity={GetParent=function() end}
+    hat.pt=visitor.pt
+    hat.GetPosition=function() return visitor.pt end
+    function visitor:HasTag(k) return self.tags[k] end
+    assert(survival.PreparationReason(h,nil)~="save torch fuel for nightfall","the fire is gone: dark again")
+    now=now+1
+    world[#world+1]=hat
+    assert(dark.ExternalEmitterAt(actor,actor:GetPosition()),"a teammate's hat is a light source")
+    for _=1,2 do
+        assert(survival.PreparationReason(h,nil)~="save torch fuel for nightfall","a teammate walking past")
+        now=now+1
+    end
+    world[#world]=nil
+    assert(survival.PreparationReason(h,nil)~="save torch fuel for nightfall")
+    now=now+1
+    world[#world+1]=hat
+    assert(settledReason()=="save torch fuel for nightfall","a teammate's light that stays lets her save fuel")
+    world[#world]=nil
+    assert(require("wicker_light_control").NeedOwn(actor),"the teammate left: she needs her own light again")
+    local dropped=ent("lantern",1)
+    dropped.components.inventoryitem={owner=nil,GetGrandOwner=function() end}
+    dropped.entity={GetParent=function() end}
+    dropped.IsAsleep=no
+    dropped.Light={IsEnabled=yes,GetCalculatedRadius=function() return 8 end}
+    assert(dark.ExternalEmitterAt(actor,actor:GetPosition()),"a lantern standing on the ground is a fixed light")
+    for k,v in ipairs(world) do if v==dropped or v==visitor then table.remove(world,k) end end
+    for k,v in ipairs(world) do if v==dropped or v==visitor then table.remove(world,k) end end
     TheWorld.state=before
 end
+settledReason()
 assert(survival.Prepare(h,nil) and action.action==ACTIONS.UNEQUIP and action.validfn())
 illumination=function(x,z) return x*x+z*z<25 end
 assert(not action.validfn(),"the held torch cannot justify extinguishing itself")
@@ -174,7 +230,12 @@ inv.CanAcceptCount=function() return 0 end
 assert(not action.validfn(),"a full pack must not drop the torch")
 inv.CanAcceptCount=function() return 1 end
 TheWorld.HasTag=yes
-assert(action.validfn(),"an independently illuminated cave area permits stowing")
+local function settledValid()
+    local ok
+    for _=1,7 do ok=action.validfn(); now=now+1 end
+    return ok
+end
+assert(settledValid(),"an independently illuminated cave area permits stowing")
 illumination=no;assert(not action.validfn(),"a dark cave still requires the lamp");illumination=yes
 TheWorld.HasTag=no
 TheWorld.state.timeinphase=.98
@@ -230,6 +291,7 @@ assert(survival.Prepare(h,nil) and action.validfn(),"reobserve and stow the rema
 inv.equipslots.head=nil
 local miner=cover("minerhat","head")
 inv.equipslots={hands=torch,head=miner}
+settledReason()
 assert(survival.Prepare(h,nil) and action.validfn())
 inv.equipslots.hands=nil
 assert(not action.validfn(),"first stow expired")
@@ -241,7 +303,7 @@ TheWorld.HasTag=no
 illumination=yes
 TheWorld.state={isnight=true,timeinphase=.5,moonphase="new"}
 TheWorld.net={components={clock={GetTimeUntilPhase=function() return 50 end}}}
-assert(action.validfn(),"independent lighting can save portable fuel on an ordinary night")
+assert(settledValid(),"independent lighting can save portable fuel on an ordinary night")
 TheWorld.net=nil
 inv.equipslots={}
 print("PASS paired daylight gear, idle umbrellas, rain returning and native summer insulation")

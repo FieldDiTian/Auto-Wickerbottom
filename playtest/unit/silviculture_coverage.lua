@@ -176,6 +176,7 @@ print("PASS 6/6 including 5 collateral, moved targets and read guard, blocked gr
 -- A player's marked reading site survives the normal absence of a stock
 -- deficit. One observed native charge settles the order even after a reload.
 stock.twigs=80;pos=Vector3(12,0,2)
+actor.components.sanity.current=150
 local order={id=17,kind="read",book=book.prefab,x=30,z=2}
 local state={home=origin,counts=stock}
 action=nil
@@ -184,6 +185,9 @@ pos=Vector3(29,0,2)
 assert(Books.Order(h,state,order) and action.action==ACTIONS.WALKTO)
 pos=Vector3(30,0,2)
 assert(Books.Order(h,state,order) and action.action==ACTIONS.READ and action.validfn(action))
+actor.components.sanity.current=70
+assert(not action.validfn(action),"a sudden sanity loss during wind-up must stop even an ordered read")
+actor.components.sanity.current=150
 pos=Vector3(31,0,2)
 assert(not action.validfn(action),"knockback during the wind-up must cancel the read")
 pos=Vector3(30,0,2)

@@ -7,9 +7,9 @@ function Supplies.Reason(survival,h,home)
     require("wicker_climate").RememberSummerPit(h,home)
     local cooling=Summer.CoolingNow(h,home)
     if cooling then return cooling.reason,true,cooling.preparation end
+    if (home or TheWorld.state.isday) and survival.DayTorch(h) then return "save the lit torch for nightfall",nil,"day_torch" end
     if survival.HomeLampDue(h,home) then return "take the lantern or miner hat from home before dark",true end
     if survival.DuskTorch(h) then return "make a torch from the pack before dark",true end
-    if home and survival.DayTorch(h) and h.actor.components.hunger:GetPercent()>=.18 then return "save the lit torch for nightfall",true,"provision" end
     if survival.TorchStock(h,home) then return "pack grass and twigs for two emergency torches",true,"provision" end
     if survival.NeedsNightSupplies(h,home) then return "insufficient light for the return trip",true end
     if require("wicker_climate").SummerCover(h,home) then return "prepare summer shade",true end
@@ -28,11 +28,9 @@ function Supplies.Work(survival,h,home,requiredLight,requiredClimate)
     local climate=require("wicker_climate")
     local cooling=Summer.CoolingNow(h,home)
     if cooling then return Summer.Work(h,home,cooling) end
+    if (home or TheWorld.state.isday) and survival.StowDayTorch(h) then return true end
     if survival.TakeHomeLamp(h,home) then return true end
     if survival.DuskTorch(h) and require("wicker_knowledge").Craft(h,"torch",true) then return true end
-    local torch=home and survival.DayTorch(h)
-    if torch and h.actor.components.hunger:GetPercent()<.18 then torch=nil end
-    if torch and h:inventoryAction(torch,ACTIONS.UNEQUIP,function() return survival.DayTorch(h)==torch end,"STOW_DAY_TORCH") then return true end
     local material,amount=survival.TorchStock(h,home)
     if material and h:fetch(material,amount,function()
         return survival.TorchStock(h,home)==material

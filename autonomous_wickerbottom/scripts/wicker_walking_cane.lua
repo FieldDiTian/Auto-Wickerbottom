@@ -75,6 +75,15 @@ local function inventory(h)
     return count,held,stored
 end
 
+-- Native EQUIP swaps the torch into the slot vacated by the cane. Only
+-- use one already carried, with the same restrictions as a walking leg.
+function Cane.Carried(h)
+    local inv=h.actor.components.inventory
+    if not inv:Has("cane",1) or inv:IsHeavyLifting() or inv:GetActiveItem() then return end
+    local n,v=inventory(h)
+    if n>h:reserved("cane") then return v end
+end
+
 local function nearHome(s)
     return s.home and (s.homeDistance or math.huge)<=Storage.RADIUS
 end

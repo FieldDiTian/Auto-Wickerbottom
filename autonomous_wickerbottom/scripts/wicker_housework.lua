@@ -4,7 +4,7 @@ local Resources = require("wicker_resources")
 local Farm = require("wicker_farm")
 local BookHarvest = require("wicker_book_harvest")
 local Giants = require("wicker_giant_harvest")
-local Materials = require("wicker_material_index")
+local Materials = require("wicker_materials")
 local plants = require("prefabs/farm_plant_defs").PLANT_DEFS
 local Perception=require("robot/perception")
 local Stock=require("wicker_stock")
@@ -301,7 +301,7 @@ function House:observe(home)
                     s.plant.stageLeft=left
                 end
             end
-            if (GARDEN[v.prefab] or v:HasTag("farm_plant") and not v:HasTag("farm_plant_killjoy"))
+            if (GARDEN[v.prefab] and require("wicker_home_range").GardenPlant(home,v) or v:HasTag("farm_plant") and not v:HasTag("farm_plant_killjoy"))
                 and v:HasTag("pickable") then
                 local food=v:HasTag("farm_plant") or Garden.Berries[v.prefab]
                     or v.prefab=="bananabush"
@@ -340,6 +340,7 @@ function House:observe(home)
             if home and LITTER[v.prefab] and item and not item.owner and item.canbepickedup and not v:HasTag("NOCLICK")
                 and (not s.litter or actor:GetDistanceSqToInst(v)<s.litter.distance^2)
                 and require("wicker_home_range").Contains(home,v:GetPosition(),Storage.RADIUS)
+                and (Materials.IsStaple(v.prefab) or Materials.LocalDrop(actor,home,v))
                 and not require("wicker_pig_claims").IsFieldStock(v)
                 and not Giants.LeaveMixed(TheWorld.components.wicker_hearth,v)
                 and inv:CanAcceptCount(v,1)>0 and Storage.Destination(self,v,1)~=nil then
@@ -378,16 +379,17 @@ function House:observe(home)
         s.foodStorage=Spread.Run(self,"food_storage",fresh.food_storage,function() return require("wicker_food_storage").Observe(self) end)
         -- The storage plan takes its turn with the other costly observers;
         -- while she is putting things away it follows every step.
-        s.storage=Spread.Run(self,"storage",fresh.storage,function()
-            local plan=self:storagePlan()
+        s.unloading=(self.unloadUntil or 0)>GetTime()
+        local crowded=slots<=2 or self.spaceFor~=nil
+        s.storage=Spread.Run(self,"storage",fresh.storage or crowded or s.unloading,function()
+            local plan=self:storagePlan((crowded or s.unloading) and "tidy" or nil)
             -- With no harvest or home stock left to carry, tidy the pack only
             -- while she is already inside the home range.
-            if not plan and require("wicker_home_range").Contains(home,actor:GetPosition(),Storage.RADIUS) then
+            if not plan and not crowded and not s.unloading and require("wicker_home_range").Contains(home,actor:GetPosition(),Storage.RADIUS) then
                 plan=self:storagePlan("tidy")
             end
             return plan
         end)
-        s.unloading=(self.unloadUntil or 0)>GetTime()
         s.storageVersion=Storage.Signature(self)
         s.surplus=s.storage~=nil
         s.capacityBlocked=self.spaceFor~=nil or s.full

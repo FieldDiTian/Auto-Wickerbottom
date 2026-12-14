@@ -40,10 +40,16 @@ function Decision.Rank(s, active, predict, travelCost)
         local returning=target and ((trading and not target.entity and target.stage~="outbound") or target.stage=="return")
         local outing=tier>0 and tier<=2 and not returning and target and (travel>8 or target.roundTrip)
         local roundTrip=target and target.roundTrip or eta+homeward+travel/math.max(1,s.speed)+8
-        if outing and s.tripClimate then
+        -- Bulb expeditions already budget the approach and a failed entry.
+        -- Learned trip duration also includes time on another shard.
+        if outing and s.tripClimate and not Tasks.Flag(id,"surfaceClimateChecked") then
             local risk=s.tripClimate(roundTrip,target)
             if risk then
-                if Tasks.TripSupplies(id) then tripSupplies[#tripSupplies+1]={id=id,tier=tier,urgency=urgency,climate=risk} end
+                -- A conflicting trip is still unsafe. Leave it out while
+                -- the job we just dressed for starts moving.
+                if not risk.deferGear and Tasks.TripSupplies(id) then
+                    tripSupplies[#tripSupplies+1]={id=id,tier=tier,urgency=urgency,climate=risk}
+                end
                 return
             end
         end
@@ -127,11 +133,15 @@ function Decision.Rank(s, active, predict, travelCost)
         local alternate=s.need=="sanity" and s.sanityRecovery and s.sanityRecovery.preferred
         add("self_meal",(alternate or s.playerOrder and not s.commandSurvival) and 3 or 4,alternate and 50 or 80,4,"edible food or four ingredients","recover "..s.need,s.need)
     end
-    if s.prepare then
-        add("prepare_survival", 3, 75, 4, "clothing, light or fuel", "secure survival supplies", s.prepare)
+    -- A blocked return must not send her back out to a chest or loose gear.
+    -- The return worker can still dress and light the way from her pack.
+    local r=s.retreat
+    if r and s.playerOrder and Tasks.Flag(r.id,"yieldsToOrder") then r=nil end
+    if s.prepare and not (r and Tasks.Flag(r.id,"preparesFromPack")) then
+        local dawn=s.preparation=="day_torch"
+        add("prepare_survival",3,dawn and 95 or 75,dawn and 1 or 4,"clothing, light or fuel","secure survival supplies",s.prepare)
     end
-    if s.retreat and (not Tasks.Flag(s.retreat.id,"yieldsToOrder") or not s.playerOrder) then
-        local r=s.retreat
+    if r then
         add(r.id,r.tier,r.hold and 60 or r.urgency,r.eta,"travel to safety","reach a safe position",r.reason,r)
         -- Urgent personal needs can still be met while sheltering.
         return rank(options,active)
@@ -173,6 +183,8 @@ function Decision.Rank(s, active, predict, travelCost)
         local p=s.bulbExpedition
         add("bulb_expedition",p.tripActive and 3 or 1,p.tripActive and 83 or p.urgency,p.seconds,
             "return light and rations","bring cave lightbulbs back to the home ice box",p.reason,p)
+    elseif s.bulbClimate and not s.bulbClimate.deferGear and not s.playerOrder then
+        tripSupplies[#tripSupplies+1]={id="bulb_expedition",tier=1,urgency=66,climate=s.bulbClimate}
     end
     if s.exchange then
         local e=s.exchange
@@ -210,6 +222,7 @@ function Decision.Rank(s, active, predict, travelCost)
         if s.resources then
             local r=s.resources
             local tier=r.kind=="withdraw" and 3 or (r.penTransit or r.following or r.observeHere) and 2 or 1
+            if r.kind=="crystal_ice" and r.stage~="mine" then tier=2 end
             if r.kind=="feed_transplant" and r.held then tier=2 end
             add(r.kind=="feed_transplant" and "fertilize_transplant" or "resources",tier,r.kind=="feed_transplant" and r.held and 88 or r.urgency,r.seconds or 4,
                 "materials or tool wear","maintain home resources",r.reason,r)
@@ -256,14 +269,20 @@ function Decision.Rank(s, active, predict, travelCost)
         end
         if s.surplus then
             local p=s.storage
-            -- A full pack that still stacks what she is picking keeps
-            -- picking: every ripe plant around is taken before the trip home.
+            -- A stack with room for one more harvest does not leave a slot
+            -- for a tool, another crop, or the torch she is wearing.
             local field=type(s.field)=="table" and s.field or nil
             local canKeepPicking=s.resources and s.resources.surfaceBatch and s.resources.method=="pick"
                 or s.ripe or field and field.action=="harvest"
             local spaceNeeded=s.spaceNeeded
             if spaceNeeded==nil then spaceNeeded=s.capacityBlocked and not s.full end
-            local blocked=p and not p.stoneStaging and p.makesRoom and (spaceNeeded or s.full and not canKeepPicking)
+            local bulbBatch=s.resources and s.resources.surfaceBatch and s.resources.method=="pick"
+            local blocked=p and not p.stoneStaging and p.makesRoom
+                and (spaceNeeded or not bulbBatch and (s.full or (s.packSlots or math.huge)<=2))
+            if p then
+                p.clearPack=blocked or s.unloading and not p.stoneStaging or nil
+                p.haulNow=nil
+            end
             local tier,urgency,reason=1,44,"pack contains surplus"
             local haul=p and p.haul
             -- A full pack that holds harvest unloads the harvest itself, not
@@ -272,6 +291,7 @@ function Decision.Rank(s, active, predict, travelCost)
                 p.haulNow=true
                 tier,urgency,reason=3,80,"unload the harvest to keep picking"
             elseif blocked then tier,urgency,reason=3,78,"free a slot for a pending task"
+            elseif p and p.clearPack then tier,urgency,reason=2,87,"finish putting away the pack"
             elseif p and p.tidy then
                 -- A cluttered pack is tidied before routine work; a little
                 -- clutter waits for a quiet moment.

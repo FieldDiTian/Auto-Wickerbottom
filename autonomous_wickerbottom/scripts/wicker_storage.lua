@@ -12,7 +12,11 @@ local capacity=Inventory.Capacity
 local preservedFood=Inventory.PreservedFood
 local storageRoute=Inventory.StorageRoute
 local accessCost=Inventory.AccessCost
-local destination=Inventory.Destination
+local Ground=require("wicker_ground_storage")
+local function destination(h,item,count)
+    if Ground.Wants(item) then return end
+    return Inventory.Destination(h,item,count)
+end
 
 local function tidyable(item,stored)
     local c=item.components
@@ -68,7 +72,7 @@ local function candidates(h,known,mode)
         -- Fertilizer carried for barren home plants is kept for them.
         if (h.fertilizerNeed or 0)>0 and FERTILIZER[r.id] then r.keep=r.n end
         -- During a field round the seeds she carries are for sowing.
-        if seed(item) and not tidy and (h.farmStatus=="work" or h.farmStatus=="blocked")
+        if seed(item) and not pressure and (h.farmStatus=="work" or h.farmStatus=="blocked")
             and h.chore and (h.chore.id=="farm" or h.chore.id=="fertilize_field") then r.keep=r.n end
         if r.n>r.keep and knownStock then
             haul.units=haul.units+r.n-r.keep
@@ -86,9 +90,9 @@ local function candidates(h,known,mode)
         local want,only={},{}
         for id,n in pairs(h.collectWant or {}) do want[id]=n end
         for _,r in ipairs(rows) do
-            local n=math.min(r.n,want[r.id] or 0)
+            local n=h.collectGear==r.item and r.n or math.min(r.n,want[r.id] or 0)
             if n>0 then
-                want[r.id]=want[r.id]-n
+                want[r.id]=(want[r.id] or 0)-n
                 r.keep=r.n-n
                 r.canFree=r.keep==0
                 r.rank=1
@@ -108,12 +112,12 @@ local function candidates(h,known,mode)
         for _,r in ipairs(keep) do if r.keep==0 then slots=slots+1 end end
         haul.tidySlots=slots
     end
-    return keep,pressure,stagingStone,haul
+    return keep,pressure,stagingStone,haul,rows,incoming
 end
 
 function Storage.Plan(h,known,mode)
-    local rows,pressure,stagingStone,haul=candidates(h,known,mode)
-    local partial,produce,first
+    local rows,pressure,stagingStone,haul,all,incoming=candidates(h,known,mode)
+    local partial,produce,first,loose
     for _,r in ipairs(rows) do
         local count=r.n-r.keep
         local best,bestCount,sum,rank=destination(h,r.item,count)
@@ -143,10 +147,17 @@ function Storage.Plan(h,known,mode)
             else
                 first=first or plan
             end
+        elseif not loose and h.materialHome and Ground.Wants(r.item) and r.keep==0 then
+            loose={point=h.materialHome,item=r.item,ground=true,slot=r.slot,source=r.src,count=count,
+                freesSlot=r.canFree,makesRoom=r.canFree,haul=haul,tidy=mode=="tidy" or nil,
+                distance=math.sqrt(h.actor:GetPosition():DistSq(h.materialHome))}
         end
     end
-    if pressure then return first or partial end
-    return partial or produce or first
+    local choice=pressure and (first or loose or partial) or partial or produce or first or loose
+    if choice or mode=="collect" or not h.materialHome or not (pressure or mode=="tidy") then return choice end
+    -- Books never enter an ordinary chest or the equipment pile. Return
+    -- unused copies through the same native shelf checks as a used loan.
+    return require("wicker_book_shelf").Tidy(h,all,incoming)
 end
 
 -- Include hinges that change eligibility even when team totals remain constant:
@@ -177,6 +188,20 @@ function Storage.Deposit(h,known,mode)
     local plan=Storage.Plan(h,known,mode)
     if not plan then return false,"no shared storage can accept pack surplus",8,"storage" end
     local item,store,src,slot=plan.item,plan.entity,plan.source,plan.slot
+    if plan.book then
+        return require("wicker_book_shelf").Work(h,{home=h.materialHome},plan)
+    end
+    if plan.ground then
+        local active=TheWorld.components.wicker_survivor
+        local o=active and active.playerOrder
+        return Ground.Drop(h,o and o.kind=="collect" and o or nil,item,function()
+            if src:GetItemInSlot(slot)~=item or not h.materialHome or plan.point:DistSq(h.materialHome)>1 then return false end
+            for _,r in ipairs(candidates(h,known,mode)) do
+                if r.item==item then return r.keep==0 end
+            end
+            return false
+        end)
+    end
     local id=item.prefab
     local model=TheWorld.components.wicker_experience
     local route=model and storageRoute(h,store)
@@ -235,6 +260,7 @@ function Storage.Deposit(h,known,mode)
             -- The planned item changed its mind (a task now keeps it); the
             -- visit still puts away whatever else belongs here.
             local extra=others()
+            if extra>0 then h.unloadUntil=GetTime()+12 end
             if extra<=0 then
                 print(string.format("[Wickerbot] STORE_SKIP %s at %s: no longer surplus or no longer best here",id,store.prefab))
             end
@@ -244,7 +270,7 @@ function Storage.Deposit(h,known,mode)
         if moved<=0 then return false end
         others()
         -- Keep unloading the rest of the haul while standing at the stores.
-        h.unloadUntil=GetTime()+10
+        h.unloadUntil=GetTime()+12
         if model and not learned then
             model:RecordMetric(route,"handling",math.max(0,GetTime()-started-travel))
             model:RecordMetric(route,"contested",0)

@@ -90,7 +90,9 @@ end
 local function lamp(id,slot,seconds,max)
     local v=inventoryItem(id)
     v.components.equippable={equipslot=slot,IsRestricted=function() return false end}
+    -- Stock miner hats and lanterns accept fuel; a torch does not.
     v.components.fueled={currentfuel=seconds,maxfuel=max,rate=1,rate_modifiers={Get=function() return 1 end},fueltype=FUELTYPE.CAVE,
+        accepting=id~="torch",
         GetPercent=function(f) return f.currentfuel/f.maxfuel end,IsEmpty=function(f) return f.currentfuel<=0 end,
         CanAcceptFuelItem=function(_,item) return item.components.fuel and item.components.fuel.fueltype==FUELTYPE.CAVE end}
     return v
@@ -474,7 +476,8 @@ print("PASS continuous surface flower bed harvest, reload and pursuit interrupti
 h.playerOrder={id=7,kind="bulbs",quantity=17,remaining=17}
 TheWorld.components.wicker_survivor.playerOrder=h.playerOrder
 cold.slots={group(40),group(40)}
-main.slots={};bag.slots={}
+-- No lamp on her either: worn gear counts as carried, as in Stock:held.
+main.slots={};bag.slots={};main.equipslots={}
 targets.lightbulb=0
 batch(17,80,40)
 assert(h.playerOrder.remaining==17)

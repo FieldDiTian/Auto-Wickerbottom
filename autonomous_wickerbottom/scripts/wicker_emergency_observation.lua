@@ -1,5 +1,5 @@
 local M={}
-local portable={torch=true,lantern=true,minerhat=true,molehat=true}
+local portable=setmetatable({},{__index=function(_,prefab) return require("wicker_light_gear").IsPrefab(prefab) end})
 local nearby={"campfire","staffstar","lighter","_inventoryitem","lightsource"}
 local exclude={"INLIMBO","NOCLICK"}
 

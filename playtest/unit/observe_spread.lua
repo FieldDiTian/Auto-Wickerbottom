@@ -155,4 +155,12 @@ local current,alt=survey("four",nil)
 assert(current=="four" and scans==3)
 alt.entity.valid=false
 assert(survey("five",nil)=="five" and scans==4,"a secondary plan must recheck its target too")
+local accessible=false
+local function target() return accessible end
+for _,revision in ipairs({1,2}) do
+    Spread.Begin(house,12,home,revision)
+    assert(Spread.Run(house,"storage",false,target)==accessible,"an access change must discard a cached refusal")
+    Spread.End(house)
+    accessible=true
+end
 print("observe_spread ok")

@@ -95,7 +95,7 @@ function History.Key(option,now)
     return table.concat({option.id,cell(now.homeX,now.homeZ),now.season,focus or "-"},"/")
 end
 
-local disruption={pursuit=true,["hound warning"]=true,hot=true,cold=true,dark=true,fire=true,
+local disruption={pursuit=true,mutant_bird=true,["hound warning"]=true,hot=true,cold=true,dark=true,fire=true,
     ["target removed"]=true,["item taken by another player"]=true,["container in use"]=true,
     ["pot occupied"]=true,["plant no longer ripe"]=true,timeout=true}
 

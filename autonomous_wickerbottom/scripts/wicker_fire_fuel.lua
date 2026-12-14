@@ -28,7 +28,7 @@ local function allowedFuel(target,item)
     local f=target.components.fueled
     local fuel=item.components.fuel or item.components.fueler
     if not fuel then return false end
-    if target.prefab=="minerhat" or target.prefab=="lantern" then return Fuel.IsSupply(target,item) end
+    if require("wicker_light_gear").Refillable(target) then return Fuel.IsSupply(target,item) end
     return f and f:CanAcceptFuelItem(item) and (f.fueltype~=FUELTYPE.BURNABLE or
         f.secondaryfueltype and f.secondaryfueltype==fuel.fueltype or item.prefab=="log" or item.prefab=="driftwood_log" or item.prefab=="glommerfuel" or
         item.prefab=="cutgrass" or item.prefab=="twigs" or item.prefab=="pinecone" or item.prefab=="charcoal")

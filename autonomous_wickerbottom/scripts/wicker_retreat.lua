@@ -5,6 +5,7 @@ local Nav=require("wicker_land_navigation")
 local Raid = require("wicker_raid")
 local Pond = require("wicker_pond_threat")
 local Shade = require("wicker_brightshade")
+local Pursuit=require("wicker_pursuit")
 local GRACE = 8
 local EXCLUDE = {"INLIMBO","FX","NOCLICK","playerghost"}
 local SCAN = {"_combat","fire","tentacle","trap","structure","player","beefalo"}
@@ -49,15 +50,10 @@ end
 local function portable(actor)
     local vision=actor.components.playervision
     if vision and vision:HasNightVision() then return math.huge end
+    local Gear=require("wicker_light_gear")
     local seconds=0
     for _,v in pairs(actor.components.inventory.equipslots) do
-        local f=v.components.fueled
-        if (not f or not f:IsEmpty()) and (v.prefab=="minerhat" or v.prefab=="molehat"
-            or v.prefab=="lantern" and v.components.machine and v.components.machine:IsOn()
-            or v.prefab=="torch" and v.components.burnable and v.components.burnable:IsBurning()) then
-            local rate=f and f.rate*f.rate_modifiers:Get() or 0
-            seconds=math.max(seconds,rate>0 and f.currentfuel/rate or math.huge)
-        end
+        if Gear.Is(v) and Gear.On(v) then seconds=math.max(seconds,Gear.Seconds(v)) end
     end
     return seconds
 end
@@ -96,7 +92,7 @@ local function sight(house,threat,pondEscape)
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,48,nil,EXCLUDE,SCAN)) do
         if v~=actor and v:IsValid() then
             local c=v.components
-            local alive=not c.health or not c.health:IsDead()
+            local alive=not (c.health and c.health:IsDead()) and not Shade.Frozen(v)
             local mine=c.mine
             if (scene.raidCenter or pondEscape) and v.Physics and v.Physics:IsActive() and
                 (v:HasTag("structure") or v:HasTag("player") or v:HasTag("beefalo")) then
@@ -107,12 +103,13 @@ local function sight(house,threat,pondEscape)
                 scene.giants[#scene.giants+1]=v:GetPosition()
                 hazard(v,18)
             end
-            if alive and v~=shadeThreat and not v:HasTag("brightmare_gestalt") and (v==threat or c.combat and c.combat.target==actor)
+            if alive and v~=shadeThreat and not v:HasTag("brightmare_gestalt") and (v==threat or Pursuit.Active(actor,v))
                 and not (c.sleeper and c.sleeper:IsAsleep()) and not (c.freezable and c.freezable:IsFrozen()) then
                 scene.chasers[#scene.chasers+1]=v:GetPosition()
             elseif alive and v:HasTag("hound") and not v:HasTag("pet_hound") then
                 hazard(v,TUNING.HOUND_TARGET_DIST)
-            elseif alive and not Pond.Kind(v) and (v:HasTag("hostile") or v:HasTag("tentacle")) then
+            elseif alive and not Pond.Kind(v) and not Pursuit.Bird(v) and (v:HasTag("hostile") or v:HasTag("tentacle")
+                or c.combat and c.combat.target==actor and not v:HasTag("brightmare_gestalt")) then
                 hazard(v,6)
             end
             if not watchFire and v:HasTag("fire") and c.propagator and c.propagator.damages and c.propagator.spreading then
@@ -622,7 +619,7 @@ function Retreat.Escape(house,threat,home)
     return false,"no clear escape corridor",1,"retreat"
 end
 
-function Retreat.Work(house,plan,raidSupplies)
+function Retreat.Work(house,plan,raidSupplies,returnGear)
     if not plan then return false end
     local st=episode()
     local scene=sight(house)
@@ -657,6 +654,7 @@ function Retreat.Work(house,plan,raidSupplies)
         if require("wicker_meals").CampRation(house) then return true end
         if require("wicker_foraging").ShelterRation(house,function(point) return corridor(scene,point) end) then return true end
     end
+    if plan.id=="retreat_recover" and returnGear and returnGear(house) then return true end
     if plan.hold then return false,"watching for renewed pursuit",1,"retreat" end
     local mode=plan.id=="hound_shelter" and "shelter" or "return"
     if mode=="return" and (not plan.home or Retreat.BackAtCamp(house,plan.home)) then

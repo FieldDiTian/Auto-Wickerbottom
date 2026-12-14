@@ -11,7 +11,7 @@ end
 local function inspectOrFinish(h,center,radius,why)
     local walking,reason=Field.VisitForInspection(h,center,radius)
     if walking~=nil then return walking,reason end
-    return "done",why
+    return "done",why,"skipped"
 end
 
 local function till(h,s,center)
@@ -23,7 +23,7 @@ local function till(h,s,center)
     local site,hasWork=Farm.OrderSlot(h,s.home,center,radius,nil,available)
     if not site then
         if hasWork then return false,"剩余耕点暂时被占用或无法到达 / Waiting for the remaining till sites to clear or become reachable" end
-        return inspectOrFinish(h,center,radius,"inspected the marked area; no vacant tillable spots remain")
+        return inspectOrFinish(h,center,radius,"标记区域没有可耕的空地 / Checked the area, no vacant tillable spots remain")
     end
     local p=site.point
     local function needed()
@@ -31,6 +31,7 @@ local function till(h,s,center)
     end
     local lighting,reason=Field.LightAt(h,p)
     if lighting~=nil then return lighting,reason end
+    if site.clear then return Farm.ClearSite(h,p,function() return available(p) end,center,radius) end
     local acted=Field.TillPoint(h,p,needed,"TILL_MARKED_PLOT")
     return acted,not acted and "waiting for a usable hoe, materials or access to the marked plot" or nil
 end

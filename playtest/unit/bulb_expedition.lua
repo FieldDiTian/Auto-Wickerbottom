@@ -117,12 +117,60 @@ rations=true
 batch=80;light.components.fueled.currentfuel=220
 assert(Exp.Observe(h,surf).draft.goal==40,"a single safe stack fits this lamp's remaining time")
 light.components.fueled.currentfuel=1000
-surf.tripClimate=function(seconds) return seconds>225 end
-assert(Exp.Observe(h,surf).draft.goal==40,"shorten the outing to fit the safe weather window")
-surf.tripClimate=function() return true end
-assert(not Exp.Observe(h,surf),"even a single stack needs a safe return")
+surf.tripClimate=function(seconds,target)
+    assert(target.point.x==3 and target.entity==entrance)
+    assert(seconds>=6 and seconds<20,"allow an aborted entry and walk home")
+    return seconds>25
+end
+local prepared=assert(Exp.Observe(h,surf))
+assert(prepared.draft.goal==80 and prepared.budget>280,"underground time counts for supplies only")
+h.playerOrder={kind="bulbs",id=42,remaining=40}
+surf.commandSurvival=true
+assert(not Exp.Observe(h,surf) and not surf.bulbClimate,"no departure during recovery")
+for _,kind in ipairs({"cold","hot"}) do
+    surf.tripClimate=function(seconds) return {direction=kind,seconds=seconds,projected=kind=="cold" and 1 or 70} end
+    assert(not Exp.Observe(h,surf) and surf.bulbClimate.direction==kind)
+    assert(surf.bulbWait:find(kind=="cold" and "Warm up" or "Cool down") and surf.bulbClimate.projected)
+    surf.urgentRemedies={}
+    assert(not Exp.Observe(h,surf) and not surf.bulbClimate,"urgent health and hunger remedies still take priority")
+    surf.urgentRemedies=nil
+end
+h.playerOrder,surf.commandSurvival=nil,nil
 batch=40;surf.tripClimate=nil
+do
+    -- The gate is within sight, but home will be outside the pickup scan
+    -- after the first walk. Secure the tool before starting that walk.
+    local gate=ent("cave_entrance",19)
+    local pick=ent("goldenpickaxe",0)
+    local old=package.loaded.wicker_knowledge
+    portals={gate}
+    h.bulbPortalView=nil
+    Exp.Remember(h,home)
+    local plan=assert(Exp.Observe(h,surf))
+    assert(h.bulbNeedsPick and plan.entity==gate)
+    package.loaded.wicker_knowledge={FindTool=function(_,action,where)
+        assert(action==ACTIONS.MINE and where==gate)
+        return pick,false,true
+    end}
+    local fetched
+    h.pickup=function(_,item,needed,_,label)
+        assert(item==pick and needed() and label=="GET_TOOL")
+        travel.connected=false
+        assert(not needed(),"a disconnected shard cancels the pickup")
+        travel.connected=true
+        fetched=true
+        return true
+    end
+    assert(Exp.Work(h,surf,plan) and fetched and not h.pending)
+    h.pickup,travel.trip=nil,nil
+    package.loaded.wicker_knowledge=old
+    gate.IsValid=no
+    portals={entrance}
+    Exp.Remember(h,home)
+    assert(Exp.Observe(h,surf).entity==entrance,"the replacement portal is visible before the view expires")
+end
 p=assert(Exp.Observe(h,surf));assert(p.stage=="start" and Exp.Work(h,surf,p) and active and travel.trip)
+assert(not h.bulbNeedsPick,"an open entrance releases the reserved tool")
 assert(p.urgency>75,"an empty lighting reserve should beat optional grass harvesting")
 p=assert(Exp.Observe(h,surf));assert(p.stage=="descend" and Exp.Work(h,surf,p))
 local native=h.pending

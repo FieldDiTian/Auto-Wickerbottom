@@ -11,6 +11,8 @@ local function player(bot)
         HasTag=function(_,tag) return bot and tag=="wicker_autonomous_survivor" end,
         GetPosition=function() return {x=0,z=0} end,
         DoPeriodicTask=function(_,_,fn) return {Cancel=noop,run=fn} end}
+    function p:ListenForEvent(event,fn) self[event]=fn end
+    function p:RemoveEventCallback(event,fn) if self[event]==fn then self[event]=nil end end
     local inv={itemslots={},equipslots={},GetNumSlots=function()return 3 end,
         GetOverflowContainer=noop,CanAcceptCount=function(_,_,n)return n end,CanTakeItemInSlot=yes,CloseAllChestContainers=noop}
     function inv:GetItemInSlot(i) return self.itemslots[i] end
@@ -50,6 +52,19 @@ local function item(id,name)
     v.components.inventoryitem.GetGrandOwner=function()return v.owner end
     return v
 end
+local pauses,wakes=0,0
+bot._wickerBrain={PauseForInspection=function() pauses=pauses+1 end,WakeForDecision=function() wakes=wakes+1 end}
+local other=player(false)
+other.userid="other"
+assert(actions.WICKER_PACK.fn({doer=user,target=bot}))
+local first=ticket
+assert(actions.WICKER_PACK.fn({doer=other,target=bot}))
+handlers.close(user,first+10)
+assert(bot._wickerPackViewers[user] and pauses==1)
+handlers.close(user,first)
+assert(wakes==0 and bot._wickerPackViewers[other])
+other.onremove()
+assert(wakes==1 and not bot._wickerPackViewers,"disconnecting the last viewer releases the pause")
 local twig=item(501,"twigs");pack:GiveItem(twig)
 assert(actions.WICKER_PACK.fn({doer=user,target=bot}) and wire:find("twigs"))
 -- Chest-style clicks: a stale snapshot changes nothing; a click takes the

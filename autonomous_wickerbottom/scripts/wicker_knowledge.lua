@@ -1,5 +1,7 @@
 -- Query the live server registries and collections; never spawn sample items.
 local Knowledge = {}
+local Permission=require("wicker_craft_permission")
+local Recovery=require("wicker_recovery")
 local Materials=require("wicker_material_index")
 Knowledge.Products=require("wicker_yields").Describe
 
@@ -278,6 +280,7 @@ end
 -- Plan the complete bill of materials before suggesting the first action.
 -- Each recipe branch owns a ledger so a rejected alternative consumes nothing.
 local function resolve(house, recipe, runs, state, path, done, placement)
+    if Permission.Blocked(house,recipe) then return nil,"craft_not_allowed:"..recipe.name end
     if path[recipe.product] then return nil, "recipe_cycle:"..recipe.product end
     local allowed, station = access(house, recipe, placement)
     if not allowed then return nil, "recipe_unavailable:"..recipe.name end
@@ -367,6 +370,11 @@ local golden={axe="goldenaxe",pickaxe="goldenpickaxe",shovel="goldenshovel",
 Knowledge.Golden=golden
 
 function Knowledge.Plan(house,name,onHandOnly)
+    if name=="torch" and Recovery.Lamp(house,house.materialHome) then return nil,"use_existing_light" end
+    if name=="eyebrellahat" then
+        if house:held(name) or (house:counts()[name] or 0)>0 then return nil,"already_stocked" end
+        if Recovery.Existing(house,name) then return nil,"recover_existing_gear" end
+    end
     local better=golden[name]
     if better and GetValidRecipe(better) then
         local counts=stock(house)
@@ -421,6 +429,7 @@ local function runPlan(house,plan,place)
     if not builder:HasIngredients(recipe) then return false end
     local skin = recipeSkin(actor, recipe)
     if recipe.canbuild and not recipe.canbuild(recipe, actor, actor:GetPosition(), nil, builder.current_prototyper, skin) then return false end
+    if not Permission.Check(house,recipe) then return false end
     builder:MakeRecipeFromMenu(recipe, skin)
     local act = actor:GetBufferedAction() or actor.components.locomotor.bufferedaction
     if not act or act.action ~= ACTIONS.BUILD or act.recipe ~= recipe.name then return false end
@@ -437,6 +446,10 @@ local function runPlan(house,plan,place)
 end
 
 function Knowledge.Craft(house,name,onHandOnly,neededFor)
+    if name=="eyebrellahat" then
+        local old=Recovery.Existing(house,name)
+        if old and not house:held(name) then return Recovery.Take(house,old,neededFor) end
+    end
     return runPlan(house,function()
         if not neededFor or neededFor() then return Knowledge.Plan(house,name,onHandOnly) end
     end)
@@ -450,7 +463,10 @@ function Knowledge.Place(house,recipe,point,needed)
             return needed() and TheWorld.Map:CanDeployRecipeAtPoint(point,r,0,house.actor)
         end
         if not valid() then return false end
-        if not builder:IsBuildBuffered(r.name) then builder:BufferBuild(r.name) end
+        if not builder:IsBuildBuffered(r.name) then
+            if not Permission.Check(house,r) then return false end
+            builder:BufferBuild(r.name)
+        end
         if not builder:IsBuildBuffered(r.name) then return false end
         builder:MakeRecipeAtPoint(r,point,0)
         local a=house.actor:GetBufferedAction() or house.actor.components.locomotor.bufferedaction

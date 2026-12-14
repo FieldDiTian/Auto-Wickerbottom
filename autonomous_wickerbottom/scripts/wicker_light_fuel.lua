@@ -89,10 +89,21 @@ end
 -- Two trail charges remain usable even if a new lamp is crafted from home
 -- supplies. A depleted lamp needs extra fruit to reach two thirds of its
 -- native capacity without consuming those charges or a teammate's reserve.
+-- Refillable light gear she carries or wears (wicker_light_gear).
+local function refillables(h)
+    local Gear=require("wicker_light_gear")
+    local list,seen={},{}
+    local function add(v)
+        if not seen[v] and Gear.Refillable(v) then seen[v]=true;list[#list+1]=v end
+    end
+    for _,v in pairs(h.actor.components.inventory.equipslots or {}) do add(v) end
+    if h.eachStock then h:eachStock(function(v,held) if held then add(v) end end) end
+    return list
+end
+
 function Fuel.BulbReserve(h)
     local refill=0
-    for _,name in ipairs({"minerhat","lantern"}) do
-        local item=h:held(name)
+    for _,item in ipairs(refillables(h)) do
         local f=item and item.components.fueled
         if f and (TUNING.MED_LARGE_FUEL or 0)>0 then
             local value=TUNING.MED_LARGE_FUEL*(f.bonusmult or 1)
@@ -201,7 +212,7 @@ function Fuel.ExpeditionBatch(h,counts)
         -- Storage retains two fuel charges for a carried lamp. Plan the
         -- new harvest against the actual bag, and limit only the delivery
         -- portion by refrigerator space.
-        local reserve=(h:held("minerhat") or h:held("lantern")) and 2 or 0
+        local reserve=#refillables(h)>0 and 2 or 0
         local _,carried=h.actor.components.inventory:Has("lightbulb",1)
         local collect=math.max(0,deliver+reserve-carried)
         return math.min(80,pack,collect),pack,cold
@@ -255,8 +266,9 @@ local function safeLeg(a,b,actor)
     local here=actor:GetPosition()
     for _,v in ipairs(TheSim:FindEntities(here.x,0,here.z,SIGHT,nil,IGNORE,
         {"hostile","fire","tentacle","_combat"})) do
-        if v~=actor and (v:HasTag("fire") and not v:HasTag("campfire") or v:HasTag("tentacle") or v:HasTag("hostile")
-            or v.components.combat and v.components.combat.target==actor) then
+        if v~=actor and (v:HasTag("fire") and not v:HasTag("campfire") or v:HasTag("tentacle")
+            or not require("wicker_brightshade").Frozen(v) and (v:HasTag("hostile")
+            or v.components.combat and v.components.combat.target==actor)) then
             local p=v:GetPosition()
             local t=math.max(0,math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/math.max(.001,length*length)))
             if (a.x+dx*t-p.x)^2+(a.z+dz*t-p.z)^2<=7^2 then return false end
@@ -276,16 +288,19 @@ local function nightGear(h,seconds,usesHands)
     local head=inv:GetEquippedItem(EQUIPSLOTS.HEAD)
     local body=inv:GetEquippedItem(EQUIPSLOTS.BODY)
     local hand=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
+    local Gear=require("wicker_light_gear")
     if TheWorld.state.isfullmoon and not TheWorld:HasTag("cave") then return true end
-    if head and (head.prefab=="minerhat" or head.prefab=="molehat") and duration(head)>=seconds then return true end
-    if actor.components.playervision and actor.components.playervision:HasNightVision()
-        and (not head or head.prefab~="molehat") then return true end
-    if not usesHands and hand and duration(hand)>=seconds then
-        if hand.prefab=="torch" and hand.components.burnable and hand.components.burnable:IsBurning()
-            or hand.prefab=="lantern" and hand.components.machine and hand.components.machine:IsOn() then return true end
+    -- Worn off the hands (a hat, the body slot), light gear keeps shining
+    -- while she works; light in her hands counts only when they stay free.
+    for _,v in ipairs({head,body}) do
+        if Gear.On(v) and Gear.Seconds(v)>=seconds then return true end
     end
+    if actor.components.playervision and actor.components.playervision:HasNightVision()
+        and not Gear.OwnNightVision(actor) then return true end
+    if not usesHands and hand and Gear.On(hand) and Gear.Seconds(hand)>=seconds then return true end
     local light=inv:FindItem(function(v)
-        return (v.prefab=="minerhat" or v.prefab=="molehat") and duration(v)>=seconds
+        local eq=v.components.equippable
+        return Gear.Is(v) and eq and eq.equipslot~=EQUIPSLOTS.HANDS and Gear.Seconds(v)>=seconds
     end)
     return light~=nil,light
 end

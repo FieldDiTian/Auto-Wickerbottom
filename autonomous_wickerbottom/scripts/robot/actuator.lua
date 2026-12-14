@@ -1,4 +1,5 @@
 local Nav = require("wicker_land_navigation")
+local Hazard = require("wicker_route_hazards")
 local Dark = require("wicker_dark")
 local Combat = require("wicker_combat")
 local Retreat = require("wicker_retreat")
@@ -104,7 +105,9 @@ function Actuator:WaitAtContainer(flight)
             and actor:IsNear(target,4) and valid(act)
     end
     self.machine:Poll(true,0,true)
-    local seconds=3+2*math.random()
+    -- One visible pause per opening, even for preplanned batches. Recheck
+    -- the contents after the pause and move the whole batch in that visit.
+    local seconds=2+math.random()
     print(string.format("[Wickerbot] CONTAINER_OPEN %s wait=%.2fs",target.prefab,seconds))
     local timer=actor:DoTaskInTime(seconds,function()
         if self.flight~=flight then return end
@@ -159,11 +162,11 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
         if equip then action,onTimeout=equip,nil end
     end
     local original=action
-    local detour,refusal
+    local detour,refusal,unsafePoint
     if not alreadyQueued then
         self.landRoute=self.landRoute or {}
         local waypoint
-        waypoint,refusal=Nav.Plan(actor,action,self.landRoute)
+        waypoint,refusal,unsafePoint=Nav.Plan(actor,action,self.landRoute)
         local finding=refusal==Nav.Searching
         if finding then
             -- The long-range search finishes within a few frames: hold
@@ -199,7 +202,7 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     end
     local target=original.target or original.invobject
     local name=target and target.prefab or action.recipe
-    local point=action.target and action.target:GetPosition() or action:GetActionPoint()
+    local point=action.wickerSpringBank or action.target and action.target:GetPosition() or action:GetActionPoint()
     local trace={guid=action.target and action.target.GUID or action.invobject and action.invobject.GUID,
         x=point and point.x,z=point and point.z,item=action.invobject and action.invobject.prefab}
     local token=m:BeginStep(action.wickerStep or action.action.id,name,distance(actor,action),trace,action.action.id)
@@ -207,7 +210,34 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     self.flight={action=action,token=token,trace=trace,observe=evidence(actor,action),timeout=onTimeout,
         resourceKind=m.current.id=="resources" and self.observation.resources and self.observation.resources.kind,
         detour=detour,startedPhase=m.phase,originalTarget=original.target}
-    if action.wickerCombat and action.action==ACTIONS.ATTACK then
+    local order=TheWorld.components.wicker_survivor.playerOrder
+    local step=action.wickerStep or ""
+    self.flight.cooking=m.current.id=="player_order" and order and order.kind=="cook"
+        or step=="COOK" or step:sub(1,5)=="COOK_" or self.house.cookJob and step:sub(1,9)=="WITHDRAW_"
+    self.flight.resumeAfterTransfer=self.flight.cooking or step:sub(1,6)=="STORE_" or step=="SHELVE_BOOK"
+        or m.current.id=="player_order" and order and order.kind=="read"
+        or step=="CHILL_SURFACE_LIGHTBULBS" or step=="DELIVER_ORDERED_LIGHTBULBS" or step=="CHILL_EXPEDITION_LIGHTBULBS"
+    if original.action==ACTIONS.INTERACT_WITH and original.target and original.target.components.farmplanttendable then
+        self.flight.tending=original.target
+    end
+    if self.flight.tending and not detour then
+        -- SGwilson waits a second before performing INTERACT_WITH. During
+        -- that animation another player or a fruit fly can finish the plant.
+        local plant,watch=original.target,nil
+        local function started(_,doer)
+            if doer~=actor or watch then return end
+            watch=actor:DoPeriodicTask(FRAMES,function()
+                if m:Pending(token) and plant:IsValid() and not plant:HasTag("tendable_farmplant") then
+                    self:Tick()
+                end
+            end)
+        end
+        actor:ListenForEvent("startlongaction",started,plant)
+        self.flight.release=function()
+            if watch then watch:Cancel() end
+            actor:RemoveEventCallback("startlongaction",started,plant)
+        end
+    elseif action.wickerCombat and action.action==ACTIONS.ATTACK then
         self.flight.release=Combat.WatchHit(actor,action,function() self:WakeForDecision() end)
     elseif action.action.id=="PICK" and action.target.components.pickable then
         local function picked(_,data)
@@ -254,7 +284,14 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     local checkedAt,checkedValid=-math.huge,true
     local function routeStillSafe(a)
         if not litForWork() then return false end
-        if not forced and m.current.tier<5 and not action.wickerRetreat and not require("wicker_brightshade").ClearLeg(actor,point) then return false end
+        if not forced and usesHome and point then
+            local here=actor:GetPosition()
+            local danger=Hazard.Crossing(here.x,here.z,point.x,point.z,a.wickerSpringBank) or Hazard.At(point.x,point.z,a.wickerSpringBank)
+            if danger then
+                action.wickerRouteReason="route blocked by "..danger
+                return false
+            end
+        end
         if not forced and m.current.tier<5 and not action.wickerRetreat and action.wickerStep~="OPEN_RAID_EXIT"
             and actor._wickerPondSight and #actor._wickerPondSight.rows>0 then
             local animal=action.wickerDuelTarget
@@ -299,7 +336,7 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
             scheduleSwing(self,action)
             local order=TheWorld.components.wicker_survivor.playerOrder
             local harvest=Tasks.Harvest(m.current,order)
-            if harvest and (action.action==ACTIONS.PICK or action.action==ACTIONS.HARVEST or action.action==ACTIONS.PICKUP) then
+            if self.flight.cooking or harvest and (action.action==ACTIONS.PICK or action.action==ACTIONS.HARVEST or action.action==ACTIONS.PICKUP) then
                 self.nextCrop=true
                 self:WakeForDecision()
             end
@@ -320,7 +357,12 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     end)
     action:AddFailAction(function() result(false,failure(action,action.reason)) end)
     if refusal then
-        if onTimeout then onTimeout() end
+        -- A zone can clear before the usual per-target retry expires.
+        -- No native action was submitted, so the target itself hasn't failed.
+        if unsafePoint then
+            local x,z=unsafePoint.x,unsafePoint.z
+            self.flight.accessRestored=function() return not Hazard.At(x,z) end
+        elseif onTimeout then onTimeout() end
         result(false,refusal)
     elseif not litForWork() then
         result(false,"work route leaves night light")
@@ -344,6 +386,16 @@ function Actuator:UpdateStep(context,now)
     local flight,m=self.flight,self.machine
     if not flight then return end
     local a=flight.action
+    local plant=flight.tending
+    if plant and m.pending.ok~=true and plant:IsValid() and not plant:HasTag("tendable_farmplant") then
+        -- Re-scan the same field or Guide order. No failed attempt, no
+        -- retry penalty and no credit for another worker's action.
+        local id=m.current.id
+        m:Finish("interrupted","crop no longer needs tending",now)
+        m:Unblock(id)
+        self:StopMovement()
+        return
+    end
     local valid=m.pending.ok~=nil or a:IsValid()
     local replaced=flight.checkEquipment and (not valid or m.pending.ok==false and not a:IsValid())
     flight.checkEquipment=nil
@@ -359,6 +411,9 @@ function Actuator:UpdateStep(context,now)
     end
     local ok=result=="confirm" and flight.observe() and a.wickerEffect~=false
     WorkTravel.Finish(TheWorld.components.wicker_experience,self.actor,ok)
+    -- A vine may grow or a fence may be linked during a walk. The native
+    -- locomotor clears its buffer with no reason when validfn rejects it.
+    if not ok and a.wickerRouteReason then why=a.wickerRouteReason end
     if not ok and result=="confirm" then why=a.wickerMissingEffect or "expected change missing" end
     local changed=not ok and changedWorld(self.actor,flight.originalTarget,a)
     if changed and not a.wickerMissingEffect then why=changed end
@@ -422,7 +477,7 @@ function Actuator:UpdateStep(context,now)
             if a.wickerCombat and not alternative then Combat.Failed(self.house,a) end
             m:Unblock(id)
         elseif context[id] then
-            m:Defer(id,signature(context[id],self.observation,nil,self.house),delay,why,not route and 20 or nil)
+            m:Defer(id,signature(context[id],self.observation,nil,self.house),delay,why,not route and 20 or nil,flight.accessRestored)
         end
     end
 end
@@ -435,6 +490,10 @@ function Actuator:CommitTransfer()
         local action=flight.action
         local moved=action:IsValid() and action.wickerContainerTransfer()
         m:Result(flight.token,moved,moved and "container contents changed" or "container transfer no longer possible")
+        if moved and flight.resumeAfterTransfer then
+            self.nextCrop=true
+            self:WakeForDecision()
+        end
     end
 end
 

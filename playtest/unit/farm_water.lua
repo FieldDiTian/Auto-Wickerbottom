@@ -233,19 +233,46 @@ do
     TheWorld.components.wicker_hearth={areas={{x=-160,z=0,r=16}}}
     h.nearby={}
     assert(Water.NearbySpring(h),"a spring inside a work plot counts however far")
+    local function autonomous() return Water.Work(h,tile,function() return crop and not wet end,nil,true) end
     pending=nil
     for _=1,200 do
-        if work() and pending and pending.kind==ACTIONS.FILL then break end
+        if autonomous() and pending and pending.kind==ACTIONS.FILL then break end
         Route.Pump()
     end
     assert(pending and pending.kind==ACTIONS.FILL and pending.target==spring and pending.valid(),"fill at the far spring")
     assert(h.waterOutbound.far and h.waterOutbound.seconds>160/6,"the trip uses the walking length")
-    full.components.finiteuses.n=40
+    -- The actuator completed only the waypoint. A new route might take
+    -- several ticks and the plant may be about to change stage.
     actor.pos=Vector3(-158,0,0)
+    local lookup=Water.Source
+    Water.Source=function() error("must not rediscover the spring at the bank") end
+    TheWorld.Map.GetEntitiesOnTileAtPoint=function()
+        local v={IsValid=yes,HasTag=no,plant_def={},components={growable={targettime=time+.2}}}
+        return {v}
+    end
+    assert(Water.SpringTrip(h,h.materialHome)==tile and autonomous())
+    assert(pending.kind==ACTIONS.FILL and pending.target==spring and pending.valid())
+    assert(not pending.settled() and h.waterOutbound,"a walk or an empty can is not a fill receipt")
+    full.components.finiteuses.n=40
     assert(pending.settled() and h.waterReturn.far)
-    assert(work() and pending.kind==ACTIONS.POUR_WATER_GROUNDTILE and pending.valid(),"carry the water back along her long route")
+    assert(Water.SpringTrip(h,h.materialHome)==tile and autonomous() and pending.kind==ACTIONS.POUR_WATER_GROUNDTILE and pending.valid(),"carry the water back along her long route")
+    Water.Source=lookup
+    TheWorld.Map.GetEntitiesOnTileAtPoint=nil
     actor.pos=h.materialHome
+    full.components.finiteuses.n=39
+    wet=true
+    assert(pending.settled() and not h.waterGoal and not h.waterReturn)
+    wet=false
     full.components.finiteuses.n=0
+    assert(autonomous() and h.waterOutbound)
+    spring.components.watersource.available=false
+    assert(not pending.valid() and not Water.SpringTrip(h,h.materialHome) and not h.waterOutbound)
+    spring.components.watersource.available=true
+    assert(autonomous())
+    wet=true
+    assert(not Water.SpringTrip(h,h.materialHome) and not h.waterGoal,"another player watered the crop")
+    wet=false
+    assert(work() and not Water.SpringTrip(h,h.materialHome),"a Guide order does not bind autonomous farming")
     spring.removed=true
     TheWorld.components.wicker_hearth=nil
     h.waterOutbound,h.waterReturn,h.nearby=nil,nil,{}

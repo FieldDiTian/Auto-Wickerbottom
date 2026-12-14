@@ -238,7 +238,14 @@ do
     assert(Orders.Work({}, {},stuck)==true and not stuck.waited,"progress resets patience")
     workerResult=false
     for i=1,24 do Orders.Work({}, {},stuck);now=now+5 end
+    local notices={}
+    require("wicker_feedback").Send=function(user,stage,kind,id,book,why)
+        notices[#notices+1]={user=user,stage=stage,id=id,kind=kind,why=why}
+    end
     local r=Orders.Work({}, {},stuck)
+    local report=notices[1]
+    assert(#notices==1 and report.user==stuck.user and report.id==tostring(stuck.id)
+        and report.stage=="timeout" and report.kind=="chop" and report.why=="observed")
     assert(r=="failed" and state.playerOrder and state.playerOrder.kind=="till","give up and start the next order")
     assert(state.lastPlayerOrder:find("Gave up",1,true),tostring(state.lastPlayerOrder))
     workerResult="done"

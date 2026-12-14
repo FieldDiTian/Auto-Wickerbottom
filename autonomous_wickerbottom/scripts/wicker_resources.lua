@@ -11,6 +11,7 @@ local HomeFood = require("wicker_home_food")
 local Birds = require("wicker_bird_harvest")
 local Fishing = require("wicker_shore_fishing")
 local WaterTree = require("wicker_watertree")
+local Ice = require("wicker_crystal_ice")
 local Materials = require("wicker_materials")
 local Resources = {}
 
@@ -77,7 +78,8 @@ end
 local function nearDanger(pos, actor, except)
     local radius=SpringCombatMod(TUNING.PIG_TARGET_DIST)+2
     for _,v in ipairs(TheSim:FindEntities(pos.x,0,pos.z,radius,{"_combat"},{"INLIMBO","playerghost"})) do
-        if v~=actor and v~=except and not (v.components.health and v.components.health:IsDead()) and ((v:HasTag("werepig") or v:HasTag("hostile")) or
+        if v~=actor and v~=except and not (v.components.health and v.components.health:IsDead())
+            and not require("wicker_brightshade").Frozen(v) and ((v:HasTag("werepig") or v:HasTag("hostile")) or
             v.components.combat and v.components.combat.target==actor or
             v.prefab=="beefalo" and v:HasTag("scarytoprey")) then return true end
     end
@@ -359,7 +361,7 @@ local function fertilizerNeed(h)
     local need=0
     for _,v in ipairs(h.nearby or {}) do
         local p=gardenPlants[v.prefab] and v:IsValid() and v.components.pickable
-        if p and (barrenTransplant(v) or p.transplanted and p.cycles_left==1 and not p.protected_cycles
+        if p and require("wicker_home_range").GardenPlant(h.materialHome,v) and (barrenTransplant(v) or p.transplanted and p.cycles_left==1 and not p.protected_cycles
             and v:HasTag("pickable")) then need=need+1 end
     end
     return need
@@ -473,6 +475,7 @@ function Resources.Observe(h,s)
     local fishing=Fishing.Observe(h,s)
     if fishing then offer(fishing.entity,fishing.kind,fishing.item,fishing.urgency,fishing.seconds,fishing.reason,fishing) end
     HomeFood.Observe(h,s,offer)
+    Ice.Observe(h,s,offer,hasTool)
     WaterTree.Observe(h,s,area,offer)
     if not bulbOrder then light=LightFuel.Observe(h,s,area) end
     if light then offer(light.entity,light.kind,light.item,light.urgency,light.seconds,light.reason,light) end
@@ -497,7 +500,7 @@ function Resources.Observe(h,s)
                     local option=manurePlan(h,s,v)
                     if option then offer(v,option.kind,option.item,option.urgency,option.seconds,option.reason,option) end
                 end
-            elseif (atBase or Garden.InFeedRange(name,s.home,pos)) and barrenTransplant(v) then
+            elseif (atBase or Garden.InFeedRange(name,s.home,pos)) and barrenTransplant(v) and require("wicker_home_range").GardenPlant(s.home,v) then
                 local fertilizer=gardenFertilizer(h,s.counts)
                 if fertilizer then
                     if require("wicker_field_safety").SafePoint(h.actor,pos) then
@@ -507,7 +510,7 @@ function Resources.Observe(h,s)
             elseif not s.full then
                 local workable=v.components.workable
                 local work=workable and workable:CanBeWorked() and workable:GetWorkAction()
-                if not atBase and transplant[name] and work==ACTIONS.DIG and not v:HasTag("withered")
+                if not atBase and transplant[name] and pos:DistSq(s.home)<=Garden.Reach^2 and work==ACTIONS.DIG and not v:HasTag("withered")
                     and deficit(h,s,transplant[name])>0 and hasTool("DIG",v) then
                     offer(v,"DIG",transplant[name],41,6,"dig wild "..name.." for replanting")
                 elseif fuelTrees[name] and work==ACTIONS.CHOP and v:HasTag("burnt") and deficit(h,s,"charcoal")>0 and hasTool("CHOP",v) then
@@ -526,7 +529,8 @@ function Resources.Observe(h,s)
                     offer(v,"MINE","rocks",44,8,"mine wild boulder for stone and flint")
                 elseif not atBase and v.components.pickable and v.components.pickable:CanBePicked() then
                     local product=v.components.pickable.product
-                    if (product=="twigs" or product=="cutgrass") and deficit(h,s,product)>0 then
+                    if (product=="twigs" or product=="cutgrass") and deficit(h,s,product)>0
+                        and pos:DistSq(s.home)<=Garden.Reach^2 and h:target(product,0)>0 then
                         offer(v,"pick",product,49,3,"harvest "..product)
                     end
                 end
@@ -593,6 +597,7 @@ end
 
 function Resources.Work(h,s,plan)
     if not plan then return false end
+    if plan.kind=="crystal_ice" then return Ice.Work(h,plan) end
     if plan.kind=="pig_village" then
         local gap=villageGap(h,h:counts())
         local acted,reason,delay,signal=Village.Work(h,s,plan,gap,nearDanger,retreatPoint)

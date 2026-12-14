@@ -41,7 +41,7 @@ ACTIONS.MINE={id="MINE"};ACTIONS.DROP={id="DROP"}
 function Vector3(x,y,z)
     return {x=x,y=y,z=z,Get=function(p)return p.x,0,p.z end,DistSq=function(p,q)return (p.x-q.x)^2+(p.z-q.z)^2 end}
 end
-TUNING.ROCK_FRUIT_LOOT={RIPE_CHANCE=.65}
+TUNING.ROCK_FRUIT_MINES=1;TUNING.ROCK_FRUIT_LOOT={RIPE_CHANCE=.65}
 local ground={}
 TheWorld={Map={IsPassableAtPoint=function()return true end,IsPointNearHole=function()return false end}}
 TheSim={FindEntities=function(_,x,y,z,r)
@@ -96,7 +96,14 @@ want=1;assert(dropped.validfn(dropped));inv.slots[1]=nil;portion.components.inve
 ground[#ground+1]=portion;dropped.success();assert(dropped.wickerEffect)
 p,s=plan();assert(p.stage=="mine" and Stone.Work(h,s,p))
 portion.count=4
-assert(not valid() and plan().stage=="take","Auto Stack merged the single with another pile; even an overpowered pick is not issued")
+-- A hit opens only its work amount from a stack (ROCK_FRUIT_MINES each).
+local strong={prefab="multitool_axe_pickaxe",components={tool={GetEffectiveness=function() return 2 end}}}
+local findTool=package.loaded.wicker_knowledge.FindTool
+package.loaded.wicker_knowledge.FindTool=function() return strong end
+inv.equipslots.hands=strong
+assert(not valid() and plan().stage=="take","Auto Stack merged the single with another pile; a pick that opens two is not swung when one is needed")
+package.loaded.wicker_knowledge.FindTool=findTool;inv.equipslots.hands=nil
+assert(valid(),"a plain pick opens one fruit from the merged pile and leaves the rest")
 portion.count=1
 p,s=plan();assert(Stone.Work(h,s,p))
 local newRaw=item(raw,1);inv:put(newRaw);assert(not valid(),"teammate brought the missing raw fruit before impact")
@@ -132,6 +139,31 @@ TheWorld.components={wicker_survivor={pigVillage={trip={bait={[planted]=1},poop=
 assert(require("wicker_pig_claims").IsFieldStock(planted))
 assert(plan().entity~=planted,"never recover the actual bait dropped for an animal")
 print("PASS real four-slot demand, tied unsafe products, strong pick on one fruit only, reservations, real flesh/rock/sprout, pantry and bait changes")
+
+-- Carrying six whole fruit and needing three flesh: one drop of the whole
+-- stack, then hit after hit on the same pile, never drop one, open one.
+for i=#ground,1,-1 do ground[i]=nil end
+inv.slots={};h.chest.components.container.slots={}
+pigDemand=0;want=3
+local carried=item(whole,6);inv:put(carried)
+p,s=plan();assert(p.stage=="drop" and p.count==6 and Stone.Work(h,s,p) and dropped.options.wholestack==true,
+    "the whole stack goes down in one drop")
+assert(dropped.validfn(dropped))
+inv.slots={};carried.components.inventoryitem.owner=nil;ground[#ground+1]=carried
+dropped.success();assert(dropped.wickerEffect)
+for n=1,3 do
+    p,s=plan()
+    assert(p.stage=="mine" and p.entity==carried and p.limit==4-n and Stone.Work(h,s,p),"hit "..n.." lands on the same pile")
+    h.actor:working({target=carried});carried.count=carried.count-1
+    ground[#ground+1]=item(raw,1)
+end
+for n=1,3 do
+    p,s=plan();assert(p.stage=="pickup" and p.entity.prefab==raw and Stone.Work(h,s,p))
+    p.entity.valid=false;inv:put(item(raw,1))
+end
+p=plan();assert(p.stage=="store" and p.entity==carried,"the three left over go back in one pickup")
+want=0
+print("PASS one drop of a carried stack, three hits in place, leftovers stored")
 
 -- Salt-box batch with native count-based work, including a partial hit on a stack.
 local Pantry=require("wicker_stone_pantry")
@@ -187,6 +219,7 @@ local bud=item(seed,1)
 ground[#ground+1]=flesh;ground[#ground+1]=stone;ground[#ground+1]=bud
 action.done();action.done()
 assert(job.opened==4 and job.produced==2 and job.rocks==1 and job.sprouts==1,"one settled partial hit, mixed actual outputs")
+assert(plan().stage=="mine","finish the remaining four shells before picking up flesh, rocks or sprouts")
 for _,v in ipairs({flesh,stone,bud}) do v.valid=false end
 stored.count=12
 local saved={}
@@ -251,7 +284,7 @@ c.GetNumSlots=function()return 2 end
 c.slots={};h.chest.components.container.slots={};inv.slots={}
 shells.count=40
 assert(info().target==40 and info().missing==40)
-p=plan();assert(p.stage=="take" and p.limit==20,"forty whole fruit: open half, twenty")
+p=plan();assert(p.stage=="mine" and p.entity==shells and p.limit==20,"forty whole fruit: open half, twenty, hit where they lie")
 h.chest.components.container:put(item(whole,60))
 p,s=plan();assert(p.stage=="mine" and p.limit==40 and Stone.Work(h,s,p),"a hundred whole fruit: open at most forty")
 assert(TheWorld.components.wicker_survivor.stonePantry.maxShells==40)

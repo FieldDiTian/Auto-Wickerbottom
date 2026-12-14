@@ -21,6 +21,20 @@ local feeding=best()
 s.hounds,s.homeDistance=true,18
 s.retreat={id="hound_shelter",tier=4,urgency=93,eta=2,reason="stage during wave"}
 assert(best().id=="hound_shelter" and #Decision.Rank(s)==1)
+s.retreat={id="retreat_recover",tier=3,urgency=80,eta=2,reason="return home"}
+for _,hold in ipairs({true,false}) do
+    s.retreat.hold=hold
+    for _,why in ipairs({"low lantern fuel","cool down before heat exposure"}) do
+        s.prepare,s.thermalDeadline=why,why:find("heat")~=nil
+        local ranked=Decision.Rank(s,"prepare_survival")
+        assert(#ranked==1 and ranked[1].id=="retreat_recover","no supply detours while recovering")
+    end
+end
+s.danger="hot"
+assert(best().id=="survive_hot","actual overheating interrupts the return")
+s.danger,s.retreat=nil,nil
+assert(best().id=="prepare_survival","resume preparation after arriving")
+s.prepare,s.thermalDeadline=nil,nil
 s.retreat,s.hounds,s.homeDistance=nil,false,3
 assert(Decision.Preempt(feeding,{id="self_meal",tier=4}))
 assert(not Decision.Preempt(feeding,{id="tend",tier=2}))
@@ -115,6 +129,23 @@ assert(Decision.Rank(trip)[1].id=="gold_trade")
 local t,events=0,{}
 local function clock() return t end
 local function log(event) events[#events+1]=event end
+do
+    local activity=require("wicker_activity")
+    local machine=Machine.new(clock,function() end)
+    local wire
+    local actor={HasTag=function() return false end,_wickerActivity={
+        value=function() return wire end,set=function(_,v) wire=v end}}
+    local owner={machine=machine,retreat={}}
+    machine.paused.prepare_survival={id="prepare_survival",chore=true}
+    machine:Begin({id="retreat_recover",tier=4},{})
+    machine:Park("watching for renewed pursuit",1,"retreat","hold",{})
+    activity.Update(actor,owner)
+    assert(activity.Text(wire,false)=="Return to safety · Waiting","show the active wait, not the interrupted supplies")
+    machine:Begin({id="survive_mutant_bird",tier=5},{})
+    machine:Park("waiting for native attack cooldown",.3,"combat_cooldown","cooldown",{})
+    activity.Update(actor,owner)
+    assert(activity.Text(wire,true)=="清理变异鸟 · 等待中")
+end
 local m=Machine.new(clock,log)
 m:Begin(feeding,{twigs=1})
 local token=m:BeginStep("RUMMAGE","treasurechest",14)
@@ -204,6 +235,8 @@ end
 Vector3=function(x,_,z) return point(x,z) end
 TheWorld={Map={IsAboveGroundAtPoint=function()return true end,IsPassableAtPoint=function()return true end,IsPointNearHole=function()return false end},
     Pathfinder={IsClear=function()return true end}}
+local solids={}
+TheSim={FindEntities=function() return solids end}
 ACTIONS={WALKTO={id="WALKTO"}}
 BufferedAction=function(_,_,native,_,pos) return {action=native,GetActionPoint=function() return pos end} end
 local actor={GetPosition=function() return point(0,0) end,GetCurrentPlatform=function()end,
@@ -220,6 +253,18 @@ local second=routes:Detour(actor,"feed_beefalo",rummage)
 assert(second and second:GetActionPoint().z*first:GetActionPoint().z<0)
 assert(not routes:Blocked("feed_beefalo",f,"timeout",12).retry)
 assert(not routes:Detour(actor,"feed_beefalo",rummage))
+-- A detour never ends inside another building's body (a pot beside the chest).
+do
+    local fresh=Approach.new()
+    local free=(function() local r2=Approach.new(); r2:Blocked("t",{action=rummage,startedPhase="travel"},"timeout",12)
+        return r2:Detour(actor,"t",rummage):GetActionPoint() end)()
+    solids[1]={Physics={},GetPhysicsRadius=function() return .5 end,components={},
+        Transform={GetWorldPosition=function() return free.x,0,free.z end}}
+    fresh:Blocked("t",{action=rummage,startedPhase="travel"},"timeout",12)
+    local moved=fresh:Detour(actor,"t",rummage):GetActionPoint()
+    assert((moved.x-free.x)^2+(moved.z-free.z)^2>1.1^2,"detour skips the pot's footprint")
+    solids[1]=nil
+end
 local map=TheWorld.Map
 local function retryAtShore()
     local routes=Approach.new()

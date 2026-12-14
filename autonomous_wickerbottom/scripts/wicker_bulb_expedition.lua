@@ -10,7 +10,7 @@ local Exp={}
 local STEP,SIGHT=11,21
 local NEXT_BEARING=4*(3-math.sqrt(5)) -- golden angle in eighths of a turn
 local OMIT={"INLIMBO","NOCLICK","FX","burnt","outofreach"}
-local LIGHT={torch=true,lantern=true,minerhat=true,molehat=true}
+local LIGHT=setmetatable({},{__index=function(_,prefab) return require("wicker_light_gear").IsPrefab(prefab) end})
 local function now() return GetTime() end
 local function dayTime() return (TheWorld.state.cycles+TheWorld.state.time)*TUNING.TOTAL_DAY_TIME end
 local function xy(pt) return {x=pt.x,z=pt.z} end
@@ -118,6 +118,13 @@ function Exp.Remember(h,home,danger)
         if t.phase=="collect" and not t.stop then append(t.path,h.actor:GetPosition()) end
     elseif home and travel:HasCave() then
         local at=h.actor:GetPosition()
+        -- The last MINE replaces the closed entrance with a new entity.
+        -- Refresh immediately so the survey does not walk away from it.
+        if h.bulbPortalView then
+            for _,v in pairs(h.bulbPortalView.list) do
+                if not v:IsValid() then h.bulbPortalView=nil;break end
+            end
+        end
         if not h.bulbPortalView or now()>=h.bulbPortalView.expires or at:DistSq(h.bulbPortalView.p)>9 then
             h.bulbPortalView={p=at,expires=now()+2,list=surfacePortals(h)}
         end
@@ -303,6 +310,21 @@ local function cargo(h)
         end
     end
 end
+-- Budget food and light for both shards. Surface weather only follows us
+-- as far as the sinkhole. Keep time to walk back if the entrance fails,
+-- and recheck each new survey leg rather than forecasting the whole search.
+local function surfaceRisk(h,s,home,point,gate)
+    if not s.tripClimate then return end
+    local speed=math.max(1,h.actor.components.locomotor:GetRunSpeed())
+    local walk=point and distance(h,point)+point:Dist(home) or 2*STEP+distance(h,home)
+    local margin=gate and gate.prefab=="cave_entrance_open" and 4 or 9
+    local seconds=math.ceil(1.6*walk/speed+margin)
+    local risk=s.tripClimate(seconds,{id="bulb_expedition",point=point,entity=gate})
+    if not risk then return end
+    if type(risk)~="table" then return risk,"地表路段体温风险 / Unsafe surface temperature" end
+    return risk,risk.direction=="hot" and "去洞口途中有过热风险，需先降温 / Cool down before reaching the sinkhole"
+        or "去洞口途中有失温风险，需先取暖 / Warm up before reaching the sinkhole"
+end
 local function readyAtHome(h,s)
     local function waiting(reason) return nil,reason end
     if not s.home then return waiting("等候家园火堆 / Waiting for a home hearth") end
@@ -311,7 +333,10 @@ local function readyAtHome(h,s)
     end
     if s.hounds or hazard(h) or s.retreat then return waiting("威胁解除后再出发 / Waiting for the danger to pass") end
     local commanded=h.playerOrder and h.playerOrder.kind=="bulbs"
-    if s.commandSurvival or s.need and (not commanded or h.actor.components.hunger:GetPercent()<Hunger.LOW
+    -- A cold or hot resident may need the very gear checked below.
+    -- Let the Guide worker prepare it before applying the departure veto.
+    if s.commandVeto or s.commandSurvival and (not commanded or s.urgentRemedies)
+        or s.need and (not commanded or h.actor.components.hunger:GetPercent()<Hunger.LOW
         or h.actor.components.health:GetPercentWithPenalty()<.5) then
         return waiting("需先补足自身状态 / Recovering before the cave trip")
     end
@@ -337,19 +362,24 @@ local function readyAtHome(h,s)
         radius=math.min(140,(previous or 45)+16)
     end
     local seconds=pt and estimate(h,pt,s.home,goal) or harvestTime(goal)+40+radius/3
-    local risk=s.tripClimate and s.tripClimate(seconds,{id="bulb_expedition"})
+    local risk,why=surfaceRisk(h,s,s.home,pt,entrance)
+    if risk then
+        if type(risk)=="table" then s.bulbClimate=risk end
+        return waiting(why)
+    end
+    if s.commandSurvival then return waiting("需先补足自身状态 / Recovering before the cave trip") end
     if goal==80 then
         local oneStack=seconds-harvestTime(80)+harvestTime(40)
         local fuel=lamps(h)
-        if risk or fuel<seconds and fuel>=oneStack then
+        if fuel<seconds and fuel>=oneStack then
             goal,seconds=40,oneStack
-            risk=s.tripClimate and s.tripClimate(seconds,{id="bulb_expedition"})
         end
     end
-    if not risk then return goal,seconds,radius,pt,entrance end
-    return waiting("天气或体温不足以支持往返 / Weather or temperature makes the round trip unsafe")
+    return goal,seconds,radius,pt,entrance
 end
 function Exp.Observe(h,s)
+    h.bulbNeedsPick=nil
+    s.bulbWait,s.bulbClimate=nil,nil
     local travel=state()
     if not travel then return end
     local t=travel.trip
@@ -358,6 +388,7 @@ function Exp.Observe(h,s)
         if cave() then return end
         local goal,seconds,radius,pt,v=readyAtHome(h,s)
         if not goal then s.bulbWait=seconds;return end
+        h.bulbNeedsPick=not v or v.prefab=="cave_entrance"
         local home=s.home
         local last=localState().lastBulbTrip
         local draft={kind="bulbs",phase="outbound",home=xy(home),surfacePortal=pt and xy(pt),
@@ -444,6 +475,7 @@ function Exp.Observe(h,s)
         else step,reason="finish",t.stop or "returned to the hearth" end
     else
         local ptSeen,v=atSurfacePortal(h)
+        h.bulbNeedsPick=not v or v.prefab=="cave_entrance"
         local total=lamps(h)
         local currentBatch=Fuel.ExpeditionBatch(h,s.counts)
         t.goal=math.min(t.goal,currentBatch)
@@ -463,6 +495,10 @@ function Exp.Observe(h,s)
         else
             pt=nextSurvey(h,t,vec(t.home))
             step,reason=pt and "survey" or "turn_back",pt and "survey a safe surface path for a sinkhole" or "no new safe path from home"
+        end
+        if step~="turn_back" then
+            local risk,why=surfaceRisk(h,s,vec(t.home),ptSeen or pt,v)
+            if risk then step,reason,ent,pt="turn_back",why,nil,nil end
         end
     end
     local p=plan(step,reason,ent,pt,t)
@@ -629,11 +665,37 @@ function Exp.Work(h,s,p)
         h.submit(a,failed)
         return true
     end
+    -- Fetch a mining tool while the home tool pile is still within reach.
+    -- Walking to the rock first can put that pile beyond the pickup scan.
+    if stage=="toward" or stage=="survey" then
+        local gate=p.entity
+        if h.bulbNeedsPick and ACTIONS.MINE then
+            local knowledge=require("wicker_knowledge")
+            local tool,carried,ground,blocked=knowledge.FindTool(h,ACTIONS.MINE,gate)
+            if not carried and (tool or blocked) then
+                if blocked then h:needRoom(blocked);return false,"making room for the mining tool",2,"storage" end
+                local function needed()
+                    return state().trip==t and not t.stop and (not gate or gate:IsValid() and travel:CanOpen(gate))
+                        and knowledge.FindTool(h,ACTIONS.MINE,gate)==tool
+                end
+                if ground then return h:pickup(tool,needed,nil,"GET_TOOL") end
+                return h:fetch(tool.prefab,held(h,tool.prefab)+1,needed,function(v) return v==tool end)
+            elseif not carried and gate then
+                -- Only a confirmed plugged entrance justifies a crafting request.
+                stage="open"
+            end
+        end
+    end
     if stage=="open" then
         local entrance=p.entity
-        return h:work(entrance,ACTIONS.MINE,"pickaxe",function()
+        local acted,reason,delay,signal=h:work(entrance,ACTIONS.MINE,"pickaxe",function()
             return state().trip==t and not t.stop and not hazard(h) and entrance:IsValid() and state():CanOpen(entrance)
         end)
+        if not acted and not reason and not t.orderId then
+            t.stop="cannot open the sinkhole with the current tools"
+            return false,t.stop,1,"expedition_route"
+        end
+        return acted,reason,delay,signal
     end
     if stage=="ascend" or stage=="descend" then
         if stage=="ascend" then t.phase,t.returnReason="returning",p.reason end

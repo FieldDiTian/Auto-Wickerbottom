@@ -2,7 +2,7 @@
 -- village packing. Slots occupied by one prefab cannot carry another's stack.
 package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
 FOODTYPE={VEGGIE="veggie",MEAT="meat",ELEMENTAL="elemental"}
-TUNING={ROCK_FRUIT_LOOT={RIPE_CHANCE=.65}}
+TUNING={ROCK_FRUIT_MINES=1,ROCK_FRUIT_LOOT={RIPE_CHANCE=.65}}
 local yes=function()return true end
 local Bait=require("wicker_pig_bait")
 local cold=false

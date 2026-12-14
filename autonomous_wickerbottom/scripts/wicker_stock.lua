@@ -1,6 +1,7 @@
 -- Stock counts, item access, reserves and capacity share the house lifetime.
 local Storage=require("wicker_inventory")
 local Meals=require("wicker_food_policy")
+local Hazard=require("wicker_route_hazards")
 local Stock={}
 
 -- Home stock as per-container tallies (the way the Show Me mod tracks chest
@@ -143,7 +144,18 @@ function Stock:target(prefab, default)
 end
 
 function Stock:available(target)
-    return not Storage.IsPlayerSupply(target.prefab) and (self.retry[target] or 0) <= GetTime()
+    if Storage.IsPlayerSupply(target.prefab) or (self.retry[target] or 0)>GetTime() then return false end
+    -- A dangerous chest still owns its stock. Skip the visit without making
+    -- the planner think supplies have vanished and must be crafted again.
+    local c=target.components
+    if c and (c.container or c.watersource or c.pickable or c.farmplanttendable or c.inventoryitem)
+        and not (c.inventoryitem and c.inventoryitem.owner) and target.GetPosition then
+        local p=target:GetPosition()
+        -- A solid spring is used from its rim. The water worker checks
+        -- the actual bank and the last approach before accepting it.
+        if target.prefab~="hermithotspring" and target.prefab~="hotspring" and Hazard.At(p.x,p.z) then return false end
+    end
+    return true
 end
 
 function Stock:failed(target,delay)

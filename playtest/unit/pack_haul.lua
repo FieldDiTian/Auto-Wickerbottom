@@ -213,7 +213,7 @@ plan=assert(h:storagePlan())
 first,option=rank({storage=plan,ripe=ripe})
 assert(plan.haul.slots>=4 and first=="harvest","a large haul still keeps picking while plants around are ripe")
 first,option=rank({storage=plan,ripe=ripe,packSlots=0,full=true,capacityBlocked=true,spaceNeeded=false})
-assert(first=="harvest" and option.tier<3,"a full pack that still stacks the crop keeps picking")
+assert(first=="store" and option.tier==3,"a full pack must unload even if one crop still stacks")
 first,option=rank({storage=plan,packSlots=1})
 assert(first=="store" and option.urgency>=74,"once nothing is ripe the haul goes home")
 first,option=rank({storage=plan,packSlots=0,full=true,capacityBlocked=true,spaceNeeded=false,ripeBlocked=true,
@@ -365,9 +365,29 @@ plan=assert(h:storagePlan("tidy"))
 option=select(2,rank({storage=plan}))
 assert(plan.tidy and option.tier==1 and option.reason=="tidy the pack into home storage")
 assert(h:deposit("tidy") and finish(h))
-if h:storagePlan("tidy") then assert(h:deposit("tidy") and finish(h)) end
-assert(not h:storagePlan("tidy"))
-assert(n(inv,"silk")==0 and n(inv,"beefalo_horn")==0)
+local loose=assert(h:storagePlan("tidy"))
+assert(loose.ground and loose.item.prefab=="beefalo_horn")
+assert(stored(chest,"beefalo_horn")==1,"no non-stackable bycatch on a chest visit")
+assert(n(inv,"silk")==0 and n(inv,"beefalo_horn")==1)
 assert(n(inv,"brush")==1 and n(inv,"book_gardening")==1 and n(inv,"axe")==1 and n(inv,"blue_cap_relic")==1)
-assert(stored(chest,"silk")==3 and stored(chest,"beefalo_horn")==2)
+assert(stored(chest,"silk")==3 and stored(chest,"beefalo_horn")==1)
 print("PASS tidy puts away stackables and stored copies, keeps gear, books and unique items")
+
+-- Largest compatible stack wins even when a smaller one can fit more.
+do
+    local home,bag=setup(6)
+    local a,b,c=store("treasurechest",2),store("treasurechest",1),store("treasurechest",2)
+    a.components.container:put(item("cutgrass",3))
+    b.components.container:put(item("cutgrass",18))
+    c.components.container:put(item("cutgrass",20))
+    home.stores={a,b}
+    bag:put(item("cutgrass",7))
+    assert(home:storagePlan().entity==b)
+    assert(home:deposit() and finish(home))
+    assert(stored(b,"cutgrass")==20 and n(bag,"cutgrass")==5)
+    assert(home:storagePlan().entity==a)
+    home.stores[3]=c
+    assert(home:storagePlan().entity==c)
+    assert(home:deposit() and finish(home))
+    assert(stored(c,"cutgrass")==25 and stored(a,"cutgrass")==3)
+end

@@ -392,6 +392,7 @@ function Swap.Request(player)
         -- The engine never sent the new body: leave both as they were.
         if pending[player.userid] == p then
             pending[player.userid] = nil
+            require("wicker_feedback").Refused(player,"swap","等待新角色超时，交换已取消 / Timed out waiting for the new character")
             if player:IsValid() then attachPets(player, p.pets) end
         end
     end)
@@ -405,6 +406,7 @@ local function complete(body, p)
     local old, bot = p.old, s.actor
     if not bot or not bot:IsValid() then
         attachPets(body, p.pets)
+        require("wicker_feedback").Refused(body,"swap","交换时没有找到奶奶 / Wickerbottom disappeared during the swap")
         return
     end
     local here, there, rot = body:GetPosition(), bot:GetPosition(), bot.Transform:GetRotation()
@@ -419,7 +421,7 @@ local function complete(body, p)
     local robot = rebody(old.prefab, here)
     if not robot then
         attachPets(body, p.pets)
-        tell(body, "奶奶的新身体生成失败，已保持原状 / Could not make her new body; nothing else changed")
+        require("wicker_feedback").Refused(body,"swap","奶奶的新身体生成失败，已保持原状 / Could not make her new body, nothing else changed")
         return
     end
     local guides = {}

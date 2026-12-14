@@ -81,6 +81,7 @@ function Survivor:Record(event,task,reason,observation)
     print(string.format("[Wickerbot] TASK %s %s cause=%s confirmed=%d action=%s run=%s target=%s day=%s",
         task.id,event,tostring(reason),task.confirmed or 0,entry.action or "-",tostring(task.run or "-"),
         tostring(entry.target or "-"),tostring(observation and observation.day and observation.day+1 or "-")))
+    require("wicker_feedback").Task(self,event,task,reason)
 end
 
 function Survivor:GetStatus()
@@ -130,6 +131,7 @@ function Survivor:OnSave()
     local village,villageRefs=PigVillage.Save(self)
     for _,id in ipairs(villageRefs or {}) do combined[#combined+1]=id end
     return {swap=self.swap,offline=self.offline,moveOrder=Move.Intent(self.moveOrder),standby=self.standby,preferredDishes=self.preferredDishes,playerDishes=self.playerDishes,playerPins=self.playerPins,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
+        craftPermissions=self.craftPermissions,craftSerial=self.craftSerial,
         player=record,references=refs,history=self.history,incidents=self.incidents,reading=self.reading,
         timberSites=self.timberSites,bookLoans=BookShelf.Save(self),bookHarvest=self.bookHarvest,bookHarvestSerial=self.bookHarvestSerial,saltTransfer=self.saltTransfer,stonePantry=self.stonePantry,
         meals=self.meals,retreat=self.retreat,pastures=self.pastures,bulbPatches=self.bulbPatches,surfaceBulbs=self.surfaceBulbs,
@@ -140,6 +142,8 @@ function Survivor:OnSave()
 end
 
 function Survivor:OnLoad(data)
+    self.craftPermissions=data and data.craftPermissions
+    self.craftSerial=data and data.craftSerial
     self.offline=data and data.offline
     self.swap=data and data.swap
     Move.Replace(self,Move.Intent(data and data.moveOrder))

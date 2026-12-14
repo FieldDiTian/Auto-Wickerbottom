@@ -11,8 +11,17 @@ end
 -- A loose blade or twig is worth picking up on a visit to the home garden.
 -- It is not a destination for a separate supply run.
 function Materials.LocalDrop(actor,home,item)
-    if not home or not Materials.IsStaple(item.prefab) then return true end
-    return item:IsValid() and require("wicker_home_range").Contains(home,item:GetPosition(),Storage.RADIUS) and actor:GetDistanceSqToInst(item)<=TILE_SCALE^2
+    if not home then return true end
+    if not item:IsValid() then return false end
+    local range=require("wicker_home_range")
+    local p=item:GetPosition()
+    if Materials.IsStaple(item.prefab) then
+        return range.Contains(home,p,Storage.RADIUS) and actor:GetDistanceSqToInst(item)<=TILE_SCALE^2
+    end
+    -- The scene includes every past move destination, even a recovery
+    -- site on another island. Keep the two normal material scans below
+    -- and the Guide's explicit home marks for loose supplies.
+    return p:DistSq(home)<=48^2 or actor:GetDistanceSqToInst(item)<=18^2 or range.InExtension(p,true)
 end
 
 function Materials.Accessible(h,v)

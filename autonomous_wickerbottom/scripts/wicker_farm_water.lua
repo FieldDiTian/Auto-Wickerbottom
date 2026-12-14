@@ -2,6 +2,7 @@ local Nav=require("wicker_land_navigation")
 local EquippedLight=require("wicker_equipped_light")
 local Pond=require("wicker_pond_threat")
 local Water={}
+local Hazard=require("wicker_route_hazards")
 local EXCLUDE={"INLIMBO","FX","NOCLICK"}
 local HAZARDS={"frog","mosquito","pond","hostile","tentacle","fire"}
 local RADIUS=48
@@ -117,7 +118,7 @@ local function hazards(from,via,to)
     return scene
 end
 
-local function safeLeg(actor,a,b,elapsed,nearby,pond)
+local function safeLeg(actor,a,b,elapsed,nearby,pond,atBank,exitRim)
     local dx,dz=b.x-a.x,b.z-a.z
     local length=a:Dist(b)
     if pond and pond:IsValid() then
@@ -127,9 +128,13 @@ local function safeLeg(actor,a,b,elapsed,nearby,pond)
         local clearance=math.min(a:Dist(q),pond:GetPhysicsRadius(0)+actor:GetPhysicsRadius(0))-.05
         if clearance>0 and separation(a,b,q)<clearance^2 then return false end
     end
-    if not Nav.Leg(actor,a,b,true) then return false end
+    if not Nav.Leg(actor,a,b,true,atBank) then return false end
     local samples=math.max(1,math.ceil(length/3))
-    for i=0,samples do
+    -- Nav.Leg permits a short step out of a ground hole. After FILL the
+    -- origin alone can be just inside the spring's collision boundary.
+    local exiting=exitRim and a:DistSq(exitRim)<=.55^2 and pond and pond:IsValid()
+        and b:DistSq(pond:GetPosition())>a:DistSq(pond:GetPosition())
+    for i=exiting and 1 or 0,samples do
         local t=i/samples
         if not Nav.Ground(Vector3(a.x+dx*t,0,a.z+dz*t)) then return false end
     end
@@ -148,7 +153,8 @@ local function safeLeg(actor,a,b,elapsed,nearby,pond)
             if separation(a,b,q)<=range^2 then
                 if v:HasTag("fire") and not v:HasTag("campfire") or
                     (not c.health or not c.health:IsDead()) and (v:HasTag("tentacle") or
-                    v:HasTag("hostile") and c.combat and not actor.components.combat:IsAlly(v)) then return false end
+                    v:HasTag("hostile") and c.combat and not require("wicker_brightshade").Frozen(v)
+                    and not actor.components.combat:IsAlly(v)) then return false end
                 if child and v~=nearby.waitFor then
                     local release=spawnWindow(v)
                     -- Only count time until we leave this creature's reach;
@@ -323,17 +329,47 @@ local function routeLength(h,from,to,slot)
     local status=Route.Status(origin,holder,to)
     if status=="found" then return Route.Length(holder) end
 end
-local function farTrip(h,v,tile,window)
+-- A spring's centre can be inside a Brightshade patch even when the
+-- opposite bank is usable. Approach a point outside the running margin
+-- first. Project the final native FILL onto the actual collision radius.
+local function contact(actor,v,from)
+    local q=v:GetPosition()
+    local d=from:Dist(q)
+    -- Locomotor stops .15 outside contact. A projection exactly on
+    -- contact can round inside a groundhole after the walk to the bank.
+    local radius=v:GetPhysicsRadius(0)+actor:GetPhysicsRadius(0)+.10
+    if d<radius-.1 or d>radius+3.5 or d<.01 then return end
+    local rim=Vector3(q.x+(from.x-q.x)*radius/d,0,q.z+(from.z-q.z)*radius/d)
+    if Hazard.At(rim.x,rim.z,true) or Hazard.At(from.x,from.z,true) then return end
+    if safeLeg(actor,from,rim,0,hazards(from,rim,q),v,true) then return rim end
+end
+
+local function springBank(actor,v)
+    local q=v:GetPosition()
+    local shade=require("wicker_brightshade").Near(q)
+    if not shade then return end
+    local p=shade:GetPosition()
+    local angle=math.atan2(q.z-p.z,q.x-p.x)
+    local d=v:GetPhysicsRadius(0)+actor:GetPhysicsRadius(0)+2.5
+    for i=0,15 do
+        local a=angle+math.ceil(i/2)*(i%2==1 and -1 or 1)*math.pi/8
+        local bank=Vector3(q.x+d*math.cos(a),0,q.z+d*math.sin(a))
+        if not Hazard.At(bank.x,bank.z) and Nav.Ground(bank) and Nav.Clearance(actor,bank,v)
+            and contact(actor,v,bank) then return bank end
+    end
+end
+
+local function farTrip(h,v,tile,window,bank)
     if v.components.childspawner or window then return end
     local actor=h.actor
-    local p,q=actor:GetPosition(),v:GetPosition()
-    local out=p:Dist(q)<=FAR and p:Dist(q) or routeLength(h,p,q,"out")
-    local back=tile:Dist(q)<=FAR and tile:Dist(q) or routeLength(h,q,tile,"back")
+    local p,q=actor:GetPosition(),bank or v:GetPosition()
+    local out=p:Dist(q)<=FAR and Nav.Leg(actor,p,q,true) and p:Dist(q) or routeLength(h,p,q,"out")
+    local back=tile:Dist(q)<=FAR and Nav.Leg(actor,q,tile,true) and tile:Dist(q) or routeLength(h,q,tile,"back")
     if not out or not back then return end
     local seconds=duration(actor,out+back,5)
     local lit,lamp=waterLight(h,seconds,p,{q},{tile},true)
     if not lit then return end
-    return {length=out+back,score=seconds,seconds=seconds,lamp=lamp,bank=q,outward={q},back={tile},source=v,far=true}
+    return {length=out+back,score=seconds,seconds=seconds,lamp=lamp,bank=q,outward={q},back={tile},source=v,far=true,guarded=bank~=nil}
 end
 Water._FAR=FAR
 
@@ -341,6 +377,12 @@ local function trip(h,v,tile,window,blockers,ignore)
     if not sourceReady(h,v) then return end
     local actor=h.actor
     local p,q=actor:GetPosition(),v:GetPosition()
+    if Hazard.At(q.x,q.z) then
+        if v.prefab~="hermithotspring" and v.prefab~="hotspring" then return end
+        local bank=springBank(actor,v)
+        if bank then return farTrip(h,v,tile,window,bank) end
+        return
+    end
     if p:Dist(q)>FAR or tile:Dist(q)>FAR then return farTrip(h,v,tile,window) end
     local shores=banks(actor,v,tile)
     local release,peak=spawnWindow(v)
@@ -396,6 +438,11 @@ local function trip(h,v,tile,window,blockers,ignore)
     end
 end
 
+local function springInRange(home,v)
+    return (v.prefab=="hotspring" or v.prefab=="hermithotspring")
+        and require("wicker_home_range").Contains(home,v:GetPosition(),RADIUS)
+end
+
 local function sources(h)
     if not h.materialHome then return h.nearby or {} end
     -- House:observe replaces the scene on each scan. Only cache discovery,
@@ -417,12 +464,8 @@ end
 function Water.NearbySpring(h)
     local home=h.materialHome
     if not home then return false end
-    local Range=require("wicker_home_range")
     for _,v in ipairs(sources(h)) do
-        if (v.prefab=="hotspring" or v.prefab=="hermithotspring") and sourceReady(h,v) then
-            local q=v:GetPosition()
-            if home:DistSq(q)<=RADIUS*RADIUS or Range.InExtension(q) then return true end
-        end
+        if sourceReady(h,v) and springInRange(home,v) then return true end
     end
     return false
 end
@@ -764,11 +807,45 @@ local function engage(h,plan,needed)
     return false
 end
 
-function Water.Work(h,tile,needed,onWatered)
-    if not needed() then h.waterGoal=nil;return false end
-    local prior=h.waterGoal
-    if not prior or prior.tile:DistSq(tile)>.01 then h.waterGoal={tile=tile,home=h.materialHome} end
-    h.waterGoal.needed=needed
+local function trace(goal,phase,detail)
+    if goal and goal.spring then
+        print(string.format("[Wickerbot] SPRING_TRIP %s source=%s tile=%.0f,%.0f %s",
+            phase,goal.spring.prefab,goal.tile.x,goal.tile.z,detail or ""))
+    end
+end
+
+function Water.CancelSpring(h,reason)
+    if not (h.waterGoal and h.waterGoal.spring) then return end
+    trace(h.waterGoal,"cancelled","reason="..reason)
+    h.waterGoal,h.waterOutbound,h.waterReturn,h.waterRim=nil,nil,nil,nil
+end
+
+-- FOLLOW_COAST and FIND_ROUTE finish a walk, not the FILL they replaced.
+-- Validate the existing trip without asking the route finder to plan a
+-- second round trip from the actor's new position on the bank.
+function Water.SpringTrip(h,home)
+    local goal=h.waterGoal
+    if not goal or not goal.spring then return end
+    local out,back=h.waterOutbound,h.waterReturn
+    local leg=out or back
+    local can=cans(h)
+    if not home or not goal.home or home:DistSq(goal.home)>1 then
+        Water.CancelSpring(h,"home changed")
+    elseif not leg or leg.tile:DistSq(goal.tile)>.01 then
+        Water.CancelSpring(h,"watering target changed")
+    elseif not can or not can.held or (out and (out.can~=can.item or can.uses>0))
+        or (not out and (back.item~=can.item or can.uses<=0)) then
+        Water.CancelSpring(h,"watering can changed")
+    elseif out and (out.source~=goal.spring or not sourceReady(h,out.source) or not springInRange(home,out.source)) then
+        Water.CancelSpring(h,"spring unavailable or outside home")
+    elseif not goal.needed() then
+        Water.CancelSpring(h,"irrigation no longer needed")
+    else
+        return goal.tile
+    end
+end
+
+local function work(h,tile,needed,onWatered,autonomous)
     local can,_,blocked=cans(h)
     if not can and blocked then h:needRoom(blocked.item); return false end
     local source,course,later,ice,heldIce,animals,clear
@@ -791,7 +868,11 @@ function Water.Work(h,tile,needed,onWatered)
                 source,course=memo.source,memo
             end
         end
-        if not source or course.seconds>deadline then source,course,later,animals=Water.Source(h,tile,deadline) end
+        if h.waterGoal.spring then
+            if not source then return false,"spring route no longer safe" end
+        elseif not source or course.seconds>deadline then
+            source,course,later,animals=Water.Source(h,tile,deadline)
+        end
         local wait
         ice,wait=chooseWater(h,tile,course,later,deadline)
         if can then clear=clearance(h,tile,course,ice,wait,animals,deadline) end
@@ -848,11 +929,15 @@ function Water.Work(h,tile,needed,onWatered)
             end) then return true end
         end
         course.tile,course.can=tile,item
-        h.waterOutbound=course
+        h.waterOutbound,h.waterReturn=course,nil
+        if autonomous and not h.waterGoal.spring and springInRange(h.materialHome,source) then
+            h.waterGoal.spring=source
+            trace(h.waterGoal,"depart")
+        end
         local outward=course.outward
         if course.lamp then
             local lamp=course.lamp
-            return h:inventoryAction(lamp,ACTIONS.EQUIP,function()
+            return require("wicker_light_control").Equip(h,lamp,source,tile,function()
                 if not stillChosen() or item.components.finiteuses:GetUses()>0 then return false end
                 local safe,selected=stillSafe(h,source,tile,outward,course.back,true,course.far)
                 return safe and selected==lamp
@@ -862,14 +947,27 @@ function Water.Work(h,tile,needed,onWatered)
             return stillChosen() and can.uses==item.components.finiteuses:GetUses()
                 and stillSafe(h,source,tile,outward,course.back,nil,course.far)
         end
-        if #outward>1 or course.alternate and actor:GetPosition():Dist(course.bank)>.75 then
+        if #outward>1 or (course.alternate or course.guarded) and actor:GetPosition():Dist(course.bank)>.75 then
             return walk(h,"WATER_TO_BANK",outward[1],safeFill)
         end
-        return h:action(source,ACTIONS.FILL,item,function()
+        local rim
+        if course.guarded then
+            rim=contact(actor,source,actor:GetPosition())
+            if not rim then h.waterOutbound=nil;return false end
+        end
+        local acted=h:action(source,ACTIONS.FILL,item,function()
             if not sourceReady(h,source) or not stillChosen() or can.uses~=item.components.finiteuses:GetUses() then return false end
             -- FILL approaches the target from the actor's current position.
             -- A later detour on paper cannot validate this direct approach.
             local p,q=actor:GetPosition(),source:GetPosition()
+            if rim then
+                -- While the native long action settles the body may have
+                -- crossed the projected contact point by a fraction of a
+                -- unit. Validate the actual stop, not a second approach.
+                if p:DistSq(rim)<=.55^2 and p:DistSq(q)<=rim:DistSq(q) then
+                    if Hazard.At(rim.x,rim.z,true) or Hazard.At(p.x,p.z,"contact") then return false end
+                elseif not contact(actor,source,p) then return false end
+            end
             local d=p:Dist(q)
             local r=source:GetPhysicsRadius(0)+actor:GetPhysicsRadius(0)+.25
             local near=d<=r and p or Vector3(q.x+(p.x-q.x)*r/d,0,q.z+(p.z-q.z)*r/d)
@@ -877,9 +975,12 @@ function Water.Work(h,tile,needed,onWatered)
         end,function()
             if not item:IsValid() or item.components.finiteuses:GetUses()<=can.uses then return false end
             h.waterOutbound=nil
-            h.waterReturn={tile=tile,item=item,pond=source,points=course.back,far=course.far}
+            h.waterReturn={tile=tile,item=item,pond=source,points=course.back,far=course.far,bank=course.guarded and course.bank,rim=rim}
+            trace(h.waterGoal,"filled","uses="..item.components.finiteuses:GetUses())
             return true
-        end,"FILL_WATERING_CAN")
+        end,"FILL_WATERING_CAN",rim)
+        if acted and rim then h.waterRim={point=rim,untilTime=GetTime()+6} end
+        return acted
     end
     if ice then
         local uses=item.components.finiteuses
@@ -907,6 +1008,16 @@ function Water.Work(h,tile,needed,onWatered)
     end
     local uses=item.components.finiteuses:GetUses()
     local actor=h.actor
+    local filled=h.waterReturn
+    if filled and filled.item==item and filled.bank and actor:GetPosition():DistSq(filled.bank)>.75^2
+        and actor:GetPosition():DistSq(filled.bank)<4^2 then
+        return walk(h,"WATER_TO_FIELD",filled.bank,function()
+            local p=actor:GetPosition()
+            return stillChosen() and item.components.finiteuses:GetUses()>0
+                and safeLeg(actor,p,filled.bank,0,hazards(p,filled.bank,filled.bank),filled.pond,nil,filled.rim)
+                and waterLight(h,3,p,{filled.bank},{},false)
+        end)
+    end
     local back,pond,lamp=pourPath(h,tile,item)
     if not back then
         local plan=pourClear(h,tile,item)
@@ -914,28 +1025,52 @@ function Water.Work(h,tile,needed,onWatered)
     end
     h.waterReturn={tile=tile,item=item,pond=pond,points=back}
     if lamp then
-        return h:inventoryAction(lamp,ACTIONS.EQUIP,function()
+        return require("wicker_light_control").Equip(h,lamp,nil,tile,function()
             if not stillChosen() or item.components.finiteuses:GetUses()<=0 then return false end
             local _,_,selected=pourPath(h,tile,item)
             return selected==lamp
         end,"EQUIP_FIELD_LIGHT")
     end
+    -- Keep the route chosen for this leg until the next waypoint. Crossing
+    -- FAR during a detour doesn't turn the direct line into the walked path.
+    -- The actuator still checks the actual leg and hazards while moving.
+    local longLeg=actor:GetPosition():Dist(tile)>FAR
     local function safePour()
         if not stillChosen() or item.components.finiteuses:GetUses()<=0 then return false end
         local p=actor:GetPosition()
         local seconds=duration(actor,length(p,back),2)
         return waterLight(h,seconds,p,back,{},false,nil,item.components.equippable and item.components.equippable.equipslot)
-            and (p:Dist(tile)>FAR or clearPath(actor,p,back,0,hazards(p,tile,tile),pond))
+            and (longLeg or clearPath(actor,p,back,0,hazards(p,tile,tile),pond))
     end
-    if #back>1 then return walk(h,"WATER_TO_FIELD",back[1],safePour) end
+    if #back>1 or longLeg and not Nav.Leg(actor,actor:GetPosition(),tile,true) then
+        return walk(h,"WATER_TO_FIELD",back[1],safePour)
+    end
     return h:point(tile,item,ACTIONS.POUR_WATER_GROUNDTILE,safePour,function()
         if not item:IsValid() then return false end
         local spent=uses-item.components.finiteuses:GetUses()
         if spent<=0 or not TheWorld.components.farming_manager:IsSoilMoistAtPoint(tile:Get()) then return false end
+        trace(h.waterGoal,"watered","spent="..spent)
         h.waterReturn,h.waterGoal=nil,nil
         if onWatered then onWatered(spent) end
         return true
     end,"WATER_TILE")
+end
+
+function Water.Work(h,tile,needed,onWatered,autonomous)
+    if not needed() then
+        Water.CancelSpring(h,"irrigation no longer needed")
+        h.waterGoal=nil
+        return false
+    end
+    local prior=h.waterGoal
+    if prior and prior.spring and (prior.tile:DistSq(tile)>.01 or not autonomous) then
+        Water.CancelSpring(h,"watering target changed")
+    end
+    if not h.waterGoal or h.waterGoal.tile:DistSq(tile)>.01 then h.waterGoal={tile=tile,home=h.materialHome} end
+    h.waterGoal.needed=needed
+    local acted,reason,delay,key=work(h,tile,needed,onWatered,autonomous)
+    if not acted then Water.CancelSpring(h,reason or "no safe native action") end
+    return acted,reason,delay,key
 end
 
 return Water

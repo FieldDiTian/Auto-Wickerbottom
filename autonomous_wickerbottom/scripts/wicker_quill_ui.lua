@@ -1,6 +1,7 @@
 -- The native USESPELLBOOK wheel runs on the client. Area orders commit only
 -- when the issuing player actually performs the stock ground CASTAOE action.
 local Quill = {}
+local Feedback=require("wicker_feedback")
 local Target = require("wicker_quill_target")
 local namespace = "wicker_player_orders"
 -- A colon cannot be part of a recipe ID. Empty string means clear the menu.
@@ -124,11 +125,14 @@ end
 local function commit(player,quill,kind,args,pos)
     if not isQuillOf(quill,player) then return false end
     if needsPoint[kind] then
-        if not pos or not Target.ValidPoint(pos.x,pos.z) then return false end
+        if not pos or not Target.ValidPoint(pos.x,pos.z) then
+            Feedback.Refused(player,kind,"请选择可通行的地面 / Choose passable ground")
+            return false
+        end
         args.x,args.z = pos.x,pos.z
     end
     local ok,message = require("wicker_player_orders").Issue(player,quill,kind,args)
-    feedback(player,message)
+    if ok then feedback(player,message) end
     return ok
 end
 
@@ -139,21 +143,21 @@ local function issue(player,quill,kind,quantity,book,x,z,item)
     -- A destination picked on the map: the same move order, from any distance.
     if kind == "map_move" then
         if type(x) ~= "number" or type(z) ~= "number" or not Target.ValidPoint(x,z) then
-            return feedback(player,"请在地图上选可通行的陆地 / Pick passable land on the map")
+            return Feedback.Refused(player,"move","请在地图上选可通行的陆地 / Pick passable land on the map")
         end
         return commit(player,quill,"move",{},{x=x,z=z})
     end
     local args,reason = orderArgs(player,kind,quantity,book,item)
-    if not args then return feedback(player,reason) end
+    if not args then return Feedback.Refused(player,kind,reason) end
     return commit(player,quill,kind,args)
 end
 
 local function aim(player,quill,kind,quantity,book,x,z,item)
     if not player or not isQuillOf(quill,player) or not needsPoint[kind] then return end
     quill._wickerAim = nil
-    if not Target.ValidPoint(x,z) then return end
+    if not Target.ValidPoint(x,z) then return Feedback.Refused(player,kind,"请选择可通行的地面 / Choose passable ground") end
     local args,reason = orderArgs(player,kind,quantity,book,item)
-    if not args then return feedback(player,reason) end
+    if not args then return Feedback.Refused(player,kind,reason) end
     Target.Stage(player,quill,kind,args,x,z)
 end
 
@@ -260,12 +264,13 @@ end
 local function setDiet(player,quill,wire,baseline)
     if not player or not player.userid or player:HasTag("playerghost") or not isQuillOf(quill,player) then return end
     local selected,reason=validateDiet(wire,baseline)
-    feedback(player,selected and saveDiet(selected) or reason)
+    if selected then feedback(player,saveDiet(selected)) else Feedback.Refused(player,"cookbook",reason) end
 end
 
 local function submitCookbook(player,quill,ticket,orderWire,dietWire,baseline,attempt)
     if not player or not player.userid or type(ticket)~="number" then return end
     local function reply(ok,message,latest)
+        if not ok then Feedback.Refused(player,"cookbook",message) end
         api.SendModRPCToClient(api.GetClientModRPC(namespace,"cookbook_result"),player.userid,ticket,
             ok and "ok" or "error",message,latest or noDietChange,attempt)
     end

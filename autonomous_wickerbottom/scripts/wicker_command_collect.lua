@@ -1,17 +1,10 @@
--- Guide order "collect and put away": everything lying within one turf of
--- the mark is picked up with stock PICKUP.
---   * A backpack is picked up and worn (wicker_backpack.Wear). This is the
---     only way she takes a backpack from the ground.
---   * Other equipment and clothing is dropped where the home already keeps
---     gear on the ground, next to it.
---   * Everything else goes into the home chests (storage mode "collect").
--- Only what she picked up here is moved: o.baseline holds how many of each
--- kind she carried before, and o.gear the equipment she picked up (stock
--- PICKUP puts a hat or tool straight on when that slot is empty, so it is
--- taken off again before it is dropped).
+-- The Guide order owns the complete pickup, delivery and final rescan.
 local Area=require("wicker_command_area")
 local Storage=require("wicker_inventory")
 local Backpack=require("wicker_backpack")
+local Recovery=require("wicker_recovery")
+local Light=require("wicker_light_gear")
+local Ground=require("wicker_ground_storage")
 local Collect={}
 local EXCLUDE={"INLIMBO","FX","NOCLICK","fire","smolder","burnt","heavy","outofreach","irreplaceable"}
 
@@ -27,32 +20,41 @@ local function isGear(v)
 end
 Collect.IsGear=isGear
 
-local function eligible(h,v)
+local function inScope(h,v)
+    if not v:IsValid() or v:IsInLimbo() then return false end
     local c=v.components
-    local item=c.inventoryitem
-    if not v:IsValid() or not item or item.owner or not item.canbepickedup or v:IsInLimbo() then return false end
-    if v:HasTag("irreplaceable") or Storage.IsPlayerSupply(v.prefab) or not h:available(v) then return false end
-    -- A set trap or an armed tooth trap is in use where it lies.
+    local ii=c.inventoryitem
+    if not ii or ii.owner or not ii.canbepickedup or ii.islockedinslot then return false end
+    if v:HasTag("irreplaceable") or Storage.IsPlayerSupply(v.prefab) then return false end
     if c.trap and c.trap.isset or c.mine and not c.mine.inactive then return false end
-    -- The pack she just swapped out stays where it is.
     if v._wickerSwappedOut and GetTime()-v._wickerSwappedOut<600 then return false end
     if isBackpack(v) and c.equippable:IsRestricted(h.actor) then return false end
     return true
 end
+
+local function eligible(h,v) return inScope(h,v) and h:available(v) end
 Collect.Eligible=eligible
 
-local function nextItem(h,o)
-    local best,bestD
-    for _,v in ipairs(TheSim:FindEntities(o.x,0,o.z,Area.Radius("collect"),{"_inventoryitem"},EXCLUDE)) do
-        if eligible(h,v) then
-            local d=h.actor:GetDistanceSqToInst(v)
-            if not best or d<bestD or d==bestD and v.GUID<best.GUID then best,bestD=v,d end
+local function scan(h,o)
+    local r=Area.Radius("collect")
+    local seen,list={},{}
+    local function add(v)
+        if not seen[v] and inScope(h,v) then
+            seen[v]=true
+            local rank=isBackpack(v) and 1 or Light.Is(v) and 2 or isGear(v) and 3 or 4
+            list[#list+1]={v=v,d=h.actor:GetDistanceSqToInst(v),rank=rank}
         end
     end
-    return best
+    for _,v in ipairs(TheSim:FindEntities(o.x,0,o.z,r,{"_inventoryitem"},EXCLUDE)) do add(v) end
+    Recovery.Marked(h.actor,o,r,add)
+    table.sort(list,function(a,b)
+        if a.rank~=b.rank then return a.rank<b.rank end
+        if a.d~=b.d then return a.d<b.d end
+        return a.v.GUID<b.v.GUID
+    end)
+    return list
 end
 
--- What she carries beyond what she had before the order, by kind.
 local function surplus(h,o)
     local inv=h.actor.components.inventory
     local out={}
@@ -64,118 +66,114 @@ local function surplus(h,o)
 end
 Collect.Surplus=surplus
 
-local function carriedItem(h,prefab)
-    local inv=h.actor.components.inventory
-    return inv:FindItem(function(v) return v.prefab==prefab end)
-end
+Collect.Category=Ground.Category
 
--- Where the home keeps gear on the ground: the loose equipment nearest the
--- hearth, outside the spot being cleared. With none, the hearth itself.
-local function pile(h,o)
-    if o.pile then return Vector3(o.pile.x,0,o.pile.z) end
-    local home=h.materialHome
-    if not home then return nil end
-    local r2=Area.Radius("collect")^2
-    local best,bestD
-    for _,v in ipairs(h.nearby or {}) do
-        local item=v:IsValid() and v.components.inventoryitem
-        if item and not item.owner and isGear(v) then
-            local p=v:GetPosition()
-            if (p.x-o.x)^2+(p.z-o.z)^2>r2 then
-                local d=p:DistSq(home)
-                if not best or d<bestD then best,bestD=p,d end
-            end
-        end
+local function stow(h,worn)
+    local function safe()
+        return Ground.Owned(h,worn) and worn.components.equippable:IsEquipped() and h:freeSlots()>0
+            and not require("wicker_dark").NeedsEquippedLight(h.actor,worn)
     end
-    local p=best or home
-    o.pile={x=p.x,z=p.z}
-    return Vector3(p.x,0,p.z)
+    return safe() and h:inventoryAction(worn,ACTIONS.UNEQUIP,safe,"UNEQUIP_COLLECTED")
 end
 
-local function dropAtPile(h,o,item)
-    local pt=pile(h,o)
-    if not pt then return false end
-    return h:point(pt,item,ACTIONS.DROP,function()
-        return item:IsValid() and item.components.inventoryitem.owner~=nil
-    end,function()
-        return item:IsValid() and not item.components.inventoryitem.owner
-    end,"DROP_WITH_HOME_GEAR")
+local function unload(h,o)
+    local worn
+    for i=#o.gear,1,-1 do
+        local item=Ents[o.gear[i]]
+        if not Ground.Owned(h,item) then
+            table.remove(o.gear,i)
+        elseif item.components.equippable and item.components.equippable:IsEquipped() then
+            worn=item
+        elseif Ground.Lantern(item) then
+            -- Never DROP a lantern: the stock dropped callback turns it on.
+            h.collectGear=item
+            if h:deposit("collect") then return true end
+            h.collectGear=nil
+            -- No compatible chest: keep it switched off in her pack.
+            table.remove(o.gear,i)
+        elseif Ground.Drop(h,o,item) then return true end
+    end
+    local stock=surplus(h,o)
+    if next(stock) then
+        h.collectWant=stock
+        if h:deposit("collect") then return true end
+        -- A stack may contain her own supplies. Never drop that stack
+        -- while waiting for room in a shared chest.
+    end
+    if worn then
+        if require("wicker_dark").NeedsEquippedLight(h.actor,worn) then
+            return false,"正在使用唯一光源 / Still using the only light"
+        end
+        if stow(h,worn) then return true end
+    end
+    if #o.gear>0 or next(stock) then return false,"等待可用的收纳位置 / Waiting for storage space" end
 end
 
 function Collect.Work(h,s,o)
     local inv=h.actor.components.inventory
-    o.baseline=o.baseline or {}
-    -- 1. Pick up the next item at the mark.
-    -- An item she cannot take is skipped for ten minutes; try the next one.
-    for _=1,8 do
-        if o.gathered then break end
-        local item=nextItem(h,o)
-        if not item then o.gathered=true break end
-        if isBackpack(item) then
-            if Backpack.Wear(h,item,function() return eligible(h,item) end) then return true end
-            h:failed(item,600)
-        elseif inv:CanAcceptCount(item,1)>0 then
-            local gear=isGear(item)
-            if not gear and o.baseline[item.prefab]==nil then
-                local _,n=inv:Has(item.prefab,1)
-                o.baseline[item.prefab]=n
-            end
-            if h:pickup(item,function() return eligible(h,item) end,nil,"COLLECT_AT_MARK") then
-                if gear then
-                    o.gear=o.gear or {}
-                    o.gear[#o.gear+1]=item.GUID
+    h.collectGear,h.collectWant=nil,nil
+    o.baseline,o.gear=o.baseline or {},o.gear or {}
+    -- Stock PICKUP can auto-equip a lit lantern. Save fuel on the
+    -- remaining pickups and on the walk back when daylight allows it.
+    for _,id in ipairs(o.gear) do
+        local item=Ents[id]
+        if item and item:IsValid() and Ground.Lantern(item) and item.components.equippable
+            and stow(h,item) then return true end
+    end
+    local rows=scan(h,o)
+    local full
+    for _,row in ipairs(rows) do
+        local v=row.v
+        local function valid() return eligible(h,v) and not o.cancel end
+        if valid() then
+            if isBackpack(v) then
+                if Backpack.Wear(h,v,valid) then o.started=true;return true end
+            elseif inv:CanAcceptCount(v,1)>0 then
+                local gear=not v.components.stackable
+                if not gear and o.baseline[v.prefab]==nil then
+                    o.baseline[v.prefab]=select(2,inv:Has(v.prefab,1))
                 end
-                return true
+                if h:pickup(v,valid,function()
+                    if gear and Ground.Owned(h,v) then o.gear[#o.gear+1]=v.GUID end
+                    o.started=true
+                end,"COLLECT_AT_MARK") then return true end
+            else full=v end
+            if full~=v then
+                -- Some native scene actions are unavailable at a distance.
+                -- Approach before setting the retry timer on the target.
+                local p=v:GetPosition()
+                if row.d>6^2 and TheWorld.Map:IsAboveGroundAtPoint(p:Get()) and h:walkOut(v,p,function()
+                    return valid() and v:GetPosition():DistSq(p)<1
+                end) then return true end
+                h:failed(v,3)
             end
-            h:failed(item,600)
-        else
-            -- Her pack is full: put the load away, then come back.
-            break
         end
     end
-    -- 2. Put away what she picked up: equipment to the gear on the home ground.
-    for i=#(o.gear or {}),1,-1 do
-        local item=Ents[o.gear[i]]
-        local owned=item and item:IsValid() and item.components.inventoryitem
-            and item.components.inventoryitem:GetGrandOwner()==h.actor
-        if not owned or not h.materialHome then
-            table.remove(o.gear,i)
-        elseif item.components.equippable and item.components.equippable:IsEquipped() then
-            if h:inventoryAction(item,ACTIONS.UNEQUIP,function()
-                return item:IsValid() and item.components.equippable:IsEquipped()
-            end,"UNEQUIP_COLLECTED") then return true end
-            table.remove(o.gear,i)
-        else
-            if dropAtPile(h,o,item) then return true end
-            table.remove(o.gear,i)
+    -- The inventory can fill before the mark is clear. Unload, walk back
+    -- and scan again. A retry timer is never evidence that an item is gone.
+    if not full and #rows>0 then
+        -- Don't start a delivery trip just because the last action was
+        -- temporarily unavailable. Stay on the pickup leg until it settles.
+        local v=rows[1].v
+        local p=v:GetPosition()
+        if not TheWorld.Map:IsAboveGroundAtPoint(p:Get()) then
+            return false,"物品落在水面，无法从陆地拾取 / Item is off land: "..v.prefab
         end
+        return false,string.format("还剩 %d 件，等待拾取 %s / %d left, waiting for %s",#rows,v.prefab,#rows,v.prefab)
     end
-    local carried=surplus(h,o)
-    local stock={}
-    for prefab,n in pairs(carried) do
-        local item=carriedItem(h,prefab)
-        if not item then
-            o.baseline[prefab]=nil
-        elseif isGear(item) then
-            if h.materialHome and dropAtPile(h,o,item) then return true end
-            o.baseline[prefab]=nil
-        else
-            stock[prefab]=n
-        end
+    if h.materialHome then
+        local moved,why=unload(h,o)
+        if moved then return true end
+        if why and not full then return false,why end
     end
-    if next(stock) then
-        h.collectWant=stock
-        if h.materialHome and h:deposit("collect") then return true end
-        -- No chest has room: leave the rest with the gear on the home ground.
-        for prefab in pairs(stock) do
-            local item=carriedItem(h,prefab)
-            if item and h.materialHome and dropAtPile(h,o,item) then return true end
-            o.baseline[prefab]=nil
-        end
+    if full and h.materialHome and h:needRoom(full) and h:deposit() then return true end
+    if full then
+        return false,string.format("还剩 %d 件，背包空间不足 / %d left, need room for %s",#rows,#rows,full.prefab)
     end
-    h.collectWant=nil
-    if not o.gathered then return false,"等待能拿起物品 / Waiting to pick up the items" end
-    return "done","已收纳整理 / Collected and put away"
+    if not o.started then
+        return "failed","标记范围内没有可拾取物品 / No loose items in the marked area"
+    end
+    return "done","已清空标记区域 / Marked area cleared"
 end
 
 return Collect

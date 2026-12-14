@@ -61,7 +61,7 @@ local function raid(h,option,s)
     return acted,why,delay,signal
 end
 
-local function retreat(h,_,s) return Retreat.Work(h,s.retreat,Survival.RaidSupplies) end
+local function retreat(h,_,s) return Retreat.Work(h,s.retreat,Survival.RaidSupplies,Survival.ReturnGear) end
 local function trade(h,option,s) return Trade.Work(h,s,option.target) end
 local function farm(h,_,s) return Farm.Work(h,s.home,s.field) end
 local function resources(h,option,s) return Resources.Work(h,s,option.target) end
@@ -70,7 +70,10 @@ local function seasonGear(h,_,s) return SeasonGear.Work(h,s) end
 ---------------------------------------------------------------- Guide
 def("force_move",{run=function(h) return require("wicker_player_orders").Move(h) end})
 def("standby",{run=function(h) return require("wicker_player_orders").Standby(h) end})
-def("player_order",{run=function(h,option,s) return require("wicker_player_orders").Work(h,s,option.target) end})
+def("player_order",{run=function(h,option,s)
+    if s.preparation=="day_torch" and not option.target.cancel and Survival.StowDayTorch(h) then return true end
+    return require("wicker_player_orders").Work(h,s,option.target)
+end})
 def("bulb_expedition",{run=function(h,option,s) return BulbExpedition.Work(h,s,option.target) end})
 
 ---------------------------------------------------------------- Danger
@@ -200,6 +203,7 @@ def("resources",{run=resources,
         -- Opening, collecting, picking and salting stone fruit form one
         -- session. It ends when the fresh observation offers no further step.
         local site=binding and binding.site
+        if site and site:match("^crystal_ice/") then return label=="CHILL_CRYSTAL_ICE" and action.wickerEffect==true end
         if site and site:match("^food/") then
             return not require("wicker_stone_fruit").SessionContinues(binding,context and context.resources)
         end

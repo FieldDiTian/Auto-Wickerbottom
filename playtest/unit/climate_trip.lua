@@ -74,6 +74,11 @@ coat.components.inventoryitem.owner=box;box.items={coat}
 local Climate=require("wicker_climate")
 TheWorld.state.temperature,t.current=-20,11
 assert(Climate.Trip(h,home,24).direction=="cold","prepare while still dry and above freezing at 11 C")
+assert(not Climate.ReturnGear(h) and not issued,"no chest approach on the walk home")
+bag,box.items,coat.components.inventoryitem.owner={coat},{},a
+assert(Climate.ReturnGear(h) and issued.item==coat and issued.valid(),"use carried gear on the walk home")
+bag,box.items,coat.components.inventoryitem.owner={},{coat},box
+assert(not issued.valid(),"revalidate possession before putting it on")
 TheWorld.state.temperature,t.current=85,60
 assert(Climate.Trip(h,home,24).direction=="hot","prepare before heat damage at 60 C")
 TheWorld.state.temperature,t.current=-15,36
@@ -151,6 +156,91 @@ bag={hat}
 assert(Survival.PreparationReason(h,home)=="cool down before heat exposure")
 assert(Survival.Prepare(h,home,nil,Survival.TripClimate(h,home,60)) and issued.item==hat and issued.valid())
 print("PASS dry-winter and summer trip budgets, native gear wear, reserve-to-equip, disappearing source, safe approach, chilled stone and route climate")
+
+-- Day 270. An active Ice Crystaleyezer holds the base at -10 C while work
+-- outside the radius is in summer heat. Replan after *every* native equip.
+do
+    local savedPos,savedSources,savedBag,savedHead,read=pos,sources,bag,slots.head,GetTemperatureAtXZ
+    pos,sources=home,{}
+    TheWorld.state.issummer,TheWorld.state.temperature=true,85
+    GetTemperatureAtXZ=function(x,z) return x*x+z*z<=35^2 and -10 or 85 end
+    t.current,t.rate,t.delta=51,-.2,-61
+    local eye=garment("eyebrellahat",SEASONS.SUMMER,240,3000)
+    local tam=garment("walrushat",SEASONS.WINTER,120,8000)
+    local target={point=Vector3(60,0,0)}
+    slots.head,bag=tam,{eye}
+    assert(not Climate.SummerCover(h,home),"do not dress for summer inside a freezing base")
+    local swaps=0
+    for tick=1,1200 do
+        local risk=Survival.TripClimate(h,home,60,target)
+        if not risk then break end
+        issued=nil
+        if not Climate.Work(h,home,risk,no) or not issued or not issued.item then break end
+        assert(issued.valid() and issued.label=="EQUIP_CLIMATE_GEAR")
+        slots.head,bag=issued.item,{slots.head}
+        swaps=swaps+1
+    end
+    assert(swaps==1 and slots.head==eye and not Survival.TripClimate(h,home,60,target),
+        "leave the cold base for a hot job without switching back")
+    -- Two different chores must not take turns replacing each other's hat.
+    local inside={point=Vector3(8,0,0),roundTrip=60,distance=8}
+    target.roundTrip,target.distance=60,60
+    local s={home=home,homeDistance=0,speed=6,foodSeconds=500,loot=inside,ripe=target,
+        tripClimate=function(seconds,job) return Climate.Trip(h,home,seconds,job) end}
+    local ranked=require("wicker_decision").Rank(s,"prepare_survival")
+    assert(#ranked==1 and ranked[1].id=="harvest" and not s.requiredClimate,
+        "start the ready job and leave the cold job blocked")
+    t.current=18
+    assert(not Climate.Local(h) and not Survival.TripClimate(h,home,60,inside),
+        "summer cooling at home does not trigger a winter hat while comfortable")
+    t.current=8
+    assert(Climate.Local(h).direction=="cold" and not Climate.Local(h).deferGear,
+        "actual exposure can interrupt immediately")
+    t.current=51
+    local clock=GetTime
+    GetTime=function() return 5 end
+    local later=assert(Climate.Trip(h,home,60,inside))
+    assert(later.direction=="cold" and not later.deferGear,"a stalled departure must release the slot")
+    GetTime=clock
+    h.climateDeparture=nil
+    -- A coat about to expire before the return must not cover the last leg.
+    eye.components.fueled.currentfuel=20
+    assert(Climate.Trip(h,home,60,target).direction=="hot")
+    eye.components.fueled.currentfuel=3000
+    -- With no known destination, budget both extremes conservatively.
+    -- Losing either hat would undo the last decision. Keep the head slot
+    -- and look for an independent source of protection.
+    local warmHome=target.point
+    local cold=assert(Climate.Trip(h,warmHome,60))
+    issued=nil
+    assert(cold.direction=="cold" and not Climate.Work(h,warmHome,cold,no) and not issued)
+    local vest=garment("trunkvest_winter",SEASONS.WINTER,120,8000)
+    vest.components.equippable.equipslot=EQUIPSLOTS.BODY
+    bag={tam,vest}
+    assert(not Climate.Work(h,warmHome,cold,no) and not issued,"a stale cold forecast cannot equip winter gear at 51 in summer")
+    TheWorld.state.issummer=false
+    assert(Climate.Work(h,warmHome,cold,no) and issued.item==vest and issued.valid())
+    TheWorld.state.issummer=true
+    -- A swap may be safe for a short crossing but must not immediately
+    -- trigger the local 24-second cold forecast on the next decision.
+    slots.head,bag=tam,{eye}
+    t.current=23
+    local hot=assert(Climate.Trip(h,home,60,target))
+    issued=nil
+    assert(not Climate.Local(h) and hot.direction=="hot")
+    assert(not Climate.Work(h,home,hot,no) and not issued,"keep the warm hat until departure is safe")
+    -- If the destination moves into the cold region, a queued swap is stale.
+    t.current=51
+    hot=assert(Climate.Trip(h,home,60,target))
+    assert(Climate.Work(h,home,hot,no) and issued.item==eye and issued.valid())
+    target.point.x=10
+    assert(not issued.valid())
+    print("PASS mixed-climate route, stable head slot, alternate vest and changed destination")
+    pos,sources,bag,slots.head,GetTemperatureAtXZ=savedPos,savedSources,savedBag,savedHead,read
+    TheWorld.state.issummer,TheWorld.state.temperature=nil,85
+    t.current,t.rate,t.delta=60,1,25
+    h.climateCover,h.climateDeparture=nil,nil
+end
 
 -- The actual article in the pack can prevent both a pickup and a stored
 -- upgrade even when a teammate gives a different prefab during the walk.

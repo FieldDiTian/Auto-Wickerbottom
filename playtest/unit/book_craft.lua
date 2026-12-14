@@ -117,6 +117,9 @@ local result,message=Craft.ForRead(h,s,o)
 assert(result==false and message:find("Egg 0/2",1,true) and not message:find("Papyrus",1,true),message)
 
 -- A missing station is a wait with a reason.
+planned.why="craft_not_allowed:book_birds"
+result,message=Craft.ForRead(h,s,o)
+assert(result==false and message:find("permission",1,true),message)
 planned.why="recipe_unavailable:book_birds"
 result,message=Craft.ForRead(h,s,o)
 assert(result==false and message:find("station",1,true),message)

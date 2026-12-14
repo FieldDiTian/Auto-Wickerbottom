@@ -15,7 +15,7 @@ local function keepStockValidity(action,valid)
     action.validfn=function(a) return (not native or native(a)) and valid(a) end
 end
 
-function Actions:action(target, wanted, item, valid, settled, label)
+function Actions:action(target, wanted, item, valid, settled, label,bank)
     -- The Guide worker supplies its marked-area maturity and loot checks.
     -- Autonomous picking uses the connected planting around the crop.
     if wanted==ACTIONS.PICK and target.plant_def and label~="HARVEST_MARKED_CROP" then
@@ -36,8 +36,14 @@ function Actions:action(target, wanted, item, valid, settled, label)
     if not action then return false end
     keepStockValidity(action,valid)
     action.wickerStep = label
+    if label=="FILL_WATERING_CAN" then action.wickerSpringBank=bank end
     local name = target.prefab
-    action:AddFailAction(function() if not action.wickerCancelled then self:failed(target) end end)
+    action:AddFailAction(function()
+        if action.wickerCancelled then return end
+        if wanted==ACTIONS.INTERACT_WITH and target:IsValid() and target.components.farmplanttendable
+            and not target:HasTag("tendable_farmplant") then return end
+        self:failed(target)
+    end)
     local function confirm()
         if action.wickerCancelled then return false end
         if settled then
@@ -86,6 +92,10 @@ function Actions:inventoryAction(item, wanted, valid, label)
     local stockValid=action.validfn
     action.validfn=function(a) return allowed() and (not stockValid or stockValid(a)) end
     action.wickerStep=label
+    -- Every light she puts on stays on for the shared minimum (wicker_light_control).
+    if wanted==ACTIONS.EQUIP and require("wicker_light_gear").Is(item) and action.AddSuccessAction then
+        action:AddSuccessAction(function() require("wicker_light_control").Hold(self.actor) end)
+    end
     self.submit(action, function() self:failed(item) end)
     return true
 end
@@ -147,6 +157,7 @@ function Actions:work(target, wanted, toolname, valid, lootOrder)
         or self.findAction(picker:GetEquippedItemActions(target, hand, true), wanted)
     if not action then return false end
     local work=target.components.workable
+    local iceStage=target.prefab=="rock_ice_temperature" and target.stage
     local before=work:GetWorkLeft()
     local woodSite=(wanted==ACTIONS.CHOP and target:HasTag("tree") or wanted==ACTIONS.DIG and target:HasTag("stump")) and target:GetPosition()
     local nativeValid=action.validfn
@@ -159,7 +170,9 @@ function Actions:work(target, wanted, toolname, valid, lootOrder)
     action:AddSuccessAction(function()
         if action.wickerCancelled then return end
         action.wickerWorkFinished=work.lastworker==self.actor and not workable()
-        action.wickerEffect=action.wickerWorkFinished or work.lastworker==self.actor and work:GetWorkLeft()<before
+        -- The crystalizer boulder resets work left when it loses a stage.
+        action.wickerEffect=action.wickerWorkFinished or work.lastworker==self.actor
+            and (work:GetWorkLeft()<before or iceStage and target.stage~=iceStage or false)
         if woodSite and action.wickerWorkFinished then require("wicker_timber").Note(woodSite,6) end
         if not action.wickerEffect and workable() then self:failed(target) end
     end)
@@ -189,14 +202,19 @@ end
 function Actions:homeward(home,submit)
     local origin=self.actor:GetPosition()
     local heading=math.atan2(origin.z-home.z,origin.x-home.x)
-    for _,offset in ipairs({0,1,-1,2,-2,3,-3,4}) do
-        local a=heading+offset*math.pi/4
-        local p=Vector3(home.x+3.5*math.cos(a),0,home.z+3.5*math.sin(a))
-        local map=TheWorld.Map
-        if map:IsPassableAtPoint(p:Get()) and not require("wicker_land_navigation").NearHole(map,p) and not map:IsGroundTargetBlocked(p) then
-            local send=submit or self.submit
-            send(BufferedAction(self.actor,nil,ACTIONS.WALKTO,nil,p))
-            return true
+    local map=TheWorld.Map
+    local Nav=require("wicker_land_navigation")
+    -- Pots, chests and the fire often ring the hearth: step past them.
+    for _,radius in ipairs({3.5,5,6.5}) do
+        for _,offset in ipairs({0,1,-1,2,-2,3,-3,4}) do
+            local a=heading+offset*math.pi/4
+            local p=Vector3(home.x+radius*math.cos(a),0,home.z+radius*math.sin(a))
+            if map:IsPassableAtPoint(p:Get()) and not Nav.NearHole(map,p) and not map:IsGroundTargetBlocked(p)
+                and Nav.Clearance(self.actor,p) then
+                local send=submit or self.submit
+                send(BufferedAction(self.actor,nil,ACTIONS.WALKTO,nil,p))
+                return true
+            end
         end
     end
     return false,"no open ground beside the hearth",4
@@ -224,7 +242,7 @@ function Actions:atContainer(target, operate, valid, label)
     if not self:available(target) or not stillNeeded() then return false end
     local safe,lamp=safeAccess()
     if not safe then
-        return lamp and self:inventoryAction(lamp,ACTIONS.EQUIP,function()
+        return lamp and require("wicker_light_control").Equip(self,lamp,target,nil,function()
             if not stillNeeded() then return false end
             local _,needed=safeAccess()
             return needed==lamp

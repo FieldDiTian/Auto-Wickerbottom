@@ -8,7 +8,7 @@ local function preservation(v)
     local c=v and v:IsValid() and v.components
     if not c or not c.inventoryitem or c.inventoryitem.islockedinslot or not c.perishable or c.perishable:GetPercent()<=0
         or v:HasTag("preparedfood") or v:HasTag("irreplaceable") then return end
-    if v.prefab=="lightbulb" or Storage.IsFarmSeed(v) then return "icebox" end
+    if v.prefab=="lightbulb" or v.prefab=="ice" or Storage.IsFarmSeed(v) then return "icebox" end
     if c.cookable or v:HasTag("saltbox_valid") and c.edible then return "salt" end
 end
 

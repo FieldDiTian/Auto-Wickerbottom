@@ -138,12 +138,24 @@ function Pack.Register(env)
     local function tell(p,ticket,data)
         env.SendModRPCToClient(env.GetClientModRPC(ns,"show"),p.userid,ticket,data)
     end
-    local function close(p)
+    local function close(p,removed)
         local s=p._wickerPack
         if s then
             s.timer:Cancel()
             p._wickerPack=nil
-            tell(p,s.id,"")
+            if not removed then
+                p:RemoveEventCallback("onremove",s.leave)
+                tell(p,s.id,"")
+            end
+            local a=s.actor
+            local viewers=a._wickerPackViewers
+            if viewers then
+                viewers[p]=nil
+                if not next(viewers) then
+                    a._wickerPackViewers=nil
+                    if a:IsValid() and a._wickerBrain then a._wickerBrain:WakeForDecision() end
+                end
+            end
         end
     end
     local function refresh(p)
@@ -162,7 +174,13 @@ function Pack.Register(env)
         if p._wickerPack and p._wickerPack.actor==a then close(p);return true end
         close(p)
         serial=serial+1
-        p._wickerPack={id=serial,actor=a,timer=p:DoPeriodicTask(.5,refresh)}
+        local first=not a._wickerPackViewers
+        a._wickerPackViewers=a._wickerPackViewers or {}
+        a._wickerPackViewers[p]=true
+        if first and a._wickerBrain then a._wickerBrain:PauseForInspection() end
+        local function leave() close(p,true) end
+        p._wickerPack={id=serial,actor=a,timer=p:DoPeriodicTask(.5,refresh),leave=leave}
+        p:ListenForEvent("onremove",leave)
         refresh(p)
         return true
     end
@@ -205,7 +223,10 @@ function Pack.Register(env)
             return
         end
         local hud=ThePlayer and ThePlayer.HUD
-        if not hud then return end
+        if not hud then
+            env.SendModRPCToServer(env.GetModRPC(ns,"close"),id)
+            return
+        end
         if not view or view.ticket~=id then
             shut()
             view=hud.controls.containerroot:AddChild(require("widgets/wicker_pack_panel")(ThePlayer,
@@ -213,6 +234,12 @@ function Pack.Register(env)
                     env.SendModRPCToServer(env.GetModRPC(ns,"slot"),id,bag,slot,guid,shift)
                 end))
             view.ticket=id
+            view.inst:ListenForEvent("onremove",function()
+                if view and view.ticket==id then
+                    view=nil
+                    env.SendModRPCToServer(env.GetModRPC(ns,"close"),id)
+                end
+            end)
             view:MoveToBack()
         end
         view:Refresh(json.decode(wire))

@@ -157,8 +157,21 @@ function Brain:Tick()
     end
 end
 
+function Brain:PauseForInspection()
+    local m=self.machine
+    if self.flight and m.pending and m.pending.ok~=nil then
+        -- Settle a native action that already finished on the opening frame.
+        self:UpdateStep({},Observation.Snapshot(self.actor,self:Home()))
+    end
+    if self.flight then
+        m:Finish("interrupted","inventory opened",Observation.Snapshot(self.actor,self:Home()))
+    end
+    self:StopMovement()
+end
+
 function Brain:Step()
     local actor,m=self.actor,self.machine
+    if actor._wickerPackViewers then return end
     WorkTravel.Sample(TheWorld.components.wicker_experience,actor)
     PigPresence.Update(actor)
     EquippedLight.Attach(actor)
@@ -205,9 +218,13 @@ function Brain:Step()
             self:StopMovement()
         end
     end
-    self.combatThreat=(danger=="pursuit" or danger=="pond_animals") and threat or nil
-    Resources.Remember(self.house,home,danger)
-    BulbExpedition.Remember(self.house,home,danger or raid and raid.reason)
+    local bird=danger=="mutant_bird"
+    self.combatThreat=(danger=="pursuit" or danger=="pond_animals" or bird) and threat or nil
+    -- A bird interrupts one action, without abandoning the trip or marking
+    -- the interrupted supply source as guarded by a persistent attacker.
+    local tripDanger=not bird and danger or nil
+    Resources.Remember(self.house,home,tripDanger)
+    BulbExpedition.Remember(self.house,home,tripDanger or raid and raid.reason)
     Trade.Remember(self.house)
     if not raid and not control.veto and not control.remedies and not (directedAlive and self.flight and (m.current.priority or 0)<7) and continuedAction(self,danger,home) then return end
     if self.orderChanged and self.flight and m.current and m.current.id=="player_order" and m.phase=="travel"
@@ -331,10 +348,17 @@ function Brain:Step()
                 return
             end
             Tasks.OnTake(m.current,o)
+            self.house.awaitCraft=nil
             self.selectedOption=o
             local acted,reason,delay,signal=Dispatch.Run(self.house,o,s)
             self.selectedOption=nil
             if self.flight then return end
+            local question=self.house.awaitCraft
+            if question and not acted then
+                question.waiters[o.id]=true
+                m:Park("waiting for crafting permission",60,"craft_permission",signature(o,s,"craft_permission",self.house),now)
+                return
+            end
             if acted=="continue" then return end
             if acted=="completed" then
                 m:Finish(acted,reason,now)

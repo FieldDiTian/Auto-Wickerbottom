@@ -75,6 +75,21 @@ return function(ui)
     STRINGS.UI={HELP={CANCEL="Cancel"}}
     local messages={}
     ChatHistory={OnSystemMessage=function(_,s) messages[#messages+1]=s end}
+    ChatHistory.OnSay=function(_,_,_,_,_,prefab,s)
+        assert(prefab=="wickerbottom")
+        messages[#messages+1]=s
+    end
+    local previousPlayers=AllPlayers
+    package.loaded["languages/loc"]={GetLocaleCode=function() return "en" end}
+    AllPlayers={player}
+    require("wicker_feedback").Register({
+        AddClientModRPCHandler=function(_,_,fn) ui.explain=fn end,AddShardModRPCHandler=noop,
+        GetClientModRPC=function(_,name) return name end,
+        SendModRPCToClient=function(name,user,...)
+            assert(name=="explain" and user==player.userid)
+            ui.explain(...)
+        end,
+    })
     local active
     TheFrontEnd={GetActiveScreen=function()return active or player.HUD end,
         PushScreen=function(_,popup) active=popup end,PopScreen=function(_,popup) assert(active==popup);active=nil end}
@@ -232,5 +247,6 @@ return function(ui)
     state.moveOrder=nil
     ui.choose(8);ui.flush("issue")
     run("battle","Waiting for gear or crafting materials")
+    AllPlayers=previousPlayers
     print("PASS every Guide leaf issues the expected real player order and reaches its worker; stack handover, cancellation, status, cookbook and tendencies")
 end

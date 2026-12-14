@@ -1,7 +1,7 @@
 local Forage=require("wicker_field_safety")
 local Hunger=require("robot/homeostasis").Hunger
 local Cold={}
-local lights={minerhat=true,molehat=true,torch=true,lantern=true}
+local lights=setmetatable({},{__index=function(_,prefab) return require("wicker_light_gear").IsPrefab(prefab) end})
 local heatSources={campfire=true,firepit=true,stafflight=true,dragonflyfurnace=true}
 local PATH={ignorewalls=false,ignorecreep=true,allowocean=false}
 

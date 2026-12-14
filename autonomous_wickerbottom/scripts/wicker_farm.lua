@@ -6,6 +6,7 @@ local Spare = require("wicker_spare_gear")
 local Moisture = require("wicker_field_moisture")
 local watchHarvest = require("wicker_crop_pick")
 local Dark = require("wicker_dark")
+local Hazard = require("wicker_route_hazards")
 local Nutrients = require("wicker_farm_nutrients")
 local Farm = {}
 local plants = require("prefabs/farm_plant_defs").PLANT_DEFS
@@ -296,6 +297,28 @@ local function teamNeedsFood(house,stock)
     return hounds and hounds:GetWarning()
 end
 
+-- Match the native tiller's spacing. A pile of loose items is a job, not
+-- permanently occupied soil. Never move structures, claimed loot or gear.
+local TILL_IGNORE={"NOBLOCK","player","FX","INLIMBO","DECOR","walkableplatform","walkableperipheral","isdead","soil","merm"}
+local function obstruction(pt,center,radius)
+    local found
+    local spacing=GetFarmTillSpacing()
+    for _,v in ipairs(TheSim:FindEntities(pt.x,0,pt.z,spacing,nil,TILL_IGNORE)) do
+        local p=v:GetPosition()
+        if pt:DistSq(p)<spacing*spacing then
+            local item=v.components.inventoryitem
+            if not item or item.owner or item.canbepickedup==false or item.islockedinslot or v.components.equippable
+                or v:HasOneOfTags("heavy","irreplaceable","trap","NOCLICK","fire")
+                or (center and center:DistSq(p)>radius^2) or Hazard.At(p.x,p.z)
+                or require("wicker_inventory").IsPlayerSupply(v.prefab)
+                or require("wicker_pig_claims").IsFieldStock(v)
+                or Giants.LeaveMixed(TheWorld.components.wicker_hearth,v) then return end
+            found=found or v
+        end
+    end
+    return found
+end
+
 -- The map's till check searches for nearby entities at every point. Keep the
 -- nine answers per tile until something on the tile appears or disappears
 -- (the GUID sum changes) or three seconds pass.
@@ -314,7 +337,7 @@ local function tillable(tile,scene,i,p)
     end
     local v=m[i]
     if v==nil then
-        v=TheWorld.Map:CanTillSoilAtPoint(p:Get()) and true or false
+        v=TheWorld.Map:CanTillSoilAtPoint(p:Get()) or obstruction(p)~=nil
         m[i]=v
     end
     return v
@@ -629,7 +652,7 @@ local function irrigate(house,tile,batch,crops,orderNeeded)
     end
     return Water.Work(house,tile,needed,function(spent)
         if batch then batch.water=batch.water+spent end
-    end)
+    end,not orderNeeded)
 end
 
 -- Existing plants remain on the plot. Reassign only unsown positions when a
@@ -798,17 +821,21 @@ local function topUp(house,batch,tile,scene,choices)
     return #layout
 end
 
--- A loose item on a planned site blocks the hoe. Pick it up with the native
--- action; any other occupant retires the site until a later top-up sees it clear.
-local TILL_IGNORE={"NOBLOCK","player","FX","INLIMBO","DECOR","walkableplatform","walkableperipheral","isdead","soil","merm"}
-local function clearSite(house,pt,needed)
-    for _,v in ipairs(TheSim:FindEntities(pt.x,0,pt.z,GetFarmTillSpacing(),nil,TILL_IGNORE)) do
-        local item=v.components.inventoryitem
-        if not item or item.owner or v:HasOneOfTags("heavy","irreplaceable","trap") then return false end
-        if house:pickup(v,needed,nil,"CLEAR_FARM_SLOT") then return true end
-        return false
+function Farm.ClearSite(house,pt,needed,center,radius)
+    local v=obstruction(pt,center,radius)
+    if not v then return nil end
+    local function blocked()
+        return needed() and not Hazard.At(pt.x,pt.z)
+            and TheWorld.Map:GetTileAtPoint(pt:Get())==WORLD_TILES.FARMING_SOIL
+            and not TheWorld.Map:CanTillSoilAtPoint(pt:Get()) and obstruction(pt,center,radius)==v
     end
-    return false
+    if not house:available(v) or not blocked() then return false end
+    local inv=house.actor.components.inventory
+    if inv:CanAcceptCount(v,1)<=0 then
+        house:needRoom(v)
+        return house:deposit() or false
+    end
+    return house:pickup(v,blocked,function() house.topUpChecks=nil end,"CLEAR_FARM_SLOT")
 end
 
 -- Planned, unsown slots for one seed across every bed of this season.
@@ -847,13 +874,19 @@ local function planEmptyBeds(house,stock)
     end
 end
 
+-- The edge of a hazard can cut through a bed. Leave the affected slots
+-- planned so they are still available when the area clears.
+local function reachableSlot(slot)
+    return slot.status=="planned" and not Hazard.At(slot.x,slot.z)
+end
+
 local function sow(house,batch,scene,stock)
     -- Carry every crop's seed for this bed before the first mound, so a mixed
     -- layout costs one pantry visit instead of one per species.
     local wanted,names={},{}
     for _,slot in ipairs(batch.slots) do
         local name=slot.seed
-        if slot.status=="planned" and name and not at(scene.plants,point(slot))
+        if reachableSlot(slot) and name and not at(scene.plants,point(slot))
             and not at(scene.debris,point(slot)) then
             if not wanted[name] then names[#names+1]=name end
             wanted[name]=(wanted[name] or 0)+1
@@ -866,13 +899,13 @@ local function sow(house,batch,scene,stock)
             if (batch.layoutSeason or batch.season)~=TheWorld.state.season then return false end
             local open=false
             for _,slot in ipairs(batch.slots) do
-                if slot.status=="planned" and slot.seed==name then open=true break end
+                if reachableSlot(slot) and slot.seed==name then open=true break end
             end
             return open and (house:reserved(name)==0 or (house:counts()[name] or 0)-house:reserved(name)>=quantity)
         end) then return true end
     end
     for _,slot in ipairs(batch.slots) do
-        if slot.status=="planned" then
+        if reachableSlot(slot) then
             local pt=point(slot)
             if at(scene.plants,pt) or at(scene.debris,pt) then slot.status="occupied"
             elseif (stock[slot.seed] or 0)>house:reserved(slot.seed) then
@@ -908,11 +941,13 @@ local function sow(house,batch,scene,stock)
                     if Farm.TillPoint(house,pt,function()
                         return not at(inspect(pt).holes,pt) and TheWorld.Map:CanTillSoilAtPoint(pt:Get())
                     end,"TILL_SLOT") then return true end
-                elseif clearSite(house,pt,function()
-                    return slot.status=="planned" and TheWorld.Map:GetTileAtPoint(pt:Get())==WORLD_TILES.FARMING_SOIL
-                        and not at(inspect(pt).holes,pt) and not TheWorld.Map:CanTillSoilAtPoint(pt:Get())
-                end) then return true
-                else slot.status="site unavailable" end
+                else
+                    local cleared=Farm.ClearSite(house,pt,function()
+                        return slot.status=="planned" and not at(inspect(pt).holes,pt)
+                    end)
+                    if cleared then return true end
+                    if cleared==nil then slot.status="site unavailable" end
+                end
             end
         end
     end
@@ -988,6 +1023,9 @@ local function nextTillSite(h,tiles,center,radius,safe)
                     if map:CanTillSoilAtPoint(p:Get()) then
                         pending=true
                         if safe(p) then best,distance={point=p},d end
+                    elseif obstruction(p,center,radius) then
+                        pending=true
+                        if safe(p) then best,distance={point=p,clear=true},d end
                     elseif not pending and map:IsDeployPointClear(p,nil,GetFarmTillSpacing(),nil,nil,nil,movableTillBlockers) then
                         -- A loose item or a passing animal can expose this site
                         -- later. Buildings and other fixed obstacles occupy it.
@@ -1024,9 +1062,10 @@ function Farm.OrderSlot(h,home,center,radius,name,safe)
                     local hole=at(scene.holes,p)
                     local d=h.actor:GetPosition():DistSq(p)
                     hasWork=true
-                    if (not hole or h:available(hole)) and (not best or hole and not best.hole or
+                    local clear=not hole and not map:CanTillSoilAtPoint(p:Get())
+                    if (not clear or obstruction(p,center,radius)) and (not hole or h:available(hole)) and (not best or hole and not best.hole or
                         (hole~=nil)==(best.hole~=nil) and d<rank) and safe(p) then
-                        best,rank={point=p,hole=hole},d
+                        best,rank={point=p,hole=hole,clear=clear},d
                     end
                 end
             end
@@ -1099,6 +1138,8 @@ local function seedSupply(house,stock,wanted)
 end
 
 local function access(h,entity,pt)
+    local p=entity and entity:GetPosition() or pt
+    if p and Hazard.At(p.x,p.z) then return false end
     return Dark.WorkAccess(h.actor,entity,pt)
 end
 
@@ -1111,9 +1152,29 @@ function Farm.Observe(house,home,stock)
     local tiles=fields(house,home)
     -- Meals keep crop seed for replanting only while a bed exists.
     house.actor._wickerHasFarmland=#tiles>0
-    if #tiles==0 then return Giants.Observe(house,home,stock) end
     local current=currentField(tiles,preferred)
     local focus=current[house.farmFocus] and house.farmFocus or preferred
+    -- Resume the chosen spring before scoring new chores. A fresh supply
+    -- estimate may have no route yet even when she is standing by the water.
+    local pending=house.waterGoal and house.waterGoal.spring and Water.SpringTrip(house,home)
+    if pending then
+        for _,tile in ipairs(tiles) do
+            if pending:DistSq(tile)<.01 then
+                local ok,lamp=access(house,nil,tile)
+                if ok or lamp then
+                    local plot=tileKey(tile)
+                    house.farmStatus="work"
+                    return {tile=tile,plot=plot,round=current[plot] and current[focus] and preferred or plot,
+                        action="water",waterTrip=true,urgent=true,urgency=96,eta=5,continuing=current[plot] or false,
+                        distance=house.actor:GetPosition():Dist(tile),lamp=lamp,
+                        reason=house.waterOutbound and "fill the watering can at the spring" or "bring spring water to the dry plot"}
+                end
+                break
+            end
+        end
+        Water.CancelSpring(house,"plot unavailable or unsafe")
+    end
+    if #tiles==0 then return Giants.Observe(house,home,stock) end
     -- A round spans the currently connected soil. A status from a later
     -- clear tile must never erase a dry plot or one with rotten plants.
     if current[preferred] and current[focus] then house.farmStatus="clear" end
@@ -1176,6 +1237,9 @@ function Farm.Observe(house,home,stock)
         if current[plot] and house.farmStatus~="invalid" then house.farmStatus="work" end
         if continuing then priority=priority+5 end
         if due then priority=math.max(94,priority) end
+        local fetching=action=="water" and house.waterGoal and house.waterGoal.tile:DistSq(tile)<.01
+            and (house.waterOutbound or house.waterReturn)
+        if fetching then priority=math.max(priority,96) end
         local weight=priority-distance/10
         if action=="sow" or action=="seed_supply" then
             if not sowPick or weight>sowPick.weight then
@@ -1188,7 +1252,7 @@ function Farm.Observe(house,home,stock)
             (weight>score or weight==score and plant and best.entity and plant.GUID<best.entity.GUID) then
             best={tile=tile,plot=plot,round=current[plot] and current[focus] and preferred or plot,
                 action=action,entity=plant,reason=reason,distance=distance,
-                urgent=priority>=78,urgency=priority,eta=5,continuing=continuing,deadlineDue=due,
+                urgent=priority>=78,urgency=priority,eta=5,continuing=continuing,deadlineDue=due,waterTrip=fetching and true or nil,
                 stageLeft=stageLeft,supply=supply,lamp=lamp}
             score=weight
         end
@@ -1264,7 +1328,8 @@ function Farm.Observe(house,home,stock)
             for _,slot in ipairs(batch.slots) do
                 if slot.status=="planned" then
                     room=true
-                    if (stock[slot.seed] or 0)<=house:reserved(slot.seed) then
+                    if not reachableSlot(slot) then blocked(plot)
+                    elseif (stock[slot.seed] or 0)<=house:reserved(slot.seed) then
                         missing=missing or {}
                         missing[slot.seed]=true
                     else
@@ -1311,7 +1376,7 @@ function Farm.Observe(house,home,stock)
     -- Sow the open slots in one pass. Watering, tending and weeding that are
     -- not yet due wait until the seeds are in, instead of breaking off after
     -- every mound; a due deadline still goes first.
-    if sowPick and best and not best.deadlineDue and (best.action=="water" or best.action=="tend" or best.action=="clean") then
+    if sowPick and best and not best.waterTrip and not best.deadlineDue and (best.action=="water" or best.action=="tend" or best.action=="clean") then
         sowPick.weight=nil
         best=sowPick
     end
@@ -1330,13 +1395,13 @@ function Farm.Work(house,home,plan)
     local canApproach,lamp=access(house,plan.entity,plan.tile)
     if not canApproach then
         if lamp then
-            return house:inventoryAction(lamp,ACTIONS.EQUIP,function()
+            return require("wicker_light_control").Equip(house,lamp,plan.entity,plan.tile,function()
                 if plan.entity and not plan.entity:IsValid() then return false end
                 local lit,still=access(house,plan.entity,plan.tile)
                 return not lit and still==lamp
             end,"EQUIP_FIELD_LIGHT")
         end
-        return false,"field approach is no longer lit"
+        return false,"field approach is no longer safe or lit"
     end
     if plan.action=="open_giant" or plan.action=="collect_giant" then return Giants.Work(house,home,plan,function(v) return access(house,v) end) end
     if plan.supply then
@@ -1359,7 +1424,7 @@ function Farm.Work(house,home,plan)
                 if batch then
                     local name=plan.supply.prefab
                     for _,slot in ipairs(batch.slots) do
-                        if slot.status=="planned" and slot.seed==name and (counts[name] or 0)<=house:reserved(name)
+                        if reachableSlot(slot) and slot.seed==name and (counts[name] or 0)<=house:reserved(name)
                             and not at(scene.plants,point(slot)) and not at(scene.debris,point(slot)) then
                             source=seedSupply(house,counts,{[name]=true})
                             break

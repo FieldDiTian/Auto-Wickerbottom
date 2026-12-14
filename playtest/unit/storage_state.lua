@@ -7,6 +7,8 @@ package.loaded.wicker_resources={Stock={log=true,poop=true,rocks=true,lightbulb=
 package.loaded.wicker_farm={}
 package.loaded["prefabs/farm_plant_defs"]={PLANT_DEFS={}}
 local House=require("wicker_housework")
+assert(type(House.materialSources)=="function" and House.materialSources==require("wicker_materials").Visible,
+    "the real house must expose ground materials and tools to the workers")
 local Storage=require("wicker_storage")
 TUNING={PERISH_FRESH=.5,PERISH_STALE=.2,STACK_SIZE_SMALLITEM=20}
 ACTIONS={RUMMAGE={id="RUMMAGE"}}
@@ -16,7 +18,7 @@ TheWorld={state={isday=true},HasTag=function() return false end,
     components={wicker_hearth={reserves={},targets={}},wicker_survivor={}}}
 local guid=0
 local function point(x,z)
-    return {x=x,z=z,DistSq=function(a,b) return (a.x-b.x)^2+(a.z-b.z)^2 end,
+    return {x=x,z=z,Get=function(self)return self.x,0,self.z end,DistSq=function(a,b) return (a.x-b.x)^2+(a.z-b.z)^2 end,
         Dist=function(a,b) return math.sqrt(a:DistSq(b)) end}
 end
 function Vector3(x,y,z) return point(x,z) end
@@ -232,7 +234,20 @@ h,inv,bag=setup(2,2); newChest=store("treasurechest",6); h.stores={newChest}
 local function axe(uses) return item("axe",nil,{tool={},equippable={},finiteuses={GetPercent=function() return uses end}}) end
 local best,bad=axe(.9),axe(.1); inv:put(best); bag:put(bad); inv:put(item("torch")); bag:put(item("lantern"))
 require("wicker_item_use").Mark(h,best,"chop")
-assert(round(h) and n(inv,"axe")==1 and inv:GetItemInSlot(1)==best and h:freeSlots()==1)
+TILE_SCALE=4
+ACTIONS.DROP={id="DROP"}
+TheWorld.Map={IsPointNearHole=function() return false end,IsPassableAtPoint=function() return true end}
+function TheSim:FindEntities() return {} end
+function bad.components.inventoryitem:GetGrandOwner() return h.actor end
+local dropped
+function h:point(pt,v,act,valid,settled)
+    assert(v==bad and act==ACTIONS.DROP and valid())
+    bag.slots[1],v.pos,v.components.inventoryitem.owner=nil,pt,nil
+    assert(settled())
+    dropped=v
+    return true
+end
+assert(h:deposit() and dropped==bad and n(inv,"axe")==1 and inv:GetItemInSlot(1)==best and h:freeSlots()==1)
 local payload=item("bird_egg",1)
 bag:put(payload); assert(h:deposit()); h.pendingTrade={item=payload}
 assert(not finish(h) and n(inv,"bird_egg")==1)
@@ -261,7 +276,7 @@ assert(not h:deposit())
 for _,equipped in ipairs({false,true}) do
     h,inv=setup(3)
     h.actor.components.builder={ingredientmod=1}
-    if equipped then inv.equipslots.hands=item("torch") end
+    if equipped then inv.equipslots.hands=item("torch",nil,{fueled={IsEmpty=function() return false end,currentfuel=60,rate=1}}) end
     inv:put(item("cutgrass",1)); h.stores={store("treasurechest",3)}
     assert(not h:deposit() and n(inv,"cutgrass")==1)
     inv:put(item("twigs",4))
@@ -481,3 +496,64 @@ worn=pickedHoe
 assert(Storage.PickupGain(pack,pickedHoe,0)==1,"native pickup put the exact tool directly in her hand")
 worn=item("golden_farm_hoe")
 assert(Storage.PickupGain(pack,pickedHoe,0)==0,"a different player's tool cannot settle the pickup")
+
+-- Ice from a home crystalizer has a cold destination even if the stash
+-- already contains ice intended for another job.
+do
+    local Ice=require("wicker_crystal_ice")
+    local yes,no=function() return true end,function() return false end
+    require("wicker_field_safety").SafeAt=yes
+    TUNING.DEERCLOPSEYEBALL_SENTRYWARD_ROCK_ICE_MAX_DENSITY_RAD=12
+    ACTIONS.MINE={id="MINE"}
+    local house,pack=setup(3)
+    local ward,rock=obj("deerclopseyeball_sentryward"),obj("rock_ice_temperature")
+    ward.IsInLimbo,rock.IsInLimbo=no,no
+    rock.components.workable={CanBeWorked=yes,GetWorkAction=function() return ACTIONS.MINE end}
+    local fridge,plain=store("icebox",1),store("treasurechest",2)
+    local c=fridge.components.container
+    local existing=item("ice",20)
+    c:put(existing)
+    local scene={rock}
+    TheSim.FindEntities=function() return scene end
+    house.nearby,house.stores={ward},{plain,fridge}
+    local function plan()
+        local result
+        Ice.Observe(house,{home=house.materialHome},function(v,kind,id,_,_,_,p)
+            assert(kind=="crystal_ice" and id=="ice")
+            p.entity=v;result=p
+        end,yes)
+        return result
+    end
+    assert(not plan(),"do not mine when the fridge is full")
+    existing.count=14
+    rock.prefab="rock_ice"
+    assert(not plan(),"natural glaciers do not count")
+    rock.prefab="rock_ice_temperature"
+    rock.pos=point(13,0)
+    assert(not plan(),"the boulder must be inside the native spawn radius")
+    rock.pos=point(6,0)
+    assert(plan().stage=="mine")
+    ward.pos=point(35,0);rock.pos=point(36,0)
+    assert(not plan(),"no trip to a wild crystalizer")
+    ward.pos,rock.pos=point(0,0),point(7,0)
+    local carried=item("ice",3)
+    pack:put(carried)
+    local drop=item("ice",2)
+    drop.components.inventoryitem.canbepickedup=true
+    drop.IsInLimbo=no;drop.pos=point(7,1)
+    scene[2]=drop
+    house.pickup=function(_,v,valid,collected,label)
+        assert(label=="COLLECT_CRYSTAL_ICE" and v==drop and valid())
+        carried.count=carried.count+2;scene[2]=nil;collected(2)
+        return true
+    end
+    assert(Ice.Work(house,plan()) and plan().stage=="chill")
+    assert(Ice.Work(house,plan()))
+    c.claimed=true
+    assert(not finish(house) and not plan() and carried.count==5,"respect a teammate opening the fridge")
+    c.claimed=false
+    assert(Ice.Work(house,plan()) and finish(house))
+    assert(carried.count==3 and existing.count==16 and not house.crystalIce)
+    assert(plan().stage=="mine","resume mining only after refrigerating this load")
+    print("PASS crystalizer radius, full/busy fridge, extra ice merged into a stack, counted delivery before mining")
+end

@@ -9,7 +9,8 @@ local function yes() return true end
 
 EQUIPSLOTS = {HEAD="head", HANDS="hands", BODY="body"}
 ACTIONS = {EQUIP={id="EQUIP"}}
-TUNING = {WATERPROOFNESS_HUGE=.9, WATERPROOFNESS_MED=.5, TORCH_RADIUS={2,3,4,5}}
+TUNING = {WATERPROOFNESS_HUGE=.9, WATERPROOFNESS_MED=.5, TORCH_RADIUS={2,3,4,5},
+    SEG_TIME=30, DAY_SEGS_DEFAULT=10, DUSK_SEGS_DEFAULT=4, NIGHT_SEGS_DEFAULT=2, TOTAL_DAY_TIME=480}
 package.loaded.cooking = {}
 package.loaded["prefabs/farm_plant_defs"] = {PLANT_DEFS={}}
 local House = require("wicker_housework")

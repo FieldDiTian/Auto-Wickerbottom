@@ -5,12 +5,16 @@ local function bulbs(h,s,o)
     local exp=require("wicker_bulb_expedition")
     local travel=TheWorld.components.wicker_shard_travel
     local p=s.bulbExpedition
+    if p then h.bulbForecast=nil end
     if travel and travel.trip then
         if not p then return false,"等候安全的返程路线 / Waiting for a safe return route" end
         local acted,reason=exp.Work(h,s,p)
         -- Closing a single cave excursion is not a delivery receipt. Larger
         -- orders can take several trips and a shortage can force an early return.
-        if acted=="completed" then return false,reason end
+        if acted=="completed" then
+            if o.remaining<=0 then return "done","荧光果已入家中冰箱 / Delivered to the home ice box" end
+            return false,reason
+        end
         if not acted and not reason and p.stage=="open" then
             reason="打不开堵住的洞口，等待可用的镐子、制镐材料或可达站位 / Waiting for a pickaxe, materials or access to the plugged sinkhole"
         end
@@ -35,6 +39,19 @@ local function bulbs(h,s,o)
         end
         return false,"等候冰箱空位 / Waiting for room in a home ice box"
     end
+    -- A Guide order owns the worker, including making space for its cargo.
+    -- Count compatible stacks as well as empty slots. A partial stack can
+    -- otherwise send her down for a single bulb, or strand a two-bulb pick.
+    if h.deposit and h.storagePlan and fuel.BulbPackRoom then
+        local room=fuel.BulbPackRoom(h)
+        local wanted=math.min(80,o.remaining+2)
+        if room<wanted then
+            local unload=h:storagePlan("tidy")
+            if unload and (unload.makesRoom or room==0) then
+                if h:deposit("tidy") then return true end
+            end
+        end
+    end
     if step then return fuel.Work(h,s,step) end
     if p then
         local acted,reason=exp.Work(h,s,p)
@@ -44,6 +61,20 @@ local function bulbs(h,s,o)
             else reason=p.reason end
         end
         return acted,reason
+    end
+    local risk=s.bulbClimate
+    if risk then
+        local previous=h.bulbForecast
+        if not previous or previous.order~=o.id or previous.direction~=risk.direction then
+            h.bulbForecast={order=o.id,direction=risk.direction}
+            print(string.format("[Wickerbot] BULB_CLIMATE order=%d risk=%s surface=%ds body=%.1f projected=%.1f",
+                o.id,risk.direction,risk.seconds,h.actor.components.temperature:GetCurrent(),risk.projected))
+        end
+        if not risk.deferGear then
+            local acted=require("wicker_survival").PrepareClimate(h,s.home,risk)
+            if acted then return acted end
+        end
+        return false,s.bulbWait,"home_access"
     end
     return false,s.bulbWait or "等待可达的成熟荧光花 / Waiting for a reachable ripe light flower"
 end
@@ -88,8 +119,8 @@ local function beefalo(h,s)
     if trainee and (not TheWorld.state.isday or s.need or s.hounds) then
         return false,"等候可照料的时机 / Waiting for a safe care window"
     end
-    if trainee then return "done","牛已检查，当前照料已结束 / The trainee currently needs no further care" end
-    if domesticated then return "done","家里的牛已驯服 / Home beefalo already domesticated" end
+    if trainee then return "done","牛已检查，当前照料已结束 / The trainee currently needs no further care","skipped" end
+    if domesticated then return "done","家里的牛已驯服 / Home beefalo already domesticated","skipped" end
     return false,"家里还未找到在训的牛 / Waiting for a home training beefalo"
 end
 

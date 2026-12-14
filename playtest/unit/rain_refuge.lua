@@ -68,6 +68,14 @@ assert(Dark.NeedsEquippedLight(actor,torch,{prefab="umbrella",components={}}),
 hat.active=true
 assert(not Dark.NeedsEquippedLight(actor,torch,{prefab="umbrella",components={}}))
 hat.active=false
+-- Gear without fuel, such as the Celestial Crown, is judged the same way.
+local crown=stock("alterguardianhat",0)
+inv.equipslots.head=crown
+assert(Dark.NeedsEquippedLight(actor,torch,{prefab="pickaxe",components={}}))
+assert(not Dark.NeedsEquippedLight(actor,torch,crown),"light for light is a fair swap")
+crown.active=true
+assert(not Dark.NeedsEquippedLight(actor,torch,nil),"the crown still lights her")
+inv.equipslots.head=hat
 
 ambient=yes
 local player=stock("wilson",1)

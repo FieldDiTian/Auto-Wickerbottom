@@ -57,6 +57,7 @@ Homeostasis.Horizon=120
 
 -- Dangers that pre-empt a command whatever the vitals: each kills quickly.
 local lethal={fire=true,dark=true,brightshade=true}
+local underAttack={pursuit=true,pond_animals=true,mutant_bird=true}
 
 function Homeostasis.Evaluate(v,ctx)
     ctx=ctx or {}
@@ -133,7 +134,7 @@ function Homeostasis.Evaluate(v,ctx)
     -- Freezing or overheating costs health every second and is quick to stop.
     -- Keep enough health in reserve to survive one darkness hit at night.
     elseif (danger=="cold" or danger=="hot") and (v.health.pct<.8 or deathTTC<60) then override,why=true,danger
-    elseif (danger=="pursuit" or danger=="pond_animals") and v.health.pct<.35 then override,why=true,"injured_pursuit"
+    elseif underAttack[danger] and v.health.pct<.35 then override,why=true,"injured_pursuit"
     elseif deathTTC<20 then override,why=true,"health_drop" end
 
     local top=ranked[1]
@@ -158,7 +159,7 @@ end
 -- threshold, so the danger itself flickers.
 function Homeostasis.Hold(held,result,danger,lingering)
     if held and (danger==held or lingering
-        or held=="injured_pursuit" and (danger=="pursuit" or danger=="pond_animals")) then
+        or held=="injured_pursuit" and underAttack[danger]) then
         return true,held
     end
     if result and result.override then return true,result.overrideKind end

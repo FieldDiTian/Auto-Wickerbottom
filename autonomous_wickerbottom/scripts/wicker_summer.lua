@@ -323,6 +323,7 @@ function Summer.Recipe(h,home)
     for _,name in ipairs(shade) do
         if h:held(name) or (stock[name] or 0)>h:reserved(name) then haveShade=true;break end
     end
+    if not haveShade and require("wicker_recovery").Existing(h,"eyebrellahat") then haveShade=true end
     if not haveShade then
         local mod=h.actor.components.builder.ingredientmod
         local torch=GetValidRecipe("torch")

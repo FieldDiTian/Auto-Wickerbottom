@@ -30,35 +30,58 @@ local function collect(h,o,row,receipt,pot)
     end
 end
 
--- Put a collected dish in the ice box, or any home container with room.
--- With nowhere to put it she keeps it.
-local function deliver(h,o,row)
-    local id=row.dish
+-- Each receipt protects the stack already carried at harvest time. Process
+-- larger baselines first so depositing one dish never hides the next one.
+local function portion(inv,row)
+    local _,held=inv:Has(row.dish,1)
+    return math.min(row.due,math.max(0,held-row.keep))
+end
+
+local function destination(h,row)
     local inv=h.actor.components.inventory
-    local _,held=inv:Has(id,1)
-    local n=math.min(row.due,math.max(0,held-row.keep))
-    if n==0 then row.phase="lost";return false end
+    local n=portion(inv,row)
+    if n==0 then row.phase="lost";return end
     for _,src in ipairs({inv,inv:GetOverflowContainer()}) do
         for slot=1,src:GetNumSlots() do
             local item=src:GetItemInSlot(slot)
-            if item and item.prefab==id and not item.components.inventoryitem.islockedinslot then
+            if item and item.prefab==row.dish and not item.components.inventoryitem.islockedinslot then
                 local dest=Storage.Destination(h,item,n,"icebox") or Storage.Destination(h,item,n)
-                if not dest then row.phase="kept";return false end
-                return h:atContainer(dest,function()
-                    local _,now=inv:Has(id,1)
-                    local count=math.min(row.due,math.max(0,now-row.keep))
-                    local moved=count>0 and Storage.Put(h,src,slot,item,dest,count) or 0
-                    if moved<=0 then return false end
-                    row.due,row.delivered=row.due-moved,(row.delivered or 0)+moved
-                    if row.due==0 then row.phase="stored" end
-                    return true
-                end,function() return active(o) and Storage.Usable(h,dest) and item:IsValid() and src:GetItemInSlot(slot)==item end,
-                "CHILL_ORDERED_DISH")
+                if not dest then row.phase="kept";return end
+                return dest,src,slot,item,n
             end
         end
     end
     row.phase="lost"
-    return false
+end
+
+local function deliver(h,o,rows)
+    table.sort(rows,function(a,b)
+        if a.dish~=b.dish then return a.dish<b.dish end
+        return a.keep>b.keep
+    end)
+    for _,row in ipairs(rows) do
+        local dest=destination(h,row)
+        if dest then
+            local function valid()
+                return active(o) and dest:IsValid() and Storage.Usable(h,dest)
+            end
+            return h:atContainer(dest,function()
+                local moved=false
+                for _,r in ipairs(rows) do
+                    while r.phase=="carried" and valid() do
+                        local store,src,slot,item,n=destination(h,r)
+                        if store~=dest then break end
+                        local put=Storage.Put(h,src,slot,item,dest,n)
+                        if put<=0 then break end
+                        moved=true
+                        r.due,r.delivered=r.due-put,(r.delivered or 0)+put
+                        if r.due==0 then r.phase="stored" end
+                    end
+                end
+                return moved
+            end,valid,"CHILL_ORDERED_DISH")
+        end
+    end
 end
 
 -- Plan the next round for the free pots. nil,true while the solver is still
@@ -81,39 +104,46 @@ function Cook.Work(h,s,o)
     for _,r in pairs(meals and meals.pending or {}) do
         if r.orderId==o.id and r.orderBatch then pending[r.orderBatch]=r end
     end
-    -- Collect finished pots and put the dishes away first: that frees pots.
-    local busy=false
-    local keys={}
-    for key in pairs(o.cook) do keys[#keys+1]=key end
-    table.sort(keys,function(a,b) return tonumber(a)<tonumber(b) end)
-    for _,key in ipairs(keys) do
-        local row=o.cook[key]
-        if row.phase=="carried" then
-            if deliver(h,o,row) then return true end
-            if row.phase=="carried" then busy=true end
-        elseif row.phase=="cooking" then
-            local r=pending[key]
-            local pot=r and Ents[r.guid]
-            if pot and pot:IsValid() and pot.components.stewer.product==row.dish then
-                if pot.components.stewer:IsDone() and collect(h,o,row,r,pot) then return true end
-                busy=true
-            else row.phase="lost" end
-        end
-    end
-    -- Gather and fill the current round.
+    -- An early finish must not pull her away from a round in progress.
     local job=h.cookJob
     if job and (job.intent~="order" or job.orderId~=o.id) then job=nil end
     local function valid() return active(o) and h.cookJob==job end
     if job then
-        local result=Cooking.Run(h,job,valid)
-        if result then return true end
+        if Cooking.Run(h,job,valid) then return true end
         h.cookJob=nil
     end
     if s.partialPot then return require("wicker_partial_pot").Work(h,s.partialPot) end
+
+    local busy,soon=false,false
+    local ready,carried={},{}
+    for key,row in pairs(o.cook) do
+        if row.phase=="carried" then
+            carried[#carried+1]=row
+        elseif row.phase=="cooking" then
+            local r=pending[key]
+            local pot=r and Ents[r.guid]
+            if pot and pot:IsValid() and pot.components.stewer.product==row.dish then
+                busy=true
+                if pot.components.stewer:IsDone() then
+                    ready[#ready+1]={row=row,receipt=r,pot=pot,distance=h.actor:GetDistanceSqToInst(pot)}
+                elseif pot.components.stewer.GetTimeToCook and pot.components.stewer:GetTimeToCook()<=6
+                    and not pot.components.container:IsOpenedByOthers(h.actor) and h:canReceive(row.dish) then
+                    soon=true
+                end
+            else row.phase="lost" end
+        end
+    end
+    -- Start the available pots together. Once collection has started, sweep
+    -- the other ready pots before returning to the fridge for the next round.
     local stoves=Cooking.FreePots(h)
-    if #stoves>0 then
+    if #stoves>0 and #carried==0 then
         local round,searching=plan(h,o,stoves)
-        if searching then return false,"检查配方 / Checking recipes" end
+        if searching then
+            -- The solver's budget resets next frame. Walking away or waiting
+            -- three seconds for every slice leaves the entire kitchen idle.
+            if h.wakeForDecision then h.wakeForDecision();return "continue" end
+            return false,"检查配方 / Checking recipes"
+        end
         if round then
             job=Job.New("order",round,{orderId=o.id,label="COOK_ORDERED_DISH",started=function(receipt,p,pot)
                 Job.Started(o,receipt.receipt,pot.components.stewer.product)
@@ -122,9 +152,24 @@ function Cook.Work(h,s,o)
             print(string.format("[Wickerbot] COOK_ORDER round pots=%d",#round.pots))
             if Cooking.Run(h,job,valid) then return true end
             h.cookJob=nil
-            return false,"食材有变，重新规划 / Ingredients changed; planning again"
+            if #ready==0 then return false,"检查可用食材和背包空间 / Checking ingredients and pack space" end
         end
     end
+    table.sort(ready,function(a,b)
+        if a.distance~=b.distance then return a.distance<b.distance end
+        return a.pot.GUID<b.pot.GUID
+    end)
+    for _,r in ipairs(ready) do
+        if collect(h,o,r.row,r.receipt,r.pot) then return true end
+    end
+    -- Lids open a few seconds apart, so dishes finish a few seconds apart.
+    -- Keep the load together while another accessible pot is nearly ready.
+    -- Deliver now if the pack is full or a ready pot cannot be collected.
+    if #carried>0 and not (soon and #ready==0 and not s.full) then
+        if deliver(h,o,carried) then return true end
+        return false,"检查剩余菜品和存放空间 / Checking remaining dishes and storage"
+    end
+    if #ready>0 and s.full and h:deposit() then return true end
     if busy then
         return false,string.format("等候出锅，已做 %d 锅 / Waiting for the pots, %d made",o.made or 0,o.made or 0)
     end
