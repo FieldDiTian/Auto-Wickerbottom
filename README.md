@@ -116,6 +116,14 @@ To dismiss her, stand beside her, pick up the Guide on your cursor, hold Force A
 
 If Wickerbottom disappears, use a new Singularity on the surface or in the caves once her owning shard confirms that both the character and her saved record are gone. A ghost, an offline character with a saved record, or a character in transit still occupies the slot. If the caves last owned her, they must reconnect to confirm the loss.
 
+## 报告奶奶的异常 / Report an issue
+
+发现奶奶的行为不对时，持书人打开指南，在「查看或撤回指令」中点一次「报告异常」。系统消息会显示编号，请保留这个编号。她会继续原来的任务。日志保存在奶奶所在分片的服务器上，不会自动上传。关闭「机器人调试日志」也会关闭此功能。
+
+Open the Guide, choose **View or cancel order**, then click **Report issue** once. Keep the ID in the system message. Wickerbottom continues her current task. Reports stay on the server shard that owns her. Turning off **Bot debug log** disables recording and reports.
+
+[查看现场记录和并行复测方法 / Inspect the trace and run parallel tests](playtest/README.md#decision-trace)
+
 ## 架构 / Architecture
 
 [从决策到原版动作的 12 张逻辑图 / 12 diagrams from decisions to actions](docs/ROBOT_LOGIC.md) · [架构复测 / Verification](docs/ARCHITECTURE_AUDIT.md)

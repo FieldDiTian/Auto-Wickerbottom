@@ -1,0 +1,265 @@
+-- Shard-local diagnostics only. Never call a planner, test a route or take a
+-- second action to explain an existing decision. Keep immutable JSON lines,
+-- not entities, closures or references to mutable jobs.
+local Recorder={}
+local state
+local BEFORE,AFTER,SLOTS=60,30,8
+local RATE=12
+
+local function scalar(v)
+    if type(v)=="number" then
+        if v==v and math.abs(v)<math.huge then return v end
+    elseif type(v)=="string" then
+        return (v:gsub("%c"," "))
+    elseif type(v)=="boolean" then return v end
+end
+
+local function fields(src,list)
+    if type(src)~="table" then return end
+    local out={}
+    for k in list:gmatch("%S+") do out[k]=scalar(src[k]) end
+    return out
+end
+
+local function encode(row)
+    local json=require("json")
+    return (json.encode_compliant or json.encode)(row)
+end
+
+local function warn(err)
+    if state and not state.warned then
+        state.warned=true
+        print("[Wickerbot] RECORDER error "..tostring(err))
+    end
+end
+
+local function safe(fn,...)
+    if not state then return end
+    local ok,value=pcall(fn,...)
+    if not ok then warn(value);return end
+    return value
+end
+
+local function context()
+    local owner=state.world.components.wicker_survivor
+    local order=owner and owner.playerOrder
+    local m=owner and owner.machine
+    local current=m and m.current
+    return {order=order and order.id,command=order and order.kind,phase=m and m.phase,
+        task=current and current.id,run=current and current.run,queued=owner and owner.orderQueue and #owner.orderQueue or 0}
+end
+
+local function event(kind,row)
+    local now=GetTime()
+    local second=math.floor(now)
+    local slot=second%(BEFORE+1)+1
+    local b=state.buckets[slot]
+    if not b or b.second~=second then
+        b={second=second,lines={}}
+        state.buckets[slot]=b
+    end
+    state.seq=state.seq+1
+    row.seq,row.sim,row.type,row.context=state.seq,now,kind,context()
+    row.day=(state.world.state.cycles or 0)+1
+    row.phase=state.world.state.phase
+    row.shard,row.session=state.shard,state.session
+    if state.batch then
+        row.batch,row.replica=state.batch,state.replica
+    end
+    -- Under an action storm keep the beginning and most recent event of
+    -- each second. The sequence and dropped counts expose any gaps.
+    if #b.lines>=RATE then
+        b.dropped=(b.dropped or 0)+1
+        row.dropped=b.dropped
+    end
+    local wire=encode(row)
+    b.lines[math.min(RATE,#b.lines+1)]=wire
+    for _,r in pairs(state.pending) do
+        if math.floor(r.at)==second and #r.tail<RATE then r.tail[#r.tail+1]=wire end
+    end
+    if state.batch then print("[WickerTrace] "..wire) end
+end
+
+local function window(first,last)
+    local lines={}
+    for sec=math.floor(first),math.floor(last) do
+        local b=state.buckets[sec%(BEFORE+1)+1]
+        if b and b.second==sec then
+            for _,wire in ipairs(b.lines) do lines[#lines+1]=wire end
+        end
+    end
+    return table.concat(lines,",")
+end
+
+-- Serialize writes per file so an earlier asynchronous save cannot replace a
+-- completed capture. In particular a player can quit during the post-window.
+local function write(s,file,data)
+    if s.writing[file] then s.nextWrite[file]=data;return end
+    s.writing[file]=true
+    local ok,err=pcall(function()
+        TheSim:SetPersistentString(file,data,false,function(success)
+            s.writing[file]=nil
+            local queued=s.nextWrite[file]
+            s.nextWrite[file]=nil
+            if success==false then print("[Wickerbot] RECORDER write failed "..file) end
+            if queued then write(s,file,queued) end
+        end)
+    end)
+    if not ok then s.writing[file]=nil;error(err) end
+end
+
+local function save(file,events,report,complete)
+    local header=encode({schema=1,version=state.version,session=state.session,shard=state.shard,
+        batch=state.batch,replica=state.replica,saved=GetTime(),id=report and report.id,
+        marked=report and report.at,reason=report and report.reason,complete=complete})
+    write(state,file,'{"meta":'..header..',"events":['..events..']}')
+end
+
+local function finish(r)
+    if state.pending[r.file]~=r then return end
+    local post=window(math.floor(r.at)+1,math.min(GetTime(),r.at+AFTER))
+    local all=r.before..(#r.tail>0 and ","..table.concat(r.tail,",") or "")..(post~="" and ","..post or "")
+    save(r.file,all,r,true)
+    state.pending[r.file]=nil
+end
+
+local function mark(reason)
+    local s,now=state,GetTime()
+    if s.last[reason] and now-s.last[reason]<5 then return s.lastID[reason] end
+    s.serial=s.serial+1
+    local id=s.session.."-"..s.serial
+    local file=string.format("wicker_report_%02d.json",(s.serial-1)%SLOTS+1)
+    event("marker",{id=id,reason=reason})
+    local r={at=now,reason=reason,id=id,file=file,before=window(now-BEFORE,now),tail={}}
+    save(file,r.before,r,false)
+    s.pending[file]=r
+    s.last[reason],s.lastID[reason]=now,id
+    s.world:DoTaskInTime(AFTER,function()
+        if state==s then safe(finish,r) end
+    end)
+    print("[Wickerbot] REPORT "..id.." reason="..reason.." file="..file)
+    return id
+end
+
+function Recorder.Report()
+    if not state then return false,"调试记录已关闭 / Debug recording is off" end
+    local id=safe(mark,"guide")
+    if not id then return false,"无法标记，请查看服务器日志 / Could not mark, check the server log" end
+    return true,"已标记异常 / Issue marked · "..id
+end
+
+function Recorder.Fault(name)
+    assert(TheNet:IsDedicated() and TheNet:IsDedicatedOfflineCluster() and state and state.batch)
+    return mark("fault_"..name)
+end
+
+function Recorder.Enabled() return state~=nil end
+
+function Recorder.Trial(batch,replica)
+    assert(TheNet:IsDedicated() and TheNet:IsDedicatedOfflineCluster() and state)
+    state.batch,state.replica=batch,replica
+    state.session=batch.."-"..replica.."-"..state.session
+    event("trial",{version=state.version})
+end
+
+function Recorder.Note(kind,data)
+    safe(event,kind,data)
+end
+
+local function plan(s,now,ranked,rejected,checks,chosen)
+    local candidates={}
+    for i,o in ipairs(ranked) do
+        local row=fields(o,"id tier priority score eta risk cost reason goal travelPenalty continues deferred")
+        row.status=o==chosen and "dispatch" or checks[o] or "not_reached"
+        local t=o.target
+        if type(t)=="table" then
+            row.target=fields(t,"kind stage name action quantity distance x z")
+            row.target.prefab=t.entity and t.entity.prefab or nil
+            row.target.guid=t.entity and t.entity.GUID or nil
+        end
+        candidates[i]=row
+    end
+    event("plan",{chosen=chosen and chosen.id or "wait",candidates=candidates,rejected=rejected,
+        perception=fields(s,"danger commandVeto need homeDistance speed lightSeconds foodSeconds untilDark full hounds"),
+        vitals=fields(now,"x z homeX homeZ health hunger sanity temperature wetness light season rain ghost")})
+end
+
+function Recorder.Plan(...) safe(plan,...) end
+
+local function record(entry)
+    local row=fields(entry,"event task run reason action target goal confirmed retry actionSeconds elapsed")
+    -- The worker may have already cleared the order or promoted the next
+    -- one when the machine publishes the terminal task event.
+    if row.task=="player_order" and row.run then
+        if state.orderRun~=row.run then
+            state.orderRun,state.order=row.run,context().order
+        end
+        row.order=state.order
+    end
+    row.trace=fields(entry.trace,"guid x z item")
+    local at=entry.at
+    row.vitals=fields(at,"x z health hunger sanity temperature wetness light")
+    if at and at.bag then
+        local changes,old={},state.bag
+        for k,n in pairs(at.bag) do
+            if old[k]~=n then changes[k]=n-(old[k] or 0) end
+        end
+        for k,n in pairs(old) do if not at.bag[k] then changes[k]=-n end end
+        if next(changes) then row.items=changes end
+        state.bag=at.bag
+    end
+    event("task",row)
+    if entry.event=="step" and entry.action=="EQUIP_CLIMATE_GEAR" and entry.target then
+        local seq=state.gear
+        local now=GetTime()
+        if seq.run~=entry.run or seq.last==entry.target or seq.prior and seq.prior~=entry.target
+            or seq.start and now-seq.start>3 then
+            seq={run=entry.run,start=now,n=0}
+            state.gear=seq
+        end
+        seq.n,seq.prior,seq.last=seq.n+1,seq.last,entry.target
+        if seq.n==6 and state.loopRun~=entry.run then
+            state.loopRun=entry.run
+            mark("gear_loop")
+        end
+    else state.gear={} end
+end
+
+function Recorder.Task(entry) safe(record,entry) end
+function Recorder.Death(entry)
+    safe(event,"death",fields(entry,"cause stimulus source task action x z"))
+    safe(mark,"death")
+end
+
+local function sample()
+    local owner=state.world.components.wicker_survivor
+    local a=owner and owner.actor
+    if not a or not a:IsValid() then return end
+    local c=a.components
+    local p=a:GetPosition()
+    local eq={}
+    for slot,item in pairs(c.inventory.equipslots or {}) do eq[tostring(slot)]=item.prefab end
+    local wait=owner:GetStatus().waiting
+    event("state",{x=p.x,z=p.z,hp=c.health.currenthealth,hunger=c.hunger.current,sanity=c.sanity.current,
+        temperature=c.temperature:GetCurrent(),equipment=eq,bag=state.bag,
+        wait=type(wait)=="table" and scalar(wait.reason or wait.signal) or scalar(wait)})
+end
+
+function Recorder.Flush()
+    if not state or state.seq==state.flushed then return end
+    local now=GetTime()
+    safe(save,"wicker_decisions.json",window(now-BEFORE,now))
+    state.flushed=state.seq
+end
+
+function Recorder.Install(world,version,enabled)
+    state=nil
+    if not enabled or not world or not world.DoTaskInTime then return end
+    local shard=(world.prefab=="cave" or world:HasTag("cave")) and "Caves" or "Master"
+    local s={world=world,version=version,shard=shard,session=shard.."-"..os.time(),
+        buckets={},seq=0,flushed=0,serial=0,bag={},gear={},writing={},nextWrite={},pending={},last={},lastID={}}
+    state=s
+    world:DoPeriodicTask(2,function() if state==s then safe(sample) end end)
+end
+
+return Recorder

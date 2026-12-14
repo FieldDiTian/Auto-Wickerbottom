@@ -49,6 +49,7 @@ local submenus = {
         {"home_area", "把这里也当作家来维护（半径一格地皮，再标一次取消）", "Look after this spot as home (one turf; mark again to clear)", "homesign.tex"},
         {"avoid_area", "以后干活和走路都避开这里（半径一格地皮，再标一次取消）", "Keep out of this spot for work and walking (one turf; mark again to clear)", "trap_teeth.tex"},
         {"collect", "收纳并整理这里的物品（半径一格地皮；背包直接背上）", "Collect and put away the items here (one turf; a backpack is worn)", "backpack.tex"},
+        {"report", "报告异常（保存奶奶的决策记录）", "Report issue (save her decision trace)", "featherpencil.tex"},
     },
     farm_menu = {
         {"till", "锄这片田", "Till this area", "golden_farm_hoe.tex"},
@@ -382,6 +383,7 @@ local iconFit = {
     standby = {70, 0, 3},
     status = {82, 0, 3},
     cancel = {70, 0, 3},
+    report = {72, 0, 3},
 }
 
 -- The idle builds include invisible equipment symbols in GetVisualBB().
@@ -511,7 +513,7 @@ local function attachMenu(button, parent, rows, inst, index, casts)
     local wheel = inst.components.spellbook
     local children = {}
     local radius = parent=="beefalo_menu" and 136 or 92
-    if parent=="read_menu" then radius = math.max(92, #rows*11) end
+    if parent=="read_menu" or parent=="manage_menu" then radius = math.max(92, #rows*11) end
     button.nestedwheel = {name="wicker_"..parent:gsub("_menu$",""),items=children,r=radius,f=radius+5}
     for i,row in ipairs(rows) do
         local kind, choice = row[1], row.choice

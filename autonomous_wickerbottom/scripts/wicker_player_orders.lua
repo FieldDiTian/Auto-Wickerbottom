@@ -182,6 +182,7 @@ function Orders.SyncStandby()
 end
 
 function Orders.Control(kind)
+    if kind=="report" then return require("wicker_recorder").Report() end
     local owner=state()
     local o,actor=owner.playerOrder,owner.actor
     local travel=TheWorld.components.wicker_shard_travel
@@ -266,6 +267,13 @@ end
 function issue(owner,player,quill,kind,args)
     local o,actor=owner.playerOrder,owner.actor
     local travel=TheWorld.components.wicker_shard_travel
+    if kind=="report" then
+        if travel and travel.forwardGuide and travel.forwardGuide(player,kind) then return true end
+        if travel and not travel:OwnsPlayer() and not actor then
+            return false,"暂时联系不到奶奶所在的分片 / Her shard is unavailable"
+        end
+        return Orders.Control(kind)
+    end
     if kind=="online" then
         if not travel then return false,"本分片不可用 / Shard unavailable" end
         return travel:SetOnline(true,player)

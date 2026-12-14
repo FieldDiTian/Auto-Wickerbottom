@@ -16,6 +16,9 @@ local Survivor = Class(function(self, inst)
 end)
 
 local function logIncident(entry)
+    if entry.kind=="death" and entry.entity=="wickerbottom" then
+        require("wicker_recorder").Death(entry)
+    end
     print(string.format("[Wickerbot] INCIDENT %s entity=%s cause=%s source=%s stimulus=%s day=%d phase=%s at=%.1f,%.1f task=%s action=%s",
         entry.kind,entry.entity,tostring(entry.cause),entry.source or "-",entry.stimulus or "-",entry.day,tostring(entry.phase),
         entry.x,entry.z,entry.task or "-",entry.action or "-"))
@@ -78,6 +81,7 @@ function Survivor:Record(event,task,reason,observation)
     if event=="selected" or event=="completed" or event=="failed" or event=="interrupted" then entry.intent=task.intent end
     if #self.history>=128 then table.remove(self.history,1) end
     table.insert(self.history,entry)
+    require("wicker_recorder").Task(entry)
     print(string.format("[Wickerbot] TASK %s %s cause=%s confirmed=%d action=%s run=%s target=%s day=%s",
         task.id,event,tostring(reason),task.confirmed or 0,entry.action or "-",tostring(task.run or "-"),
         tostring(entry.target or "-"),tostring(observation and observation.day and observation.day+1 or "-")))

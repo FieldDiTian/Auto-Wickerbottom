@@ -22,6 +22,7 @@ local Planning=require("robot/planning")
 local Actuator=require("robot/actuator")
 local signature=require("robot/task_inputs")
 local Dispatch=require("wicker_worker_dispatch")
+local Recorder=require("wicker_recorder")
 
 local Brain = {}
 Brain.__index = Brain
@@ -243,7 +244,7 @@ function Brain:Step()
     self.passRan=true
     local s,now=Observation.Build(self,home,danger,threat,raid,control)
     local model=TheWorld.components.wicker_experience
-    local ranked,byID=Planning.Rank(self,s,now,model)
+    local ranked,byID,rejected=Planning.Rank(self,s,now,model)
     self:UpdateStep(byID,now)
     local plan=Planning.Sequence(self,s,now,ranked,byID)
     local eligible,readiness,observedGoal=plan.eligible,plan.readiness,plan.observedGoal
@@ -334,14 +335,19 @@ function Brain:Step()
         print(string.format("[Wickerbot] DECIDE %s %s from=%s reason=%s | %s",why,o.id,
             tostring(m.current and m.current.id or self.lastDecided or "-"),tostring(o.reason),table.concat(parts," ")))
     end
+    local checks=rejected and {}
     for _,o in ipairs(ranked) do
         local key=readiness(o)
-        if eligible(o) and m:Available(o.id,key) then
+        local admitted,why=eligible(o)
+        local ready=admitted and m:Available(o.id,key)
+        if checks then checks[o]=ready and "tried" or (admitted and "backoff" or why or "ineligible") end
+        if ready then
             if (not m.current or m.current.id~=o.id) and self.lastDecided~=o.id then
                 decideLine(o,"take")
                 self.lastDecided=o.id
             end
             m:Consider(o,now)
+            if checks then Recorder.Plan(s,now,ranked,rejected,checks,o) end
             local swing=self.swing
             if swing and not swing.ready and GetTime()<swing.at and Actuator.SameSwing(self,swing)
                 and not (danger or s.retreat or s.raid or s.playerOrder and s.playerOrder.cancel) then
@@ -388,6 +394,7 @@ function Brain:Step()
             end
         end
     end
+    if checks then Recorder.Plan(s,now,ranked,rejected,checks) end
     m:Wait(home~=nil,danger)
 end
 

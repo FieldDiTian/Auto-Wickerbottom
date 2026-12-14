@@ -195,7 +195,37 @@ return function(ui)
     number(80);ui.flush("issue")
     local bulbOrder=check("bulbs",{quantity=80,remaining=80})
     local manage=ui.wheel.items[10]
-    assert(manage.nestedwheel.name=="wicker_manage" and #manage.nestedwheel.items==11 and not manage.execute)
+    assert(manage.nestedwheel.name=="wicker_manage" and #manage.nestedwheel.items==12 and not manage.execute)
+    do
+        local recorder=require("wicker_recorder")
+        local saved,after={},nil
+        local oldTime,oldPeriodic,oldTag=TheWorld.DoTaskInTime,TheWorld.DoPeriodicTask,TheWorld.HasTag
+        TheWorld.DoTaskInTime=function(_,dt,fn) assert(dt==30);after=fn end
+        TheWorld.DoPeriodicTask=noop
+        TheWorld.HasTag=no
+        TheSim.SetPersistentString=function(_,key,data,_,done) saved[key]=data;done(true) end
+        recorder.Install(TheWorld,"test",true)
+        held[1]=nil
+        assert(not orders.Issue(player,book,"report",{}) and not after)
+        held[1]=book
+        local peer
+        TheWorld.components.wicker_shard_travel={forwardGuide=function(p,kind)
+            assert(p==player)
+            peer=kind
+            return true
+        end}
+        assert(orders.Issue(player,book,"report",{}) and peer=="report" and not after)
+        TheWorld.components.wicker_shard_travel=nil
+        ui.choose(10,12);ui.flush("issue")
+        assert(state.playerOrder==bulbOrder and not bulbOrder.cancel and not state.moveOrder)
+        assert(after and messages[#messages]:find("Issue marked",1,true))
+        assert(saved["wicker_report_01.json"]:find('"command":"bulbs"',1,true))
+        after()
+        assert(saved["wicker_report_01.json"]:find('"complete":true',1,true))
+        recorder.Install(TheWorld,"test",false)
+        TheWorld.DoTaskInTime,TheWorld.DoPeriodicTask,TheWorld.HasTag=oldTime,oldPeriodic,oldTag
+        TheSim.SetPersistentString=nil
+    end
     ui.choose(10,1);ui.flush("issue")
     assert(state.playerOrder==bulbOrder and messages[#messages]:find("0/80",1,true))
     ground(10,3)

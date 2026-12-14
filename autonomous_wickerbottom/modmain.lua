@@ -102,7 +102,12 @@ end)
 -- Only the shard that validated possession of the Guide can send this RPC.
 -- Ground casts and material handovers still run beside their actual targets.
 AddShardModRPCHandler(shardNS,"guide_control",function(id,kind,userid,session)
-    if (kind~="status" and kind~="cancel") or G.TheWorld.meta.session_identifier~=session then return end
+    if (kind~="status" and kind~="cancel" and kind~="report") or G.TheWorld.meta.session_identifier~=session then return end
+    if kind=="report" and not G.TheWorld.components.wicker_shard_travel:OwnsPlayer() then
+        SendModRPCToShard(GetShardModRPC(shardNS,"guide_reply"),G.tostring(id),userid,
+            "奶奶正在切换分片，请稍后再试 / Shard changed, please retry")
+        return
+    end
     local orders=require("wicker_player_orders")
     local ok,message=orders.Control(kind)
     if ok==nil then ok,message=orders.NoOrder(kind) end

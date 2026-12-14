@@ -22,6 +22,8 @@ import time
 from urllib.parse import quote
 from urllib.request import urlopen
 
+import behavior_audit
+from behavior_rules import FAULTS
 from training_stats import summarize, world_report
 
 from launch import (DEDICATED, PROJECT, command, dedicated_bundle, free_port, installed_game,
@@ -39,6 +41,43 @@ if private_worlds.is_file():
 SHARDS = ("Master", "Caves")
 CLUSTER = Path("state/DoNotStarveTogether/WickerTraining")
 SAMPLE = re.compile(r"^\[[\d:]+\]: \[Training\] SAMPLE (\{.*\})\s*$", re.M)
+TRACE = re.compile(r"^\[[\d:]+\]: \[WickerTrace\] (\{.*\})[ \t]*$", re.M)
+
+
+def replicas(names, copies, faults):
+    """Map each independent runner to a baseline and one experimental condition."""
+    result = {}
+    for base in names:
+        for i in range(copies):
+            label = f"{base}-{i+1:02}" if copies > 1 else base
+            result[label] = (base, faults[i % len(faults)] if faults else None)
+    return result
+
+
+def recorded_plan(run, worlds):
+    status = run / "status.json"
+    previous = json.loads(status.read_text()).get("replicas") if status.is_file() else None
+    if not previous:
+        return replicas(worlds, 1, [])
+    plan = {}
+    for label, (base, mode) in previous.items():
+        if (base not in WORLDS or not re.fullmatch(re.escape(base) + r"(?:-\d+)?", label)
+                or (mode is not None and mode not in FAULTS)):
+            raise ValueError("Invalid recorded replica or fault")
+        if base in worlds:
+            plan[label] = (base, mode)
+    if not plan:
+        raise ValueError("No matching worlds in the original run")
+    return plan
+
+
+def copy_traces(lines, target, batch, replica, shard):
+    for raw in TRACE.findall(lines):
+        row = json.loads(raw)
+        if (row.get("batch"), row.get("replica"), row.get("shard")) != (batch, replica, shard):
+            raise ValueError(f"Unexpected trace identity in {replica}/{shard}")
+        target.write(raw + "\n")
+    target.flush()
 
 
 def write_json(path, data):
@@ -97,7 +136,7 @@ def configure(root, name, ports, steam_ports, link_port):
     key = secrets.token_hex(24)
     (cluster / "cluster.ini").write_text(
         f"[GAMEPLAY]\ngame_mode = survival\nmax_players = 1\npause_when_empty = false\n"
-        f"[NETWORK]\ncluster_name = WickerTraining {name}\ncluster_password = {key}\n"
+        f"[NETWORK]\ncluster_name = WickerTraining {root.name}\ncluster_password = {key}\n"
         f"lan_only_cluster = true\noffline_cluster = true\n"
         f"[SHARD]\nshard_enabled = true\nbind_ip = 127.0.0.1\nmaster_ip = 127.0.0.1\n"
         f"master_port = {link_port}\ncluster_key = {key}\n[MISC]\nconsole_enabled = true\n")
@@ -129,23 +168,25 @@ def ephemeral_port(stack, cache):
 
 
 def episode(run, name, binary, opts, stopping, startup):
+    base, fault = opts.instances[name]
     root = run / name
     root.mkdir()
-    pointer = DATA / f"checkpoint-{name}.json"
+    pointer = DATA / f"checkpoint-{base}.json"
     fresh = opts.fresh or not pointer.exists()
-    source = DATA / "worlds" / name if fresh else DATA / "runs" / json.loads(pointer.read_text()) / name / CLUSTER
+    source = DATA / "worlds" / base if fresh else DATA / "runs" / json.loads(pointer.read_text()) / base / CLUSTER
     if opts.repeat:
         source = Path(json.loads((opts.repeat / name / "source.json").read_text())["source"])
-        fresh = source == DATA / "worlds" / name
-    write_json(root / "source.json", dict(source=str(source), world=name))
+        fresh = source == DATA / "worlds" / base
+    write_json(root / "source.json", dict(source=str(source), world=base, batch=run.name, replica=name, fault=fault))
     if fresh:
-        check_baseline(name)
+        check_baseline(base)
     snapshots = {}
     for shard in SHARDS:
         dest = root / CLUSTER / shard / "save"
-        shutil.copytree(source / shard / "save", dest)
+        shutil.copytree(source / shard / "save", dest,
+                        ignore=shutil.ignore_patterns("wicker_report_*.json", "wicker_decisions.json", "wickerbot_debug.txt"))
         sid, gen, _ = snapshot_inventory(dest)
-        if sid != WORLDS[name]["shards"][shard]["session"]:
+        if sid != WORLDS[base]["shards"][shard]["session"]:
             raise ValueError(f"Unexpected {shard} session {sid}")
         validate_snapshot(dest, sid, gen)
         snapshots[shard] = (sid, gen)
@@ -169,7 +210,16 @@ def episode(run, name, binary, opts, stopping, startup):
         else:
             return
         steam_ports = [(ephemeral_port(stack, cache), ephemeral_port(stack, cache)) for _ in SHARDS]
-        configure(root, name, (master, cave), steam_ports, ephemeral_port(stack, cache))
+        configure(root, base, (master, cave), steam_ports, ephemeral_port(stack, cache))
+        traces = {s: stack.enter_context((root / f"{s}.trace.jsonl").open("w")) for s in SHARDS}
+        offsets = {s: 0 for s in SHARDS}
+
+        def drain_trace(shard):
+            # Keep receipts emitted after the last sample, including on failure.
+            with logs[shard].open("rb") as log:
+                log.seek(offsets[shard])
+                copy_traces(log.read().decode(errors="replace"), traces[shard], run.name, name, shard)
+
         servers = {}
         # Restore one pair at a time. Loading several large player maps at
         # once can exhaust RAM before those worlds begin their first tick.
@@ -184,12 +234,16 @@ def episode(run, name, binary, opts, stopping, startup):
                 "-cluster", "WickerTraining", "-shard", shard, "-ugc_directory", str(ugc)],
                 stdin=subprocess.PIPE, stdout=log, stderr=log, cwd=binary.parent, text=True, start_new_session=True)
             servers[shard] = proc
+            stack.callback(drain_trace, shard)
             stack.callback(stop_server, proc, 90)
         for shard, (sid, gen) in snapshots.items():
             reject = rf"running worldgen_main\.lua|Corrupt Save file|^\[[\d:]+\]: Loading world: (?!session/{sid}/{gen}\s*$)"
             wait_for(servers[shard], logs[shard], rf"^\[[\d:]+\]: Loading world: session/{sid}/{gen}\s*$", 300, reject=reject)
         wait_for(servers["Master"], logs["Master"], r"World .*\(Caves\) is now connected", 300)
         for shard, proc in servers.items():
+            if (run / "mod/scripts/wicker_recorder.lua").is_file():
+                command(proc, 'require("wicker_recorder").Trial(' + json.dumps(run.name) + ',' + json.dumps(name) + ')')
+                wait_for(proc, logs[shard], TRACE.pattern, 20)
             if opts.keep_world:
                 command(proc, 'require("worldsettings_overrides").Post.resettime("none"); assert(not GetResetTime()); print("[Training] RESET_DISABLED")')
                 wait_for(proc, logs[shard], r"^\[[\d:]+\]: \[Training\] RESET_DISABLED\s*$", 20)
@@ -199,6 +253,10 @@ def episode(run, name, binary, opts, stopping, startup):
                 send_script(proc, (ASSETS / "resident.lua").read_text())
             send_script(proc, (ASSETS / "observe.lua").read_text())
             wait_for(proc, logs[shard], SAMPLE.pattern, 35)
+            if fault and shard == "Master":
+                command(proc, "WICKER_TRAINING_FAULT = " + json.dumps(fault))
+                send_script(proc, (run / "fault.lua").read_text())
+                wait_for(proc, logs[shard], r"^\[[\d:]+\]: \[Fault\] armed ", 20)
         boot.close()
         # Native spawning can finish after the first world tick. Start the
         # requested training interval once either shard reports the resident.
@@ -209,7 +267,6 @@ def episode(run, name, binary, opts, stopping, startup):
         death_seen = False
         first = {}
         latest = {}
-        offsets = {s: 0 for s in SHARDS}
         heard = {s: time.monotonic() for s in SHARDS}
         with (root / "samples.jsonl").open("w") as samples:
             while True:
@@ -220,6 +277,7 @@ def episode(run, name, binary, opts, stopping, startup):
                         complete = data.rfind(b"\n") + 1
                         offsets[shard] += complete
                     lines = data[:complete].decode(errors="replace")
+                    copy_traces(lines, traces[shard], run.name, name, shard)
                     if re.search(r"^\[[\d:]+\]: (?:.*running worldgen_main\.lua|Serializing world: session/(?!"
                                  + snapshots[shard][0] + r"/))", lines, re.M):
                         raise RuntimeError(f"Original {shard} world reset during training, see {logs[shard]}")
@@ -279,8 +337,16 @@ def episode(run, name, binary, opts, stopping, startup):
         result[shard] = dict(session=sid, loaded=before, saved=after, first=initial, last=final,
                              simulated_seconds=sim, real_seconds=wall, effective_speed=sim/wall if wall > 0 else None)
     write_json(root / "result.json", result)
-    if not opts.trial and world_report(root)[0]["last_resident"] == "alive":
+    if not opts.trial and not stopping() and world_report(root)[0]["last_resident"] == "alive":
         write_json(pointer, run.name)
+
+
+def record_behavior(run, names):
+    """Read only closed shard logs, including evidence left by failed episodes."""
+    logs = [run / name / f"{shard}.log" for name in names for shard in SHARDS]
+    audit = behavior_audit.review([path.resolve() for path in logs if path.is_file()])
+    behavior_audit.save(audit, run)
+    return audit["summary"]
 
 
 def worker(run, names, opts):
@@ -295,12 +361,15 @@ def worker(run, names, opts):
     def stopping():
         return interrupted or (run / "stop").exists()
 
-    completed, errors, active = [], {}, set()
+    completed, errors, active, stopped = [], {}, set(), []
+    behavior = None
 
     def report(state):
         write_json(run / "status.json", dict(state=state, active=sorted(active), completed=completed,
                    errors=errors, parallel=opts.parallel, speed=opts.speed, days=opts.days, minutes=opts.minutes,
-                   trial=opts.trial, keep_world=opts.keep_world, until_death=opts.until_death))
+                   trial=opts.trial, keep_world=opts.keep_world, until_death=opts.until_death,
+                   orders=opts.orders, behavior=behavior, stopped=stopped,
+                   replicas=getattr(opts, "instances", {})))
 
     try:
         with ExitStack() as resources:
@@ -313,6 +382,8 @@ def worker(run, names, opts):
                 resources.callback(guard.terminate)
             app = dedicated_bundle(installed_game(), Path(tmp))
             shutil.copytree(opts.repeat / "mod" if opts.repeat else PROJECT / "autonomous_wickerbottom", run / "mod")
+            if any(mode for _, mode in getattr(opts, "instances", {}).values()):
+                shutil.copyfile((opts.repeat or ASSETS) / "fault.lua", run / "fault.lua")
             (app / "Contents/mods/autonomous_wickerbottom").symlink_to((run / "mod").resolve())
             binary = app / "Contents/MacOS" / DEDICATED
             pending = iter(names)
@@ -323,7 +394,9 @@ def worker(run, names, opts):
                     name = next(pending, None)
                     if name and not stopping():
                         active.add(name)
-                        futures[pool.submit(episode, run, name, binary, opts, stopping, startup)] = name
+                        def should_stop():
+                            return stopping() or (run / ("stop-" + name)).exists()
+                        futures[pool.submit(episode, run, name, binary, opts, should_stop, startup)] = name
                 for _ in range(min(opts.parallel, len(names))):
                     submit()
                 report("training")
@@ -333,15 +406,17 @@ def worker(run, names, opts):
                     active.remove(name)
                     try:
                         future.result()
-                        completed.append(name)
+                        (stopped if (run / ("stop-" + name)).exists() else completed).append(name)
                     except Exception as exc:
                         errors[name] = str(exc)
                     submit()
                     report("training")
+        behavior = record_behavior(run, names)
         metrics = summarize(run)
         write_json(run / "stability.json", metrics)
         incidents = any(world["deaths"] or world["world_reset"] or world["last_resident"] in ("ghost", "dead")
                         for world in metrics["worlds"].values())
+        incidents |= any(f["verdict"] != "verified" for f in behavior["faults"])
         report("failed" if errors else "stopped" if stopping() else "finished_with_incidents" if incidents else "finished")
     except Exception as exc:
         errors["worker"] = str(exc)
@@ -358,6 +433,10 @@ def main():
     duration.add_argument("--days", type=float, help="simulated DST days per world")
     parser.add_argument("--speed", type=float, default=1, help="native world time scale on both shards")
     parser.add_argument("--parallel", type=int, default=1, help="number of concurrent worlds")
+    parser.add_argument("--copies", type=int, default=1, help="isolated replicas per world, implies trial mode if >1")
+    parser.add_argument("--fault", choices=FAULTS, action="append", default=[],
+                        help="one collection scenario per replica, cycled in order, always a fresh trial")
+    parser.add_argument("--replica", help="select one replica for status, stop or --repeat")
     parser.add_argument("--trial", action="store_true", help="save the trial without promoting its checkpoints")
     parser.add_argument("--until-death", action="store_true", help="end each trial at the first native death or the duration limit")
     parser.add_argument("--keep-world", action="store_true", help="disable DST's all-dead world reset in the training copy")
@@ -367,6 +446,26 @@ def main():
     parser.add_argument("--run", type=Path, help=argparse.SUPPRESS)
     opts = parser.parse_args()
     names = opts.worlds or list(WORLDS)
+    if len(set(names)) != len(names) or any(n not in WORLDS for n in names):
+        parser.error("Choose distinct catalog worlds")
+    if opts.copies < 1 or len(opts.fault) > opts.copies or (opts.fault and opts.orders):
+        parser.error("Choose positive --copies, at most one --fault per copy, and no --orders with faults")
+    if opts.fault:
+        opts.fresh = True
+    if opts.copies > 1:
+        opts.trial = True
+    opts.instances = replicas(names, opts.copies, opts.fault)
+    if opts.repeat and not opts.fault and opts.copies == 1:
+        try:
+            opts.instances = recorded_plan(opts.repeat, names)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+    if opts.replica and opts.action not in ("status", "stop"):
+        if not opts.repeat or opts.replica not in opts.instances:
+            parser.error("--replica requires a matching --repeat plan, status or stop")
+        opts.instances = {opts.replica: opts.instances[opts.replica]}
+    if opts.action in ("start", "_worker"):
+        names = list(opts.instances)
     if opts.until_death or opts.fresh:
         opts.trial = True
     if opts.repeat:
@@ -374,12 +473,13 @@ def main():
         opts.trial = True
         if not (opts.repeat / "mod").is_dir() or not all((opts.repeat / name / "source.json").is_file() for name in names):
             parser.error("Repeat requires a recorded mod and a source snapshot for each selected world")
+        if any(mode for _, mode in opts.instances.values()):
+            if opts.orders or not (opts.repeat / "fault.lua").is_file():
+                parser.error("A fault replay needs the original fault script and no --orders")
     if opts.days is None and opts.minutes is None:
         opts.minutes = 10
     if any(not math.isfinite(x) or x <= 0 for x in (opts.speed, opts.days if opts.days is not None else opts.minutes)) or opts.parallel < 1:
         parser.error("Choose a positive finite speed and duration and at least one parallel world")
-    if len(set(names)) != len(names) or any(n not in WORLDS for n in names):
-        parser.error("Choose distinct catalog worlds and a positive duration")
     if opts.action == "_worker":
         return worker(opts.run, names, opts)
     if opts.action == "fetch":
@@ -394,7 +494,12 @@ def main():
         if not opts.run and not active.exists():
             parser.error("No training runs yet")
         run = opts.run or runs / json.loads(active.read_text())
-        print(json.dumps(summarize(run), ensure_ascii=False, indent=2))
+        metrics = summarize(run)
+        if (run / "status.json").is_file():
+            behavior = json.loads((run / "status.json").read_text()).get("behavior")
+            if behavior:
+                metrics["behavior"] = behavior
+        print(json.dumps(metrics, ensure_ascii=False, indent=2))
         return
     if opts.action in ("status", "stop"):
         if not active.exists():
@@ -402,6 +507,8 @@ def main():
             return
         run = runs / json.loads(active.read_text())
         status = json.loads((run / "status.json").read_text())
+        if opts.replica and opts.replica not in status.get("replicas", {}):
+            parser.error("Unknown replica for this training batch")
         if status["state"] in ("starting", "training"):
             with (runs / "worker.lock").open("a") as lock:
                 try:
@@ -413,13 +520,24 @@ def main():
                     if status["state"] in ("starting", "training"):
                         status["state"] = "interrupted"
         if opts.action == "stop" and status["state"] in ("starting", "training"):
-            (run / "stop").touch()
-            print("Stopping after saving both shards.")
+            (run / ("stop-" + opts.replica if opts.replica else "stop")).touch()
+            print("Stopping after saving both shards.", opts.replica or "all")
+        if opts.replica:
+            name = opts.replica
+            for field in ("active", "completed", "stopped"):
+                status[field] = [n for n in status.get(field, []) if n == name]
+            status["replicas"] = {name: status["replicas"][name]}
+            status["errors"] = {k:v for k,v in status.get("errors", {}).items() if k in (name,"worker")}
+            behavior = status.pop("behavior", None)
+            if behavior:
+                status["faults"] = [f for f in behavior.get("faults", []) if f["replica"] == name]
         print(run, json.dumps(status, ensure_ascii=False))
         active_worlds = status.get("active", [status["world"]] if status.get("world") else [])
         if opts.action == "stop":
             return
         for name in active_worlds:
+            if opts.replica and opts.replica != name:
+                continue
             samples = run / name / "samples.jsonl"
             if samples.is_file():
                 with samples.open("rb") as stream:
@@ -435,17 +553,19 @@ def main():
                             print(name, json.dumps(row, ensure_ascii=False))
                             break
         return
-    for name in names:
-        check_baseline(name)
+    for base in dict.fromkeys(spec[0] for spec in opts.instances.values()):
+        check_baseline(base)
     with (runs / "worker.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             parser.error("A training run is already active. Use status or stop.")
         run = Path(tempfile.mkdtemp(prefix=datetime.now().strftime("%Y%m%d-%H%M%S-"), dir=runs))
-        write_json(run / "status.json", dict(state="starting"))
+        write_json(run / "status.json", dict(state="starting", replicas=opts.instances))
         with (run / "worker.log").open("w") as out:
-            subprocess.Popen([sys.executable, "-u", __file__, "_worker", *names, "--run", str(run),
+            subprocess.Popen([sys.executable, "-u", __file__, "_worker", *opts.worlds, "--run", str(run),
+                              "--copies", str(opts.copies), *[v for f in opts.fault for v in ("--fault", f)],
+                              *(["--replica", opts.replica] if opts.replica else []),
                               "--speed", str(opts.speed), "--parallel", str(opts.parallel),
                               *(["--days", str(opts.days)] if opts.days else ["--minutes", str(opts.minutes)]),
                               *(["--trial"] if opts.trial else []),

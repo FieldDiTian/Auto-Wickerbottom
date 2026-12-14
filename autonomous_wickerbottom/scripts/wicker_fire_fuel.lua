@@ -3,6 +3,7 @@ local Stock=require("wicker_camp_stock")
 local Hunger=require("robot/homeostasis").Hunger
 local Fuel={}
 local WARMTH = {firepit=true, campfire=true, stafflight=true, dragonflyfurnace=true}
+local COOLING = {coldfirepit=true, coldfire=true, staffcoldlight=true}
 local EXCLUDE = {"INLIMBO","FX","NOCLICK","burnt"}
 
 local function closest(actor, radius, predicate, tags)
@@ -148,5 +149,5 @@ function Fuel.FuelForRoast(h,fire,seconds,needed,inspect)
 end
 
 Fuel.Closest,Fuel.TorchAmount=closest,torchAmount
-Fuel.Warmth,Fuel.Exclude=WARMTH,EXCLUDE
+Fuel.Warmth,Fuel.Cooling,Fuel.Exclude=WARMTH,COOLING,EXCLUDE
 return Fuel

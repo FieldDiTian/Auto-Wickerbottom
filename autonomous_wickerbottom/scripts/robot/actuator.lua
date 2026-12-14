@@ -206,6 +206,9 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     local trace={guid=action.target and action.target.GUID or action.invobject and action.invobject.GUID,
         x=point and point.x,z=point and point.z,item=action.invobject and action.invobject.prefab}
     local token=m:BeginStep(action.wickerStep or action.action.id,name,distance(actor,action),trace,action.action.id)
+    require("wicker_recorder").Note("action",{token=token,action=action.action.id,step=action.wickerStep,
+        target=name,guid=target and target.GUID,x=trace.x,z=trace.z,item=trace.item,detour=detour~=nil,
+        intended=original.action.id,refusal=type(refusal)=="string" and refusal or nil})
     WorkTravel.Begin(TheWorld.components.wicker_experience,actor,self.observation.home,self.selectedOption,original,detour)
     self.flight={action=action,token=token,trace=trace,observe=evidence(actor,action),timeout=onTimeout,
         resourceKind=m.current.id=="resources" and self.observation.resources and self.observation.resources.kind,

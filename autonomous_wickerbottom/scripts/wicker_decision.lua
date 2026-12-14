@@ -21,22 +21,25 @@ local function rank(options,active)
     return options
 end
 
-function Decision.Rank(s, active, predict, travelCost)
+function Decision.Rank(s, active, predict, travelCost, rejected)
     local options = {}
     s.choreObserved=nil
     local tripSupplies={}
     local gardenReady,carriedPriority
     local function add(id, tier, urgency, seconds, cost, goal, reason, target)
+        local function skip(why)
+            if rejected then rejected[#rejected+1]={id=id,reason=why} end
+        end
         if s.chore and id==s.chore.id then s.choreObserved=true end
         local travel = target and target.distance or 0
         if s.holdShelter and tier<4 and not Tasks.ShelterExempt(id,target)
-            and (not target or travel>2) then return end
+            and (not target or travel>2) then return skip("shelter") end
         local trading=Tasks.Flag(id,"trade")
         local eta = trading and seconds or seconds + travel / math.max(s.speed, 1)
         local homeward = s.homeDistance / math.max(s.speed, 1)
         local estimateKey,risk,lightUse
         if predict then eta,risk,estimateKey,lightUse=predict(id,target,reason,eta,tier) end
-        if tier <= 2 and s.hounds and travel > 8 then return end
+        if tier <= 2 and s.hounds and travel > 8 then return skip("hounds") end
         local returning=target and ((trading and not target.entity and target.stage~="outbound") or target.stage=="return")
         local outing=tier>0 and tier<=2 and not returning and target and (travel>8 or target.roundTrip)
         local roundTrip=target and target.roundTrip or eta+homeward+travel/math.max(1,s.speed)+8
@@ -50,7 +53,7 @@ function Decision.Rank(s, active, predict, travelCost)
                 if not risk.deferGear and Tasks.TripSupplies(id) then
                     tripSupplies[#tripSupplies+1]={id=id,tier=tier,urgency=urgency,climate=risk}
                 end
-                return
+                return skip("climate:"..tostring(risk.direction or "unsafe"))
             end
         end
         if outing and s.lightSeconds and s.untilDark then
@@ -58,9 +61,9 @@ function Decision.Rank(s, active, predict, travelCost)
             if inDark>0 then
                 local needed=math.max(inDark,lightUse or 0)+6
                 if s.lightSeconds<needed then
-                    if not Tasks.TripSupplies(id) then return end
+                    if not Tasks.TripSupplies(id) then return skip("light") end
                     tripSupplies[#tripSupplies+1]={id=id,tier=tier,light=needed}
-                    return
+                    return skip("prepare_light")
                 end
             end
         end
@@ -70,12 +73,12 @@ function Decision.Rank(s, active, predict, travelCost)
                 s.tripFood,carriedPriority=plan.carried,urgency
             end
             if plan.kind~="ready" then
-                if not Tasks.TripSupplies(id) then return end
+                if not Tasks.TripSupplies(id) then return skip("food") end
                 tripSupplies[#tripSupplies+1]={id=id,tier=tier,urgency=urgency,rations=plan}
-                return
+                return skip("prepare_food")
             end
         elseif tier<=2 and not returning and not Tasks.Flag(id,"foodReserveExempt") and s.foodSeconds<=eta+homeward+8 then
-            return
+            return skip("food_reserve")
         end
         local option = {id=id, tier=tier, urgency=urgency, eta=eta, cost=cost,risk=risk,
             goal=goal, reason=reason, target=target, estimateKey=estimateKey,score=urgency - math.min(eta/15, 12) - 10*(risk or 0)}

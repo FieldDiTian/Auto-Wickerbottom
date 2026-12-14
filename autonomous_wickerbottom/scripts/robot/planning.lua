@@ -12,6 +12,7 @@ local Planning={}
 
 function Planning.Rank(self,s,now,model)
     local actor,m,home=self.actor,self.machine,s.home
+    local rejected=require("wicker_recorder").Enabled() and {} or nil
     local ranked=Decision.Rank(s,m.current and m.current.id,function(id,target,reason,default,tier)
         local extra=Tasks.EstimateFields(id,s) or {}
         local key=History.Key({id=id,target=target,preparation=extra.preparation,need=extra.need},now)
@@ -23,7 +24,7 @@ function Planning.Rank(self,s,now,model)
         local seconds=model:Predict(key,"seconds",default)
         local incumbent=m:Record(id)
         return History.Remaining(model,incumbent,key,seconds),Learning.FailureRisk(model,key,id,tier),key,model:Predict(key,"lightUse",0)
-    end,function(option) return WorkTravel.Cost(model,actor,home,option,s.speed)+Learning.TravelPenalty(option) end)
+    end,function(option) return WorkTravel.Cost(model,actor,home,option,s.speed)+Learning.TravelPenalty(option) end,rejected)
     local byID={}
     self.house.tripFood=s.tripFood
     local bindContext={Resources=Resources}
@@ -32,7 +33,7 @@ function Planning.Rank(self,s,now,model)
         -- Each task names its own subject and binding (robot/tasks `bind`).
         Tasks.Bind(entry,bindContext)
     end
-    return ranked,byID
+    return ranked,byID,rejected
 end
 
 -- Reconcile only after the actuator has verified the preceding native step.
@@ -92,13 +93,15 @@ function Planning.Sequence(self,s,now,ranked,byID)
             and require("wicker_field_safety").SafeLeg(actor,from,to,false)
     end
     local function eligible(o)
-        if not Decision.MayStart(s,o) then return nearbyWhileWaiting(o) end
+        if not Decision.MayStart(s,o) then
+            return nearbyWhileWaiting(o),s.commandVeto and "safety_veto" or directed and "guide_policy" or "local_observation"
+        end
         if directed then return true end
         local held=holding()
-        if o.priority<0 and held then return false end
+        if o.priority<0 and held then return false,"held_chore" end
         if o.priority>0 or o.continues or not held then return true end
         -- Keep only prerequisites of the committed autonomous chore.
-        return Tasks.Prerequisite(s,o,held)
+        return Tasks.Prerequisite(s,o,held),"not_prerequisite"
     end
     return {eligible=eligible,readiness=readiness,observedGoal=observedGoal,directed=directed,chore=chore}
 end

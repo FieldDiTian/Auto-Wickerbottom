@@ -30,7 +30,7 @@ local WARMTH,EXCLUDE=Fuel.Warmth,Fuel.Exclude
 local closest,useFuel,torchAmount=Fuel.Closest,Fuel.UseFuel,Fuel.TorchAmount
 Survival.UseFuel,Survival.FuelForRoast=useFuel,Fuel.FuelForRoast
 Survival.WinterCampGrass=require("wicker_camp_stock").WinterCampGrass
-local COOLING = {coldfirepit=true, coldfire=true, staffcoldlight=true}
+local COOLING = Fuel.Cooling
 
 local function equip(house, item)
     return house:inventoryAction(item, ACTIONS.EQUIP)

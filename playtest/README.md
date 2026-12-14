@@ -2,6 +2,101 @@
 
 所有命令都在仓库根目录运行。Run every command from the repository root.
 
+<a id="decision-trace"></a>
+## 决策黑匣子和一键反馈 / Decision recorder and in-game feedback
+
+打开指南 → 查看或撤回指令 → 报告异常。持书校验通过后，奶奶所在的分片立即保存此前约 60 秒的记录。30 秒游戏时间后补齐后续事件。5 秒内重复点返回同一编号，不撤回也不插队。死亡和同一任务 3 秒内连续交替换装 6 次会自动标记。文件只存在本地服务器。默认开启，跟随模组的 `debug_log` 配置。
+
+Choose **Guide → View or cancel order → Report issue**. The owning shard saves up to about 60 seconds immediately and adds the next 30 simulated seconds. Repeated clicks within five seconds return the same ID. Orders stay in place. Death and six consecutive alternating gear changes within three seconds of one task also trigger a capture. Server-side recording follows `debug_log`, enabled by default. Nothing is uploaded.
+
+- `Master/save/` 或 `Caves/save/` 下的 `wicker_report_01.json` 至 `08.json` 循环覆盖。每次启动从第一个槽位写起。按 `meta.id` 核对现场，`complete=false` 表示后半段还没写完。 / Each shard rotates eight slots, starting at 01 on boot. Match `meta.id` to the chat receipt. A partial capture has `complete=false`.
+- `wicker_decisions.json` 随调试日志定期刷新。按游戏秒最多保留 12 条，突发时保留前 11 条和最后一条，`dropped` 标出缺口。黑匣子只读取现有判定，记录候选优先级、淘汰原因、原版动作、结果、背包变化和生存状态。没有对世界做逐帧录像。 / The rolling file refreshes with the debug log. Each simulated second holds up to 12 events, keeping the first 11 and last under load. Check `dropped` for gaps. Events describe observed candidates, vetoes, native actions, outcomes, inventory changes and vitals.
+- 游戏文件带 KLEI 文件头。下面的工具直接读取原件，`--json` 输出原始事件。 / The reader handles the KLEI header and emits full events with `--json`.
+
+```sh
+python3 -B playtest/decision_trace.py /path/to/Master/save/wicker_report_01.json --last 80
+python3 -B playtest/behavior_audit.py /path/to/Master/server_log.txt --out evidence/guide-review
+python3 -B playtest/quill_ground_world.py --feedback --auto-close
+```
+
+最后一条会另开本机离线测试客户端，点实际轮盘，核对聊天回执和完整文件，再关闭这次测试的客户端和服务端。 / The last command opens a disposable offline client, clicks the real wheel, checks the chat ID against the completed file and closes its own processes.
+
+## 并行故障注入 / Parallel fault injection
+
+从同一份春季初始存档开四个独立副本。先准备好 `spring` 基线，再从项目根目录运行。 / With the spring baseline installed, run four copies from the same initial save.
+
+```sh
+python3 -B playtest/train.py start spring --copies 4 --parallel 4 --speed 2 --days .42 \
+  --fault control --fault remove-target --fault relocate-target --fault move-interrupt
+RUN="training/runs/$(tr -d '\"' < training/runs/latest.json)"
+python3 -B playtest/train.py status --replica spring-04
+python3 -B playtest/decision_trace.py "$RUN" --replica spring-04 --shard Master --order 1 --last 60
+# 本轮结束后 / After the batch ends
+python3 -B playtest/behavior_audit.py "$RUN" --check
+python3 -B playtest/train.py start --repeat "$RUN" --replica spring-04 --days .42 --speed 2
+```
+
+场景脚本只由训练器发给没有客户端的本地离线专服。它放置两件测试物品，提交正常采集指令，等奶奶正在走向第一件物品才触发。每个副本只执行一个条件，按命令行顺序循环分配。 / The training-only script requires an offline dedicated server with no clients. It places two test objects, issues a collection order through the normal queue, and waits for a native pickup in transit. Conditions cycle across replicas in command-line order.
+
+| 条件 / Condition | 独立验收 / Required outcome |
+| --- | --- |
+| `control` | 不干预，实际捡到两件 / Both pickups without interference |
+| `remove-target` | 移除第一件，只捡到剩下的一件 / Only the surviving item is picked up |
+| `relocate-target` | 第一件在选区内移位后，两件都捡到 / Both picked up after relocation |
+| `move-interrupt` | 先到临时指定点，再恢复采集并捡到两件 / Reach the detour, then resume and collect both |
+
+四组均要求原指令完成。每组核对批次、副本、分片、指令和物品实体编号。未触发或证据不全标为 `incomplete`。独立验收通过之后仍可能出现运行错误，要同时看 `status.json`、`behavior.md` 与 `stability.json`。 / All four must finish the original order. Checks bind the batch, replica, shard, order and item IDs. An unfinished case stays incomplete. Check overall status, behavior review and stability as well, since a later crash can follow a verified recovery.
+
+每批只有一个调度器。启动时逐个载入双分片，运行时并行。每个副本有独立端口、目录、存档、学习记录和两条 `*.trace.jsonl` 事件流。训练流保留每条输出，长跑会占磁盘。用 `--run 7` 筛某次任务，用 `--order 1` 筛某条指令。只停一个副本用 `python3 -B playtest/train.py stop --replica spring-04`。其余副本继续。多副本和故障场景都不会推进训练检查点。 / One scheduler loads shard pairs sequentially, then runs them concurrently. Ports, saves, learning state and per-shard traces are separate. Full training streams grow with runtime. Filter by task run or order ID. A replica-specific stop leaves the others running. Multiple copies and fault tests never promote checkpoints.
+
+`--repeat` 用旧批次的模组、故障脚本和起始存档来源重跑，需保留原始基线。测试新代码时重新执行第一条启动命令。游戏时序会有差异，比较动作证据和结果。 / A repeat uses the previous mod, fault script and starting save source. Keep the baseline. Rerun the first command for a new code revision. Engine timing varies, so compare the observed actions and outcomes. Learning stays local to each replica.
+
+## 奶奶行为复盘 / Wickerbottom behavior review
+
+每轮 `train.py` 的专服进程结束后，训练器读取本轮各个世界的地表和洞穴日志，生成 `behavior.md` 和 `behavior.json`。先看 Markdown 里的首个触发行和排查方向，再看 JSON 中的上下文、最近一次角色采样和同类事件。训练状态和行为判定分别保留在 `status.json` 的 `state` 和 `behavior` 字段。训练结束只表示这轮跑完。
+
+After the dedicated processes close, the trainer writes `behavior.md` and `behavior.json` in the run directory. Markdown links to the first trigger in each group. JSON retains the individual findings, surrounding evidence and most recent available resident sample. In `status.json`, `state` tracks the worker and `behavior` tracks the review.
+
+### 只看已有日志 / Replay existing logs
+
+以下命令都不会启动游戏或修改存档。第一条只需 Python 标准库。后两条需要本地已有日志。把文件名换成相应的测试目录或日志路径。
+
+These commands do not start DST or change saves. The first uses only Python's standard library. Substitute your own existing run or log paths in the remaining examples.
+
+```sh
+python3 -B -m unittest discover -s playtest -p 'test_*.py'
+python3 -B playtest/behavior_audit.py training/runs/RUN --out evidence/review
+python3 -B playtest/behavior_audit.py Master.log Caves.log --out evidence/review
+python3 -B playtest/behavior_audit.py wickerbot_debug.txt
+```
+
+输入可以是训练轮次目录、单个世界目录、专服日志、摘录或模组滚动日志。每个文件独立判断，同一文件重复传入只读一次。同一局的完整专服日志和滚动副本请选一份。目录扫描只读本层日志和下一层的标准分片日志。默认只输出到终端，`--out` 会更新指定目录的两份报告，报告包含本机路径，保留在本地。
+
+Inputs can be a training run, a world directory, server logs, excerpts or the rolling mod log. Files are evaluated separately and duplicate paths are read once. Choose one copy of a given session to avoid counting the same events twice. Directory input reads top-level logs and standard shard logs one level below. By default output goes to the terminal. `--out` replaces the two local reports in the supplied directory. They include local paths.
+
+### 怎么判定 / How the checks work
+
+- **循环 / Loops**　同轮任务 3 个日志秒内连续 6 次在两件气候装备间交替，或同一危险在 10 秒内反复接管并解除 3 次且指令没有进展，标为待查。训练有 5 秒一次的游戏时间采样时，换装还要求采样跨度不超过 5 秒，避险改用采样时间。滚动日志只在同一时钟格内连续交替 12 次时报告换装循环，不做秒级避险判断。Gear checks require six consecutive alternations in three log seconds. With five-second simulation samples they must span at most one sample interval. Three override releases for the same danger in ten seconds without Guide progress trigger review, using simulation samples when available. Coarse debug logs require twelve swaps in one clock bucket and omit timed safety checks.
+- **受阻 / Blockers**　同任务向同目标坐标重复寻路失败、中途没有其他动作进展，或引擎报告连续失败至少 5 次，列为线索。另列指令超时、原版死亡、Lua 报错和已识别的场景失败。等待制作许可、一般采摘和添火不按重复次数报警。Repeated failed paths to the same target and destination, engine backoff after at least five failures, Guide timeouts, deaths, Lua errors and recognized fixture failures are review items. Ordinary waiting, repeated picking and refueling alone do not trigger them.
+- **上下文 / Context**　每条线索保留触发前 60 个日志秒内最多 24 条、触发后 30 个日志秒内最多 12 条相关记录。粗略时钟只有条数限制。日志缺失时无法还原整局。Each finding retains up to 24 relevant entries in the preceding 60 log seconds and 12 in the following 30. Only the count limits apply to coarse clocks. Partial logs cannot reconstruct a whole session.
+- **交付 / Outcomes**　持书人撤销单列。普通任务结束只算报告完成。验收荧光果时核对指定数量、完成消息、冰箱和堆叠总数。亮茄场景要求同一个任务先等候再施肥，并有场景脚本的成功记录。气候场景要求先换装、后采集，且脚本确认采集成功。Cancellations are separate. Ordinary completions are claims. Bulb checks compare the request, completion receipt, fridge and stack totals. Brightshade requires waiting and fertilizing on the same run plus fixture confirmation. Climate requires a gear change followed by collection and fixture confirmation.
+
+### 回归验收 / Regression checks
+
+每次修复保留能暴露原故障的旧记录，再加一个应当放行的正常例子。把最小事件序列加入 `test_behavior_audit.py`。在隔离的真实游戏场景中，用原版动作和世界结果验证修复。下面这条命令只复核本机已保存的三个场景，换成新一轮的日志即可检查新版本。
+
+Keep an old failure and a normal counterexample for each fix. Add a minimal sequence to `test_behavior_audit.py`. Verify the actual fix separately in an isolated game with native actions and world outcomes. This example rechecks three archived scenarios. Supply the new run's logs to assess a new version.
+
+```sh
+python3 -B playtest/behavior_audit.py \
+  evidence/climate-20261213/offline-tests.log \
+  evidence/bulbs-brightshade-20261213/offline*.log \
+  --require climate --require brightshade --require bulbs \
+  --out evidence/behavior-regression
+```
+
+`--check` 或 `--require` 的退出码为 0（未触发规则且满足指定验收）、1（有待查项）或 2（证据不足、缺少指定场景或输入错误）。每个 `--require` 在整批输入中至少要有一条对应的验收证据。不同版本分开跑。无异常不代表整局正确。Use separate runs for different builds. Under `--check` or `--require`, exit 0 means no flags and all requested checks present, 1 means review findings, and 2 indicates missing evidence or an input error. Each requested check must occur at least once across the input set. No flags alone cannot certify a playthrough.
+
 ## 单元测试 / Unit tests — `playtest/unit/`
 
 不启动游戏，直接用 Lua 5.1 检查决策、家务、指令和界面的服务器逻辑。部分测试会读原版脚本，需要把 `DST_SCRIPTS` 指向解压后的游戏 `scripts` 目录。
