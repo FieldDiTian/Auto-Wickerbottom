@@ -33,7 +33,7 @@ local function entity(name,x,z)
     function v:IsNear(o,r) return self:GetDistanceSqToInst(o)<=r*r end
     function v:ListenForEvent(e,fn) self.listeners[e]=fn end
     function v:RemoveEventCallback(e,fn) if self.listeners[e]==fn then self.listeners[e]=nil end end
-    function v:DoTaskInTime(t,fn) self.delayed={t=t,fn=fn} end
+    function v:DoTaskInTime(t,fn) self.delayed={t=t,fn=fn};return {Cancel=function() end} end
     return v
 end
 
@@ -41,9 +41,16 @@ local actor=entity("wickerbottom",0,0)
 local hp={currenthealth=125,maxhealth=125,IsDead=function(h) return h.currenthealth<=0 end}
 local weapon={prefab="spear"}
 local cool=0
+local held=weapon
 actor.components.health=hp
-actor.components.combat={GetWeapon=function() return weapon end,InCooldown=function() return cool>0 end,GetCooldown=function() return cool end}
+local herSpeed=6
+actor.components.locomotor={GetRunSpeed=function() return herSpeed end}
+actor.components.combat={GetWeapon=function() return held end,InCooldown=function() return cool>0 end,GetCooldown=function() return cool end}
 actor.sg={HasStateTag=function() return false end}
+actor.components.inventory={GetEquippedItem=function() return held end}
+local pushed
+function actor:PushBufferedAction(a) pushed=a;held=a.invobject end
+EQUIPSLOTS=EQUIPSLOTS or {HANDS="hands"}
 actor.components.playeractionpicker={GetInventoryActions=function(_,item) return {{action=ACTIONS.EQUIP,invobject=item}} end}
 
 local function creature(name,x)
@@ -51,8 +58,10 @@ local function creature(name,x)
     v.state={name="idle",tags={},t=0}
     v.sg={currentstate=v.state,HasStateTag=function(sg,t) return v.state.tags[t] end,GetTimeInState=function() return v.state.t end}
     local recharge=0
-    v.components.combat={target=actor,CalcHitRangeSq=function() return 3.5^2 end,InCooldown=function() return recharge>0 end}
+    v.components.combat={target=actor,CalcHitRangeSq=function() return 3.5^2 end,InCooldown=function() return recharge>0 end,
+        GetCooldown=function() return recharge end}
     v.components.health={IsDead=no}
+    v.components.locomotor={GetRunSpeed=function() return v.speed or 4 end,walkspeed=1}
     function v.enter(name,tags,t) v.state={name=name,tags=tags or {},t=t or 0};v.sg.currentstate=v.state end
     function v.recharge(n) recharge=n end
     world[#world+1]=v
@@ -72,7 +81,7 @@ local function kit(extra)
     return function() return k end
 end
 local function reset()
-    world={} submitted=nil h.duel=nil reflexes=0 cool=0
+    world={} submitted=nil h.duel=nil reflexes=0 cool=0 held=weapon pushed=nil
     hp.currenthealth=125 actor.pos=Vector3(0,0,0)
 end
 
@@ -81,7 +90,7 @@ assert(Profiles.Get({prefab="spider",HasTag=no}).class=="lock")
 assert(Profiles.Get({prefab="spider_warrior",HasTag=no}).class=="rhythm")
 assert(Profiles.Get({prefab="merm",HasTag=no}).class=="kite")
 assert(Profiles.Get({prefab="pigman",HasTag=no})==nil,"she outruns village pigs; werepigs keep their timed duel")
-for _,name in ipairs({"dragonfly","deerclops","bearger","moose","warg","rook","pigman","firehound"}) do
+for _,name in ipairs({"warg","rook","pigman","firehound"}) do
     assert(Profiles.Get({prefab=name,HasTag=no})==nil,name.." stays with flight")
 end
 for name,p in pairs(Profiles.list) do
@@ -99,6 +108,19 @@ worm.enter("attack",{attack=true},10*FRAMES)
 assert(Profiles.Danger(worm,wp) and not Profiles.Recovering(worm,wp))
 worm.enter("attack",{attack=true},(wp.hit+3)*FRAMES)
 assert(Profiles.Recovering(worm,wp),"past its damage frame")
+
+-- Inside the newstate callback the stock clock still measures the previous
+-- state; the duel's own mark wins.
+reset()
+worm=creature("worm",3)
+worm.enter("attack",{attack=true},5)   -- stale: 5 s of the previous idle
+assert(Profiles.Recovering(worm,wp),"stale clock alone looks like recovery")
+Profiles.Mark(worm)
+assert(not Profiles.Recovering(worm,wp) and Profiles.TimeInState(worm)==0,"a fresh windup is not a recovery")
+now=now+(wp.hit+3)*FRAMES
+assert(Profiles.Recovering(worm,wp))
+worm.enter("idle",{},0)
+assert(Profiles.TimeInState(worm)==0,"a new state falls back to the stock clock")
 
 -- Dodge geometry: straight back, ending outside radius + margin.
 reset()
@@ -181,6 +203,14 @@ warrior=creature("spider_warrior",2.4)
 assert(Duel.Work(h,warrior,kit({hit=50}))==true)
 hp.currenthealth=90
 assert(Duel.Work(h,warrior,kit({hit=50}))==false,"one more hit would cross the floor mid-fight")
+-- A faster creature: she stays and keeps dodging instead of turning her back.
+reset()
+warrior=creature("spider_warrior",2.4)
+warrior.speed=7
+hp.currenthealth=80
+assert(Duel.Work(h,warrior,kit({hit=50}))==true,"no flight from what outruns her")
+hp.currenthealth=70
+assert(Duel.Work(h,warrior,kit({hit=50}))==false,"but not without room for one more leak")
 
 -- Armor before the fight, never during a windup in reach.
 reset()
@@ -206,5 +236,87 @@ assert(math.abs(submitted.point:Dist(warrior:GetPosition())-2.25)<1e-6)
 reset()
 spider=creature("spider",1.2)
 assert(Duel.Work(h,spider,kit())==true and submitted.action==ACTIONS.ATTACK)
+
+-- Anticipation: a tallbird-fast windup (12 frames) due in a moment while she
+-- stands 1 m from it: leave now. Due later: keep fighting.
+reset()
+local bird=creature("tallbird",1.0)
+bird.recharge(.15)
+assert(Duel.Work(h,bird,kit())==true and submitted.wickerStep=="DUEL_DODGE","leave before a windup she could not outrun")
+reset()
+bird=creature("tallbird",2.3)
+bird.recharge(.2)
+local acted2,why2=Duel.Work(h,bird,kit())
+assert(acted2==false and why2:find("next attack"),"no swing the windup would cut off")
+reset()
+bird=creature("tallbird",2.3)
+bird.recharge(1.5)
+assert(Duel.Work(h,bird,kit())==true and submitted.action==ACTIONS.ATTACK,"plenty of time: strike")
+
+-- Cane: a dodge from 1 m at a tallbird's windup (2.9 m in 0.4 s at run
+-- speed 6) is walked with the cane in hand; the spear goes back on after.
+reset()
+local cane={prefab="cane"}
+bird=creature("tallbird",1.0)
+bird.enter("attack",{attack=true},0)
+Duel.Work(h,bird,kit({cane=cane}))
+assert(pushed and pushed.invobject==cane and submitted.wickerStep=="DUEL_DODGE","cane for a step too long for the windup")
+bird.enter("idle",{},0)
+actor.pos=Vector3(-3.4,0,0)
+bird.recharge(2)
+Duel.Work(h,bird,kit({cane=cane}))
+assert(submitted.wickerStep=="DUEL_EQUIP" and submitted.invobject==weapon,"weapon back on once safe")
+-- A short step fits: no swap.
+reset()
+bird=creature("tallbird",2.6)
+bird.enter("attack",{attack=true},0)
+Duel.Work(h,bird,kit({cane=cane}))
+assert(not pushed and submitted.wickerStep=="DUEL_DODGE","no swap for a step that fits")
+
+-- Bosses: per-move hit frames and radii.
+local bearger=creature("bearger",3.4)
+local bp=Profiles.Get(bearger)
+assert(bp and bp.boss and bp.cane)
+bearger.enter("pound",{attack=true,busy=true},0)
+assert(Profiles.HitFrames(bearger,bp)==32 and Profiles.ThreatRadius(actor,bearger,bp)==7,"pound rings")
+bearger.enter("run",{moving=true,running=true},0)
+assert(Profiles.Danger(bearger,bp),"a charge ends in a pound")
+bearger.enter("idle",{},0)
+assert(not Profiles.Danger(bearger,bp) and Profiles.ThreatRadius(actor,bearger,bp)==7.5,"idle: widest move")
+bearger.tags.hibernation=true
+bearger.components.timer={TimerExists=function() return false end}
+reset()
+world[#world+1]=bearger
+local plan3,why3=Duel.Assess(h,bearger,bp,kit({hit=30})())
+assert(plan3==nil and why3=="yawn","a sleepy bearger's yawn reaches 25")
+bearger.tags.hibernation=nil
+local fly=creature("dragonfly",3.2)
+local fp=Profiles.Get(fly)
+fly.enter("pound_pre",{busy=true},0)
+assert(Profiles.Danger(fly,fp) and Profiles.ThreatRadius(actor,fly,fp)==6 and not Profiles.Recovering(fly,fp))
+-- Its swing slides: every dodge takes the cane.
+reset()
+fly=creature("dragonfly",3.2)
+fly.enter("attack",{attack=true},0)
+Duel.Work(h,fly,kit({cane=cane,hit=30}))
+assert(pushed and pushed.invobject==cane and submitted.wickerStep=="DUEL_DODGE","cane against the dragonfly")
+
+-- Cane-measured leak: a tallbird duel is declined without a cane, taken with one.
+reset()
+bird=creature("tallbird",2.3)
+local tk={hit=50,hits=12}
+local _,whyNo=Duel.Assess(h,bird,Profiles.Get(bird),kit(tk)())
+tk.cane=cane
+local planCane=Duel.Assess(h,bird,Profiles.Get(bird),kit(tk)())
+assert(whyNo=="estimate" and planCane,"the cane changes the tallbird estimate")
+
+-- A mossling's spin is left sideways.
+reset()
+local moss=creature("mossling",2)
+moss.enter("spin_loop",{busy=true,spinning=true},0)
+Duel.Work(h,moss,kit())
+local step=submitted.point
+assert(submitted.wickerStep=="DUEL_DODGE" and math.abs(step.z)>math.abs(step.x),"side step from the spin")
+assert(Profiles.Get(creature("deerclops",5)).moves.attack.radius==9.5 and Profiles.Get(creature("moose",5)))
 
 print("combat_duel ok")

@@ -6,6 +6,7 @@
 -- DUEL_CONFIG = {cases={"spider",...}, trials=5, limit=90, timescale=2,
 --   kit={"spear"}, count=1}
 local cfg=DUEL_CONFIG or {}
+TheWorld._wickerDuelTrace=cfg.trace or nil
 local a
 for _,p in ipairs(AllPlayers) do
     if p.prefab=="wickerbottom" and (p.userid or "")=="" then a=p end
@@ -13,6 +14,7 @@ end
 assert(a,"no server-controlled Wickerbottom")
 local brain=a._wickerBrain
 assert(brain,"brain not running")
+local Profiles=require("wicker_combat_profiles")
 
 local function out(...)
     local parts={}
@@ -25,8 +27,16 @@ end
 
 local CASES={
     mossling={season="spring",setup=function(v) v.mother_dead=true end},
+    deerclops={season="winter",keep=true},
+    moose={season="spring",keep=true},
     crawlinghorror={insane=true},
     terrorbeak={insane=true},
+    lightninggoat={provoke=true},
+    -- Bosses drop a target after a chase (bearger: 9.5 s); keep them on her
+    -- so a trial measures a whole fight.
+    bearger={season="autumn",keep=true},
+    dragonfly={keep=true},
+    catcoon={provoke=true},
 }
 
 local function open(p)
@@ -88,7 +98,12 @@ local function finish(j,outcome)
     table.insert(results[j.name],r)
     out("TRIAL",j.name,j.index,"outcome="..outcome,"time="..string.format("%.1f",r.time),"hp_lost="..string.format("%.0f",j.lost),
         "lowest="..string.format("%.0f",j.lowest),"hits_taken="..j.taken,"hits_given="..j.given,
-        "windups_near="..j.windups,"dodged="..j.dodged,"steps="..table.concat(j.steps,","))
+        "windups_near="..j.windups,"dodged="..j.dodged,"moves="..(function()
+            local parts={}
+            for name,m in pairs(j.moves) do parts[#parts+1]=name..":"..m.near.."/"..m.hit end
+            table.sort(parts)
+            return table.concat(parts,",")
+        end)(),"steps="..table.concat(j.steps,","))
     current=nil
 end
 
@@ -125,7 +140,7 @@ local function start(i)
     kit()
     prime(j)
     j.maxhp=a.components.health.maxhealth
-    j.lowest=j.maxhp j.lost=0 j.taken=0 j.given=0 j.windups=0 j.dodged=0 j.steps={} j.mobs={}
+    j.lowest=j.maxhp j.lost=0 j.taken=0 j.given=0 j.windups=0 j.dodged=0 j.steps={} j.mobs={} j.moves={}
     j.start=GetTime()
     current=j
     TheSim:SetTimeScale(cfg.timescale or 2)
@@ -136,21 +151,55 @@ local function start(i)
         v.entity:SetCanSleep(false)
         v.Physics:Teleport((origin+Vector3(7*math.cos(angle),0,7*math.sin(angle))):Get())
         if c.setup then c.setup(v) end
-        v:DoTaskInTime(0,function() if v:IsValid() then v.components.combat:SetTarget(a) end end)
+        v:DoTaskInTime(0,function()
+            if not v:IsValid() then return end
+            -- Neutral creatures (volt goats, catcoons) only keep a target that
+            -- provoked them: a 1-damage hit from her stands in for that.
+            if c.provoke then v.components.combat:GetAttacked(a,1) end
+            v.components.combat:SetTarget(a)
+        end)
         j.mobs[#j.mobs+1]=v
         local window
+        local profile=Profiles.Get(v)
+        local function close()
+            if window.near and not window.hit then j.dodged=j.dodged+1 end
+            local m=j.moves[window.state] or {near=0,hit=0}
+            j.moves[window.state]=m
+            if window.near then m.near=m.near+1 end
+            if window.hit then m.hit=m.hit+1 end
+            window=nil
+        end
         v:ListenForEvent("newstate",function()
             if current~=j then return end
-            local attacking=v.sg:HasStateTag("attack")
+            -- Moves with their own data (boss pounds) count as their own windows.
+            local attacking=profile and Profiles.Danger(v,profile) or not profile and v.sg:HasStateTag("attack")
+            local name=v.sg.currentstate.name
+            if window and attacking and profile and profile.moves and profile.moves[name] and name~=window.state
+                and not (window.state=="pound_pre" or window.state=="run_start" or window.state=="run") then close() end
             if attacking and not window then
-                window={hit=false}
-                if a:IsNear(v,math.sqrt(v.components.combat:CalcHitRangeSq(a))+1.5) then
+                window={hit=false,state=name}
+                if cfg.trace and v.Physics then
+                    local function speeds(tag)
+                        local vx,_,vz=v.Physics:GetVelocity()
+                        local ax,_,az=a.Physics:GetVelocity()
+                        local hand=a.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
+                        out("MOTION",tag,name,GetTime(),"d="..string.format("%.2f",math.sqrt(a:GetDistanceSqToInst(v))),
+                            "its="..string.format("%.2f",math.sqrt(vx*vx+vz*vz)),"hers="..string.format("%.2f",math.sqrt(ax*ax+az*az)),
+                            "hand="..tostring(hand and hand.prefab),"rot="..string.format("%.0f",v.Transform:GetRotation()))
+                    end
+                    speeds("start")
+                    for f=3,15,3 do v:DoTaskInTime(f*FRAMES,function() if current==j then speeds("f"..f) end end) end
+                end
+                local radius=profile and Profiles.ThreatRadius(a,v,profile) or math.sqrt(v.components.combat:CalcHitRangeSq(a))
+                if a:IsNear(v,radius+1.5) then
                     j.windups=j.windups+1
                     window.near=true
                 end
+            elseif attacking and window and not window.near then
+                local radius=profile and Profiles.ThreatRadius(a,v,profile) or math.sqrt(v.components.combat:CalcHitRangeSq(a))
+                if a:IsNear(v,radius+1.5) then j.windups=j.windups+1 window.near=true end
             elseif not attacking and window then
-                if window.near and not window.hit then j.dodged=j.dodged+1 end
-                window=nil
+                close()
             end
         end)
         v:ListenForEvent("onattackother",function(_,data)
@@ -164,6 +213,12 @@ a:ListenForEvent("attacked",function(_,data)
     local j=current
     if not j then return end
     j.taken=j.taken+1
+    if cfg.trace then
+        local v=data and data.attacker
+        out("HIT",GetTime(),v and v.prefab or "?",v and v.sg and v.sg.currentstate.name or "-",
+            v and v:IsValid() and math.sqrt(a:GetDistanceSqToInst(v)) or -1,"her="..a.sg.currentstate.name,
+            "act="..tostring(a:GetBufferedAction() and (a:GetBufferedAction().wickerStep or a:GetBufferedAction().action.id)))
+    end
     j.lost=j.lost+(data and data.damageresolved or data and data.damage or 0)
     j.lowest=math.min(j.lowest,a.components.health.currenthealth)
 end)
@@ -197,6 +252,7 @@ TheWorld:DoPeriodicTask(.25,function()
         for _,v in ipairs(j.mobs) do
             if v:IsValid() and not v.components.health:IsDead() then
                 alive=alive+1
+                if (CASES[j.name] or {}).keep and v.components.combat.target~=a then v.components.combat:SetTarget(a) end
                 if v.components.combat.target==a or a:IsNear(v,16) then engaged=true end
             end
         end

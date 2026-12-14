@@ -25,11 +25,12 @@ def main():
     parser.add_argument("--timescale", type=float, default=2)
     parser.add_argument("--kit", nargs="+", default=["spear"])
     parser.add_argument("--count", type=int, default=1)
+    parser.add_argument("--trace", action="store_true")
     parser.add_argument("--port", type=int, help="first of three UDP ports; lets several runs share the machine")
     opts = parser.parse_args()
 
     config = dict(cases=opts.cases, trials=opts.trials, limit=opts.limit, timescale=opts.timescale,
-                  kit=opts.kit, count=opts.count)
+                  kit=opts.kit, count=opts.count, trace=opts.trace)
     root = Path(tempfile.mkdtemp(prefix="wicker-combat-duel-"))
     print(root, flush=True)
     app = dedicated_bundle(installed_game(), root)

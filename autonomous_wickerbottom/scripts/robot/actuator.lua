@@ -262,7 +262,10 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
             if not Pond.WorkRoute(actor,point,intent and intent.allowed() and animal or nil) then return false end
         end
         local raid=self.observation.raid
-        if departingDuringRaid and raid and not action.wickerRetreat and action.wickerStep~="OPEN_RAID_EXIT"
+        -- A duel against the raid's own boss closes in on purpose; its steps
+        -- carry their own validity against the boss's moves.
+        local dueling=raid and action.wickerDuelTarget~=nil and action.wickerDuelTarget==raid.boss
+        if departingDuringRaid and raid and not action.wickerRetreat and action.wickerStep~="OPEN_RAID_EXIT" and not dueling
             and not Raid.AllowsApproach(raid,actor:GetPosition(),point) then return false end
         if usesHome then
             local anchor=self:Home()

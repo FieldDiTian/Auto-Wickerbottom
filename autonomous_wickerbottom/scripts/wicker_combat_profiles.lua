@@ -51,8 +51,11 @@ local list={
     -- A plain step back failed against these in the first probe; fighting from
     -- the edge of her reach with a short step and a counter in the recovery
     -- took no hits in 12 attacks each (probe "space" mode).
-    tallbird={class="rhythm",hit=12,hpw=2,leak=0},
-    teenbird={class="rhythm",hit=12,hpw=2,leak=0},
+    -- It runs 7 against her 6 and presses in during its cooldown: 4 of 33
+    -- windups still landed in brain-driven duels; with a walking cane (7.5)
+    -- 46 of 46 were dodged.
+    tallbird={class="rhythm",hit=12,hpw=2,leak=.12,caneLeak=0},
+    teenbird={class="rhythm",hit=12,hpw=2,leak=.12,caneLeak=0},
     lightninggoat={class="rhythm",hit=12,hpw=3,leak=0},
     bunnyman={class="rhythm",hit=13,hpw=3,leak=0},
     catcoon={class="rhythm",hit=16,hpw=2,leak=0,states={pounceattack=true},reach=1},
@@ -62,15 +65,48 @@ local list={
     mermguard={class="kite",hit=13,hpw=1,leak=.1},
 }
 
+-- Bosses. Each move has its own damage frame and radius (centre to her
+-- centre, her 0.5 radius included), read from the stategraphs:
+--   bearger  swipe (SGbearger "attack"): DoArcAttack 1 ahead with radius 6 at
+--            frame 32-33. Pound: groundpounder rings 1, 3, 5 + width 1.5 at
+--            frames 20, 26, 32. A charge ("running") always ends in a pound
+--            (ChooseAttack). Yawn (hibernating only): 25 around, frame 50,
+--            puts players to sleep, insomniacs too: leave instead.
+--   dragonfly attack at frame 15, hit range 5 (6 enraged), and it keeps
+--            sliding through the swing (no Physics:Stop): the step is walked
+--            with the cane (user report, probe below). Pound (pound_pre, then
+--            ground slams at frames 2, 9, 20): rings 1.5, 3.5 + width 2.
+-- One leaked hit is 150-175: the estimate only lets her in with armour.
+list.bearger={class="rhythm",boss=true,cane=true,hit=33,hpw=4,leak=0,radius=7.5,
+    moves={attack={hit=33,radius=7.5},pound={hit=32,radius=7},
+        run_start={hit=999,radius=7},run={hit=999,radius=7}},
+    refuse=function(v)
+        local timer=v.components.timer
+        if v:HasTag("hibernation") and not (timer and timer:TimerExists("Yawn")) then return "yawn" end
+    end}
+list.dragonfly={class="rhythm",boss=true,cane=true,slide=true,hit=15,hpw=4,leak=0,
+    moves={attack={hit=15},pound_pre={hit=999,radius=6},pound={hit=26,radius=6}}}
+
+--   deerclops swipe (SGdeerclops "attack"): ice spikes from frame 31 over
+--            0.25 s, up to 8 ahead in a 35-degree cone and 3 behind, spike
+--            radius 1: damage ends near frame 40, 9.5 around.
+--   moose    peck at frame 20, range 5.5. Its disarm (frame 15) drops the
+--            held weapon at any distance: a spare weapon is the answer.
+--   mossling zap at frame 20; its spin walks straight ahead at 8 and hits
+--            within reach every 35 frames: step to the side, not back.
+list.deerclops={class="rhythm",boss=true,cane=true,hit=40,hpw=4,leak=0,radius=9.5,
+    moves={attack={hit=40,radius=9.5}}}
+list.moose={class="rhythm",boss=true,cane=true,hit=20,hpw=3,leak=0}
+list.mossling={class="rhythm",hit=20,hpw=2,leak=0,
+    moves={attack={hit=20},spin_pre={hit=999,radius=3.5,side=true},spin_loop={hit=999,radius=3.5,side=true}}}
+
 -- Measured failures of the reactive dodge, bosses (a later phase with sleep
 -- and support roles) and creatures with no melee opening. Flight handles them.
---   dragonfly  area slam: 3 of 12 attacks still landed from the reach edge
 --   rook       charge: half of its runs hit
 --   warg       1 to 4 of 12 landed, and it calls hounds
---   deerclops, bearger, moose: no hits taken in the probe, left to boss playbooks
 -- Village pigs run 5: she outruns an angry pig and keeps the village's manure.
-local excluded={pigman=true,pigguard=true,dragonfly=true,warg=true,rook=true,rook_nightmare=true,leif=true,leif_sparse=true,
-    spiderqueen=true,deerclops=true,bearger=true,moose=true,mossling=true,tentacle=true,
+local excluded={pigman=true,pigguard=true,warg=true,rook=true,rook_nightmare=true,leif=true,leif_sparse=true,
+    spiderqueen=true,tentacle=true,
     walrus=true,little_walrus=true,slurtle=true,snurtle=true,rocky=true,firehound=true,icehound=true}
 
 function Profiles.Get(v)
@@ -79,21 +115,51 @@ function Profiles.Get(v)
     return list[name]
 end
 
+-- The current state's move entry, for profiles with per-move data.
+function Profiles.Move(v,p)
+    local state=p.moves and v.sg and v.sg.currentstate
+    return state and p.moves[state.name] or nil
+end
+
 function Profiles.Danger(v,p)
     local sg=v.sg
     local state=sg and sg.currentstate
     if not state then return false end
-    return sg:HasStateTag("attack") or (p.states and p.states[state.name]) or false
+    return sg:HasStateTag("attack") or (p.states and p.states[state.name]) or Profiles.Move(v,p)~=nil
+end
+
+-- Frames from entering the current attack state to its last damage frame.
+function Profiles.HitFrames(v,p)
+    local move=Profiles.Move(v,p)
+    return move and move.hit or p.hit
+end
+
+-- Stock GoToState pushes "newstate" before it stamps statestarttime
+-- (stategraph.lua:594-598), so inside a newstate callback GetTimeInState()
+-- still measures the previous state. The duel's own listener marks each entry.
+local entered=setmetatable({},{__mode="k"})
+
+function Profiles.Mark(v)
+    entered[v]={state=v.sg.currentstate,at=GetTime()}
+end
+
+function Profiles.TimeInState(v)
+    local e=entered[v]
+    if e and e.state==v.sg.currentstate then return GetTime()-e.at end
+    return v.sg:GetTimeInState()
 end
 
 -- Inside an attack state, but past its only damage frame: the creature is
 -- stuck in its recovery and cannot hurt her until it leaves the state.
 function Profiles.Recovering(v,p)
     if p.multi or not Profiles.Danger(v,p) then return false end
-    return v.sg:GetTimeInState()>(p.hit+2)*FRAMES
+    return Profiles.TimeInState(v)>(Profiles.HitFrames(v,p)+2)*FRAMES
 end
 
 function Profiles.ThreatRadius(actor,v,p)
+    local move=Profiles.Move(v,p)
+    if move and move.radius then return move.radius+(p.reach or 0) end
+    if p.radius and not Profiles.Danger(v,p) then return p.radius+(p.reach or 0) end
     return math.sqrt(v.components.combat:CalcHitRangeSq(actor))+(p.reach or 0)
 end
 

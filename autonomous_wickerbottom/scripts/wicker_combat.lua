@@ -12,7 +12,7 @@ local function protected(actor,v)
     return leader and leader:HasTag("player")
 end
 
-local function liveEnemy(actor,v,hunting,pond,recentHound)
+local function liveEnemy(actor,v,hunting,pond,recentHound,boss)
     if not v or not v:IsValid() or protected(actor,v) or v:HasTag("brightmare_gestalt") then return false end
     local c=v.components
     if v.prefab=="pigman" and v:HasTag("werepig") and require("wicker_pig_claims").Protected(v) then return false end
@@ -21,7 +21,8 @@ local function liveEnemy(actor,v,hunting,pond,recentHound)
             or pond and (v.prefab=="frog" or v.prefab=="mosquito") or recentHound and v.prefab=="hound"))
         and not (c.sleeper and c.sleeper:IsAsleep()) and not (c.freezable and c.freezable:IsFrozen())
         and not c.damagereflect and not c.explosive and not c.combat.redirectdamagefn and not c.combat.areahitrange
-        and not v:HasOneOfTags("epic","explosive","reflectdamage","electricdamage","alwaysblock")
+        and not v:HasOneOfTags("explosive","reflectdamage","electricdamage","alwaysblock")
+        and (boss or not v:HasTag("epic"))
         and actor.components.combat:CanTarget(v)
 end
 
@@ -151,7 +152,7 @@ local function received(v,attacker,weapon,damage)
     return damage*resistance*c.combat.externaldamagetakenmultipliers:Get()
 end
 
-local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped)
+local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,partial)
     local combat=actor.components.combat
     local current=combat:GetWeapon()
     local best
@@ -173,7 +174,8 @@ local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped)
             if hp.maxdamagetakenperhit then damage=math.min(damage,-hp.maxdamagetakenperhit) end
             local hits=damage>0 and math.ceil(hp.currenthealth/damage) or math.huge
             local available=(not kiting or preferEquipped) and dart and hits==1 and d2<=reach^2
-                or not dart and (kiting or hits<=(hunting and 12 or 2)) and wearLeft(actor,w)>=hits and d2<=math.max(reach,hunting and 24 or 7)^2
+                or not dart and (kiting or hits<=(hunting and 12 or 2)) and wearLeft(actor,w)>=(partial and math.min(hits,partial) or hits)
+                    and d2<=math.max(reach,hunting and 24 or 7)^2
             if available and (not kiting or not (special and next(special))) then
                 local score=hits*10+(w~=current and 1 or 0)+(d2>reach*reach and 25 or 0)+(dart and 4 or 0)
                 if preferEquipped and w==current and w.components.weapon.damage~=(TUNING.UNARMED_DAMAGE or 10) then
@@ -230,15 +232,21 @@ end
 local function duelKit(h,v,p)
     local actor=h.actor
     local c=actor.components
-    if not liveEnemy(actor,v) or not clearLine(actor,v) or c.rider and c.rider:IsRiding() or c.health.takingfiredamage
-        or c.temperature and (c.temperature:IsFreezing() or c.temperature:IsOverheating()) then return end
-    if p.class~="lock" and not isolated(actor,v) then return end
+    -- Profiled bosses (bearger, dragonfly) carry per-move data for the duel.
+    if not liveEnemy(actor,v,nil,nil,nil,p.boss) then return nil,"not a live enemy" end
+    if not clearLine(actor,v) then return nil,"no clear line" end
+    if c.rider and c.rider:IsRiding() or c.health.takingfiredamage
+        or c.temperature and (c.temperature:IsFreezing() or c.temperature:IsOverheating()) then return nil,"her condition" end
+    if p.class~="lock" and not isolated(actor,v) then return nil,"not isolated" end
     local items=c.inventory:FindItems(function(i) return (i.components.weapon or i.components.armor) and canSpend(h,i) end)
-    local kit=chooseWeapon(actor,v,items,true,true,true)
-    if not kit or kit.dart then return end
+    -- No carried weapon outlasts a boss (bearger 6000 HP: 177 spear hits of
+    -- 150): one that lands a good share of it will do, and the duel ends when
+    -- it breaks and nothing else qualifies.
+    local kit=chooseWeapon(actor,v,items,true,true,true,p.boss and 20 or nil)
+    if not kit or kit.dart then return nil,"no weapon" end
     local enemy=v.components.combat
     local incoming,special=enemy:CalcDamage(actor,enemy:GetWeapon())
-    if not incoming or incoming<=0 then return end
+    if not incoming or incoming<=0 then return nil,"no incoming damage" end
     local raw=received(actor,v,enemy:GetWeapon(),incoming)
     for _,x in pairs(special or {}) do raw=raw+x end
     local worn,best,piece=0,0,nil
@@ -251,6 +259,14 @@ local function duelKit(h,v,p)
     end
     kit.hit=raw-worn
     if piece and best>worn+.5 and not piece.components.equippable:IsEquipped() then kit.armor,kit.armored=piece,raw-best end
+    -- A walking cane turns a step she cannot finish inside a windup into one
+    -- she can: equipping is instant (ACTIONS.EQUIP is instant), and moving
+    -- after her damage frame drops the backswing anyway.
+    kit.cane=c.inventory:FindItem(function(i)
+        local eq=i.prefab=="cane" and i.components.equippable
+        return eq and eq.equipslot==EQUIPSLOTS.HANDS and eq:GetWalkSpeedMult()>1 and not eq:IsRestricted(actor)
+            and not i.components.inventoryitem.islockedinslot and canSpend(h,i)
+    end)
     return kit
 end
 Combat.DuelKit=duelKit

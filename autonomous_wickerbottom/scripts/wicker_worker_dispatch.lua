@@ -54,6 +54,14 @@ local function raid(h,option,s)
         and Meals.EatCarriedInDanger(h) then return true end
     local warmth=s.danger~="pursuit" and Survival.FieldWarmth(h,s.home,s.raid)
     if warmth then return warmth end
+    -- A profiled boss that hunts her (bearger, dragonfly) is a duel when her
+    -- kit allows it: the duel declines on its own estimate, and a declined
+    -- duel falls through to the raid retreat below.
+    if option.id=="survive_pursuit" and s.threat and s.threat==s.raid.boss
+        and require("wicker_combat_duel").Profile(s.threat) then
+        local acted,why,delay,signal=Combat.Work(h,s.threat)
+        if acted or signal then return acted,why,delay,signal end
+    end
     local acted,why,delay,signal=Retreat.Work(h,s.raid,Survival.RaidSupplies)
     if not acted and option.id=="survive_pursuit" and s.threat~=s.raid.boss then
         return Survival.Emergency(h,"pursuit",s.threat,s.home)

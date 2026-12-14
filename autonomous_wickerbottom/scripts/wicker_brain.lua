@@ -42,6 +42,12 @@ end
 -- Decide now, in the frame an enemy's windup starts. A dodge that waits for
 -- the next frame's tick lands too late against the fastest attacks.
 function Brain:ReflexTick()
+    -- Duels park between swings on "combat_cooldown"; the windup ends that wait.
+    self.machine:Signal("combat_cooldown")
+    if TheWorld._wickerDuelTrace then
+        print(string.format("[Wickerbot] REFLEX t=%.3f ticking=%s current=%s flight=%s",GetTime(),tostring(self.ticking),
+            tostring(self.machine.current and self.machine.current.id),tostring(self.flight and self.flight.action.wickerStep)))
+    end
     if self.ticking or self.actor.components.health:IsDead() then return self:WakeForDecision() end
     if self.decisionWake then
         self.decisionWake:Cancel()

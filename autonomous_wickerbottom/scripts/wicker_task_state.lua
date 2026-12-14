@@ -514,6 +514,14 @@ function Machine:Unblock(id)
     self.blocked[id]=nil
 end
 
+-- The event a parked task waits for has happened (an enemy's windup ends a
+-- combat cooldown wait): release every task parked on that signal.
+function Machine:Signal(signal)
+    for id,b in pairs(self.blocked) do
+        if b.signal==signal then self.blocked[id]=nil end
+    end
+end
+
 local function stalled(self,id)
     local st=self.stalls[id]
     return st and st.hold and self.clock()<st.hold

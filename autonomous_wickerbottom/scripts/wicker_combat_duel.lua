@@ -61,11 +61,24 @@ function Duel.DodgePoint(actor,v,p,others)
     local d=away:Length()
     local heading=d>.01 and math.atan2(away.z,away.x) or 0
     local clear=Profiles.ThreatRadius(actor,v,p)+MARGIN
+    if p.slide then
+        -- It keeps sliding through its swing (dragonfly): aim past the radius
+        -- by the ground it covers in what is left of the windup, so the walk
+        -- lasts until the damage frame.
+        local left=Profiles.HitFrames(v,p)*FRAMES
+        if Profiles.Danger(v,p) then left=math.max(0,left-Profiles.TimeInState(v)) end
+        clear=clear+Duel.SlideSpeed(v)*left
+        if Duel.SlideSpeed(v)<1 then clear=clear+.4 end
+    end
     local avoid={}
     for _,o in ipairs(others or {}) do
         avoid[#avoid+1]={p=o:GetPosition(),r=math.sqrt(o.components.combat:CalcHitRangeSq(actor))+.5}
     end
-    for _,angle in ipairs({0,.5,-.5,1,-1,1.5,-1.5,2.2,-2.2}) do
+    -- A move that travels in a straight line (a mossling's spin) is left by
+    -- a side step.
+    local move=Profiles.Move(v,p)
+    local fan=move and move.side and {1.57,-1.57,1.2,-1.2,2,-2,0} or {0,.5,-.5,1,-1,1.5,-1.5,2.2,-2.2}
+    for _,angle in ipairs(fan) do
         local dir=heading+angle
         local ux,uz=math.cos(dir),math.sin(dir)
         -- Solve |here + t*u - there| = clear for the step length t.
@@ -91,20 +104,26 @@ local function watch(h,v,p)
     local actor=h.actor
     local function changed()
         if h.duel~=run or not actor:IsValid() or GetTime()-run.touched>6 then run.close();return end
+        Profiles.Mark(v)
         if not Profiles.Danger(v,p) then return end
         local reach=Profiles.ThreatRadius(actor,v,p)+1.5
+        if TheWorld._wickerDuelTrace then
+            print(string.format("[Wickerbot] DUEL windup %s state=%s t=%.3f d=%.2f near=%s",v.prefab,v.sg.currentstate.name,GetTime(),math.sqrt(actor:GetDistanceSqToInst(v)),tostring(actor:IsNear(v,reach))))
+        end
         if actor:IsNear(v,reach) then
             run.windups=(run.windups or 0)+1
             if h.reflex then h.reflex() elseif h.wakeForDecision then h.wakeForDecision() end
         end
-        if not p.multi and h.wakeForDecision then
-            v:DoTaskInTime((p.hit+3)*FRAMES,function()
-                if h.duel==run and v:IsValid() and Profiles.Recovering(v,p) then h.wakeForDecision() end
+        local wake=h.reflex or h.wakeForDecision
+        if not p.multi and wake then
+            v:DoTaskInTime((Profiles.HitFrames(v,p)+3)*FRAMES,function()
+                if h.duel==run and v:IsValid() and Profiles.Recovering(v,p) then wake() end
             end)
         end
     end
     function run.close()
         if h.duel~=run then return end
+        if run.wake then run.wake:Cancel() run.wake=nil end
         v:RemoveEventCallback("newstate",changed)
         v:RemoveEventCallback("onremove",run.close)
         h.duel=nil
@@ -112,6 +131,38 @@ local function watch(h,v,p)
     v:ListenForEvent("newstate",changed)
     v:ListenForEvent("onremove",run.close)
     return run
+end
+
+-- Its speed now: a swing started on the move keeps it (no Physics:Stop).
+function Duel.SlideSpeed(v)
+    if not v.Physics then return 0 end
+    local vx,_,vz=v.Physics:GetVelocity()
+    return math.sqrt(vx*vx+vz*vz)
+end
+
+-- Should this step be walked with the cane in hand? Yes when the time left in
+-- the windup (all of it before it starts) is short of the walk at run speed.
+-- Profiles that move during the attack (cane=true) always take it.
+function Duel.NeedsCane(actor,v,p,kit,goal)
+    local cane=kit.cane
+    if not cane or actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)==cane then return nil end
+    if p.cane then return cane end
+    local left=Profiles.HitFrames(v,p)*FRAMES
+    if Profiles.Danger(v,p) then left=left-Profiles.TimeInState(v) end
+    local walk=actor:GetPosition():Dist(goal)/math.max(1,actor.components.locomotor:GetRunSpeed())+2*FRAMES
+    if walk>left*.8 then return cane end
+end
+
+-- Can she leave it behind? Stock locomotor speeds, current modifiers included.
+function Duel.Outruns(actor,v)
+    -- A creature leashed to its home (a tallbird to its nest) gives up the
+    -- chase: leaving works even against a faster one.
+    local seeker=v.components.homeseeker
+    if seeker and seeker.home and seeker.home:IsValid() then return true end
+    local mine=actor.components.locomotor:GetRunSpeed()
+    local loco=v.components.locomotor
+    local theirs=loco and math.max(loco:GetRunSpeed(),loco.walkspeed or 0) or 0
+    return mine>theirs*1.1
 end
 
 -- Expected health spent on this fight. Lock-class creatures never get to
@@ -124,7 +175,9 @@ function Duel.Estimate(p,kit,count)
         return hit*(1+(count-1)*math.ceil(seconds/3)),kit.hits
     end
     local openings=math.ceil(kit.hits/math.max(1,p.hpw or 1))
-    return hit*(1+openings*(p.leak or 0)),openings
+    -- Measured separately with a walking cane where it changes the outcome.
+    local leak=kit.cane and p.caneLeak or p.leak or 0
+    return hit*(1+openings*leak),openings
 end
 
 function Duel.Assess(h,v,p,kit)
@@ -134,12 +187,21 @@ function Duel.Assess(h,v,p,kit)
     -- Groups are a later phase. A pair of stun-lockable creatures is fine:
     -- the one being hit cannot attack, the other bites at its own pace.
     if count>(p.class=="lock" and 2 or 1) then return nil,"crowded" end
+    local refused=p.refuse and p.refuse(v)
+    if refused then return nil,refused end
     local loss=Duel.Estimate(p,kit,count)
     local fighting=h.duel and h.duel.v==v
     local floor=health.maxhealth*FLOOR
     -- The estimate already carries one opening hit as slack. Mid-fight she
-    -- leaves while one more leaked hit would still keep her above the floor.
-    if health.currenthealth-(kit.armored or kit.hit)<=floor or not fighting and health.currenthealth-loss<floor then return nil,"estimate" end
+    -- leaves while one more leaked hit would still keep her above the floor,
+    -- unless it outruns her: then the back she would turn takes every bite,
+    -- and the dodge is the safer of the two (duel trials: koalefant and
+    -- tallbird killed her on the way out, never in the duel).
+    if health.currenthealth-(kit.armored or kit.hit)<=floor or not fighting and health.currenthealth-loss<floor then
+        -- Staying needs room for one more leak: a bishop's 60 at 65 health
+        -- killed her in the duel she kept up (duel round r5).
+        if Duel.Outruns(actor,v) or health.currenthealth<=(kit.armored or kit.hit)*1.5 then return nil,"estimate" end
+    end
     local here,there=actor:GetPosition(),v:GetPosition()
     local distance=here:Dist(there)
     local radius=Profiles.ThreatRadius(actor,v,p)
@@ -147,38 +209,77 @@ function Duel.Assess(h,v,p,kit)
     if danger and p.class~="lock" then
         if distance<radius+.4 then
             local goal=Duel.DodgePoint(actor,v,p,others)
-            if goal then return {stage="dodge",point=goal} end
+            if goal then return {stage="dodge",point=goal,cane=Duel.NeedsCane(actor,v,p,kit,goal)} end
             -- No clear ground to step to: trade only if the stun-lock holds.
             return nil,"cornered"
         end
         return {stage="wait",why="outside the attack radius during its windup",delay=.1}
     end
-    if danger and p.class=="lock" and distance<radius+.4 and v.sg:GetTimeInState()<p.hit*FRAMES then
+    if danger and p.class=="lock" and distance<radius+.4 and Profiles.TimeInState(v)<p.hit*FRAMES then
         -- Already winding up when she arrives: her hit lands first if she is
         -- in reach and the swing can still finish before its damage frame.
-        local left=p.hit*FRAMES-v.sg:GetTimeInState()
+        local left=p.hit*FRAMES-Profiles.TimeInState(v)
         if distance>kit.reach or left<9*FRAMES then
             local goal=Duel.DodgePoint(actor,v,p,others)
             if goal then return {stage="dodge",point=goal} end
         end
     end
+    -- Anticipate: its own attack cooldown (combat.lua RestartCooldown at
+    -- StartAttack) says when the next windup can start. Inside its radius,
+    -- leave before that moment if the step out would not fit in its windup,
+    -- and never start a swing that the windup would cut off.
+    local ready=v.components.combat.GetCooldown and v.components.combat:GetCooldown() or 0
+    if p.slide and not danger and ready<1 then
+        -- A sliding swing (dragonfly) keeps the speed it had at the windup:
+        -- 6.5 when it chased her there (duel trace: her 7.5 with the cane
+        -- gained 0.5 m and every swing landed), none when it stood. Near its
+        -- next attack she holds her ground at reach, so the windup starts
+        -- standing and the cane walk clears its 5.5 hit range.
+        if actor.components.combat:GetWeapon()~=kit.weapon then return {stage="equip",item=kit.weapon} end
+        if distance<kit.reach-EDGE and not actor.sg:HasStateTag("abouttoattack") then
+            local away=here-there
+            if away:LengthSq()<.01 then away=Vector3(1,0,0) end
+            local goal=there+away:GetNormalized()*(kit.reach-.25)
+            if clearLeg(actor,here,goal,{}) then return {stage="space",point=goal} end
+        end
+        if distance<kit.reach+.3 and not actor.components.combat:InCooldown() then return {stage="attack"} end
+        if distance<kit.reach+.3 then
+            return {stage="wait",why="holding ground for its sliding attack",delay=math.max(FRAMES,math.min(.1,actor.components.combat:GetCooldown()))}
+        end
+    end
+    if p.class~="lock" and not p.slide and not danger and ready>0 then
+        local speed=math.max(1,actor.components.locomotor:GetRunSpeed())
+        local out=math.max(0,radius+MARGIN-distance)/speed+2*FRAMES
+        if distance<radius+.2 and out>p.hit*FRAMES and ready<out-p.hit*FRAMES+.15 then
+            local goal=Duel.DodgePoint(actor,v,p,others)
+            if goal then return {stage="dodge",point=goal,early=true,cane=Duel.NeedsCane(actor,v,p,kit,goal)} end
+        end
+        if ready<9*FRAMES and distance<radius+.2 and not actor.sg:HasStateTag("abouttoattack") then
+            return {stage="wait",why="its next attack is due before her swing lands",delay=math.max(FRAMES,ready)}
+        end
+    end
     local wanted=kit.armor or (kit.weapon~=actor.components.combat:GetWeapon() and kit.weapon) or nil
     if wanted and (not Profiles.Danger(v,p) or distance>radius+.5) then return {stage="equip",item=wanted} end
     local combat=actor.components.combat
-    if combat:InCooldown() then return {stage="wait",why="native attack cooldown",delay=math.max(FRAMES,combat:GetCooldown())} end
-    if p.class=="kite" and not Profiles.Danger(v,p) and v.components.combat:InCooldown() and distance>kit.reach+1 then
-        -- It is running off while its attack recharges and it outpaces her
-        -- (merm 8, pig 5 against her 6). Hold ground; it comes back to her.
-        return {stage="wait",why="letting it come back before its next attack",delay=.25}
-    end
+    -- (Against a slider the step stays inside its attack range: it does not
+    -- set it moving. From 1.9 m, touching it, not even the cane clears 5.5.)
     if p.class~="lock" and distance<kit.reach-EDGE and not actor.sg:HasStateTag("abouttoattack") then
-        -- Fight from the edge of her reach: the step out at the next windup is
-        -- then about one metre (probe "space" mode: no hits from tallbirds,
-        -- bunnymen or volt goats, against half the attacks from up close).
+        -- Fight from the edge of her reach, also while her own swing
+        -- recharges: a creature that walks into her (tallbird trials: 1 m
+        -- apart at the windup) leaves no time to step out of a 3.5 m radius.
         local away=here-there
         if away:LengthSq()<.01 then away=Vector3(1,0,0) end
         local goal=there+away:GetNormalized()*(kit.reach-.25)
         if clearLeg(actor,here,goal,{}) then return {stage="space",point=goal} end
+    end
+    if combat:InCooldown() then
+        -- Re-plan often: the creature keeps moving while she waits.
+        return {stage="wait",why="native attack cooldown",delay=math.min(.1,math.max(FRAMES,combat:GetCooldown()))}
+    end
+    if p.class=="kite" and not Profiles.Danger(v,p) and v.components.combat:InCooldown() and distance>kit.reach+1 then
+        -- It is running off while its attack recharges and it outpaces her
+        -- (merm 8, pig 5 against her 6). Hold ground; it comes back to her.
+        return {stage="wait",why="letting it come back before its next attack",delay=.25}
     end
     return {stage="attack"}
 end
@@ -186,12 +287,16 @@ end
 function Duel.Work(h,v,kitFor)
     local p=Profiles.Get(v)
     if not p then return false end
-    local kit=kitFor(h,v,p)
+    local kit,refusal=kitFor(h,v,p)
     if not kit then
+        if TheWorld._wickerDuelTrace then print("[Wickerbot] DUEL nokit "..v.prefab.." "..tostring(refusal)) end
         if h.duel and h.duel.v==v then h.duel.close() end
         return false
     end
     local plan,why=Duel.Assess(h,v,p,kit)
+    if TheWorld._wickerDuelTrace then
+        print(string.format("[Wickerbot] DUEL plan %s t=%.3f stage=%s why=%s danger=%s",v.prefab,GetTime(),plan and plan.stage or "-",tostring(plan and plan.why or why),tostring(Profiles.Danger(v,p))))
+    end
     if not plan then
         if h.duel and h.duel.v==v then
             print(string.format("[Wickerbot] DUEL leave %s reason=%s hp=%.0f",v.prefab,tostring(why),h.actor.components.health.currenthealth))
@@ -205,20 +310,56 @@ function Duel.Work(h,v,kitFor)
     h.duelDeclined=nil
     local run=watch(h,v,p)
     local actor=h.actor
-    if plan.stage=="wait" then return false,plan.why,plan.delay,"combat_cooldown" end
+    if plan.stage=="wait" then
+        -- A parked task only resumes on the next tick: ask for one when the
+        -- wait ends, or the creature closes in during a whole brain period.
+        if h.wakeForDecision and not run.wake then
+            run.wake=actor:DoTaskInTime(plan.delay,function()
+                run.wake=nil
+                if h.duel==run then h.wakeForDecision() end
+            end)
+        end
+        return false,plan.why,plan.delay,"combat_cooldown"
+    end
     local a
     if plan.stage=="dodge" then
+        if plan.cane then
+            -- Instant: equip in this frame, then walk. The weapon goes back on
+            -- through the equip stage once the danger has passed.
+            local picker=actor.components.playeractionpicker
+            local equip=h.findAction(picker:GetInventoryActions(plan.cane,false),ACTIONS.EQUIP)
+                or h.findAction(picker:GetInventoryActions(plan.cane,true),ACTIONS.EQUIP)
+            if equip then
+                actor:PushBufferedAction(equip)
+                run.canes=(run.canes or 0)+1
+            end
+        end
         a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,plan.point)
         a.wickerStep="DUEL_DODGE"
         run.dodges=(run.dodges or 0)+1
+        print(string.format("[Wickerbot] DUEL dodge %s windup=%.3fs damage=%.3fs cane=%s",v.prefab,Profiles.TimeInState(v),Profiles.HitFrames(v,p)*FRAMES,tostring(plan.cane~=nil)))
+        local early=plan.early
         a.validfn=function()
-            return v:IsValid() and Profiles.Danger(v,p) and not Profiles.Recovering(v,p)
+            if not v:IsValid() then return false end
+            -- An early step ends at the windup: the reflex tick re-aims the
+            -- dodge from where both of them stand by then.
+            if early then return not Profiles.Danger(v,p) end
+            return Profiles.Danger(v,p) and not Profiles.Recovering(v,p)
         end
     elseif plan.stage=="space" then
+        if plan.cane then
+            local picker=actor.components.playeractionpicker
+            local equip=h.findAction(picker:GetInventoryActions(plan.cane,false),ACTIONS.EQUIP)
+                or h.findAction(picker:GetInventoryActions(plan.cane,true),ACTIONS.EQUIP)
+            if equip then actor:PushBufferedAction(equip) end
+        end
         a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,plan.point)
         a.wickerStep="DUEL_SPACE"
+        -- The edge moves with the creature (probe "space" mode re-aimed every
+        -- frame); a reflex tick at its windup replaces this walk at once.
+        local issued=GetTime()
         a.validfn=function()
-            return v:IsValid() and not Profiles.Danger(v,p)
+            return v:IsValid() and not Profiles.Danger(v,p) and GetTime()-issued<.35
         end
     elseif plan.stage=="equip" then
         if require("wicker_amulet").Is(plan.item) then return false end
