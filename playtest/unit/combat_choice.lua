@@ -62,7 +62,9 @@ local function weapon(name,damage,range,uses)
     v.components.finiteuses={GetUses=function() return uses end,IgnoresCombatDurabilityLoss=no}
     return v
 end
-local target=enemy("spider",2.25,50,40)
+-- Profiled creatures (a plain spider) go to the duel director, tested in
+-- combat_duel.lua. The spitter has no profile and takes the general plan.
+local target=enemy("spider_spitter",2.25,50,40)
 target.tags.spider=true
 visible={target}
 c.combat={GetWeapon=function() return inv.equipslots.hands end,CanTarget=yes,IsAlly=no,min_attack_period=.5,

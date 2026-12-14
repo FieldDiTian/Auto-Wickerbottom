@@ -225,6 +225,36 @@ local function singleStrikeKit(h,pig,field,intent)
     return p
 end
 
+-- Kit for a profiled duel (wicker_combat_duel): the weapon with the fewest
+-- hits, and the incoming hit after the worn and the best carried armor.
+local function duelKit(h,v,p)
+    local actor=h.actor
+    local c=actor.components
+    if not liveEnemy(actor,v) or not clearLine(actor,v) or c.rider and c.rider:IsRiding() or c.health.takingfiredamage
+        or c.temperature and (c.temperature:IsFreezing() or c.temperature:IsOverheating()) then return end
+    if p.class~="lock" and not isolated(actor,v) then return end
+    local items=c.inventory:FindItems(function(i) return (i.components.weapon or i.components.armor) and canSpend(h,i) end)
+    local kit=chooseWeapon(actor,v,items,true,true,true)
+    if not kit or kit.dart then return end
+    local enemy=v.components.combat
+    local incoming,special=enemy:CalcDamage(actor,enemy:GetWeapon())
+    if not incoming or incoming<=0 then return end
+    local raw=received(actor,v,enemy:GetWeapon(),incoming)
+    for _,x in pairs(special or {}) do raw=raw+x end
+    local worn,best,piece=0,0,nil
+    for _,i in ipairs(items) do
+        if i.components.armor and swappable(actor,i) then
+            local n=absorbs(i,v,enemy:GetWeapon(),raw)
+            if i.components.equippable:IsEquipped() then worn=math.max(worn,n) end
+            if n>best then best,piece=n,i end
+        end
+    end
+    kit.hit=raw-worn
+    if piece and best>worn+.5 and not piece.components.equippable:IsEquipped() then kit.armor,kit.armored=piece,raw-best end
+    return kit
+end
+Combat.DuelKit=duelKit
+
 function Combat.FedKit(h,pig)
     return singleStrikeKit(h,pig,true)
 end
@@ -335,6 +365,8 @@ function Combat.Work(h,target,forHunt)
                 (require("wicker_pig_claims").Trip() or {}).pig==target) then return false end
             return Combat.Encounter(h,target)
         end
+        local duel=require("wicker_combat_duel")
+        if duel.Profile(target) then return duel.Work(h,target,duelKit) end
         if target:HasTag("hound") or target.prefab=="lunarfrog" then return false end
     end
     local p=Combat.Plan(h,target,hunting)

@@ -33,8 +33,21 @@ Brain.CommitTransfer=Actuator.CommitTransfer
 
 
 function Brain:RunTick()
+    self.ticking=true
     local perf=TheWorld._wickerPerformance
     if perf then perf:Tick(self) else self:Tick() end
+    self.ticking=false
+end
+
+-- Decide now, in the frame an enemy's windup starts. A dodge that waits for
+-- the next frame's tick lands too late against the fastest attacks.
+function Brain:ReflexTick()
+    if self.ticking or self.actor.components.health:IsDead() then return self:WakeForDecision() end
+    if self.decisionWake then
+        self.decisionWake:Cancel()
+        self.decisionWake=nil
+    end
+    self:RunTick()
 end
 
 -- Re-rank on the next frame when danger changes or a newly confirmed food
@@ -100,6 +113,7 @@ function Brain.new(actor, fixture, findAction)
     self.house=House.new(actor,function(...) self:Submit(...) end,findAction)
     self.house.currentHome=function() return self:Home() end
     self.house.wakeForDecision=function() self:WakeForDecision() end
+    self.house.reflex=function() self:ReflexTick() end
     Farm.Attach(self.house)
     require("wicker_shore_fishing").Attach(self.house,self.house.wakeForDecision)
     actor.components.inventory:ForEachItem(Dark.TrackTorch)
