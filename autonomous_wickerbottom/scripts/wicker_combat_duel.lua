@@ -509,7 +509,7 @@ function Duel.Assess(h,v,p,kit)
     -- round hit her).
     local swing=Profiles.Move(v,p)
     if swing and swing.back and Profiles.Danger(v,p) and not Profiles.Recovering(v,p)
-        and distance>=swing.back+(p.reach or 0) then
+        and distance>=swing.back+(p.reach or 0) and not (swing.strike and Profiles.OutsideArc(actor,v,swing)) then
         return {stage="wait",why="beside its swing",delay=.1}
     end
     -- Gear changes are instant; inside its recovery they are safe too.
@@ -1088,7 +1088,11 @@ function Duel.Work(h,v,kitFor)
             if not v:IsValid() or v.components.health:IsDead() then return false end
             -- A windup that starts while she walks in or swings cancels the
             -- strike; the reflex tick then replaces it with the dodge.
-            if p.class~="lock" and Profiles.Danger(v,p) and not Profiles.Recovering(v,p) then return false end
+            -- Beside the warg's flame, out of its arc, the swing is the point
+            -- (move.strike: planar damage in the loop staggers it).
+            local move=Profiles.Move(v,p)
+            local beside=move and move.strike and Profiles.AimedAway(actor,v,p)
+            if p.class~="lock" and Profiles.Danger(v,p) and not Profiles.Recovering(v,p) and not beside then return false end
             return actor.components.combat:GetWeapon()==kit.weapon
         end
     end

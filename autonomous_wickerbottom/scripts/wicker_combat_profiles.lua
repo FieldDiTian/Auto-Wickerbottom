@@ -262,8 +262,14 @@ list.mutatedwarg={class="rhythm",boss=true,cane=true,hit=11,hpw=2,leak=0,orbit=t
         local timer=v.components.timer
         return timer~=nil and not timer:TimerExists("flamethrower_cd")
     end,
-    moves={attack={hit=11,aimed=true},flamethrower_pre={hit=30,radius=12.5,arc=95,back=2,first=-1},
-        flamethrower_loop={hit=29,radius=12.5,arc=95,back=2,first=-1},flamethrower_pst={hit=25,radius=12.5,arc=95,back=2}}}
+    -- Its weak spot (SGwarg flamethrower_loop "attacked"): planar damage
+    -- (the brightshade sword) landing during the loop sets dostagger, and
+    -- the pst staggers it at frame 4 for 6 s (busy, no attack), its flame
+    -- timer reset to 6 + 4-8 s. So beside the flame, out of its arc, she
+    -- strikes (strike) instead of waiting it out.
+    moves={attack={hit=11,aimed=true},flamethrower_pre={hit=30,radius=12.5,arc=95,back=2,first=-1,strike=true},
+        flamethrower_loop={hit=29,radius=12.5,arc=95,back=2,first=-1,strike=true},flamethrower_pst={hit=25,radius=12.5,arc=95,back=2},
+        stagger_pre={open=true},stagger_idle={open=true},stagger_hit={open=true},stagger_pst={open=true}}}
 
 -- Measured failures of the reactive dodge, bosses (a later phase with sleep
 -- and support roles) and creatures with no melee opening. Flight handles them.
