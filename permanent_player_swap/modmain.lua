@@ -1,0 +1,7 @@
+local Swap = require("permanent_swap")
+local ui = require("permanent_swap_ui")
+ui.Install(env, Swap)
+AddComponentPostInit("skilltreeupdater", require("permanent_swap_skills").Install)
+AddComponentPostInit("playerhearing", ui.GuardHearing)
+AddComponentPostInit("seamlessplayerswapper", Swap.Install)
+AddPrefabPostInit("world", Swap.World)
