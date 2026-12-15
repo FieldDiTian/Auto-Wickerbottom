@@ -256,6 +256,12 @@ list.mutatedwarg={class="rhythm",boss=true,cane=true,hit=11,hpw=2,leak=0,orbit=t
         if v.sg and v.sg:HasStateTag("attack") then return end
         return true
     end,
+    -- Ready: its next attack is the flame (SGwarg ChooseAttack), started
+    -- once she is in its attack range.
+    flankReady=function(v)
+        local timer=v.components.timer
+        return timer~=nil and not timer:TimerExists("flamethrower_cd")
+    end,
     moves={attack={hit=11,aimed=true},flamethrower_pre={hit=30,radius=12.5,arc=95,back=2,first=-1},
         flamethrower_loop={hit=29,radius=12.5,arc=95,back=2,first=-1},flamethrower_pst={hit=25,radius=12.5,arc=95,back=2}}}
 
@@ -440,6 +446,34 @@ function Profiles.Recruits(v,p)
         end
     end
     return n,n>0 and Vector3(x/n,0,z/n) or nil
+end
+
+-- Part of the boss's own fight: its followers (a crystal warg's howl
+-- hounds), and the horror hounds their corpses rise as 4-5 s after death
+-- (hound.lua: a mutated warg's hound is forcemutate; corpses.lua revive
+-- timer, PRERIFT_MUTATION_SPAWN_DELAY 4 + 1). Risen, they follow no one:
+-- trials counted 80 "not isolated" refusals on them, her standing bitten.
+local OWN_RISEN={mutatedwarg="mutatedhound"}
+function Profiles.Own(boss,e)
+    if not (boss and e) or e==boss then return false end
+    local f=e.components.follower
+    if f and f.leader==boss then return true end
+    return OWN_RISEN[boss.prefab]==e.prefab and not (f and f.leader) and boss:IsNear(e,25)
+end
+
+-- Every creature of the boss's own fight near it.
+function Profiles.Minions(boss)
+    local out={}
+    local leader=boss.components.leader
+    if leader then for f in pairs(leader.followers) do out[#out+1]=f end end
+    local risen=OWN_RISEN[boss.prefab]
+    if risen then
+        local x,_,z=boss.Transform:GetWorldPosition()
+        for _,e in ipairs(TheSim:FindEntities(x,0,z,25,{"_combat"},{"INLIMBO"})) do
+            if e.prefab==risen and Profiles.Own(boss,e) then out[#out+1]=e end
+        end
+    end
+    return out
 end
 
 Profiles.list=list

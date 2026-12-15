@@ -55,10 +55,15 @@ local function isolated(actor,target)
         -- Its own followers (a crystal warg's howl hounds) are part of the
         -- duel, which deals with them (wicker_combat_duel Minion): refused,
         -- she stood by the warg looking for a way out and was killed.
-        local own=c.follower and c.follower.leader==target
+        local own=require("wicker_combat_profiles").Own(target,v)
         if v~=actor and v~=target and not own and c.combat and c.health and not c.health:IsDead() and not protected(actor,v) then
             local enemy=c.combat.target
-            if enemy==actor or enemy and enemy:HasTag("player") and not beside then return false end
+            if enemy==actor or enemy and enemy:HasTag("player") and not beside then
+                if TheWorld._wickerDuelTrace then
+                    print(string.format("[Wickerbot] ISOLATED %s by %s leader=%s",target.prefab,v.prefab,tostring(c.follower and c.follower.leader and c.follower.leader.prefab)))
+                end
+                return false
+            end
             if target:IsNear(v,12) then
                 if target.prefab==v.prefab then return false end
                 for _,tag in ipairs(groups) do if target:HasTag(tag) and v:HasTag(tag) then return false end end

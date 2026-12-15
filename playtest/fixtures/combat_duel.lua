@@ -71,6 +71,20 @@ local function awakeProjectiles()
         return throw(self,...)
     end
 end
+-- Howl hounds would sleep where they spawn, no client being near, and
+-- never bite (trials: not one hound hit her in eight warg fights).
+local function awakeHounds(v,count)
+    if not v.SpawnHounds then return end
+    local spawn=v.SpawnHounds
+    v.SpawnHounds=function(...)
+        local hounds=spawn(...)
+        for _,h in ipairs(hounds or {}) do
+            h.entity:SetCanSleep(false)
+            if count then count(h) end
+        end
+        return hounds
+    end
+end
 local function stays(v)
     if v.WantsToLeave then v.WantsToLeave=function() return false end end
     awakeProjectiles()
@@ -152,7 +166,14 @@ local function finish(j,outcome)
             for name,m in pairs(j.moves) do parts[#parts+1]=name..":"..m.near.."/"..m.hit end
             table.sort(parts)
             return table.concat(parts,",")
-        end)(),"boss_hp="..string.format("%.0f",j.bossHp or -1),"steps="..table.concat(j.steps,","))
+        end)(),"boss_hp="..string.format("%.0f",j.bossHp or -1),
+        "hounds="..(j.hounds or 0).."/killed="..(j.houndKills or 0).."/bites="..(j.houndBites or 0),
+        "lost_by="..(function()
+            local parts={}
+            for k,n in pairs(j.causes or {}) do parts[#parts+1]=k..":"..string.format("%.0f",n) end
+            table.sort(parts)
+            return table.concat(parts,",")
+        end)(),"steps="..table.concat(j.steps,","))
     current=nil
 end
 
@@ -213,6 +234,12 @@ local function start(i)
         v.Physics:Teleport((origin+Vector3(r*math.cos(angle),0,r*math.sin(angle))):Get())
         if c.setup then c.setup(v) end
         if c.boss then
+            j.hounds,j.houndKills,j.houndBites=0,0,0
+            awakeHounds(v,function(h)
+                j.hounds=j.hounds+1
+                h:ListenForEvent("death",function() if current==j then j.houndKills=j.houndKills+1 end end)
+                h:ListenForEvent("onattackother",function(_,d) if current==j and d and d.target==a then j.houndBites=j.houndBites+1 end end)
+            end)
             local was
             v:DoPeriodicTask(.1,function()
                 local st=v:IsValid() and v.sg:HasStateTag("staggered") or false
@@ -328,9 +355,18 @@ a:ListenForEvent("attacked",function(_,data)
     j.lost=j.lost+(data and data.damageresolved or data and data.damage or 0)
     j.lowest=math.min(j.lowest,a.components.health.currenthealth)
 end)
-a:ListenForEvent("healthdelta",function()
+a:ListenForEvent("healthdelta",function(_,data)
     local j=current
-    if j then j.lowest=math.min(j.lowest,a.components.health.currenthealth) end
+    if j then
+        j.lowest=math.min(j.lowest,a.components.health.currenthealth)
+        local amount=data and data.amount
+        if amount and amount<0 then
+            j.causes=j.causes or {}
+            local cause=tostring(data.cause or "?")
+            if data.afflicter and data.afflicter.prefab then cause=data.afflicter.prefab end
+            j.causes[cause]=(j.causes[cause] or 0)-amount
+        end
+    end
 end)
 a:ListenForEvent("onhitother",function(_,data)
     local j=current

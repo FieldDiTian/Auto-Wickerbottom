@@ -94,7 +94,8 @@ local function finish(why)
     out("TRIAL",case,"end="..why,"time="..string.format("%.1f",GetTime()-j.start),"alive_mobs="..alive,
         "hits_given="..j.given,"damage_dealt="..string.format("%.0f",j.dealt),"hits_taken="..j.taken,
         "hp_lost="..string.format("%.0f",j.lost),"lowest="..string.format("%.0f",j.lowest),
-        "max_from_post="..string.format("%.1f",j.far),"follow_gaps="..(j.gaps or 0),"enraged="..(j.rages or 0),"calmed="..(j.calms or 0),"staggers="..(j.staggers or 0),"stagger_hits="..(j.staggerHits or 0))
+        "max_from_post="..string.format("%.1f",j.far),"follow_gaps="..(j.gaps or 0),"enraged="..(j.rages or 0),"calmed="..(j.calms or 0),"staggers="..(j.staggers or 0),"stagger_hits="..(j.staggerHits or 0),
+        "hounds="..(j.hounds or 0).."/killed="..(j.houndKills or 0).."/bites_her="..(j.houndBites or 0).."/bites_player="..(j.dummyBites or 0))
     owner.standby,owner.follow=nil,nil
     for _,v in ipairs(mobs) do if v:IsValid() then v:Remove() end end
     for i,p in ipairs(AllPlayers) do if p==dummy then table.remove(AllPlayers,i) break end end
@@ -141,6 +142,23 @@ elseif case:match("^standby_") or case:match("^tank_") or case:match("^bait_") t
         -- No real player near: a deerclops would leave the moment it sleeps.
         boss.entity:SetCanSleep(false)
         if boss.WantsToLeave then boss.WantsToLeave=function() return false end end
+        -- Howl hounds would sleep where they spawn (no client near).
+        if boss.SpawnHounds then
+            local spawn=boss.SpawnHounds
+            boss.SpawnHounds=function(...)
+                local hounds=spawn(...)
+                for _,h in ipairs(hounds or {}) do
+                    h.entity:SetCanSleep(false)
+                    j.hounds=(j.hounds or 0)+1
+                    h:ListenForEvent("death",function() j.houndKills=(j.houndKills or 0)+1 end)
+                    h:ListenForEvent("onattackother",function(_,d)
+                        if d and d.target==a then j.houndBites=(j.houndBites or 0)+1
+                        elseif d and d.target==dummy then j.dummyBites=(j.dummyBites or 0)+1 end
+                    end)
+                end
+                return hounds
+            end
+        end
         boss.Transform:SetPosition((origin+Vector3(-10,0,0)):Get())
         aggro(boss)
         if cfg.tank then

@@ -15,6 +15,7 @@ package.loaded.wicker_retreat={
 }
 package.loaded.wicker_dark={Unsafe=function() return unsafe end}
 package.loaded.wicker_combat_duel={Profile=function(v) return v.profiled end}
+package.loaded.wicker_combat_profiles={Own=function(boss,e) return boss.components.leader:IsFollower(e) end}
 local Response=require("wicker_combat_response")
 local nearby={}
 TheSim={FindEntities=function() return nearby end}
@@ -33,12 +34,16 @@ fight={false,"waiting",.5,"combat_cooldown"}
 assert(run() and table.concat(calls,",")=="fight,light","a waiting fight in unsafe dark lights up first")
 unsafe=false
 
-local boss={profiled=true}
+local hound={}
+local boss={profiled=true,IsValid=function() return true end,
+    components={leader={IsFollower=function(_,f) return f==hound end}}}
 calls={}
 fight={true}
 assert(Response.Boss(h,boss,boss) and calls[1]=="fight","a profiled raid boss on her is dueled")
 calls={}
 assert(not Response.Boss(h,{},boss) and #calls==0,"another pursuer during a raid is not the boss duel")
+calls={}
+assert(Response.Boss(h,hound,boss) and calls[1]=="fight","chased by its own hound, the boss fight goes on")
 assert(not Response.Boss(h,{profiled=false},nil),"no boss, no duel")
 -- Chased by a boss's summons beside it: the boss comes before the escape.
 local guarded=false

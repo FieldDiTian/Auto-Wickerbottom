@@ -18,6 +18,7 @@ local Response={}
 
 -- A pursuer. light(h) is the survival worker's own lighting step: in unsafe
 -- dark a declined fight or a failed escape turns to light first.
+local function Duel() return require("wicker_combat_duel") end
 local nearBoss -- a boss with a duel profile within 30 (below)
 
 function Response.Pursuit(h,threat,home,light)
@@ -38,6 +39,10 @@ function Response.Pursuit(h,threat,home,light)
             if acted or signal then return acted,why,delay,signal end
         end
     end
+    if TheWorld and TheWorld._wickerDuelTrace then
+        print(string.format("[Wickerbot] PURSUIT escape threat=%s why=%s boss=%s d=%s",tostring(threat and threat.prefab),tostring(why),
+            tostring(boss and boss.prefab),boss and string.format("%.1f",math.sqrt(h.actor:GetDistanceSqToInst(boss))) or "-"))
+    end
     acted,why,delay,signal=Retreat.Escape(h,threat,home)
     if not acted and dark() then return light(h) end
     return acted,why,delay,signal
@@ -46,9 +51,17 @@ end
 -- The boss of a giant raid that hunts her (bearger, dragonfly): a duel when
 -- it has a profile and her kit allows it. Nothing when the duel declines,
 -- and the raid retreat takes over.
+-- Chased by the boss's own followers (a crystal warg's howl hounds), the
+-- boss fight goes on: the duel strikes them down in reach (Duel.Minion).
+-- Refused, the raid retreat took her 14 off after every flame, and the
+-- warg had to chase her back (trials: 8-15 swings on it in 300 s).
 function Response.Boss(h,threat,boss)
-    if threat and threat==boss and require("wicker_combat_duel").Profile(threat) then
-        return Combat.Work(h,threat)
+    if not (threat and boss and boss:IsValid() and Duel().Profile(boss)) then return false end
+    if threat==boss then return Combat.Work(h,threat) end
+    if require("wicker_combat_profiles").Own(boss,threat) and h.actor:IsNear(boss,15) then
+        local acted,why,delay,signal=Combat.Work(h,boss)
+        if acted or signal then return acted,why,delay,signal end
+        if Response.BossGuard(h) then return true end
     end
     return false
 end
@@ -56,7 +69,6 @@ end
 -- Beside the Guide holder (follow or stand-by): a creature they are
 -- fighting near her post is joined, a boss included, instead of the raid
 -- retreat (a dragonfly at a walled arena: the player leads, she helps).
-local function Duel() return require("wicker_combat_duel") end
 
 -- A boss with a playbook within 30 of her.
 nearBoss=function(actor)

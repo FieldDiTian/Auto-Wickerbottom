@@ -25,12 +25,15 @@ function Duel.Profile(v)
 end
 
 -- Enemies that are fighting her now, within reach of joining this duel.
+-- Its own followers (a crystal warg's howl hounds) are part of this duel
+-- (Duel.Minion), not a crowd that ends it.
 local function contacts(actor,target)
     local p=actor:GetPosition()
     local n,others=0,{}
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,12,{"_combat"},omit)) do
         local c=v.components
-        if v~=actor and c.combat and c.health and not c.health:IsDead() and (v==target or c.combat.target==actor) then
+        local own=Profiles.Own(target,v)
+        if v~=actor and not own and c.combat and c.health and not c.health:IsDead() and (v==target or c.combat.target==actor) then
             n=n+1
             if v~=target then others[#others+1]=v end
         end
@@ -637,10 +640,19 @@ function Duel.Flank(h,v,p,reach)
         local ring=math.max(due and due.back or 2,bite)+MARGIN+.4
         local here,there=actor:GetPosition(),v:GetPosition()
         local off=here-there
-        if off:Length()<ring then
+        -- Once its next attack can only be the flame, she holds and lets it
+        -- come: stepping off each time it closed in, the warg chased her
+        -- for seconds before every flame (trials: 115-180 such steps, 17-34
+        -- swings on it in 300 s). Only hugging it does she step off.
+        local ready=p.flankReady and p.flankReady(v)
+        if off:Length()<(ready and ring-1.5 or ring) then
             if off:LengthSq()<.01 then off=Vector3(1,0,0) end
             local goal=there+off:GetNormalized()*(ring+.3)
             if clearLeg(actor,here,goal,{}) then
+                if TheWorld._wickerDuelTrace then
+                    local t=v.components.timer
+                    print(string.format("[Wickerbot] DUEL flankoff t=%.2f left=%s state=%s d=%.1f ring=%.1f",GetTime(),tostring(t and t:GetTimeLeft("flamethrower_cd")),v.sg.currentstate.name,off:Length(),ring))
+                end
                 local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,goal)
                 a.wickerStep="DUEL_FLANK"
                 a.wickerDuelTarget=v
@@ -650,6 +662,10 @@ function Duel.Flank(h,v,p,reach)
             end
         end
         askTick(h,watch(h,v,p),.1)
+        if TheWorld._wickerDuelTrace then
+            local t=v.components.timer
+            print(string.format("[Wickerbot] DUEL flamedue t=%.2f left=%s state=%s d=%.1f",GetTime(),tostring(t and t:GetTimeLeft("flamethrower_cd")),v.sg.currentstate.name,math.sqrt(actor:GetDistanceSqToInst(v))))
+        end
         return false,"its flame is due",.1,"combat_cooldown"
     end
     if not (target and target:IsValid()) then return false end
@@ -672,19 +688,29 @@ function Duel.Flank(h,v,p,reach)
     return true
 end
 
--- Its followers on her (a crystal warg's howl hounds: 2-4 a howl, 150
--- health, bites stun her walk): struck down between its own moves, one at
--- a time, while it is not swinging at her.
+-- Its followers on her or on a player (a crystal warg's howl hounds: a
+-- few every 15 s, 150 health, bites stun a walk): struck down between its
+-- own moves, one at a time, while it is not swinging at her. Those on her
+-- first (assist trials: hounds bit the player 55-75 times while she kept
+-- to the warg). Only one already within her reach: they run in to bite,
+-- and a walk to one is often across its cold fire, which the route
+-- planner refuses (trial: 46 tries, one kill, "no walkable land route").
 function Duel.Minion(h,v,kit)
-    local leader=v.components.leader
-    if not (leader and next(leader.followers)) then return false end
     local actor=h.actor
-    local best,bd
-    for f in pairs(leader.followers) do
-        if f:IsValid() and f.components.health and not f.components.health:IsDead()
-            and f.components.combat and f.components.combat.target==actor then
-            local d=actor:GetDistanceSqToInst(f)
-            if d<(kit.reach+2)^2 and (not bd or d<bd) then best,bd=f,d end
+    local best,bs
+    for _,f in ipairs(Profiles.Minions(v)) do
+        local c=f:IsValid() and f.components.combat
+        if c and f.components.health and not f.components.health:IsDead() and c.target then
+            local d=math.sqrt(actor:GetDistanceSqToInst(f))
+            local s
+            local reach=math.sqrt(actor.components.combat:CalcAttackRangeSq(f))
+            local inReach=d<=reach+.3
+            -- A hound bites from 3, outside her sword's 2.5: on her, it is
+            -- struck from a step off (trials: 70 of 98 bites with her
+            -- standing, the hound just out of her reach).
+            if c.target==actor and d<=reach+2 then s=d
+            elseif inReach and c.target:HasTag("player") then s=d+10 end
+            if s and (not bs or s<bs) then best,bs=f,s end
         end
     end
     if not best then return false end
@@ -699,6 +725,55 @@ function Duel.Minion(h,v,kit)
         return best:IsValid() and not best.components.health:IsDead()
             and not (Profiles.Danger(v,p) and not Profiles.AimedAway(actor,v,p))
     end
+    h.submit(a)
+    return true
+end
+
+-- A healing salve or honey poultice (healer: 20 / 30) in a gap of the
+-- fight (docs/COMBAT_DESIGN.md 6.7: it takes about a second): as soon as
+-- one heals in full, or at any size below 35%. The gap: its move cannot
+-- reach her, it cannot start one on her within that second (in cooldown,
+-- or out of its reach and run), no flame at her is due, and, above 35%,
+-- no other bite on her is ready within reach. Alone against a crystal
+-- warg and its hounds she lost about a health a second and died at 15-25
+-- swings of the 47 it takes; waiting for a gap free of hounds as well,
+-- she died with four bandages (trials hd10).
+local HEAL_TIME=1.2
+function Duel.Heal(h,v,p)
+    local actor=h.actor
+    local health=actor.components.health
+    if not (health and health.maxhealth and health.currenthealth) then return false end
+    local inv=actor.components.inventory
+    if not (inv and inv.FindItems) then return false end
+    local missing=health.maxhealth-health.currenthealth
+    local low=health.currenthealth<health.maxhealth*.35
+    local item,best
+    for _,i in ipairs(inv:FindItems(function(i) return i.components.healer~=nil end)) do
+        local n=i.components.healer.health or 0
+        -- The biggest that is not wasted, else the smallest.
+        local s=n<=missing and n or -n
+        if not best or s>best then item,best=i,s end
+    end
+    if not item or best<0 and not low or actor.sg:HasStateTag("busy") then return false end
+    if threatening(v,p,actor) then return false end
+    local combat=v.components.combat
+    if p.flank and p.flank(v) and combat.target==actor then return false end
+    local loco=v.components.locomotor
+    local speed=loco and loco:GetRunSpeed() or 0
+    local reach=math.sqrt(combat:CalcHitRangeSq(actor))+speed*HEAL_TIME
+    local idle=combat:InCooldown() and combat:GetCooldown()>HEAL_TIME
+    if combat.target==actor and actor:IsNear(v,reach) and not idle then return false end
+    local p0=actor:GetPosition()
+    for _,o in ipairs(TheSim:FindEntities(p0.x,0,p0.z,12,{"_combat"},omit)) do
+        local c=o.components
+        if not low and o~=v and o~=actor and c.combat and c.combat.target==actor and c.health and not c.health:IsDead()
+            and not (c.combat:InCooldown() and c.combat:GetCooldown()>HEAL_TIME)
+            and actor:IsNear(o,math.sqrt(c.combat:CalcHitRangeSq(actor))+2) then return false end
+    end
+    local a=BufferedAction(actor,actor,ACTIONS.HEAL,item)
+    a.wickerStep="DUEL_HEAL"
+    a.wickerDuelTarget=v
+    print(string.format("[Wickerbot] DUEL heal %s item=%s hp=%.0f",v.prefab,item.prefab,health.currenthealth))
     h.submit(a)
     return true
 end
@@ -858,6 +933,7 @@ function Duel.Work(h,v,kitFor)
     local busy,left=Duel.Committed(h)
     if busy then return false,"calming it",math.max(FRAMES,left),"combat_cooldown" end
     if Duel.Calm(h,v) then return true end
+    if Duel.Heal(h,v,p) then return true end
     if Duel.Ignite(h,v,p) then return true end
     -- Groggy from its ice (0.6 speed for about 10 s), she cannot outwalk
     -- its spikes: off its reach until it wears off, unless it is staggered
@@ -877,10 +953,19 @@ function Duel.Work(h,v,kitFor)
         if h.duel and h.duel.v==v then h.duel.close() end
         return false
     end
+    -- A hound in reach is struck whenever the boss's move cannot reach her
+    -- (beside its flame, it is its own swing she waits out: trials took
+    -- 11-25 bites standing there). With its flame at her due, only from
+    -- off its bite: the first flame is 20 frames away, a swing about 12.
+    local actor=h.actor
+    if not threatening(v,p,actor) then
+        local due=p.flank and p.flank(v) and v.components.combat.target==actor
+        local bite=due and math.sqrt(v.components.combat:CalcHitRangeSq(actor))+MARGIN
+        if not (due and actor:IsNear(v,bite)) and Duel.Minion(h,v,kit) then return true end
+    end
     if not Profiles.Danger(v,p) then
         local flanked,why,delay,signal=Duel.Flank(h,v,p,kit.reach)
         if flanked or signal then return flanked,why,delay,signal end
-        if Duel.Minion(h,v,kit) then return true end
     end
     local plan,why=Duel.Assess(h,v,p,kit)
     if TheWorld._wickerDuelTrace then
