@@ -41,6 +41,47 @@ end
 -- Beside the Guide holder (follow or stand-by): a creature they are
 -- fighting near her post is joined, a boss included, instead of the raid
 -- retreat (a dragonfly at a walled arena: the player leads, she helps).
+local function Duel() return require("wicker_combat_duel") end
+
+-- A boss with a playbook within 30 of her.
+local function nearBoss(actor)
+    local x,_,z=actor.Transform:GetWorldPosition()
+    for _,v in ipairs(TheSim:FindEntities(x,0,z,30,{"epic","_combat"},{"INLIMBO"})) do
+        if not v.components.health:IsDead() and Duel().Profile(v) then return v end
+    end
+end
+
+-- Near a boss, the best head and body armor against its hit go on before
+-- it comes to her (the duel only swaps armor once she fights).
+local function armorUp(h,boss)
+    local actor=h.actor
+    local Gear=require("wicker_combat_gear")
+    local enemy=boss.components.combat
+    local raw=enemy:CalcDamage(actor,enemy:GetWeapon()) or 0
+    if raw<=0 then return false end
+    local inv=actor.components.inventory
+    for slot,best in pairs(Gear.ArmorBySlot(actor,boss,Gear.Items(h),raw,enemy:GetWeapon())) do
+        local worn=inv:GetEquippedItem(slot)
+        if best.item~=worn and best.n>Gear.Absorbs(worn,boss,enemy:GetWeapon(),raw)+.5 then
+            local picker=actor.components.playeractionpicker
+            local a=h.findAction(picker:GetInventoryActions(best.item,false),ACTIONS.EQUIP)
+                or h.findAction(picker:GetInventoryActions(best.item,true),ACTIONS.EQUIP)
+            if a then
+                a.wickerStep="BOSS_ARMOR"
+                h.submit(a)
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- On stand-by or follow: armor on and out of a near boss's moves.
+function Response.BossGuard(h)
+    local boss=nearBoss(h.actor)
+    return boss~=nil and (Duel().Guard(h,boss) or armorUp(h,boss))
+end
+
 function Response.Beside(h)
     local s=TheWorld and TheWorld.components and TheWorld.components.wicker_survivor
     local post=s and (s.standby or s.follow)
@@ -49,6 +90,7 @@ function Response.Beside(h)
     local player=Assist.Player(post.user)
     if not Assist.Usable(player) then return false end
     local anchor=s.standby and Vector3(post.x,0,post.z) or player:GetPosition()
+    if Response.BossGuard(h) then return true end
     local acted,why,delay,signal=Assist.Work(h,player,anchor)
     if acted or signal then return acted,why,delay,signal end
     -- Nothing of theirs to join within the leash. Unless something is on
@@ -64,6 +106,7 @@ function Response.Beside(h)
     if p:DistSq(anchor)<=near*near then return false,"守在原地 / Holding her post",.5,"combat_cooldown" end
     local a=s.standby and BufferedAction(actor,nil,ACTIONS.WALKTO,nil,anchor) or BufferedAction(actor,player,ACTIONS.WALKTO)
     a.wickerStep="BESIDE_HOLDER"
+    a.wickerBeside=true
     a.validfn=function() return (s.standby or s.follow)==post end
     h.submit(a)
     return true

@@ -567,6 +567,7 @@ function Orders.Standby(h)
     if not post then return "completed","待机已解除 / Stand-by ended" end
     local p=Vector3(post.x,0,post.z)
     local Assist=require("wicker_combat_assist")
+    if require("wicker_combat_response").BossGuard(h) then return true end
     local acted,why,delay,signal=Assist.Work(h,Assist.Player(post.user),p)
     if acted then return true end
     if signal then return false,why,delay,signal end
@@ -581,6 +582,7 @@ function Orders.Standby(h)
     post.arrived=nil
     local act=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,p)
     act.wickerStep="WALK_TO_STANDBY"
+    act.wickerBeside=true
     act.validfn=function() return owner.standby==post end
     act:AddFailAction(function() post.message="路径受阻，等待重试 / Path blocked, retrying" end)
     h.submit(act)
@@ -599,6 +601,7 @@ function Orders.Follow(h)
     if not Assist.Usable(player) then return false,"等持书人回来 / Waiting for the Guide holder" end
     local actor=h.actor
     local there=player:GetPosition()
+    if require("wicker_combat_response").BossGuard(h) then return true end
     local acted,why,delay,signal=Assist.Work(h,player,there)
     if acted then return true end
     if signal then return false,why,delay,signal end
@@ -608,6 +611,7 @@ function Orders.Follow(h)
     -- Walk to the player themself: the locomotor tracks them as they move.
     local act=BufferedAction(actor,player,ACTIONS.WALKTO)
     act.wickerStep="FOLLOW_HOLDER"
+    act.wickerBeside=true
     act.validfn=function() return owner.follow==follow and Assist.Usable(player) end
     h.submit(act)
     return true

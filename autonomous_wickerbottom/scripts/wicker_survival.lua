@@ -54,6 +54,21 @@ local function clothing(house, season)
     return best and equip(house, best)
 end
 
+-- The chill of a crystal warg's breath (it sets her to -2) is part of that
+-- fight, not a cold snap: the cold worker would walk her off to build a
+-- fire, or stand there with nothing to do beside the boss. The fight goes
+-- on while she keeps half her health. An armored deerclops's aura is not
+-- waived: she keeps out of it (wicker_combat_profiles "only").
+local function bossChill(actor)
+    local health=actor.components.health
+    if not health.GetPercent or health:GetPercent()<=.5 then return false end
+    local x,_,z=actor.Transform:GetWorldPosition()
+    for _,v in ipairs(TheSim:FindEntities(x,0,z,20,{"epic","_combat"},{"INLIMBO"})) do
+        if v.prefab=="mutatedwarg" and not v.components.health:IsDead() then return true end
+    end
+    return false
+end
+
 local function immediateDanger(actor,house)
     if Ghost.Status(actor) then return "ghost" end
     if not actor._wickerWatchCombat then
@@ -100,7 +115,7 @@ local function immediateDanger(actor,house)
     if threat then return "pursuit",threat end
     if Dark.Unsafe(actor) then return "dark" end
     local temperature = actor.components.temperature
-    if temperature:IsFreezing() then return "cold" end
+    if temperature:IsFreezing() and not bossChill(actor) then return "cold" end
     if temperature:IsOverheating() then return "hot" end
     local animal=Pond.Observe(actor)
     if animal then return "pond_animals",animal end

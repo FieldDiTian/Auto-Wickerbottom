@@ -58,8 +58,16 @@ table.insert(AllPlayers,dummy)
 local function keep() if dummy:IsValid() then dummy.components.health:SetPercent(1) end end
 
 local j={given=0,dealt=0,taken=0,lost=0,lowest=c.health.currenthealth,far=0,start=GetTime()}
-a:ListenForEvent("onhitother",function(_,d) j.given=j.given+1 j.dealt=j.dealt+(d.damage or 0) end)
-a:ListenForEvent("attacked",function(_,d) j.taken=j.taken+1 end)
+a:ListenForEvent("onhitother",function(_,d)
+    j.given=j.given+1 j.dealt=j.dealt+(d.damage or 0)
+    if d.target and d.target.sg and d.target.sg:HasStateTag("staggered") then j.staggerHits=(j.staggerHits or 0)+1 end
+end)
+a:ListenForEvent("attacked",function(_,d)
+    j.taken=j.taken+1
+    local by=d.attacker
+    out("HIT by="..(by and by.prefab or "-"),"state="..(by and by.sg and by.sg.currentstate.name or "-"),
+        "damage="..string.format("%.1f",d.damage or 0),"dist="..(by and by:IsValid() and string.format("%.1f",math.sqrt(a:GetDistanceSqToInst(by))) or "-"))
+end)
 a:ListenForEvent("healthdelta",function(_,d)
     if d.newpercent<d.oldpercent then j.lost=j.lost+(d.oldpercent-d.newpercent)*c.health.maxhealth end
     j.lowest=math.min(j.lowest,c.health.currenthealth)
@@ -69,7 +77,7 @@ local function aggro(v)
     v.entity:SetCanSleep(false)
     v.components.combat:SetTarget(dummy)
     v:DoPeriodicTask(2,function()
-        if dummy:IsValid() and not v.components.health:IsDead() and v:IsNear(dummy,8) then
+        if v:IsValid() and dummy:IsValid() and not v.components.health:IsDead() and v:IsNear(dummy,8) then
             v.components.health:DoDelta(-20,nil,"wilson",nil,dummy)
             v:PushEvent("attacked",{attacker=dummy,damage=20})
         end
@@ -86,7 +94,7 @@ local function finish(why)
     out("TRIAL",case,"end="..why,"time="..string.format("%.1f",GetTime()-j.start),"alive_mobs="..alive,
         "hits_given="..j.given,"damage_dealt="..string.format("%.0f",j.dealt),"hits_taken="..j.taken,
         "hp_lost="..string.format("%.0f",j.lost),"lowest="..string.format("%.0f",j.lowest),
-        "max_from_post="..string.format("%.1f",j.far),"follow_gaps="..(j.gaps or 0),"enraged="..(j.rages or 0),"calmed="..(j.calms or 0))
+        "max_from_post="..string.format("%.1f",j.far),"follow_gaps="..(j.gaps or 0),"enraged="..(j.rages or 0),"calmed="..(j.calms or 0),"staggers="..(j.staggers or 0),"stagger_hits="..(j.staggerHits or 0))
     owner.standby,owner.follow=nil,nil
     for _,v in ipairs(mobs) do if v:IsValid() then v:Remove() end end
     for i,p in ipairs(AllPlayers) do if p==dummy then table.remove(AllPlayers,i) break end end
@@ -117,6 +125,59 @@ if case=="standby_dragonfly" or case=="standby_dragonfly_rage" then
             df:DoTaskInTime(cfg.enrage,rage)
         end
         df:ListenForEvent("death",function() a:DoTaskInTime(1,function() finish("killed") end) end)
+    end)
+elseif case:match("^standby_") or case:match("^tank_") or case:match("^bait_") then
+    -- standby_<boss>: the boss may turn on her. tank_<boss>: the stand-in
+    -- player keeps the boss on itself, as a player tanking it does.
+    cfg.boss=case:match("^%a+_(.+)$")
+    cfg.tank=case:match("^tank_")~=nil or case:match("^bait_")~=nil
+    -- bait_<boss>: the stand-in stays back (a player baiting an armored
+    -- deerclops's two ice lances) and never closes in.
+    local bait=case:match("^bait_")~=nil
+    post=origin+Vector3(5,0,0)
+    assert(Orders.Scripted(USER,"standby",{x=post.x,z=post.z}))
+    a:DoTaskInTime(6,function()
+        local boss=SpawnPrefab(cfg.boss or "mutatedwarg")
+        -- No real player near: a deerclops would leave the moment it sleeps.
+        boss.entity:SetCanSleep(false)
+        if boss.WantsToLeave then boss.WantsToLeave=function() return false end end
+        boss.Transform:SetPosition((origin+Vector3(-10,0,0)):Get())
+        aggro(boss)
+        if cfg.tank then
+            boss:DoPeriodicTask(.5,function()
+                if dummy:IsValid() and boss.components.combat.target~=dummy then boss.components.combat:SetTarget(dummy) end
+            end)
+        end
+        -- The stand-in fights in melee as a player does: it walks (6 a
+        -- second) to 3 from the boss's edge, never past 8 from the start.
+        local wasStaggered
+        boss:DoPeriodicTask(.1,function()
+            local st=boss:IsValid() and boss.sg:HasStateTag("staggered") or false
+            if st and not wasStaggered then j.staggers=(j.staggers or 0)+1 out("STAGGER t="..string.format("%.1f",GetTime()-j.start)) end
+            wasStaggered=st
+        end)
+        -- A player baiting both ice lances, then lighting it with a torch,
+        -- every 25 s (prefabs/deerclops Mutated_OnIgnite, SGdeerclops TryStagger).
+        if cfg.boss=="mutateddeerclops" and cfg.tank and not bait then
+            boss:DoPeriodicTask(25,function()
+                if not boss:IsValid() or boss.components.health:IsDead() or boss.sg:HasStateTag("staggered") then return end
+                boss.sg.mem.noice=1
+                boss.sg.mem.noeyeice=nil
+                boss.sg.mem.dostagger=true
+                boss.components.burnable:Ignite(nil,dummy,dummy)
+            end,15)
+        end
+        boss:ListenForEvent("onignite",function() out("IGNITED t="..string.format("%.1f",GetTime()-j.start),"noice="..tostring(boss.sg.mem.noice)) end)
+        boss:DoPeriodicTask(.2,function()
+            if bait or not (dummy:IsValid() and boss:IsValid()) or boss.components.health:IsDead() then return end
+            local d=dummy:GetPosition()
+            local to=boss:GetPosition()-d
+            local want=to:Length()-(3+boss:GetPhysicsRadius(0))
+            if want<=.1 then return end
+            local step=d+to:GetNormalized()*math.min(1.2,want)
+            if (step-origin):Length()<=8 then dummy.Physics:Teleport(step:Get()) end
+        end)
+        boss:ListenForEvent("death",function() a:DoTaskInTime(1,function() finish("killed") end) end)
     end)
 elseif case=="follow_spider" then
     assert(Orders.Scripted(USER,"follow",{}))
@@ -149,7 +210,40 @@ a:DoPeriodicTask(5,function()
     local df=mobs[1]
     out("POS t="..string.format("%.0f",GetTime()-j.start),"post="..string.format("%.1f",math.sqrt(a:GetDistanceSqToPoint(post:Get()))),
         "boss_post="..(df and df:IsValid() and string.format("%.1f",math.sqrt(df:GetDistanceSqToPoint(post:Get()))) or "-"),
-        "boss_target="..(df and df:IsValid() and df.components.combat.target and df.components.combat.target.prefab or "-"),"task="..cur)
+        "boss_target="..(df and df:IsValid() and df.components.combat.target and df.components.combat.target.prefab or "-"),"task="..cur,
+        "her="..(a.sg and a.sg.currentstate.name or "-"),"boss_state="..(df and df:IsValid() and df.sg and df.sg.currentstate.name or "-"),
+        "dummy="..string.format("%.1f",math.sqrt(a:GetDistanceSqToInst(dummy))),
+        "boss_d="..(df and df:IsValid() and string.format("%.1f",math.sqrt(a:GetDistanceSqToInst(df))) or "-"))
+end)
+a:ListenForEvent("actionfailed",function(_,d)
+    local act=d and d.action
+    if not act then return end
+    local pt=act.GetActionPoint and act:GetActionPoint()
+    local x,_,z=a.Transform:GetWorldPosition()
+    out("FAILED step="..tostring(act.wickerStep),"id="..act.action.id,"reason="..tostring(d.reason),
+        "valid="..tostring(act:IsValid()),"from="..string.format("%.1f,%.1f",x,z),
+        "to="..(pt and string.format("%.1f,%.1f",pt.x,pt.z) or "-"),
+        "post="..(post and string.format("%.1f",math.sqrt(a:GetDistanceSqToPoint(post:Get()))) or "-"),"state="..(a.sg and a.sg.currentstate.name or "-"),
+        "own="..tostring(act.validfn and act.validfn(act)),"native="..tostring(act.action.validfn==nil or act.action.validfn(act)),
+        "standby="..(owner.standby and string.format("%s,%s,%s",tostring(owner.standby.x),tostring(owner.standby.z),tostring(owner.standby.user)) or "nil"),
+        "follow="..tostring(owner.follow~=nil),"active="..tostring(a.replica.inventory:GetActiveItem()))
+end)
+a:DoPeriodicTask(7,function()
+    if j.done then return end
+    local l=a.components.locomotor
+    local tags={}
+    for _,t in ipairs({"busy","moving","idle","attack","nomorph","sleeping","frozen","groggy","pinned","notarget"}) do
+        if a.sg and a.sg:HasStateTag(t) or a:HasTag(t) then tags[#tags+1]=t end
+    end
+    local vx=a.Physics and select(1,a.Physics:GetMotorVel()) or 0
+    local act=a:GetBufferedAction()
+    out("DIAG state="..(a.sg and a.sg.currentstate.name or "-"),"tags="..table.concat(tags,","),
+        "dest="..tostring(l.dest~=nil),"wantmove="..tostring(l:WantsToMoveForward()),"vel="..string.format("%.1f",vx),
+        "speed="..string.format("%.2f",l:GetRunSpeed()),"buffered="..(act and act.action.id or "-"),
+        "pinned="..tostring(a.components.pinnable and a.components.pinnable:IsStuck() or false),
+        "grog="..tostring(a.components.grogginess and a.components.grogginess.grog_amount or 0),
+        "temp="..string.format("%.1f",a.components.temperature:GetCurrent()),
+        "ctrl="..tostring(a.components.playercontroller and a.components.playercontroller:IsEnabled()))
 end)
 a:DoPeriodicTask(.25,function()
     keep()

@@ -155,8 +155,13 @@ local function duelKit(h,v,p)
     -- Burning beside a creature she is about to calm (an enraged dragonfly's
     -- flames) is part of that fight: the dodge holds until the calm.
     local burning=c.health.takingfiredamage and not (p.calm and p.calm(v))
-    if c.rider and c.rider:IsRiding() or burning
-        or c.temperature and (c.temperature:IsFreezing() or c.temperature:IsOverheating()) then return nil,"her condition" end
+    -- So is the chill of a boss whose aura or breath sets her to -2 (an
+    -- armored deerclops): refused, she walked out each time she came in,
+    -- 0 hits in 150 s. Half her health stays the floor.
+    local freezing=c.temperature and c.temperature:IsFreezing()
+        and not (p.chill and c.health:GetPercent()>.5)
+    if c.rider and c.rider:IsRiding() or burning or freezing
+        or c.temperature and c.temperature:IsOverheating() then return nil,"her condition" end
     if p.class~="lock" and not isolated(actor,v) then return nil,"not isolated" end
     local items=Gear.Items(h)
     -- No carried weapon outlasts a boss (bearger 6000 HP: 177 spear hits of
@@ -170,10 +175,11 @@ local function duelKit(h,v,p)
     local incoming,special=enemy:CalcDamage(actor,enemy:GetWeapon())
     if not incoming or incoming<=0 then return nil,"no incoming damage" end
     local raw=received(actor,v,enemy:GetWeapon(),incoming)
-    for _,x in pairs(special or {}) do raw=raw+x end
-    local worn,best,piece=Gear.BestArmor(actor,v,items,raw,enemy:GetWeapon())
-    kit.hit=raw-worn
-    if piece and best>worn+.5 and not piece.components.equippable:IsEquipped() then kit.armor,kit.armored=piece,raw-best end
+    local planar=special and special.planar or 0
+    for k,x in pairs(special or {}) do if k~="planar" then raw=raw+x end end
+    local worn,best,piece=Gear.BestArmor(actor,v,items,raw,enemy:GetWeapon(),planar)
+    kit.hit=raw+planar-worn
+    if piece and best>worn+.5 and not piece.components.equippable:IsEquipped() then kit.armor,kit.armored=piece,raw+planar-best end
     kit.cane=Gear.Cane(h)
     return kit
 end

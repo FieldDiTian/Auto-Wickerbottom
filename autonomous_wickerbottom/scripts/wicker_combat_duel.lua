@@ -393,7 +393,7 @@ function Duel.Assess(h,v,p,kit)
     if kit.armor and calm then return {stage="equip",item=kit.armor} end
     -- Far from its reach (back from a dodge, or after a dizzy mossling) she
     -- covers the ground with the cane and swaps to the weapon at the edge.
-    if kit.cane and distance>kit.reach+2 and not threatening(v,p) and not actor.sg:HasStateTag("abouttoattack") then
+    if kit.cane and distance>kit.reach+2 and not threatening(v,p,actor) and not actor.sg:HasStateTag("abouttoattack") then
         local away=here-there
         if away:LengthSq()<.01 then away=Vector3(1,0,0) end
         local goal=there+away:GetNormalized()*(kit.reach-.25)
@@ -436,6 +436,91 @@ end
 -- observation's combatCommitted; robot/tasks dangerExempt). A switch from
 -- the fire task to the pursuit task cancelled a read mid-way and the
 -- dragonfly killed her (round c2).
+-- A boss she is not fighting (beyond the leash, or the estimate said no)
+-- can still reach her post: dodge its moves all the same. An armored
+-- deerclops's ice lance lands 6-14 ahead from 13 away and hits for 130.
+function Duel.Guard(h,v)
+    local p=Duel.Profile(v)
+    if not p or not v:IsValid() or v.components.health:IsDead() then return false end
+    local actor=h.actor
+    watch(h,v,p)
+    local soon=p.soon and p.soon(v,actor)
+    if soon and actor:IsNear(v,soon) and Duel.KeepOff(h,v,p,soon)==true then return true end
+    if not Profiles.Danger(v,p) or Profiles.Recovering(v,p) or Profiles.AimedAway(actor,v,p) then return false end
+    if not actor:IsNear(v,Profiles.ThreatRadius(actor,v,p)+.4) then return false end
+    local point=Duel.DodgePoint(actor,v,p)
+    if not point then return false end
+    local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,point)
+    a.wickerStep="DUEL_DODGE"
+    a.wickerDuelTarget=v
+    a.validfn=function() return v:IsValid() and Profiles.Danger(v,p) and not Profiles.Recovering(v,p) end
+    print(string.format("[Wickerbot] DUEL guard %s state=%s d=%.1f",v.prefab,v.sg.currentstate.name,math.sqrt(actor:GetDistanceSqToInst(v))))
+    h.submit(a)
+    return true
+end
+
+-- A boss fought only in its openings (p.only: an armored deerclops's aura
+-- slows her to 4.4 and freezes her, and its spikes then land): until then
+-- she stays p.keep from it, out of the aura and the spike cone.
+function Duel.KeepOff(h,v,p,keep)
+    local actor=h.actor
+    watch(h,v,p)
+    if actor:IsNear(v,keep) then
+        local here,there=actor:GetPosition(),v:GetPosition()
+        local away=here-there
+        if away:LengthSq()<.01 then away=Vector3(1,0,0) end
+        for _,turn in ipairs({0,.6,-.6,1.2,-1.2}) do
+            local dir=math.atan2(away.z,away.x)+turn
+            local goal=there+Vector3(math.cos(dir),0,math.sin(dir))*(keep+1.5)
+            if clearLeg(actor,here,goal,{}) then
+                local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,goal)
+                a.wickerStep="DUEL_KEEP_OFF"
+                a.wickerDuelTarget=v
+                h.submit(a)
+                return true
+            end
+        end
+    end
+    return false,"waiting for its opening",.25,"combat_cooldown"
+end
+
+-- Set it alight while its weak spot is open (p.ignite): a fire staff from
+-- its range, else a torch (ACTIONS.LIGHT) from beside it, outside its moves.
+function Duel.Ignite(h,v,p)
+    if not (p.ignite and p.ignite(v)) then return false end
+    local actor=h.actor
+    if threatening(v,p,actor) then return false end
+    local inv=actor.components.inventory
+    local staff=inv:FindItem(function(i)
+        return i.prefab=="firestaff" and i.components.finiteuses~=nil and i.components.finiteuses:GetUses()>0
+    end)
+    local a
+    if staff then
+        if inv:GetEquippedItem(EQUIPSLOTS.HANDS)~=staff then
+            -- Instant, in this frame: a separate step lost the staff to the
+            -- walking cane before the shot (trial: 19 equips, no shot).
+            local picker=actor.components.playeractionpicker
+            local equip=h.findAction(picker:GetInventoryActions(staff,false),ACTIONS.EQUIP)
+                or h.findAction(picker:GetInventoryActions(staff,true),ACTIONS.EQUIP)
+            if not equip then return false end
+            actor:PushBufferedAction(equip)
+        end
+        a=BufferedAction(actor,v,ACTIONS.ATTACK)
+        a.wickerStep="IGNITE_SHOT"
+    else
+        local torch=inv:FindItem(function(i) return i.components.lighter~=nil end)
+            or inv:GetEquippedItem(EQUIPSLOTS.HANDS)
+        if not (torch and torch.components.lighter) then return false end
+        a=BufferedAction(actor,v,ACTIONS.LIGHT,torch)
+        a.wickerStep="IGNITE_LIGHT"
+    end
+    a.wickerDuelTarget=v
+    a.validfn=function() return v:IsValid() and p.ignite(v) and not threatening(v,p,actor) end
+    print(string.format("[Wickerbot] DUEL ignite %s step=%s d=%.1f",v.prefab,a.wickerStep,math.sqrt(actor:GetDistanceSqToInst(v))))
+    h.submit(a)
+    return true
+end
+
 function Duel.Committed(h)
     local c=h and h.duelCalm
     if not c or GetTime()>c.untilTime then return false end
@@ -498,6 +583,12 @@ function Duel.Work(h,v,kitFor)
     local busy,left=Duel.Committed(h)
     if busy then return false,"calming it",math.max(FRAMES,left),"combat_cooldown" end
     if Duel.Calm(h,v) then return true end
+    if Duel.Ignite(h,v,p) then return true end
+    if p.only and not p.only(v) then return Duel.KeepOff(h,v,p,p.keep) end
+    -- A big move due soon (p.soon gives the ground it covers): out of it
+    -- before the windup.
+    local soon=p.soon and p.soon(v,h.actor)
+    if soon and h.actor:IsNear(v,soon) then return Duel.KeepOff(h,v,p,soon) end
     local kit,refusal=kitFor(h,v,p)
     if not kit then
         if TheWorld._wickerDuelTrace then print("[Wickerbot] DUEL nokit "..v.prefab.." "..tostring(refusal)) end
@@ -576,7 +667,7 @@ function Duel.Work(h,v,kitFor)
         -- Re-aimed often: the creature moves while she closes in.
         local issued=GetTime()
         a.validfn=function()
-            return v:IsValid() and not threatening(v,p) and GetTime()-issued<.35
+            return v:IsValid() and not threatening(v,p,actor) and GetTime()-issued<.35
         end
     elseif plan.stage=="lure" then
         if plan.cane then

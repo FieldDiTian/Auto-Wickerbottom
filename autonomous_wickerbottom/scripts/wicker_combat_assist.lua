@@ -24,15 +24,19 @@ end
 
 -- The creature to fight next to player, within leash of anchor: a boss
 -- first, then the one the player is hitting, then the nearest of those on
--- the player or on her.
+-- the player or on her. A boss counts out to the leash plus its attack
+-- range: an armored deerclops strikes from 13.
 function Assist.Foe(actor,player,anchor,leash)
     if not Assist.Usable(player) then return nil end
     local Combat=require("wicker_combat")
     local mine=player.components.combat and player.components.combat.target
     local best,score
-    for _,v in ipairs(TheSim:FindEntities(anchor.x,0,anchor.z,leash or LEASH,{"_combat","_health"},omit)) do
+    leash=leash or LEASH
+    for _,v in ipairs(TheSim:FindEntities(anchor.x,0,anchor.z,leash+14,{"_combat","_health"},omit)) do
         local c=v.components.combat
-        if (c.target==player or v==mine or c.target==actor) and Combat.Huntable(actor,v) then
+        local reach=leash+(v:HasTag("epic") and math.min(14,c.attackrange or 0) or 0)
+        if v:GetDistanceSqToPoint(anchor:Get())<=reach*reach
+            and (c.target==player or v==mine or c.target==actor) and Combat.Huntable(actor,v) then
             local s=(v:HasTag("epic") and 100 or 0)+(v==mine and 10 or 0)-v:GetDistanceSqToPoint(anchor:Get())/100
             if not score or s>score then best,score=v,s end
         end
@@ -49,6 +53,11 @@ function Assist.Work(h,player,anchor,leash)
     local Combat=require("wicker_combat")
     local acted,why,delay,signal=Combat.Work(h,foe)
     if acted then return true end
+    -- A real refusal, not a wait inside the fight.
+    if why and not signal and (h.assistSaid~=why or GetTime()-(h.assistAt or 0)>10) then
+        h.assistSaid,h.assistAt=why,GetTime()
+        print(string.format("[Wickerbot] ASSIST %s declined: %s",foe.prefab,tostring(why)))
+    end
     if signal then return false,why,delay,signal end
     -- A creature without a fight profile of its own (a pigman, a merm):
     -- the stock attack, as a hunt opens. A profiled one that the duel

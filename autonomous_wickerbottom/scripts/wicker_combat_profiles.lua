@@ -170,6 +170,78 @@ list.mossling={class="rhythm",hit=20,hpw=2,leak=0,
     moves={attack={hit=20},spin_pre={hit=999,radius=3.5,side=true},spin_loop={hit=999,radius=3.5,side=true},
         spin_pst={open=true},spin_pst_loop={open=true},spin_pst_loop_pst={open=true}}}
 
+-- Moon-mutated bosses (all planar entities with 30 planar damage a hit; read
+-- from SGbearger, SGdeerclops, SGwarg and timed with the probe, stand mode).
+-- move.arc is the half-angle in front that a move covers: outside it, and
+-- farther than move.back, she is safe. Before move.turn frames the creature
+-- still turns to its target, so the arc is reckoned toward the target.
+--   mutatedbearger 175 + 30. Its swing always runs as a combo
+--            (attack_combo1 f32-33, combo2 and combo1a f28-29, probe 0.87-1.07 s):
+--            an arc 90 degrees each side, radius 6 + body from 0.5 ahead, and
+--            a lunge of about 3 at the damage frames, so 10 in front. It chains
+--            while its target stays in front. Pound: rings to 6.5 at f20 plus
+--            0.4 s (10 s cooldown). Butt (only once 800 health is gone; at a
+--            target behind it): rings and radius 4 at f8 of butt, 1 toward the
+--            target, after a 25-frame butt_pre; it slides 3-6 toward the
+--            target meanwhile and repeats the hit entering butt_pst (trial:
+--            6 hits on her there with radius 6), so 11.5 around.
+--   mutateddeerclops 150 (players take half) + 30. Swing as the deerclops:
+--            spikes to 8 in a 35-degree cone in front and 3 all round, f31-40
+--            (a 9.5 ring all round left no opening: 0 hits in 150 s). Ice lance (target 6
+--            or more away, two per ice regrow): radius 5.5 at a point 6-14
+--            ahead, f60-62, 100 + 30 and it freezes (trial: one lance at her
+--            unarmored post, 130). Its ice aura chills within
+--            5.5 but cannot freeze alone; a spike adds 3 cold.
+--   mutatedwarg 50 + 30. Bite at f11 (probe 0.37 s) hits only its target.
+--            Flamethrower (8-10 s cooldown): sweeps 45 degrees each side of a
+--            facing snapped to 45, flames 4-9 ahead (radius to 2.2: hits on her
+--            at 10.5-11), from f20 of the 30-frame
+--            pre through the 29-frame loop, 20 + 30 every 10 frames. The
+--            warg turns through the sweep, so the arc is reckoned toward its
+--            target; flames left on the ground still burn about 20 frames
+--            into the pst (trials: 9 of 14 hits on her came then). Howl
+--            calls ordinary hounds (seasonal kinds), at most every 15 s.
+local combo={hit=33,radius=10,arc=100,turn=10,back=1}
+list.mutatedbearger={class="rhythm",boss=true,cane=true,hit=33,hpw=3,leak=0,radius=10,
+    moves={attack=combo,attack_combo1=combo,attack_combo2={hit=29,radius=10,arc=100,back=1},
+        attack_combo1a={hit=29,radius=10,arc=100,back=1},
+        pound={hit=32,radius=7.5},butt_pre={hit=34,radius=11.5},butt={hit=9,radius=11.5},
+        running_butt_pre={hit=34,radius=11.5},butt_pst={hit=5,radius=11},
+        run_start={hit=999,radius=8},run={hit=999,radius=8}}}
+-- Its weak spot (prefabs/deerclops Mutated_OnIgnite, SGdeerclops TryStagger;
+-- wiki): with both back crystals thrown (sg.mem.noice 1) and the eye ice
+-- still on, setting it alight staggers it for 6 s (stagger_*, busy, no
+-- attack, aura off), then a frenzy that cannot be staggered again until it
+-- has lost 1200. Its crystals grow back once it stands unburnt, so the
+-- light is due at once. chill: its aura (-2, slowed) is part of the fight.
+list.mutateddeerclops={class="rhythm",boss=true,cane=true,hit=40,hpw=3,leak=0,radius=9.5,
+    -- Fought only while staggered (aura off); otherwise kept 9 off: inside
+    -- its aura the trials lost 105-125 health for 3-11 hits.
+    only=function(v) return v.sg~=nil and v.sg:HasStateTag("staggered") end,keep=9,
+    ignite=function(v)
+        local sg,b=v.sg,v.components.burnable
+        return sg~=nil and sg.mem.noice==1 and not sg.mem.noeyeice and b~=nil and not b:IsBurning()
+            and not sg:HasStateTag("staggered") and not sg:HasStateTag("struggle")
+    end,
+    moves={attack={hit=40,radius=9.5,arc=35,turn=16,back=4.5},icelance={hit=62,radius=21,lance={min=6,max=14,r=7.5},turn=30},
+        stagger_pre={open=true},stagger_idle={open=true},stagger_hit={open=true},stagger_pst={open=true}}}
+-- Its flame starts the moment flamethrower_cd has run out; from her reach
+-- the walk out of 12.5 takes longer than the 20 frames before the first
+-- flame (trials: 16-17 flame hits in the runs it turned on her). So she
+-- leaves its front a second before the timer ends.
+local flameArc={arc=95,turn=999}
+list.mutatedwarg={class="rhythm",boss=true,cane=true,chill=true,hit=11,hpw=2,leak=0,
+    soon=function(v,actor)
+        local timer=v.components.timer
+        local left=timer and timer:GetTimeLeft("flamethrower_cd")
+        if left and left>1.2 then return end
+        if v.sg and v.sg:HasStateTag("attack") then return end
+        if Profiles.OutsideArc(actor,v,flameArc) then return end
+        return 12.5
+    end,
+    moves={attack={hit=11,aimed=true},flamethrower_pre={hit=30,radius=12.5,arc=95,turn=999,back=2},
+        flamethrower_loop={hit=29,radius=12.5,arc=95,turn=999,back=2},flamethrower_pst={hit=25,radius=12.5,arc=95,turn=999,back=2}}}
+
 -- Measured failures of the reactive dodge, bosses (a later phase with sleep
 -- and support roles) and creatures with no melee opening. Flight handles them.
 --   rook       charge: half of its runs hit
@@ -232,11 +304,53 @@ end
 -- stuck in its recovery and cannot hurt her until it leaves the state.
 -- A move that hits only its target (move.aimed), now aimed at someone else
 -- (the player she fights beside): nothing for her to dodge.
+-- A move that covers only an arc in front (move.arc), with her outside it
+-- and beyond move.back, or a lance that lands at one spot (move.lance: a
+-- circle of radius r at its target's distance, clamped to min..max, along
+-- its facing) with her outside that circle: nothing for her to dodge either.
+local function facingOf(actor,v,move,target)
+    local turning=Profiles.TimeInState(v)<(move.turn or 0)*FRAMES
+    if not turning then return v.Transform:GetRotation() end
+    if target==actor or not (target and target.IsValid and target:IsValid()) then return end
+    return v:GetAngleToPoint(target.Transform:GetWorldPosition())
+end
+
+local function stateTarget(v)
+    return v.sg and v.sg.statemem and v.sg.statemem.target or v.components.combat.target
+end
+
+-- Outside the arc an arc move covers (her bearing from its facing beyond
+-- move.arc plus 20 degrees).
+function Profiles.OutsideArc(actor,v,move)
+    if not (move and move.arc) then return false end
+    local facing=facingOf(actor,v,move,stateTarget(v))
+    if not facing then return false end
+    local ax,_,az=actor.Transform:GetWorldPosition()
+    local off=math.abs(((v:GetAngleToPoint(ax,0,az)-facing)+180)%360-180)
+    return off>move.arc+20
+end
+
 function Profiles.AimedAway(actor,v,p)
     local move=Profiles.Move(v,p)
-    if not (move and move.aimed) then return false end
-    local target=v.sg and v.sg.statemem and v.sg.statemem.target or v.components.combat.target
-    return target~=nil and target~=actor
+    if not move then return false end
+    local target=stateTarget(v)
+    if move.aimed then return target~=nil and target~=actor end
+    if move.lance then
+        local facing=facingOf(actor,v,move,target)
+        if not facing then return false end
+        local l=move.lance
+        local vx,_,vz=v.Transform:GetWorldPosition()
+        local ax,_,az=actor.Transform:GetWorldPosition()
+        local reach=l.max
+        if target and target.IsValid and target:IsValid() then
+            local tx,_,tz=target.Transform:GetWorldPosition()
+            reach=math.max(l.min,math.min(l.max,math.sqrt((tx-vx)^2+(tz-vz)^2)))
+        end
+        local r=math.rad(facing)
+        local px,pz=vx+math.cos(r)*reach,vz-math.sin(r)*reach
+        return (ax-px)^2+(az-pz)^2>l.r*l.r
+    end
+    return Profiles.OutsideArc(actor,v,move) and not actor:IsNear(v,move.back or 0)
 end
 
 -- Is its next plain attack on her? Always, unless that attack hits only its
@@ -253,6 +367,8 @@ end
 
 function Profiles.ThreatRadius(actor,v,p)
     local move=Profiles.Move(v,p)
+    -- Beside an arc move, only its short reach all round counts.
+    if move and move.back and Profiles.OutsideArc(actor,v,move) then return move.back+(p.reach or 0) end
     if move and move.radius then return move.radius+(p.reach or 0) end
     if p.radius and not Profiles.Danger(v,p) then return p.radius+(p.reach or 0) end
     return math.sqrt(v.components.combat:CalcHitRangeSq(actor))+(p.reach or 0)

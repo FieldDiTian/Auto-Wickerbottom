@@ -137,6 +137,9 @@ local function submit(act) a.components.playercontroller:DoAction(act) end
 local function upkeep(j)
     local h=a.components.health
     if h:IsDead() then return end
+    -- A mutated boss lands 175 and more in one hit: a deep pool lets the
+    -- stand mode watch every move instead of the first.
+    if j and tostring(j.name):find("^mutated") and h.maxhealth<3000 then h:SetMaxHealth(3000) end
     h:SetCurrentHealth(h.maxhealth)
     a.components.hunger:SetPercent(1)
     a.components.sanity:SetPercent(j and (CASES[j.name] or {}).insane and .05 or 1)

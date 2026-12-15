@@ -305,7 +305,11 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
         -- A duel against the raid's own boss closes in on purpose; its steps
         -- carry their own validity against the boss's moves.
         local dueling=raid and action.wickerDuelTarget~=nil and action.wickerDuelTarget==raid.boss
+        -- So does the walk back to the post the Guide holder chose beside
+        -- the boss (wicker_combat_response.Beside): refused, she stood idle
+        -- 10 from the post for two minutes while the warg fought the player.
         if departingDuringRaid and raid and not action.wickerRetreat and action.wickerStep~="OPEN_RAID_EXIT" and not dueling
+            and not action.wickerBeside
             and not Raid.AllowsApproach(raid,actor:GetPosition(),point) then return false end
         if usesHome then
             local anchor=self:Home()

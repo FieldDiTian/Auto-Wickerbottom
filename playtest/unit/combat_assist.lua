@@ -52,6 +52,33 @@ swing.sg.statemem.target=player
 assert(not Profiles.AimedAway(her,swing,p),"the pound rings hit everyone")
 assert(not Profiles.OnHer(her,swing,p) and Profiles.OnHer(her,swing,Profiles.Get({prefab="bearger"})),"bearger swipes hit all around")
 
+-- Arc moves: the armored bearger's combo covers 90 degrees each side.
+local function at(x,z)
+    return {Transform={GetWorldPosition=function() return x,0,z end},
+        IsNear=function(self,o,r) local ox,_,oz=o.Transform:GetWorldPosition() return (ox-x)^2+(oz-z)^2<=r*r end}
+end
+local bear={prefab="mutatedbearger",Transform={GetRotation=function() return 0 end,GetWorldPosition=function() return 0,0,0 end},
+    sg={currentstate={name="attack_combo2"},statemem={target=player},GetTimeInState=function() return 0.5 end},components={combat={target=player}}}
+function bear:GetAngleToPoint(x,y,z) return math.deg(math.atan2(-z,x)) end
+local bp=Profiles.Get(bear)
+local behind,front,close=at(-4,0),at(4,1),at(-.5,0)
+assert(Profiles.AimedAway(behind,bear,bp),"behind the combo arc she is safe")
+assert(not Profiles.AimedAway(front,bear,bp),"in front she dodges")
+assert(not Profiles.AimedAway(close,bear,bp),"right against it she is not")
+bear.sg.currentstate.name="pound"
+assert(not Profiles.AimedAway(behind,bear,bp),"the pound rings reach behind")
+-- The ice lance lands at its target's distance (6..14) along its facing.
+local deer={prefab="mutateddeerclops",Transform={GetRotation=function() return 0 end,GetWorldPosition=function() return 0,0,0 end},
+    sg={currentstate={name="icelance"},statemem={},GetTimeInState=function() return 1.5 end},components={combat={}}}
+function deer:GetAngleToPoint(x,y,z) return math.deg(math.atan2(-z,x)) end
+local tank=at(10,0); function tank:IsValid() return true end
+deer.components.combat.target=tank
+local dp=Profiles.Get(deer)
+assert(not Profiles.AimedAway(at(12,3),deer,dp),"beside the player it lands on, she is hit")
+assert(Profiles.AimedAway(at(2,-9),deer,dp),"well to the side she is not")
+assert(Profiles.AimedAway(at(-5,0),deer,dp),"nor behind it")
+print("PASS arc moves of the mutated bosses")
+
 local Gear=require("wicker_combat_gear")
 local staff={prefab="icestaff3",icestaff_coldness=3,components={finiteuses={GetUses=function() return 4 end}}}
 function staff:HasTag(t) return t=="icestaff" end
@@ -59,3 +86,19 @@ local h={actor={components={inventory={GetEquippedItem=function() return nil end
 local s,cold=Gear.IceStaff(h)
 assert(s==staff and cold==3,"an upgraded staff adds more coldness a shot")
 print("PASS assist target choice, aimed swings and the ice staff")
+
+-- Planar rules (planarentity, spdamageutil, inventory ApplyDamage).
+assert(math.abs(Gear.PlanarTaken({components={planarentity={}}},34)-24.57)<.05,"a 34 spear does 24.6 to a planar creature")
+assert(Gear.PlanarTaken({components={}},34)==34,"and 34 to anything else")
+local function piece(slot,absorb,def)
+    local i={components={equippable={equipslot=slot,IsEquipped=function() return false end,IsRestricted=function() return false end},
+        armor={GetAbsorption=function() return absorb end,indestructible=true}}}
+    if def then i.components.planardefense={GetDefense=function() return def end} end
+    return i
+end
+local wood=piece("body",.8)
+local brightshade=piece("body",.8,10)
+local bare={components={inventory={equipslots={},GetEquippedItem=function() return nil end}}}
+local worn,best,pick=Gear.BestArmor(bare,nil,{wood,brightshade},150,nil,30)
+assert(worn==0 and math.abs(best-(120+10))<1e-6 and pick==brightshade,"armor stops 80% of the physical part; planar defense 10 of the 30 planar")
+print("PASS planar damage taken and planar armor")

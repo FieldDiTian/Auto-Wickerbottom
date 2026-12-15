@@ -107,6 +107,31 @@ local function received(v,attacker,weapon,damage)
     return damage*resistance*c.combat.externaldamagetakenmultipliers:Get()
 end
 
+-- Planar rules (components/planarentity, spdamageutil, inventory
+-- ApplyDamage): a planar creature takes a physical hit d as
+-- (sqrt(4d+64)-8)*4 (a 34 spear: 24.6), planar damage whole less its own
+-- planar defense. On her, armor absorbs only the physical part; the planar
+-- part is stopped point for point by the planar defense of what she wears.
+local function planarTaken(target,d)
+    if target.components.planarentity then return (math.sqrt(d*4+64)-8)*4 end
+    return d
+end
+local function planarDefense(item)
+    local d=item and item.components.planardefense
+    return d and d:GetDefense() or 0
+end
+-- The planar defense she wears, with piece in its slot instead if given.
+local function wornPlanar(actor,piece)
+    local slot=piece and piece.components.equippable and piece.components.equippable.equipslot
+    local total=0
+    for s,i in pairs(actor.components.inventory.equipslots or {}) do
+        if s~=slot then total=total+planarDefense(i) end
+    end
+    return total+planarDefense(piece)
+end
+Gear.PlanarTaken=planarTaken
+Gear.WornPlanar=wornPlanar
+
 local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,partial,range)
     local combat=actor.components.combat
     local current=combat:GetWeapon()
@@ -126,6 +151,12 @@ local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,par
             for _,piece in pairs(inv and inv.equipslots or {}) do armor=math.max(armor,absorbs(piece,actor,w,damage)) end
             local absorb=math.min(1,math.max(0,(hp.absorb or 0)+(hp.playerabsorb or 0)))
             damage=math.max(0,(damage-armor)*(1-absorb)*math.max(0,1-hp.externalabsorbmodifiers:Get())-hp.externalreductionmodifiers:Get())
+            damage=planarTaken(target,damage)
+            local planar=special and special.planar
+            if planar and planar>0 then
+                local def=target.components.planardefense and target.components.planardefense:GetDefense() or 0
+                damage=damage+math.max(0,planar-def)
+            end
             if hp.maxdamagetakenperhit then damage=math.min(damage,-hp.maxdamagetakenperhit) end
             local hits=damage>0 and math.ceil(hp.currenthealth/damage) or math.huge
             local available=(not kiting or preferEquipped) and dart and hits==1 and d2<=reach^2
@@ -198,17 +229,22 @@ function Gear.Items(h)
 end
 
 -- Armor against one attacker's raw hit: what the worn pieces stop, and the
--- carried piece that stops most.
-function Gear.BestArmor(actor,attacker,items,raw,weapon)
-    local worn,best,piece=0,0,nil
+-- carried piece that stops most. planar is the hit's planar part: armor
+-- absorption leaves it alone, planar defense stops it point for point.
+function Gear.BestArmor(actor,attacker,items,raw,weapon,planar)
+    planar=planar or 0
+    local function stops(i)
+        return absorbs(i,attacker,weapon,raw)+math.min(planar,wornPlanar(actor,i))
+    end
+    local worn,best,piece=math.min(planar,wornPlanar(actor)),0,nil
     for _,i in ipairs(items) do
         if i.components.armor and swappable(actor,i) then
-            local n=absorbs(i,attacker,weapon,raw)
+            local n=stops(i)
             if i.components.equippable:IsEquipped() then worn=math.max(worn,n) end
             if n>best then best,piece=n,i end
         end
     end
-    return worn,best,piece
+    return worn,math.max(best,worn),piece
 end
 
 -- The best head and body piece against a raw hit, slot by slot (absorption
