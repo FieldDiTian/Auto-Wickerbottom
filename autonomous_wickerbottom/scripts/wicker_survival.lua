@@ -90,6 +90,12 @@ local function immediateDanger(actor,house)
         return Pursuit.Active(actor,ent)
     end,{"_combat"})
     if not threat and Pursuit.Active(actor,actor._wickerPursuer) then threat=actor._wickerPursuer end
+    if not threat and actor._wickerHorsemen then
+        threat=closest(actor,TUNING.YOTH_KNIGHT_FLEE_RADIUS,function(v)
+            return Pursuit.Knight(v) and Pursuit.Active(actor,v)
+        end,{"_combat"})
+    end
+    actor._wickerHorsemen=Pursuit.Knight(threat) or nil
     actor._wickerPursuer=threat
     if threat then return "pursuit",threat end
     if Dark.Unsafe(actor) then return "dark" end

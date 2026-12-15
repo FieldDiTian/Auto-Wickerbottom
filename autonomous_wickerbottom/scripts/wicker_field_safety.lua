@@ -21,6 +21,7 @@ local function harmless(actor,p)
         -- eyeplants above determine which parts of a garden can be reached.
         if v~=actor and (v:HasTag("fire") and not hearths[v.prefab] or v.prefab~="lureplant" and v.components.combat
             and not beyondEye and not Shade.Frozen(v)
+            and not (require("wicker_pursuit").Bird(v) and v.components.combat.target~=actor)
             and not (v.components.health and v.components.health:IsDead())
             and not actor.components.combat:IsAlly(v)) then
             return false

@@ -233,7 +233,9 @@ function Climate.Trip(h,home,seconds,target,skipCold)
     local coldLimit,hotLimit=reference(t,false)-offset,reference(t,true)-offset
     local mixed=lower<=coldLimit and upper>=hotLimit
     local coldTime,hotTime=seconds,seconds
-    if mixed and dest then
+    -- A local cooler can put just one endpoint below freezing while the
+    -- rest of the route is mild. Count crossings even without a hot zone.
+    if dest and (lower<=coldLimit and upper>coldLimit or upper>=hotLimit and lower<hotLimit) then
         coldTime,hotTime=exposureTimes(a,pos,dest,home,seconds,bounds,coldLimit,hotLimit)
     end
     for _,direction in ipairs({"cold","hot"}) do

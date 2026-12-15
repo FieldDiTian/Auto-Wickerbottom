@@ -22,10 +22,13 @@ local function localRoute(h,goal,sight)
         local enemy=v:HasTag("hostile") or v:HasTag("werepig") or v:HasTag("tentacle") or c and c.target==actor
         local fire=v:HasTag("fire") and not v:HasTag("campfire")
         if v~=actor and (fire or enemy and not Shade.Frozen(v) and not (v.components.health and v.components.health:IsDead())
+            and not (require("wicker_pursuit").Bird(v) and (not c or c.target~=actor))
             and not actor.components.combat:IsAlly(v)) then
             local q=v:GetPosition()-from
             local u=math.max(0,math.min(1,(q.x*delta.x+q.z*delta.z)/math.max(.01,delta:LengthSq())))
-            if (from+delta*u):DistSq(v:GetPosition())<9^2 then return false,"hazard on approach" end
+            local radius=require("wicker_pursuit").Knight(v) and TUNING.YOTH_KNIGHT_TARGET_DIST+1 or 9
+            local gap=(from+delta*u):DistSq(v:GetPosition())
+            if gap<math.min(radius^2,q:LengthSq()) or gap<9^2 then return false,"hazard on approach" end
         end
     end
     local steps=math.max(4,math.ceil(math.sqrt(from:DistSq(goal))/6))

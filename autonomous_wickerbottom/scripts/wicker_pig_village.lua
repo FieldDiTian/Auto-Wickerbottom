@@ -46,23 +46,28 @@ V.PIG_RANGE=120
 -- and the final check. Range and retry are always relative to the same home.
 local function nearestPig(home,book,center,radius,focus,limit)
     local best,d=nil,limit and limit^2
+    local sleeping,awake=0,0
     for _,v in ipairs(TheSim:FindEntities(center.x,0,center.z,radius,{"pig"},omit)) do
         local p=v:GetPosition()
         local dd=p:DistSq(focus or center)
         local old=book.sites[coords(p)]
+        if v.prefab=="pigman" and v:IsValid() and not v.components.health:IsDead() then
+            if Field.Active(v) then awake=awake+1 else sleeping=sleeping+1 end
+        end
         if (not d or dd<d) and p:DistSq(home)<=V.PIG_RANGE^2
             and not (old and old.retry and old.retry>clock()) and eligible(v) then best,d=v,dd end
     end
-    return best
+    return best,awake==0 and sleeping>0 and sleeping or nil
 end
 local function pigSite(s,book)
-    local best=nearestPig(s.home,book,s.home,V.PIG_RANGE)
+    local best,sleeping=nearestPig(s.home,book,s.home,V.PIG_RANGE)
+    s.sleepingPigs=sleeping
     if not best then return end
     local p=best:GetPosition()
     return {key=coords(p),x=p.x,z=p.z,vx=p.x,vz=p.z}
 end
 local function visiblePig(h,s,book,site)
-    return nearestPig(s.home,book,h.actor:GetPosition(),30,pt(site),32)
+    return (nearestPig(s.home,book,h.actor:GetPosition(),30,pt(site),32))
 end
 function V.Remember(h,home,danger)
     if not home or not h.actor.Transform then return end
@@ -436,7 +441,7 @@ function V.Observe(h,s,gap,manurePlan,nearDanger,exit)
         p.entity,p.resume,p.claimKind=pile,true,kind;return p
     end
     if not t then
-        if gap<=0 or meat(h,s)<4 or not window(s,seconds) or here:DistSq(s.home)>28^2 then return end
+        if gap<=0 or Field.NeedsHealth(h) or meat(h,s)<4 or not window(s,seconds) or here:DistSq(s.home)>28^2 then return end
         local n=viableBatch(h,s,site)
         if n<minimum then return end
         local _,eta=budget(h,s,site,n)
@@ -536,7 +541,7 @@ function V.Work(h,s,p,gap,nearDanger,exit)
     local b=stock()
     local t=b.trip
     if not t then
-        if p.stage~="prepare" or gap<=0 then return false end
+        if p.stage~="prepare" or gap<=0 or Field.NeedsHealth(h) then return false end
         -- A cached preparation offer can outlive its pig. Do not reserve
         -- supplies or put the location on cooldown for a stale offer.
         local site=pigSite(s,b)

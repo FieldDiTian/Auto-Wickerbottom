@@ -108,7 +108,10 @@ function Rations.Plan(house, seconds, trip)
     local villageBound=stage=="prepare" or stage=="pack_gear" or stage=="pack_meat" or stage=="pack_bait" or stage=="depart"
     local carriedMinimum=trip and (trip.id=="scout_pig_king" or trip.id=="bulb_expedition" or villageBound) and 1 or 0
     if trip and trip.id=="home_rations" then carriedMinimum=seconds*burn(actor) end
-    local need=math.max(carriedMinimum,seconds*burn(actor)+.15*h.max-h.current)
+    -- The bulb worker turns around at 32% hunger on either shard. Pack
+    -- enough to stay above that threshold for the whole round trip.
+    local reserve=trip and trip.id=="bulb_expedition" and .35 or .15
+    local need=math.max(carriedMinimum,seconds*burn(actor)+reserve*h.max-h.current)
     local plan={kind="ready",seconds=seconds,trip=trip,missing=need}
     if need<=0 then return plan end
     local rows,spare,teamFoods,blockedSpace=pantry(house,seconds,trip)

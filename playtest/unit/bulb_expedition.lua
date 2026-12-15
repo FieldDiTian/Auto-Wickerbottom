@@ -102,6 +102,13 @@ do
     Exp.Remember(h,home)
     local option=assert(Exp.Observe(h,surf))
     assert(option.draft.surfacePortal.x==245,"the issuer can share mapped entrances, including distant ones")
+    TheWorld.net={components={clock={GetTimeUntilPhase=function(_,phase)
+        assert(phase=="dusk");return 30
+    end}}}
+    surf.untilDark=240
+    assert(not Exp.Observe(h,surf) and surf.bulbWait:find("daylight"),"a long twilight is not usable day travel")
+    TheWorld.net=nil
+    surf.untilDark=nil
     assert(not saved.bulbPortals["24/0"],"an unseen entrance stays unknown")
     ShardPortals={};AllPlayers={};saved.bulbPortals={};h.bulbPortalView=nil
     saved.lastBulbTrip={home=home,surfaceRadius=158,untilTime=0}
@@ -114,6 +121,24 @@ localBulbs=true;assert(not Exp.Observe(h,surf),"use a locally accessible flower 
 localBulbs=false
 Exp.Remember(h,home);local p=Exp.Observe(h,surf);assert(p.stage=="rations" and not Exp.Work(h,surf,p) and not travel.trip)
 rations=true
+do
+    local spare=require("wicker_spare_gear")
+    local fire=require("wicker_fire_fuel")
+    local oldFind,oldUse=spare.Find,fire.UseFuel
+    local lantern=ent("lantern",1)
+    lantern.components.equippable={}
+    lantern.components.fueled={currentfuel=51,rate=1,rate_modifiers={Get=function() return 1 end},IsEmpty=no}
+    light.components.fueled.currentfuel=0
+    spare.Find=function(_,score) assert(score(lantern)==51);return lantern end
+    assert(Exp.Observe(h,surf).stage=="pick_lamp")
+    spare.Find=oldFind
+    light.components.fueled.accepting=true
+    light.components.fueled.GetPercent=function() return .11 end
+    fire.UseFuel=function(_,item,stores,_,need,inspect) return stores and inspect and item==light and need() end
+    assert(Exp.Observe(h,surf).stage=="refill_lamp")
+    light.components.fueled.accepting=nil
+    fire.UseFuel=oldUse
+end
 batch=80;light.components.fueled.currentfuel=220
 assert(Exp.Observe(h,surf).draft.goal==40,"a single safe stack fits this lamp's remaining time")
 light.components.fueled.currentfuel=1000
@@ -435,3 +460,29 @@ do
     search.LocalRoute=oldRoute
 end
 print("PASS cave rim native WALKTO, continuous visual footing, no void or platform crossing, quota preserved and native PICK resumed")
+
+-- A replayed home leg had a walkable grid node on either side of a
+-- clipped shoreline. The old breadcrumb was ten units behind her.
+do
+    cave=false
+    safe=true
+    doer.pt=Vector3(0,0,0)
+    TheWorld.Map.GetTileCenterPoint=yes
+    travel.trip={kind="bulbs",phase="returning",home={x=100,z=0}}
+    local oldRoute=package.loaded.wicker_long_route
+    local oldNav=package.loaded.wicker_land_navigation
+    local status="searching"
+    package.loaded.wicker_long_route={Status=function() return status end,Next=function() end}
+    package.loaded.wicker_land_navigation={Leg=function(_,from,to) return math.abs(to.z)>2 end}
+    local p={stage="home",point=Vector3(-10,0,0)}
+    h.pending=nil
+    assert(not Exp.Work(h,surf,p) and not h.pending and not travel.trip.stop)
+    status="found"
+    assert(Exp.Work(h,surf,p) and h.pending.wickerStep=="BULB_HOME")
+    local step=h.pending.pt
+    assert(step.x>0 and math.abs(step.z)>2 and step:Dist(doer.pt)<=11.01 and h.pending.validfn(),
+        "sidestep along walkable land instead of returning to the same stale point")
+    package.loaded.wicker_long_route=oldRoute
+    package.loaded.wicker_land_navigation=oldNav
+end
+print("PASS route search survives a tick and a clipped shore does not send her back to a stale waypoint")

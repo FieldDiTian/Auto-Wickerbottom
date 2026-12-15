@@ -205,11 +205,29 @@ local function supplies(h,t,seconds,equipForDescent)
     if r.kind~="ready" then return "rations",r end
     local total,best,active,life=lamps(h)
     if total<seconds or not best or lampTime(best)<15 then
+        -- The Crown stops glowing at low sanity. Budget a fuelled light
+        -- for the return trip, including loose base lamps and spare fuel.
+        local gear=require("wicker_light_gear")
+        local fuel=require("wicker_fire_fuel")
+        local function short(lamp)
+            return gear.Refillable(lamp) and lamp.components.fueled:GetPercent()<.99 and h:available(lamp)
+        end
+        for _,lamp in ipairs(h.actor.components.inventory:FindItems(gear.Refillable)) do
+            if short(lamp) and fuel.UseFuel(h,lamp,true,false,function() return short(lamp) end,true) then
+                return "refill_lamp",lamp
+            end
+        end
         local stored
         h:eachStock(function(v,own)
             if not own and lampTime(v)>=15 and (h:counts()[v.prefab] or 0)>h:reserved(v.prefab)
                 and (not stored or lampTime(v)>lampTime(stored)) then stored=v end
         end)
+        local loose=require("wicker_spare_gear").Find(h,function(v)
+            if lampTime(v)>=15 and h:reserved(v.prefab)==0 then
+                return lampTime(v)+(gear.Refillable(v) and seconds or 0)
+            end
+        end,24)
+        if loose and (not stored or lampTime(loose)>=lampTime(stored)) then return "pick_lamp",loose end
         return stored and "fetch_lamp" or "craft_lamp",stored
     end
     if equipForDescent and (not active or life<15) then return "equip_lamp",best end
@@ -325,6 +343,10 @@ local function surfaceRisk(h,s,home,point,gate)
     return risk,risk.direction=="hot" and "去洞口途中有过热风险，需先降温 / Cool down before reaching the sinkhole"
         or "去洞口途中有失温风险，需先取暖 / Warm up before reaching the sinkhole"
 end
+local function daylight(s)
+    local clock=TheWorld.net and TheWorld.net.components.clock
+    return clock and clock:GetTimeUntilPhase("dusk") or s.untilDark or TUNING.TOTAL_DAY_TIME
+end
 local function readyAtHome(h,s)
     local function waiting(reason) return nil,reason end
     if not s.home then return waiting("等候家园火堆 / Waiting for a home hearth") end
@@ -356,12 +378,17 @@ local function readyAtHome(h,s)
     if commanded then
         -- A cave mouth can lie beyond several home work areas. Widen a failed
         -- search while preserving a full return leg within the daylight budget.
-        local safeDistance=math.max(0,(s.untilDark or TUNING.TOTAL_DAY_TIME)*h.actor.components.locomotor:GetRunSpeed()/3)
+        local safeDistance=math.max(0,daylight(s)*h.actor.components.locomotor:GetRunSpeed()/3)
         radius=math.min(safeDistance,previous and previous+32 or 96)
     else
         radius=math.min(140,(previous or 45)+16)
     end
     local seconds=pt and estimate(h,pt,s.home,goal) or harvestTime(goal)+40+radius/3
+    -- The surface worker turns back at dusk even if the remaining twilight
+    -- is long. Budget the same boundary before committing to a known gate.
+    if pt and daylight(s)<1.6*(distance(h,pt)+pt:Dist(s.home))/math.max(1,h.actor.components.locomotor:GetRunSpeed())+12 then
+        return waiting("白天剩余时间不够走完地表路段，等天亮再去洞口 / Waiting for enough daylight to reach the sinkhole and return")
+    end
     local risk,why=surfaceRisk(h,s,s.home,pt,entrance)
     if risk then
         if type(risk)=="table" then s.bulbClimate=risk end
@@ -481,10 +508,14 @@ function Exp.Observe(h,s)
         t.goal=math.min(t.goal,currentBatch)
         local homeETA=distance(h,vec(t.home))/math.max(1,h.actor.components.locomotor:GetRunSpeed())*1.6
         local surveySteps=t.orderId and math.ceil((t.surfaceRadius or 96)/STEP)+8 or 15
-        if hazard(h) or h.actor.components.hunger:GetPercent()<Hunger.LOW or total<60+homeETA or not TheWorld.state.isday
-            or s.untilDark and s.untilDark<homeETA+12
-            or (not ptSeen and (t.surfaceSteps or 0)>=surveySteps) or t.goal<=0 then
-            step,reason="turn_back","surface supplies, daylight or search budget changed"
+        if hazard(h) then step,reason="turn_back","猎犬来袭，先返家 / Hound alert on the surface"
+        elseif h.actor.components.hunger:GetPercent()<Hunger.LOW then step,reason="turn_back","饥饿过低，先返家 / Too hungry to continue to the sinkhole"
+        elseif total<60+homeETA then step,reason="turn_back","照明只够返程 / Saving remaining light for the trip home"
+        elseif not TheWorld.state.isday or daylight(s)<homeETA+12 then
+            step,reason="turn_back","黄昏前时间不足，先返家 / Too little daylight left before dusk"
+        elseif not ptSeen and (t.surfaceSteps or 0)>=surveySteps then
+            step,reason="turn_back","搜索范围内没有可用洞口 / No usable sinkhole in the search area"
+        elseif t.goal<=0 then step,reason="turn_back","不再需要采集或储物空间不足 / No remaining demand or storage space"
         elseif v and distance(h,v:GetPosition())<=5 then
             local at=v:GetPosition()
             local prep,item=supplies(h,t,estimate(h,at,vec(t.home),t.goal),v.prefab=="cave_entrance_open")
@@ -506,10 +537,54 @@ function Exp.Observe(h,s)
     p.distance=pt and distance(h,pt) or ent and distance(h,ent:GetPosition()) or 0
     return p
 end
+-- An observed sinkhole may be on the other side of a bay. Choosing only
+-- steps toward it gets stuck at the water's edge. Keep the A* in the local
+-- worker, never in the trip that is saved and transferred across shards.
+local function surfaceStep(h,t,goal)
+    local actor=h.actor
+    if not TheWorld.Map.GetTileCenterPoint or actor:HasTag("playerghost") then return end
+    local route=require("wicker_long_route")
+    local nav=require("wicker_land_navigation")
+    local cache=h.bulbRoute
+    if not cache or cache.trip~=t then
+        if cache and cache.longRoute then route.Kill(cache.longRoute) end
+        cache={trip=t}
+        h.bulbRoute=cache
+    end
+    local status=route.Status(actor,cache,goal)
+    if status=="searching" then return nil,true end
+    if status~="found" then return end
+    local point=route.Next(actor,cache,function(a,from,to)
+        return from:DistSq(to)<=SIGHT^2 and nav.Leg(a,from,to,true) and openLeg(h,to)
+    end)
+    if point and actor:GetPosition():DistSq(point)>1 then return point end
+    h.bulbRoute=nil
+    -- A grid edge can clip the shore even when both tiles are walkable.
+    -- Sidestep toward the destination instead of walking to a stale
+    -- breadcrumb behind us and repeating the same broken grid edge.
+    local from=actor:GetPosition()
+    local theta=math.atan2(goal.z-from.z,goal.x-from.x)
+    for _,radius in ipairs({STEP,7,4}) do
+        for _,angle in ipairs({0,.5,-.5,1,-1,1.4,-1.4}) do
+            local q=Vector3(from.x+radius*math.cos(theta+angle),0,from.z+radius*math.sin(theta+angle))
+            if nav.Leg(actor,from,q,true) and openLeg(h,q) then return q end
+        end
+    end
+end
 local function walk(h,t,stage,goal,stillNeeded)
     if not goal then return false,"waiting for a confirmed destination",2,"expedition_route" end
     local pos=h.actor:GetPosition()
-    local point=stage=="survey" and goal or leg(h,goal)
+    local point,searching
+    local destination=stage=="home" and vec(t.home) or stage=="toward" and goal
+    if destination and not cave() and pos:DistSq(destination)>SIGHT^2 then
+        point,searching=surfaceStep(h,t,destination)
+        if searching then
+            local why=stage=="home" and "正在寻找回家的陆路 / Finding a land route home"
+                or "正在寻找通往洞口的陆路 / Finding a land route to the sinkhole"
+            return false,why,.25,"expedition_route"
+        end
+    end
+    point=point or (stage=="survey" and goal or leg(h,goal))
     if not point or pos:DistSq(point)<.5 then
         if stage~="home" and stage~="return_path" then t.stop="path to the next observation is blocked" end
         return false,"waiting for a safe route back or a clear walking leg",4,"expedition_route"
@@ -604,6 +679,14 @@ function Exp.Work(h,s,p)
     local travel=state()
     local t=travel.trip
     local stage=p.stage
+    -- Use packed food before a low-hunger turn-back becomes final. Do not
+    -- delay retreat, a light change or migration for an optional meal.
+    if not s.danger and not hazard(h) and h.actor.components.hunger:GetPercent()<Hunger.URGENT
+        and (p.draft or t and not t.stop and not t.returnReason
+            and (not cave() and t.phase=="outbound" and TheWorld.state.isday
+                or cave() and t.phase=="collect" and Equipped.Active(h.actor)
+                    and (stage=="pick" or stage=="survey" or p.reason=="low hunger underground")))
+        and Rations.EatCarried(h,{id="bulb_expedition"}) then return true end
     if p.draft then
         if t then return false end
         local goal,budget=readyAtHome(h,s)
@@ -611,9 +694,20 @@ function Exp.Work(h,s,p)
         p.draft.goal,p.budget=goal,budget
         local prep,item=supplies(h,p.draft,p.budget)
         if prep=="rations" then return Rations.Work(h,item) end
+        if prep=="pick_lamp" then
+            return require("wicker_spare_gear").Work(h,item,function()
+                return not travel.trip and lampTime(item)>=15 and lamps(h)<p.budget
+            end,"PICK_UP_EXPEDITION_LAMP",24)
+        end
+        if prep=="refill_lamp" then
+            return require("wicker_fire_fuel").UseFuel(h,item,true,false,function()
+                return not travel.trip and item.components.inventoryitem:GetGrandOwner()==h.actor
+                    and item.components.fueled:GetPercent()<.99 and lamps(h)<p.budget
+            end)
+        end
         if prep=="fetch_lamp" then
             local function needed() local kind,source=supplies(h,p.draft,p.budget);return kind=="fetch_lamp" and source==item end
-            return h:fetch(item.prefab,held(h,item.prefab)+1,needed)
+            return h:fetch(item.prefab,held(h,item.prefab)+1,needed,function(v) return v==item end)
         end
         if prep=="craft_lamp" then return h:craft("torch",function() return readyAtHome(h,s) and supplies(h,p.draft,p.budget)=="craft_lamp" end) end
         if prep=="equip_lamp" then return h:inventoryAction(item,ACTIONS.EQUIP) end

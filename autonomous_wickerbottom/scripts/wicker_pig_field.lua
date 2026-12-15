@@ -16,11 +16,18 @@ function Field.Leader(pig)
     return pig.components.follower and pig.components.follower:GetLeader()
 end
 
+-- Apply the same native, unpenalized threshold at home and at the pig.
+Field.MinHealth=.75
+function Field.NeedsHealth(h)
+    local hp=h.actor.components.health
+    return hp and hp:GetPercent()<Field.MinHealth
+end
+
 function Field.Unavailable(h,s,pig)
     if not pig:IsValid() or not pig.components.werebeast or pig.components.health:IsDead() or
         pig:HasAnyTag("guard","shadowthrall_parasite_hosted") or pig.franken then return "pig unavailable" end
     if s.hounds or not TheWorld.state.isday then return "daylight or hound conditions changed" end
-    if h.actor.components.health:GetPercent()<.75 then return "actor needs health" end
+    if Field.NeedsHealth(h) then return "actor needs health" end
     if pig.components.combat.target then return "pig engaged in combat" end
     local leader=Field.Leader(pig)
     if leader and leader~=h.actor then return "pig follows another player" end
@@ -88,17 +95,21 @@ function Field.Next(h,s,pig,nearDanger,village)
     -- yet close enough to see the animal and reassess its actual position.
     local best,score=nil,clearance(pos)
     local heading=math.atan2(pos.z-s.home.z,pos.x-s.home.x)
-    for i=0,15 do
+    for _,length in ipairs({15,10,7}) do
+      for i=0,15 do
         local a=heading+i*math.pi/8
-        local q=Vector3(pos.x+15*math.cos(a),0,pos.z+15*math.sin(a))
+        local q=Vector3(pos.x+length*math.cos(a),0,pos.z+length*math.sin(a))
         if here:DistSq(q)>3^2 and q:DistSq(village or s.home)<=(village and 64^2 or 96^2) and
             TheWorld.Map:IsPassableAtPoint(q:Get()) and not require("wicker_land_navigation").NearHole(TheWorld.Map,q) and
             TheWorld.Pathfinder:IsClear(here.x,0,here.z,q.x,0,q.z,{ignorewalls=false}) and
             TheWorld.Pathfinder:IsClear(pos.x,0,pos.z,q.x,0,q.z,{ignorewalls=false}) then
             local margin=clearance(q)
             if margin>score+.01 and not nearDanger(q,h.actor)
-                and require("wicker_land_navigation").Leg(h.actor,here,q) then best,score=q,margin end
+                and require("wicker_land_navigation").Leg(h.actor,here,q)
+                and (not village or require("wicker_survey_routes").LocalRoute(h,q)) then best,score=q,margin end
         end
+      end
+      if best then break end
     end
     return best
 end

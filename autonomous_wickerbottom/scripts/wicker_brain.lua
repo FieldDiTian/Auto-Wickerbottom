@@ -188,7 +188,10 @@ function Brain:Step()
         local loco=actor.components.locomotor
         homeSeconds=math.sqrt((x-home.x)^2+(z-home.z)^2)/math.max(1,loco and loco.GetRunSpeed and loco:GetRunSpeed() or 6)
     end
-    local vitals,drives=Kernel.Sense(self,{danger=danger,threat=threat,homeSeconds=homeSeconds})
+    local pressed=danger=="pond_animals" and threat and require("wicker_pond_threat").Pressed(actor)
+        or danger=="pursuit" and threat and threat.components and threat.components.combat
+            and threat.components.combat.target==actor and actor:GetDistanceSqToInst(threat)<=8*8
+    local vitals,drives=Kernel.Sense(self,{danger=danger,threat=threat,homeSeconds=homeSeconds,pressed=pressed})
     local control=Arbitration.Resolve(vitals,drives,{
         alive=danger~="ghost" and not actor.components.health:IsDead(),
         order=owner.playerOrder or caveOrder,move=owner.moveOrder,standby=owner.standby,

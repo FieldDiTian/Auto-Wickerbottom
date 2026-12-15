@@ -79,8 +79,9 @@ def("bulb_expedition",{run=function(h,option,s) return BulbExpedition.Work(h,s,o
 ---------------------------------------------------------------- Danger
 def(FAMILY,{run=emergency})
 def("survive_pond_animals",{run=function(h,_,s)
-    if Survival.RaidLight(h,s.raid) then return true end
     local animal=s.threat
+    local pressed=animal and require("wicker_pond_threat").Pressed(h.actor)
+    if not pressed and Survival.RaidLight(h,s.raid) then return true end
     local intent=animal and Water.Intent(h,animal)
     if animal and (intent or animal.components.combat and animal.components.combat.target==h.actor) then
         local acted,reason,delay,signal=Combat.Encounter(h,animal,intent)

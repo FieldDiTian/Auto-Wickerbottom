@@ -135,6 +135,10 @@ function Homeostasis.Evaluate(v,ctx)
     -- Keep enough health in reserve to survive one darkness hit at night.
     elseif (danger=="cold" or danger=="hot") and (v.health.pct<.8 or deathTTC<60) then override,why=true,danger
     elseif underAttack[danger] and v.health.pct<.35 then override,why=true,"injured_pursuit"
+    elseif ctx.pressed then override,why=true,"close_pursuit"
+    -- BirdTarget already checked reach, lighting and cooldown. Dispatch
+    -- the short encounter even while a Guide order owns the queue.
+    elseif danger=="mutant_bird" and ctx.threat then override,why=true,danger
     elseif deathTTC<20 then override,why=true,"health_drop" end
 
     local top=ranked[1]
@@ -159,7 +163,8 @@ end
 -- threshold, so the danger itself flickers.
 function Homeostasis.Hold(held,result,danger,lingering)
     if held and (danger==held or lingering
-        or held=="injured_pursuit" and underAttack[danger]) then
+        or (held=="injured_pursuit" or held=="health_drop" or held=="close_pursuit")
+            and (danger=="pursuit" or danger=="pond_animals" or held=="injured_pursuit" and danger=="mutant_bird")) then
         return true,held
     end
     if result and result.override then return true,result.overrideKind end
