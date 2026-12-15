@@ -18,11 +18,26 @@ local Response={}
 
 -- A pursuer. light(h) is the survival worker's own lighting step: in unsafe
 -- dark a declined fight or a failed escape turns to light first.
+local nearBoss -- a boss with a duel profile within 30 (below)
+
 function Response.Pursuit(h,threat,home,light)
     local function dark() return light and require("wicker_dark").Unsafe(h.actor) end
     local acted,why,delay,signal=Combat.Work(h,threat)
     if not acted and signal and dark() then return light(h) end
     if acted or signal then return acted,why,delay,signal end
+    -- Chased by its summons (a crystal warg's howl hounds) beside a boss
+    -- she fights: stay on the boss, circling it, rather than run off (a
+    -- raid retreat took her 46-270 away from the Guide holder).
+    local boss=nearBoss(h.actor)
+    if boss and boss~=threat and h.actor:IsNear(boss,15) then
+        acted,why,delay,signal=Combat.Work(h,boss)
+        if acted or signal then return acted,why,delay,signal end
+        if Response.BossGuard(h) then return true end
+        if threat:HasTag("hound") and Duel().Profile(threat) then
+            acted,why,delay,signal=Duel().Work(h,threat,Combat.DuelKit)
+            if acted or signal then return acted,why,delay,signal end
+        end
+    end
     acted,why,delay,signal=Retreat.Escape(h,threat,home)
     if not acted and dark() then return light(h) end
     return acted,why,delay,signal
@@ -44,7 +59,7 @@ end
 local function Duel() return require("wicker_combat_duel") end
 
 -- A boss with a playbook within 30 of her.
-local function nearBoss(actor)
+nearBoss=function(actor)
     local x,_,z=actor.Transform:GetWorldPosition()
     for _,v in ipairs(TheSim:FindEntities(x,0,z,30,{"epic","_combat"},{"INLIMBO"})) do
         if not v.components.health:IsDead() and Duel().Profile(v) then return v end

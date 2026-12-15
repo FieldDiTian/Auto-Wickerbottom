@@ -197,9 +197,11 @@ list.mossling={class="rhythm",hit=20,hpw=2,leak=0,
 --            Flamethrower (8-10 s cooldown): sweeps 45 degrees each side of a
 --            facing snapped to 45, flames 4-9 ahead (radius to 2.2: hits on her
 --            at 10.5-11), from f20 of the 30-frame
---            pre through the 29-frame loop, 20 + 30 every 10 frames. The
---            warg turns through the sweep, so the arc is reckoned toward its
---            target; flames left on the ground still burn about 20 frames
+--            pre through the 29-frame loop, 20 + 30 every 10 frames. Its
+--            facing is set at flamethrower_pre's start, toward its target
+--            snapped to 45, and holds (the turn in onupdate is clamped to 1
+--            degree and snapped back). The sweep starts on the -45 side at
+--            f20 and reaches +45 at loop f12; flames left on the ground still burn about 20 frames
 --            into the pst (trials: 9 of 14 hits on her came then). Howl
 --            calls ordinary hounds (seasonal kinds), at most every 15 s.
 local combo={hit=33,radius=10,arc=100,turn=10,back=1}
@@ -218,7 +220,7 @@ list.mutatedbearger={class="rhythm",boss=true,cane=true,hit=33,hpw=3,leak=0,radi
 -- After the stagger comes a frenzy: no eye ice and no aura (icegrow spawns
 -- the circle only when not frenzied), swings in combos of two or three
 -- (attack period 1 s then 4 s), until it has lost 1200 and 12 s have gone.
-list.mutateddeerclops={class="rhythm",boss=true,cane=true,hit=40,hpw=3,leak=0,radius=9.5,
+list.mutateddeerclops={class="rhythm",boss=true,cane=true,hit=40,hpw=3,leak=0,radius=9.5,orbit=true,
     -- Fought while its freezing ring is down (staggered, the frenzy, before
     -- the first ring); otherwise kept 7.5 off, within a fire staff's 8:
     -- inside the ring the trials lost 105-125 health for 3-11 hits.
@@ -234,18 +236,20 @@ list.mutateddeerclops={class="rhythm",boss=true,cane=true,hit=40,hpw=3,leak=0,ra
 -- the walk out of 12.5 takes longer than the 20 frames before the first
 -- flame (trials: 16-17 flame hits in the runs it turned on her). So she
 -- leaves its front a second before the timer ends.
-local flameArc={arc=95,turn=999}
-list.mutatedwarg={class="rhythm",boss=true,cane=true,hit=11,hpw=2,leak=0,
-    soon=function(v,actor)
+-- She circles it (orbit) rather than running out of its 12.5: from in
+-- front of it the way round to its side is about half as long, and she
+-- stays in reach. Before the flame, with the player as its target, she
+-- waits behind it (flank).
+list.mutatedwarg={class="rhythm",boss=true,cane=true,hit=11,hpw=2,leak=0,orbit=true,flankMove="flamethrower_pre",
+    flank=function(v)
         local timer=v.components.timer
         local left=timer and timer:GetTimeLeft("flamethrower_cd")
-        if left and left>1.2 then return end
+        if left and left>1.5 then return end
         if v.sg and v.sg:HasStateTag("attack") then return end
-        if Profiles.OutsideArc(actor,v,flameArc) then return end
-        return 12.5
+        return true
     end,
-    moves={attack={hit=11,aimed=true},flamethrower_pre={hit=30,radius=12.5,arc=95,turn=999,back=2},
-        flamethrower_loop={hit=29,radius=12.5,arc=95,turn=999,back=2},flamethrower_pst={hit=25,radius=12.5,arc=95,turn=999,back=2}}}
+    moves={attack={hit=11,aimed=true},flamethrower_pre={hit=30,radius=12.5,arc=95,back=2,first=-1},
+        flamethrower_loop={hit=29,radius=12.5,arc=95,back=2,first=-1},flamethrower_pst={hit=25,radius=12.5,arc=95,back=2}}}
 
 -- Measured failures of the reactive dodge, bosses (a later phase with sleep
 -- and support roles) and creatures with no melee opening. Flight handles them.
@@ -322,6 +326,21 @@ end
 
 local function stateTarget(v)
     return v.sg and v.sg.statemem and v.sg.statemem.target or v.components.combat.target
+end
+
+-- Still turning toward her: going round it is wasted until it stops.
+function Profiles.TracksHer(actor,v,move)
+    return stateTarget(v)==actor and Profiles.TimeInState(v)<(move.turn or 0)*FRAMES
+end
+
+-- The facing an arc move will strike along: its own once it stops turning;
+-- while it still turns to its target, toward that target (to her bearing
+-- when that is her or nobody).
+function Profiles.Facing(actor,v,move)
+    local facing=facingOf(actor,v,move,stateTarget(v))
+    if facing then return facing end
+    local ax,_,az=actor.Transform:GetWorldPosition()
+    return v:GetAngleToPoint(ax,0,az)
 end
 
 -- Outside the arc an arc move covers (her bearing from its facing beyond

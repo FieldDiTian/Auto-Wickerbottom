@@ -40,6 +40,7 @@ local function entity(name,x)
     return v
 end
 local actor=entity("wickerbottom"); actor.tags.player=true
+actor.Transform=actor.Transform or {GetWorldPosition=function() return 0,0,0 end}
 local c=actor.components
 c.locomotor={pathcaps={}}
 local inv={equipslots={}}

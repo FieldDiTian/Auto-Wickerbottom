@@ -16,7 +16,9 @@ package.loaded.wicker_retreat={
 package.loaded.wicker_dark={Unsafe=function() return unsafe end}
 package.loaded.wicker_combat_duel={Profile=function(v) return v.profiled end}
 local Response=require("wicker_combat_response")
-local h={actor={}}
+local nearby={}
+TheSim={FindEntities=function() return nearby end}
+local h={actor={Transform={GetWorldPosition=function() return 0,0,0 end},IsNear=function() return true end}}
 local function light() calls[#calls+1]="light"; return true end
 local function run(...) calls={}; return Response.Pursuit(h,{},nil,light) end
 
@@ -38,4 +40,14 @@ assert(Response.Boss(h,boss,boss) and calls[1]=="fight","a profiled raid boss on
 calls={}
 assert(not Response.Boss(h,{},boss) and #calls==0,"another pursuer during a raid is not the boss duel")
 assert(not Response.Boss(h,{profiled=false},nil),"no boss, no duel")
-print("PASS fight before escape: taken, waiting, declined, dark and raid boss")
+-- Chased by a boss's summons beside it: the boss comes before the escape.
+local guarded=false
+local warg={profiled=true,components={health={IsDead=function() return false end}}}
+package.loaded.wicker_combat_duel.Guard=function() guarded=true; return true end
+nearby={warg}
+fight={false}
+calls={}
+assert(Response.Pursuit(h,{HasTag=function() return true end},nil,light) and table.concat(calls,",")=="fight,fight" and guarded,
+    "a hound chasing her beside a profiled boss: duel the boss, else guard against it; no escape")
+nearby={}
+print("PASS fight before escape: taken, waiting, declined, dark, raid boss and boss summons")

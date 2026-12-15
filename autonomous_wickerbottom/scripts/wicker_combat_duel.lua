@@ -69,6 +69,57 @@ end
 -- Where to stand when the windup starts: the nearest point outside the
 -- creature's threat radius, straight back first (the game tests the plain
 -- distance at the damage frame), then fanning out, avoiding other attackers.
+-- Leave an arc move by the shortest way out: round the creature to beyond
+-- its arc (and out of its short reach all round) or out past its radius,
+-- whichever is nearer. From in front of a crystal warg the way round is
+-- about half the walk out of its 12.5, and she stays in reach.
+function Duel.OrbitPoint(actor,v,p,move,predict)
+    local here,there=actor:GetPosition(),v:GetPosition()
+    local facing,tracked
+    if predict then
+        -- Before its swing: it will face its target.
+        local target=v.components.combat.target or actor
+        facing=v:GetAngleToPoint(target.Transform:GetWorldPosition())
+        tracked=target==actor and (move.turn or 0)>0
+    else
+        facing=Profiles.Facing(actor,v,move)
+        tracked=Profiles.TracksHer(actor,v,move)
+    end
+    local reach=p.reach or 0
+    local far=(move.radius or 0)+reach+MARGIN
+    local near=(move.back or 0)+reach+MARGIN
+    local limit=move.arc+25
+    local function side(pt)
+        return ((v:GetAngleToPoint(pt.x,0,pt.z)-facing)+180)%360-180
+    end
+    -- A swing that turns to follow her (an armored deerclops's first 16
+    -- frames) undoes the way round: then only out past its radius (trials:
+    -- circled at 6, it turned with her and its spikes hit her at 9).
+    local function safe(pt)
+        local d=pt:Dist(there)
+        return d>=far or not tracked and d>=near and math.abs(side(pt))>=limit
+    end
+    local best,score
+    for i=0,23 do
+        local dir=i*math.pi/12
+        local u=Vector3(math.cos(dir),0,math.sin(dir))
+        local t=.5
+        while t<=far+1 do
+            local pt=here+u*t
+            if safe(pt) then
+                local goal=here+u*(t+.5)
+                local s=t
+                -- The side its sweep reaches first costs a little more.
+                if move.first and side(goal)*move.first>0 then s=s+1 end
+                if (not score or s<score) and clearLeg(actor,here,goal,{}) then best,score=goal,s end
+                break
+            end
+            t=t+.5
+        end
+    end
+    return best
+end
+
 function Duel.DodgePoint(actor,v,p,others)
     local here,there=actor:GetPosition(),v:GetPosition()
     local away=here-there
@@ -88,6 +139,10 @@ function Duel.DodgePoint(actor,v,p,others)
         return
     end
     local move=Profiles.Move(v,p)
+    if p.orbit and move and move.arc then
+        local goal=Duel.OrbitPoint(actor,v,p,move)
+        if goal then return goal end
+    end
     if move and move.lance then
         -- A lance lands at one spot: step out of that circle, round the
         -- creature, never straight back (trials: backing away from an
@@ -379,6 +434,11 @@ function Duel.Assess(h,v,p,kit)
     if p.class~="lock" and not p.slide and onHer and not danger and ready>0 then
         local speed=math.max(1,actor.components.locomotor:GetRunSpeed())
         local out=math.max(0,radius+MARGIN-distance)/speed+2*FRAMES
+        local next=p.orbit and p.moves and p.moves.attack
+        if next and next.arc then
+            local goal=Duel.OrbitPoint(actor,v,p,next,true)
+            if goal then out=here:Dist(goal)/speed+2*FRAMES end
+        end
         if distance<radius+.2 and out>p.hit*FRAMES and ready<out-p.hit*FRAMES+.15 then
             local goal=Duel.DodgePoint(actor,v,p,others)
             if goal then return {stage="dodge",point=goal,early=true,cane=Duel.NeedsCane(actor,v,p,kit,goal)} end
@@ -407,6 +467,15 @@ function Duel.Assess(h,v,p,kit)
                 end
             end
         end
+    end
+    -- Beside an arc move she is out of its arc, not out of its reach all
+    -- round: no closer until it has struck (trials: circling an armored
+    -- deerclops, she walked back in during the swing and its spikes all
+    -- round hit her).
+    local swing=Profiles.Move(v,p)
+    if swing and swing.back and Profiles.Danger(v,p) and not Profiles.Recovering(v,p)
+        and distance>=swing.back+(p.reach or 0) then
+        return {stage="wait",why="beside its swing",delay=.1}
     end
     -- Gear changes are instant; inside its recovery they are safe too.
     local calm=not threatening(v,p,actor) or distance>radius+.5
@@ -464,8 +533,21 @@ function Duel.Guard(h,v)
     if not p or not v:IsValid() or v.components.health:IsDead() then return false end
     local actor=h.actor
     watch(h,v,p)
-    local soon=p.soon and p.soon(v,actor)
-    if soon and actor:IsNear(v,soon) and Duel.KeepOff(h,v,p,soon)==true then return true end
+    -- A sweep at someone else due soon: round to beyond its arc beforehand.
+    local due=p.flank and p.flank(v) and p.moves[p.flankMove]
+    local target=v.components.combat.target
+    if due and target and target~=actor and actor:IsNear(v,due.radius+1) then
+        local goal=Duel.OrbitPoint(actor,v,p,due,true)
+        if goal and goal:Dist(actor:GetPosition())>.6 then
+            local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,goal)
+            a.wickerStep="DUEL_KEEP_OFF"
+            a.wickerDuelTarget=v
+            local issued=GetTime()
+            a.validfn=function() return v:IsValid() and GetTime()-issued<1 end
+            h.submit(a)
+            return true
+        end
+    end
     if not Profiles.Danger(v,p) or Profiles.Recovering(v,p) or Profiles.AimedAway(actor,v,p) then return false end
     if not actor:IsNear(v,Profiles.ThreatRadius(actor,v,p)+.4) then return false end
     local point=Duel.DodgePoint(actor,v,p)
@@ -482,6 +564,33 @@ end
 -- A boss fought only in its openings (p.only: an armored deerclops's aura
 -- slows her to 4.4 and freezes her, and its spikes then land): until then
 -- she stays p.keep from it, out of the aura and the spike cone.
+-- Before a sweep at the player (a crystal warg's flame), wait behind it,
+-- across from its target and within her reach: the flame snaps its facing
+-- to its target at the start and holds it.
+function Duel.Flank(h,v,p,reach)
+    if not (p.flank and p.flank(v)) then return false end
+    local actor=h.actor
+    local target=v.components.combat.target
+    if not (target and target~=actor and target:IsValid()) then return false end
+    local there=v:GetPosition()
+    local back=there-target:GetPosition()
+    if back:LengthSq()<.01 then return false end
+    back=back:GetNormalized()
+    local here=actor:GetPosition()
+    local off=here-there
+    if off:LengthSq()>.01 and off:GetNormalized():Dot(back)>math.cos(math.rad(50)) and off:Length()<reach+1 then return false end
+    local r=math.max(reach-.25,v:GetPhysicsRadius(0)+1)
+    local goal=there+back*r
+    if not clearLeg(actor,here,goal,{}) then return false end
+    local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,goal)
+    a.wickerStep="DUEL_FLANK"
+    a.wickerDuelTarget=v
+    local issued=GetTime()
+    a.validfn=function() return v:IsValid() and GetTime()-issued<1 end
+    h.submit(a)
+    return true
+end
+
 function Duel.KeepOff(h,v,p,keep)
     local actor=h.actor
     local run=watch(h,v,p)
@@ -648,16 +757,13 @@ function Duel.Work(h,v,kitFor)
     if Duel.Calm(h,v) then return true end
     if Duel.Ignite(h,v,p) then return true end
     if p.only and not p.only(v) then return Duel.KeepOff(h,v,p,p.keep) end
-    -- A big move due soon (p.soon gives the ground it covers): out of it
-    -- before the windup.
-    local soon=p.soon and p.soon(v,h.actor)
-    if soon and h.actor:IsNear(v,soon) then return Duel.KeepOff(h,v,p,soon) end
     local kit,refusal=kitFor(h,v,p)
     if not kit then
         if TheWorld._wickerDuelTrace then print("[Wickerbot] DUEL nokit "..v.prefab.." "..tostring(refusal)) end
         if h.duel and h.duel.v==v then h.duel.close() end
         return false
     end
+    if not Profiles.Danger(v,p) and Duel.Flank(h,v,p,kit.reach) then return true end
     local plan,why=Duel.Assess(h,v,p,kit)
     if TheWorld._wickerDuelTrace then
         print(string.format("[Wickerbot] DUEL plan %s t=%.3f stage=%s why=%s danger=%s",v.prefab,GetTime(),plan and plan.stage or "-",tostring(plan and plan.why or why),tostring(Profiles.Danger(v,p))))
