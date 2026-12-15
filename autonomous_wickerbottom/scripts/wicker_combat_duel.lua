@@ -16,7 +16,8 @@ local EDGE=.6           -- closer than her reach minus this, she backs off to th
 local FLOOR=.35         -- leave the fight below this share of health
 
 function Duel.Profile(v)
-    return Profiles.Get(v)
+    local p=Profiles.Get(v)
+    if p and not p.groupOnly then return p end
 end
 
 -- Enemies that are fighting her now, within reach of joining this duel.
@@ -55,6 +56,10 @@ local function clearLeg(actor,a,b,avoid)
         end
     end
     return true
+end
+
+function Duel.ClearLeg(actor,a,b,avoid)
+    return clearLeg(actor,a,b,avoid or {})
 end
 
 -- Where to stand when the windup starts: the nearest point outside the
@@ -356,7 +361,7 @@ function Duel.Assess(h,v,p,kit)
 end
 
 function Duel.Work(h,v,kitFor)
-    local p=Profiles.Get(v)
+    local p=Duel.Profile(v)
     if not p then return false end
     local kit,refusal=kitFor(h,v,p)
     if not kit then

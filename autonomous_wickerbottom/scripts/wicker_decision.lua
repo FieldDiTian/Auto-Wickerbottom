@@ -255,6 +255,7 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
             end
             add("read_book",tier,urgency,b.eta or 5,b.cost or "sanity and one book use",b.goal or "apply the selected book",b.reason,b)
         end
+        if s.stolen then add("recover_stolen",2,74,2,"free inventory space","take back what a creature knocked loose","items knocked out of her pack in a fight lie nearby",s.stolen) end
         if s.partialPot then add("recover_pot",2,70,3,"free inventory space","return my crock pot ingredients","interrupted pot still holds my ingredients",s.partialPot) end
         if s.dragonpie then
             local pie=s.dragonpie

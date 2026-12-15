@@ -1,0 +1,256 @@
+-- Lua 5.1. Group director: the dodge that leaves several windups at once,
+-- the cane for steps the walk cannot finish, the safe-swing test, target
+-- choice, armor first and the leave rule for groups she can or cannot outrun.
+package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
+local native=assert(os.getenv("DST_SCRIPTS"),"set DST_SCRIPTS")
+dofile(native.."/class.lua")
+package.loaded.class=true
+dofile(native.."/vector3.lua")
+FRAMES=1/30
+TUNING={CANE_SPEED_MULT=1.25}
+local now=0
+function GetTime() return now end
+local function yes() return true end
+local function no() return false end
+ACTIONS={ATTACK={id="ATTACK"},WALKTO={id="WALKTO"},EQUIP={id="EQUIP"},UNEQUIP={id="UNEQUIP"},READ={id="READ"}}
+EQUIPSLOTS={HANDS="hands",BODY="body",HEAD="head"}
+TheWorld={Map={IsAboveGroundAtPoint=yes,IsPassableAtPoint=yes},Pathfinder={IsClear=yes}}
+local world={}
+TheSim={FindEntities=function() return world end}
+function BufferedAction(doer,target,action,item,point)
+    return {doer=doer,target=target,action=action,invobject=item,point=point}
+end
+package.loaded.wicker_amulet={Is=no}
+package.loaded.wicker_land_navigation={Leg=yes}
+package.loaded.wicker_keepout={Contains=no}
+
+local Group=require("wicker_combat_group")
+
+local function entity(name,x,z)
+    local v={prefab=name,tags={},components={},listeners={},pos=Vector3(x or 0,0,z or 0)}
+    function v:IsValid() return true end
+    function v:HasTag(t) return self.tags[t] end
+    function v:GetPosition() return Vector3(self.pos.x,0,self.pos.z) end
+    function v:GetDistanceSqToInst(o) return self.pos:DistSq(o.pos) end
+    function v:IsNear(o,r) return self:GetDistanceSqToInst(o)<=r*r end
+    function v:ListenForEvent(e,fn) self.listeners[e]=self.listeners[e] or {};self.listeners[e][fn]=true end
+    function v:RemoveEventCallback(e,fn) if self.listeners[e] then self.listeners[e][fn]=nil end end
+    function v:Fire(e) for fn in pairs(self.listeners[e] or {}) do fn(self) end end
+    function v:DoTaskInTime(t,fn) self.delayed={t=t,fn=fn};return {Cancel=function() end} end
+    return v
+end
+
+local actor=entity("wickerbottom",0,0)
+local hp={currenthealth=125,maxhealth=125,IsDead=function(h) return h.currenthealth<=0 end}
+local weapon={prefab="spear"}
+local cane={prefab="cane"}
+local held=weapon
+local cool=0
+local herSpeed=6
+actor.components.health=hp
+actor.components.locomotor={GetRunSpeed=function() return herSpeed end}
+actor.components.combat={GetWeapon=function() return held end,InCooldown=function() return cool>0 end,GetCooldown=function() return cool end}
+actor.sg={HasStateTag=function() return false end}
+actor.components.inventory={GetEquippedItem=function() return held end}
+local pushed
+function actor:PushBufferedAction(a) pushed=a;held=a.invobject end
+actor.components.playeractionpicker={GetInventoryActions=function(_,item) return {{action=ACTIONS.EQUIP,invobject=item}} end}
+
+local function creature(name,x,z,speed)
+    local v=entity(name,x,z)
+    v.state={name="idle",tags={},t=0}
+    v.sg={HasStateTag=function(_,t) return v.state.tags[t] end,GetTimeInState=function() return v.state.t end}
+    v.sg.currentstate=v.state
+    local recharge=0
+    v.components.combat={target=actor,CalcHitRangeSq=function() return 3.5^2 end,GetCooldown=function() return recharge end,
+        InCooldown=function() return recharge>0 end}
+    v.components.health={currenthealth=150,IsDead=no}
+    v.components.locomotor={GetRunSpeed=function() return speed or 10 end,walkspeed=1}
+    function v.enter(state,tags,t) v.state={name=state,tags=tags or {},t=t or 0};v.sg.currentstate=v.state end
+    function v.recharge(n) recharge=n end
+    world[#world+1]=v
+    return v
+end
+
+local submitted
+local reflexes=0
+local h={actor=actor,submit=function(a) submitted=a end,findAction=function(list,action)
+    for _,a in ipairs(list) do if a.action==action then return a end end
+end}
+h.reflex=function() reflexes=reflexes+1 end
+h.wakeForDecision=function() end
+local armor
+local function kitFor(extra)
+    return function()
+        local k={weapon=weapon,reach=2.5,damage=34,hit=20,armor={},hits={},cane=nil}
+        for key,value in pairs(extra or {}) do k[key]=value end
+        return k
+    end
+end
+local function reset()
+    world={} submitted=nil pushed=nil reflexes=0 cool=0 held=weapon herSpeed=6
+    hp.currenthealth=125 actor.pos=Vector3(0,0,0)
+    if h.group then h.group.close() end
+end
+local function engaged() return (Group.Engaged(actor)) end
+
+-- Two hounds on either side winding up together: no single step at her own
+-- speed clears both 4.1 radii in 16 frames; the cane makes it.
+reset()
+local a=creature("hound",2.5,0)
+local b=creature("hound",-2.5,0)
+a.enter("attack",{attack=true},0) b.enter("attack",{attack=true},0)
+local list=engaged()
+assert(#list==2)
+local plan=Group.Assess(h,list,kitFor()())
+assert(plan.stage=="dodge" and plan.cane==nil,"without a cane she still takes the least-bad step")
+plan=Group.Assess(h,engaged(),kitFor({cane=cane})())
+assert(plan.stage=="dodge" and plan.cane==cane,"the cane step clears both")
+assert(plan.point:Dist(a.pos)>=4.1-1e-6 and plan.point:Dist(b.pos)>=4.1-1e-6,"outside both radii")
+assert(math.abs(plan.point.z)>3,"perpendicular to the pair")
+
+-- One winding up, another standing ready: the step leaves the first and does
+-- not walk into the second.
+reset()
+a=creature("hound",2,0)
+b=creature("hound",-3,3)
+a.enter("attack",{attack=true},0)
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan.stage=="dodge" and plan.point:Dist(a.pos)>=4.1-1e-6)
+assert(plan.point:Dist(b.pos)>actor.pos:Dist(b.pos)-1,"does not close on the ready hound")
+
+-- Swings: the fewest hits first, and a stun-locked spider before anything.
+reset()
+local s1=creature("spider",2,0,5) s1.components.health.currenthealth=100
+local s2=creature("spider",0,2,5) s2.components.health.currenthealth=30
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan.stage=="attack" and plan.target==s2,"the one that dies in one hit")
+s2.components.health.currenthealth=60
+s1.enter("hit",{hit=true})
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan.stage=="attack" and plan.target==s1,"keep the stun-lock going")
+
+-- No swing while another can reach her and bite before it lands.
+reset()
+a=creature("hound",2,0) a.recharge(1.5)
+b=creature("hound",-3.6,0) b.recharge(0)
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan.stage=="attack","a ready hound at its own edge leaves time to step out after the swing")
+b.pos=Vector3(-2,0,0)
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan.stage~="attack","a ready hound 2 m away does not")
+b.recharge(1.2)
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan.stage=="attack" and plan.target==a)
+-- Nor at a rhythm creature about to wind up with her in its radius.
+a.recharge(.1)
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan.stage~="attack")
+
+-- Armor goes on in a calm frame, before swings.
+reset()
+a=creature("hound",2,0) a.recharge(1.5)
+b=creature("hound",-8,0) b.recharge(1.5)
+local vest={components={equippable={IsEquipped=no}}}
+plan=Group.Assess(h,engaged(),kitFor({armor={vest}})())
+assert(plan.stage=="equip" and plan.item==vest)
+-- Not while a windup reaches her: the dodge comes first.
+a.enter("attack",{attack=true},0)
+plan=Group.Assess(h,engaged(),kitFor({armor={vest}})())
+assert(plan.stage=="dodge")
+
+-- Leaving: spiders (5) are outrun, hounds (10) are not.
+reset()
+hp.currenthealth=40
+creature("spider",2,0,5) creature("spider",-2,0,5)
+local _,why=Group.Assess(h,engaged(),kitFor()())
+assert(why=="estimate","low health against a group she outruns")
+-- Brawl: an armored hound bite (4 of 125) is taken while she is above 70%
+-- and keeps swinging; below it, the windup is dodged again.
+reset()
+a=creature("hound",2,0) a.recharge(1.5)
+b=creature("hound",-2.6,0) b.enter("attack",{attack=true},0)
+local hits={[a]=4,[b]=4}
+plan=Group.Assess(h,engaged(),kitFor({hits=hits})())
+assert(plan.stage=="attack" and plan.target==a,"swing through a 4-damage bite at full health")
+hp.currenthealth=80
+plan=Group.Assess(h,engaged(),kitFor({hits=hits})())
+assert(plan.stage=="dodge","dodge again below 70%")
+hp.currenthealth=80
+hits={[a]=2,[b]=2}
+plan=Group.Assess(h,engaged(),kitFor({hits=hits})())
+assert(plan.stage=="attack","a 2-damage frog bite is still taken at 64%")
+
+-- Surrounded, there is no corridor to leave by: fight.
+reset()
+hp.currenthealth=40
+for i=0,5 do local t=i*math.pi/3 creature("spider",2.5*math.cos(t),2.5*math.sin(t),5) end
+assert(Group.Surrounded(actor,engaged()))
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan,"six spiders around her: no way out, so fight")
+reset()
+hp.currenthealth=40
+creature("hound",2,0) creature("hound",-6,0)
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan,"turning her back on hounds takes every bite: fight on")
+
+-- Losing to hounds: the sleep book, but only once no bite can land during
+-- the read.
+reset()
+hp.currenthealth=40
+a=creature("hound",2,0) a.recharge(.2) a.components.sleeper={IsAsleep=no}
+b=creature("hound",-6,0) b.recharge(1.8) b.components.sleeper={IsAsleep=no}
+local book={prefab="book_sleep"}
+plan=Group.Assess(h,engaged(),kitFor({sleep=book})())
+assert(plan.stage~="read","the close hound bites before the read ends")
+a.recharge(1.9)
+a.pos=Vector3(5,0,0)
+plan=Group.Assess(h,engaged(),kitFor({sleep=book})())
+assert(plan.stage=="read" and plan.item==book)
+hp.currenthealth=125
+plan=Group.Assess(h,engaged(),kitFor({sleep=book})())
+assert(plan.stage~="read","a fight she is winning keeps the book")
+
+-- Ice hounds: no killing blow while her coldness would add up to a freeze;
+-- a full-health one is still hit, and so is any once the cold wears off.
+reset()
+local ice=creature("icehound",2,0) ice.recharge(1.5) ice.components.health.currenthealth=20
+local other=creature("hound",-9,0) other.recharge(1.5)
+actor.components.freezable={coldness=2,ResolveResistance=function() return 4 end}
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan.stage~="attack","the second chill would freeze her")
+ice.components.health.currenthealth=100
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan.stage=="attack" and plan.target==ice,"not a killing blow")
+ice.components.health.currenthealth=20
+actor.components.freezable.coldness=0
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan.stage=="attack" and plan.target==ice)
+actor.components.freezable=nil
+
+-- An unprofiled attacker leaves the group to the retreat.
+reset()
+creature("hound",2,0) creature("hound",-2,0)
+local stranger=creature("pigman",0,3)
+local _,unknown=Group.Engaged(actor)
+assert(unknown==stranger)
+
+-- Work: the reflex wakes on any engaged windup, the strike carries the
+-- target, and a windup on her cancels a queued swing.
+reset()
+a=creature("hound",2,0) a.recharge(1.5)
+b=creature("hound",-8,0) b.recharge(1.5)
+assert(Group.Work(h,engaged(),kitFor()))
+assert(submitted.action==ACTIONS.ATTACK and submitted.target==a and submitted.validfn())
+b.pos=Vector3(-2.8,0,0)
+b.enter("attack",{attack=true},0)
+b:Fire("newstate")
+assert(reflexes==1,"the second hound's windup wakes her")
+assert(not submitted.validfn(),"the queued swing gives way to the dodge")
+assert(actor._wickerWindupBy==b,"a dodged windup keeps the pursuit alive")
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan.stage=="dodge")
+Group.Release(h)
+assert(next(b.listeners.newstate)==nil,"release detaches every watcher")
+
+print("PASS group: double windup with cane, ready-company step, fewest-hits and stun-lock targets, safe swing, armor, leave rule, reflex and release")

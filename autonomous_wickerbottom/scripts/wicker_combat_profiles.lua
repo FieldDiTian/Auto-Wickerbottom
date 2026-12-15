@@ -37,6 +37,22 @@ local list={
     koalefant_winter={class="rhythm",hit=15,hpw=6,leak=0},
     grassgator={class="rhythm",hit=15,hpw=6,leak=0},
     mutatedhound={class="rhythm",hit=16,hpw=2,leak=0},
+    -- Pack creatures: a single one stays with wicker_combat_timing; two or
+    -- more go to the group director (wicker_combat_group), which reads these.
+    -- Hound: SGhound attack DoAttack at frame 16, period 2, runs 10.
+    hound={class="rhythm",hit=16,hpw=2,leak=.05},
+    -- Frog: SGfrog attack DoAttack at frame 25, period 1, hit range 3, hops 8.
+    -- A landed tongue steals one item from her inventory (frog OnHitOther).
+    frog={class="rhythm",hit=25,hpw=2,leak=.05},
+    lunarfrog={class="rhythm",hit=25,hpw=2,leak=.05},
+    -- Seasonal hounds bite like hounds (30 damage). Their deaths act on her:
+    -- an ice hound adds 2 coldness to everything within 4 at once (hound.lua
+    -- DoIceExplosion; her resistance is 4, so two kills close together freeze
+    -- her); a fire hound drops 3 houndfire (DoFireExplosion).
+    -- groupOnly: a lone one keeps the flight it had; only the group
+    -- director, which handles the deaths, reads these.
+    firehound={class="rhythm",hit=16,hpw=2,leak=.05,deathFire=true,groupOnly=true},
+    icehound={class="rhythm",hit=16,hpw=2,leak=.05,deathCold=2,groupOnly=true},
     moonhound={class="rhythm",hit=20,hpw=1,leak=0},
     clayhound={class="rhythm",hit=16,hpw=2,leak=.1},
     -- Aimed beam (SGbishop "attack" + "attack_shoot", prefabs/bishop_charge):
@@ -120,7 +136,7 @@ list.mossling={class="rhythm",hit=20,hpw=2,leak=0,
 -- Village pigs run 5: she outruns an angry pig and keeps the village's manure.
 local excluded={pigman=true,pigguard=true,warg=true,rook=true,rook_nightmare=true,leif=true,leif_sparse=true,
     spiderqueen=true,tentacle=true,
-    walrus=true,little_walrus=true,slurtle=true,snurtle=true,rocky=true,firehound=true,icehound=true}
+    walrus=true,little_walrus=true,slurtle=true,snurtle=true,rocky=true}
 
 function Profiles.Get(v)
     local name=v and v.prefab

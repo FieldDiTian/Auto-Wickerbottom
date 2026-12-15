@@ -37,6 +37,14 @@ local CASES={
     bearger={season="autumn",keep=true},
     dragonfly={keep=true},
     catcoon={provoke=true},
+    -- A seasonal hound wave: plain, fire and ice hounds together.
+    houndmix={prefabs={"hound","firehound","icehound","hound"}},
+    -- Spiders sleep through the day without a den: keep them awake.
+    spider={nosleep=true},
+    spider_warrior={nosleep=true},
+    spider_hider={nosleep=true},
+    -- Frog rain frogs: homeless and not persisted (components/frograin).
+    frog={nosleep=true,setup=function(v) v.persists=false end},
 }
 
 local function open(p)
@@ -147,10 +155,13 @@ local function start(i)
     local c=CASES[j.name] or {}
     for k=1,cfg.count or 1 do
         local angle=(k-1)*1.3
-        local v=SpawnPrefab(j.name)
+        local v=SpawnPrefab(c.prefabs and c.prefabs[(k-1)%#c.prefabs+1] or j.name)
         v.entity:SetCanSleep(false)
         v.Physics:Teleport((origin+Vector3(7*math.cos(angle),0,7*math.sin(angle))):Get())
         if c.setup then c.setup(v) end
+        if c.nosleep and v.components.sleeper then
+            v.components.sleeper:SetSleepTest(function() return false end)
+        end
         v:DoTaskInTime(0,function()
             if not v:IsValid() then return end
             -- Neutral creatures (volt goats, catcoons) only keep a target that
@@ -262,10 +273,17 @@ TheWorld:DoPeriodicTask(.25,function()
         return
     end
     if pending then return end
-    if a.components.health:IsDead() then
-        a:PushEvent("respawnfromghost")
+    -- A death leaves her a ghost (health not dead): revive and let the
+    -- respawn finish before the next trial, or hounds ignore the ghost.
+    if a:HasTag("playerghost") or a.components.health:IsDead() then
+        if not a._duelReviving then
+            a._duelReviving=true
+            a:PushEvent("respawnfromghost")
+            a:DoTaskInTime(6,function() a._duelReviving=nil end)
+        end
         return
     end
+    if a.sg:HasStateTag("busy") then return end
     index=index+1
     if index>#trials+1 then return end
     pending=true

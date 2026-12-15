@@ -355,6 +355,7 @@ task("care_beefalo",{individual=true,
     guide=function(_,o) return o.target and o.target.mounted end})
 task("close_pen",{relevant=function(_,c) return c.house.openGate~=nil end})
 task("recover_pot",{individual=true})
+task("recover_stolen",{individual=true,momentum=false})
 task("collect_dishes",{momentum=false})
 task("dragonpie",{
     relevant=function(_,c) return c.s.piePending end,

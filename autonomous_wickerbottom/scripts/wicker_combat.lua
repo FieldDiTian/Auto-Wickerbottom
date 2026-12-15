@@ -322,6 +322,88 @@ local function duelKit(h,v,p)
 end
 Combat.DuelKit=duelKit
 
+-- Kit for a group fight (wicker_combat_group): the weapon against the closest
+-- creature, both armor slots (absorption does not stack, but two pieces of the
+-- best grade halve the wear over a long fight), the hit each creature lands
+-- through them, and the walking cane for long steps.
+local function groupKit(h,list)
+    local actor=h.actor
+    local c=actor.components
+    if c.rider and c.rider:IsRiding() or c.health.takingfiredamage then return nil,"her condition" end
+    local near,nd
+    for _,e in ipairs(list) do
+        if not liveEnemy(actor,e.v) then return nil,"not a live enemy" end
+        local d=actor:GetDistanceSqToInst(e.v)
+        if not nd or d<nd then near,nd=e.v,d end
+    end
+    local items=c.inventory:FindItems(function(i) return (i.components.weapon or i.components.armor) and canSpend(h,i) end)
+    local kit=chooseWeapon(actor,near,items,true,true,true,10,16)
+    if not kit or kit.dart then return nil,"no weapon" end
+    local best={}
+    local worst=0
+    for _,e in ipairs(list) do
+        local enemy=e.v.components.combat
+        local incoming=enemy:CalcDamage(actor,enemy:GetWeapon()) or 0
+        worst=math.max(worst,received(actor,e.v,enemy:GetWeapon(),incoming))
+    end
+    for _,i in ipairs(items) do
+        local eq=i.components.equippable
+        local slot=eq and eq.equipslot
+        if i.components.armor and (slot==EQUIPSLOTS.HEAD or slot==EQUIPSLOTS.BODY) and swappable(actor,i) then
+            local n=absorbs(i,near,nil,worst)
+            if not best[slot] or n>best[slot].n then best[slot]={item=i,n=n} end
+        end
+    end
+    kit.armor={}
+    for _,slot in ipairs({EQUIPSLOTS.BODY,EQUIPSLOTS.HEAD}) do
+        local b=best[slot]
+        if b and b.n>0 then kit.armor[#kit.armor+1]=b.item end
+    end
+    -- The hit she takes now, through what she is wearing (the group director
+    -- takes cheap bites only once the armor is on).
+    local absorbed=0
+    for _,slot in ipairs({EQUIPSLOTS.BODY,EQUIPSLOTS.HEAD}) do
+        local worn=c.inventory:GetEquippedItem(slot)
+        if worn and worn.components.armor then absorbed=math.max(absorbed,absorbs(worn,near,nil,worst)/math.max(1,worst)) end
+    end
+    kit.hits={}
+    for _,e in ipairs(list) do
+        local enemy=e.v.components.combat
+        local incoming=received(actor,e.v,enemy:GetWeapon(),enemy:CalcDamage(actor,enemy:GetWeapon()) or 0)
+        kit.hits[e.v]=incoming*(1-absorbed)
+    end
+    local held=c.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
+    local function cane(i)
+        local eq=i and i.prefab=="cane" and i.components.equippable
+        return eq and eq.equipslot==EQUIPSLOTS.HANDS and eq:GetWalkSpeedMult()>1 and not eq:IsRestricted(actor)
+            and not i.components.inventoryitem.islockedinslot and canSpend(h,i)
+    end
+    kit.cane=cane(held) and held or nil
+    for _,i in ipairs(items) do if not kit.cane and cane(i) then kit.cane=i end end
+    -- A sleep book with a use to spare that leaves her sanity above 45%
+    -- (docs/COMBAT_DESIGN.md 6.6).
+    local sanity=c.sanity
+    local cost=TUNING.SANITY_LARGE or 33
+    if sanity and sanity.current-cost>sanity.max*.45 then
+        for _,b in ipairs(c.inventory:FindItems(function(i) return i.prefab=="book_sleep" end)) do
+            local uses=b.components.finiteuses
+            if uses and uses:GetUses()>=1 and canSpend(h,b) then kit.sleep=b break end
+        end
+    end
+    return kit
+end
+Combat.GroupKit=groupKit
+
+-- Two or more profiled creatures on her: the group director, before any
+-- single-creature routine (hounds and frogs otherwise refuse company).
+function Combat.Group(h,min)
+    local Group=require("wicker_combat_group")
+    local list,unknown=Group.Engaged(h.actor)
+    if #list>=(min or 2) and not unknown then return true,Group.Work(h,list,groupKit) end
+    Group.Release(h)
+    return false
+end
+
 function Combat.FedKit(h,pig)
     return singleStrikeKit(h,pig,true)
 end
@@ -426,6 +508,8 @@ function Combat.Work(h,target,forHunt)
     end
     local hunting=type(guard)=="function"
     if not hunting and target then
+        local grouped,acted,why,delay,signal=Combat.Group(h)
+        if grouped then return acted,why,delay,signal end
         local timing=require("wicker_combat_timing")
         if timing.Kind(target) then
             if target.prefab=="pigman" and (h.manurePig==target or

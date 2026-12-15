@@ -92,7 +92,7 @@ assert(Profiles.Get({prefab="spider",HasTag=no}).class=="lock")
 assert(Profiles.Get({prefab="spider_warrior",HasTag=no}).class=="rhythm")
 assert(Profiles.Get({prefab="merm",HasTag=no}).class=="kite")
 assert(Profiles.Get({prefab="pigman",HasTag=no})==nil,"she outruns village pigs; werepigs keep their timed duel")
-for _,name in ipairs({"warg","rook","pigman","firehound"}) do
+for _,name in ipairs({"warg","rook","pigman"}) do
     assert(Profiles.Get({prefab=name,HasTag=no})==nil,name.." stays with flight")
 end
 for name,p in pairs(Profiles.list) do

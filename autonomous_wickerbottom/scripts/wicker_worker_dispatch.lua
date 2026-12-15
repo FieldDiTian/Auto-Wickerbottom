@@ -89,6 +89,11 @@ def(FAMILY,{run=emergency})
 def("survive_pond_animals",{run=function(h,_,s)
     if Survival.RaidLight(h,s.raid) then return true end
     local animal=s.threat
+    -- Frogs on her: a pack, or a rain frog (it cannot be outrun, hopping 8,
+    -- and a frog rain keeps dropping more) is fought, not fled.
+    local Pond=require("wicker_pond_threat")
+    local grouped,acted,why,delay,signal=Combat.Group(h,Pond.RainFrog(animal) and 1 or 2)
+    if grouped and (acted or signal) then return acted,why,delay,signal end
     local intent=animal and Water.Intent(h,animal)
     if animal and (intent or animal.components.combat and animal.components.combat.target==h.actor) then
         local acted,reason,delay,signal=Combat.Encounter(h,animal,intent)
@@ -196,6 +201,7 @@ def("care_beefalo",{run=function(h,option,s) return require("wicker_beefalo_care
             or label=="DISMOUNT_HOME_BEEFALO" and action.wickerRideAdvanced==true
     end})
 def("close_pen",{completedBy="ACTIVATE",run=function(h) return Feed.CloseGate(h) end})
+def("recover_stolen",{completedBy="PICKUP",run=function(h,option) return require("wicker_stolen").Work(h,option.target) end})
 def("recover_pot",{run=function(h,option) return require("wicker_partial_pot").Work(h,option.target) end,
     achieved=function(action,label)
         return label=="RETURN_OWN_POT_INGREDIENTS" and action.wickerEffect==true and action.wickerPotReturned==true

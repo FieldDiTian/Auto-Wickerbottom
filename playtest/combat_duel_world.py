@@ -43,7 +43,7 @@ def main():
         send(server, (PROJECT / "playtest/fixtures/combat_duel.lua").read_text())
         wait_for(server, log, r"\[Duel\] DONE", 120 + len(opts.cases) * opts.trials * (opts.limit / opts.timescale + 5))
     lines = [l.split("]: ", 1)[-1] for l in log.read_text(errors="replace").splitlines()
-             if "[Duel] TRIAL" in l or "[Duel] SUMMARY" in l or "DUEL leave" in l or "DUEL decline" in l]
+             if "[Duel] TRIAL" in l or "[Duel] SUMMARY" in l or "DUEL leave" in l or "DUEL decline" in l or "GROUP leave" in l]
     out = root / "summary.txt"
     out.write_text("\n".join(lines) + "\n")
     for line in lines:

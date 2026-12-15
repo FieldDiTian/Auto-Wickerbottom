@@ -8,6 +8,14 @@ local function mosquitoRange()
     return (SpringCombatMod and SpringCombatMod(20) or 20)+2
 end
 
+-- Frogs that fell with the rain (frograin spawns them homeless, persists
+-- false); pond frogs carry their pond as home.
+function Pond.RainFrog(v)
+    if not v or v.prefab~="frog" and v.prefab~="lunarfrog" or v.persists~=false then return false end
+    local seeker=v.components.homeseeker
+    return not (seeker and seeker.home and seeker.home:IsValid())
+end
+
 function Pond.Kind(v)
     if not v then return end
     if v.prefab=="frog" or v.prefab=="lunarfrog" then return "frog" end
@@ -30,7 +38,12 @@ function Pond.Range(v)
     local kind=Pond.Kind(v) or v and v.components and v.components.childspawner and v.components.childspawner.childname
     if kind=="mosquito" then return Pond.Burst(v) and (TUNING.MOSQUITO_BURST_RANGE+.75) or mosquitoRange() end
     if kind=="frog" then
-        return 5+(v.islunar and TUNING.LUNARFROG_TARGET_DIST or TUNING.FROG_TARGET_DIST or 4)
+        local aggro=v.islunar and TUNING.LUNARFROG_TARGET_DIST or TUNING.FROG_TARGET_DIST or 4
+        -- A frog from a frog rain has no pond: it never joins a pond's alarm,
+        -- and with 12 to 35 of them within 50 m (frograin) the pond margin
+        -- would keep her fleeing all rain. Its own retarget range decides.
+        if Pond.RainFrog(v) then return aggro+1.5 end
+        return 5+aggro
     end
 end
 

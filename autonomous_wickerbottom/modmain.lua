@@ -254,6 +254,7 @@ AddSimPostInit(function()
         actor:DoPeriodicTask(.2,activity)
         ShadowRitual.WatchDeath(actor)
         require("wicker_recovery").Track(actor)
+        require("wicker_stolen").Track(actor)
         require("wicker_light_gear").Watch(actor)
         -- With no client nearby the engine otherwise suspends entity updates.
         actor.entity:SetCanSleep(false)

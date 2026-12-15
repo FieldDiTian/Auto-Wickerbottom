@@ -24,8 +24,19 @@ local function entity(name,x)
     function v:GetDistanceSqToInst(other) return (self.x-other.x)^2 end
     function v:GetPosition() return {x=self.x,z=0} end
     function v:GetPhysicsRadius() return .5 end
-    function v:ListenForEvent(event,fn) self.listeners[event]=fn end
-    function v:RemoveEventCallback(event,fn) assert(self.listeners[event]==fn); self.listeners[event]=nil end
+    -- The first listener of an event is callable directly (listeners.x);
+    -- further ones (the group director watching the same creature) are kept.
+    v.extra={}
+    function v:ListenForEvent(event,fn)
+        if self.listeners[event] and self.listeners[event]~=fn then
+            self.extra[event]=self.extra[event] or {}
+            self.extra[event][fn]=true
+        else self.listeners[event]=fn end
+    end
+    function v:RemoveEventCallback(event,fn)
+        if self.listeners[event]==fn then self.listeners[event]=nil return end
+        assert(self.extra[event] and self.extra[event][fn]); self.extra[event][fn]=nil
+    end
     return v
 end
 local actor=entity("wickerbottom"); actor.tags.player=true
@@ -36,7 +47,7 @@ c.inventory=inv
 function inv:GetEquippedItem(slot) return self.equipslots[slot] end
 function inv:FindItems(fn) local result={}; for _,v in ipairs(items) do if fn(v) then result[#result+1]=v end end; return result end
 local function health(hp,max)
-    return {currenthealth=hp,GetPercentWithPenalty=function(h) return h.currenthealth/max end,
+    return {currenthealth=hp,maxhealth=max,GetPercentWithPenalty=function(h) return h.currenthealth/max end,
         IsDead=function(h) return h.currenthealth<=0 end,IsInvincible=no,
         externalabsorbmodifiers=none,externalreductionmodifiers=none}
 end
@@ -371,7 +382,8 @@ nextDog.x=25
 visible={dog,nextDog}
 assert(Combat.Assess(h,dog).stage=="strike","the first dog offers a real counter before the more distant second dog could intercept")
 nextDog.x=10
-assert(not Combat.Work(h,dog),"overlapping charges hand a two-dog arrival to retreat or traps")
+assert(Combat.Work(h,dog) and tostring(proposed.wickerStep):find("^GROUP_"),"two dogs on her go to the group director")
+require("wicker_combat_group").Release(h)
 nextDog.x=25
 assert(Combat.Work(h,dog) and proposed.validfn())
 nextDog.x=8

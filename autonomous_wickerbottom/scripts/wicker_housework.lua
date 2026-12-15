@@ -374,6 +374,7 @@ function House:observe(home)
         end,self.farmSubject)
     end
     s.partialPot=home and require("wicker_partial_pot").Observe(self,home)
+    s.stolen=require("wicker_stolen").Observe(self)
     s.kitchen=home and require("wicker_cooking").Leftover(self,need)~=nil
     if home then
         s.foodStorage=Spread.Run(self,"food_storage",fresh.food_storage,function() return require("wicker_food_storage").Observe(self) end)

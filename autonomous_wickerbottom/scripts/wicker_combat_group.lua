@@ -1,0 +1,504 @@
+-- Group director: two or more profiled creatures fighting her at once
+-- (hound packs, spider swarms, frog rain, killer bees). A group in this game
+-- is several fixed rhythms laid over each other, so the fight is split back
+-- into single exchanges:
+--
+--   * every engaged creature is watched; any windup that can reach her wakes
+--     the brain in the same frame (house.reflex), as in the duel;
+--   * a dodge leaves the radius of every creature winding up before its own
+--     damage frame, and stays away from the ones that could start next;
+--   * a swing goes to the creature that dies soonest among those she can hit
+--     without another one landing first; the stock walk cancels her swing as
+--     soon as a windup asks for a dodge (attack cancel);
+--   * between swings she stands at the edge of her reach, on the side away
+--     from the rest of the group, so a single step leaves every radius.
+--
+-- The stock attack stategraph, combat component and armor settle every hit.
+local Profiles=require("wicker_combat_profiles")
+local Duel=require("wicker_combat_duel")
+local Group={}
+
+local omit={"INLIMBO","FX","NOCLICK","playerghost"}
+local SCAN=16
+local MARGIN=.6
+-- Her swing lands 8 frames into the stock attack state.
+local function swing() return 8*FRAMES end
+local FLOOR=.35
+local function caneMult() return TUNING.CANE_SPEED_MULT or 1.25 end
+
+local function alive(v)
+    return v and v:IsValid() and v.components.health and not v.components.health:IsDead()
+end
+
+local function engaged(actor,v)
+    local c=v.components
+    if v==actor or not alive(v) or not c.combat or c.sleeper and c.sleeper:IsAsleep()
+        or c.freezable and c.freezable:IsFrozen() then return false end
+    if c.combat.target==actor then return true end
+    return v==actor._wickerLastAttacker and GetTime()-(actor._wickerHitTime or -math.huge)<2
+end
+
+-- Everyone fighting her now. A creature without a profile (or a boss) makes
+-- the picture unreadable: the caller leaves the group to the retreat.
+function Group.Engaged(actor)
+    local p=actor:GetPosition()
+    local list,unknown={},nil
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,SCAN,{"_combat"},omit)) do
+        if engaged(actor,v) and actor:GetDistanceSqToInst(v)<=SCAN*SCAN then
+            local prof=Profiles.Get(v)
+            if prof and not prof.boss then list[#list+1]={v=v,p=prof} else unknown=unknown or v end
+        end
+    end
+    return list,unknown
+end
+
+-- A bite this small through her armor costs less than the swings a dodge
+-- gives up, so its windups are taken while she keeps hitting ("brawl"):
+--   up to 2.5% of her health (a frog or killer bee through a log suit: 2)
+--   while she is above 1.5 times the floor;
+--   up to 5% (a hound through a log suit: 4) while she is above 70%.
+-- Below that every windup is dodged again. Group round g2: dodging every
+-- hound windup cost 4 to 11 bites in 90 s and killed one hound of three.
+local function cheapHit(actor,kit,v)
+    local health=actor.components.health
+    local hit=kit.hits and kit.hits[v]
+    if not hit then return false end
+    local max,now=health.maxhealth,health.currenthealth
+    return hit<=math.max(2.5,max*.025) and now>max*FLOOR*1.5 or hit<=max*.05 and now>max*.7
+end
+
+-- One creature as the planner sees it this frame.
+local function read(actor,e,kit)
+    local v,p=e.v,e.p
+    local loco=v.components.locomotor
+    e.pos=v:GetPosition()
+    e.d=actor:GetPosition():Dist(e.pos)
+    e.R=Profiles.ThreatRadius(actor,v,p)
+    e.danger=Profiles.Danger(v,p) and not Profiles.Recovering(v,p)
+    e.left=e.danger and math.max(0,Profiles.HitFrames(v,p)*FRAMES-Profiles.TimeInState(v)) or nil
+    local combat=v.components.combat
+    e.ready=combat.GetCooldown and combat:GetCooldown() or 0
+    e.speed=loco and math.max(loco:GetRunSpeed(),loco.walkspeed or 0) or 0
+    e.cheap=kit and cheapHit(actor,kit,v) or false
+    e.stunned=v.sg and (v.sg:HasStateTag("hit") or v.sg.currentstate and v.sg.currentstate.name:find("hit")~=nil) or false
+    return e
+end
+
+-- Time to step out of a circle of radius r around c, walking from a along the
+-- unit direction u: 0 when already outside, nil when the walk never leaves it.
+local function exitDistance(a,u,c,r)
+    local ox,oz=a.x-c.x,a.z-c.z
+    local d2=ox*ox+oz*oz
+    if d2>=r*r then return 0 end
+    local b=ox*u.x+oz*u.z
+    local disc=b*b-(d2-r*r)
+    return -b+math.sqrt(math.max(0,disc))
+end
+
+-- Burning ground near her (a fire hound's houndfire, wildfire): steps and
+-- standing spots keep clear of it.
+local function hazards(actor)
+    local p=actor:GetPosition()
+    local list={}
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,SCAN,nil,omit,{"fire"})) do
+        list[#list+1]={p=v:GetPosition(),r=2.2}
+    end
+    return list
+end
+
+-- Penalty for standing at q: inside the ground a creature can cover before
+-- it is ready to bite again.
+local function exposure(list,q,except)
+    local sum=0
+    for _,e in ipairs(list) do
+        if e~=except and not e.danger then
+            local guard=e.R+MARGIN+math.max(0,1-e.ready)*e.speed*.25
+            local d=q:Dist(e.pos)
+            if d<guard then sum=sum+(guard-d)*(e.p.class=="lock" and .5 or 1) end
+        end
+    end
+    return sum
+end
+
+-- Where to step when one or more windups can reach her. Every creature
+-- winding up must be left before its damage frame; the rest only add cost.
+function Group.DodgePoint(actor,list,speed)
+    local here=actor:GetPosition()
+    local threats={}
+    local cx,cz,n=0,0,0
+    for _,e in ipairs(list) do
+        cx,cz,n=cx+e.pos.x,cz+e.pos.z,n+1
+        if e.danger and not e.cheap and e.d<e.R+MARGIN+.4 then threats[#threats+1]=e end
+    end
+    if #threats==0 then return end
+    cx,cz=cx/n,cz/n
+    local away=math.atan2(here.z-cz,here.x-cx)
+    local burning=hazards(actor)
+    local best,bestScore,fallback,fallbackShort
+    for i=0,15 do
+        local angle=away+i*math.pi/8
+        local u=Vector3(math.cos(angle),0,math.sin(angle))
+        for _,len in ipairs({1.5,2.5,3.5,5}) do
+            local goal=here+u*len
+            local short,ok=0,true
+            for _,e in ipairs(threats) do
+                local r=e.R+MARGIN
+                local t=exitDistance(here,u,e.pos,r)
+                if t>len then
+                    ok=false
+                    short=short+(r-goal:Dist(e.pos))
+                else
+                    local late=t/speed+2*FRAMES-e.left
+                    if late>0 then ok=false short=short+late*speed end
+                end
+            end
+            -- Keep away from the group as a whole, and keep steps short.
+            local score=exposure(list,goal)+len*.08+(math.abs(((i+8)%16)-8)/8)*.3
+            if ok then
+                if (not bestScore or score<bestScore) and Duel.ClearLeg(actor,here,goal,burning) then best,bestScore=goal,score end
+            elseif (not fallbackShort or short<fallbackShort) and Duel.ClearLeg(actor,here,goal,burning) then
+                fallback,fallbackShort=goal,short
+            end
+        end
+    end
+    return best,fallback
+end
+
+-- If e starts a windup while her swing is in the air, can she still leave
+-- its radius after the swing lands and before its damage frame? A creature
+-- running in starts its windup at the edge of its radius.
+local function canLeave(e,speed)
+    local d=math.min(e.d,e.R)
+    local exit=math.max(0,e.R+MARGIN-d)/speed+2*FRAMES
+    return (e.p.hit or 0)*FRAMES-swing()>=exit
+end
+
+-- Can she swing at c now without another creature landing first?
+local function strikeable(actor,list,c,kit,speed)
+    if c.d>kit.reach+.2 then return false end
+    -- The killing blow on an ice hound chills everything within 4, her
+    -- included: never while the last one's cold would add up to a freeze.
+    if c.p.deathCold and c.v.components.health.currenthealth<=(kit.damage or 34) then
+        local f=actor.components.freezable
+        if f and f.coldness+c.p.deathCold>=(f.ResolveResistance and f:ResolveResistance() or f.resistance or 4) then return false end
+    end
+    if c.p.class~="lock" and not c.cheap then
+        if c.danger and c.d<c.R+.4 then return false end
+        if not c.danger and c.ready<swing() and not canLeave(c,speed) then return false end
+    end
+    for _,e in ipairs(list) do
+        if e~=c and not e.cheap then
+            if e.danger and e.d<e.R+.4 then return false end
+            -- Another one can reach her and start before her swing lands.
+            local soon=swing()+2*FRAMES
+            if e.ready<soon and e.d<e.R+e.speed*soon and not canLeave(e,speed) then return false end
+        end
+    end
+    return true
+end
+
+-- Hits she needs to kill it with the kit weapon.
+local function hitsToKill(actor,e,kit)
+    local dmg=kit.damage or 34
+    return math.ceil(e.v.components.health.currenthealth/math.max(1,dmg))
+end
+
+-- The one to kill next: a stun-locked creature first (it cannot answer),
+-- then the fewest hits, then the closest.
+local function pickTarget(actor,list,kit,filter)
+    local best,score
+    for _,e in ipairs(list) do
+        if not filter or filter(e) then
+            local s=hitsToKill(actor,e,kit)*10+e.d+(e.stunned and -15 or 0)+(e.danger and 5 or 0)
+            if not score or s<score then best,score=e,s end
+        end
+    end
+    return best
+end
+
+-- Expected health spent on the rest of this fight, and whether she can leave
+-- every one of them behind.
+function Group.Estimate(actor,list,kit)
+    local loss,outruns=0,true
+    local mine=actor.components.locomotor:GetRunSpeed()
+    for _,e in ipairs(list) do
+        local hit=kit.hits and kit.hits[e.v] or kit.hit or 20
+        local openings=math.ceil(hitsToKill(actor,e,kit)/math.max(1,e.p.hpw or 1))
+        local leak=math.max(e.p.leak or 0,.05)*(1+.25*(#list-1))
+        loss=loss+hit*(.5+openings*leak)
+        local seeker=e.v.components.homeseeker
+        if not (seeker and seeker.home and seeker.home:IsValid()) and e.speed*1.1>=mine then outruns=false end
+    end
+    return loss,outruns
+end
+
+-- No creature that matters can bite within t seconds (a sleep book read
+-- takes about 1.5 s of standing still: SGwilson "book").
+local function quiet(list,t)
+    for _,e in ipairs(list) do
+        if not e.cheap then
+            if e.danger then return false end
+            local start=math.max(e.ready,math.max(0,e.d-e.R)/math.max(.1,e.speed))
+            if start+(e.p.hit or 0)*FRAMES<t then return false end
+        end
+    end
+    return true
+end
+
+-- Is there a way out? The widest opening between the creatures around her
+-- (within 10 m) must leave room to run: 120 degrees. Surrounded, the retreat
+-- finds no corridor and she would stand still (group round g2: six spiders).
+function Group.Surrounded(actor,list)
+    local here=actor:GetPosition()
+    local angles={}
+    for _,e in ipairs(list) do
+        local p=e.pos or e.v:GetPosition()
+        if here:DistSq(p)<=100 then angles[#angles+1]=math.atan2(p.z-here.z,p.x-here.x) end
+    end
+    if #angles<2 then return false end
+    table.sort(angles)
+    local gap=angles[1]+2*math.pi-angles[#angles]
+    for i=2,#angles do gap=math.max(gap,angles[i]-angles[i-1]) end
+    return gap<2*math.pi/3
+end
+
+local function stand(actor,list,c,kit)
+    -- The edge of her reach around the target, on the side with the least
+    -- exposure to the rest of the group.
+    local here=actor:GetPosition()
+    local best,score
+    local burning=hazards(actor)
+    local base=math.atan2(here.z-c.pos.z,here.x-c.pos.x)
+    for i=0,11 do
+        local angle=base+(i%2==0 and 1 or -1)*math.floor((i+1)/2)*math.pi/6
+        local goal=c.pos+Vector3(math.cos(angle),0,math.sin(angle))*(kit.reach-.25)
+        local s=exposure(list,goal,c)*3+goal:Dist(here)*.15
+        if (not score or s<score) and Duel.ClearLeg(actor,here,goal,burning) then best,score=goal,s end
+    end
+    return best
+end
+
+function Group.Assess(h,list,kit)
+    local actor=h.actor
+    local health=actor.components.health
+    for _,e in ipairs(list) do read(actor,e,kit) end
+    local floor=health.maxhealth*FLOOR
+    local loss,outruns=Group.Estimate(actor,list,kit)
+    local fighting=h.group~=nil
+    -- Leave while she can: below the floor, or a fight the estimate says she
+    -- loses, but only from a group she outruns. Hounds and frogs catch her;
+    -- turning her back to them takes every bite, the dodge takes few.
+    if outruns and (health.currenthealth<=floor or not fighting and health.currenthealth-loss<floor)
+        and not Group.Surrounded(actor,list) then
+        return nil,"estimate"
+    end
+    local speed=math.max(1,actor.components.locomotor:GetRunSpeed())
+    local held=actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
+    local goal,fallback=Group.DodgePoint(actor,list,speed)
+    if not goal and fallback and kit.cane and held~=kit.cane then
+        -- The cane turns a step she cannot finish inside the windup into one
+        -- she can; equipping is instant.
+        local fast=Group.DodgePoint(actor,list,speed*caneMult())
+        if fast then return {stage="dodge",point=fast,cane=kit.cane} end
+    end
+    goal=goal or fallback
+    if goal then return {stage="dodge",point=goal} end
+    -- Losing to a group she cannot outrun: the sleep book (20 s, sleepiness
+    -- 10 over every resistance) clears each sleeper's target, so the chase
+    -- ends. Only in a quiet moment: reading cannot be dodged.
+    if not outruns and kit.sleep and (health.currenthealth<=floor*1.2 or health.currenthealth-loss<floor) then
+        local sleepers=0
+        for _,e in ipairs(list) do if e.v.components.sleeper then sleepers=sleepers+1 end end
+        if sleepers>=math.max(1,#list-1) and quiet(list,1.6) then return {stage="read",item=kit.sleep} end
+    end
+    local threatened=false
+    for _,e in ipairs(list) do if e.danger and not e.cheap and e.d<e.R+.4 then threatened=true end end
+    if threatened then return nil,"cornered" end
+    -- Gear: instant, so any frame without a windup on her will do.
+    for _,piece in ipairs(kit.armor or {}) do
+        if not piece.components.equippable:IsEquipped() then return {stage="equip",item=piece} end
+    end
+    local swinging=actor.sg~=nil and actor.sg:HasStateTag("abouttoattack")
+    local target=pickTarget(actor,list,kit,function(e) return strikeable(actor,list,e,kit,speed) end)
+    if target then
+        if actor.components.combat:GetWeapon()~=kit.weapon then return {stage="equip",item=kit.weapon} end
+        if actor.components.combat:InCooldown() then
+            return {stage="wait",why="native attack cooldown",target=target.v,
+                delay=math.min(.1,math.max(FRAMES,actor.components.combat:GetCooldown()))}
+        end
+        return {stage="attack",target=target.v}
+    end
+    if swinging then return {stage="wait",why="her swing is landing",delay=FRAMES} end
+    -- Nobody to hit safely: take position at the edge of the next target.
+    local next=pickTarget(actor,list,kit)
+    if not next then return {stage="wait",why="no target",delay=.25} end
+    if actor.components.combat:GetWeapon()~=kit.weapon and next.d>next.R+1 then return {stage="equip",item=kit.weapon} end
+    local spot=stand(actor,list,next,kit)
+    if spot and spot:Dist(actor:GetPosition())>.4 then
+        local cane=kit.cane and held~=kit.cane and spot:Dist(actor:GetPosition())>kit.reach+2 and kit.cane or nil
+        return {stage="space",point=spot,cane=cane,target=next.v}
+    end
+    return {stage="wait",why="holding at the edge of her reach",delay=math.max(FRAMES,math.min(.1,next.ready))}
+end
+
+-- Watch every engaged creature's stategraph; a windup that can reach her
+-- decides in the same frame, and a wake just after its damage frame starts
+-- the counter.
+local function watch(h,list)
+    local actor=h.actor
+    local run=h.group
+    if not run then
+        run={watched={},touched=GetTime(),started=GetTime()}
+        h.group=run
+        local function release(v)
+            local w=run.watched[v]
+            if not w then return end
+            run.watched[v]=nil
+            if v:IsValid() then
+                v:RemoveEventCallback("newstate",w.changed)
+                v:RemoveEventCallback("onremove",w.gone)
+                v:RemoveEventCallback("death",w.gone)
+            end
+        end
+        run.release=release
+        function run.close()
+            if h.group~=run then return end
+            for v in pairs(run.watched) do release(v) end
+            if run.wake then run.wake:Cancel() run.wake=nil end
+            h.group=nil
+        end
+    end
+    run.touched=GetTime()
+    for _,e in ipairs(list) do
+        local v,p=e.v,e.p
+        if not run.watched[v] then
+            local function changed()
+                if h.group~=run or not actor:IsValid() or GetTime()-run.touched>6 then run.close() return end
+                Profiles.Mark(v)
+                if not Profiles.Danger(v,p) then return end
+                if actor:IsNear(v,Profiles.ThreatRadius(actor,v,p)+1.5) then
+                    run.windups=(run.windups or 0)+1
+                    -- A dodged windup keeps the chase alive (wicker_pursuit).
+                    actor._wickerWindupBy,actor._wickerWindupTime=v,GetTime()
+                    if h.reflex then h.reflex() elseif h.wakeForDecision then h.wakeForDecision() end
+                end
+                local wake=h.reflex or h.wakeForDecision
+                if not p.multi and wake then
+                    v:DoTaskInTime((Profiles.HitFrames(v,p)+3)*FRAMES,function()
+                        if h.group==run and v:IsValid() and Profiles.Recovering(v,p) then wake() end
+                    end)
+                end
+            end
+            local function gone() run.release(v) end
+            run.watched[v]={changed=changed,gone=gone}
+            v:ListenForEvent("newstate",changed)
+            v:ListenForEvent("onremove",gone)
+            v:ListenForEvent("death",gone)
+        end
+    end
+    return run
+end
+
+local function equipAction(h,item)
+    local picker=h.actor.components.playeractionpicker
+    return h.findAction(picker:GetInventoryActions(item,false),ACTIONS.EQUIP)
+        or h.findAction(picker:GetInventoryActions(item,true),ACTIONS.EQUIP)
+end
+
+-- Is any engaged creature winding up with her inside its radius?
+local function underThreat(actor,list,except)
+    for _,e in ipairs(list) do
+        local v,p=e.v,e.p
+        if v~=except and not e.cheap and v:IsValid() and Profiles.Danger(v,p) and not Profiles.Recovering(v,p)
+            and actor:IsNear(v,Profiles.ThreatRadius(actor,v,p)+.4) then return true end
+    end
+    return false
+end
+
+function Group.Work(h,list,kitFor)
+    local actor=h.actor
+    local kit,refusal=kitFor(h,list)
+    if not kit then
+        if TheWorld._wickerDuelTrace then print("[Wickerbot] GROUP nokit "..tostring(refusal)) end
+        if h.group then h.group.close() end
+        return false
+    end
+    Duel.Release(h)
+    local plan,why=Group.Assess(h,list,kit)
+    if TheWorld._wickerDuelTrace then
+        print(string.format("[Wickerbot] GROUP plan n=%d t=%.3f stage=%s why=%s",#list,GetTime(),plan and plan.stage or "-",tostring(plan and plan.why or why)))
+    end
+    if not plan then
+        if h.group then
+            print(string.format("[Wickerbot] GROUP leave n=%d reason=%s hp=%.0f",#list,tostring(why),actor.components.health.currenthealth))
+            h.group.close()
+        end
+        return false
+    end
+    local run=watch(h,list)
+    if plan.stage=="wait" then
+        if h.wakeForDecision and not run.wake then
+            run.wake=actor:DoTaskInTime(plan.delay,function()
+                run.wake=nil
+                if h.group==run then h.wakeForDecision() end
+            end)
+        end
+        return false,plan.why,plan.delay,"combat_cooldown"
+    end
+    local a
+    if plan.stage=="dodge" or plan.stage=="space" then
+        if plan.cane then
+            local equip=equipAction(h,plan.cane)
+            if equip then actor:PushBufferedAction(equip) end
+        end
+        a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,plan.point)
+        local issued=GetTime()
+        if plan.stage=="dodge" then
+            a.wickerStep="GROUP_DODGE"
+            run.dodges=(run.dodges or 0)+1
+            a.validfn=function() return underThreat(actor,list) or GetTime()-issued<.25 end
+        else
+            a.wickerStep="GROUP_SPACE"
+            a.validfn=function() return not underThreat(actor,list) and GetTime()-issued<.35 end
+        end
+    elseif plan.stage=="read" then
+        local picker=actor.components.playeractionpicker
+        local book=plan.item
+        a=h.findAction(picker:GetInventoryActions(book,false),ACTIONS.READ)
+            or h.findAction(picker:GetInventoryActions(book,true),ACTIONS.READ)
+        if not a then return false end
+        a.wickerStep="GROUP_SLEEP_BOOK"
+        print(string.format("[Wickerbot] GROUP sleep book n=%d hp=%.0f",#list,actor.components.health.currenthealth))
+    elseif plan.stage=="equip" then
+        if require("wicker_amulet").Is(plan.item) then return false end
+        a=equipAction(h,plan.item)
+        if not a then return false end
+        a.wickerStep="GROUP_EQUIP"
+    else
+        local v=plan.target
+        a=BufferedAction(actor,v,ACTIONS.ATTACK)
+        a.wickerStep="GROUP_STRIKE"
+        a.wickerEffect=false
+        a.wickerCombat={target=v,weapon=kit.weapon}
+        local native=a.validfn
+        a.validfn=function(act)
+            if native and not native(act) then return false end
+            if not alive(v) then return false end
+            -- A windup that can reach her cancels the swing; the reflex tick
+            -- replaces it with the dodge. A stun-locked target cannot answer.
+            local p=Profiles.Get(v)
+            if underThreat(actor,list,p and p.class=="lock" and v or nil) then return false end
+            return actor.components.combat:GetWeapon()==kit.weapon
+        end
+        run.strikes=(run.strikes or 0)+1
+    end
+    a.wickerDuelTarget=plan.target or list[1].v
+    h.submit(a)
+    return true
+end
+
+function Group.Release(h)
+    if h.group then h.group.close() end
+end
+
+return Group
