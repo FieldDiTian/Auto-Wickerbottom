@@ -144,7 +144,7 @@ The first named danger wins. Raids, lingering pursuit and rewarming add context.
 |---|---|
 | 起火、全黑危险、亮茄 / Fire, unsafe darkness, brightshade | 无条件请求暂停。Always requests a safety interruption. |
 | 冻或热 / Freezing or overheating | 生命低于 80% 或预计 60 秒内归零。已接管时有 5 度缓冲。79% 被打断，稳定的 80% 继续。Thermal hold prevents rapid switching. |
-| 追击或池边动物 / Pursuit or pond threat | 生命低于 35% 时接管。90% 时普通追击仍跟指令，34% 时撤离。Low health gives safety control. |
+| 追击或池边动物 / Pursuit or pond threat | 生命低于 35% 时接管。90% 时普通追击仍跟指令，34% 时撤离。讨伐指令例外：追击危险不被压下，由危险任务的战斗逻辑打。Low health gives safety control. Under a hunt order the pursuit stays with the danger task. |
 | 预计不足 20 秒死亡 / Death estimate below 20 s | 队列保留，本轮指令和待机均不可执行。Even without a named danger, the veto applies through admission and interrupts an active walk. |
 | 最高驱动为饥饿、健康、冷或热且至少 0.75 / Drive at least 0.75 | 允许对应生存工作参与。饥饿低于 12% 或生命低于 40% 时，匹配的可行补救动作升至 P7.5。Admission alone keeps P7 ahead. Critical remedies can take precedence. |
 | 移动中起火 / Fire during forced movement | 活人继续 `force_move`。变鬼则转 `survive_ghost`。The arbitration layer applies this exception. |

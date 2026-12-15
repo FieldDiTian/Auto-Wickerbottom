@@ -20,8 +20,15 @@ function Arbitration.Resolve(v,drives,context)
     local override,reason=Homeostasis.Hold(held,drives,danger,lingering)
     local hungry=v.hunger.pct<Hunger.REMEDY
     local injured=v.health.pct<Health.INJURED
+    -- A hunt order is a fight: once something is on her, the danger task's
+    -- duel and group directors run it, as in any other fight. Suppressing
+    -- the danger let each bite's health-drop override flip the fight
+    -- between the order and the danger task and cut her dodges short (a
+    -- tallbird hunt cost 90 health; the same tallbird met as a pursuer, 0).
+    local order=context.order
+    local fighting=danger=="pursuit" and type(order)=="table" and order.kind=="hunt" and not order.cancel
     local verdict={
-        directed=context.order and not override or false,
+        directed=order and not override and not fighting or false,
         hold=override and reason or nil,
         danger=lingering and held or nil,
         veto=override or false,

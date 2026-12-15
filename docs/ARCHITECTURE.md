@@ -21,6 +21,7 @@
 | 任务状态 / Task state | `wicker_task_state` | 当前任务、暂停断点、等待、退避、步骤编号。Only a matching step token can report a result. |
 | 调度与分派 / Execution | `wicker_brain`, `wicker_worker_dispatch` | 主循环协调各层，把入选任务交给对应技能。每个任务由谁执行、哪一步原版动作算完成，登记在 `wicker_worker_dispatch`。The worker owns its sequence, recovery and completion test. |
 | 物资与动作 / Actions | `wicker_inventory`, `wicker_storage`, `wicker_native_actions`, `robot/actuator` | 区分库存操作与收纳策略。技能构造原版动作，执行层持有在途动作并复核效果。A confirmed step may still leave the job unfinished. |
+| 战斗 / Combat | `wicker_combat`（入口 `Combat.Work`），`wicker_combat_duel`，`wicker_combat_group`，`wicker_combat_stance`，`wicker_pursuit` | 危险任务 `survive_pursuit` 与池塘任务调用 `Combat.Work`：两只以上同时攻来交给群战，否则按怪物档案单挑，没有档案时用原版攻击。姿态（坚守 / 标准 / 存活）只改血量底线、能否站桩和是否撤离，存在 `wicker_survivor.combatStance`。讨伐指令 `wicker_command_hunt` 只负责找目标和先手，开打后的战斗归危险任务（`robot/arbitration` 在讨伐指令下不压追击危险）。One fight entry: groups go to the group director, single creatures to their duel profile. Stances change floors and leave rules only. A hunt order finds and opens; the danger task fights. |
 | 物品归属 / Claims | `wicker_pig_claims`, `wicker_order_delivery` | 投料、产物和战利品按实际掉落和堆叠归属。库存核对转出与转入数量，交付模块复核当前订单再记账。Only the active order receives credit after a verified transfer. |
 | 植物分类 / Plants | `wicker_garden` | 采收、挖掘、补肥和收纳共用植物与肥料分类。Orchard reach is 40 units. Berry fertilization retains its 48-unit reach. |
 | 经验 / Feedback | `wicker_history`, `robot/learning`, `components/wicker_experience` | 世界保存有上限的统计。Prediction may change costs, never safety or ownership. |
@@ -196,7 +197,7 @@ Same test home, offline dedicated server, 180 s at 2× speed; units are thousand
 - 开石果批量（`wicker_stone_pantry.lua`）：盐盒低于一半时开一批，一次开家里现有整果的一半，最多 40 个加上已为做饭和疯猪预留的果肉数；盐盒没空位才提前收尾。A stone-fruit batch opens half the whole fruit at home, at most 40 plus flesh already set aside for meals and werepig trades, and ends early only when the salt boxes are full.
 - 备战指令（`wicker_village_gear.lua`）：没有可取、可捡、可做的装备时等 60 秒，然后以已有装备完成（或说明缺什么而失败）；如果别的需要（遮阳伞、雨伞、灯）把武器换下 3 次，就算"装备已随身"完成，不再抢手。The battle order waits 60 s when nothing more can be fetched or made, then finishes with what is worn (or fails with a reason); after 3 hand-slot swaps with another need it finishes with the gear carried.
 - 浇水照明：浇水时水壶占手，手持灯不算照明（`wicker_farm_water.lua`）。A hand lamp does not count as light for pouring, since the can takes the hand.
-- 追击僵持：敌人 30 秒内既没打中她、也没靠近 2 格以上，就不再算"被追"（`wicker_survival.lua`）。A pursuer that neither hits nor closes in for 30 s no longer counts as a chase.
+- 追击僵持：敌人 30 秒内既没打中她、也没靠近 2 格以上、也没对她起手，就不再算"被追"（`wicker_pursuit.lua`）。被讨伐、已经追过她的目标在两口之间丢掉锁定也仍算追击者。A pursuer that neither hits, closes in nor winds up at her for 30 s no longer counts as a chase; an engaged hunted creature stays a pursuer between bites.
 - 冷热伤害：生命低于 80% 时，取暖或降温可以打断指令，留够一次黑暗攻击（100）的余量。Freezing or overheating below 80% health interrupts an order, keeping a buffer for one darkness hit.
 - 安全接管不来回切换：一旦为某种危险接管，就保持到该危险消失（`Homeostasis.Hold`）。Once safety takes over for a danger it holds until that danger is gone, so trend noise can't hand her back to an order mid-escape.
 - 指令耐心：一条指令累计等待 120 秒仍迈不出一步（斧头坏了、没材料、没路），就带着原因结束，队列、吃饭和家务继续（`wicker_player_orders.lua`）。远征类指令有自己的计时。An order that waits 120 s in total without a step ends with its reason; expeditions keep their own clocks.
