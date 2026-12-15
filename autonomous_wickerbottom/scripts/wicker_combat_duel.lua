@@ -159,6 +159,27 @@ function Duel.DodgePoint(actor,v,p,others)
         local off=here-spot
         local base=off:LengthSq()>.01 and math.atan2(off.z,off.x) or heading+1.57
         local need=move.lance.r+MARGIN
+        if p.keep then
+            -- Round it on a circle within fire-staff reach of it, so the
+            -- light after the second lance is a shot, not a walk (trial: the
+            -- dodges ended 12-14 out, and each walk back in met the regrow,
+            -- which puts the fire out: ten lights, no stagger).
+            local R=math.max(p.keep,math.min(8,d))
+            local fromSpot=Vector3(px-there.x,0,pz-there.z)
+            local ref=fromSpot:LengthSq()>.01 and math.atan2(fromSpot.z,fromSpot.x) or heading
+            local step=2*math.asin(math.min(1,need/(2*R)))
+            local cur=heading
+            local best,bd
+            for _,k in ipairs({1,-1,1.3,-1.3,1.6,-1.6}) do
+                local t=ref+k*step
+                local goal=there+Vector3(math.cos(t),0,math.sin(t))*R
+                if goal:Dist(spot)>=need-.05 and goal:Dist(here)>.3 and clearLeg(actor,here,goal,{}) then
+                    local dd=goal:Dist(here)
+                    if not bd or dd<bd then best,bd=goal,dd end
+                end
+            end
+            if best then return best end
+        end
         for _,angle in ipairs({0,.6,-.6,1.2,-1.2,1.8,-1.8}) do
             local dir=base+angle
             local goal=spot+Vector3(math.cos(dir),0,math.sin(dir))*need
@@ -225,6 +246,14 @@ local function watch(h,v,p)
             if h.reflex then h.reflex() elseif h.wakeForDecision then h.wakeForDecision() end
         end
         local wake=h.reflex or h.wakeForDecision
+        -- The spot is fixed (an ice lance at f30): plan the rest of the way
+        -- out from it at once, not when the first leg ends (trial: that leg
+        -- ended at f40 inside the circle, too late to leave it).
+        if move and move.fix and wake then
+            v:DoTaskInTime((move.fix+1)*FRAMES,function()
+                if h.duel==run and v:IsValid() and Profiles.Danger(v,p) then wake() end
+            end)
+        end
         if not p.multi and wake then
             v:DoTaskInTime((Profiles.HitFrames(v,p)+3)*FRAMES,function()
                 if h.duel==run and v:IsValid() and Profiles.Recovering(v,p) then wake() end
@@ -556,6 +585,15 @@ function Duel.Guard(h,v)
     if not actor:IsNear(v,Profiles.ThreatRadius(actor,v,p)+.4) then return false end
     local point=Duel.DodgePoint(actor,v,p)
     if not point then return false end
+    -- A long way out goes with the walking cane, equipped in this frame.
+    local cane=point:Dist(actor:GetPosition())>2 and Gear.Cane(h)
+    local inv=actor.components.inventory
+    if cane and inv:GetEquippedItem(EQUIPSLOTS.HANDS)~=cane then
+        local picker=actor.components.playeractionpicker
+        local equip=h.findAction(picker:GetInventoryActions(cane,false),ACTIONS.EQUIP)
+            or h.findAction(picker:GetInventoryActions(cane,true),ACTIONS.EQUIP)
+        if equip then actor:PushBufferedAction(equip) end
+    end
     local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,point)
     a.wickerStep="DUEL_DODGE"
     a.wickerDuelTarget=v
@@ -593,8 +631,10 @@ function Duel.Flank(h,v,p,reach)
         -- when it starts (a swing cannot be cut short: hugging it at 1.5,
         -- the first flames caught her), and stand off its reach all round,
         -- ready to go round it the moment it does.
+        -- Beyond its bite as well (the bite at f11 caught her waiting at 3.4).
         local due=p.moves[p.flankMove]
-        local ring=(due and due.back or 2)+MARGIN+.4
+        local bite=math.sqrt(v.components.combat:CalcHitRangeSq(actor))
+        local ring=math.max(due and due.back or 2,bite)+MARGIN+.4
         local here,there=actor:GetPosition(),v:GetPosition()
         local off=here-there
         if off:Length()<ring then
@@ -628,6 +668,37 @@ function Duel.Flank(h,v,p,reach)
     a.wickerDuelTarget=v
     local issued=GetTime()
     a.validfn=function() return v:IsValid() and GetTime()-issued<1 and not v.sg:HasStateTag("attack") end
+    h.submit(a)
+    return true
+end
+
+-- Its followers on her (a crystal warg's howl hounds: 2-4 a howl, 150
+-- health, bites stun her walk): struck down between its own moves, one at
+-- a time, while it is not swinging at her.
+function Duel.Minion(h,v,kit)
+    local leader=v.components.leader
+    if not (leader and next(leader.followers)) then return false end
+    local actor=h.actor
+    local best,bd
+    for f in pairs(leader.followers) do
+        if f:IsValid() and f.components.health and not f.components.health:IsDead()
+            and f.components.combat and f.components.combat.target==actor then
+            local d=actor:GetDistanceSqToInst(f)
+            if d<(kit.reach+2)^2 and (not bd or d<bd) then best,bd=f,d end
+        end
+    end
+    if not best then return false end
+    local c=actor.components.combat
+    -- With the duel weapon only (not the fire staff left in hand after a light).
+    if c:InCooldown() or c:GetWeapon()~=kit.weapon then return false end
+    local p=Duel.Profile(v)
+    local a=BufferedAction(actor,best,ACTIONS.ATTACK)
+    a.wickerStep="DUEL_MINION"
+    a.wickerDuelTarget=v
+    a.validfn=function()
+        return best:IsValid() and not best.components.health:IsDead()
+            and not (Profiles.Danger(v,p) and not Profiles.AimedAway(actor,v,p))
+    end
     h.submit(a)
     return true
 end
@@ -788,7 +859,18 @@ function Duel.Work(h,v,kitFor)
     if busy then return false,"calming it",math.max(FRAMES,left),"combat_cooldown" end
     if Duel.Calm(h,v) then return true end
     if Duel.Ignite(h,v,p) then return true end
-    if p.only and not p.only(v) then return Duel.KeepOff(h,v,p,p.keep) end
+    -- Groggy from its ice (0.6 speed for about 10 s), she cannot outwalk
+    -- its spikes: off its reach until it wears off, unless it is staggered
+    -- (trials: four of six runs began losing with a spike from 2.3 that
+    -- caught her at 7-8, walking 4.4 with the cane in hand).
+    local slowed=p.keep and h.actor:HasTag("groggy") and not (v.sg and v.sg:HasStateTag("staggered"))
+    if p.only and not p.only(v) or slowed then
+        -- Kept off, its moves still reach her: alone with it, every lance
+        -- is aimed at her (trials: waiting on the ring she took six lances
+        -- in a row, each freezing her for the next, dead in 30 s).
+        if Duel.Guard(h,v) then return true end
+        return Duel.KeepOff(h,v,p,p.keep)
+    end
     local kit,refusal=kitFor(h,v,p)
     if not kit then
         if TheWorld._wickerDuelTrace then print("[Wickerbot] DUEL nokit "..v.prefab.." "..tostring(refusal)) end
@@ -798,6 +880,7 @@ function Duel.Work(h,v,kitFor)
     if not Profiles.Danger(v,p) then
         local flanked,why,delay,signal=Duel.Flank(h,v,p,kit.reach)
         if flanked or signal then return flanked,why,delay,signal end
+        if Duel.Minion(h,v,kit) then return true end
     end
     local plan,why=Duel.Assess(h,v,p,kit)
     if TheWorld._wickerDuelTrace then

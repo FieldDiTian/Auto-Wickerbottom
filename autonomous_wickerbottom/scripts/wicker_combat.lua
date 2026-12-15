@@ -52,7 +52,11 @@ local function isolated(actor,target)
     local beside=require("wicker_combat_stance").Assisted(target)
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,22,{"_combat"},omit)) do
         local c=v.components
-        if v~=actor and v~=target and c.combat and c.health and not c.health:IsDead() and not protected(actor,v) then
+        -- Its own followers (a crystal warg's howl hounds) are part of the
+        -- duel, which deals with them (wicker_combat_duel Minion): refused,
+        -- she stood by the warg looking for a way out and was killed.
+        local own=c.follower and c.follower.leader==target
+        if v~=actor and v~=target and not own and c.combat and c.health and not c.health:IsDead() and not protected(actor,v) then
             local enemy=c.combat.target
             if enemy==actor or enemy and enemy:HasTag("player") and not beside then return false end
             if target:IsNear(v,12) then

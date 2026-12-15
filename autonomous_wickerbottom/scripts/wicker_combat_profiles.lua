@@ -188,10 +188,15 @@ list.mossling={class="rhythm",hit=20,hpw=2,leak=0,
 --   mutateddeerclops 150 (players take half) + 30. Swing as the deerclops:
 --            spikes to 8 in a 35-degree cone in front and 3 all round, f31-40
 --            (a 9.5 ring all round left no opening: 0 hits in 150 s). Ice lance (target 6
---            or more away, two per ice regrow): radius 5.5 at a point 6-14
---            ahead, f60-62, 100 + 30 and it freezes (trial: one lance at her
---            unarmored post, 130). Its ice aura chills within
---            5.5 but cannot freeze alone; a spike adds 3 cold. Kept 7.5 off
+--            or more away, two per ice regrow): radius 5.5 (ICE_LANCE_RADIUS,
+--            entity centres; 7.5 here: at 6 the trials took more lances) at a
+--            point 6-14 ahead, f60-62, 100 + 30
+--            and it freezes (trial: one lance at her unarmored post, 130).
+--            It turns toward its target (1 degree a frame) and follows its
+--            distance until f30, when the spot is fixed and marked (fix). Its ice aura chills within
+--            5.5 but cannot freeze alone; a spike adds 3 cold. The ring and
+--            the ground where a lance landed (2 s, same 5.5) make her groggy:
+--            0.6 speed for about 10 s (grog .1, decay .01). Kept 7.5 off
 --            (fire-staff range 8) while the ring is up.
 --   mutatedwarg 50 + 30. Bite at f11 (probe 0.37 s) hits only its target.
 --            Flamethrower (8-10 s cooldown): sweeps 45 degrees each side of a
@@ -229,8 +234,11 @@ list.mutateddeerclops={class="rhythm",boss=true,cane=true,hit=40,hpw=3,leak=0,ra
         local sg,b=v.sg,v.components.burnable
         return sg~=nil and sg.mem.noice==1 and not sg.mem.noeyeice and b~=nil and not b:IsBurning()
             and not sg:HasStateTag("staggered") and not sg:HasStateTag("struggle")
+            -- Regrowing: frame 9 puts any fire out (trial: ten lights in a
+            -- row came in icegrow, none staggered it).
+            and not sg:HasStateTag("icegrow")
     end,
-    moves={attack={hit=40,radius=9.5,arc=35,turn=16,back=4.5},icelance={hit=62,radius=21,lance={min=6,max=14,r=7.5},turn=30},
+    moves={attack={hit=40,radius=9.5,arc=35,turn=16,back=4.5},icelance={hit=62,radius=21,lance={min=6,max=14,r=7.5},turn=30,fix=30},
         stagger_pre={open=true},stagger_idle={open=true},stagger_hit={open=true},stagger_pst={open=true}}}
 -- Its flame starts the moment flamethrower_cd has run out; from her reach
 -- the walk out of 12.5 takes longer than the 20 frames before the first
@@ -357,6 +365,13 @@ end
 -- Where a lance move lands: its target's distance (clamped to min..max)
 -- along its facing. nil while it still turns toward her.
 function Profiles.LancePoint(actor,v,move)
+    -- From frame 30 the spot is fixed and marked (SGdeerclops icelance:
+    -- deerclops_icelance_ping_fx at statemem.targetpos, gone at frame 60).
+    local ping=v.sg and v.sg.statemem and v.sg.statemem.ping
+    if ping and ping:IsValid() then
+        local x,_,z=ping.Transform:GetWorldPosition()
+        return x,z
+    end
     local target=stateTarget(v)
     local facing=facingOf(actor,v,move,target)
     if not facing then return end

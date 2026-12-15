@@ -34,6 +34,20 @@ assert(Assist.Foe(her,player,pos(0,0))==spider,"an idle creature is left alone")
 player.components.combat.target=idle
 assert(Assist.Foe(her,player,pos(0,0))==idle,"the one the player hits counts")
 player.components.combat.target=nil
+-- A boss the player is fighting is joined within 25 of her post; a boss
+-- that is not in their fight, and other creatures, keep the leash of 12.
+local far=mob("mutatedwarg",22,0,player,{epic=true})
+world={far}
+assert(Assist.Foe(her,player,pos(0,0))==far,"a boss on the player 22 from her post is joined")
+far.components.combat.target=nil
+assert(Assist.Foe(her,player,pos(0,0))==nil,"a boss out of their fight is not")
+player.components.combat.target=far
+assert(Assist.Foe(her,player,pos(0,0))==far,"a boss the player hits is")
+far.p=pos(27,0)
+assert(Assist.Foe(her,player,pos(0,0))==nil,"not past 25")
+player.components.combat.target=nil
+world={mob("spider",16,0,player)}
+assert(Assist.Foe(her,player,pos(0,0))==nil,"a spider 16 out stays on the leash")
 local pet=mob("spider",1,0,player); pet.protected=true
 world={pet}
 assert(Assist.Foe(her,player,pos(0,0))==nil,"never a protected creature")

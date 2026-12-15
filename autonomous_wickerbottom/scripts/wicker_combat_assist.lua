@@ -8,6 +8,11 @@
 local Stance=require("wicker_combat_stance")
 local Assist={}
 local LEASH=12
+-- A boss fight the player is in moves about: a crystal warg kited by its
+-- player ran 13-22 from her post, and on a leash of 12 plus its reach she
+-- stood at the post through most of it (9-24 swings a fight). Such a boss
+-- is joined within 25 of the post; anything else keeps the leash.
+local BOSS_LEASH=25
 local HOLD=2        -- seconds a chosen foe stays an enemy without a new look
 local omit={"INLIMBO","FX","NOCLICK","playerghost","player","wall","structure"}
 
@@ -25,16 +30,19 @@ end
 -- The creature to fight next to player, within leash of anchor: a boss
 -- first, then the one the player is hitting, then the nearest of those on
 -- the player or on her. A boss counts out to the leash plus its attack
--- range: an armored deerclops strikes from 13.
+-- range (an armored deerclops strikes from 13), and to BOSS_LEASH while
+-- the player is in the fight with it.
 function Assist.Foe(actor,player,anchor,leash)
     if not Assist.Usable(player) then return nil end
     local Combat=require("wicker_combat")
     local mine=player.components.combat and player.components.combat.target
     local best,score
     leash=leash or LEASH
-    for _,v in ipairs(TheSim:FindEntities(anchor.x,0,anchor.z,leash+14,{"_combat","_health"},omit)) do
+    for _,v in ipairs(TheSim:FindEntities(anchor.x,0,anchor.z,math.max(leash+14,BOSS_LEASH),{"_combat","_health"},omit)) do
         local c=v.components.combat
-        local reach=leash+(v:HasTag("epic") and math.min(14,c.attackrange or 0) or 0)
+        local epic=v:HasTag("epic")
+        local reach=leash+(epic and math.min(14,c.attackrange or 0) or 0)
+        if epic and (c.target==player or v==mine) then reach=math.max(reach,BOSS_LEASH) end
         if v:GetDistanceSqToPoint(anchor:Get())<=reach*reach
             and (c.target==player or v==mine or c.target==actor) and Combat.Huntable(actor,v) then
             local s=(v:HasTag("epic") and 100 or 0)+(v==mine and 10 or 0)-v:GetDistanceSqToPoint(anchor:Get())/100

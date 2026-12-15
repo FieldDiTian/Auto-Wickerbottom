@@ -57,6 +57,27 @@ local CASES={
     -- Frog rain frogs: homeless and not persisted (components/frograin).
     frog={nosleep=true,setup=function(v) v.persists=false end},
 }
+-- The moon-mutated bosses, fought by her alone. No client is connected, so
+-- a deerclops would leave the moment the world around it sleeps; and her
+-- fire-staff balls would sleep where they spawn and miss (components/projectile
+-- Throw, DelayOffscreenMiss). In play the Guide holder keeps the ground awake.
+local function awakeProjectiles()
+    local P=require("components/projectile")
+    if P._wickerAwake then return end
+    P._wickerAwake=true
+    local throw=P.Throw
+    P.Throw=function(self,...)
+        self.inst.entity:SetCanSleep(false)
+        return throw(self,...)
+    end
+end
+local function stays(v)
+    if v.WantsToLeave then v.WantsToLeave=function() return false end end
+    awakeProjectiles()
+end
+CASES.mutateddeerclops={keep=true,setup=stays,boss=true}
+CASES.mutatedwarg={keep=true,setup=stays,boss=true}
+CASES.mutatedbearger={keep=true,setup=stays,boss=true}
 
 local function open(p)
     if not TheWorld.Map:IsAboveGroundAtPoint(p:Get()) or
@@ -131,7 +152,7 @@ local function finish(j,outcome)
             for name,m in pairs(j.moves) do parts[#parts+1]=name..":"..m.near.."/"..m.hit end
             table.sort(parts)
             return table.concat(parts,",")
-        end)(),"steps="..table.concat(j.steps,","))
+        end)(),"boss_hp="..string.format("%.0f",j.bossHp or -1),"steps="..table.concat(j.steps,","))
     current=nil
 end
 
@@ -191,6 +212,18 @@ local function start(i)
         local r=c.spawn or 7
         v.Physics:Teleport((origin+Vector3(r*math.cos(angle),0,r*math.sin(angle))):Get())
         if c.setup then c.setup(v) end
+        if c.boss then
+            local was
+            v:DoPeriodicTask(.1,function()
+                local st=v:IsValid() and v.sg:HasStateTag("staggered") or false
+                if st and not was and current==j then out("STAGGER",j.name,string.format("%.1f",GetTime()-j.start)) end
+                was=st
+            end)
+            v:ListenForEvent("onignite",function() if current==j then out("IGNITED",j.name,string.format("%.1f",GetTime()-j.start)) end end)
+            v:ListenForEvent("healthdelta",function()
+                if current==j then j.bossHp=v.components.health.currenthealth end
+            end)
+        end
         if c.enrage then
             j.rages,j.calms=0,0
             local function rage()
