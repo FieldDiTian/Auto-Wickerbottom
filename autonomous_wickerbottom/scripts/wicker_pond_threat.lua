@@ -178,11 +178,23 @@ function Pond.Animals(actor)
     local cache=actor._wickerPondSight
     if cache and t-cache.at<.3 and (here.x-cache.x)^2+(here.z-cache.z)^2<1 then return cache.rows end
     local rows={}
+    local frogs=0
     for _,v in ipairs(TheSim:FindEntities(here.x,0,here.z,Pond.MaxRange()+12,nil,exclude,tags)) do
         if Pond.Kind(v) and readyIn(v,false)==0 and reachable(v,here) then
             local combat=v.components.combat
             local bite=Pond.Burst(v) and Pond.Range(v) or combat and combat.CalcHitRangeSq and math.sqrt(combat:CalcHitRangeSq(actor))+1
+            if Pond.Kind(v)=="frog" and here:DistSq(v:GetPosition())<=16^2 then frogs=frogs+1 end
             rows[#rows+1]={entity=v,pos=v:GetPosition(),radius=Pond.Range(v),bite=bite}
+        end
+    end
+    -- After frog rain, overlapping precautionary zones can push her from
+    -- one idle group into the next. Keep the full buffer for a pursuer.
+    if frogs>=3 then
+        for _,row in ipairs(rows) do
+            local v=row.entity
+            if Pond.Kind(v)=="frog" and row.bite and v.components.combat.target~=actor then
+                row.radius=math.max(row.bite+.5,row.radius-3)
+            end
         end
     end
     actor._wickerPondSight={at=t,x=here.x,z=here.z,rows=rows}
@@ -200,6 +212,20 @@ function Pond.Observe(actor)
     return nearest
 end
 
+-- A quiet animal at the edge of the observation buffer need not interrupt
+-- a Guide order. A different frog in the same group may already be attacking.
+function Pond.Pressed(actor)
+    local here=actor:GetPosition()
+    for _,row in ipairs(Pond.Animals(actor)) do
+        local combat=row.entity.components.combat
+        local d=here:Dist(row.pos)
+        if d<=row.radius+2 and (combat and combat.target==actor or d<=(row.bite or 0)+1) then
+            return true
+        end
+    end
+    return false
+end
+
 -- Unlike a simple closest-enemy score this never picks a move deeper into
 -- another active animal's reach. For an approaching outsider, check the whole
 -- short segment so a route cannot cut through the middle of its safety radius.
@@ -210,17 +236,30 @@ local function segmentGap(a,b,p)
 end
 
 function Pond.Gain(rows,a,b,between)
-    local score
+    local score,nearest,exit=nil,math.huge,math.huge
     for _,row in ipairs(rows) do
         local start=a:Dist(row.pos)
         local stop=b:Dist(row.pos)
         local safe=between and start<=row.radius+2 and row.bite or row.radius+1
         if segmentGap(a,b,row.pos)<math.min(safe,start)-.15 then return end
         if start<=row.radius+2 then
-            if stop<start+.15 then return end
-            local gain=math.min(stop-start,row.radius+3-start)
-            score=math.min(score or gain,gain)
+            if between=="gap" then
+                -- In a ring, the far side may get closer. Keep the entire
+                -- segment out of reach and improve the worst hit margin.
+                local reach=row.bite or row.radius
+                if start<=reach and stop<start+.3 then return end
+                nearest=math.min(nearest,start-reach)
+                exit=math.min(exit,stop-reach)
+            else
+                if stop<start+.15 then return end
+                local gain=math.min(stop-start,row.radius+2.5-start)
+                score=math.min(score or gain,gain)
+            end
         end
+    end
+    if between=="gap" then
+        if nearest<math.huge and exit>=nearest+.3 then return exit-nearest end
+        return
     end
     return score
 end

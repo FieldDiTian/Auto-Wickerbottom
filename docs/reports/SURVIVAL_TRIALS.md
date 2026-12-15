@@ -1,5 +1,7 @@
 # 生存试验报告 / Survival Trial Report
 
+[文档目录 / Docs](../README.md) · [当前行为 / Current behavior](../BEHAVIOR.md) · [测试手册 / Tests](../../playtest/README.md)
+
 2026-12-09 · 离线专用服务器，16 倍速，每个世界最多 20 天，第一次死亡即停 / offline dedicated servers, 16× speed, up to 20 days per world, stop at first death.
 
 测试世界来自 `training/worlds`，每次都从原始存档开始（`--fresh`）。开局 30 秒后，脚本化的持书人依次下达：备战、砍树（40 格内最近的树）、开采（40 格内最近的石头）、查看状态；45 秒后再下达一次"移动到 10–12 格外"。

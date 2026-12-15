@@ -65,6 +65,14 @@ assert(drives({health=40},{threat={}}).drives.health.urgency==1,"low health unde
 -- Safety envelope: orders keep priority unless obeying is likely lethal.
 assert(not drives({},{danger="pursuit"}).override,"healthy and attacked: keep following the order")
 assert(drives({health=40},{danger="pursuit"}).override)
+assert(not drives({},{danger="pond_animals",pressed=false}).override)
+assert(drives({},{danger="pond_animals",pressed=true}).overrideKind=="close_pursuit")
+for _,held in ipairs({"close_pursuit","health_drop"}) do
+    local active,reason=Homeostasis.Hold(held,{override=false},"pond_animals")
+    assert(active and reason==held,"a pause between hits must not release the queued order")
+    assert(Homeostasis.Hold(reason,{override=false},"pursuit"))
+    assert(not Homeostasis.Hold(reason,{override=false},nil),"resume once clear")
+end
 assert(drives({},{danger="fire"}).override and drives({},{danger="dark"}).override)
 assert(not drives({},{danger="cold"}).override and drives({health=60},{danger="cold"}).override)
 assert(drives({health=115},{danger="hot"}).override,"temperature damage below 80% health stops the order")

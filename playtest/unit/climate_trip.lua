@@ -162,6 +162,16 @@ print("PASS dry-winter and summer trip budgets, native gear wear, reserve-to-equ
 do
     local savedPos,savedSources,savedBag,savedHead,read=pos,sources,bag,slots.head,GetTemperatureAtXZ
     pos,sources=home,{}
+    -- The Day 257 base has a local -10 C zone on an otherwise mild route.
+    -- A return trip through the edge is different from staying at the cooler.
+    bag,slots.head={},nil
+    TheWorld.state.issummer,TheWorld.state.temperature=false,41
+    GetTemperatureAtXZ=function(x,z) return x*x+z*z<=35^2 and -10 or 41 end
+    t.current,t.rate,t.delta=40,-1,-50
+    assert(not Climate.Trip(h,home,93,{point=Vector3(200,0,0)}))
+    assert(Climate.Trip(h,home,93,{point=Vector3(12,0,0)}).direction=="cold")
+    t.current=4
+    assert(Climate.Trip(h,home,93,{point=Vector3(200,0,0)}).direction=="cold")
     TheWorld.state.issummer,TheWorld.state.temperature=true,85
     GetTemperatureAtXZ=function(x,z) return x*x+z*z<=35^2 and -10 or 85 end
     t.current,t.rate,t.delta=51,-.2,-61

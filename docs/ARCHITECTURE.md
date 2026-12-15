@@ -1,11 +1,14 @@
 # Autonomous Wickerbottom 机器人架构 / Robot architecture
 
-[12 张执行图与全部任务 / Logic atlas](ROBOT_LOGIC.md) · [故障复现与修复记录 / Findings and verification](ARCHITECTURE_AUDIT.md)
+[文档目录 / Docs](README.md) · [12 张执行图与全部任务 / Logic atlas](ROBOT_LOGIC.md) · [故障复现与修复记录 / Findings and verification](reports/ARCHITECTURE_AUDIT.md)
 
-**先区分两件事。** 遣散再召唤时，上一位奶奶的任务、候补指令、行程和锅具记录清空。重开同一世界或让同一角色重新上线时，保留玩家的明确指令和已确认进度。两条路径都会重新看周围的田地、库存和锅。任务列表由当前观察生成，旧的动作不会直接重放。
+遣散再召唤时，上一位奶奶的任务、候补指令、行程和锅具记录清空。重开同一世界或让同一角色重新上线时，保留玩家的明确指令和已确认进度。两条路径都会重新看周围的田地、库存和锅。任务列表由当前观察生成，旧的动作不会直接重放。
 
 **Fresh summon or resume?** Dismissal clears resident-specific work. Restoring the same resident preserves explicit orders and confirmed progress. Both paths reassess the world and generate fresh candidates. A picked crop, an emptied chest or an occupied pot can change what happens next.
 
+[仲裁 / Arbitration](#arbitration) · [存档 / Saves](#saves) · [新增任务 / Extensions](#extend) · [执行 / Controller](#controller) · [学习 / Learning](#learning) · [性能 / Performance](#performance) · [测试 / Tests](#tests)
+
+<a id="layers"></a>
 ## 分层与数据所有权 / Layers and data ownership
 
 以下路径相对于 `autonomous_wickerbottom/scripts/`。表中“拥有”指谁负责创建、更新和清除该数据。The owner controls a value’s lifetime. The worker can read shared state through the interfaces below.
@@ -33,19 +36,21 @@
 3. `Machine.Consider → Dispatch.Run → worker.Work`。家务与指南执行器使用同一个工作上下文。The worker chooses a step, a wait or an explicit terminal result.
 4. `wicker_native_actions → Actuator.Submit → DST → Machine.Result`。在已打开的箱子里即时转移、锅具开煮和已由建造菜单提交的动作另有确认路径。See diagrams 09–11 for native callbacks, direct transfers and interruptions.
 
+<a id="arbitration"></a>
 ## 仲裁顺序 / Arbitration
 
-- `Survival.Danger` 统一判定追击、复温、袭击和猎犬短暂失去目标的情况。连续 30 秒没有逼近或命中的追击者过期，重新逼近或命中会再次触发。主循环只用上轮威胁判断是否需要换逃跑方向。The brain uses the previous threat only to reroute. It cannot revive a stale pursuit.
+- `Survival.Danger` 统一判定追击、复温、袭击和猎犬短暂失去目标的情况。普通追击者连续 30 秒没有命中、也没有比最近记录靠近超过 2 个世界单位时，追击过期。敌对骑士移动超过 2 个单位也会重置计时。主循环只用上轮威胁判断是否需要换逃跑方向。The brain uses the previous threat only to reroute. It cannot revive a stale pursuit.
 
 - 鬼魂进入原版复活流程。活人强制移动或赴点下线为 P8，保留原有的避险例外。Ghost recovery precedes movement. A living forced move takes precedence over survival.
-- 普通指令、指定洞穴行程与待机可被安全否决。起火、危险黑暗、亮茄，冷热伤害且生命低于 80% 或预计不足 60 秒，追击或池边威胁且生命低于 35%，以及预计不足 20 秒死亡，均触发相应接管。冷热接管有 5 度缓冲。A veto suppresses commands for the whole pass, including a rapid health drop without a named threat. It preserves the queue.
+- 普通指令、指定洞穴行程与待机可被安全否决。起火、危险黑暗、亮茄，冷热伤害且生命低于 80% 或预计不足 60 秒，追击或池边威胁且生命低于 35%，近身追击、可立即处理的变异鸟，以及预计不足 20 秒死亡，均触发相应接管。冷热接管有 5 度缓冲。A veto suppresses commands for the whole pass, including a rapid health drop without a named threat. It preserves the queue. A close pursuit or an eligible mutant bird can interrupt an order even at full health. [触发条件 / Triggers](ROBOT_LOGIC.md#safety)
 - 无否决时，最高驱动属于饥饿、健康、冷或热且达到 0.75，可让进食、治疗和觅食参与。饥饿低于 12% 或生命低于 40% 时，匹配且可执行的补救动作升到 P7.5，超过普通指令 P7。没有可行补救时仍可做指令。Admission at 0.75 alone does not guarantee preemption. Critical matching remedies may interrupt a runnable order.
 - 家务按等级、效用、承诺及可执行性排序。收装备与预备物资分别使用 `stow` 和 `provision`。Text shown to the user is independent of the preparation code.
 - **只有一套优先级。** `robot/tasks` 里每个任务的 `precedence` 决定哪一类工作先做：强制移动 8、紧急补救 7.5、指令与待机 7、危险 6、袭击/猎犬/撤离变身猪人/应急口粮 5，插队 3–4，普通工作 0，延后 -1。`Decision.Rank` 只按 tier（任务可用 `rankTier` 调整）和分数排“同一类里谁先”，不再单独抬高指令。One precedence scale decides the class of work; tier and score only order candidates inside a class.
 - **饥饿与健康档位只有一份。** `Homeostasis.Hunger`（EMPTY .05、REMEDY .12、CRISIS .15、CRITICAL .26、LOW .32、NEED .36、URGENT .40、TOPUP .70）和 `Homeostasis.Health`（INJURED .40、NEED .65）。仲裁、观察和各技能都引用这些常量；依赖扫描会拒绝对饥饿直接写这些档位的数字。只在单个活动里用的调参值留在该技能里。Shared bands live in homeostasis; the scan rejects a bare hunger literal at a band value.
 - **安全子项不藏在资源任务里。** 普通喂猪时猪变身，离开它的攻击范围是独立任务 `werepig_withdraw`（precedence 5，可在指令期间开始，可打断走到一半的步骤）。每次完整决策都单独检查身边的猪，不受资源调查缓存和资源任务承诺影响；走在半路时要等当前步骤结束或被其他事件唤醒，猪真正追她时由追击危险接管。猪村行程和猎杀变身猪人各自保留行程内的撤离步骤。Leaving a werepig's range is its own task, checked on every full decision pass.
-- **换便便找离家最近的活跃猪人。** 初选、跟随、到达和执行前都检查 120 格家园范围、地点冷却、活动状态和归属。家门口的猪也可选，最后一次喂食前必须离家至少 44 格并确认撤离路线。持书人的换肥指令只执行本单的行程，找不到目标就等待。金块侦察由交易任务发起，其他行程只能通过 `wicker_survey_routes` 查路。All stages use the same pig eligibility rules. A manure order can use a known route and cannot start a Pig King survey.
+- **换便便找离家最近的活跃猪人。** 初选、跟随、到达和执行前都检查 120 格家园范围、地点冷却、活动状态和归属。家门口的猪也可选，出发前和接近猪人时都要求生命达到原始上限的 75%。最后一次喂食前必须离家至少 44 格并确认撤离路线。持书人的换肥指令只执行本单的行程，找不到目标就等待。金块侦察由交易任务发起，其他行程只能通过 `wicker_survey_routes` 查路。All stages use the same pig eligibility rules. A manure order can use a known route and cannot start a Pig King survey.
 
+<a id="saves"></a>
 ## 指令与存档 / Commands and saves
 
 - 一条当前单加最多六条候补。换人时旧单收尾，新持书人的首单替换原候补，后续指令按顺序追加。先检查容量，再交接物资。One active job and six waiting jobs. The pending issuer controls FIFO during handoff.
@@ -53,6 +58,7 @@
 - `Move.Intent` 只存 `x / z / user / logout`。搜索堆、函数、路点缓存和船只操控存在 `Move.Runtime`。读档后据当前位置和所在平台重算。No live search is serialized. This cannot repair snapshots that fail before the component loader runs.
 - `Survivor.OnLoad → Queue.Restore` 把 0.3.5 的替换单 `nextOrder` 迁入候补一次。任务机只对缺少优先级的旧断点检查原目标是否仍能继续。旧纸饰组件在建筑恢复时清理旧标签后自移除。New workers only see the current queue and current target bindings.
 
+<a id="extend"></a>
 ## 扩展规则 / Adding a capability
 
 1. 新家务先实现观察与可执行检查，再在 `Decision.Rank` 提出候选，并在两张登记表里各加一项：`robot/tasks` 写策略（优先级、指南期间能否开始、插队、打断、唤醒签名），`wicker_worker_dispatch` 写执行（`run` 与完成判定）。两张表只写与默认值不同的字段，字段含义写在 `robot/tasks` 文件开头；依赖扫描会拒绝只登记了一边的任务。需要绑定时在任务条目的 `bind` 里指明实体、地点或订单。规划、主循环、执行器和任务状态机里不再写 `id=="某任务"`：扫描只允许指令通道（`player_order`、`force_move`）、田地旧存档迁移和少数构造选项的地方按 ID 判断。Register every new task in both catalogs; the scan rejects a task that appears in only one, and rejects task-ID checks in the scheduling core. Add a completion predicate and a test that interrupts work and changes the target.
@@ -61,6 +67,7 @@
 4. 新经验先定义记录事件、上限、样本要求和默认值。Test learning on and off. A learned estimate cannot bypass a reserve, override, action validity check or receipt.
 5. 跨技能共享库存判断、目标归属或回执时，把它放到共同依赖的模块。需要反向协作时由调用者显式传入操作。Run the dependency scan and the regression suite before merging.
 
+<a id="controller"></a>
 ## 下层控制 / Lower controller
 
 `robot/vitals.lua` 每秒读取 / reads every second:
@@ -96,6 +103,7 @@ These conditions enable a full planning pass.
 - 驱动力等级改变；A drive changes band.
 - 空闲时按 1、2、4、8 秒退避，最迟到被阻塞任务的重试时间。When idle, back-off of 1, 2, 4 and 8 s, capped at the next blocked task's retry time.
 
+<a id="learning"></a>
 ## 学习层 / Learning node
 
 保存在 `wicker_experience` 组件里，随世界存档 / Stored in the `wicker_experience` component and saved with the world:
@@ -151,6 +159,7 @@ TheWorld.components.wicker_hearth:SetTarget("goldnugget", 10)
 
 The mod spawns the stock prefab, attaches the stock action picker and controller, and calls the stock Lua spawn callback. It disables engine sleep for this entity before spawn because the engine otherwise puts it to sleep on an empty server. It holds back the bot’s network replica while clients are loading and selecting their own characters, to keep the client from constructing a player before `TheWorld.net` exists. The test places stock berries, an axe, and a book on the ground. The game handles stats, inventory, equipment, and actions.
 
+<a id="performance"></a>
 ## 性能 / Performance
 
 `Spread.Run` 缓存整组返回值，包括没有计划时的农田状态。`Spread.Observe` 只收集本次资源观察写出的字段，命中缓存时把整组结果放入新快照，包括复核函数和显式的 `false`。换单、撤回、剩余数量变化或换家时重新观察。Cached and fresh surveys publish the same results. A different order or home cannot reuse the previous plan.
@@ -197,7 +206,7 @@ Same test home, offline dedicated server, 180 s at 2× speed; units are thousand
 - 开石果批量（`wicker_stone_pantry.lua`）：盐盒低于一半时开一批，一次开家里现有整果的一半，最多 40 个加上已为做饭和疯猪预留的果肉数；盐盒没空位才提前收尾。A stone-fruit batch opens half the whole fruit at home, at most 40 plus flesh already set aside for meals and werepig trades, and ends early only when the salt boxes are full.
 - 备战指令（`wicker_village_gear.lua`）：没有可取、可捡、可做的装备时等 60 秒，然后以已有装备完成（或说明缺什么而失败）；如果别的需要（遮阳伞、雨伞、灯）把武器换下 3 次，就算"装备已随身"完成，不再抢手。The battle order waits 60 s when nothing more can be fetched or made, then finishes with what is worn (or fails with a reason); after 3 hand-slot swaps with another need it finishes with the gear carried.
 - 浇水照明：浇水时水壶占手，手持灯不算照明（`wicker_farm_water.lua`）。A hand lamp does not count as light for pouring, since the can takes the hand.
-- 追击僵持：敌人 30 秒内既没打中她、也没靠近 2 格以上、也没对她起手，就不再算"被追"（`wicker_pursuit.lua`）。被讨伐、已经追过她的目标在两口之间丢掉锁定也仍算追击者。A pursuer that neither hits, closes in nor winds up at her for 30 s no longer counts as a chase; an engaged hunted creature stays a pursuer between bites.
+- 追击僵持：[追击检测](../autonomous_wickerbottom/scripts/wicker_pursuit.lua)对普通追兵检查命中、接近和对她起手，对骑士还检查位移。被讨伐、已经追过她的目标在两口之间丢掉锁定也仍算追击者。The 30-second pursuit timer resets on a hit, a closer approach, a windup at her, or movement by a hostile horseman; an engaged hunted creature stays a pursuer between bites.
 - 冷热伤害：生命低于 80% 时，取暖或降温可以打断指令，留够一次黑暗攻击（100）的余量。Freezing or overheating below 80% health interrupts an order, keeping a buffer for one darkness hit.
 - 安全接管不来回切换：一旦为某种危险接管，就保持到该危险消失（`Homeostasis.Hold`）。Once safety takes over for a danger it holds until that danger is gone, so trend noise can't hand her back to an order mid-escape.
 - 指令耐心：一条指令累计等待 120 秒仍迈不出一步（斧头坏了、没材料、没路），就带着原因结束，队列、吃饭和家务继续（`wicker_player_orders.lua`）。远征类指令有自己的计时。An order that waits 120 s in total without a step ends with its reason; expeditions keep their own clocks.
@@ -248,8 +257,9 @@ python3 playtest/trial_report.py training/runs/<run>
 - `--fresh` 从 `training/worlds` 的原始存档开始。`--fresh` starts from the original saves in `training/worlds`.
 - `--orders` 让一个脚本化的持书人在开局 30 秒后下达 备战、砍树、开采、状态，45 秒后再下一次移动；只在离线专用集群里可用（`Orders.Scripted`）。`--orders` has a scripted Guide holder issue battle, chop, mine and status orders, then a move; offline dedicated clusters only.
 - `playtest/training/observe.lua` 记录死亡原因、各类伤害、每日损失和指令变化；`trial_report.py` 汇总存活天数、任务完成/失败、死亡和指令执行情况。The observer logs deaths, damage by cause and order changes; `trial_report.py` summarises them.
-- 试验结果和死因分析见 [SURVIVAL_TRIALS.md](SURVIVAL_TRIALS.md)。Results and death analysis: [SURVIVAL_TRIALS.md](SURVIVAL_TRIALS.md).
+- 试验结果和死因分析见 [SURVIVAL_TRIALS.md](reports/SURVIVAL_TRIALS.md)。Results and death analysis: [SURVIVAL_TRIALS.md](reports/SURVIVAL_TRIALS.md).
 
+<a id="tests"></a>
 ## 测试 / Tests
 
 ```bash

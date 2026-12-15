@@ -1,11 +1,14 @@
 # 奶奶怎么决定下一步 / How Wickerbottom acts
 
-**Autonomous Wickerbottom · 本地重构版 / Local refactor**　[分层与所有权 / Architecture](ARCHITECTURE.md) · [测试与问题 / Audit](ARCHITECTURE_AUDIT.md)
+[文档目录 / Docs](README.md) · [分层与所有权 / Architecture](ARCHITECTURE.md) · [测试与问题 / Audit](reports/ARCHITECTURE_AUDIT.md)
 
 从 01 看完整闭环。02 和 12 区分遣散、上线和重开世界。03–06 解释她为什么会打断指令。07–08 列出全部技能和做饭路径。09–11 解释她为什么走过去又停下。虚线表示反馈或条件路径。时间为游戏秒，距离为世界单位。
 
 Start with the loop in 01. See 02 and 12 for dismissal and reload, 03–06 for arbitration, 07–08 for skills and cooking, and 09–11 for checkpoints, travel and native controls. Dashed edges show feedback or conditional paths.
 
+[闭环 / Loop](#loop) · [指令中断 / Interrupts](#safety) · [任务分派 / Dispatch](#dispatch) · [动作回执 / Results](#actions) · [跨局恢复 / Persistence](#feedback)
+
+<a id="loop"></a>
 ## 01　完整闭环 / End-to-end loop
 
 ```mermaid
@@ -43,6 +46,7 @@ One resident has one pending step. The brain orchestrates observation, policy, t
 
 [Brain](../autonomous_wickerbottom/scripts/wicker_brain.lua) · [Decision](../autonomous_wickerbottom/scripts/wicker_decision.lua) · [Machine](../autonomous_wickerbottom/scripts/wicker_task_state.lua) · [House](../autonomous_wickerbottom/scripts/wicker_housework.lua) · [Observation](../autonomous_wickerbottom/scripts/robot/observation.lua) · [Planning](../autonomous_wickerbottom/scripts/robot/planning.lua)
 
+<a id="lifecycle"></a>
 ## 02　出生、身份和分片 / Resident lifecycle
 
 ```mermaid
@@ -78,6 +82,7 @@ flowchart TD
 
 [modmain](../autonomous_wickerbottom/modmain.lua) · [Travel](../autonomous_wickerbottom/scripts/components/wicker_shard_travel.lua) · [Swap](../autonomous_wickerbottom/scripts/wicker_control_swap.lua) · [Hearth](../autonomous_wickerbottom/scripts/components/wicker_hearth.lua) · [Observer](../autonomous_wickerbottom/scripts/wicker_test_observer.lua)
 
+<a id="sensing"></a>
 ## 03　感知和计算频率 / Sensing and scheduling
 
 ```mermaid
@@ -109,6 +114,7 @@ flowchart TD
 
 [Driver](../autonomous_wickerbottom/scripts/wicker_driver.lua) · [Wake](../autonomous_wickerbottom/scripts/wicker_brain.lua) · [Vitals](../autonomous_wickerbottom/scripts/robot/vitals.lua) · [Governor](../autonomous_wickerbottom/scripts/robot/governor.lua) · [Spread](../autonomous_wickerbottom/scripts/wicker_observe_spread.lua)
 
+<a id="safety"></a>
 ## 04　什么能打断玩家 / What interrupts a command
 
 ```mermaid
@@ -136,7 +142,7 @@ flowchart TD
   G -.->|复活 Revived| S
 ```
 
-`Survival.Danger` 首个命中顺序为 `ghost → fire → brightshade → pursuit → dark → cold → hot → pond_animals`。同一入口还检查巨兽、猎犬短暂丢失目标和复温状态。追击目标连续 30 秒没有逼近或命中会过期，主循环不能用旧目标重新触发追击。袭击可覆盖池边动物判定。待机单独处理，不进入 `directedAlive`。表中是候选与抢占窗口，仍需动作有效、角色可控。
+`Survival.Danger` 首个命中顺序为 `ghost → fire → brightshade → pursuit → dark → cold → hot → pond_animals → mutant_bird`。同一入口还检查巨兽、猎犬短暂丢失目标和复温状态。普通追击 30 秒内没有命中或进一步逼近会过期，敌对骑士移动超过 2 个单位也会重置计时。袭击可覆盖池边动物和变异鸟判定。待机单独处理，不进入 `directedAlive`。表中是候选与抢占窗口，仍需动作有效、角色可控。
 
 The first named danger wins. Raids, lingering pursuit and rewarming add context. Standby follows the normal safety path. A selected task still needs a valid action and an available controller.
 
@@ -144,13 +150,15 @@ The first named danger wins. Raids, lingering pursuit and rewarming add context.
 |---|---|
 | 起火、全黑危险、亮茄 / Fire, unsafe darkness, brightshade | 无条件请求暂停。Always requests a safety interruption. |
 | 冻或热 / Freezing or overheating | 生命低于 80% 或预计 60 秒内归零。已接管时有 5 度缓冲。79% 被打断，稳定的 80% 继续。Thermal hold prevents rapid switching. |
-| 追击或池边动物 / Pursuit or pond threat | 生命低于 35% 时接管。90% 时普通追击仍跟指令，34% 时撤离。讨伐指令例外：追击危险不被压下，由危险任务的战斗逻辑打。Low health gives safety control. Under a hunt order the pursuit stays with the danger task. |
+| 追击或池边动物 / Pursuit or pond threat | 生命低于 35% 时接管。追兵锁定她且距离不超过 8 个世界单位，或池边动物触发 [Pressed](../autonomous_wickerbottom/scripts/wicker_pond_threat.lua)，血量高也会先避险。讨伐指令例外：追击危险不被压下，由危险任务的战斗逻辑打。Low health or a close threat triggers retreat. Under a hunt order the pursuit stays with the danger task. |
+| 变异鸟 / Mutant bird | [BirdTarget](../autonomous_wickerbottom/scripts/wicker_combat.lua) 确认距离、光照和冷却允许时，普通指令可以暂停。An eligible nearby bird can interrupt an ordinary order. |
 | 预计不足 20 秒死亡 / Death estimate below 20 s | 队列保留，本轮指令和待机均不可执行。Even without a named danger, the veto applies through admission and interrupts an active walk. |
 | 最高驱动为饥饿、健康、冷或热且至少 0.75 / Drive at least 0.75 | 允许对应生存工作参与。饥饿低于 12% 或生命低于 40% 时，匹配的可行补救动作升至 P7.5。Admission alone keeps P7 ahead. Critical remedies can take precedence. |
 | 移动中起火 / Fire during forced movement | 活人继续 `force_move`。变鬼则转 `survive_ghost`。The arbitration layer applies this exception. |
 
 [Danger](../autonomous_wickerbottom/scripts/wicker_survival.lua) · [Homeostasis](../autonomous_wickerbottom/scripts/robot/homeostasis.lua) · [Arbitration](../autonomous_wickerbottom/scripts/robot/arbitration.lua) · [Weather dispatch](../autonomous_wickerbottom/scripts/wicker_survival_policy.lua) · [Ghost](../autonomous_wickerbottom/scripts/wicker_ghost.lua)
 
+<a id="ranking"></a>
 ## 05　两次排序与抢占 / Ranking and preemption
 
 ```mermaid
@@ -191,6 +199,7 @@ flowchart TD
 
 [Rank, precedence and sequence](../autonomous_wickerbottom/scripts/wicker_decision.lua) · [Planning](../autonomous_wickerbottom/scripts/robot/planning.lua)
 
+<a id="guide"></a>
 ## 06　指南的 17 类工作 / Guide commands
 
 ```mermaid
@@ -232,6 +241,7 @@ flowchart TD
 
 [Queue](../autonomous_wickerbottom/scripts/wicker_order_queue.lua) · [Guide ownership](../autonomous_wickerbottom/scripts/wicker_guide_inventory.lua) · [Admission and worker contract](../autonomous_wickerbottom/scripts/wicker_player_orders.lua)
 
+<a id="dispatch"></a>
 ## 07　全部任务分派 / Task dispatch
 
 ```mermaid
@@ -267,6 +277,7 @@ flowchart TD
 
 [全部分派 / runTask](../autonomous_wickerbottom/scripts/wicker_worker_dispatch.lua) · [自主观察 / House](../autonomous_wickerbottom/scripts/wicker_housework.lua) · [远行 / Resources](../autonomous_wickerbottom/scripts/wicker_resources.lua) · [书籍 / Books](../autonomous_wickerbottom/scripts/wicker_books.lua)
 
+<a id="cooking"></a>
 ## 08　烹饪、共享库存和回执 / Cooking and reservations
 
 ```mermaid
@@ -296,6 +307,7 @@ flowchart TD
 
 [Cook job](../autonomous_wickerbottom/scripts/wicker_cook_job.lua) · [Eligibility](../autonomous_wickerbottom/scripts/wicker_ingredients.lua) · [Order cook](../autonomous_wickerbottom/scripts/wicker_command_cook.lua) · [Solver](../autonomous_wickerbottom/scripts/wicker_cook_solver.lua) · [Fetch](../autonomous_wickerbottom/scripts/wicker_cooking.lua) · [Kitchen](../autonomous_wickerbottom/scripts/wicker_kitchen.lua) · [Inventory](../autonomous_wickerbottom/scripts/wicker_inventory.lua) · [Storage policy](../autonomous_wickerbottom/scripts/wicker_storage.lua)
 
+<a id="steps"></a>
 ## 09　任务、步骤与断点 / Task and step state
 
 ```mermaid
@@ -328,6 +340,7 @@ flowchart TD
 
 [Binding](../autonomous_wickerbottom/scripts/robot/planning.lua) · [Machine, stalls and polling](../autonomous_wickerbottom/scripts/wicker_task_state.lua)
 
+<a id="navigation"></a>
 ## 10　陆路、水路与待机 / Navigation
 
 ```mermaid
@@ -359,6 +372,7 @@ A marked move can use the boat worker. Standby uses a walk action and counts arr
 
 [Move state](../autonomous_wickerbottom/scripts/wicker_move_state.lua) · [Move and standby](../autonomous_wickerbottom/scripts/wicker_player_orders.lua) · [Nav](../autonomous_wickerbottom/scripts/wicker_land_navigation.lua) · [Long route](../autonomous_wickerbottom/scripts/wicker_long_route.lua) · [Boat](../autonomous_wickerbottom/scripts/wicker_boat_trip.lua) · [Approach](../autonomous_wickerbottom/scripts/wicker_approach.lua)
 
+<a id="actions"></a>
 ## 11　原版动作如何落实 / Native control and confirmation
 
 ```mermaid
@@ -391,8 +405,9 @@ flowchart TD
 
 The controller, locomotor and stock state graph execute ordinary actions. A builder may have queued BUILD already. Open containers can transfer in the same tick, and the kitchen can execute COOK directly. Those synchronous paths can go straight to an immediate TRANSFER confirmation. The diagram groups their results at the confirmation boundary. They do not all issue a second controller action or have an independent world-effect assertion.
 
-[Submit](../autonomous_wickerbottom/scripts/robot/actuator.lua) · [Native actions](../autonomous_wickerbottom/scripts/wicker_native_actions.lua) · [Step results](../autonomous_wickerbottom/scripts/robot/step_results.lua) · [Immediate transfer](../autonomous_wickerbottom/scripts/wicker_brain.lua) · [Builder](../autonomous_wickerbottom/scripts/wicker_knowledge.lua)
+[Submit](../autonomous_wickerbottom/scripts/robot/actuator.lua) · [Native actions](../autonomous_wickerbottom/scripts/wicker_native_actions.lua) · [Step results](../autonomous_wickerbottom/scripts/wicker_task_state.lua) · [Immediate transfer](../autonomous_wickerbottom/scripts/wicker_brain.lua) · [Builder](../autonomous_wickerbottom/scripts/wicker_knowledge.lua)
 
+<a id="feedback"></a>
 ## 12　学习、跨局恢复和故障边界 / Feedback and persistence
 
 ```mermaid

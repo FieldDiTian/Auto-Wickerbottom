@@ -1,5 +1,7 @@
 # 测试 / Tests
 
+[文档目录 / Docs](../docs/README.md) · [黑匣子 / Recorder](#decision-trace) · [故障注入 / Faults](#faults) · [复盘 / Review](#review) · [单测 / Unit](#unit) · [架构 / Architecture](#architecture) · [场景 / Scenarios](#scenarios) · [生存 / Trials](#trials)
+
 所有命令都在仓库根目录运行。Run every command from the repository root.
 
 <a id="decision-trace"></a>
@@ -21,6 +23,7 @@ python3 -B playtest/quill_ground_world.py --feedback --auto-close
 
 最后一条会另开本机离线测试客户端，点实际轮盘，核对聊天回执和完整文件，再关闭这次测试的客户端和服务端。 / The last command opens a disposable offline client, clicks the real wheel, checks the chat ID against the completed file and closes its own processes.
 
+<a id="faults"></a>
 ## 并行故障注入 / Parallel fault injection
 
 从同一份春季初始存档开四个独立副本。先准备好 `spring` 基线，再从项目根目录运行。 / With the spring baseline installed, run four copies from the same initial save.
@@ -51,6 +54,7 @@ python3 -B playtest/train.py start --repeat "$RUN" --replica spring-04 --days .4
 
 `--repeat` 用旧批次的模组、故障脚本和起始存档来源重跑，需保留原始基线。测试新代码时重新执行第一条启动命令。游戏时序会有差异，比较动作证据和结果。 / A repeat uses the previous mod, fault script and starting save source. Keep the baseline. Rerun the first command for a new code revision. Engine timing varies, so compare the observed actions and outcomes. Learning stays local to each replica.
 
+<a id="review"></a>
 ## 奶奶行为复盘 / Wickerbottom behavior review
 
 每轮 `train.py` 的专服进程结束后，训练器读取本轮各个世界的地表和洞穴日志，生成 `behavior.md` 和 `behavior.json`。先看 Markdown 里的首个触发行和排查方向，再看 JSON 中的上下文、最近一次角色采样和同类事件。训练状态和行为判定分别保留在 `status.json` 的 `state` 和 `behavior` 字段。训练结束只表示这轮跑完。
@@ -97,6 +101,7 @@ python3 -B playtest/behavior_audit.py \
 
 `--check` 或 `--require` 的退出码为 0（未触发规则且满足指定验收）、1（有待查项）或 2（证据不足、缺少指定场景或输入错误）。每个 `--require` 在整批输入中至少要有一条对应的验收证据。不同版本分开跑。无异常不代表整局正确。Use separate runs for different builds. Under `--check` or `--require`, exit 0 means no flags and all requested checks present, 1 means review findings, and 2 indicates missing evidence or an input error. Each requested check must occur at least once across the input set. No flags alone cannot certify a playthrough.
 
+<a id="unit"></a>
 ## 单元测试 / Unit tests — `playtest/unit/`
 
 不启动游戏，直接用 Lua 5.1 检查决策、家务、指令和界面的服务器逻辑。部分测试会读原版脚本，需要把 `DST_SCRIPTS` 指向解压后的游戏 `scripts` 目录。
@@ -108,6 +113,7 @@ DST_SCRIPTS=/path/to/dst/scripts playtest/run_unit.sh
 DST_SCRIPTS=/path/to/dst/scripts lua5.1 playtest/unit/core.lua
 ```
 
+<a id="architecture"></a>
 ## 架构回归 / Architecture checks
 
 `run_unit.sh` 也执行 `playtest/architecture_checks.lua`，覆盖订单、仲裁、库存、烹饪、重载和学习开关。需要逐条结果时单独运行。依赖扫描会检查分层、正式任务和执行器注册、延迟引用形成的循环。
@@ -120,10 +126,11 @@ DST_SCRIPTS=/path/to/dst/scripts lua5.1 playtest/architecture_checks.lua
 python3 -m unittest discover -s playtest -p 'test_*.py'
 ```
 
-用 `python3 playtest/architecture_world.py` 在同一局离线专服连续检查湿冷返程、追击、复活、上线和遣散重召。服务端直接调用召唤入口，不经过客户端。针对移动和开锅重载的测试见[复测记录](../docs/ARCHITECTURE_AUDIT.md)。
+用 `python3 playtest/architecture_world.py` 在同一局离线专服连续检查湿冷返程、追击、复活、上线和遣散重召。服务端直接调用召唤入口，不经过客户端。针对移动和开锅重载的测试见[复测记录](../docs/reports/ARCHITECTURE_AUDIT.md)。
 
-Run `python3 playtest/architecture_world.py` for one offline session covering exposure, pursuit, revival, rejoining, dismissal and a fresh summon. This exercises server entry points. See the [verification report](../docs/ARCHITECTURE_AUDIT.md) for targeted reload tests.
+Run `python3 playtest/architecture_world.py` for one offline session covering exposure, pursuit, revival, rejoining, dismissal and a fresh summon. This exercises server entry points. See the [verification report](../docs/reports/ARCHITECTURE_AUDIT.md) for targeted reload tests.
 
+<a id="scenarios"></a>
 ## 场景测试 / Scenario tests — `playtest/*_world.py`
 
 在本机离线专用服务器上搭一个小场景，看她用原版动作完成某类家务。场景脚本在 `playtest/fixtures/`，`launch.py` 负责找游戏、开服务器和客户端。
@@ -133,6 +140,18 @@ Each script builds a small scene on a local offline dedicated server and checks 
 ```sh
 python3 playtest/farm_world.py
 ```
+
+### 追击与脱险 / Pursuit and escape
+
+[池边和夜间场景](pond_night_world.py)的两个追击用例各自启动本地离线专服，无需客户端。按要排查的情况选一条运行。Both scenarios use an isolated offline server. Pick the case you need.
+
+```sh
+python3 playtest/pond_night_world.py --case group
+python3 playtest/pond_night_world.py --case knights
+```
+
+- `group` 检查她能否从六只青蛙中脱身，日志显示 `[PondNight] escaped six frogs`。The six-frog test checks a live escape and a gap of over 10 world units to the nearest frog.
+- `knights` 检查四名骑士都停止追击后能否持续安全超过 5 秒，日志显示 `[KnightQA] escaped`。The four-knight test requires over five seconds clear of pursuit.
 
 ### 一键进测试家园 / One-click playtest
 
@@ -216,11 +235,12 @@ python3 playtest/launch.py --from-save /path/to/Cluster_1 --real-home --headless
 
 无客户端时，她附近的建筑会被引擎休眠，休眠的灯不照亮地面，这和玩家走远时一样。Without a client the engine puts the structures around her to sleep, and a sleeping lamp does not light the ground, just as when the player walks far away.
 
+<a id="trials"></a>
 ## 生存试验 / Survival trials — `playtest/train.py`
 
-用 `training/worlds` 里的真实存档连续运行，记录她活了多久、做了哪些家务、为什么停下或死亡。观测脚本是 `playtest/training/observe.lua`，每天会打印 `[Training] FARM` 一行农田和存粮情况。报告用 `trial_report.py` 生成，结果整理在 [docs/SURVIVAL_TRIALS.md](../docs/SURVIVAL_TRIALS.md)。
+用 `training/worlds` 里的真实存档连续运行，记录她活了多久、做了哪些家务、为什么停下或死亡。观测脚本是 `playtest/training/observe.lua`，每天会打印 `[Training] FARM` 一行农田和存粮情况。报告用 `trial_report.py` 生成，结果整理在 [docs/SURVIVAL_TRIALS.md](../docs/reports/SURVIVAL_TRIALS.md)。
 
-Runs real saves from `training/worlds` and records how long she survives, which chores she finishes, and why she stalls or dies. The observer is `playtest/training/observe.lua`; once a day it prints a `[Training] FARM` line with the state of her beds and pantry. Summarize a run with `trial_report.py`; results are collected in [docs/SURVIVAL_TRIALS.md](../docs/SURVIVAL_TRIALS.md).
+Runs real saves from `training/worlds` and records how long she survives, which chores she finishes, and why she stalls or dies. The observer is `playtest/training/observe.lua`; once a day it prints a `[Training] FARM` line with the state of her beds and pantry. Summarize a run with `trial_report.py`; results are collected in [docs/SURVIVAL_TRIALS.md](../docs/reports/SURVIVAL_TRIALS.md).
 
 ```sh
 python3 playtest/train.py start spring summer --days 20 --speed 16 --parallel 2 --fresh --until-death

@@ -249,7 +249,11 @@ local function manurePlan(h,s,pig,trip)
         end
         return
     end
-    if gap<=0 or PigField.Unavailable(h,s,pig) or nearDanger(pig:GetPosition(),h.actor) then return end
+    if gap<=0 or PigField.Unavailable(h,s,pig) then return end
+    local guarded=nearDanger(pig:GetPosition(),h.actor)
+    -- No more food here. A recruited pig can still follow us out of the
+    -- outer feeding buffer along a checked route to an unguarded clearing.
+    if guarded and (not trip or PigField.Leader(pig)~=h.actor or trip.dropped>0) then return end
     local pending,waiting=watchPending(h,pig)
     if pending then
         return waiting and {kind="wait_pig",reason="wait for pig to eat its accepted meat",urgency=58,seconds=2} or nil
@@ -312,7 +316,7 @@ local function manurePlan(h,s,pig,trip)
             reason="bring vegetable feed before leading pig to open ground"}
     end
     if leader==h.actor or remaining==1 then
-        local unsafe=PigField.Unsafe(h,s,pig,retreatPoint,trip and trip.dropped==0 and leader==h.actor)
+        local unsafe=guarded and "hostile near pig" or PigField.Unsafe(h,s,pig,retreatPoint,trip and trip.dropped==0 and leader==h.actor)
         if unsafe then
             if leader~=h.actor then return end
             local point=PigField.Next(h,s,pig,nearDanger,trip and Village.TripSite())
@@ -673,7 +677,10 @@ function Resources.Work(h,s,plan)
             local why=PigField.Unavailable(h,s,v)
             if why then return why end
             if v.components.werebeast:IsInWereState() then return "pig has already transformed" end
-            if nearDanger(v:GetPosition(),h.actor) then return "hostile near pig" end
+            if nearDanger(v:GetPosition(),h.actor) and not (kind=="lead_pig" and trip and trip.dropped==0
+                and PigField.Leader(v)==h.actor and require("wicker_survey_routes").LocalRoute(h,plan.point)) then
+                return "hostile near pig"
+            end
             if kind~="wait_pig" then
                 if not PigField.Active(v) then return "pig is not active to eat" end
                 if hasPendingMeat(v) then return "pig already holds meat" end

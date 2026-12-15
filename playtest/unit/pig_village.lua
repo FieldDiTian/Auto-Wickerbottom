@@ -68,8 +68,10 @@ o.pigVillage={sites={z={key="z",x=80,z=0,vx=76,vz=0}}}
 local homePig,nearPig,farPig,outPig=idlePig(30,true),idlePig(50,true),idlePig(80,true),idlePig(130,false)
 villagers={homePig,nearPig,farPig,outPig}
 assert(plan()==nil,"no run while every pig in reach hibernates; one beyond range never counts")
+assert(s.sleepingPigs==3,"distinguish a sleeping herd from missing supplies")
 farPig.asleep=false
 local first=assert(plan());assert(first.site.x==80 and first.site.vx==80,"an active pig is chosen over a nearer hibernating one")
+assert(not s.sleepingPigs,"clear the wait reason when a pig wakes up")
 nearPig.asleep=false
 assert(plan().site.x==50,"the active pig nearest home wins")
 o.pigVillage.sites["3,0"]={key="3,0",x=50,z=0,retry=1e9}
@@ -80,6 +82,11 @@ assert(plan().site.x==30,"a pig by the house counts too")
 villagers={farPig}
 s.untilDark=30;assert(plan()==nil,"withhold travel when daylight will expire");s.untilDark=400
 local p=assert(plan());assert(p.stage=="prepare" and p.batch==40)
+h.actor.components.health={GetPercent=function() return 67/125 end}
+assert(not plan() and not V.Work(h,s,p,5) and not V.Trip(),"avoid an unpaid round trip below the pig feeding health threshold")
+h.actor.components.health.GetPercent=function() return 93.75/125 end
+assert(plan().stage=="prepare","the post-resurrection health cap still allows a trip")
+h.actor.components.health=nil
 farPig.asleep=true
 assert(not V.Work(h,s,p,5) and not V.Trip(),"stale offers cannot reserve a trip")
 farPig.asleep=false

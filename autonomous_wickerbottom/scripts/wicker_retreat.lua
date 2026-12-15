@@ -106,6 +106,9 @@ local function sight(house,threat,pondEscape)
             if alive and v~=shadeThreat and not v:HasTag("brightmare_gestalt") and (v==threat or Pursuit.Active(actor,v))
                 and not (c.sleeper and c.sleeper:IsAsleep()) and not (c.freezable and c.freezable:IsFrozen()) then
                 scene.chasers[#scene.chasers+1]=v:GetPosition()
+                if Pursuit.Knight(v) then scene.horsemen=true end
+            elseif alive and Pursuit.Knight(v) then
+                hazard(v,TUNING.YOTH_KNIGHT_TARGET_DIST+1)
             elseif alive and v:HasTag("hound") and not v:HasTag("pet_hound") then
                 hazard(v,TUNING.HOUND_TARGET_DIST)
             elseif alive and not Pond.Kind(v) and not Pursuit.Bird(v) and (v:HasTag("hostile") or v:HasTag("tentacle")
@@ -236,6 +239,38 @@ local function blockedRoute(house,k)
     return untilTime and untilTime>GetTime()
 end
 
+-- Prefer a short, continuous exit. Once there is room to run, extra
+-- distance is less useful than keeping the same heading near the refuge.
+local function exitScore(house,here,p,d,gain,home)
+    local score=2.5*math.min(gain,6)-.35*d
+    local last=house.escapeHeading
+    if last and GetTime()-last.at<2 and here:DistSq(last.from)<14^2 then
+        local heading=((p.x-here.x)*last.x+(p.z-here.z)*last.z)/d
+        score=score+1.6*heading-6*math.max(0,-heading)
+    end
+    if home then
+        -- Penalize cumulative drift too. Curve around camp when a fast
+        -- pursuer keeps closing, without crossing its approach to get home.
+        local before,after=here:Dist(home),p:Dist(home)
+        local drift=math.max(0,after-22)-math.max(0,before-22)
+        score=score-(drift>0 and 2.4 or 1.25)*drift
+    end
+    return score
+end
+
+-- A straight sprint into a shore can leave no next move. Check the
+-- forward arc before committing a long chase to the last strip of land.
+local function hasExit(scene,p,d)
+    local x,z=(p.x-scene.here.x)/d,(p.z-scene.here.z)/d
+    local gap=clearance(scene.chasers,p)
+    for _,angle in ipairs({0,math.pi/3,-math.pi/3,math.pi/2,-math.pi/2}) do
+        local c,s=math.cos(angle),math.sin(angle)
+        local q=Vector3(p.x+6*(x*c-z*s),0,p.z+6*(z*c+x*s))
+        if clearance(scene.chasers,q)>gap+.5 and corridor(scene,q,p) then return true end
+    end
+    return false
+end
+
 local function choose(house,mode,home,scene,state)
     local here=scene.here
     local model=TheWorld.components.wicker_experience
@@ -255,7 +290,7 @@ local function choose(house,mode,home,scene,state)
         if mode=="pond" then
             local gain=Pond.Gain(scene.pondAnimals,here,p,state.between)
             if not gain then return end
-            score=3*gain-.3*d
+            score=exitScore(house,here,p,d,gain,home)
         elseif mode=="raid" then
             local gain=Raid.Exposure(scene,p,home)-Raid.Exposure(scene,here,home)
             if gain<.5 then return end
@@ -277,8 +312,15 @@ local function choose(house,mode,home,scene,state)
             if scene.escapeToLight then
                 if d/speed+1>=scene.fireSprint or TheSim:GetLightAtPoint(p.x,0,p.z,.09)<.09
                     or clearance(scene.chasers,p)<math.min(5,clearance(scene.chasers,here)) then return end
-            elseif gain<.6 then return end
-            score=2*gain-math.min(3,nearby(scene.protected,p,8))*3+math.min(2,nearby(scene.traps,p,5))*2
+            elseif gain<.6 and (not scene.flank or clearance(scene.chasers,p)<7 or gain< -3) then return end
+            local limit=scene.horsemen and TUNING.YOTH_KNIGHT_FLEE_RADIUS or 11
+            local room=math.max(1.5,limit-clearance(scene.chasers,here))
+            -- A tight loop keeps the whole group engaged. Open a gap
+            -- first, then return around their retargeting radius.
+            score=exitScore(house,here,p,d,math.min(room,gain),home)-math.min(3,nearby(scene.protected,p,8))*3+math.min(2,nearby(scene.traps,p,5))*2
+            if scene.horsemen then score=score+2*math.min(room,gain) end
+            if not scene.escapeToLight and (scene.horsemen or #scene.chasers>1)
+                and not hasExit(scene,p,d) then score=score-25 end
             if scene.refuge then
                 -- Once outside striking distance, steer the escape toward
                 -- lasting firelight while the portable lamp still works.
@@ -310,7 +352,7 @@ local function choose(house,mode,home,scene,state)
             candidates[#candidates+1]={point=p,key=k,mode=mode,score=score}
             return
         end
-        if bestScore==nil or score>bestScore then best,bestScore={point=p,key=k,mode=mode},score end
+        if bestScore==nil or score>bestScore then best,bestScore={point=p,key=k,mode=mode,flank=scene.flank},score end
     end
     if mode=="shelter" then
         consider(here)
@@ -324,13 +366,14 @@ local function choose(house,mode,home,scene,state)
         local d=math.max(1,here:Dist(home))
         consider(Vector3(home.x+2*(here.x-home.x)/d,0,home.z+2*(here.z-home.z)/d))
     end
-    -- A pursuer can reacquire a player who stops at frequent short waypoints.
-    -- Prefer one continuous run; short alternatives still fit a narrow passage.
-    local radii=mode=="shelter" and {8,17,25} or mode=="pond" and {4,8,14,22}
-        or (mode=="escape" or mode=="raid") and {24,14,8,4} or {12,7,3.5}
+    -- Reassess after at most two seconds of ordinary running. A giant
+    -- evacuation or a sprint to actual light can require a longer leg.
+    local radii=mode=="shelter" and {8,17,25}
+        or (mode=="raid" or scene.escapeToLight) and {24,14,8,4}
+        or (mode=="escape" or mode=="pond") and {4,7,10} or {12,7,3.5}
     if mode=="escape" then
         local fire=scene.refuge or scene.escapeToLight and house.nightHearth
-        if fire and fire:IsValid() then
+        if fire and fire:IsValid() and (scene.escapeToLight or here:DistSq(fire:GetPosition())<=8^2) then
             local q=fire:GetPosition()
             for i=0,7 do
                 local angle=i*math.pi/4
@@ -457,6 +500,11 @@ end
 local function walk(house,leg,home,threat)
     local a=BufferedAction(house.actor,nil,ACTIONS.WALKTO,nil,leg.point)
     leg.start=GetTime()
+    if leg.mode=="pond" or leg.mode=="escape" then
+        local from=house.actor:GetPosition()
+        local d=math.max(.01,from:Dist(leg.point))
+        house.escapeHeading={from=from,at=leg.start,x=(leg.point.x-from.x)/d,z=(leg.point.z-from.z)/d}
+    end
     a.wickerStep="RETREAT_"..string.upper(leg.mode)
     a.wickerRetreat=leg
     local nextCheck=0
@@ -477,7 +525,8 @@ local function walk(house,leg,home,threat)
                 and not Pond.Gain(scene.pondAnimals,scene.here,leg.point,leg.between))
             or (leg.mode=="raid" and Raid.Exposure(scene,leg.point,home)<Raid.Exposure(scene,scene.here,home)-.3)
             or (leg.mode=="return" and (wave() or #scene.chasers>0))
-            or (leg.mode=="escape" and not leg.lightGoal and #scene.chasers>0 and clearance(scene.chasers,leg.point)<clearance(scene.chasers,scene.here)-.5)
+            or (leg.mode=="escape" and not leg.lightGoal and #scene.chasers>0 and
+                clearance(scene.chasers,leg.point)<(leg.flank and 7 or clearance(scene.chasers,scene.here)-.5))
             or (leg.mode=="fire" and fireClearance(scene,leg.point)<0 and fireClearance(scene,leg.point)<fireClearance(scene,scene.here))
             or not corridor(scene,leg.point) then
             leg.changed=true
@@ -581,10 +630,14 @@ function Retreat.PondEscape(house,home)
     local scene=sight(house,nil,true)
     local leg=choose(house,"pond",home,scene,{})
     if not leg and #scene.pondAnimals>1 then
-        -- Surrounded: thread a gap outside all native hit ranges only if its
-        -- endpoint increases the distance from every animal within aggro range.
+        -- Surrounded: use the safest gap without crossing a native hit range.
         leg=choose(house,"pond",home,scene,{between=true})
-        if leg then leg.between=true end
+        if leg then
+            leg.between=true
+        elseif Pond.Pressed(house.actor) then
+            leg=choose(house,"pond",home,scene,{between="gap"})
+            if leg then leg.between="gap" end
+        end
     end
     if leg then return walk(house,leg,home) end
     return false,"watching for a lit escape lane away from pond animals",1,"retreat"
@@ -615,6 +668,12 @@ function Retreat.Escape(house,threat,home)
         end
     end
     local leg=#scene.chasers>0 and choose(house,"escape",home,scene,st)
+    if not leg and #scene.chasers>0 and clearance(scene.chasers,scene.here)>7 then
+        -- At a dead end move sideways while there is still room. The
+        -- regular collision, lighting and strike checks remain in force.
+        scene.flank=true
+        leg=choose(house,"escape",home,scene,st)
+    end
     if leg then return walk(house,leg,home,threat) end
     return false,"no clear escape corridor",1,"retreat"
 end

@@ -5,9 +5,10 @@ local Medicine={}
 local trigger=.55
 local function stack(v) return v:IsValid() and (v.components.stackable and v.components.stackable:StackSize() or 1) or 0 end
 
-local function needs(actor)
+local function needs(actor,goal)
     local c=actor.components
-    return c.health.canheal and not c.health:IsDead() and c.health:GetPercentWithPenalty()<=trigger
+    return c.health.canheal and not c.health:IsDead()
+        and (goal and c.health.currenthealth<goal or not goal and c.health:GetPercentWithPenalty()<=trigger)
         and c.hunger:GetPercent()>=Hunger.CRISIS and not actor:HasTag("playerghost")
 end
 
@@ -49,8 +50,8 @@ local function safeTrip(h,home,source)
     return require("wicker_field_trip").SupplyTrip(h,near,source.prefab)~=nil
 end
 
-local function quiet(h,s)
-    if s.retreat or s.danger or not needs(h.actor) then return false end
+local function quiet(h,s,goal)
+    if s.retreat or s.danger or not needs(h.actor,goal) then return false end
     local hazard=require("wicker_survival").Danger(h.actor)
     return hazard==nil
 end
@@ -72,11 +73,11 @@ local function accessibleStep(h,home,step)
     return n+held>=step.total
 end
 
-function Medicine.Plan(h,s)
+function Medicine.Plan(h,s,goal)
     local actor=h.actor
-    if not needs(actor) or s.retreat or s.danger then return end
+    if not needs(actor,goal) or s.retreat or s.danger then return end
     local health=actor.components.health
-    local toSafety=math.max(1,health:GetMaxWithPenalty()*.65-health.currenthealth)
+    local toSafety=math.max(1,(goal or health:GetMaxWithPenalty()*.65)-health.currenthealth)
     local buff=actor.components.debuffable
     if buff and buff:HasDebuff("tillweedsalve_buff") and health:GetPercentWithPenalty()>.30 then return end
     local counts=s.counts or h:counts()
@@ -119,7 +120,7 @@ function Medicine.Plan(h,s)
             end
         end
     end
-    if food and (not best or food.gain>=math.min(best.gain,toSafety) and food.distance<=best.distance+2) then return end
+    if not goal and food and (not best or food.gain>=math.min(best.gain,toSafety) and food.distance<=best.distance+2) then return end
     if best then return best end
     if blocked then h:needRoom(blocked);return end
     if not s.home or s.hounds then return end
@@ -152,14 +153,14 @@ local function watch(actor)
     end)
 end
 
-function Medicine.Work(h,s,plan)
-    if not plan or not quiet(h,s) then return false end
+function Medicine.Work(h,s,plan,goal)
+    if not plan or not quiet(h,s,goal) then return false end
     local actor,item=h.actor,plan.item
     local function stillNeeded()
-        if not quiet(h,s) then return false end
+        if not quiet(h,s,goal) then return false end
         local pack=TheWorld.components.hounded
         local live={home=s.home,hounds=pack and (pack:GetWarning() or pack:GetAttacking()),counts=h:counts()}
-        local nextPlan=Medicine.Plan(h,live)
+        local nextPlan=Medicine.Plan(h,live,goal)
         return nextPlan and nextPlan.kind==plan.kind and nextPlan.name==plan.name and nextPlan.item==item
     end
     if plan.kind=="craft" then

@@ -67,6 +67,83 @@ end)
 """
 
 
+# A lunar frog in front with five others flanking the survivor. Keep
+# ordinary player health, native aggro, combat and real buffered walks.
+POND_GROUP = POND_ENCOUNTER.split("local frog,bug")[0] + """
+TheSim:SetTimeScale(1)
+local group={}
+local start=GetTime() local before=a.components.health.currenthealth
+for i,t in ipairs({{3,0},{-6,0},{0,7},{0,-7},{6,5},{6,-5}}) do
+ local v=SpawnPrefab(i==1 and "lunarfrog" or "frog")
+ v.entity:SetCanSleep(false)
+ v.Physics:Teleport(p.x+t[1],0,p.z+t[2])
+ group[i]=v
+end
+group[1].components.combat:SetTarget(a)
+local old=nil local count=0 local furthest=0 local hit=0
+a:ListenForEvent("attacked",function() hit=hit+1 end)
+local check
+check=TheWorld:DoPeriodicTask(.12,function()
+ local act=a:GetBufferedAction()
+ if act and old~=act and act.wickerStep=="RETREAT_POND" then
+  count=count+1 old=act
+  local len=a:GetPosition():Dist(act:GetActionPoint())
+  print("[PondGroup] leg",count,len,act.wickerRetreat.between)
+  assert(len<=10.1)
+ end
+ local nearest=100
+ for _,v in ipairs(group) do nearest=math.min(nearest,math.sqrt(a:GetDistanceSqToInst(v))) end
+ local pos=a:GetPosition()
+ furthest=math.max(furthest,p:Dist(pos))
+ local dt=GetTime()-start
+ if dt>15 or a.components.health:IsDead() or (count>=1 and not require("wicker_pond_threat").Observe(a) and nearest>10) then
+  check:Cancel()
+  print("[PondGroup] result",dt,before,a.components.health.currenthealth,hit,nearest,furthest,count)
+  assert(not a.components.health:IsDead() and nearest>10 and count>0)
+  print("[PondNight] escaped six frogs")
+ end
+end)
+"""
+
+
+# Four native horsemen can share a pursuit past the normal sight radius.
+KNIGHTS = POND_GROUP.split("local group={}")[0] + """
+local group={}
+local start=GetTime() local before=a.components.health.currenthealth
+assert(not a.components.health:IsInvincible())
+for i,t in ipairs({{8,0},{9,-2},{11,1},{13,2}}) do
+ local v=SpawnPrefab("knight_yoth")
+ v.entity:SetCanSleep(false)
+ v.Physics:Teleport(p.x+t[1],0,p.z+t[2])
+ group[i]=v
+ v.components.combat:SetTarget(a)
+end
+local old=nil local count=0 local furthest=0 local hit=0
+a:ListenForEvent("attacked",function() hit=hit+1 end)
+local check local safe
+check=TheWorld:DoPeriodicTask(.2,function()
+ local act=a:GetBufferedAction()
+ local near=1000 local active=0
+ for _,v in ipairs(group) do if v:IsValid() and v.components.combat.target==a then
+  active=active+1 near=math.min(near,v:GetPosition():Dist(a:GetPosition()))
+ end end
+ furthest=math.max(furthest,a:GetPosition():Dist(p))
+ if act and old~=act then
+  count=count+1 old=act
+  print("[KnightQA] step",count,act.wickerStep or act.action.id,math.floor(a:GetPosition():Dist(p)),math.floor(near),active,a.components.health.currenthealth)
+ end
+ assert(not a:HasTag("playerghost") and not a.components.health:IsDead(),"died during knight pursuit")
+ if active==0 and count>0 and a._wickerPursuer==nil then
+  safe=safe or GetTime()
+  if GetTime()-safe>5 then
+   print("[KnightQA] escaped",furthest,hit,before,a.components.health.currenthealth,GetTime()-start)
+   check:Cancel()
+  end
+ else safe=nil end
+end)
+"""
+
+
 NIGHT_FIRE = """
 local s=TheWorld.components.wicker_survivor
 local a=s.actor
@@ -139,6 +216,13 @@ def run(case="all"):
             print(result[0], flush=True)
             return
         wait_for(server, log, r"\[Wickerbot\] TEST_HOME position", 110)
+        if case in ("group", "knights"):
+            offset = len(log.read_text(errors="replace"))
+            send(server, POND_GROUP if case == "group" else KNIGHTS)
+            expected = r"\[PondNight\] escaped six frogs" if case == "group" else r"\[KnightQA\] escaped"
+            result = wait_for(server, log, r"^\[[\d:]+\]: " + expected + ".*", 90, offset=offset)
+            print(result[0], flush=True)
+            return
         for name, source, expected in (("pond", POND_ENCOUNTER, "native retreat cleared both"),
                                        ("fire", NIGHT_FIRE, "zero clients, burning firepit")):
             if case in ("all", name):
@@ -150,5 +234,5 @@ def run(case="all"):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", choices=("all", "pond", "fire", "clear"), default="all")
+    parser.add_argument("--case", choices=("all", "pond", "group", "knights", "fire", "clear"), default="all")
     run(parser.parse_args().case)

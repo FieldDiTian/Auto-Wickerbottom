@@ -87,13 +87,14 @@ def("bulb_expedition",{run=function(h,option,s) return BulbExpedition.Work(h,s,o
 ---------------------------------------------------------------- Danger
 def(FAMILY,{run=emergency})
 def("survive_pond_animals",{run=function(h,_,s)
-    if Survival.RaidLight(h,s.raid) then return true end
     local animal=s.threat
     -- Frogs on her: a pack, or a rain frog (it cannot be outrun, hopping 8,
     -- and a frog rain keeps dropping more) is fought, not fled.
     local Pond=require("wicker_pond_threat")
     local grouped,acted,why,delay,signal=Combat.Group(h,Pond.RainFrog(animal) and 1 or 2)
     if grouped and (acted or signal) then return acted,why,delay,signal end
+    local pressed=animal and Pond.Pressed(h.actor)
+    if not pressed and Survival.RaidLight(h,s.raid) then return true end
     local intent=animal and Water.Intent(h,animal)
     -- A rain frog with idle frogs around is walked away from, not fought:
     -- each hit calls five more (wicker_combat_group Recruits).

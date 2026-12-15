@@ -111,3 +111,63 @@ assert(not Pond.Burst(m) and not observe() and not Pond.SegmentThreat(m,position
 m.toofat=false;m.sg.currentstate.name="death"
 assert(not Pond.Burst(m) and not observe(),"normal kills have no burst")
 print("PASS lethal mosquito overfeed, fence-independent blast, native splat frame, ordinary kill")
+
+barrier=nil
+TheWorld.state.isspring=false
+frog.asleep=false;frog.components.combat.target=nil
+frog.pos=Vector3(8,0,0)
+local home=Vector3(0,0,0)
+assert(observe() and not Pond.Pressed(actor))
+assert(R.PondEscape(h,home) and action.p:Dist(position)<=4.1,"stop just beyond the observation buffer")
+frog.pos=Vector3(2,0,0)
+assert(observe() and Pond.Pressed(actor))
+assert(R.PondEscape(h,home) and action.p:Dist(position)<=10.01)
+-- The lunar frog is close. The three farther animals block every strict
+-- heading, but leave a passage with more than a full hit radius on each side.
+other.frozen=false;other.pos=Vector3(-6,0,0)
+local top=ent("frog",0,7)
+local bottom=ent("frog",0,-7)
+assert(observe() and R.PondEscape(h,home) and action.wickerRetreat.between=="gap")
+assert(action.p:Dist(frog.pos)>3 and action.validfn())
+local dest=action.p
+assert(not Pond.Gain(Pond.Animals(actor),position,Vector3(-10,0,0),"gap"),"never cross the opposite frog")
+top.pos=Vector3(dest.x/2,0,dest.z/2)
+t=t+1
+assert(not action.validfn(),"recheck a newly occupied gap")
+frog.asleep,top.asleep,bottom.asleep,other.asleep=true,true,true,true
+local pursuer=ent("spider",3,0)
+pursuer.components.combat.target=actor
+assert(not observe())
+assert(R.Escape(h,pursuer,home) and action.p:Dist(position)<=10.01 and action.p.x<0)
+print("PASS short exits, surrounding frogs, closing gaps and nearby pursuit")
+
+-- After frog rain, three idle frogs on the fringe must not push a worker
+-- across camp. A live pursuer at the very same position still interrupts.
+pursuer.dead=true
+position=Vector3(0,0,0)
+actor._wickerAvoidingPond=nil
+local passive=ent("frog",8,0)
+ent("frog",-8,0)
+ent("lunarfrog",0,8)
+assert(not observe())
+assert(not Pond.WorkRoute(actor,passive.pos))
+passive.components.combat.target=actor
+assert(observe()==passive and Pond.Pressed(actor))
+
+local Pursuit=require("wicker_pursuit")
+TUNING.YOTH_KNIGHT_FLEE_RADIUS=38.4
+TUNING.YOTH_KNIGHT_TARGET_DIST=20
+local knight=ent("knight_yoth",28,0)
+knight.components.combat.target=actor
+assert(Pursuit.Active(actor,knight),"the group can still close a 28-unit gap")
+for i=1,4 do
+    t=t+10
+    knight.pos=Vector3(28,0,i*3)
+    assert(Pursuit.Active(actor,knight),"a moving horseman is not a stalemate")
+end
+knight.pos=Vector3(40,0,0)
+assert(not Pursuit.Active(actor,knight))
+knight.pos=Vector3(29,0,0)
+knight.components.combat.target=nil
+assert(not Pursuit.Active(actor,knight))
+print("PASS quiet frog groups, actual aggro, moving knight retention and disengagement")

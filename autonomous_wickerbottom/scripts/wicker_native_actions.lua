@@ -205,12 +205,12 @@ function Actions:homeward(home,submit)
     local map=TheWorld.Map
     local Nav=require("wicker_land_navigation")
     -- Pots, chests and the fire often ring the hearth: step past them.
-    for _,radius in ipairs({3.5,5,6.5}) do
+    for _,radius in ipairs({3.5,5,6.5,10,14,18}) do
         for _,offset in ipairs({0,1,-1,2,-2,3,-3,4}) do
             local a=heading+offset*math.pi/4
             local p=Vector3(home.x+radius*math.cos(a),0,home.z+radius*math.sin(a))
             if map:IsPassableAtPoint(p:Get()) and not Nav.NearHole(map,p) and not map:IsGroundTargetBlocked(p)
-                and Nav.Clearance(self.actor,p) then
+                and not require("wicker_route_hazards").At(p.x,p.z) and Nav.Clearance(self.actor,p) then
                 local send=submit or self.submit
                 send(BufferedAction(self.actor,nil,ACTIONS.WALKTO,nil,p))
                 return true

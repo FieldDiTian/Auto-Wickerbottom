@@ -106,7 +106,8 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
             end
             local function stillShort()
                 local missing=demand()
-                return missing and (type(missing)=="number" or target.components.fueled:GetPercent()<.4)
+                return missing and (type(missing)=="number" or target.components.fueled:GetPercent()<.4
+                    or require("wicker_light_gear").Refillable(target))
             end
             local keep=saveTorch and torchAmount(actor,candidate) or 0
             if house:fetch(candidate,qty+keep,stillShort,function(v) return spare(v,true) end) then return true end
