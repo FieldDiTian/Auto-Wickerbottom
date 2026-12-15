@@ -193,6 +193,22 @@ elseif case:match("^standby_") or case:match("^tank_") or case:match("^bait_") t
                 said=now
             end)
         end
+        -- Baiting: the stand-in keeps 10 off it, as a player drawing its
+        -- ice lances does (standing still, it was walked up to and swung at,
+        -- and threw no lance again after the first frenzy). Past 14 from
+        -- the start it steps round instead of away.
+        if bait then
+            boss:DoPeriodicTask(.2,function()
+                if not (dummy:IsValid() and boss:IsValid()) or boss.components.health:IsDead() then return end
+                local d=dummy:GetPosition()
+                local away=d-boss:GetPosition()
+                if away:Length()>=10 then return end
+                local u=away:GetNormalized()
+                local step=d+u*1.2
+                if (step-origin):Length()>14 then step=d+Vector3(-u.z,0,u.x)*1.2 end
+                dummy.Physics:Teleport(step:Get())
+            end)
+        end
         boss:DoPeriodicTask(.2,function()
             if bait or not (dummy:IsValid() and boss:IsValid()) or boss.components.health:IsDead() then return end
             local d=dummy:GetPosition()

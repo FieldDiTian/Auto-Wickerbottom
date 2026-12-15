@@ -109,8 +109,11 @@ function Duel.OrbitPoint(actor,v,p,move,predict)
             if safe(pt) then
                 local goal=here+u*(t+.5)
                 local s=t
-                -- The side its sweep reaches first costs a little more.
-                if move.first and side(goal)*move.first>0 then s=s+1 end
+                -- The side its sweep reaches first is reached about half a
+                -- second sooner (a crystal warg: -45 at f20, +45 at loop f12),
+                -- and each flame hit stops her walk: go the other way unless
+                -- this one is far shorter.
+                if move.first and side(goal)*move.first>0 then s=s+4 end
                 if (not score or s<score) and clearLeg(actor,here,goal,{}) then best,score=goal,s end
                 break
             end
@@ -543,7 +546,8 @@ function Duel.Guard(h,v)
             a.wickerStep="DUEL_KEEP_OFF"
             a.wickerDuelTarget=v
             local issued=GetTime()
-            a.validfn=function() return v:IsValid() and GetTime()-issued<1 end
+            -- Once it starts, its own facing decides the way out.
+            a.validfn=function() return v:IsValid() and GetTime()-issued<1 and not v.sg:HasStateTag("attack") end
             h.submit(a)
             return true
         end
@@ -567,11 +571,48 @@ end
 -- Before a sweep at the player (a crystal warg's flame), wait behind it,
 -- across from its target and within her reach: the flame snaps its facing
 -- to its target at the start and holds it.
+-- A task parked on combat_cooldown resumes only on a tick: ask for one
+-- (trial: parked beside an armored deerclops through a dozen lance rounds,
+-- never lighting it). The reflex tick also lifts that park (wicker_brain).
+local function askTick(h,run,delay)
+    local wake=h.reflex or h.wakeForDecision
+    if wake and run and not run.wake then
+        run.wake=h.actor:DoTaskInTime(delay,function()
+            run.wake=nil
+            if h.duel==run then wake() end
+        end)
+    end
+end
+
 function Duel.Flank(h,v,p,reach)
     if not (p.flank and p.flank(v)) then return false end
     local actor=h.actor
     local target=v.components.combat.target
-    if not (target and target~=actor and target:IsValid()) then return false end
+    if target==actor then
+        -- At her it will face her: no swing that could still be under way
+        -- when it starts (a swing cannot be cut short: hugging it at 1.5,
+        -- the first flames caught her), and stand off its reach all round,
+        -- ready to go round it the moment it does.
+        local due=p.moves[p.flankMove]
+        local ring=(due and due.back or 2)+MARGIN+.4
+        local here,there=actor:GetPosition(),v:GetPosition()
+        local off=here-there
+        if off:Length()<ring then
+            if off:LengthSq()<.01 then off=Vector3(1,0,0) end
+            local goal=there+off:GetNormalized()*(ring+.3)
+            if clearLeg(actor,here,goal,{}) then
+                local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,goal)
+                a.wickerStep="DUEL_FLANK"
+                a.wickerDuelTarget=v
+                a.validfn=function() return v:IsValid() and not v.sg:HasStateTag("attack") end
+                h.submit(a)
+                return true
+            end
+        end
+        askTick(h,watch(h,v,p),.1)
+        return false,"its flame is due",.1,"combat_cooldown"
+    end
+    if not (target and target:IsValid()) then return false end
     local there=v:GetPosition()
     local back=there-target:GetPosition()
     if back:LengthSq()<.01 then return false end
@@ -586,7 +627,7 @@ function Duel.Flank(h,v,p,reach)
     a.wickerStep="DUEL_FLANK"
     a.wickerDuelTarget=v
     local issued=GetTime()
-    a.validfn=function() return v:IsValid() and GetTime()-issued<1 end
+    a.validfn=function() return v:IsValid() and GetTime()-issued<1 and not v.sg:HasStateTag("attack") end
     h.submit(a)
     return true
 end
@@ -637,16 +678,7 @@ function Duel.KeepOff(h,v,p,keep)
             return true
         end
     end
-    -- A parked task resumes only on a tick: ask for one (trial: parked
-    -- beside it through a dozen lance rounds, never lighting it).
-    -- The reflex tick also lifts the combat_cooldown park (wicker_brain).
-    local wake=h.reflex or h.wakeForDecision
-    if wake and not run.wake then
-        run.wake=actor:DoTaskInTime(.25,function()
-            run.wake=nil
-            if h.duel==run then wake() end
-        end)
-    end
+    askTick(h,run,.25)
     return false,"waiting for its opening",.25,"combat_cooldown"
 end
 
@@ -763,7 +795,10 @@ function Duel.Work(h,v,kitFor)
         if h.duel and h.duel.v==v then h.duel.close() end
         return false
     end
-    if not Profiles.Danger(v,p) and Duel.Flank(h,v,p,kit.reach) then return true end
+    if not Profiles.Danger(v,p) then
+        local flanked,why,delay,signal=Duel.Flank(h,v,p,kit.reach)
+        if flanked or signal then return flanked,why,delay,signal end
+    end
     local plan,why=Duel.Assess(h,v,p,kit)
     if TheWorld._wickerDuelTrace then
         print(string.format("[Wickerbot] DUEL plan %s t=%.3f stage=%s why=%s danger=%s",v.prefab,GetTime(),plan and plan.stage or "-",tostring(plan and plan.why or why),tostring(Profiles.Danger(v,p))))

@@ -27,10 +27,13 @@ local function wearLeft(actor,w)
     return perHit>0 and math.ceil(f:GetUses()/perHit) or math.huge
 end
 
+-- On-attack effects read and found to be only a visual (prefabs/
+-- sword_lunarplant OnAttack: hit sparks). Others stay out until checked.
+local cosmeticOnAttack={sword_lunarplant=true}
 local function melee(w)
     local c=w.components
     return c.weapon and c.equippable and c.equippable.equipslot==EQUIPSLOTS.HANDS and not c.projectile
-        and not c.weapon.projectile and not c.weapon.onattack and (not c.complexprojectile or c.complexprojectile.ismeleeweapon)
+        and not c.weapon.projectile and (not c.weapon.onattack or cosmeticOnAttack[w.prefab]) and (not c.complexprojectile or c.complexprojectile.ismeleeweapon)
         and not c.aoeweapon_leap and not c.aoeweapon_lunge and not w:HasOneOfTags("rangedweapon","lighter","extinguisher")
         and w.prefab~="firestaff" and w.prefab~="orangestaff"
 end
@@ -162,7 +165,13 @@ local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,par
             local available=(not kiting or preferEquipped) and dart and hits==1 and d2<=reach^2
                 or not dart and (kiting or hits<=(hunting and 12 or 2)) and wearLeft(actor,w)>=(partial and math.min(hits,partial) or hits)
                     and d2<=math.max(reach,range or hunting and 24 or 7)^2
-            if available and (not kiting or not (special and next(special))) then
+            -- Kiting estimates count planar damage (above) but no other
+            -- special kind. Excluding planar too left a brightshade sword
+            -- out of every moon-boss duel: she fought with the walking cane
+            -- (17, 14 on a planar body, against 57).
+            local unknown=false
+            for k in pairs(special or {}) do if k~="planar" then unknown=true end end
+            if available and (not kiting or not unknown) then
                 local score=hits*10+(w~=current and 1 or 0)+(d2>reach*reach and 25 or 0)+(dart and 4 or 0)
                 if preferEquipped and w==current and w.components.weapon.damage~=(TUNING.UNARMED_DAMAGE or 10) then
                     -- A usable weapon should stay in hand, but the stock

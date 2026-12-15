@@ -102,3 +102,29 @@ local bare={components={inventory={equipslots={},GetEquippedItem=function() retu
 local worn,best,pick=Gear.BestArmor(bare,nil,{wood,brightshade},150,nil,30)
 assert(worn==0 and math.abs(best-(120+10))<1e-6 and pick==brightshade,"armor stops 80% of the physical part; planar defense 10 of the 30 planar")
 print("PASS planar damage taken and planar armor")
+
+-- A brightshade sword (38 + 30 planar, hit sparks on attack) beats the
+-- walking cane (17) in a duel with a planar boss: its planar damage once
+-- ruled it out and she fought the moon bosses with the cane.
+do
+    local Gear=require("wicker_combat_gear")
+    local function weapon(prefab,damage,planar,onattack)
+        local w={prefab=prefab,GUID=#prefab,HasOneOfTags=function() return false end,components={
+            weapon={damage=damage,onattack=onattack,attackwearmultipliers={Get=function() return 1 end}},
+            equippable={equipslot=EQUIPSLOTS.HANDS,IsRestricted=function() return false end}}}
+        w.planar=planar
+        return w
+    end
+    local sword=weapon("sword_lunarplant",38,30,function() end)
+    local cane=weapon("cane",17,nil)
+    local actor={components={combat={attackrange=2,GetWeapon=function() return nil end,
+        CalcDamage=function(_,_,w) return w.components.weapon.damage,w.planar and {planar=w.planar} or nil end},
+        inventory={GetEquippedItem=function() return nil end}},
+        GetDistanceSqToInst=function() return 4 end}
+    local deer={components={planarentity={},health={currenthealth=6000,externalabsorbmodifiers={Get=function() return 0 end},
+        externalreductionmodifiers={Get=function() return 0 end}},combat={externaldamagetakenmultipliers={Get=function() return 1 end}}},
+        GetPhysicsRadius=function() return 1.5 end}
+    local kit=Gear.Weapon(actor,deer,{cane,sword},true,true,true,20,40)
+    assert(kit and kit.weapon==sword and math.abs(kit.damage-(26.8+30))<.2,"the brightshade sword, about 57 a hit, not the cane")
+    print("PASS planar weapons are chosen against planar bosses")
+end
