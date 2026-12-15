@@ -227,7 +227,7 @@ local hits,withdraw=0,0
 local ctx={allowed=function()return allowed end,hasBait=function()return food end,
     canFinish=function()return finish end,exit=function()return Vector3(22,0,0) end,
     onHit=function(data)assert(data.from_doattack);hits=hits+1 end,onWithdraw=function()withdraw=withdraw+1 end}
-assert(Combat.HuntWeapon(h,regular)==34 and Combat.HuntArmor(h,hat)==.8)
+assert(require("wicker_combat_gear").HuntWeapon(h,regular)==34 and require("wicker_combat_gear").HuntArmor(h,hat)==.8)
 local kit=assert(Combat.FedKit(h,pig));assert(kit.hits==16 and not kit.equip)
 pig.components.werebeast._reverttask.left=14;assert(not Combat.FedKit(h,pig))
 pig.components.werebeast._reverttask.left=100

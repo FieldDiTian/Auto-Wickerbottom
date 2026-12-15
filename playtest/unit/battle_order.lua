@@ -6,7 +6,7 @@ local now=0
 function GetTime() return now end
 EQUIPSLOTS={HANDS="hands",BODY="body",HEAD="head"}
 ACTIONS={EQUIP={id="EQUIP"}}
-package.loaded.wicker_combat={
+package.loaded.wicker_combat_gear={
     HuntWeapon=function(_,v) return v and v.weapon and 1 or nil end,
     HuntArmor=function(_,v) return v and v.armor and 1 or nil end}
 package.loaded.wicker_knowledge={Plan=function() return nil end}

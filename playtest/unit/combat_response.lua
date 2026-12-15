@@ -1,0 +1,41 @@
+-- Fight or leave is decided in one place: the combat layer speaks first and
+-- the escape route runs only when it declines.
+-- Run with Lua 5.1 from the project root.
+package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
+local calls={}
+local fight={false}
+local unsafe=false
+package.loaded.wicker_combat={
+    Work=function() calls[#calls+1]="fight"; return unpack(fight) end,
+    Group=function() return false end,
+}
+package.loaded.wicker_retreat={
+    Escape=function() calls[#calls+1]="escape"; return true end,
+    PondEscape=function() calls[#calls+1]="pond"; return true end,
+}
+package.loaded.wicker_dark={Unsafe=function() return unsafe end}
+package.loaded.wicker_combat_duel={Profile=function(v) return v.profiled end}
+local Response=require("wicker_combat_response")
+local h={actor={}}
+local function light() calls[#calls+1]="light"; return true end
+local function run(...) calls={}; return Response.Pursuit(h,{},nil,light) end
+
+fight={true}
+assert(run() and table.concat(calls,",")=="fight","a fight the combat layer takes never starts an escape")
+fight={false,"waiting",.5,"combat_cooldown"}
+assert(not run() and table.concat(calls,",")=="fight","a fight waiting for its cooldown holds; no escape")
+fight={false}
+assert(run() and table.concat(calls,",")=="fight,escape","a declined fight hands over to the escape route")
+unsafe=true
+fight={false,"waiting",.5,"combat_cooldown"}
+assert(run() and table.concat(calls,",")=="fight,light","a waiting fight in unsafe dark lights up first")
+unsafe=false
+
+local boss={profiled=true}
+calls={}
+fight={true}
+assert(Response.Boss(h,boss,boss) and calls[1]=="fight","a profiled raid boss on her is dueled")
+calls={}
+assert(not Response.Boss(h,{},boss) and #calls==0,"another pursuer during a raid is not the boss duel")
+assert(not Response.Boss(h,{profiled=false},nil),"no boss, no duel")
+print("PASS fight before escape: taken, waiting, declined, dark and raid boss")

@@ -1,6 +1,6 @@
 -- Use the same native inventory, pickup, withdrawal and build paths for a
 -- forecast encounter and for packing a paid pig-village trip.
-local Combat=require("wicker_combat")
+local Kit=require("wicker_combat_gear")
 local Knowledge=require("wicker_knowledge")
 local Dark=require("wicker_dark")
 local Spare=require("wicker_spare_gear")
@@ -81,10 +81,10 @@ local function choose(h,score,recipes,forecast)
 end
 
 local function kit(h,forecast,hp,n,impact)
-    local function weapon(h,item) return Combat.PreparationWeapon(h,item,hp,n) end
-    local function armor(h,item) return Combat.PreparationArmor(h,item,impact) end
-    local w=choose(h,forecast and weapon or Combat.HuntWeapon,{"spear"},forecast)
-    local a=choose(h,forecast and armor or Combat.HuntArmor,{"armorwood","footballhat"},forecast)
+    local function weapon(h,item) return Kit.PreparationWeapon(h,item,hp,n) end
+    local function armor(h,item) return Kit.PreparationArmor(h,item,impact) end
+    local w=choose(h,forecast and weapon or Kit.HuntWeapon,{"spear"},forecast)
+    local a=choose(h,forecast and armor or Kit.HuntArmor,{"armorwood","footballhat"},forecast)
     if a and (not w or rank[a.kind]<rank[w.kind] or forecast and rank[a.kind]==rank[w.kind]) then return a end
     return w
 end
@@ -96,16 +96,16 @@ function Gear.Plan(h) return kit(h,false) end
 function Gear.Command(h)
     local inv=h.actor.components.inventory
     local function plan()
-        local byWeapon=function(h,v) return Combat.HuntWeapon(h,v) end
-        local byArmor=function(h,v) return Combat.HuntArmor(h,v) end
+        local byWeapon=function(h,v) return Kit.HuntWeapon(h,v) end
+        local byArmor=function(h,v) return Kit.HuntArmor(h,v) end
         local budget={nearHome=true,seconds=math.huge,errand=math.huge}
         local w=choose(h,byWeapon,{"spear"},budget)
         local a=choose(h,byArmor,{"armorwood","footballhat"},budget)
         if a and (not w or rank[a.kind]<rank[w.kind]) then return a end
         return w
     end
-    local ready=Combat.HuntWeapon(h,inv:GetEquippedItem(EQUIPSLOTS.HANDS)) and
-        (Combat.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.BODY)) or Combat.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.HEAD)))
+    local ready=Kit.HuntWeapon(h,inv:GetEquippedItem(EQUIPSLOTS.HANDS)) and
+        (Kit.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.BODY)) or Kit.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.HEAD)))
     return ready,plan
 end
 
@@ -132,13 +132,13 @@ function Gear.ReadyForCommand(h,o)
     local ready,plan=Gear.Command(h)
     if ready then return "done","武器和护甲已装备 / Weapon and armor equipped" end
     local inv=h.actor.components.inventory
-    local weapon=Combat.HuntWeapon(h,inv:GetEquippedItem(EQUIPSLOTS.HANDS))
-    local armor=Combat.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.BODY)) or Combat.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.HEAD))
+    local weapon=Kit.HuntWeapon(h,inv:GetEquippedItem(EQUIPSLOTS.HANDS))
+    local armor=Kit.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.BODY)) or Kit.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.HEAD))
     -- Remember what this order has seen worn, by prefab (the order is saved).
     o.gearWorn=o.gearWorn or {}
     for _,slot in ipairs({EQUIPSLOTS.HANDS,EQUIPSLOTS.BODY,EQUIPSLOTS.HEAD}) do
         local worn=inv:GetEquippedItem(slot)
-        if worn and (slot==EQUIPSLOTS.HANDS and Combat.HuntWeapon(h,worn) or slot~=EQUIPSLOTS.HANDS and Combat.HuntArmor(h,worn)) then
+        if worn and (slot==EQUIPSLOTS.HANDS and Kit.HuntWeapon(h,worn) or slot~=EQUIPSLOTS.HANDS and Kit.HuntArmor(h,worn)) then
             o.gearWorn[worn.prefab]=true
         end
     end

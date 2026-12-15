@@ -2,8 +2,10 @@
 -- attack stategraph, combat component and armor still settle every hit.
 local Combat={}
 local Pursuit=require("wicker_pursuit")
+local Gear=require("wicker_combat_gear")
+local swappable,melee,canSpend=Gear.Swappable,Gear.Melee,Gear.CanSpend
+local absorbs,received,chooseWeapon,armorFor=Gear.Absorbs,Gear.Received,Gear.Weapon,Gear.ArmorFor
 local groups={"spider","hound","pig","merm","rabbitman"}
-local lights=setmetatable({},{__index=function(_,prefab) return require("wicker_light_gear").IsPrefab(prefab) end})
 local omit={"INLIMBO","FX","NOCLICK","playerghost"}
 
 -- A beefalo is off limits while it is being tamed: any domestication, a
@@ -59,35 +61,6 @@ local function isolated(actor,target)
     return true
 end
 
-local function swappable(actor,item)
-    local eq=item.components.equippable
-    if not eq or eq:IsRestricted(actor) then return false end
-    local old=actor.components.inventory:GetEquippedItem(eq.equipslot)
-    if old==item then return true end
-    if old and (old.components.container or old.components.equippable:ShouldPreventUnequipping()) then return false end
-    -- An equipped torch itself makes IsInLight true. Preserve it when the
-    -- ambient phase cannot independently support sight.
-    return not (old and lights[old.prefab] and (TheWorld:HasTag("cave") or TheWorld.state.isnight and not require("wicker_dark").Moonlit(actor)))
-end
-
-local function wearLeft(actor,w)
-    local f=w.components.finiteuses
-    if not f or f:IgnoresCombatDurabilityLoss() then return math.huge end
-    local weapon=w.components.weapon
-    local perHit=(weapon.attackwear or 1)*weapon.attackwearmultipliers:Get()
-    local efficient=actor.components.efficientuser
-    if efficient then perHit=perHit*(efficient:GetMultiplier(ACTIONS.ATTACK) or 1) end
-    return perHit>0 and math.ceil(f:GetUses()/perHit) or math.huge
-end
-
-local function melee(w)
-    local c=w.components
-    return c.weapon and c.equippable and c.equippable.equipslot==EQUIPSLOTS.HANDS and not c.projectile
-        and not c.weapon.projectile and not c.weapon.onattack and (not c.complexprojectile or c.complexprojectile.ismeleeweapon)
-        and not c.aoeweapon_leap and not c.aoeweapon_lunge and not w:HasOneOfTags("rangedweapon","lighter","extinguisher")
-        and w.prefab~="firestaff" and w.prefab~="orangestaff"
-end
-
 local function clearLine(actor,target)
     local a,b=actor:GetPosition(),target:GetPosition()
     return TheWorld.Pathfinder:IsClear(a.x,0,a.z,b.x,0,b.z,actor.components.locomotor.pathcaps or {})
@@ -95,20 +68,6 @@ end
 
 local function swinging(actor,target)
     return target.sg and target.sg:HasStateTag("attack") and actor:GetDistanceSqToInst(target)<=target.components.combat:CalcHitRangeSq(actor)
-end
-
-local function canSpend(h,item)
-    local keep=h:reserved(item.prefab)
-    if keep==0 then return true end
-    local amount=0
-    local function count(v)
-        if v.prefab==item.prefab then amount=amount+(v.components.stackable and v.components.stackable:StackSize() or 1) end
-    end
-    h:eachStock(count)
-    for _,v in pairs(h.actor.components.inventory.equipslots) do count(v) end
-    local ii=item.components.inventoryitem
-    if ii and not ii.owner and item.IsInLimbo and not item:IsInLimbo() then count(item) end
-    return amount>keep
 end
 
 -- A Moonblind Crow or Misshapen Bird has only 10 native health. Let the
@@ -156,106 +115,6 @@ function Combat.ClearBird(h,v)
     return true
 end
 
-local function absorbs(piece,attacker,weapon,total)
-    local a=piece and piece.components.armor
-    if not a then return 0 end
-    local amount=total*math.min(1,math.max(0,a:GetAbsorption(attacker,weapon) or 0))
-    if a.indestructible then return amount end
-    local wear=a.conditionlossmultipliers:Get()
-    return wear>0 and math.min(amount,a.condition/wear) or amount
-end
-
--- Pre-departure ranking uses the actual specimen, including its remaining
--- uses. At the field we recalculate damage against the live target.
-function Combat.HuntWeapon(h,item)
-    if not item or not melee(item) or not canSpend(h,item) or item.components.equippable:IsRestricted(h.actor) then return end
-    local damage=item.components.weapon.damage
-    if type(damage)~="number" or damage<=0 then return end
-    local uses=wearLeft(h.actor,item)
-    if uses*damage>=TUNING.WEREPIG_HEALTH then return damage end
-end
-
-function Combat.HuntArmor(h,item)
-    local c=item and item.components
-    local eq=c and c.equippable
-    if not eq or not c.armor or eq:IsRestricted(h.actor) or not canSpend(h,item)
-        or eq.equipslot~=EQUIPSLOTS.HEAD and eq.equipslot~=EQUIPSLOTS.BODY then return end
-    local damage=TUNING.WEREPIG_DAMAGE
-    local prevented=absorbs(item,nil,nil,damage)
-    if prevented>=damage*.5 then return prevented/damage end
-end
-
--- Choose serviceable kit before an encounter, without rolling damage or
--- triggering weapon callbacks against a synthetic target.
-function Combat.PreparationWeapon(h,item,health,count)
-    if not item or not melee(item) or not canSpend(h,item) or item.components.equippable:IsRestricted(h.actor) then return end
-    local damage=item.components.weapon.damage
-    if type(damage)~="number" or damage<=0 then return end
-    damage=damage*(h.actor.components.combat.damagemultiplier or 1)
-    if damage<=0 then return end
-    local hits=math.ceil(health/damage)
-    if hits<=6 and wearLeft(h.actor,item)>=hits*count then return damage end
-end
-
-function Combat.PreparationArmor(h,item,damage)
-    local eq=item.components.equippable
-    if not eq or not item.components.armor or eq:IsRestricted(h.actor) or not canSpend(h,item)
-        or eq.equipslot~=EQUIPSLOTS.HEAD and eq.equipslot~=EQUIPSLOTS.BODY then return end
-    local amount=absorbs(item,nil,nil,damage)
-    if amount>=damage*.5 then return amount end
-end
-
-local function received(v,attacker,weapon,damage)
-    local c=v.components
-    local resistance=c.damagetyperesist and c.damagetyperesist:GetResist(attacker,weapon) or 1
-    if c.combat.conditionexternaldamagetakenmultipliers then
-        damage=resistance*c.combat:ApplyConditionExternalDamageTakenMultiplier(damage,attacker,weapon)
-    end
-    return damage*resistance*c.combat.externaldamagetakenmultipliers:Get()
-end
-
-local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,partial,range)
-    local combat=actor.components.combat
-    local current=combat:GetWeapon()
-    local best
-    local d2=actor:GetDistanceSqToInst(target)
-    for _,w in ipairs(items) do
-        -- Stock plain darts are single-target damage. Fire, electric, sleep
-        -- and returning projectiles have different effects and costs.
-        local dart=w.prefab=="blowdart_pipe" and w.components.projectile~=nil
-        if (melee(w) or dart) and swappable(actor,w) then
-            local reach=math.max(0,combat.attackrange+(w.components.weapon.attackrange or 0))+target:GetPhysicsRadius(0)
-            local damage,special=combat:CalcDamage(target,w)
-            damage=received(target,actor,w,damage or 0)
-            local hp=target.components.health
-            local armor=0
-            local inv=target.components.inventory
-            for _,piece in pairs(inv and inv.equipslots or {}) do armor=math.max(armor,absorbs(piece,actor,w,damage)) end
-            local absorb=math.min(1,math.max(0,(hp.absorb or 0)+(hp.playerabsorb or 0)))
-            damage=math.max(0,(damage-armor)*(1-absorb)*math.max(0,1-hp.externalabsorbmodifiers:Get())-hp.externalreductionmodifiers:Get())
-            if hp.maxdamagetakenperhit then damage=math.min(damage,-hp.maxdamagetakenperhit) end
-            local hits=damage>0 and math.ceil(hp.currenthealth/damage) or math.huge
-            local available=(not kiting or preferEquipped) and dart and hits==1 and d2<=reach^2
-                or not dart and (kiting or hits<=(hunting and 12 or 2)) and wearLeft(actor,w)>=(partial and math.min(hits,partial) or hits)
-                    and d2<=math.max(reach,range or hunting and 24 or 7)^2
-            if available and (not kiting or not (special and next(special))) then
-                local score=hits*10+(w~=current and 1 or 0)+(d2>reach*reach and 25 or 0)+(dart and 4 or 0)
-                if preferEquipped and w==current and w.components.weapon.damage~=(TUNING.UNARMED_DAMAGE or 10) then
-                    -- A usable weapon should stay in hand, but the stock
-                    -- watering can only punches for unarmed damage.
-                    score=score-8
-                end
-                if not best or score<best.score or score==best.score and w.GUID<best.weapon.GUID then
-                    best={weapon=w,hits=hits,score=score,reach=reach,damage=damage,dart=dart}
-                end
-            end
-        end
-    end
-    return best
-end
-
--- Estimate one missed dodge using the worn protection. The expedition must
--- still carry a weapon with enough native uses and have time for every hit.
 local function singleStrikeKit(h,pig,field,intent)
     local actor=h.actor
     local c=actor.components
@@ -265,21 +124,14 @@ local function singleStrikeKit(h,pig,field,intent)
         or c.hunger and c.hunger:GetPercent()<.25 or c.sanity and c.sanity:GetPercent()<.25
         or c.temperature and (c.temperature:IsFreezing() or c.temperature:IsOverheating())
         or field and (not TheWorld.state.isday or TheWorld:HasTag("cave")) then return end
-    local items=c.inventory:FindItems(function(v) return (v.components.weapon or v.components.armor) and canSpend(h,v) end)
+    local items=Gear.Items(h)
     local p=chooseWeapon(actor,pig,items,true,true,not field)
     if not p then return end
     local enemy=pig.components.combat
     local incoming,special=enemy:CalcDamage(actor,enemy:GetWeapon())
     if not incoming or incoming<=0 or special and next(special) then return end
     local raw=received(actor,pig,enemy:GetWeapon(),incoming)
-    local protection,best,gear=0,0,nil
-    for _,v in ipairs(items) do
-        if v.components.armor and swappable(actor,v) then
-            local n=absorbs(v,pig,enemy:GetWeapon(),raw)
-            if v.components.equippable:IsEquipped() then protection=math.max(protection,n) end
-            if n>best then best,gear=n,v end
-        end
-    end
+    local protection,best,gear=Gear.BestArmor(actor,pig,items,raw,enemy:GetWeapon())
     local maximum=math.min(field and raw*.55 or 12,c.health.currenthealth*.16)
     if raw-math.max(best,protection)>maximum then return end
     p.equip=raw-protection>maximum and gear or p.weapon~=c.combat:GetWeapon() and p.weapon or nil
@@ -300,7 +152,7 @@ local function duelKit(h,v,p)
     if c.rider and c.rider:IsRiding() or c.health.takingfiredamage
         or c.temperature and (c.temperature:IsFreezing() or c.temperature:IsOverheating()) then return nil,"her condition" end
     if p.class~="lock" and not isolated(actor,v) then return nil,"not isolated" end
-    local items=c.inventory:FindItems(function(i) return (i.components.weapon or i.components.armor) and canSpend(h,i) end)
+    local items=Gear.Items(h)
     -- No carried weapon outlasts a boss (bearger 6000 HP: 177 spear hits of
     -- 150): one that lands a good share of it will do, and the duel ends when
     -- it breaks and nothing else qualifies.
@@ -313,27 +165,10 @@ local function duelKit(h,v,p)
     if not incoming or incoming<=0 then return nil,"no incoming damage" end
     local raw=received(actor,v,enemy:GetWeapon(),incoming)
     for _,x in pairs(special or {}) do raw=raw+x end
-    local worn,best,piece=0,0,nil
-    for _,i in ipairs(items) do
-        if i.components.armor and swappable(actor,i) then
-            local n=absorbs(i,v,enemy:GetWeapon(),raw)
-            if i.components.equippable:IsEquipped() then worn=math.max(worn,n) end
-            if n>best then best,piece=n,i end
-        end
-    end
+    local worn,best,piece=Gear.BestArmor(actor,v,items,raw,enemy:GetWeapon())
     kit.hit=raw-worn
     if piece and best>worn+.5 and not piece.components.equippable:IsEquipped() then kit.armor,kit.armored=piece,raw-best end
-    -- A walking cane turns a step she cannot finish inside a windup into one
-    -- she can: equipping is instant (ACTIONS.EQUIP is instant), and moving
-    -- after her damage frame drops the backswing anyway.
-    local function cane(i)
-        local eq=i and i.prefab=="cane" and i.components.equippable
-        return eq and eq.equipslot==EQUIPSLOTS.HANDS and eq:GetWalkSpeedMult()>1 and not eq:IsRestricted(actor)
-            and not i.components.inventoryitem.islockedinslot and canSpend(h,i)
-    end
-    -- FindItem skips the equip slots: the cane in her hands counts too.
-    local held=c.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
-    kit.cane=cane(held) and held or c.inventory:FindItem(cane)
+    kit.cane=Gear.Cane(h)
     return kit
 end
 Combat.DuelKit=duelKit
@@ -352,24 +187,16 @@ local function groupKit(h,list)
         local d=actor:GetDistanceSqToInst(e.v)
         if not nd or d<nd then near,nd=e.v,d end
     end
-    local items=c.inventory:FindItems(function(i) return (i.components.weapon or i.components.armor) and canSpend(h,i) end)
+    local items=Gear.Items(h)
     local kit=chooseWeapon(actor,near,items,true,true,true,10,16)
     if not kit or kit.dart then return nil,"no weapon" end
-    local best={}
     local worst=0
     for _,e in ipairs(list) do
         local enemy=e.v.components.combat
         local incoming=enemy:CalcDamage(actor,enemy:GetWeapon()) or 0
         worst=math.max(worst,received(actor,e.v,enemy:GetWeapon(),incoming))
     end
-    for _,i in ipairs(items) do
-        local eq=i.components.equippable
-        local slot=eq and eq.equipslot
-        if i.components.armor and (slot==EQUIPSLOTS.HEAD or slot==EQUIPSLOTS.BODY) and swappable(actor,i) then
-            local n=absorbs(i,near,nil,worst)
-            if not best[slot] or n>best[slot].n then best[slot]={item=i,n=n} end
-        end
-    end
+    local best=Gear.ArmorBySlot(actor,near,items,worst)
     kit.armor={}
     for _,slot in ipairs({EQUIPSLOTS.BODY,EQUIPSLOTS.HEAD}) do
         local b=best[slot]
@@ -388,24 +215,8 @@ local function groupKit(h,list)
         local incoming=received(actor,e.v,enemy:GetWeapon(),enemy:CalcDamage(actor,enemy:GetWeapon()) or 0)
         kit.hits[e.v]=incoming*(1-absorbed)
     end
-    local held=c.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
-    local function cane(i)
-        local eq=i and i.prefab=="cane" and i.components.equippable
-        return eq and eq.equipslot==EQUIPSLOTS.HANDS and eq:GetWalkSpeedMult()>1 and not eq:IsRestricted(actor)
-            and not i.components.inventoryitem.islockedinslot and canSpend(h,i)
-    end
-    kit.cane=cane(held) and held or nil
-    for _,i in ipairs(items) do if not kit.cane and cane(i) then kit.cane=i end end
-    -- A sleep book with a use to spare that leaves her sanity above 45%
-    -- (docs/COMBAT_DESIGN.md 6.6).
-    local sanity=c.sanity
-    local cost=TUNING.SANITY_LARGE or 33
-    if sanity and sanity.current-cost>sanity.max*.45 then
-        for _,b in ipairs(c.inventory:FindItems(function(i) return i.prefab=="book_sleep" end)) do
-            local uses=b.components.finiteuses
-            if uses and uses:GetUses()>=1 and canSpend(h,b) then kit.sleep=b break end
-        end
-    end
+    kit.cane=Gear.Cane(h)
+    kit.sleep=Gear.SleepBook(h)
     return kit
 end
 Combat.GroupKit=groupKit
@@ -456,20 +267,12 @@ function Combat.HuntOpen(h,v,valid)
         h.submit(a)
         return true
     end
-    local items=c.inventory:FindItems(function(i) return (i.components.weapon or i.components.armor) and canSpend(h,i) end)
+    local items=Gear.Items(h)
     local plan=chooseWeapon(actor,v,items,true,true,true,20,40)
     if not plan or plan.dart then return false,"no weapon" end
     local enemy=v.components.combat
     local raw=enemy:CalcDamage(actor,enemy:GetWeapon()) or 0
-    local best={}
-    for _,i in ipairs(items) do
-        local eq=i.components.equippable
-        local slot=eq and eq.equipslot
-        if i.components.armor and (slot==EQUIPSLOTS.HEAD or slot==EQUIPSLOTS.BODY) and swappable(actor,i) then
-            local n=absorbs(i,v,enemy:GetWeapon(),math.max(1,raw))
-            if not best[slot] or n>best[slot].n then best[slot]={item=i,n=n} end
-        end
-    end
+    local best=Gear.ArmorBySlot(actor,v,items,math.max(1,raw),enemy:GetWeapon())
     local gear
     for _,slot in ipairs({EQUIPSLOTS.BODY,EQUIPSLOTS.HEAD}) do
         local b=best[slot]
@@ -523,38 +326,6 @@ function Combat.Encounter(h,target,intent)
     return require("wicker_combat_timing").Work(h,target,intent,singleStrikeKit)
 end
 
-local function armorFor(actor,target,items,weapon,hits,raw,hunting)
-    local inv=actor.components.inventory
-    local enemy=target.components.combat
-    local theirWeapon=enemy:GetWeapon()
-    local period=math.max(.1,enemy.min_attack_period)
-    local swaps=weapon~=actor.components.combat:GetWeapon() and 1 or 0
-    local time=(hits-1)*actor.components.combat.min_attack_period+1+swaps*.5
-    if hunting then time=time+math.sqrt(actor:GetDistanceSqToInst(target))/math.max(1,actor.components.locomotor:GetRunSpeed()) end
-    local function possibleHits(seconds)
-        return 1+math.floor(math.max(0,seconds-enemy:GetCooldown())/period)
-    end
-    local function loss(n,extra)
-        local total,special=n*raw.damage,n*raw.special
-        local best=0
-        for _,piece in pairs(inv.equipslots) do
-            if not extra or extra.components.equippable.equipslot~=piece.components.equippable.equipslot then
-                best=math.max(best,absorbs(piece,target,theirWeapon,total))
-            end
-        end
-        return total-math.max(best,absorbs(extra,target,theirWeapon,total))+special
-    end
-    local armor,risk=nil,loss(possibleHits(time))
-    for _,v in ipairs(items) do
-        if v.components.armor and swappable(actor,v) and not v.components.equippable:IsEquipped() then
-            local hitsBeforeSwap=enemy:GetCooldown()<.5 and actor:GetDistanceSqToInst(target)<=enemy:CalcHitRangeSq(actor) and 1 or 0
-            local projected=loss(hitsBeforeSwap)+loss(possibleHits(time+.5)-hitsBeforeSwap,v)
-            if projected+.1<risk then armor,risk=v,projected end
-        end
-    end
-    return armor,risk
-end
-
 function Combat.Plan(h,target,hunting)
     local actor=h.actor
     local c=actor.components
@@ -563,9 +334,7 @@ function Combat.Plan(h,target,hunting)
     if not liveEnemy(actor,target,hunting) or c.health:GetPercentWithPenalty()<.65 or c.rider and c.rider:IsRiding() or not clearLine(actor,target)
         or not isolated(actor,target) then return end
     if hunting and swinging(actor,target) then return end
-    local items=c.inventory:FindItems(function(v)
-        return (v.components.weapon or v.components.armor) and canSpend(h,v)
-    end)
+    local items=Gear.Items(h)
     local plan=chooseWeapon(actor,target,items,hunting)
     if not plan then return end
     local enemy=target.components.combat

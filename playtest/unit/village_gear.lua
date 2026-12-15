@@ -5,7 +5,7 @@ EQUIPSLOTS={BODY="body",HEAD="head",HANDS="hands"}
 local function value(key)
     return function(h,v) if not h.reserves[v.prefab] then return v[key] end end
 end
-package.loaded.wicker_combat={HuntWeapon=value("damage"),HuntArmor=value("absorb")}
+package.loaded.wicker_combat_gear={HuntWeapon=value("damage"),HuntArmor=value("absorb")}
 local recipes={}
 package.loaded.wicker_knowledge={
     Plan=function(_,name,_,storedOnly) assert(storedOnly);return recipes[name] end,

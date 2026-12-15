@@ -637,12 +637,8 @@ function Survival.BaseEmergency(house, reason, threat, home)
     if reason=="mutant_bird" then return Combat.ClearBird(house,threat) end
     if reason == "pursuit" then
         if (TheWorld.state.isnight or TheWorld.state.isdusk and (not threat or not actor:IsNear(threat,12))) and Survival.RaidLight(house) then return true end
-        local acted,why,delay,signal=Combat.Work(house,threat)
-        if not acted and signal and Dark.Unsafe(actor) then return lighting(house) end
-        if acted or signal then return acted,why,delay,signal end
-        acted,why,delay,signal=Retreat.Escape(house,threat,home)
-        if not acted and Dark.Unsafe(actor) then return lighting(house) end
-        return acted,why,delay,signal
+        -- Fight or leave: decided by the combat layer (wicker_combat_response).
+        return require("wicker_combat_response").Pursuit(house,threat,home,lighting)
     end
     if reason == "dark" then
         if TheWorld.state.israining then

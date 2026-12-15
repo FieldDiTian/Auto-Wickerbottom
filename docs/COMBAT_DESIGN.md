@@ -33,19 +33,17 @@
  执行        既有 BufferedAction + validfn 复核（沿用 combat_timing 的做法）
 ```
 
-新文件（全部在 `autonomous_wickerbottom/scripts/`）：
+实际模块（全部在 `autonomous_wickerbottom/scripts/`）。战斗、逃跑、武器和护甲的决定都在战斗层里，分四层，只能上层调用下层，层内互不依赖：
 
-| 文件 | 职责 | 依赖 |
-|---|---|---|
-| `combat/profiles.lua` | 纯数据表：每个 prefab 的档案（见第 4、5 节）。可单元测试 | 无 |
-| `combat/scene.lua` | 每轮一次的战场快照：敌人列表、谁锁定了谁、各自的攻击冷却、距离、团簇、地形危险、光照、队友 | profiles |
-| `combat/estimate.lua` | 纯计算：这一仗要挨几下、要打几刀、要多久、打完剩多少血 | profiles |
-| `combat/director.lua` | 决定姿态与目标（第 3 节的决策树） | scene, estimate |
-| `combat/tactics.lua` | 把姿态变成一个原版动作。从 `wicker_combat_timing` 抽出 `retreatPoint / safeLeg / opening` 推广 | scene |
-| `combat/loadout.lua` | 战前与战中换装：武器、护甲（头身吸收率取最高值，不叠加；两件同穿只是分摊耐久）、光源冲突、季节衣物冲突 | `wicker_village_gear` |
-| `combat/boss/*.lua` | 每个 boss 一个剧本文件，接口一致 | tactics |
+| 层 | 文件 | 职责 | 只依赖 |
+|---|---|---|---|
+| 应对 Response | `wicker_combat_response` | **打还是走只在这里决定**：追击、池塘生物、袭击 boss 三个危险任务都只调用它。先问战术层接不接，战术层放弃才走路线层的逃跑 | 战术、路线 |
+| 战术 Tactics | `wicker_combat`（`Combat.Work`），`wicker_combat_duel`，`wicker_combat_group`，`wicker_combat_timing` | 单挑、群战、短打、讨伐先手；只回答"这一仗我接不接、下一步做什么"，从不发起逃跑 | 装备、档案、姿态 |
+| 装备 Gear | `wicker_combat_gear` | 所有武器、护甲、手杖、催眠书的选择和伤害估算，纯计算，不发动作。备战（`wicker_village_gear`）也用它 | 无任务依赖 |
+| 数据 Data | `wicker_combat_profiles`，`wicker_combat_stance` | 怪物档案、战斗姿态（坚守 / 标准 / 存活）、讨伐目标 | 无 |
+| 路线 Routes | `wicker_retreat`（Codex 的逃跑） | 只决定往哪走：逃离、躲火、池塘通道、营地；不决定要不要打 | 不依赖战术层 |
 
-现有 `wicker_combat.lua` / `wicker_combat_timing.lua` 不删除，先改为调用新模块的薄壳，测试全过后再收拢。
+整理前的冲突和重复：追击的"先打后逃"写在 `wicker_survival`，池塘的打 / 绕 / 逃写在任务目录 `wicker_worker_dispatch`，袭击 boss 的单挑也写在任务目录，三处各排各的顺序；护甲扫描在四个打法里各写一遍，手杖两遍；Codex 的逃跑经备战模块间接依赖整个战斗模块。现在三处入口都是 `wicker_combat_response` 的一行调用，装备只有一份，逃跑只依赖装备层。
 
 ### 2.1 接入调度器 / Scheduler integration
 
