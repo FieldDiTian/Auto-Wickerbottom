@@ -378,13 +378,13 @@ visible={dog}
 assert(Combat.Work(h,dog) and proposed.wickerStep=="DODGE_HOUND")
 dog.sg.time=17*FRAMES
 local nextDog=plain("hound",150,20)
-nextDog.x=25
+nextDog.x=30
 visible={dog,nextDog}
 assert(Combat.Assess(h,dog).stage=="strike","the first dog offers a real counter before the more distant second dog could intercept")
 nextDog.x=10
 assert(Combat.Work(h,dog) and tostring(proposed.wickerStep):find("^GROUP_"),"two dogs on her go to the group director")
 require("wicker_combat_group").Release(h)
-nextDog.x=25
+nextDog.x=30
 assert(Combat.Work(h,dog) and proposed.validfn())
 nextDog.x=8
 assert(not proposed.validfn(),"an arriving second dog interrupts an already queued swing")

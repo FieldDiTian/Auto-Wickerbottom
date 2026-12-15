@@ -95,11 +95,29 @@ def("survive_pond_animals",{run=function(h,_,s)
     local grouped,acted,why,delay,signal=Combat.Group(h,Pond.RainFrog(animal) and 1 or 2)
     if grouped and (acted or signal) then return acted,why,delay,signal end
     local intent=animal and Water.Intent(h,animal)
-    if animal and (intent or animal.components.combat and animal.components.combat.target==h.actor) then
+    -- A rain frog with idle frogs around is walked away from, not fought:
+    -- each hit calls five more (wicker_combat_group Recruits).
+    local recruits=Pond.RainFrog(animal) and require("wicker_combat_group").Recruits(animal)>0
+    if animal and not recruits and (intent or animal.components.combat and animal.components.combat.target==h.actor) then
         local acted,reason,delay,signal=Combat.Encounter(h,animal,intent)
         if acted or signal then return acted,reason,delay,signal end
     end
-    return Retreat.PondEscape(h,s.home)
+    local moved,reason,delay,signal=Retreat.PondEscape(h,s.home)
+    if moved or not recruits then return moved,reason,delay,signal end
+    -- No lane clear of every frog in a frog rain: standing still and waiting
+    -- is the worst choice (group round g5, 35 frogs: 62 bites, dead in 97 s),
+    -- and fighting calls five more per hit (round g6: dead in 32-70 s). Keep
+    -- walking along the leg that passes fewest frogs.
+    local Group=require("wicker_combat_group")
+    local inv=h.actor.components.inventory
+    local held=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
+    local cane=held and held.prefab=="cane" and held or inv:FindItem(function(i) return i.prefab=="cane" end)
+    if Group.EvadeWork(h,"frog",cane) then return true end
+    -- Nowhere to walk: fight the frogs on her rather than stand.
+    h.groupStayUntil=GetTime()+8
+    local grouped,acted,why,wait,cue=Combat.Group(h,1)
+    if grouped and (acted or cue) then return acted,why,wait,cue end
+    return moved,reason,delay,signal
 end})
 def("survive_pursuit",{run=function(h,option,s)
     if Meals.EatDuringPursuit(h,s.threat) then return true end

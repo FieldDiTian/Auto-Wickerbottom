@@ -41,10 +41,14 @@ local list={
     -- more go to the group director (wicker_combat_group), which reads these.
     -- Hound: SGhound attack DoAttack at frame 16, period 2, runs 10.
     hound={class="rhythm",hit=16,hpw=2,leak=.05},
-    -- Frog: SGfrog attack DoAttack at frame 25, period 1, hit range 3, hops 8.
-    -- A landed tongue steals one item from her inventory (frog OnHitOther).
-    frog={class="rhythm",hit=25,hpw=2,leak=.05},
-    lunarfrog={class="rhythm",hit=25,hpw=2,leak=.05},
+    -- Frog: SGfrog attack DoAttack at frame 25, period 1, hit range 3. A
+    -- landed tongue steals one item from her inventory (frog OnHitOther).
+    -- chase: it runs 8 only in frames 5-20 of each aggressivehop, about 4 m a
+    -- second over a whole hop; she outruns it. recruits: every hit on a frog
+    -- calls up to 5 frogs without a target within 30 (SpringCombatMod: 40 in
+    -- spring) to her (frog OnAttacked -> ShareTarget).
+    frog={class="rhythm",hit=25,hpw=2,leak=.05,chase=4,recruits=30,kin="frog"},
+    lunarfrog={class="rhythm",hit=25,hpw=2,leak=.05,chase=4,recruits=30,kin="frog"},
     -- Seasonal hounds bite like hounds (30 damage). Their deaths act on her:
     -- an ice hound adds 2 coldness to everything within 4 at once (hound.lua
     -- DoIceExplosion; her resistance is 4, so two kills close together freeze

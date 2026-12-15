@@ -165,6 +165,57 @@ hp.currenthealth=40
 creature("spider",2,0,5) creature("spider",-2,0,5)
 local _,why=Group.Assess(h,engaged(),kitFor()())
 assert(why=="estimate","low health against a group she outruns")
+-- Hit first, step after: a frog tongue that just started (25 frames) leaves
+-- room for her swing and the walk out; late in the windup it does not.
+reset()
+local f1=creature("frog",2.5,0,8) f1.recharge(0)
+local f2=creature("frog",-2.5,0,8) f2.recharge(.9)
+f1.enter("attack",{attack=true},0)
+f1.listeners.newstate=nil
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan.stage=="attack","swing while a fresh 25-frame windup leaves room")
+f1.enter("attack",{attack=true},18*FRAMES)
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan.stage=="dodge","seven frames left: step out now")
+-- A hound's 16-frame bite at the edge of its radius leaves no such room.
+reset()
+a=creature("hound",3,0) a.enter("attack",{attack=true},0)
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan.stage=="dodge")
+
+-- Frog rain: every hit on a frog calls up to five idle frogs within 30. With
+-- one idle frog near, two frogs on her are walked away from (a frog hops at
+-- about 4 m/s over a chase, she runs 6); with none near they are fought.
+reset()
+f1=creature("frog",2.5,0,8) f1.recharge(.5)
+f2=creature("frog",-2.5,1,8) f2.recharge(.5)
+local idle=creature("frog",12,0,8) idle.components.combat.target=nil
+local why
+plan,why=Group.Assess(h,engaged(),kitFor()())
+assert(plan==nil and why=="recruits","an idle frog nearby: walk away, "..tostring(why))
+assert(Group.Recruits(f1)==1)
+idle.components.combat.target=actor
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan and plan.stage~=nil,"no idle frog left to call: fight")
+-- With no lane out (the pond retreat found none) she stays for a while.
+idle.components.combat.target=nil
+h.groupStayUntil=GetTime()+8
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan~=nil,"no lane out: fight the frogs on her")
+h.groupStayUntil=nil
+-- Walking out of a frog rain: the leg passes no frog within 4.5.
+reset()
+for _,q in ipairs({{5,0},{-5,0},{0,-5},{4,4},{-4,4}}) do local f=creature("frog",q[1],q[2],8) f.components.combat.target=nil end
+local goal=Group.Evade(actor,"frog")
+assert(goal and goal.z>4,"leaves through the open side")
+for _,f in ipairs(world) do assert(goal:Dist(f.pos)>3,"does not end beside a frog") end
+-- Surrounded by frogs she stays and fights even with idle ones about.
+reset()
+for k=0,3 do local f=creature("frog",2.5*math.cos(k*math.pi/2),2.5*math.sin(k*math.pi/2),8) f.recharge(.5) end
+idle=creature("frog",12,0,8) idle.components.combat.target=nil
+plan,why=Group.Assess(h,engaged(),kitFor()())
+assert(plan~=nil,"surrounded: no walking out, "..tostring(why))
+
 -- Brawl: an armored hound bite (4 of 125) is taken while she is above 70%
 -- and keeps swinging; below it, the windup is dodged again.
 reset()
@@ -210,6 +261,10 @@ assert(plan.stage=="read" and plan.item==book)
 hp.currenthealth=125
 plan=Group.Assess(h,engaged(),kitFor({sleep=book})())
 assert(plan.stage~="read","a fight she is winning keeps the book")
+-- A pack of four running in is put to sleep at full health.
+for k=1,2 do local c=creature("hound",19+k,k) c.recharge(0) c.components.sleeper={IsAsleep=no} end
+plan=Group.Assess(h,engaged(),kitFor({sleep=book})())
+assert(plan.stage=="read","four hounds arriving: read before they land")
 
 -- Ice hounds: no killing blow while her coldness would add up to a freeze;
 -- a full-health one is still hit, and so is any once the cold wears off.

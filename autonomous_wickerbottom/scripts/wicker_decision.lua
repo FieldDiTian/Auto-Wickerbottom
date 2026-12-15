@@ -195,6 +195,9 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
             add(e.id,e.tier,e.urgency,e.eta,"daylight and travel rations","locate the Pig King and return home",e.reason,e)
         else add(e.forGold and "gold_trade" or e.id,e.tier,e.urgency,e.eta,"one tradable item","receive "..((e.forGold or e.id=="gold_trade") and "gold" or "an egg"),e.reason,e) end
     end
+    -- Frogs knock items out of her pack wherever the fight was, home or not:
+    -- her spear and books come back before twigs for a torch (tier 3, 74 > 62).
+    if s.stolen then add("recover_stolen",3,74,2,"free inventory space","take back what a creature knocked loose","items knocked out of her pack in a fight lie nearby",s.stolen) end
     if s.home then
         if s.pen then add("close_pen", 2, 96, 2, "gate", "secure the open pen", "gate opened by bot") end
         if s.cow then
@@ -255,7 +258,6 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
             end
             add("read_book",tier,urgency,b.eta or 5,b.cost or "sanity and one book use",b.goal or "apply the selected book",b.reason,b)
         end
-        if s.stolen then add("recover_stolen",2,74,2,"free inventory space","take back what a creature knocked loose","items knocked out of her pack in a fight lie nearby",s.stolen) end
         if s.partialPot then add("recover_pot",2,70,3,"free inventory space","return my crock pot ingredients","interrupted pot still holds my ingredients",s.partialPot) end
         if s.dragonpie then
             local pie=s.dragonpie

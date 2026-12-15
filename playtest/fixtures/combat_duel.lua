@@ -39,6 +39,9 @@ local CASES={
     catcoon={provoke=true},
     -- A seasonal hound wave: plain, fire and ice hounds together.
     houndmix={prefabs={"hound","firehound","icehound","hound"}},
+    -- A hound attack as hounded.lua delivers it: the pack starts 22 away and
+    -- runs in, rather than appearing in melee.
+    houndraid={prefabs={"hound"},spawn=22},
     -- Spiders sleep through the day without a den: keep them awake.
     spider={nosleep=true},
     spider_warrior={nosleep=true},
@@ -157,7 +160,8 @@ local function start(i)
         local angle=(k-1)*1.3
         local v=SpawnPrefab(c.prefabs and c.prefabs[(k-1)%#c.prefabs+1] or j.name)
         v.entity:SetCanSleep(false)
-        v.Physics:Teleport((origin+Vector3(7*math.cos(angle),0,7*math.sin(angle))):Get())
+        local r=c.spawn or 7
+        v.Physics:Teleport((origin+Vector3(r*math.cos(angle),0,r*math.sin(angle))):Get())
         if c.setup then c.setup(v) end
         if c.nosleep and v.components.sleeper then
             v.components.sleeper:SetSleepTest(function() return false end)
