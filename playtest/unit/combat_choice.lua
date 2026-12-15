@@ -138,7 +138,18 @@ TheWorld.state.isnight=false
 inv.equipslots.hands=spear
 target.components.follower={GetLeader=function() return teammate end}
 assert(not decide()); target.components.follower=nil
-target.tags.beefalo=true; assert(not decide()); target.tags.beefalo=nil
+-- A beefalo being tamed is never fought; a wild one that attacks her is.
+target.tags.beefalo=true
+local domestication=.2
+target.components.domesticatable={IsDomesticated=function() return false end,GetDomestication=function() return domestication end}
+assert(not decide(),"a beefalo with domestication is protected")
+domestication=0
+assert(Combat.TamedBeefalo(target)==false,"a wild beefalo is fair game")
+target.components.rideable={IsBeingRidden=function() return false end,saddle={}}
+assert(not decide(),"a saddled beefalo is protected"); target.components.rideable=nil
+target.components.wicker_beefalo_training={goal="ornery"}
+assert(not decide(),"the home training beefalo is protected"); target.components.wicker_beefalo_training=nil
+target.tags.beefalo=nil; target.components.domesticatable=nil
 h.reserved=function(_,name) return name=="spear" and 2 or 0 end
 assert(not decide(),"do not spend the team's last reserved weapons")
 assert(retreat>=6 and inv.equipslots.body==pack)

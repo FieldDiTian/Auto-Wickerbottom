@@ -33,6 +33,12 @@ local list={
     spider_dropper={class="rhythm",hit=25,hpw=5,leak=0},
     -- Its spikes erupt past the bite range: 3 of 12 duels took a spike at reach 1.
     spider_moon={class="rhythm",hit=17,hpw=2,leak=.1,states={spike_attack=true},reach=2},
+    -- Beefalo: SGBeefalo attack DoAttack at frame 15, same rhythm as the
+    -- koalefant. recruits: a hit calls up to 5 beefalo within 30 (beefalo
+    -- OnAttacked -> ShareTarget). It runs 7 and keeps after her: walking
+    -- away took 3 hits in 120 s and never got clear (round b2), while the
+    -- duel dodged every attack (3 wins, no damage), so she stands and fights.
+    beefalo={class="rhythm",hit=15,hpw=6,leak=0,recruits=30,kin="beefalo"},
     koalefant_summer={class="rhythm",hit=15,hpw=6,leak=0},
     koalefant_winter={class="rhythm",hit=15,hpw=6,leak=0},
     grassgator={class="rhythm",hit=15,hpw=6,leak=0},
@@ -203,6 +209,27 @@ function Profiles.ThreatRadius(actor,v,p)
     if move and move.radius then return move.radius+(p.reach or 0) end
     if p.radius and not Profiles.Danger(v,p) then return p.radius+(p.reach or 0) end
     return math.sqrt(v.components.combat:CalcHitRangeSq(actor))+(p.reach or 0)
+end
+
+-- Idle kin a hit on v would call to her (frog and beefalo ShareTarget: up
+-- to 5 within the profile's range; frogs 40 in spring). Also returns their
+-- centre, so she can lead v away from them.
+local recruitOmit={"INLIMBO","FX","NOCLICK","playerghost"}
+function Profiles.Recruits(v,p)
+    p=p or Profiles.Get(v)
+    if not p or not p.recruits then return 0 end
+    local pos=v:GetPosition()
+    local range=p.kin=="frog" and SpringCombatMod and SpringCombatMod(p.recruits) or p.recruits
+    local n,x,z=0,0,0
+    for _,o in ipairs(TheSim:FindEntities(pos.x,0,pos.z,range,{p.kin or v.prefab},recruitOmit)) do
+        local c=o.components
+        if o~=v and o:IsValid() and c.health and not c.health:IsDead() and c.combat and not c.combat.target
+            and not (c.sleeper and c.sleeper:IsAsleep()) then
+            local q=o:GetPosition()
+            n,x,z=n+1,x+q.x,z+q.z
+        end
+    end
+    return n,n>0 and Vector3(x/n,0,z/n) or nil
 end
 
 Profiles.list=list

@@ -6,8 +6,23 @@ local groups={"spider","hound","pig","merm","rabbitman"}
 local lights=setmetatable({},{__index=function(_,prefab) return require("wicker_light_gear").IsPrefab(prefab) end})
 local omit={"INLIMBO","FX","NOCLICK","playerghost"}
 
+-- A beefalo is off limits while it is being tamed: any domestication, a
+-- training plan on it (the home beefalo), a rider, a saddle or a bell
+-- owner. A wild one that attacks her is fought like any creature.
+function Combat.TamedBeefalo(v)
+    local c=v.components
+    local d=c.domesticatable
+    if d and (d:IsDomesticated() or (d:GetDomestication() or 0)>0) then return true end
+    local plan=c.wicker_beefalo_training
+    if plan and plan.goal then return true end
+    local ride=c.rideable
+    if ride and (ride:IsBeingRidden() or ride.saddle~=nil) then return true end
+    return v.GetBeefBellOwner~=nil and v:GetBeefBellOwner()~=nil
+end
+
 local function protected(actor,v)
-    if v:HasTag("player") or v:HasTag("beefalo") or actor.components.combat:IsAlly(v) then return true end
+    if v:HasTag("player") or actor.components.combat:IsAlly(v) then return true end
+    if v:HasTag("beefalo") and Combat.TamedBeefalo(v) then return true end
     local follower=v.components.follower
     local leader=follower and follower:GetLeader()
     return leader and leader:HasTag("player")
@@ -606,7 +621,14 @@ function Combat.Work(h,target,forHunt)
         if target:HasTag("hound") or target.prefab=="lunarfrog" then return false end
     end
     local p=Combat.Plan(h,target,hunting)
-    if not p then return false end
+    if not p then
+        -- A creature she was sent to hunt with no playbook of its own (a
+        -- pigman: the duel never landed a hit on its back-off) keeps the
+        -- hunt's stock attack, whichever task holds her: refusing here sent a
+        -- close pursuit into the escape (merge round m2: pig hunt timed out).
+        if not hunting and require("wicker_combat_stance").Hunted(target) then return Combat.HuntOpen(h,target) end
+        return false
+    end
     if p.wait then return false,"waiting for native attack cooldown",p.wait,"combat_cooldown" end
     local actor=h.actor
     local a

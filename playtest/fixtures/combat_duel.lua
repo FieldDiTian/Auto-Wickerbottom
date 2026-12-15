@@ -48,6 +48,10 @@ local CASES={
     spider={nosleep=true},
     spider_warrior={nosleep=true},
     spider_hider={nosleep=true},
+    -- A wild beefalo after her, alone, and with three idle herd mates about
+    -- 11 from it (within the 30 a hit on it calls up to 5 from).
+    beefalo={keep=true},
+    beefaloherd={prefabs={"beefalo"},herd=3},
     -- Frog rain frogs: homeless and not persisted (components/frograin).
     frog={nosleep=true,setup=function(v) v.persists=false end},
 }
@@ -104,6 +108,14 @@ local function finish(j,outcome)
     if j.done then return end
     j.done=true
     for _,v in ipairs(j.mobs) do if v:IsValid() and not v.components.health:IsDead() then v:Remove() end end
+    local recruited=0
+    for _,v in ipairs(j.herd or {}) do
+        if v:IsValid() then
+            if v._calledOnHer then recruited=recruited+1 end
+            v:Remove()
+        end
+    end
+    if j.herd then out("HERD",j.name,j.index,"recruited="..recruited) end
     local lost=j.maxhp-math.min(j.lowest,a.components.health.currenthealth)
     local r={outcome=outcome,time=GetTime()-j.start,lost=j.lost,taken=j.taken,given=j.given,
         windups=j.windups,dodged=j.dodged,lowest=j.lowest}
@@ -158,6 +170,17 @@ local function start(i)
     current=j
     TheSim:SetTimeScale(cfg.timescale or 2)
     local c=CASES[j.name] or {}
+    j.herd=nil
+    for k=1,c.herd or 0 do
+        j.herd=j.herd or {}
+        local mate=SpawnPrefab("beefalo")
+        mate.entity:SetCanSleep(false)
+        -- About 11 from the angry one (spawned 7 out at angle 0), 18 from her.
+        local t=(k-2)*.35
+        mate.Physics:Teleport((origin+Vector3(18*math.cos(t),0,18*math.sin(t))):Get())
+        mate:ListenForEvent("newcombattarget",function(_,data) if data and data.target==a then mate._calledOnHer=true end end)
+        j.herd[#j.herd+1]=mate
+    end
     for k=1,cfg.count or 1 do
         local angle=(k-1)*1.3
         local v=SpawnPrefab(c.prefabs and c.prefabs[(k-1)%#c.prefabs+1] or j.name)

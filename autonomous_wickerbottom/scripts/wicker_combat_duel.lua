@@ -165,6 +165,10 @@ local function watch(h,v,p)
 end
 
 -- Can it hurt her from this state? A disarm takes her weapon, not health.
+-- How long she leads a creature away from its idle herd before fighting
+-- where she stands.
+local LURE_SECONDS=20
+
 local function threatening(v,p)
     if not Profiles.Danger(v,p) or Profiles.Recovering(v,p) then return false end
     local move=Profiles.Move(v,p)
@@ -243,6 +247,11 @@ function Duel.Assess(h,v,p,kit)
     local fighting=h.duel and h.duel.v==v
     local floor=health.maxhealth*Stance.Floor(v)
     if Stance.Flees(v) and Duel.Outruns(actor,v) then return nil,"survive" end
+    -- Idle herd mates within call: one hit brings five more (a beefalo herd,
+    -- frogs). Walk away instead while she can, unless she was sent for it.
+    if not fighting and not Stance.Hunted(v) and Profiles.Recruits(v,p)>0 and Duel.Outruns(actor,v) then
+        return nil,"recruits"
+    end
     -- The estimate already carries one opening hit as slack. Mid-fight she
     -- leaves while one more leaked hit would still keep her above the floor,
     -- unless it outruns her: then the back she would turn takes every bite,
@@ -323,6 +332,27 @@ function Duel.Assess(h,v,p,kit)
         end
         if ready<9*FRAMES and distance<radius+.2 and not actor.sg:HasStateTag("abouttoattack") then
             return {stage="wait",why="its next attack is due before her swing lands",delay=math.max(FRAMES,ready)}
+        end
+    end
+    -- Idle herd mates within call of it and no outrunning them (a beefalo
+    -- herd runs 7): no swing yet. Lead it away from them, dodging as usual,
+    -- until a hit would call nobody (herd round b3: three beefalo joined
+    -- every fight started beside the herd, one left her at 9 health).
+    if p.recruits and v.components.combat.target==actor and not danger then
+        local n,centre=Profiles.Recruits(v,p)
+        local lure=h.duelLure
+        if n>0 then
+            if not lure or lure.v~=v then lure={v=v,since=GetTime()}; h.duelLure=lure end
+            if GetTime()-lure.since<LURE_SECONDS then
+                local away=here-centre
+                if away:LengthSq()<.01 then away=here-there end
+                if away:LengthSq()<.01 then away=Vector3(1,0,0) end
+                local goal=here+away:GetNormalized()*6
+                if clearLeg(actor,here,goal,{}) then
+                    local held=actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
+                    return {stage="lure",point=goal,cane=kit.cane and held~=kit.cane and kit.cane or nil}
+                end
+            end
         end
     end
     -- Gear changes are instant; inside its recovery they are safe too.
@@ -446,6 +476,20 @@ function Duel.Work(h,v,kitFor)
         local issued=GetTime()
         a.validfn=function()
             return v:IsValid() and not threatening(v,p) and GetTime()-issued<.35
+        end
+    elseif plan.stage=="lure" then
+        if plan.cane then
+            local picker=actor.components.playeractionpicker
+            local equip=h.findAction(picker:GetInventoryActions(plan.cane,false),ACTIONS.EQUIP)
+                or h.findAction(picker:GetInventoryActions(plan.cane,true),ACTIONS.EQUIP)
+            if equip then actor:PushBufferedAction(equip) end
+        end
+        a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,plan.point)
+        a.wickerStep="DUEL_LURE"
+        -- Short legs: a windup replaces the walk with the dodge at once.
+        local issued=GetTime()
+        a.validfn=function()
+            return v:IsValid() and not Profiles.Danger(v,p) and GetTime()-issued<.5
         end
     elseif plan.stage=="space" then
         if plan.cane then

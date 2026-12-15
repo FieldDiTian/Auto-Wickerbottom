@@ -274,18 +274,7 @@ end
 -- Idle kin a hit on e would call to her (frog ShareTarget: up to 5 within
 -- 30, 40 in spring). In a frog rain there always are: each swing grows the
 -- fight (group round g4: 5 frogs killed, 54 bites taken in 150 s).
-function Group.Recruits(v,p)
-    p=p or Profiles.Get(v)
-    if not p or not p.recruits then return 0 end
-    local pos=v:GetPosition()
-    local range=SpringCombatMod and SpringCombatMod(p.recruits) or p.recruits
-    local n=0
-    for _,o in ipairs(TheSim:FindEntities(pos.x,0,pos.z,range,{p.kin or v.prefab},omit)) do
-        local c=o.components
-        if o~=v and alive(o) and c.combat and not c.combat.target and not (c.sleeper and c.sleeper:IsAsleep()) then n=n+1 end
-    end
-    return n
-end
+function Group.Recruits(v,p) return Profiles.Recruits(v,p) end
 
 -- Is there a way out? The widest opening between the creatures around her
 -- (within 10 m) must leave room to run: 120 degrees. Surrounded, the retreat
