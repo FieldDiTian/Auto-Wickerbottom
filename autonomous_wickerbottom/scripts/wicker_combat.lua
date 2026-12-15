@@ -18,7 +18,8 @@ local function liveEnemy(actor,v,hunting,pond,recentHound,bird,boss)
     local c=v.components
     if v.prefab=="pigman" and v:HasTag("werepig") and require("wicker_pig_claims").Protected(v) then return false end
     return c.health and not c.health:IsDead() and not c.health:IsInvincible() and c.combat and
-        (bird or c.combat.target==actor or not c.combat.target and (hunting and v.prefab=="pigman" and v:HasTag("werepig")
+        (bird or c.combat.target==actor or require("wicker_combat_stance").Hunted(v)
+            or not c.combat.target and (hunting and v.prefab=="pigman" and v:HasTag("werepig")
             or pond and (v.prefab=="frog" or v.prefab=="mosquito") or recentHound and v.prefab=="hound"))
         and not (c.sleeper and c.sleeper:IsAsleep()) and not (c.freezable and c.freezable:IsFrozen())
         and not c.damagereflect and not c.explosive and not c.combat.redirectdamagefn and not c.combat.areahitrange
@@ -404,6 +405,87 @@ function Combat.Group(h,min)
     return false
 end
 
+-- Can the Guide holder order her to hunt v? A creature that fights back,
+-- is not hers or a player's, and has a playbook when it is a boss.
+function Combat.Huntable(actor,v)
+    if not v or not v:IsValid() or v==actor or protected(actor,v) or v:HasTag("brightmare_gestalt") then return false,"protected" end
+    local c=v.components
+    if not (c.health and c.combat) or c.health:IsDead() or c.health:IsInvincible() then return false,"not a creature" end
+    if (c.combat.defaultdamage or 0)<=0 then return false,"harmless" end
+    if v:HasTag("wall") or v:HasTag("structure") then return false,"structure" end
+    if c.damagereflect or c.explosive or c.combat.redirectdamagefn
+        or v:HasOneOfTags("explosive","reflectdamage","electricdamage","alwaysblock") then return false,"unsafe" end
+    if v.prefab=="pigman" and v:HasTag("werepig") and require("wicker_pig_claims").Protected(v) then return false,"protected" end
+    local p=require("wicker_combat_profiles").Get(v)
+    if v:HasTag("epic") and not (p and p.boss) then return false,"no playbook" end
+    if not actor.components.combat:CanTarget(v) and not (c.sleeper and c.sleeper:IsAsleep()) then return false,"untargetable" end
+    return true
+end
+
+-- The first move on a hunted creature that is not fighting her yet: her
+-- best armor and weapon for it, then the stock ATTACK, which walks her in.
+-- Once it answers, the duel or group director takes the fight.
+function Combat.HuntOpen(h,v,valid)
+    local actor=h.actor
+    local c=actor.components
+    if c.rider and c.rider:IsRiding() then return false,"riding" end
+    -- Far off (a boss wanders once it drops her): walk up to it first.
+    local d=math.sqrt(actor:GetDistanceSqToInst(v))
+    if d>30 then
+        local here,there=actor:GetPosition(),v:GetPosition()
+        local goal=there+(here-there):GetNormalized()*12
+        local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,goal)
+        a.wickerStep="HUNT_APPROACH"
+        local issued=GetTime()
+        a.validfn=function() return (not valid or valid()) and v:IsValid() and GetTime()-issued<4 end
+        h.submit(a)
+        return true
+    end
+    local items=c.inventory:FindItems(function(i) return (i.components.weapon or i.components.armor) and canSpend(h,i) end)
+    local plan=chooseWeapon(actor,v,items,true,true,true,20,40)
+    if not plan or plan.dart then return false,"no weapon" end
+    local enemy=v.components.combat
+    local raw=enemy:CalcDamage(actor,enemy:GetWeapon()) or 0
+    local best={}
+    for _,i in ipairs(items) do
+        local eq=i.components.equippable
+        local slot=eq and eq.equipslot
+        if i.components.armor and (slot==EQUIPSLOTS.HEAD or slot==EQUIPSLOTS.BODY) and swappable(actor,i) then
+            local n=absorbs(i,v,enemy:GetWeapon(),math.max(1,raw))
+            if not best[slot] or n>best[slot].n then best[slot]={item=i,n=n} end
+        end
+    end
+    local gear
+    for _,slot in ipairs({EQUIPSLOTS.BODY,EQUIPSLOTS.HEAD}) do
+        local b=best[slot]
+        if not gear and b and b.n>0 and not b.item.components.equippable:IsEquipped()
+            and not require("wicker_amulet").Is(b.item) then gear=b.item end
+    end
+    if not gear and c.combat:GetWeapon()~=plan.weapon then gear=plan.weapon end
+    local a
+    if gear then
+        local picker=c.playeractionpicker
+        a=h.findAction(picker:GetInventoryActions(gear,false),ACTIONS.EQUIP)
+            or h.findAction(picker:GetInventoryActions(gear,true),ACTIONS.EQUIP)
+        if not a then return false,"cannot equip" end
+        a.wickerStep="HUNT_EQUIP"
+    else
+        a=BufferedAction(actor,v,ACTIONS.ATTACK)
+        a.wickerStep="HUNT_STRIKE"
+        a.wickerEffect=false
+        a.wickerCombat={target=v,weapon=plan.weapon}
+        local native=a.validfn
+        a.validfn=function(act)
+            if native and not native(act) then return false end
+            return (not valid or valid()) and v:IsValid() and not v.components.health:IsDead()
+                and c.combat:GetWeapon()==plan.weapon
+        end
+    end
+    a.wickerDuelTarget=v
+    h.submit(a)
+    return true
+end
+
 function Combat.FedKit(h,pig)
     return singleStrikeKit(h,pig,true)
 end
@@ -510,6 +592,9 @@ function Combat.Work(h,target,forHunt)
     if not hunting and target then
         local grouped,acted,why,delay,signal=Combat.Group(h)
         if grouped then return acted,why,delay,signal end
+        -- Survival first: any creature she can outrun is left, not fought.
+        if require("wicker_combat_stance").Flees(target)
+            and require("wicker_combat_duel").Outruns(h.actor,target) then return false end
         local timing=require("wicker_combat_timing")
         if timing.Kind(target) then
             if target.prefab=="pigman" and (h.manurePig==target or

@@ -16,7 +16,12 @@ function Pursuit.Active(actor,v)
         or c.freezable and c.freezable:IsFrozen() or require("wicker_brightshade").Frozen(v) then return false end
     local hit=v==actor._wickerLastAttacker and actor._wickerHitTime or -math.huge
     local now=GetTime()
-    if c.combat.target~=actor and now-hit>=2 then return false end
+    -- A creature the Guide holder ordered hunted stays a pursuer between its
+    -- bites once it has come after her: a tallbird drops her as a target
+    -- after each one. Before that the hunt order opens on it (a pig never
+    -- turns on her until struck).
+    local hunted=v==actor._wickerPursuer and require("wicker_combat_stance").Hunted(v)
+    if c.combat.target~=actor and now-hit>=2 and not hunted then return false end
     local d=actor:GetPosition():Dist(v:GetPosition())
     if d>(v==actor._wickerPursuer and RETAIN or Pursuit.range) then return false end
     local watch=actor._wickerPursuitWatch or setmetatable({},{__mode="k"})

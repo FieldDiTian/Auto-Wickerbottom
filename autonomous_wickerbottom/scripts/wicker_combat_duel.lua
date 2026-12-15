@@ -13,7 +13,10 @@ local Duel={}
 local omit={"INLIMBO","FX","NOCLICK","playerghost"}
 local MARGIN=.6         -- clearance past the threat radius at the end of a dodge
 local EDGE=.6           -- closer than her reach minus this, she backs off to the edge
-local FLOOR=.35         -- leave the fight below this share of health
+-- The share of health she leaves at comes from the Guide's combat stance
+-- (wicker_combat_stance: hold 20%, balanced 35%, survival first 60%, a
+-- hunted creature 30%).
+local Stance=require("wicker_combat_stance")
 
 function Duel.Profile(v)
     local p=Profiles.Get(v)
@@ -238,13 +241,14 @@ function Duel.Assess(h,v,p,kit)
     if refused then return nil,refused end
     local loss=Duel.Estimate(p,kit,count)
     local fighting=h.duel and h.duel.v==v
-    local floor=health.maxhealth*FLOOR
+    local floor=health.maxhealth*Stance.Floor(v)
+    if Stance.Flees(v) and Duel.Outruns(actor,v) then return nil,"survive" end
     -- The estimate already carries one opening hit as slack. Mid-fight she
     -- leaves while one more leaked hit would still keep her above the floor,
     -- unless it outruns her: then the back she would turn takes every bite,
     -- and the dodge is the safer of the two (duel trials: koalefant and
     -- tallbird killed her on the way out, never in the duel).
-    if health.currenthealth-(kit.armored or kit.hit)<=floor or not fighting and health.currenthealth-loss<floor then
+    if health.currenthealth-(kit.armored or kit.hit)<=floor or not fighting and not Stance.Stands(v) and health.currenthealth-loss<floor then
         -- Staying needs room for one more leak: a bishop's 60 at 65 health
         -- killed her in the duel she kept up (duel round r5).
         if Duel.Outruns(actor,v) or health.currenthealth<=(kit.armored or kit.hit)*1.5 then return nil,"estimate" end

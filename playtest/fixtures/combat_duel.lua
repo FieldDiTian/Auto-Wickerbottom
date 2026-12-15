@@ -15,6 +15,8 @@ assert(a,"no server-controlled Wickerbottom")
 local brain=a._wickerBrain
 assert(brain,"brain not running")
 local Profiles=require("wicker_combat_profiles")
+-- The Guide's combat stance for every trial (hold, normal, survive).
+assert(require("wicker_combat_stance").Set(cfg.stance or "normal"))
 
 local function out(...)
     local parts={}

@@ -134,7 +134,7 @@ function Survivor:OnSave()
     for _,id in ipairs(pigRefs) do combined[#combined+1]=id end
     local village,villageRefs=PigVillage.Save(self)
     for _,id in ipairs(villageRefs or {}) do combined[#combined+1]=id end
-    return {swap=self.swap,offline=self.offline,moveOrder=Move.Intent(self.moveOrder),standby=self.standby,preferredDishes=self.preferredDishes,playerDishes=self.playerDishes,playerPins=self.playerPins,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
+    return {swap=self.swap,offline=self.offline,moveOrder=Move.Intent(self.moveOrder),standby=self.standby,combatStance=self.combatStance,preferredDishes=self.preferredDishes,playerDishes=self.playerDishes,playerPins=self.playerPins,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
         craftPermissions=self.craftPermissions,craftSerial=self.craftSerial,
         player=record,references=refs,history=self.history,incidents=self.incidents,reading=self.reading,
         timberSites=self.timberSites,bookLoans=BookShelf.Save(self),bookHarvest=self.bookHarvest,bookHarvestSerial=self.bookHarvestSerial,saltTransfer=self.saltTransfer,stonePantry=self.stonePantry,
@@ -157,6 +157,7 @@ function Survivor:OnLoad(data)
     self.playerOrder=data and data.playerOrder
     self.standby=data and data.standby
     if self.standby then self.standby.arrived=nil end
+    self.combatStance=data and data.combatStance
     self.orderQueue=data and data.orderQueue or {}
     self.robot=data and data.robot
     require("wicker_order_queue").Restore(self)

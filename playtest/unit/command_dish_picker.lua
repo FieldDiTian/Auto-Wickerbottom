@@ -96,6 +96,7 @@ TheNet={IsDedicated=function() return false end}
 guide.AddComponent=noop
 guide.DoTaskInTime=noop
 function net_bool() return {set=noop,value=function() return false end} end
+function net_tinybyte() return {set=noop,value=function() return 0 end} end
 guide.AddTag=noop
 guide.components.aoetargeting={SetRange=noop,SetAllowWater=noop,SetDeployRadius=noop,reticule={}}
 guide.components.spellbook={SetRadius=noop,SetFocusRadius=noop,SetOnOpenFn=noop,SetOnCloseFn=noop,

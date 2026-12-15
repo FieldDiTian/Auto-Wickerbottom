@@ -27,6 +27,9 @@ function DynamicPosition:GetPosition() return self.local_pt end
 function net_bool()
     return {value=function(self) return self.v end, set=function(self,v) self.v=v end}
 end
+function net_tinybyte()
+    return {v=0, value=function(self) return self.v end, set=function(self,v) self.v=v end}
+end
 TheWorld = {ismastersim=true, Map={CanCastAtPoint=function(_,pos,always,water,radius)
     assert(not always and not water and radius==0)
     return pos.z >= 0
@@ -102,6 +105,7 @@ player.components.playeractionpicker={
 }
 local issued,rpcs,handlers={}, {}, {}
 function net_bool() local n={v=false}; function n:set(v) self.v=v end; function n:value() return self.v end; return n end
+function net_tinybyte() local n={v=0}; function n:set(v) self.v=v end; function n:value() return self.v end; return n end
 package.loaded.wicker_books={Rules={book_silviculture=true}}
 package.loaded.wicker_player_orders={Issue=function(who,tool,kind,args)
     assert(who==player and tool==quill)
@@ -294,10 +298,28 @@ handlers.aim(player,quill,"read",0,"book_silviculture",3,4)
 pc:DoAction(groundAction(cursor,quill),quill)
 finish("read")
 assert(issued[n+2].args.book=="book_silviculture")
-choose(slot.battle)
+choose(slot.battle,1)
 assert(not pc:IsAOETargeting() and #rpcs==1 and rpcs[1].name=="issue","combat preparation is immediate")
 handlers.issue(player,unpack(rpcs[1].args,1,7))
 assert(issued[#issued].kind=="battle")
+-- The combat menu: a stance is set at once, marked current, and a hunt aims.
+do
+    local menu=wheel.items[slot.battle].nestedwheel.items
+    assert(#menu==5,"prepare, three stances and hunt")
+    local before=#rpcs
+    choose(slot.battle,2)
+    assert(not pc:IsAOETargeting() and #rpcs==before+1 and rpcs[#rpcs].name=="issue","a stance is immediate")
+    handlers.issue(player,unpack(rpcs[#rpcs].args,1,7))
+    assert(issued[#issued].kind=="stance" and issued[#issued].args.mode=="hold")
+    quill._wickerStance:set(1)
+    choose(slot.battle,3)
+    handlers.issue(player,unpack(rpcs[#rpcs].args,1,7))
+    assert(issued[#issued].args.mode=="normal")
+    choose(slot.battle,5)
+    assert(pc:IsAOETargeting(),"a hunt aims at the creature")
+    assert(aoe:GetRange()>1000,"a hunt can be marked anywhere on screen")
+    pc:CancelAOETargeting()
+end
 -- Stand-by aims a post; while she stands by the same button ends it at once.
 -- Logging out also aims the spot where she should leave.
 do

@@ -23,7 +23,7 @@ local commands = {
     {"manure_menu", "粪肥", "Manure", "poop.tex"},
     {"bulbs", "补充荧光果", "Restock light bulbs", "lightbulb.tex"},
     {"axe_menu", "开采、砍伐和挖掘", "Mining, chopping and digging", "axe.tex"},
-    {"battle", "做好战斗准备", "Prepare for combat", "spear.tex"},
+    {"battle_menu", "战斗", "Combat", "spear.tex"},
     {"read_menu", "读书", "Read a book", "book_silviculture.tex"},
     {"manage_menu", "查看或撤回指令", "View or cancel order", "papyrus.tex"},
 }
@@ -50,6 +50,14 @@ local submenus = {
         {"avoid_area", "以后干活和走路都避开这里（半径一格地皮，再标一次取消）", "Keep out of this spot for work and walking (one turf; mark again to clear)", "trap_teeth.tex"},
         {"collect", "收纳并整理这里的物品（半径一格地皮；背包直接背上）", "Collect and put away the items here (one turf; a backpack is worn)", "backpack.tex"},
         {"report", "报告异常（保存奶奶的决策记录）", "Report issue (save her decision trace)", "featherpencil.tex"},
+    },
+    -- Combat: gear up, the stance every fight follows, and a hunt order.
+    battle_menu = {
+        {"battle", "做好战斗准备（备齐武器和护甲）", "Prepare for combat (weapons and armor)", "spear.tex"},
+        {"stance", "坚守阵地：遇敌就地迎战，血量低于两成才撤", "Hold ground: stand and fight; leave only below 20% health", "wall_stone_item.tex", choice="hold"},
+        {"stance", "标准：打得过就打，打不过就撤", "Balanced: fight what she can beat, leave the rest", "armorwood.tex", choice="normal"},
+        {"stance", "优先存活：能跑就跑，每口都躲", "Survival first: run whenever she can, dodge every bite", "bandage.tex", choice="survive"},
+        {"hunt", "讨伐目标：标记一只敌对生物，她去把它打死", "Hunt a target: mark a hostile creature for her to kill", "spear_wathgrithr.tex"},
     },
     farm_menu = {
         {"till", "锄这片田", "Till this area", "golden_farm_hoe.tex"},
@@ -119,6 +127,11 @@ local function orderArgs(player,kind,quantity,book,item)
         args.book = book
     elseif kind == "beefalo" and book and book ~= "" then
         args.tendency = book
+    elseif kind == "stance" then
+        if not require("wicker_combat_stance").Valid(book) then
+            return nil,"请选择战斗姿态 / Choose a combat stance"
+        end
+        args.mode = book
     end
     return args
 end
@@ -375,6 +388,9 @@ local iconFit = {
     bulbs = {101, -2, 9},
     chop = {82, -1, 9},
     battle = {61, -1, 2},
+    battle_menu = {61, -1, 2},
+    stance = {68, 0, 3},
+    hunt = {70, 0, 3},
     read = {79, -3, 2},
     manage_menu = {69, -2, 6},
     move = {74, 0, 4},
@@ -491,6 +507,18 @@ local function refreshLibrary(ticket, names, ranges, ready)
     end
 end
 
+-- The Guide replicates the combat stance (1 hold, 2 balanced, 3 survival
+-- first); the menu marks the current one.
+local function relabelStance(inst)
+    local buttons = inst._wickerStanceButtons
+    if not buttons then return end
+    local i = inst._wickerStance and inst._wickerStance:value() or 0
+    local current = require("wicker_combat_stance").Order[i] or "normal"
+    for mode,child in pairs(buttons) do
+        child.label = child.title .. (mode==current and label("（当前）"," (current)") or "")
+    end
+end
+
 -- The Guide replicates whether she is standing by. Its button then reads
 -- End stand-by and ends it without aiming.
 standingBy = function(inst)
@@ -547,6 +575,11 @@ local function attachMenu(button, parent, rows, inst, index, casts)
             require("wicker_quill_dialogs").Choose(inst,kind,send,catalog,choice)
         end
         if kind=="standby" then inst._wickerStandbyButton = child end
+        if kind=="stance" then
+            child.title = child.label
+            inst._wickerStanceButtons = inst._wickerStanceButtons or {}
+            inst._wickerStanceButtons[choice] = child
+        end
         if kind=="swap" then inst._wickerSwapButton = child end
     end
     if parent=="manage_menu" then
@@ -556,6 +589,18 @@ local function attachMenu(button, parent, rows, inst, index, casts)
             local nativeClick = widget.onclick
             widget.onclick = function(...)
                 relabelStandby(inst)
+                return nativeClick(...)
+            end
+        end
+    end
+    if parent=="battle_menu" then
+        relabelStance(inst)
+        local draw = button.postinit
+        button.postinit = function(widget)
+            draw(widget)
+            local nativeClick = widget.onclick
+            widget.onclick = function(...)
+                relabelStance(inst)
                 return nativeClick(...)
             end
         end
@@ -577,6 +622,7 @@ end
 
 function Quill.Configure(inst)
     inst._wickerStandby = net_bool(inst.GUID, "wicker_quill.standby", "wickerstandbydirty")
+    inst._wickerStance = net_tinybyte(inst.GUID, "wicker_quill.stance", "wickerstancedirty")
     if TheWorld.ismastersim then
         inst:DoTaskInTime(0, function(quill) require("wicker_player_orders").TrackGuide(quill) end)
     end

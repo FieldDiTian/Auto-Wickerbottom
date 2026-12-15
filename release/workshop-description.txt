@@ -29,7 +29,8 @@ mod 已在 GitHub 开源：[url=https://github.com/FieldDiTian/Auto-Wickerbottom
 玩家可以右键机器人打开她的背包，拿走或递给她物品（Shift 点击直接拿进自己的物品栏，装备也能取下或替换）。机器人会优先使用身上的物品。
 
 [h2]季节、饱食度、理智、战斗[/h2]
-机器人会自己维持三维并躲避怪物。不同季节会使用对应的衣物和暖石，衣物耐久低时会自己修补。会自己躲避亮茄，boss 袭击时会自己跑出家的范围，安全后再回来。一件家务卡住超过 40 秒（比如缺材料），她会先去做别的，东西到了再接着做。
+机器人会自己维持三维。不同季节会使用对应的衣物和暖石，衣物耐久低时会自己修补。会自己躲避亮茄，boss 袭击时会自己跑出家的范围，安全后再回来。
+战斗时她看怪物的攻击前摇闪避（需要时换上步行手杖），抓后摇反击；被猎犬、蜘蛛、杀人蜂等成群围住时会同时躲开几个前摇、先打最快能打死的那只；青蛙雨里不和青蛙纠缠，绕开走，被打掉的东西事后捡回。指南的战斗菜单可以设置战斗姿态（坚守阵地 / 标准 / 优先存活），也可以标记一只怪让她去讨伐。一件家务卡住超过 40 秒（比如缺材料），她会先去做别的，东西到了再接着做。
 
 [h2]bug 反馈[/h2]
 直接在创意工坊评论即可。mod 还在开发过程中，遇到机器人的行为 bug 请具体描述她在做什么、为什么卡住，最好附上指南里放大镜显示的状态，方便我复现。
@@ -69,7 +70,8 @@ On her own she fills the whole bed first, one or two crops per batch, in-season 
 Right-click her to open her inventory and take or give items (Shift-click sends an item to your inventory; worn gear can be taken or swapped). She uses what she carries first.
 
 [h2]Seasons, hunger, sanity, combat[/h2]
-She keeps her stats up and avoids monsters, wears seasonal clothing and a Thermal Stone, and repairs worn clothing. She avoids Brightshades and leaves the base during boss raids, returning once it is safe. If a chore is stuck for 40 seconds, she does something else and resumes it later.
+She keeps her stats up, wears seasonal clothing and a Thermal Stone, and repairs worn clothing. She avoids Brightshades and leaves the base during boss raids, returning once it is safe.
+In a fight she reads each monster's windup and steps out of it (switching to the Walking Cane when she needs the speed), then strikes during its recovery. Surrounded by hounds, spiders or killer bees, she clears several windups at once and goes for whatever dies fastest. In a frog rain she walks around the frogs instead of fighting them and picks up whatever they knocked out of her pack. The Guide's combat menu sets her stance (Hold ground / Balanced / Survival first) and can mark a creature for her to hunt down. If a chore is stuck for 40 seconds, she does something else and resumes it later.
 
 [h2]Bug reports[/h2]
 Comment on the Workshop page. The mod is still in development. For behavior bugs, describe what she was doing and where she got stuck; the status shown under the magnifier in the Guide helps a lot.

@@ -308,4 +308,36 @@ assert(plan.stage=="dodge")
 Group.Release(h)
 assert(next(b.listeners.newstate)==nil,"release detaches every watcher")
 
+-- Combat stances from the Guide, and the hunted creature's own floor.
+local Stance=require("wicker_combat_stance")
+TheWorld.components={wicker_survivor={}}
+STRINGS=STRINGS or {NAMES={}}
+assert(Stance.Get()=="normal" and Stance.Floor()==.35)
+reset()
+local sp1=creature("spider",2,0,5) creature("spider",-1,2,5)
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan,"balanced: two spiders at full health are fought")
+assert(Stance.Set("survive") and Stance.Get()=="survive" and not Stance.Brawls())
+plan,why=Group.Assess(h,engaged(),kitFor()())
+assert(plan==nil and why=="survive","survival first: a group she outruns is left at full health")
+-- A hunted creature in the group keeps her in it whatever the stance.
+local order={kind="hunt",id=7}
+TheWorld.components.wicker_survivor.playerOrder=order
+require("wicker_command_hunt").Bind(order,sp1)
+assert(Stance.Hunted(sp1) and Stance.Floor(sp1)==.3)
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan,"the hunt goes on in survival first")
+TheWorld.components.wicker_survivor.playerOrder=nil
+-- Hold ground: 40 health against spiders she outruns is still a fight;
+-- below a fifth of her health she leaves.
+assert(Stance.Set("hold"))
+hp.currenthealth=40
+plan=Group.Assess(h,engaged(),kitFor()())
+assert(plan,"hold ground fights on at 40 of 125")
+hp.currenthealth=20
+plan,why=Group.Assess(h,engaged(),kitFor()())
+assert(plan==nil and why=="estimate","below 20% even hold ground leaves")
+assert(not Stance.Set("berserk") and Stance.Get()=="hold")
+assert(Stance.Set("normal") and TheWorld.components.wicker_survivor.combatStance==nil,"balanced is stored as no setting")
+
 print("PASS group: double windup with cane, ready-company step, fewest-hits and stun-lock targets, safe swing, armor, leave rule, reflex and release")

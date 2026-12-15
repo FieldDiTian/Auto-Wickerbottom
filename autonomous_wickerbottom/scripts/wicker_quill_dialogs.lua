@@ -230,6 +230,9 @@ function Dialogs.Choose(quill, kind, sendOrder, catalog, choice)
     elseif kind == "beefalo" then
         d.tendency = choice
         send(d)
+    elseif kind == "stance" then
+        d.book = choice
+        send(d)
     elseif kind == "cook" then
         catalog(quill,serial)
     elseif kind == "map_move" then

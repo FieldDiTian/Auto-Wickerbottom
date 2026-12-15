@@ -221,6 +221,15 @@ function Brain:Step()
     self.safetyOverride=control.hold
     local directedAlive=control.directed
     danger=danger or control.danger
+    -- A hunt order is a fight: once something is on her, the danger task's
+    -- duel and group directors run it, as in any other fight. Clearing the
+    -- danger let each bite's health-drop override flip the fight between
+    -- the two tasks and cut her dodges short (a tallbird hunt cost 90
+    -- health; the same tallbird met as a pursuer cost none).
+    local order=owner.playerOrder
+    if directedAlive and danger=="pursuit" and order and order.kind=="hunt" and not order.cancel then
+        directedAlive=false
+    end
     if directedAlive then danger,threat,raid=nil,nil,nil end
     if danger or raid then WorkTravel.Reset(actor) end
     if (danger=="pond_animals" or danger=="brightshade") and self.flight and m.current and m.current.tier<5 and m.pending and m.pending.ok==nil then

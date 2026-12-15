@@ -63,6 +63,7 @@ end
 -- Below that every windup is dodged again. Group round g2: dodging every
 -- hound windup cost 4 to 11 bites in 90 s and killed one hound of three.
 local function cheapHit(actor,kit,v)
+    if not require("wicker_combat_stance").Brawls() then return false end
     local health=actor.components.health
     local hit=kit.hits and kit.hits[v]
     if not hit then return false end
@@ -323,18 +324,21 @@ function Group.Assess(h,list,kit)
     local actor=h.actor
     local health=actor.components.health
     for _,e in ipairs(list) do read(actor,e,kit) end
-    local floor=health.maxhealth*FLOOR
+    local Stance=require("wicker_combat_stance")
+    local floor=health.maxhealth*Stance.Floor(nil,list)
     local loss,outruns=Group.Estimate(actor,list,kit)
     local fighting=h.group~=nil
     -- Leave while she can: below the floor, or a fight the estimate says she
     -- loses, but only from a group she outruns. Hounds and frogs catch her;
     -- turning her back to them takes every bite, the dodge takes few.
     local open=not Group.Surrounded(actor,list)
-    if outruns and (health.currenthealth<=floor or not fighting and health.currenthealth-loss<floor) and open then
+    if outruns and open and Stance.Flees(nil,list) then return nil,"survive" end
+    if outruns and (health.currenthealth<=floor or not fighting and not Stance.Stands(nil,list) and health.currenthealth-loss<floor) and open then
         return nil,"estimate"
     end
-    -- A fight that recruits more of them is left while she can outpace them.
-    if outruns and open and not (h.groupStayUntil and GetTime()<h.groupStayUntil) then
+    -- A fight that recruits more of them is left while she can outpace them
+    -- (a frog rain is not a fight to hold; a hunted frog is still fought).
+    if outruns and open and not Stance.HuntedIn(list) and not (h.groupStayUntil and GetTime()<h.groupStayUntil) then
         for _,e in ipairs(list) do
             if e.p.recruits and Group.Recruits(e.v,e.p)>0 then return nil,"recruits" end
         end

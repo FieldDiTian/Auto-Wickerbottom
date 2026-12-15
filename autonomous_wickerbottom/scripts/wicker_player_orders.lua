@@ -27,6 +27,7 @@ local tasks={
     beefalo={label="照料牛 / Care for beefalo",worker=chores},
     cook={label="按玩家的菜单做饭 / Cook the player’s menu",worker="wicker_command_cook"},
     collect={label="收纳整理 / Collect and put away",worker="wicker_command_collect"},
+    hunt={label="讨伐 / Hunt",worker="wicker_command_hunt"},
 }
 local location=require("wicker_command_area").Targeted
 local Training=require("wicker_beefalo_training")
@@ -67,6 +68,8 @@ local function status(o)
     elseif o.kind=="fertilize" then
         n=" · "..require("wicker_command_fertilize").ModeName(o.mode)
         if o.fertilized then n=n..string.format(" · 已施 %d 株 / %d fertilized",o.fertilized,o.fertilized) end
+    elseif o.kind=="hunt" then
+        n=require("wicker_command_hunt").Status(o)
     elseif o.kind=="bulbs" then
         n=n.." 已入冰箱 / chilled"
         if o.awaySession then n=n.." · 洞穴行程中 / On cave expedition" end
@@ -154,7 +157,8 @@ end
 -- Vitals and the active survival drive, from the robot kernel.
 local function vitals()
     local ok,line=pcall(function() return require("robot/kernel").Status() end)
-    return ok and line and line~="" and (" ｜ "..line) or ""
+    local stance=" ｜ 战斗姿态 / Stance: "..require("wicker_combat_stance").Label()
+    return (ok and line and line~="" and (" ｜ "..line) or "")..stance
 end
 Orders.Vitals=vitals
 
@@ -173,11 +177,26 @@ function Orders.TrackGuide(quill)
     guides[quill]=true
     local net=quill._wickerStandby
     if net then net:set(state() and state().standby~=nil or false) end
+    if quill._wickerStance then quill._wickerStance:set(stanceIndex()) end
 end
 function Orders.SyncStandby()
     local on=state() and state().standby~=nil or false
     for quill in pairs(guides) do
         if quill:IsValid() and quill._wickerStandby then quill._wickerStandby:set(on) end
+    end
+end
+
+-- Every Guide carries the stance index so its combat menu marks the current one.
+local function stanceIndex()
+    local Stance=require("wicker_combat_stance")
+    local mode=Stance.Get()
+    for i,m in ipairs(Stance.Order) do if m==mode then return i end end
+    return 2
+end
+function Orders.SyncStance()
+    local i=stanceIndex()
+    for quill in pairs(guides) do
+        if quill:IsValid() and quill._wickerStance then quill._wickerStance:set(i) end
     end
 end
 
@@ -254,7 +273,7 @@ end
 -- the same queue, pre-emption and workers as a Guide order.
 local SCRIPTED={standby=true,end_standby=true,offline=true,till=true,chop=true,mine=true,dig=true,tend=true,plant=true,water=true,harvest=true,read=true,
     fertilize=true,pasture_manure=true,bulbs=true,battle=true,beefalo=true,cook=true,
-    move=true,cancel=true,status=true,home_area=true,avoid_area=true,collect=true}
+    move=true,cancel=true,status=true,home_area=true,avoid_area=true,collect=true,stance=true,hunt=true}
 function Orders.Scripted(userid,kind,args)
     local owner=state()
     if not owner or not (TheNet and TheNet.IsDedicatedOfflineCluster and TheNet:IsDedicatedOfflineCluster()) then
@@ -299,6 +318,20 @@ function issue(owner,player,quill,kind,args)
         wake(actor)
         return true,added and "已标记避开区域：以后干活和走路都绕开这一格 / Marked: she keeps out of this spot"
             or "已取消这个避开区域 / Keep-out spot cleared"
+    end
+    if kind=="stance" then
+        local Stance=require("wicker_combat_stance")
+        if type(args)~="table" or not Stance.Set(args.mode) then
+            return false,"请选择坚守阵地、标准或优先存活 / Choose Hold ground, Balanced or Survival first"
+        end
+        Orders.SyncStance()
+        wake(actor)
+        local notes={
+            hold="遇敌就地迎战，血量低于两成才撤 / She stands and fights; she leaves only below 20% health",
+            normal="打得过就打，血量低于三成半就撤 / She fights what she can beat and leaves below 35% health",
+            survive="能跑掉的战斗一律撤离，每口都躲，血量低于六成就撤 / She leaves every fight she can outrun, dodges every bite and leaves below 60% health",
+        }
+        return true,"战斗姿态 / Combat stance: "..Stance.Label(args.mode).." · "..notes[args.mode]
     end
     if kind=="end_standby" then
         if not owner.standby then return false,"奶奶没有在待机 / She is not standing by" end
@@ -345,6 +378,16 @@ function issue(owner,player,quill,kind,args)
     if location[kind] then
         if not require("wicker_command_area").IsGround(args.x,args.z) then return false,"请选择可通行的地面 / Choose passable ground" end
         o.x,o.z=args.x,args.z
+    end
+    if kind=="hunt" then
+        local Hunt=require("wicker_command_hunt")
+        local v,why=Hunt.Find(actor,o.x,o.z)
+        if not v then
+            if why=="no playbook" then return false,"这个首领还没有对应的打法 / No playbook for this boss yet" end
+            if why=="protected" then return false,"不会攻击玩家、同伴或受保护的生物 / She will not attack players, companions or protected creatures" end
+            return false,"标记处附近没有可讨伐的敌对生物 / No hostile creature to hunt near the mark"
+        end
+        Hunt.Bind(o,v)
     end
     -- What the mark is on decides the fertilize mode: farm soil or wild plants.
     if kind=="fertilize" then o.mode=require("wicker_command_fertilize").Mode(o.x,o.z) end
@@ -554,6 +597,12 @@ function Orders.Work(h,s,o)
     end
     if acted then o.message,o.waited,o.waitingSeen=nil,nil,nil;return true end
     o.message=why or "等待执行下一步所需的物资或通路 / Waiting for supplies or access for the next step"
+    -- A fight's own wait (a cooldown, a windup to sit out) is short and
+    -- belongs to the fight: no patience clock, and its own wake signal.
+    if type(notice)=="table" and notice.signal then
+        o.waited,o.waitingSeen=nil,nil
+        return false,o.message,notice.delay,notice.signal
+    end
     -- An order that cannot take a single step for two minutes (a broken axe,
     -- no materials, no route) ends with its reason, so the queue, meals and
     -- home chores are not held up for days. Expeditions keep their own clocks.

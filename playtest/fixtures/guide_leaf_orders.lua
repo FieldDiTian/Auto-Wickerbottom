@@ -275,8 +275,15 @@ return function(ui)
     ui.flush("issue")
     assert(state.moveOrder and state.moveOrder.x==ui.cursor.x+300,"a far map point is accepted")
     state.moveOrder=nil
-    ui.choose(8);ui.flush("issue")
+    ui.choose(8,1);ui.flush("issue")
     run("battle","Waiting for gear or crafting materials")
+    -- Stances apply at once, need no queue slot and show in the status line.
+    ui.choose(8,4);ui.flush("issue")
+    assert(state.combatStance=="survive" and messages[#messages]:find("Survival first",1,true))
+    ui.choose(8,2);ui.flush("issue")
+    assert(state.combatStance=="hold")
+    ui.choose(8,3);ui.flush("issue")
+    assert(state.combatStance==nil and messages[#messages]:find("Balanced",1,true))
     AllPlayers=previousPlayers
     print("PASS every Guide leaf issues the expected real player order and reaches its worker; stack handover, cancellation, status, cookbook and tendencies")
 end
