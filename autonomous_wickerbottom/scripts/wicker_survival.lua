@@ -624,6 +624,8 @@ function Survival.BaseEmergency(house, reason, threat, home)
     local actor = house.actor
     if reason == "ghost" then return Ghost.Work(house) end
     if reason=="fire" then
+        local calm,calmWhy,calmDelay,calmSignal=require("wicker_combat_response").Fire(house)
+        if calm or calmSignal then return calm,calmWhy,calmDelay,calmSignal end
         local moved,why,delay,signal,blocked=Retreat.FireEscape(house,home)
         if moved then return true end
         if TheWorld.state.isnight and blocked and Dark.RequiresLight(actor) then

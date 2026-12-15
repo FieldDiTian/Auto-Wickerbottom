@@ -149,7 +149,10 @@ local function duelKit(h,v,p)
     -- Profiled bosses (bearger, dragonfly) carry per-move data for the duel.
     if not liveEnemy(actor,v,nil,nil,nil,nil,p.boss) then return nil,"not a live enemy" end
     if not clearLine(actor,v) then return nil,"no clear line" end
-    if c.rider and c.rider:IsRiding() or c.health.takingfiredamage
+    -- Burning beside a creature she is about to calm (an enraged dragonfly's
+    -- flames) is part of that fight: the dodge holds until the calm.
+    local burning=c.health.takingfiredamage and not (p.calm and p.calm(v))
+    if c.rider and c.rider:IsRiding() or burning
         or c.temperature and (c.temperature:IsFreezing() or c.temperature:IsOverheating()) then return nil,"her condition" end
     if p.class~="lock" and not isolated(actor,v) then return nil,"not isolated" end
     local items=Gear.Items(h)

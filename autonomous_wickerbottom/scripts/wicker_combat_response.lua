@@ -38,6 +38,23 @@ function Response.Boss(h,threat,boss)
     return false
 end
 
+-- Burning beside a creature that calming ends (an enraged dragonfly sets
+-- the ground alight and hits for 300 at 7 speed): calm it first when it is
+-- safe, before the walk out of the flames that it would catch (round r2:
+-- killed on the fire escape). Nothing when there is nothing to calm.
+function Response.Fire(h)
+    local Duel=require("wicker_combat_duel")
+    local busy,left=Duel.Committed(h)
+    if busy then return false,"calming it",math.max(FRAMES,left),"combat_cooldown" end
+    local v=h.actor._wickerPursuer or h.duel and h.duel.v
+    if not v then return false end
+    if Duel.Calm(h,v) then return true end
+    -- Not yet safe to calm: keep dodging it rather than walk out of the
+    -- flames in a line it catches.
+    if Duel.NeedsCalm(h,v) then return Combat.Work(h,v) end
+    return false
+end
+
 -- Pond animals (frogs, mosquitoes). raidLight() is the survival worker's
 -- raid lighting step and intent() the pond work she was doing (farm water),
 -- both owned by their tasks and asked for here in the original order.

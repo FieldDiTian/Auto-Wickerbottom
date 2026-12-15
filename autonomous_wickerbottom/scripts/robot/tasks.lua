@@ -153,8 +153,11 @@ task("bulb_expedition",{
 ---------------------------------------------------------------- Danger
 -- Every survive_<danger> option. Specific dangers add a member entry that
 -- inherits these fields.
+-- A committed combat step (a sleep read on an enraged boss) finishes before
+-- a switch to another survive task cancels it.
+local function committed(s) return s.combatCommitted end
 task(FAMILY,{precedence=6,guide=true,stallExempt=true,retreating=true,
-    goal="danger cleared"})
+    goal="danger cleared",dangerExempt=committed})
 local function member(danger,spec)
     catalog[FAMILY..danger]=setmetatable(spec,{__index=catalog[FAMILY]})
 end
@@ -165,7 +168,7 @@ member("fire",{retreatRetry=true})
 member("hot",{pursuitGuard=withdrawing})
 member("cold",{pursuitGuard=withdrawing})
 member("dark",{pursuitGuard=picking})
-task("giant_raid",{precedence=5,guide=true,stallExempt=true,retreating=true,retreatRetry=true,
+task("giant_raid",{precedence=5,guide=true,stallExempt=true,retreating=true,retreatRetry=true,dangerExempt=committed,
     goal=function(_,c) if not c.s.raid then return "local warning ended and the raid area stayed clear" end end})
 task("hound_shelter",{precedence=5,guide=true,stallExempt=true,retreating=true,interruptCause="hound warning"})
 task("emergency_ration",{precedence=5,guide=true,urgent=true,

@@ -117,7 +117,36 @@ list.bearger={class="rhythm",boss=true,cane=true,hit=33,hpw=4,leak=0,radius=7.5,
         local timer=v.components.timer
         if v:HasTag("hibernation") and not (timer and timer:TimerExists("Yawn")) then return "yawn" end
     end}
+-- Enraged (lavae all dead) it hits for 300 at 7 speed for 60 s; asleep it
+-- turns back at frame 16 of its sleep state (SGdragonfly "sleep"), so the
+-- duel puts it to sleep (calm) instead of fighting or running.
 list.dragonfly={class="rhythm",boss=true,cane=true,slide=true,hit=15,hpw=4,leak=0,
+    calm=function(v) return v.enraged==true end,
+    -- Seconds to its first damage on her at distance d, from the enrage and
+    -- pound states (measured, rounds c6-c8): transform_fire 1.40 s, then it
+    -- walks up (7) and pounds (can_ground_pound): pound_pre 0.60 s standing,
+    -- rings out to 6 from 3 frames into the pound (0.90 s), pound_post
+    -- 0.47 s. Only once it stands in pound_pre does distance clear the rings.
+    -- The flute (1.0 s) fits the enrage; the book (1.93 s) waits for the
+    -- gap after a swing (attack period 3 s).
+    calmRadius=6,
+    calmWindow=function(v,d)
+        local sg=v.sg
+        local name=sg and sg.currentstate.name
+        local t=sg and sg:GetTimeInState() or 0
+        local walk=math.max(0,d-6)/7
+        local swing=walk+15*FRAMES
+        local clear=d>6.5
+        if name=="transform_fire" then
+            return 1.4-t+walk+(v.can_ground_pound and .6+3*FRAMES or 15*FRAMES)
+        elseif name=="pound_pre" then
+            return .6-t+(clear and .9+.47+swing or 3*FRAMES)
+        elseif name=="pound" then
+            return clear and .9-t+.47+swing or 0
+        elseif name=="pound_post" then
+            return .47-t+swing
+        end
+    end,
     moves={attack={hit=15},pound_pre={hit=999,radius=6},pound={hit=26,radius=6}}}
 
 --   deerclops swipe (SGdeerclops "attack"): ice spikes from frame 31 over

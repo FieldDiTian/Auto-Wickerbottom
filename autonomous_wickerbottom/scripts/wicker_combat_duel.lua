@@ -8,6 +8,7 @@
 -- runs the decision immediately through house.reflex, instead of waiting for
 -- the next brain tick.
 local Profiles=require("wicker_combat_profiles")
+local Gear=require("wicker_combat_gear")
 local Duel={}
 
 local omit={"INLIMBO","FX","NOCLICK","playerghost"}
@@ -175,6 +176,13 @@ local function threatening(v,p)
     return not (move and move.disarm)
 end
 
+-- Needs calming (p.calm) and is not asleep or falling asleep already.
+local function calmable(v,p)
+    if not p.calm or not p.calm(v) then return false end
+    local sleeper=v.components.sleeper
+    return sleeper~=nil and not sleeper:IsAsleep() and not (v.sg and v.sg.mem.sleeping)
+end
+
 -- The creature she is dueling, while it lies open (dizzy) and within a run.
 -- The danger picture keeps it as the pursuer so the duel can reach it.
 function Duel.Opening(h)
@@ -245,6 +253,30 @@ function Duel.Assess(h,v,p,kit)
     if refused then return nil,refused end
     local loss=Duel.Estimate(p,kit,count)
     local fighting=h.duel and h.duel.v==v
+    -- Enraged and she carries the cure: dodge until a quiet moment for it
+    -- (Duel.Calm runs first each tick). One leak at 300 ends her, and it
+    -- outruns her, so neither the swing nor the walk away is better.
+    if calmable(v,p) and Gear.Calmer(h,math.sqrt(actor:GetDistanceSqToInst(v))) then
+        local radius=Profiles.ThreatRadius(actor,v,p)
+        if Profiles.Danger(v,p) and not Profiles.Recovering(v,p) and actor:IsNear(v,radius+.4) then
+            local goal=Duel.DodgePoint(actor,v,p,others)
+            if goal then return {stage="dodge",point=goal,cane=Duel.NeedsCane(actor,v,p,kit,goal)} end
+        end
+        -- Too slow a cure for the window at hand (the book): leave the reach
+        -- of its next big move (the pound rings) so that move is the window.
+        local ring=p.calmRadius
+        if ring and not Profiles.Danger(v,p) and actor:IsNear(v,ring+1) then
+            local here,there=actor:GetPosition(),v:GetPosition()
+            local away=here-there
+            if away:LengthSq()<.01 then away=Vector3(1,0,0) end
+            local goal=there+away:GetNormalized()*(ring+2)
+            if clearLeg(actor,here,goal,{}) then
+                local held=actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
+                return {stage="space",point=goal,cane=kit.cane and held~=kit.cane and kit.cane or nil}
+            end
+        end
+        return {stage="wait",why="waiting for a quiet moment to calm it",delay=.1}
+    end
     local floor=health.maxhealth*Stance.Floor(v)
     if Stance.Flees(v) and Duel.Outruns(actor,v) then return nil,"survive" end
     -- Idle herd mates within call: one hit brings five more (a beefalo herd,
@@ -394,9 +426,77 @@ function Duel.Assess(h,v,p,kit)
     return {stage="attack"}
 end
 
+-- Put an enraged creature to sleep (p.calm) when it cannot land a hit
+-- before the flute or the book takes effect: no windup, and its attack
+-- recharging or it too far to reach her in that time. A plain action, so
+-- the fire escape calls it too (wicker_combat_response.Fire).
+-- A calm under way (she is reading or playing): nothing may replace it, not
+-- a dodge, a fire walk, or a danger switch between survive tasks (the
+-- observation's combatCommitted; robot/tasks dangerExempt). A switch from
+-- the fire task to the pursuit task cancelled a read mid-way and the
+-- dragonfly killed her (round c2).
+function Duel.Committed(h)
+    local c=h and h.duelCalm
+    if not c or GetTime()>c.untilTime then return false end
+    local sg=h.actor.sg
+    return sg~=nil and sg:HasStateTag("busy"),c.untilTime-GetTime()
+end
+
+-- An enraged creature she can calm, close enough to matter: the fight, not
+-- the fire walk, holds her until the calm (round c6: hit twice on the fire
+-- escape while the dragonfly was enraged).
+function Duel.NeedsCalm(h,v)
+    local p=v and v:IsValid() and Duel.Profile(v)
+    if not p or not calmable(v,p) or not h.actor:IsNear(v,12) then return false end
+    return Gear.Calmer(h,math.sqrt(h.actor:GetDistanceSqToInst(v)))~=nil
+end
+
+function Duel.Calm(h,v)
+    local p=v and v:IsValid() and Duel.Profile(v)
+    if not p or not calmable(v,p) then return false end
+    local actor=h.actor
+    if actor.sg and actor.sg:HasStateTag("busy") then return false end
+    local d=math.sqrt(actor:GetDistanceSqToInst(v))
+    local item,busy,verb=Gear.Calmer(h,d)
+    if not item then return false end
+    if Profiles.Danger(v,p) and not Profiles.Recovering(v,p) then return false end
+    local combat=v.components.combat
+    local ready=combat.GetCooldown and combat:GetCooldown() or 0
+    local loco=v.components.locomotor
+    local speed=loco and math.max(loco:GetRunSpeed(),loco.walkspeed or 0) or 0
+    local reach=Profiles.ThreatRadius(actor,v,p)
+    -- Its first damage: the attack may start once its cooldown has run and it
+    -- is in reach, and lands p.hit frames later; a measured no-attack state
+    -- (the enrage animation) may hold it longer. A hit before the effect
+    -- frame cancels the read (SGwilson "attacked" -> hit state).
+    local quiet=math.max(ready,math.max(0,d-reach)/math.max(1,speed))+p.hit*FRAMES
+    local window=p.calmWindow and p.calmWindow(v,d)
+    if window then quiet=math.max(quiet,window) end
+    local need=busy+.15
+    if quiet<need then
+        if TheWorld._wickerDuelTrace then
+            print(string.format("[Wickerbot] DUEL calm-wait %s with=%s d=%.1f quiet=%.2f need=%.2f state=%s",v.prefab,item.prefab,d,quiet,need,v.sg.currentstate.name))
+        end
+        return false
+    end
+    local picker=actor.components.playeractionpicker
+    local a=h.findAction(picker:GetInventoryActions(item,false),verb)
+        or h.findAction(picker:GetInventoryActions(item,true),verb)
+    if not a then return false end
+    a.wickerStep="DUEL_CALM"
+    a.wickerDuelTarget=v
+    h.duelCalm={v=v,untilTime=GetTime()+busy+.3}
+    print(string.format("[Wickerbot] DUEL calm %s with=%s t=%.3f d=%.1f quiet=%.2f state=%s hp=%.0f",v.prefab,item.prefab,GetTime(),d,quiet,v.sg.currentstate.name,actor.components.health.currenthealth))
+    h.submit(a)
+    return true
+end
+
 function Duel.Work(h,v,kitFor)
     local p=Duel.Profile(v)
     if not p then return false end
+    local busy,left=Duel.Committed(h)
+    if busy then return false,"calming it",math.max(FRAMES,left),"combat_cooldown" end
+    if Duel.Calm(h,v) then return true end
     local kit,refusal=kitFor(h,v,p)
     if not kit then
         if TheWorld._wickerDuelTrace then print("[Wickerbot] DUEL nokit "..v.prefab.." "..tostring(refusal)) end

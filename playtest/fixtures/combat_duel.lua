@@ -52,6 +52,8 @@ local CASES={
     -- 11 from it (within the 30 a hit on it calls up to 5 from).
     beefalo={keep=true},
     beefaloherd={prefabs={"beefalo"},herd=3},
+    -- Enraged (300 damage, 7 speed) 15 s in and again 25 s after each calm.
+    dragonflyrage={prefabs={"dragonfly"},keep=true,enrage=15},
     -- Frog rain frogs: homeless and not persisted (components/frograin).
     frog={nosleep=true,setup=function(v) v.persists=false end},
 }
@@ -116,6 +118,7 @@ local function finish(j,outcome)
         end
     end
     if j.herd then out("HERD",j.name,j.index,"recruited="..recruited) end
+    if j.rages then out("RAGE",j.name,j.index,"enraged="..j.rages,"calmed="..(j.calms or 0)) end
     local lost=j.maxhp-math.min(j.lowest,a.components.health.currenthealth)
     local r={outcome=outcome,time=GetTime()-j.start,lost=j.lost,taken=j.taken,given=j.given,
         windups=j.windups,dodged=j.dodged,lowest=j.lowest}
@@ -188,6 +191,36 @@ local function start(i)
         local r=c.spawn or 7
         v.Physics:Teleport((origin+Vector3(r*math.cos(angle),0,r*math.sin(angle))):Get())
         if c.setup then c.setup(v) end
+        if c.enrage then
+            j.rages,j.calms=0,0
+            local function rage()
+                if current~=j or not v:IsValid() or v.components.health:IsDead() then return end
+                if v.enraged then v:DoTaskInTime(2,rage) return end
+                j.rages=j.rages+1
+                v:PushEvent("transform",{transformstate="fire"})
+                out("ENRAGE",j.name,GetTime(),"d="..string.format("%.1f",math.sqrt(a:GetDistanceSqToInst(v))))
+            end
+            v:DoTaskInTime(c.enrage,rage)
+            if cfg.trace then
+                v:ListenForEvent("newstate",function(_,data)
+                    if current==j and data then out("DFSTATE",data.statename,string.format("%.3f",GetTime()),"enraged="..tostring(v.enraged)) end
+                end)
+            end
+            v:ListenForEvent("gotosleep",function() if current==j then out("SLEEP",j.name,string.format("%.3f",GetTime())) end end)
+            a:ListenForEvent("newstate",function(_,data)
+                if current==j and data and (data.statename=="book" or data.statename=="play_flute") then out("CAST",data.statename,string.format("%.3f",GetTime())) end
+            end)
+            local was=false
+            v:ListenForEvent("newstate",function()
+                if was and not v.enraged and current==j then
+                    -- Asleep: calmed by her. Anything else: the 60 s revert.
+                    if v.sg:HasStateTag("sleeping") or v.components.sleeper:IsAsleep() then j.calms=j.calms+1 end
+                    out("CALMED",j.name,GetTime(),"state="..v.sg.currentstate.name)
+                    v:DoTaskInTime(25,rage)
+                end
+                was=v.enraged==true
+            end)
+        end
         if c.nosleep and v.components.sleeper then
             v.components.sleeper:SetSleepTest(function() return false end)
         end

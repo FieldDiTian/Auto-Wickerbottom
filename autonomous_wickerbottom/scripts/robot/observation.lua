@@ -39,6 +39,9 @@ function Observation.Build(self,home,danger,threat,raid,control)
     if danger or raid then
         s={home=home, danger=danger, threat=threat, raid=raid, retreat=raid, speed=1,homeDistance=0}
         s.crisisHunger=(danger=="dark" or danger=="cold" or danger=="hot" or raid~=nil) and actor.components.hunger:GetPercent()<Hunger.CRISIS
+        -- A combat step that must finish (a calm read) holds the task through
+        -- a danger switch (robot/tasks dangerExempt).
+        s.combatCommitted=require("wicker_combat_duel").Committed(self.house) or nil
     else
         local farm=m:Record("farm")
         local field=farm and farm.binding

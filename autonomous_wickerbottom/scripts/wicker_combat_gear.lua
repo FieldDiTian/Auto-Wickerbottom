@@ -243,15 +243,37 @@ function Gear.Cane(h)
 end
 
 -- A sleep book with a use to spare that leaves her sanity above 45%
--- (docs/COMBAT_DESIGN.md 6.6).
-function Gear.SleepBook(h)
+-- (docs/COMBAT_DESIGN.md 6.6), or above the given share in an emergency.
+function Gear.SleepBook(h,floor)
     local c=h.actor.components
     local sanity=c.sanity
     local cost=TUNING.SANITY_LARGE or 33
-    if not sanity or sanity.current-cost<=sanity.max*.45 then return end
+    if not sanity or sanity.current-cost<=sanity.max*(floor or .45) then return end
     for _,b in ipairs(c.inventory:FindItems(function(i) return i.prefab=="book_sleep" end)) do
         local uses=b.components.finiteuses
         if uses and uses:GetUses()>=1 and canSpend(h,b) then return b end
+    end
+end
+
+-- Something that puts a creature d away to sleep right now, and how long
+-- she is busy before it lands: the pan flute (range 15, PLAY fires at frame
+-- 30 of play_flute, no sanity) or the sleep book (range 30, sleep 58
+-- frames after the read starts, measured; 33 sanity, kept above 15%). Both add sleepiness 10 over any
+-- resistance (sleeper.lua AddSleepiness; dragonfly resistance 4).
+function Gear.Calmer(h,d)
+    local actor=h.actor
+    local flute=TUNING.PANFLUTE_SLEEPRANGE or 15
+    if d<=flute-1 then
+        for _,f in ipairs(actor.components.inventory:FindItems(function(i) return i.prefab=="panflute" end)) do
+            local uses=f.components.finiteuses
+            if f.components.instrument and (not uses or uses:GetUses()>=1) and canSpend(h,f) then
+                return f,30*FRAMES,ACTIONS.PLAY
+            end
+        end
+    end
+    if d<=29 then
+        local book=Gear.SleepBook(h,.15)
+        if book then return book,58*FRAMES,ACTIONS.READ end
     end
 end
 
