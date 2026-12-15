@@ -107,7 +107,7 @@ function Survivor:ForgetResident()
     if self.playerOrder or self.orderQueue and #self.orderQueue>0 then self.lastPlayerOrder="指令因遣散结束 / Order ended on dismissal" end
     self.orderQueue=nil
     self.actor,self.machine,self.taskState,self.record=nil,nil,nil,nil
-    self.worldEntities,self.pendingRefs,self.subjectsResolved,self.playerOrder,self.standby=nil,nil,nil,nil,nil
+    self.worldEntities,self.pendingRefs,self.subjectsResolved,self.playerOrder,self.standby,self.follow=nil,nil,nil,nil,nil,nil
     self.reading,self.bookLoans,self.savedBookLoans,self.bookHarvest=nil,nil,nil,nil
     self.retreat,self.exchange,self.surfaceBulbs,self.saltTransfer,self.stonePantry=nil,nil,nil,nil,nil
     self.meals,self.pendingDeath,self.timberSites=nil,nil,nil
@@ -134,7 +134,7 @@ function Survivor:OnSave()
     for _,id in ipairs(pigRefs) do combined[#combined+1]=id end
     local village,villageRefs=PigVillage.Save(self)
     for _,id in ipairs(villageRefs or {}) do combined[#combined+1]=id end
-    return {swap=self.swap,offline=self.offline,moveOrder=Move.Intent(self.moveOrder),standby=self.standby,combatStance=self.combatStance,preferredDishes=self.preferredDishes,playerDishes=self.playerDishes,playerPins=self.playerPins,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
+    return {swap=self.swap,offline=self.offline,moveOrder=Move.Intent(self.moveOrder),standby=self.standby,follow=self.follow,combatStance=self.combatStance,preferredDishes=self.preferredDishes,playerDishes=self.playerDishes,playerPins=self.playerPins,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
         craftPermissions=self.craftPermissions,craftSerial=self.craftSerial,
         player=record,references=refs,history=self.history,incidents=self.incidents,reading=self.reading,
         timberSites=self.timberSites,bookLoans=BookShelf.Save(self),bookHarvest=self.bookHarvest,bookHarvestSerial=self.bookHarvestSerial,saltTransfer=self.saltTransfer,stonePantry=self.stonePantry,
@@ -156,6 +156,7 @@ function Survivor:OnLoad(data)
     self.playerPins=data and data.playerPins
     self.playerOrder=data and data.playerOrder
     self.standby=data and data.standby
+    self.follow=data and data.follow
     if self.standby then self.standby.arrived=nil end
     self.combatStance=data and data.combatStance
     self.orderQueue=data and data.orderQueue or {}

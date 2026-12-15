@@ -635,7 +635,11 @@ function Survival.BaseEmergency(house, reason, threat, home)
         end
         return false,why,delay,signal
     end
-    if reason=="brightshade" then return Retreat.Escape(house,threat,home) end
+    if reason=="brightshade" then
+        -- One ice-staff shot from freezing: freeze it, then go on working.
+        if require("wicker_combat_response").Brightshade(house,threat) then return true end
+        return Retreat.Escape(house,threat,home)
+    end
     if reason=="mutant_bird" then return Combat.ClearBird(house,threat) end
     if reason == "pursuit" then
         if (TheWorld.state.isnight or TheWorld.state.isdusk and (not threat or not actor:IsNear(threat,12))) and Survival.RaidLight(house) then return true end

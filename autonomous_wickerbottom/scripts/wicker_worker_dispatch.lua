@@ -57,6 +57,10 @@ local function raid(h,option,s)
     -- A profiled boss that hunts her (bearger, dragonfly) is a duel when her
     -- kit allows it: the duel declines on its own estimate, and a declined
     -- duel falls through to the raid retreat below.
+    do
+        local acted,why,delay,signal=Response.Beside(h)
+        if acted or signal then return acted,why,delay,signal end
+    end
     if option.id=="survive_pursuit" then
         local acted,why,delay,signal=Response.Boss(h,s.threat,s.raid.boss)
         if acted or signal then return acted,why,delay,signal end
@@ -77,6 +81,7 @@ local function seasonGear(h,_,s) return SeasonGear.Work(h,s) end
 ---------------------------------------------------------------- Guide
 def("force_move",{run=function(h) return require("wicker_player_orders").Move(h) end})
 def("standby",{run=function(h) return require("wicker_player_orders").Standby(h) end})
+def("follow",{run=function(h) return require("wicker_player_orders").Follow(h) end})
 def("player_order",{run=function(h,option,s)
     if s.preparation=="day_torch" and not option.target.cancel and Survival.StowDayTorch(h) then return true end
     return require("wicker_player_orders").Work(h,s,option.target)

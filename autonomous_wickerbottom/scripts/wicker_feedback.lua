@@ -116,7 +116,7 @@ end
 -- Do not save chat cooldowns in the player's order or task history.
 local reported=setmetatable({}, {__mode="k"})
 local progress={
-    ["待机中 / Standing by at the mark"]=true, ["正在寻找陆路 / Finding a land route"]=true,
+    ["待机中 / Standing by at the mark"]=true, ["跟随中 / Following"]=true, ["等持书人回来 / Waiting for the Guide holder"]=true, ["正在寻找陆路 / Finding a land route"]=true,
     ["划船中 / Rowing"]=true, ["检查配方 / Checking recipes"]=true,
     ["等待聊天栏制作许可 / Waiting for crafting permission"]=true,
     ["waiting for the previous book effect"]=true, ["settling the previous read"]=true,
@@ -127,6 +127,16 @@ function Feedback.Task(owner,event,task,reason)
     local failed=event=="failed"
     if not failed and event~="waiting" and event~="unavailable" then return end
     local key=task.id
+    -- On stand-by or following, her fight steps beside the player (a dodge,
+    -- an approach re-aimed every few frames, a wait for its windup) are not
+    -- the order failing or refused. A blocked walk to the post still is.
+    if key=="standby" or key=="follow" then
+        local step=task.inProgress or owner.machine and owner.machine.retries and owner.machine.retries[key]
+        local action=step and tostring(step.action or "") or ""
+        if action:find("^DUEL_") or action:find("^HUNT_") or action:find("^GROUP_") or action:find("^ENCOUNTER")
+            or action=="ATTACK" then return end
+        if event~="failed" and type(reason)=="string" and not reason:find(" / ",1,true) then return end
+    end
     local o
     if key=="player_order" then
         -- The worker already reported this outcome before advancing the queue.
@@ -135,6 +145,7 @@ function Feedback.Task(owner,event,task,reason)
         if not o or o.cancel or o.rejected then return end
     elseif key=="force_move" then o=owner.moveOrder
     elseif key=="standby" then o=owner.standby
+    elseif key=="follow" then o=owner.follow
     elseif event=="waiting" and not explanations[reason] then
         -- Ordinary animation, growth and cooking timers are not refusals.
         local text=tostring(reason):lower()

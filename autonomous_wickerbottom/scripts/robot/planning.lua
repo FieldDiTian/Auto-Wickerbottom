@@ -46,7 +46,7 @@ function Planning.Sequence(self,s,now,ranked,byID)
         if task.confirmed==0 or danger then return end
         return Tasks.Goal(id,task,c,replaced)
     end
-    local directed=s.playerOrder or s.moveOrder or s.orderedCaveTrip or s.standby
+    local directed=s.playerOrder or s.moveOrder or s.orderedCaveTrip or s.standby or s.follow
     if not danger then
         m:Reconcile(byID,now,function(id,record)
             return Tasks.Relevant(id,record,c)

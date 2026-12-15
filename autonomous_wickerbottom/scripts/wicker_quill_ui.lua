@@ -50,6 +50,7 @@ local submenus = {
         {"avoid_area", "以后干活和走路都避开这里（半径一格地皮，再标一次取消）", "Keep out of this spot for work and walking (one turf; mark again to clear)", "trap_teeth.tex"},
         {"collect", "收纳并整理这里的物品（半径一格地皮；背包直接背上）", "Collect and put away the items here (one turf; a backpack is worn)", "backpack.tex"},
         {"report", "报告异常（保存奶奶的决策记录）", "Report issue (save her decision trace)", "featherpencil.tex"},
+        {"follow", "跟随：跟着你走，你打什么她帮着打", "Follow: she walks with you and joins your fights", "torch.tex"},
     },
     -- Combat: gear up, the stance every fight follows, and a hunt order.
     battle_menu = {
@@ -87,7 +88,7 @@ local submenus = {
     },
 }
 local api
-local standingBy, relabelStandby
+local standingBy, relabelStandby, following
 local function label(zh, en)
     return LOC.GetLocaleCode():sub(1, 2) == "zh" and zh or en
 end
@@ -397,6 +398,7 @@ local iconFit = {
     online = {70, 0, 3},
     offline = {70, 0, 3},
     standby = {70, 0, 3},
+    follow = {70, 0, 3},
     status = {82, 0, 3},
     cancel = {70, 0, 3},
     report = {72, 0, 3},
@@ -524,12 +526,20 @@ end
 standingBy = function(inst)
     return inst._wickerStandby ~= nil and inst._wickerStandby:value()
 end
+following = function(inst)
+    return inst._wickerFollow ~= nil and inst._wickerFollow:value()
+end
 relabelStandby = function(inst)
     local swap = inst._wickerSwapButton
     if swap then
         local swapped = ThePlayer ~= nil and ThePlayer:HasTag(require("wicker_control_swap").TAG)
         swap.label = swapped and label("换回控制权，回到你自己的角色", "Swap back to your own character")
             or label("交换控制权：你操控奶奶，她操控你的角色", "Swap control: you play Wickerbottom, she plays your character")
+    end
+    local follow = inst._wickerFollowButton
+    if follow then
+        follow.label = following(inst) and label("停止跟随，恢复日常活动", "Stop following and resume her routine")
+            or label("跟随：跟着你走，你打什么她帮着打", "Follow: she walks with you and joins your fights")
     end
     local button = inst._wickerStandbyButton
     if not button then return end
@@ -570,11 +580,18 @@ local function attachMenu(button, parent, rows, inst, index, casts)
                 require("wicker_quill_dialogs").Choose(inst,"end_standby",send,catalog)
                 return
             end
+            if kind=="follow" and following(inst) then
+                wheel:SelectSpell(index)
+                wheel:SetSpellName(child.label)
+                require("wicker_quill_dialogs").Choose(inst,"end_follow",send,catalog)
+                return
+            end
             wheel:SelectSpell(spellId)
             wheel:SetSpellName(child.title or child.label)
             require("wicker_quill_dialogs").Choose(inst,kind,send,catalog,choice)
         end
         if kind=="standby" then inst._wickerStandbyButton = child end
+        if kind=="follow" then inst._wickerFollowButton = child end
         if kind=="stance" then
             child.title = child.label
             inst._wickerStanceButtons = inst._wickerStanceButtons or {}
@@ -622,6 +639,7 @@ end
 
 function Quill.Configure(inst)
     inst._wickerStandby = net_bool(inst.GUID, "wicker_quill.standby", "wickerstandbydirty")
+    inst._wickerFollow = net_bool(inst.GUID, "wicker_quill.follow", "wickerfollowdirty")
     inst._wickerStance = net_tinybyte(inst.GUID, "wicker_quill.stance", "wickerstancedirty")
     if TheWorld.ismastersim then
         inst:DoTaskInTime(0, function(quill) require("wicker_player_orders").TrackGuide(quill) end)

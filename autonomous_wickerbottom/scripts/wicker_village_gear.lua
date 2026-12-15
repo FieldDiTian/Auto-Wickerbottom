@@ -127,10 +127,35 @@ end
 -- the hands back from a parasol, umbrella or light that another need equips.
 local GEAR_PATIENCE=60
 local REEQUIP_LIMIT=3
+-- A cure for an enraged dragonfly (wicker_combat_gear.Calmer): the pan
+-- flute, else Sleepytime Stories. One from home storage, else a book she
+-- can write now; none is no reason to hold the order.
+local CALMERS={panflute=true,book_sleep=true}
+local function calmStep(h,o)
+    local inv=h.actor.components.inventory
+    if #inv:FindItems(function(i) return CALMERS[i.prefab] end)>0 or o.calmDone then return end
+    local best
+    h:eachStock(function(i)
+        if CALMERS[i.prefab] and (not h.available or h:available(i)) and (not best or i.prefab=="panflute") then best=i end
+    end)
+    if best then return {kind="fetch",item=best,name=best.prefab} end
+    if Knowledge.Plan(h,"book_sleep",false,true) then return {kind="craft",name="book_sleep"} end
+end
+
 function Gear.ReadyForCommand(h,o)
     o=o or {}
     local ready,plan=Gear.Command(h)
-    if ready then return "done","武器和护甲已装备 / Weapon and armor equipped" end
+    if ready then
+        local step=calmStep(h,o)
+        if not step then return "done","武器和护甲已装备 / Weapon and armor equipped" end
+        o.calmTries=(o.calmTries or 0)+1
+        -- A few tries: a craft or a fetch that does not land gives up the cure.
+        if o.calmTries>40 then o.calmDone=true end
+        local function needed() local now=calmStep(h,o) return now and now.name==step.name end
+        if step.kind=="craft" then return Knowledge.Craft(h,"book_sleep",false,needed,true) end
+        local _,before=h.actor.components.inventory:Has(step.name,1)
+        return h:fetch(step.name,before+1,needed,function(item) return item==step.item end)
+    end
     local inv=h.actor.components.inventory
     local weapon=Kit.HuntWeapon(h,inv:GetEquippedItem(EQUIPSLOTS.HANDS))
     local armor=Kit.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.BODY)) or Kit.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.HEAD))

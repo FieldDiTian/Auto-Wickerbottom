@@ -72,6 +72,7 @@ function Observation.Build(self,home,danger,threat,raid,control)
         s.playerOrder=self.house.playerOrder
         s.shadeRevision=freezeRevision
         s.standby=TheWorld.components.wicker_survivor.standby
+        s.follow=TheWorld.components.wicker_survivor.follow
         s.commandVeto,s.commandSurvival,s.urgentRemedies=control.veto,control.admit,control.remedies
         s.untilDark,s.nightSeconds=Survival.NightWindow(actor)
         local dusk,night=Survival.NightWindow()

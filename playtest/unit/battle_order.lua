@@ -26,6 +26,7 @@ local function house(carried)
     local inv={equipslots={}}
     function inv:GetEquippedItem(slot) return self.equipslots[slot] end
     function inv:CanAcceptCount() return 1 end
+    function inv:FindItems(fn) local r={} for _,v in ipairs(carried) do if fn(v) then r[#r+1]=v end end return r end
     local h={actor={components={inventory=inv}},equips=0}
     function h:eachStock(fn) for _,v in ipairs(carried) do fn(v,true) end end
     function h:available() return true end

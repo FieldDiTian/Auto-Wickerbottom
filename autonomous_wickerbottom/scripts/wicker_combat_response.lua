@@ -38,6 +38,78 @@ function Response.Boss(h,threat,boss)
     return false
 end
 
+-- Beside the Guide holder (follow or stand-by): a creature they are
+-- fighting near her post is joined, a boss included, instead of the raid
+-- retreat (a dragonfly at a walled arena: the player leads, she helps).
+function Response.Beside(h)
+    local s=TheWorld and TheWorld.components and TheWorld.components.wicker_survivor
+    local post=s and (s.standby or s.follow)
+    if not post then return false end
+    local Assist=require("wicker_combat_assist")
+    local player=Assist.Player(post.user)
+    if not Assist.Usable(player) then return false end
+    local anchor=s.standby and Vector3(post.x,0,post.z) or player:GetPosition()
+    local acted,why,delay,signal=Assist.Work(h,player,anchor)
+    if acted or signal then return acted,why,delay,signal end
+    -- Nothing of theirs to join within the leash. Unless something is on
+    -- her (the pursuit and raid logic then decide), she keeps to the post
+    -- the player chose, or to the player, instead of the raid's retreat
+    -- (a stand-by trial ran 80 from the post after a wandering dragonfly).
+    local actor=h.actor
+    local p=actor:GetPosition()
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,16,{"_combat"},{"INLIMBO","player","FX"})) do
+        if v.components.combat.target==actor and not (v.components.health and v.components.health:IsDead()) then return false end
+    end
+    local near=s.standby and 1.5 or 6
+    if p:DistSq(anchor)<=near*near then return false,"守在原地 / Holding her post",.5,"combat_cooldown" end
+    local a=s.standby and BufferedAction(actor,nil,ACTIONS.WALKTO,nil,anchor) or BufferedAction(actor,player,ACTIONS.WALKTO)
+    a.wickerStep="BESIDE_HOLDER"
+    a.validfn=function() return (s.standby or s.follow)==post end
+    h.submit(a)
+    return true
+end
+
+-- A brightshade that one ice-staff shot freezes (frozen it cannot attack,
+-- 10 s frozen and 10 s thawing, measured): freeze it rather than walk
+-- round it. Six shots from nothing (resistance 6, 1 coldness a shot) puts
+-- her inside its vines' reach for six swings, so only the last shot is
+-- hers to take. shade may be a vine: its plant is the one that freezes.
+function Response.Brightshade(h,shade)
+    local Gear=require("wicker_combat_gear")
+    local plant=shade and (shade.parentplant or shade.headplant and shade.headplant.parentplant or shade)
+    if not plant or not plant:IsValid() or plant.prefab~="lunarthrall_plant" then return false end
+    local f=plant.components.freezable
+    if not f or f:IsFrozen() or plant.components.health:IsDead() then return false end
+    local staff,cold=Gear.IceStaff(h)
+    if not staff or f.coldness+cold<f:ResolveResistance() then return false end
+    local actor=h.actor
+    local inv=actor.components.inventory
+    local a
+    if inv:GetEquippedItem(EQUIPSLOTS.HANDS)~=staff then
+        local picker=actor.components.playeractionpicker
+        a=h.findAction(picker:GetInventoryActions(staff,false),ACTIONS.EQUIP)
+            or h.findAction(picker:GetInventoryActions(staff,true),ACTIONS.EQUIP)
+        if not a then return false end
+        a.wickerStep="FREEZE_SHADE_EQUIP"
+    else
+        a=BufferedAction(actor,plant,ACTIONS.ATTACK)
+        a.wickerStep="FREEZE_SHADE"
+        a.wickerEffect=false
+        -- A shot from the staff's range (8) lands inside the ground she
+        -- keeps from it (its 12 plus clearance), as a duel's target does.
+        a.wickerDuelTarget=plant
+        a.wickerShadeShot=true
+        local native=a.validfn
+        a.validfn=function(act)
+            if native and not native(act) then return false end
+            return plant:IsValid() and not f:IsFrozen() and inv:GetEquippedItem(EQUIPSLOTS.HANDS)==staff
+        end
+    end
+    print(string.format("[Wickerbot] FREEZE_SHADE step=%s cold=%.1f resist=%.1f",a.wickerStep,f.coldness,f:ResolveResistance()))
+    h.submit(a)
+    return true
+end
+
 -- Burning beside a creature that calming ends (an enraged dragonfly sets
 -- the ground alight and hits for 300 at 7 speed): calm it first when it is
 -- safe, before the walk out of the flames that it would catch (round r2:

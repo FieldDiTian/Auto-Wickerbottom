@@ -170,8 +170,8 @@ end
 -- where she stands.
 local LURE_SECONDS=20
 
-local function threatening(v,p)
-    if not Profiles.Danger(v,p) or Profiles.Recovering(v,p) then return false end
+local function threatening(v,p,actor)
+    if not Profiles.Danger(v,p) or Profiles.Recovering(v,p) or actor and Profiles.AimedAway(actor,v,p) then return false end
     local move=Profiles.Move(v,p)
     return not (move and move.disarm)
 end
@@ -258,7 +258,7 @@ function Duel.Assess(h,v,p,kit)
     -- outruns her, so neither the swing nor the walk away is better.
     if calmable(v,p) and Gear.Calmer(h,math.sqrt(actor:GetDistanceSqToInst(v))) then
         local radius=Profiles.ThreatRadius(actor,v,p)
-        if Profiles.Danger(v,p) and not Profiles.Recovering(v,p) and actor:IsNear(v,radius+.4) then
+        if Profiles.Danger(v,p) and not Profiles.Recovering(v,p) and not Profiles.AimedAway(actor,v,p) and actor:IsNear(v,radius+.4) then
             local goal=Duel.DodgePoint(actor,v,p,others)
             if goal then return {stage="dodge",point=goal,cane=Duel.NeedsCane(actor,v,p,kit,goal)} end
         end
@@ -297,7 +297,8 @@ function Duel.Assess(h,v,p,kit)
     local here,there=actor:GetPosition(),v:GetPosition()
     local distance=here:Dist(there)
     local radius=Profiles.ThreatRadius(actor,v,p)
-    local danger=Profiles.Danger(v,p) and not Profiles.Recovering(v,p)
+    local danger=Profiles.Danger(v,p) and not Profiles.Recovering(v,p) and not Profiles.AimedAway(actor,v,p)
+    local onHer=Profiles.OnHer(actor,v,p)
     local move=Profiles.Move(v,p)
     if move and move.disarm and danger then
         -- The disarm (moose honk) drops whatever she holds at its frame and
@@ -337,7 +338,7 @@ function Duel.Assess(h,v,p,kit)
     -- leave before that moment if the step out would not fit in its windup,
     -- and never start a swing that the windup would cut off.
     local ready=v.components.combat.GetCooldown and v.components.combat:GetCooldown() or 0
-    if p.slide and not danger and ready<1 then
+    if p.slide and onHer and not danger and ready<1 then
         -- A sliding swing (dragonfly) keeps the speed it had at the windup:
         -- 6.5 when it chased her there (duel trace: her 7.5 with the cane
         -- gained 0.5 m and every swing landed), none when it stood. Near its
@@ -355,7 +356,7 @@ function Duel.Assess(h,v,p,kit)
             return {stage="wait",why="holding ground for its sliding attack",delay=math.max(FRAMES,math.min(.1,actor.components.combat:GetCooldown()))}
         end
     end
-    if p.class~="lock" and not p.slide and not danger and ready>0 then
+    if p.class~="lock" and not p.slide and onHer and not danger and ready>0 then
         local speed=math.max(1,actor.components.locomotor:GetRunSpeed())
         local out=math.max(0,radius+MARGIN-distance)/speed+2*FRAMES
         if distance<radius+.2 and out>p.hit*FRAMES and ready<out-p.hit*FRAMES+.15 then
@@ -388,7 +389,7 @@ function Duel.Assess(h,v,p,kit)
         end
     end
     -- Gear changes are instant; inside its recovery they are safe too.
-    local calm=not threatening(v,p) or distance>radius+.5
+    local calm=not threatening(v,p,actor) or distance>radius+.5
     if kit.armor and calm then return {stage="equip",item=kit.armor} end
     -- Far from its reach (back from a dodge, or after a dizzy mossling) she
     -- covers the ground with the cane and swaps to the weapon at the edge.

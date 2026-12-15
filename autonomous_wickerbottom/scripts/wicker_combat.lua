@@ -35,7 +35,7 @@ local function liveEnemy(actor,v,hunting,pond,recentHound,bird,boss)
     local c=v.components
     if v.prefab=="pigman" and v:HasTag("werepig") and require("wicker_pig_claims").Protected(v) then return false end
     return c.health and not c.health:IsDead() and not c.health:IsInvincible() and c.combat and
-        (bird or c.combat.target==actor or require("wicker_combat_stance").Hunted(v)
+        (bird or c.combat.target==actor or require("wicker_combat_stance").Hunted(v) or require("wicker_combat_stance").Assisted(v)
             or not c.combat.target and (hunting and v.prefab=="pigman" and v:HasTag("werepig")
             or pond and (v.prefab=="frog" or v.prefab=="mosquito") or recentHound and v.prefab=="hound"))
         and not (c.sleeper and c.sleeper:IsAsleep()) and not (c.freezable and c.freezable:IsFrozen())
@@ -47,11 +47,14 @@ end
 
 local function isolated(actor,target)
     local p=actor:GetPosition()
+    -- Beside the Guide holder the player is in the fight too: others on
+    -- them (lavae at a dragonfly) do not make it a group fight of hers.
+    local beside=require("wicker_combat_stance").Assisted(target)
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,22,{"_combat"},omit)) do
         local c=v.components
         if v~=actor and v~=target and c.combat and c.health and not c.health:IsDead() and not protected(actor,v) then
             local enemy=c.combat.target
-            if enemy==actor or enemy and enemy:HasTag("player") then return false end
+            if enemy==actor or enemy and enemy:HasTag("player") and not beside then return false end
             if target:IsNear(v,12) then
                 if target.prefab==v.prefab then return false end
                 for _,tag in ipairs(groups) do if target:HasTag(tag) and v:HasTag(tag) then return false end end
@@ -383,12 +386,25 @@ function Combat.Work(h,target,forHunt)
         if require("wicker_combat_stance").Flees(target)
             and require("wicker_combat_duel").Outruns(h.actor,target) then return false end
         local timing=require("wicker_combat_timing")
+        local duel=require("wicker_combat_duel")
         if timing.Kind(target) then
             if target.prefab=="pigman" and (h.manurePig==target or
                 (require("wicker_pig_claims").Trip() or {}).pig==target) then return false end
-            return Combat.Encounter(h,target)
+            local acted,why,delay,signal=Combat.Encounter(h,target)
+            if acted or signal or why then return acted,why,delay,signal end
+            -- A lone hound the single-strike routine will not touch is a
+            -- duel (its profile dodges the bite and trades in the gap):
+            -- refused, she ran round the base for a whole minute with it
+            -- on her heels (home round h1: 0 hits in 60 s, twice).
+            if not (target.prefab=="hound" and duel.Profile(target)) then return false end
+            -- Only a truly lone one: beside its pack the group logic and
+            -- the escape keep their say (a pack of three cost 100 health
+            -- with this fallback on).
+            local x,_,z=target.Transform:GetWorldPosition()
+            for _,o in ipairs(TheSim:FindEntities(x,0,z,20,{"hound"},{"INLIMBO"})) do
+                if o~=target and not (o.components.health and o.components.health:IsDead()) then return false end
+            end
         end
-        local duel=require("wicker_combat_duel")
         if duel.Profile(target) then return duel.Work(h,target,duelKit) end
         if target:HasTag("hound") or target.prefab=="lunarfrog" then return false end
     end

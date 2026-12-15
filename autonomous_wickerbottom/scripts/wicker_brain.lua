@@ -214,7 +214,7 @@ function Brain:Step()
     local vitals,drives=Kernel.Sense(self,{danger=danger,threat=threat,homeSeconds=homeSeconds,pressed=pressed})
     local control=Arbitration.Resolve(vitals,drives,{
         alive=danger~="ghost" and not actor.components.health:IsDead(),
-        order=owner.playerOrder or caveOrder,move=owner.moveOrder,standby=owner.standby,
+        order=owner.playerOrder or caveOrder,move=owner.moveOrder,standby=owner.standby or owner.follow,
         held=self.safetyOverride,danger=danger,
     })
     if control.hold~=self.safetyOverride then

@@ -374,6 +374,10 @@ function Nav.Plan(actor,a,cache,shortOnly)
         or a.distance==math.huge or actor:HasTag("playerghost") then return end
     local ii=target and target.components.inventoryitem
     if target==actor or ii and ii:GetGrandOwner()==actor then return end
+    -- The ice-staff shot that freezes a brightshade (wicker_combat_response
+    -- .Brightshade) is taken inside its ground on purpose: it cannot attack
+    -- once that shot lands.
+    if a.wickerShadeShot then return end
     -- The fishing rod explicitly checks cast range at the shore, and the
     -- water-tree workflow previews native platform hops before dispatch.
     if id:match("^OCEAN_FISHING_") then return end

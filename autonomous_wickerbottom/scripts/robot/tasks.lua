@@ -138,9 +138,13 @@ task("player_order",{precedence=7,command=true,momentum=false,guideTrip=true,
         return table.concat({order.id,order.cancel and "cancel" or order.remaining or "",s.stockVersion or "",s.potAccess or "",
             s.packSlots or 0,TheWorld.state.phase},"/")
     end})
-task("standby",{precedence=7,command=true,momentum=false,
+task("standby",{precedence=7,command=true,momentum=false,stallExempt=true,
     guide=function(s) return not (s.playerOrder or s.moveOrder or s.orderedCaveTrip) end,
     queued=function(c) return c.survivor.standby~=nil end})
+-- Following the Guide holder: like stand-by, but the post walks with them.
+task("follow",{precedence=7,command=true,momentum=false,stallExempt=true,
+    guide=function(s) return not (s.playerOrder or s.moveOrder or s.orderedCaveTrip) end,
+    queued=function(c) return c.survivor.follow~=nil end})
 task("bulb_expedition",{
     surfaceClimateChecked=true,
     precedence=function(s) return s.orderedCaveTrip and 7 or 0 end,

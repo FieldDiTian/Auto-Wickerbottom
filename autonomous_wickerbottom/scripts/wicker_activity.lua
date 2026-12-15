@@ -5,7 +5,7 @@ local names={
     cancel={"撤回指令","Cancel order"}, player_order={"玩家指令","Guide order"},
     cookbook={"设置食谱","Edit recipes"}, dismiss={"遣散","Dismiss"},
     home_area={"设置维护区域","Set home area"},avoid_area={"设置避开区域","Set keep-out area"},
-    end_standby={"解除待机","End stand-by"}, tidy_ground={"清理地面","Tidy ground"},
+    end_standby={"解除待机","End stand-by"}, follow={"跟随持书人","Following"}, end_follow={"停止跟随","Stop following"}, tidy_ground={"清理地面","Tidy ground"},
     farm={"照料农田","Farm"}, force_move={"前往指定点","Go to marker"}, standby={"待机","Standing by"}, equip_backpack={"穿上背包","Put on backpack"},
     fertilize_field={"给农田施肥","Fertilize soil"}, fertilize_transplant={"给移植植物施肥","Fertilize transplant"},
     tend={"照料作物","Tend crops"}, harvest={"采收","Harvest"}, water={"浇水","Water crops"},
@@ -73,6 +73,7 @@ function Activity.Update(actor,owner)
     if not job then
         if owner.moveOrder then job,phase="force_move","wait"
         elseif not order and owner.standby then job,phase="standby","wait"
+        elseif not order and owner.follow then job,phase="follow","wait"
         elseif order then
             job,phase="player_order","wait"
             if order.waitingForRipeness then phase="ripen" end
@@ -87,7 +88,7 @@ function Activity.Update(actor,owner)
             elseif actor._wickerWaitingForCrops then job,phase="harvest","ripen" end
         end
     end
-    if job=="force_move" or job=="standby" then guide=true
+    if job=="force_move" or job=="standby" or job=="follow" then guide=true
     elseif job=="player_order" and order then job,guide=order.kind,true end
     if not current and owner._craftQuestion then job,phase,guide="craft_permission","",false end
     if actor._wickerPackViewers then job,phase,guide,pending="inspect_pack","",false,nil end

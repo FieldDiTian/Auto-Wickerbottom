@@ -147,7 +147,9 @@ list.dragonfly={class="rhythm",boss=true,cane=true,slide=true,hit=15,hpw=4,leak=
             return .47-t+swing
         end
     end,
-    moves={attack={hit=15},pound_pre={hit=999,radius=6},pound={hit=26,radius=6}}}
+    -- Its swing hits only its target (SGdragonfly "attack": DoAttack(target));
+    -- the pound rings hit everyone.
+    moves={attack={hit=15,aimed=true},pound_pre={hit=999,radius=6},pound={hit=26,radius=6}}}
 
 --   deerclops swipe (SGdeerclops "attack"): ice spikes from frame 31 over
 --            0.25 s, up to 8 ahead in a 35-degree cone and 3 behind, spike
@@ -228,6 +230,22 @@ end
 
 -- Inside an attack state, but past its only damage frame: the creature is
 -- stuck in its recovery and cannot hurt her until it leaves the state.
+-- A move that hits only its target (move.aimed), now aimed at someone else
+-- (the player she fights beside): nothing for her to dodge.
+function Profiles.AimedAway(actor,v,p)
+    local move=Profiles.Move(v,p)
+    if not (move and move.aimed) then return false end
+    local target=v.sg and v.sg.statemem and v.sg.statemem.target or v.components.combat.target
+    return target~=nil and target~=actor
+end
+
+-- Is its next plain attack on her? Always, unless that attack hits only its
+-- target and the target is someone else.
+function Profiles.OnHer(actor,v,p)
+    local attack=p.moves and p.moves.attack
+    return not (attack and attack.aimed) or v.components.combat.target==actor
+end
+
 function Profiles.Recovering(v,p)
     if p.multi or not Profiles.Danger(v,p) then return false end
     return Profiles.TimeInState(v)>(Profiles.HitFrames(v,p)+2)*FRAMES

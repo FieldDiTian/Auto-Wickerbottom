@@ -19,6 +19,11 @@ local HUNT_FLOOR=.3
 local bound=setmetatable({},{__mode="v"})
 
 function Stance.BindHunt(id,v) bound[id]=v end
+-- Creatures she is fighting beside the Guide holder (wicker_combat_assist),
+-- each until a time: an enemy whether or not it is after her.
+local assisted=setmetatable({},{__mode="k"})
+function Stance.Assist(v,seconds) assisted[v]=GetTime()+seconds end
+function Stance.Assisted(v) local t=v and assisted[v] return t~=nil and t>GetTime() end
 function Stance.HuntBound(id) return bound[id] end
 
 local function survivor()

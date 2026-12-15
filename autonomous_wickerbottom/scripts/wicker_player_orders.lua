@@ -177,12 +177,15 @@ function Orders.TrackGuide(quill)
     guides[quill]=true
     local net=quill._wickerStandby
     if net then net:set(state() and state().standby~=nil or false) end
+    if quill._wickerFollow then quill._wickerFollow:set(state() and state().follow~=nil or false) end
     if quill._wickerStance then quill._wickerStance:set(stanceIndex()) end
 end
 function Orders.SyncStandby()
     local on=state() and state().standby~=nil or false
+    local follow=state() and state().follow~=nil or false
     for quill in pairs(guides) do
         if quill:IsValid() and quill._wickerStandby then quill._wickerStandby:set(on) end
+        if quill:IsValid() and quill._wickerFollow then quill._wickerFollow:set(follow) end
     end
 end
 
@@ -218,6 +221,7 @@ function Orders.Control(kind)
         end
         if o then return true,status(o)..queued(owner)..standbyNote(owner)..vitals() end
         if owner.standby then return true,"待机中，可在「查看或撤回指令」解除 / Standing by; end it under View or cancel order"..vitals() end
+        if owner.follow then return true,"跟随中，可在「查看或撤回指令」停止 / Following; stop it under View or cancel order"..vitals() end
     elseif kind=="cancel" then
         if owner.moveOrder then
             local logout=owner.moveOrder.logout
@@ -271,7 +275,7 @@ end
 -- need nothing from a player but an identity (areas, move, cook, read,
 -- bulbs, battle, beefalo, cancel and status). Every order then goes through
 -- the same queue, pre-emption and workers as a Guide order.
-local SCRIPTED={standby=true,end_standby=true,offline=true,till=true,chop=true,mine=true,dig=true,tend=true,plant=true,water=true,harvest=true,read=true,
+local SCRIPTED={standby=true,end_standby=true,follow=true,end_follow=true,offline=true,till=true,chop=true,mine=true,dig=true,tend=true,plant=true,water=true,harvest=true,read=true,
     fertilize=true,pasture_manure=true,bulbs=true,battle=true,beefalo=true,cook=true,
     move=true,cancel=true,status=true,home_area=true,avoid_area=true,collect=true,stance=true,hunt=true}
 function Orders.Scripted(userid,kind,args)
@@ -333,6 +337,21 @@ function issue(owner,player,quill,kind,args)
         }
         return true,"战斗姿态 / Combat stance: "..Stance.Label(args.mode).." · "..notes[args.mode]
     end
+    if kind=="follow" then
+        if not usableActor(actor,travel) or travel and travel.trip then return false,"请等奶奶上线并返回当前分片 / Wait for her to return online here" end
+        owner.follow={user=player.userid}
+        owner.standby=nil
+        Orders.SyncStandby()
+        wake(actor)
+        return true,"跟随：她跟着你走，你打什么她帮着打；到地方后用「待机」让她守在那里。可在「查看或撤回指令」停止 / Follow: she walks with you and joins your fights; use Stand by to post her at a spot. Stop it under View or cancel order."
+    end
+    if kind=="end_follow" then
+        if not owner.follow then return false,"奶奶没有在跟随 / She is not following" end
+        owner.follow=nil
+        Orders.SyncStandby()
+        wake(actor)
+        return true,"已停止跟随，恢复日常家务 / Stopped following; back to her chores"
+    end
     if kind=="end_standby" then
         if not owner.standby then return false,"奶奶没有在待机 / She is not standing by" end
         owner.standby=nil
@@ -350,9 +369,10 @@ function issue(owner,player,quill,kind,args)
         end
         if kind=="standby" then
             owner.standby={x=args.x,z=args.z,user=player.userid}
+            owner.follow=nil
             Orders.SyncStandby()
             wake(actor)
-            return true,"待机：她走到标记处原地等候，可在「查看或撤回指令」解除 / Stand-by: she walks to the mark and waits there. End it under View or cancel order."
+            return true,"待机：她走到标记处原地等候，你在附近打的怪她会帮着打（不离开标记处 12 格），可在「查看或撤回指令」解除 / Stand-by: she waits at the mark and joins your fights within 12 of it. End it under View or cancel order."
         end
         Move.Replace(owner,{x=args.x,z=args.z,user=player.userid,logout=kind=="offline" or nil})
         wake(actor)
@@ -540,11 +560,16 @@ end
 
 -- Stand-by: walk to the post, then wait there. Only Guide orders and her
 -- survival needs take her away, and she walks back once they are done.
+-- The Guide holder fighting near the post: she joins in (wicker_combat_assist).
 function Orders.Standby(h)
     local owner=state()
     local post=owner.standby
     if not post then return "completed","待机已解除 / Stand-by ended" end
     local p=Vector3(post.x,0,post.z)
+    local Assist=require("wicker_combat_assist")
+    local acted,why,delay,signal=Assist.Work(h,Assist.Player(post.user),p)
+    if acted then return true end
+    if signal then return false,why,delay,signal end
     if h.actor:GetPosition():DistSq(p)<=2.25 then
         if not post.arrived then
             post.arrived=true
@@ -558,6 +583,32 @@ function Orders.Standby(h)
     act.wickerStep="WALK_TO_STANDBY"
     act.validfn=function() return owner.standby==post end
     act:AddFailAction(function() post.message="路径受阻，等待重试 / Path blocked, retrying" end)
+    h.submit(act)
+    return true
+end
+
+-- Follow: keep near the Guide holder who asked, and join their fights.
+-- Away from her shard, a ghost, or gone: she waits where she is.
+local FOLLOW_FAR=6
+function Orders.Follow(h)
+    local owner=state()
+    local follow=owner.follow
+    if not follow then return "completed","跟随已停止 / Stopped following" end
+    local Assist=require("wicker_combat_assist")
+    local player=Assist.Player(follow.user)
+    if not Assist.Usable(player) then return false,"等持书人回来 / Waiting for the Guide holder" end
+    local actor=h.actor
+    local there=player:GetPosition()
+    local acted,why,delay,signal=Assist.Work(h,player,there)
+    if acted then return true end
+    if signal then return false,why,delay,signal end
+    if actor:GetPosition():DistSq(there)<=FOLLOW_FAR*FOLLOW_FAR or player:GetCurrentPlatform() then
+        return false,"跟随中 / Following",.5
+    end
+    -- Walk to the player themself: the locomotor tracks them as they move.
+    local act=BufferedAction(actor,player,ACTIONS.WALKTO)
+    act.wickerStep="FOLLOW_HOLDER"
+    act.validfn=function() return owner.follow==follow and Assist.Usable(player) end
     h.submit(act)
     return true
 end

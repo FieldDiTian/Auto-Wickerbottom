@@ -100,6 +100,8 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
             add("bulb_expedition",4.5,98,trip.seconds,"return light and rations","complete the ordered cave trip",trip.reason,trip)
         elseif s.standby then
             add("standby",4.5,97,1,"none","wait at the stand-by post","the Guide holder set a stand-by post",s.standby)
+        elseif s.follow then
+            add("follow",4.5,97,1,"none","walk with the Guide holder","the Guide holder asked her to follow",s.follow)
         end
     end
     if s.danger then
@@ -358,7 +360,7 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
         if s.playerOrder or s.moveOrder or s.orderedCaveTrip then
             return Tasks.GuideTrip(need.id,s)
         end
-        if s.standby then return false end
+        if s.standby or s.follow then return false end
         return not s.chore or need.id==s.chore.id or s.chore.tripGoal==need.id
             or Tasks.Flag(s.chore.id,"tripGearForAll") and not need.rations
     end
@@ -400,7 +402,7 @@ end
 -- jobs visible to reconciliation, and postpone only ordinary departures.
 function Decision.MayStart(s,option)
     if s.commandVeto and Tasks.Command(s,option) then return false end
-    if s.playerOrder or s.moveOrder or s.orderedCaveTrip or s.standby then
+    if s.playerOrder or s.moveOrder or s.orderedCaveTrip or s.standby or s.follow then
         return Tasks.DuringGuide(s,option)
     end
     return not (s.resources and s.resources.observeHere and option.tier==1 and option.id~="resources" and not option.continues)
