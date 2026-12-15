@@ -54,17 +54,21 @@ local function clothing(house, season)
     return best and equip(house, best)
 end
 
--- The chill of a crystal warg's breath (it sets her to -2) is part of that
--- fight, not a cold snap: the cold worker would walk her off to build a
--- fire, or stand there with nothing to do beside the boss. The fight goes
--- on while she keeps half her health. An armored deerclops's aura is not
--- waived: she keeps out of it (wicker_combat_profiles "only").
+-- Freezing beside a boss in a fight is mostly the boss's own and brief (a
+-- crystal warg's breath, an armored deerclops's ring, Klaus's ice), not a
+-- cold snap: the cold worker would walk her off to build a fire, or stand
+-- there with nothing to do beside the boss. The fight goes on while she
+-- keeps half her health. Near an armored deerclops the duel walks her out of
+-- its ring at any health (survive_cold found nothing to do and froze there).
 local function bossChill(actor)
     local health=actor.components.health
-    if not health.GetPercent or health:GetPercent()<=.5 then return false end
+    local half=health.GetPercent and health:GetPercent()>.5
     local x,_,z=actor.Transform:GetWorldPosition()
     for _,v in ipairs(TheSim:FindEntities(x,0,z,20,{"epic","_combat"},{"INLIMBO"})) do
-        if v.prefab=="mutatedwarg" and not v.components.health:IsDead() then return true end
+        if not v.components.health:IsDead() then
+            if v.prefab=="mutateddeerclops" then return true end
+            if half and v.components.combat:HasTarget() then return true end
+        end
     end
     return false
 end

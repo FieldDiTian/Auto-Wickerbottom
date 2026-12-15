@@ -168,6 +168,31 @@ elseif case:match("^standby_") or case:match("^tank_") or case:match("^bait_") t
             end,15)
         end
         boss:ListenForEvent("onignite",function() out("IGNITED t="..string.format("%.1f",GetTime()-j.start),"noice="..tostring(boss.sg.mem.noice)) end)
+        if cfg.boss=="mutateddeerclops" then
+            -- No client is connected, so whatever spawns near her sleeps: a
+            -- sleeping fire-staff ball never moves and misses after a second
+            -- (components/projectile Throw, DelayOffscreenMiss). In play the
+            -- Guide holder stands by and keeps the ground awake.
+            local P=require("components/projectile")
+            if not P._wickerAwake then
+                P._wickerAwake=true
+                local throw=P.Throw
+                P.Throw=function(self,...)
+                    self.inst.entity:SetCanSleep(false)
+                    return throw(self,...)
+                end
+            end
+            -- Its ice state while both crystals are gone.
+            local said
+            boss:DoPeriodicTask(.1,function()
+                if not boss:IsValid() then return end
+                local m=boss.sg.mem
+                local now=string.format("noice=%s eye=%s burning=%s state=%s",tostring(m.noice),tostring(m.noeyeice),
+                    tostring(boss.components.burnable:IsBurning()),tostring(boss.sg.currentstate.name))
+                if m.noice==1 and now~=said then out("ICE t="..string.format("%.1f",GetTime()-j.start),now) end
+                said=now
+            end)
+        end
         boss:DoPeriodicTask(.2,function()
             if bait or not (dummy:IsValid() and boss:IsValid()) or boss.components.health:IsDead() then return end
             local d=dummy:GetPosition()

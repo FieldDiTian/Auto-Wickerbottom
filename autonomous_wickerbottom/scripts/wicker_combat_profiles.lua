@@ -191,7 +191,8 @@ list.mossling={class="rhythm",hit=20,hpw=2,leak=0,
 --            or more away, two per ice regrow): radius 5.5 at a point 6-14
 --            ahead, f60-62, 100 + 30 and it freezes (trial: one lance at her
 --            unarmored post, 130). Its ice aura chills within
---            5.5 but cannot freeze alone; a spike adds 3 cold.
+--            5.5 but cannot freeze alone; a spike adds 3 cold. Kept 7.5 off
+--            (fire-staff range 8) while the ring is up.
 --   mutatedwarg 50 + 30. Bite at f11 (probe 0.37 s) hits only its target.
 --            Flamethrower (8-10 s cooldown): sweeps 45 degrees each side of a
 --            facing snapped to 45, flames 4-9 ahead (radius to 2.2: hits on her
@@ -209,15 +210,19 @@ list.mutatedbearger={class="rhythm",boss=true,cane=true,hit=33,hpw=3,leak=0,radi
         running_butt_pre={hit=34,radius=11.5},butt_pst={hit=5,radius=11},
         run_start={hit=999,radius=8},run={hit=999,radius=8}}}
 -- Its weak spot (prefabs/deerclops Mutated_OnIgnite, SGdeerclops TryStagger;
--- wiki): with both back crystals thrown (sg.mem.noice 1) and the eye ice
--- still on, setting it alight staggers it for 6 s (stagger_*, busy, no
--- attack, aura off), then a frenzy that cannot be staggered again until it
--- has lost 1200. Its crystals grow back once it stands unburnt, so the
--- light is due at once. chill: its aura (-2, slowed) is part of the fight.
+-- wiki; the Guide owner's own playbook): with both back crystals thrown
+-- (sg.mem.noice turns 1 at frame 34 of the second icelance, which also puts
+-- any fire out) and the eye ice still on, setting it alight staggers it for
+-- 6 s (stagger_*, busy, no attack, aura off). Its crystals grow back at
+-- frame 10 of icegrow once it stands unburnt, so the light is due at once.
+-- After the stagger comes a frenzy: no eye ice and no aura (icegrow spawns
+-- the circle only when not frenzied), swings in combos of two or three
+-- (attack period 1 s then 4 s), until it has lost 1200 and 12 s have gone.
 list.mutateddeerclops={class="rhythm",boss=true,cane=true,hit=40,hpw=3,leak=0,radius=9.5,
-    -- Fought only while staggered (aura off); otherwise kept 9 off: inside
-    -- its aura the trials lost 105-125 health for 3-11 hits.
-    only=function(v) return v.sg~=nil and v.sg:HasStateTag("staggered") end,keep=9,
+    -- Fought while its freezing ring is down (staggered, the frenzy, before
+    -- the first ring); otherwise kept 7.5 off, within a fire staff's 8:
+    -- inside the ring the trials lost 105-125 health for 3-11 hits.
+    only=function(v) return v.sg~=nil and (v.sg:HasStateTag("staggered") or v.sg.mem.circle==nil) end,keep=7.5,
     ignite=function(v)
         local sg,b=v.sg,v.components.burnable
         return sg~=nil and sg.mem.noice==1 and not sg.mem.noeyeice and b~=nil and not b:IsBurning()
@@ -230,7 +235,7 @@ list.mutateddeerclops={class="rhythm",boss=true,cane=true,hit=40,hpw=3,leak=0,ra
 -- flame (trials: 16-17 flame hits in the runs it turned on her). So she
 -- leaves its front a second before the timer ends.
 local flameArc={arc=95,turn=999}
-list.mutatedwarg={class="rhythm",boss=true,cane=true,chill=true,hit=11,hpw=2,leak=0,
+list.mutatedwarg={class="rhythm",boss=true,cane=true,hit=11,hpw=2,leak=0,
     soon=function(v,actor)
         local timer=v.components.timer
         local left=timer and timer:GetTimeLeft("flamethrower_cd")
@@ -330,25 +335,33 @@ function Profiles.OutsideArc(actor,v,move)
     return off>move.arc+20
 end
 
+-- Where a lance move lands: its target's distance (clamped to min..max)
+-- along its facing. nil while it still turns toward her.
+function Profiles.LancePoint(actor,v,move)
+    local target=stateTarget(v)
+    local facing=facingOf(actor,v,move,target)
+    if not facing then return end
+    local l=move.lance
+    local vx,_,vz=v.Transform:GetWorldPosition()
+    local reach=l.max
+    if target and target.IsValid and target:IsValid() then
+        local tx,_,tz=target.Transform:GetWorldPosition()
+        reach=math.max(l.min,math.min(l.max,math.sqrt((tx-vx)^2+(tz-vz)^2)))
+    end
+    local r=math.rad(facing)
+    return vx+math.cos(r)*reach,vz-math.sin(r)*reach
+end
+
 function Profiles.AimedAway(actor,v,p)
     local move=Profiles.Move(v,p)
     if not move then return false end
     local target=stateTarget(v)
     if move.aimed then return target~=nil and target~=actor end
     if move.lance then
-        local facing=facingOf(actor,v,move,target)
-        if not facing then return false end
-        local l=move.lance
-        local vx,_,vz=v.Transform:GetWorldPosition()
+        local px,pz=Profiles.LancePoint(actor,v,move)
+        if not px then return false end
         local ax,_,az=actor.Transform:GetWorldPosition()
-        local reach=l.max
-        if target and target.IsValid and target:IsValid() then
-            local tx,_,tz=target.Transform:GetWorldPosition()
-            reach=math.max(l.min,math.min(l.max,math.sqrt((tx-vx)^2+(tz-vz)^2)))
-        end
-        local r=math.rad(facing)
-        local px,pz=vx+math.cos(r)*reach,vz-math.sin(r)*reach
-        return (ax-px)^2+(az-pz)^2>l.r*l.r
+        return (ax-px)^2+(az-pz)^2>move.lance.r*move.lance.r
     end
     return Profiles.OutsideArc(actor,v,move) and not actor:IsNear(v,move.back or 0)
 end

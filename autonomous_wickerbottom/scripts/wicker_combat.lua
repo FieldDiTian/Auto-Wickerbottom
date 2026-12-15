@@ -155,12 +155,13 @@ local function duelKit(h,v,p)
     -- Burning beside a creature she is about to calm (an enraged dragonfly's
     -- flames) is part of that fight: the dodge holds until the calm.
     local burning=c.health.takingfiredamage and not (p.calm and p.calm(v))
-    -- So is the chill of a boss whose aura or breath sets her to -2 (an
-    -- armored deerclops): refused, she walked out each time she came in,
-    -- 0 hits in 150 s. Half her health stays the floor.
-    local freezing=c.temperature and c.temperature:IsFreezing()
-        and not (p.chill and c.health:GetPercent()>.5)
-    if c.rider and c.rider:IsRiding() or burning or freezing
+    -- Freezing is no reason to refuse: in a fight it is mostly the boss's
+    -- own, and brief (an armored deerclops's ring, a crystal warg's breath,
+    -- Klaus's ice). Refused, she walked out each time she came in, and once
+    -- stood still inside a regrown ring and froze for 50 s. A cold spell is
+    -- left to survival's cold worker, which outranks a fight she can leave;
+    -- its freezing damage is counted with the rest against her floor.
+    if c.rider and c.rider:IsRiding() or burning
         or c.temperature and c.temperature:IsOverheating() then return nil,"her condition" end
     if p.class~="lock" and not isolated(actor,v) then return nil,"not isolated" end
     local items=Gear.Items(h)

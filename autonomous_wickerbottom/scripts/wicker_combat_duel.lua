@@ -87,6 +87,27 @@ function Duel.DodgePoint(actor,v,p,others)
         end
         return
     end
+    local move=Profiles.Move(v,p)
+    if move and move.lance then
+        -- A lance lands at one spot: step out of that circle, round the
+        -- creature, never straight back (trials: backing away from an
+        -- armored deerclops walked her into the spot by its target).
+        local px,pz=Profiles.LancePoint(actor,v,move)
+        if not px then
+            -- Still turning to her: it lands where she stands now.
+            px,pz=here.x,here.z
+        end
+        local spot=Vector3(px,0,pz)
+        local off=here-spot
+        local base=off:LengthSq()>.01 and math.atan2(off.z,off.x) or heading+1.57
+        local need=move.lance.r+MARGIN
+        for _,angle in ipairs({0,.6,-.6,1.2,-1.2,1.8,-1.8}) do
+            local dir=base+angle
+            local goal=spot+Vector3(math.cos(dir),0,math.sin(dir))*need
+            if goal:Dist(here)>.3 and clearLeg(actor,here,goal,{}) then return goal end
+        end
+        return
+    end
     local clear=Profiles.ThreatRadius(actor,v,p)+MARGIN
     if p.slide then
         -- It keeps sliding through its swing (dragonfly): aim past the radius
@@ -103,7 +124,6 @@ function Duel.DodgePoint(actor,v,p,others)
     end
     -- A move that travels in a straight line (a mossling's spin) is left by
     -- a side step.
-    local move=Profiles.Move(v,p)
     local fan=move and move.side and {1.57,-1.57,1.2,-1.2,2,-2,0} or {0,.5,-.5,1,-1,1.5,-1.5,2.2,-2.2}
     for _,angle in ipairs(fan) do
         local dir=heading+angle
@@ -464,7 +484,7 @@ end
 -- she stays p.keep from it, out of the aura and the spike cone.
 function Duel.KeepOff(h,v,p,keep)
     local actor=h.actor
-    watch(h,v,p)
+    local run=watch(h,v,p)
     if actor:IsNear(v,keep) then
         local here,there=actor:GetPosition(),v:GetPosition()
         local away=here-there
@@ -481,6 +501,43 @@ function Duel.KeepOff(h,v,p,keep)
             end
         end
     end
+    -- Wait on the ring just outside, not back at her post: the light is due
+    -- within about a second of the second lance (a trial shot from 20 away
+    -- never arrived in time).
+    if not actor:IsNear(v,keep+3) then
+        local here,there=actor:GetPosition(),v:GetPosition()
+        local away=here-there
+        -- Beside it, off the line to its target: its lances land there.
+        local target=v.components.combat.target
+        if target and target~=actor and target:IsValid() then
+            local t=target:GetPosition()-there
+            if t:LengthSq()>.01 then
+                local side=Vector3(-t.z,0,t.x)
+                if side:Dot(away)<0 then side=-side end
+                away=side
+            end
+        end
+        local goal=there+away:GetNormalized()*(keep+1)
+        if clearLeg(actor,here,goal,{}) then
+            local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,goal)
+            a.wickerStep="DUEL_HOVER"
+            a.wickerDuelTarget=v
+            local issued=GetTime()
+            a.validfn=function() return v:IsValid() and GetTime()-issued<1 end
+            h.submit(a)
+            return true
+        end
+    end
+    -- A parked task resumes only on a tick: ask for one (trial: parked
+    -- beside it through a dozen lance rounds, never lighting it).
+    -- The reflex tick also lifts the combat_cooldown park (wicker_brain).
+    local wake=h.reflex or h.wakeForDecision
+    if wake and not run.wake then
+        run.wake=actor:DoTaskInTime(.25,function()
+            run.wake=nil
+            if h.duel==run then wake() end
+        end)
+    end
     return false,"waiting for its opening",.25,"combat_cooldown"
 end
 
@@ -491,9 +548,12 @@ function Duel.Ignite(h,v,p)
     local actor=h.actor
     if threatening(v,p,actor) then return false end
     local inv=actor.components.inventory
-    local staff=inv:FindItem(function(i)
-        return i.prefab=="firestaff" and i.components.finiteuses~=nil and i.components.finiteuses:GetUses()>0
-    end)
+    local function charged(i)
+        return i~=nil and i.prefab=="firestaff" and i.components.finiteuses~=nil and i.components.finiteuses:GetUses()>0
+    end
+    -- FindItem skips the hands: once equipped the staff is found there.
+    local held=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
+    local staff=charged(held) and held or inv:FindItem(charged)
     local a
     if staff then
         if inv:GetEquippedItem(EQUIPSLOTS.HANDS)~=staff then
@@ -511,6 +571,9 @@ function Duel.Ignite(h,v,p)
         local torch=inv:FindItem(function(i) return i.components.lighter~=nil end)
             or inv:GetEquippedItem(EQUIPSLOTS.HANDS)
         if not (torch and torch.components.lighter) then return false end
+        -- A torch lights from beside it: not through a freezing ring (a
+        -- trial walked in, slowed, and froze to death there).
+        if p.keep and not actor:IsNear(v,3) and v.sg.mem.circle~=nil then return false end
         a=BufferedAction(actor,v,ACTIONS.LIGHT,torch)
         a.wickerStep="IGNITE_LIGHT"
     end
