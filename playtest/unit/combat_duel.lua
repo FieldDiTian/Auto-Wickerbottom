@@ -158,6 +158,10 @@ assert(not strike.validfn(strike),"windup cancels the strike")
 warrior.listeners.newstate()
 assert(reflexes==1,"windup in reach decides in the same frame")
 assert(warrior.delayed and math.abs(warrior.delayed.t-(p.hit+3)*FRAMES)<1e-9,"wakes again after the damage frame")
+local moved,why=Duel.Work(h,warrior,kit())
+assert(not moved and why=="timing the dodge" and actor.delayed.t==FRAMES)
+now=now+12*FRAMES
+actor.delayed.fn()
 assert(Duel.Work(h,warrior,kit())==true and submitted.action==ACTIONS.WALKTO and submitted.wickerStep=="DUEL_DODGE")
 assert(submitted.point:Dist(warrior:GetPosition())>=4.1-1e-6)
 -- Outside the radius during the windup: wait there.
@@ -187,6 +191,22 @@ assert(acted==false and signal=="combat_cooldown","hold ground while it runs off
 pig.pos=Vector3(2.4,0,0)
 assert(Duel.Work(h,pig,kit())==true and submitted.action==ACTIONS.ATTACK,"strike when it is back in reach")
 
+-- She cannot start the next counter on the inbound leg. A guard's last
+-- damage frame is 31, so a reply after its first strike is still unsafe.
+pig.recharge(0)
+assert(not Duel.Work(h,pig,kit()),"a ready merm must swing before she commits")
+pig.enter("attack",{attack=true},0)
+assert(Duel.Assess(h,pig,Profiles.Get(pig),kit()()).stage=="dodge")
+pig.recharge(2)
+pig.enter("attack",{attack=true},16*FRAMES)
+assert(Duel.Assess(h,pig,Profiles.Get(pig),kit()()).counter)
+pig.prefab="mermguard"
+pig.enter("tri_attack",{attack=true},20*FRAMES)
+assert(Profiles.Impact(pig,Profiles.Get(pig))==12*FRAMES and Profiles.HitFrames(pig,Profiles.Get(pig))==31)
+assert(Duel.Assess(h,pig,Profiles.Get(pig),kit()()).stage=="dodge")
+pig.enter("tri_attack",{attack=true},34*FRAMES)
+assert(Duel.Assess(h,pig,Profiles.Get(pig),kit()()).counter)
+
 -- Leaving: a second rhythm attacker, or too little health for the estimate.
 reset()
 warrior=creature("spider_warrior",2.4)
@@ -198,33 +218,33 @@ creature("spider",-3)
 assert(Duel.Work(h,spider,kit())==true,"two stun-lockable spiders are fine")
 reset()
 warrior=creature("spider_warrior",2.4)
-hp.currenthealth=60
+hp.currenthealth=29
 assert(Duel.Work(h,warrior,kit({hits=12}))==false,"estimate leaves too little health")
 hp.currenthealth=125
 assert(Duel.Work(h,warrior,kit({hits=12,hit=50}))==true,"a tallbird-sized hit still fits a full health bar")
 h.duel.close()
-hp.currenthealth=40
-assert(Duel.Work(h,warrior,kit())==false,"below the floor")
+hp.currenthealth=25
+assert(Duel.Work(h,warrior,kit())==false,"at 20%")
 reset()
 warrior=creature("spider_warrior",2.4)
 assert(Duel.Work(h,warrior,kit({hit=50}))==true)
 hp.currenthealth=90
-assert(Duel.Work(h,warrior,kit({hit=50}))==false,"one more hit would cross the floor mid-fight")
+assert(Duel.Work(h,warrior,kit({hit=50}))==true,"above 20% mid-fight")
 -- A faster creature: she stays and keeps dodging instead of turning her back.
 reset()
 warrior=creature("spider_warrior",2.4)
 warrior.speed=7
 hp.currenthealth=80
 assert(Duel.Work(h,warrior,kit({hit=50}))==true,"no flight from what outruns her")
-hp.currenthealth=70
-assert(Duel.Work(h,warrior,kit({hit=50}))==false,"but not without room for one more leak")
+hp.currenthealth=24
+assert(Duel.Work(h,warrior,kit({hit=50}))==false,"below 20% even against a fast pursuer")
 
 -- Armor before the fight, never during a windup in reach.
 reset()
 warrior=creature("spider_warrior",2.4)
 local armor={prefab="armorwood"}
 assert(Duel.Work(h,warrior,kit({armor=armor,armored=4}))==true and submitted.action==ACTIONS.EQUIP and submitted.invobject==armor)
-warrior.enter("attack",{attack=true},0)
+warrior.enter("attack",{attack=true},12*FRAMES)
 assert(Duel.Work(h,warrior,kit({armor=armor,armored=4}))==true and submitted.action==ACTIONS.WALKTO)
 
 -- Cooldown waits for the native period.
@@ -280,6 +300,18 @@ bird.enter("attack",{attack=true},0)
 Duel.Work(h,bird,kit({cane=cane}))
 assert(not pushed and submitted.wickerStep=="DUEL_DODGE","no swap for a step that fits")
 
+-- Same cooldown, different runway. A slow approach would still be inside
+-- the first spikes. A fast one has room for a swing and the return leg.
+reset()
+local deer=creature("deerclops",3)
+deer.recharge(.5)
+local slow=Duel.Assess(h,deer,Profiles.Get(deer),kit()())
+assert(slow.early and slow.stage=="dodge")
+herSpeed=8
+local fast=Duel.Assess(h,deer,Profiles.Get(deer),kit()())
+assert(fast.stage=="attack")
+herSpeed=6
+reset()
 -- Bosses: per-move hit frames and radii.
 local bearger=creature("bearger",3.4)
 local bp=Profiles.Get(bearger)
@@ -311,9 +343,11 @@ assert(pushed and pushed.invobject==cane and submitted.wickerStep=="DUEL_DODGE",
 -- Cane-measured leak: a tallbird duel is declined without a cane, taken with one.
 reset()
 bird=creature("tallbird",2.3)
-local tk={hit=50,hits=12}
+local tk={hit=50,hits=20}
 local _,whyNo=Duel.Assess(h,bird,Profiles.Get(bird),kit(tk)())
 tk.cane=cane
+assert(not Duel.Assess(h,bird,Profiles.Get(bird),kit(tk)()),"a packed cane grants no speed")
+held=cane
 local planCane=Duel.Assess(h,bird,Profiles.Get(bird),kit(tk)())
 assert(whyNo=="estimate" and planCane,"the cane changes the tallbird estimate")
 

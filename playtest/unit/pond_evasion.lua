@@ -17,7 +17,8 @@ TheWorld={state={cycles=0,time=0},components={wicker_survivor={}},
     end}}
 local position=Vector3(0,0,0)
 local animals={}
-local actor={GetPosition=function() return position end,components={inventory={equipslots={}},
+EQUIPSLOTS={HANDS="hands"}
+local actor={GetPosition=function() return position end,components={inventory={equipslots={},GetEquippedItem=function() end,FindItems=function() return {} end},
     locomotor={GetRunSpeed=function() return 6 end}}}
 local function ent(id,x,z)
     local v={GUID=#animals+1,prefab=id,pos=Vector3(x,0,z),

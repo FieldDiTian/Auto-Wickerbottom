@@ -1,115 +1,114 @@
--- Guide order "hunt": the holder marks a creature and she kills it.
--- The order keeps only plain data (prefab, last seen spot, name); the live
--- creature is bound at run time and found again after a reload. She opens
--- with her best kit and the stock ATTACK; once it fights back the danger
--- task and the duel or group director carry the fight, with a 30% floor
--- for the hunted creature (wicker_combat_stance).
+-- The selected turf never follows a creature. A sweep remembers everyone
+-- on it, including a second creature that runs away during the first duel.
+-- A defensive post only remembers attackers acquired while she is on it.
+local Area=require("wicker_command_area")
+local Targets=require("wicker_combat_targets")
 local Hunt={}
-local PICK=5        -- how far from the mark a creature is taken
-local FOLLOW=16     -- how far it may move between checks before she loses it
-local READY=.6      -- her health share needed to open on a creature
 local omit={"INLIMBO","FX","NOCLICK","playerghost","player"}
+local rosters=setmetatable({},{__mode="k"})
 
-local Stance=require("wicker_combat_stance")
-
-local function alive(v)
+local function living(v)
     return v and v:IsValid() and v.components.health and not v.components.health:IsDead()
 end
 
-local function name(v)
-    return v and STRINGS.NAMES[string.upper(v.prefab or "")] or (v and v.prefab) or "?"
+local function roster(o)
+    if not rosters[o] then rosters[o]={} end
+    return rosters[o]
 end
 
--- The huntable creature nearest the mark.
-function Hunt.Find(actor,x,z)
-    local Combat=require("wicker_combat")
-    local best,bestD,why
-    for _,v in ipairs(TheSim:FindEntities(x,0,z,PICK,{"_combat","_health"},omit)) do
-        local ok,reason=Combat.Huntable(actor,v)
-        if ok then
-            local d=v:GetDistanceSqToPoint(x,0,z)
-            if not bestD or d<bestD then best,bestD=v,d end
+local function remember(o,v)
+    local list=roster(o)
+    if list[v] then return end
+    list[v]=true
+    if v._wickerHuntDeath then return end
+    v._wickerHuntDeath=true
+    v:ListenForEvent("death",function()
+        for job,targets in pairs(rosters) do
+            if targets[v] then
+                targets[v]=nil
+                job.kills=(job.kills or 0)+1
+                if Targets.Current(job)==v then Targets.Bind(job,nil) end
+            end
+        end
+    end)
+end
+
+local function selectNext(actor,o)
+    local current=Targets.Current(o)
+    local best,score
+    for v in pairs(roster(o)) do
+        if not living(v) then
+            roster(o)[v]=nil
+            if not o.defend and not (v.components.health and v.components.health:IsDead()) then o.lost=true end
+        elseif living(current) and current==v then
+            best=v
+            break
         else
-            why=why or reason
+            local d=v:GetDistanceSqToPoint(actor:GetPosition():Get())
+            if not best or d<score or d==score and v.GUID<best.GUID then best,score=v,d end
         end
     end
-    return best,why
-end
-
-function Hunt.Bind(o,v)
-    Stance.BindHunt(o.id,v)
-    o.prefab,o.name=v.prefab,name(v)
-    local p=v:GetPosition()
-    o.x,o.z=p.x,p.z
-    if not v._wickerHuntDeath then
-        v._wickerHuntDeath=true
-        v:ListenForEvent("death",function()
-            local s=TheWorld.components.wicker_survivor
-            local cur=s and s.playerOrder
-            if cur and cur.kind=="hunt" and Stance.HuntBound(cur.id)==v then cur.killed=true end
-        end)
-    end
-end
-
--- The live creature of order o: the bound one, or after a reload the nearest
--- of its kind to where it was last seen.
-function Hunt.Target(o)
-    local v=Stance.HuntBound(o.id)
-    if alive(v) then return v end
-    if v or o.killed or not o.prefab or not o.x then return nil end
-    local s=TheWorld.components.wicker_survivor
-    local actor=s and s.actor
-    if not actor then return nil end
-    local best,bestD
-    for _,e in ipairs(TheSim:FindEntities(o.x,0,o.z,FOLLOW,{"_combat"},omit)) do
-        if e.prefab==o.prefab and alive(e) then
-            local d=e:GetDistanceSqToPoint(o.x,0,o.z)
-            if not bestD or d<bestD then best,bestD=e,d end
-        end
-    end
-    if best then Hunt.Bind(o,best) end
+    Targets.Bind(o,best)
     return best
 end
 
+function Hunt.Scan(actor,o)
+    local Combat=require("wicker_combat")
+    local guard=o.defend
+    -- Older saved hunts held a creature's last position, off the grid.
+    if not guard then o.x,o.z=Area.Tile(o.x,o.z) end
+    local x,z=o.x,o.z
+    if guard then
+        local pos=actor:GetPosition()
+        if not Area.InTile(o,pos) then return selectNext(actor,o) end
+        x,z=pos.x,pos.z
+    end
+    local unsupported
+    for _,v in ipairs(TheSim:FindEntities(x,0,z,guard and 24 or TILE_SCALE,{"_combat","_health"},omit)) do
+        if (guard and v.components.combat.target==actor or not guard and Area.InTile(o,v:GetPosition())) and living(v) then
+            local ok,why=Combat.Huntable(actor,v)
+            if ok then remember(o,v)
+            elseif why=="no playbook" or why=="unsafe" or why=="untargetable" then unsupported=true end
+        end
+    end
+    return selectNext(actor,o),unsupported
+end
+
 function Hunt.Status(o)
-    local v=Stance.HuntBound(o.id)
-    local hp=alive(v) and string.format(" · %d%%",math.floor(v.components.health:GetPercent()*100+.5)) or ""
-    return " · "..(o.name or o.prefab or "?")..hp
+    return string.format(" · 已击败 %d / %d defeated",o.kills or 0,o.kills or 0)
+end
+
+-- A refusal never authorizes another attack from the order worker.
+local function engage(h,v)
+    if Targets.AtFloor(h.actor.components.health) then return false,"等待回血 / Waiting to recover",.5 end
+    local Combat=require("wicker_combat")
+    local ok=Combat.Huntable(h.actor,v)
+    if not ok then return false,"目标暂不可攻击 / Target unavailable",.5 end
+    local acted,why,delay,signal=Combat.Work(h,v)
+    if acted or signal then return acted,why,delay,signal end
+    if why=="no weapon" then return false,"没有能用的武器 / No usable weapon" end
+    return false,"等待出手时机 / Waiting for an opening",.5
+end
+
+function Hunt.Defend(h,post)
+    local v=Hunt.Scan(h.actor,post)
+    if v then return engage(h,v) end
+    if Area.InTile(post,h.actor:GetPosition()) then
+        return false,"坚守阵地 / Hold ground",.25
+    end
+    -- No target and off the tile. Orders.Standby owns the return walk.
+    return nil
 end
 
 function Hunt.Work(h,s,o)
-    if o.killed then return "done","已讨伐 "..(o.name or "").." / Hunted down "..(o.name or "") end
-    local v=Hunt.Target(o)
+    local v,blocked=Hunt.Scan(h.actor,o)
     if not v then
-        if o.killed then return "done","已讨伐 "..(o.name or "").." / Hunted down "..(o.name or "") end
-        return "failed","目标已不见 / The target is gone"
+        if o.lost or blocked then return "failed","仍有目标未确认击败 / Could not confirm all kills" end
+        return "done","地皮已清空 / Tile cleared"
     end
-    local p=v:GetPosition()
-    o.x,o.z=p.x,p.z
-    local actor=h.actor
-    local health=actor.components.health
-    local Combat=require("wicker_combat")
-    local engaged=v.components.combat.target==actor
-    local floor=Stance.Floor(v)
-    if not engaged and health:GetPercent()<math.max(READY,floor+.15) then
-        return false,"等血量恢复再开打 / Waiting for her health to recover before the fight"
-    end
-    -- The hunted creature is an enemy whether or not it is after her
-    -- (wicker_combat liveEnemy), so the duel or group director runs the
-    -- whole fight, the approach and the gaps when it drops her as a target
-    -- included (a tallbird does between bites). Its waits go back to the
-    -- order loop unchanged.
-    local acted,why,delay,signal=Combat.Work(h,v)
-    if acted then return acted end
+    local acted,why,delay,signal=engage(h,v)
     if signal then return false,why,{delay=delay,signal=signal} end
-    local ok=Combat.Huntable(actor,v)
-    if not ok then return "failed","这个目标现在不能讨伐 / This target cannot be hunted now" end
-    local acted,why=Combat.HuntOpen(h,v,function()
-        return TheWorld.components.wicker_survivor.playerOrder==o and not o.cancel
-    end)
-    if acted then return true end
-    if why=="no weapon" then return false,"没有能用的武器 / No usable weapon" end
-    return false,"等待出手时机 / Waiting for an opening"
+    return acted,why
 end
 
 return Hunt

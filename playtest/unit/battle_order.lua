@@ -103,10 +103,10 @@ do
     local o={}
     for i=1,4 do Gear.ReadyForCommand(h,o) end
     assert(inv.equipslots.head==beefalo,"keep the winter hat on")
-    assert(inv.equipslots.hands==spear,"the weapon is still equipped")
+    assert(h.equips==0,"the carried kit needs no swapping")
     TheWorld.state.iswinter=false
     Gear.ReadyForCommand(h,{})
-    assert(inv.equipslots.head==helmet,"out of season the helmet may go on")
+    assert(inv.equipslots.head==beefalo and h.equips==0,"do not displace clothing before combat")
     TheWorld=nil
     print("PASS battle gear keeps seasonal insulation on")
 end

@@ -1,6 +1,7 @@
 -- The saved episode describes why we left. Native actions, entity references
 -- and incomplete travel times belong to the current server session only.
 local Retreat = {}
+local Movement=require("wicker_combat_movement")
 local Nav=require("wicker_land_navigation")
 local Raid = require("wicker_raid")
 local Pond = require("wicker_pond_threat")
@@ -61,7 +62,7 @@ end
 local function sight(house,threat,pondEscape)
     local actor=house.actor
     local p=actor:GetPosition()
-    local scene={actor=actor,here=p,chasers={},hazards={},giants={},cracks={},fires={},protected={},inhabitants={},traps={},light=portable(actor),speed=math.max(1,actor.components.locomotor:GetRunSpeed())}
+    local scene={actor=actor,here=p,chasers={},hazards={},giants={},cracks={},fires={},protected={},inhabitants={},traps={},light=portable(actor),speed=Movement.Speed(actor)}
     local retreat=TheWorld.components.wicker_survivor.retreat
     -- Some sources (lava pools, Deerclops/deer fire-circle FX) have no 'fire' tag.
     local watchFire=retreat and retreat.watchFire
@@ -498,6 +499,9 @@ local function raidDetour(house,scene,home,state)
 end
 
 local function walk(house,leg,home,threat)
+    if leg.mode=="escape" or leg.mode=="pond" or leg.mode=="raid" or leg.mode=="raid_detour" then
+        Movement.Equip(house,require("wicker_combat_gear").Cane(house))
+    end
     local a=BufferedAction(house.actor,nil,ACTIONS.WALKTO,nil,leg.point)
     leg.start=GetTime()
     if leg.mode=="pond" or leg.mode=="escape" then

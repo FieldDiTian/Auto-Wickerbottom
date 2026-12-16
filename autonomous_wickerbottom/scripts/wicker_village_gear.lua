@@ -91,22 +91,12 @@ end
 
 function Gear.Plan(h) return kit(h,false) end
 
--- An explicit readiness order equips serviceable gear even before an enemy
--- appears. The existing selectors still protect active light and bound slots.
-function Gear.Command(h)
-    local inv=h.actor.components.inventory
-    local function plan()
-        local byWeapon=function(h,v) return Kit.HuntWeapon(h,v) end
-        local byArmor=function(h,v) return Kit.HuntArmor(h,v) end
-        local budget={nearHome=true,seconds=math.huge,errand=math.huge}
-        local w=choose(h,byWeapon,{"spear"},budget)
-        local a=choose(h,byArmor,{"armorwood","footballhat"},budget)
-        if a and (not w or rank[a.kind]<rank[w.kind]) then return a end
-        return w
-    end
-    local ready=Kit.HuntWeapon(h,inv:GetEquippedItem(EQUIPSLOTS.HANDS)) and
-        (Kit.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.BODY)) or Kit.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.HEAD)))
-    return ready,plan
+local function commandStep(h)
+    local budget={nearHome=true,seconds=math.huge,errand=math.huge}
+    local w=choose(h,Kit.HuntWeapon,{"spear"},budget)
+    local a=choose(h,Kit.HuntArmor,{"armorwood","footballhat"},budget)
+    if a and (not w or rank[a.kind]<rank[w.kind]) then return a end
+    return w
 end
 
 local function execute(h,step,plan)
@@ -127,35 +117,26 @@ end
 -- the hands back from a parasol, umbrella or light that another need equips.
 local GEAR_PATIENCE=60
 local REEQUIP_LIMIT=3
--- A cure for an enraged dragonfly (wicker_combat_gear.Calmer): the pan
--- flute, else Sleepytime Stories. One from home storage, else a book she
--- can write now; none is no reason to hold the order.
-local CALMERS={panflute=true,book_sleep=true}
-local function calmStep(h,o)
+-- Readiness is about what she carries. Combat equips from the pack
+-- when needed, including when a light or walking cane occupies her hands.
+function Gear.Carried(h)
     local inv=h.actor.components.inventory
-    if #inv:FindItems(function(i) return CALMERS[i.prefab] end)>0 or o.calmDone then return end
-    local best
-    h:eachStock(function(i)
-        if CALMERS[i.prefab] and (not h.available or h:available(i)) and (not best or i.prefab=="panflute") then best=i end
-    end)
-    if best then return {kind="fetch",item=best,name=best.prefab} end
-    if Knowledge.Plan(h,"book_sleep",false,true) then return {kind="craft",name="book_sleep"} end
+    local weapon,armor
+    local function check(item)
+        local c=item.components
+        if not c.inventoryitem or c.inventoryitem.islockedinslot or c.curseditem or h.available and not h:available(item) then return end
+        weapon=weapon or Kit.HuntWeapon(h,item)
+        armor=armor or Kit.HuntArmor(h,item)
+    end
+    for _,item in pairs(inv.equipslots or {}) do check(item) end
+    h:eachStock(function(item,held) if held and item.components.equippable then check(item) end end)
+    return weapon and armor
 end
 
 function Gear.ReadyForCommand(h,o)
     o=o or {}
-    local ready,plan=Gear.Command(h)
-    if ready then
-        local step=calmStep(h,o)
-        if not step then return "done","武器和护甲已装备 / Weapon and armor equipped" end
-        o.calmTries=(o.calmTries or 0)+1
-        -- A few tries: a craft or a fetch that does not land gives up the cure.
-        if o.calmTries>40 then o.calmDone=true end
-        local function needed() local now=calmStep(h,o) return now and now.name==step.name end
-        if step.kind=="craft" then return Knowledge.Craft(h,"book_sleep",false,needed,true) end
-        local _,before=h.actor.components.inventory:Has(step.name,1)
-        return h:fetch(step.name,before+1,needed,function(item) return item==step.item end)
-    end
+    if Gear.Carried(h) then return "done","装备已齐 / Gear ready" end
+    local function plan() if not Gear.Carried(h) then return commandStep(h) end end
     local inv=h.actor.components.inventory
     local weapon=Kit.HuntWeapon(h,inv:GetEquippedItem(EQUIPSLOTS.HANDS))
     local armor=Kit.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.BODY)) or Kit.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.HEAD))

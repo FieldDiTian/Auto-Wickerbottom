@@ -36,6 +36,14 @@ local function beefalo(tendency, saddle, outfit)
     return {bank="beefalo", build="beefalo_domesticated", hide={"HEAT"},
         override=tendency and "beefalo_personality_"..tendency, saddle=saddle, outfit=outfit}
 end
+local combatNames={
+    battle={"备战","Prepare"}, hunt={"讨伐","Hunt"},
+    hold={"坚守阵地","Hold ground"},
+}
+local function combatButton(kind,icon)
+    local name=combatNames[kind]
+    return {kind,name[1],name[2],icon}
+end
 local submenus = {
     manage_menu = {
         {"status", "查看当前指令和进度", "View current order and progress", "wicker_order_lens.tex", atlas="images/wicker_order_lens.xml"},
@@ -52,13 +60,10 @@ local submenus = {
         {"report", "报告异常（保存奶奶的决策记录）", "Report issue (save her decision trace)", "featherpencil.tex"},
         {"follow", "跟随：跟着你走，你打什么她帮着打", "Follow: she walks with you and joins your fights", "torch.tex"},
     },
-    -- Combat: gear up, the stance every fight follows, and a hunt order.
     battle_menu = {
-        {"battle", "做好战斗准备（备齐武器和护甲）", "Prepare for combat (weapons and armor)", "spear.tex"},
-        {"stance", "坚守阵地：遇敌就地迎战，血量低于两成才撤", "Hold ground: stand and fight; leave only below 20% health", "wall_stone_item.tex", choice="hold"},
-        {"stance", "标准：打得过就打，打不过就撤", "Balanced: fight what she can beat, leave the rest", "armorwood.tex", choice="normal"},
-        {"stance", "优先存活：能跑就跑，每口都躲", "Survival first: run whenever she can, dodge every bite", "bandage.tex", choice="survive"},
-        {"hunt", "讨伐目标：标记一只敌对生物，她去把它打死", "Hunt a target: mark a hostile creature for her to kill", "spear_wathgrithr.tex"},
+        combatButton("battle","spear.tex"),
+        combatButton("hold","wall_stone_item.tex"),
+        combatButton("hunt","spear_wathgrithr.tex"),
     },
     farm_menu = {
         {"till", "锄这片田", "Till this area", "golden_farm_hoe.tex"},
@@ -97,9 +102,9 @@ local function isQuillOf(inst, player)
     return require("wicker_guide_inventory").HeldBy(inst,player)
 end
 
-local function feedback(player, text)
+local function feedback(player, text, combatKey)
     if player and player.userid and text then
-        api.SendModRPCToClient(api.GetClientModRPC(namespace, "feedback"), player.userid, text)
+        api.SendModRPCToClient(api.GetClientModRPC(namespace, "feedback"), player.userid, text, combatKey)
     end
 end
 
@@ -128,11 +133,6 @@ local function orderArgs(player,kind,quantity,book,item)
         args.book = book
     elseif kind == "beefalo" and book and book ~= "" then
         args.tendency = book
-    elseif kind == "stance" then
-        if not require("wicker_combat_stance").Valid(book) then
-            return nil,"请选择战斗姿态 / Choose a combat stance"
-        end
-        args.mode = book
     end
     return args
 end
@@ -147,7 +147,9 @@ local function commit(player,quill,kind,args,pos)
         args.x,args.z = pos.x,pos.z
     end
     local ok,message = require("wicker_player_orders").Issue(player,quill,kind,args)
-    if ok then feedback(player,message) end
+    if ok then
+        feedback(player,message,combatNames[kind] and kind or nil)
+    end
     return ok
 end
 
@@ -390,7 +392,7 @@ local iconFit = {
     chop = {82, -1, 9},
     battle = {61, -1, 2},
     battle_menu = {61, -1, 2},
-    stance = {68, 0, 3},
+    hold = {68, 0, 3},
     hunt = {70, 0, 3},
     read = {79, -3, 2},
     manage_menu = {69, -2, 6},
@@ -509,18 +511,6 @@ local function refreshLibrary(ticket, names, ranges, ready)
     end
 end
 
--- The Guide replicates the combat stance (1 hold, 2 balanced, 3 survival
--- first); the menu marks the current one.
-local function relabelStance(inst)
-    local buttons = inst._wickerStanceButtons
-    if not buttons then return end
-    local i = inst._wickerStance and inst._wickerStance:value() or 0
-    local current = require("wicker_combat_stance").Order[i] or "normal"
-    for mode,child in pairs(buttons) do
-        child.label = child.title .. (mode==current and label("（当前）"," (current)") or "")
-    end
-end
-
 -- The Guide replicates whether she is standing by. Its button then reads
 -- End stand-by and ends it without aiming.
 standingBy = function(inst)
@@ -592,11 +582,6 @@ local function attachMenu(button, parent, rows, inst, index, casts)
         end
         if kind=="standby" then inst._wickerStandbyButton = child end
         if kind=="follow" then inst._wickerFollowButton = child end
-        if kind=="stance" then
-            child.title = child.label
-            inst._wickerStanceButtons = inst._wickerStanceButtons or {}
-            inst._wickerStanceButtons[choice] = child
-        end
         if kind=="swap" then inst._wickerSwapButton = child end
     end
     if parent=="manage_menu" then
@@ -606,18 +591,6 @@ local function attachMenu(button, parent, rows, inst, index, casts)
             local nativeClick = widget.onclick
             widget.onclick = function(...)
                 relabelStandby(inst)
-                return nativeClick(...)
-            end
-        end
-    end
-    if parent=="battle_menu" then
-        relabelStance(inst)
-        local draw = button.postinit
-        button.postinit = function(widget)
-            draw(widget)
-            local nativeClick = widget.onclick
-            widget.onclick = function(...)
-                relabelStance(inst)
                 return nativeClick(...)
             end
         end
@@ -640,7 +613,6 @@ end
 function Quill.Configure(inst)
     inst._wickerStandby = net_bool(inst.GUID, "wicker_quill.standby", "wickerstandbydirty")
     inst._wickerFollow = net_bool(inst.GUID, "wicker_quill.follow", "wickerfollowdirty")
-    inst._wickerStance = net_tinybyte(inst.GUID, "wicker_quill.stance", "wickerstancedirty")
     if TheWorld.ismastersim then
         inst:DoTaskInTime(0, function(quill) require("wicker_player_orders").TrackGuide(quill) end)
     end
@@ -696,7 +668,11 @@ function Quill.Register(env)
     env.AddModRPCHandler(namespace,"dishes",visibleDishes)
     env.AddModRPCHandler(namespace,"diet",setDiet)
     env.AddModRPCHandler(namespace,"cookbook_submit",submitCookbook)
-    env.AddClientModRPCHandler(namespace,"feedback",function(message)
+    env.AddClientModRPCHandler(namespace,"feedback",function(message,combatKey)
+        -- Localize the short success notice on the issuing player's client.
+        -- Errors and the order history retain their details.
+        local name=combatNames[combatKey]
+        if name then message=label(name[1],name[2]) end
         if type(message) == "string" then ChatHistory:OnSystemMessage(message) end
     end)
     env.AddClientModRPCHandler(namespace,"book_list",refreshLibrary)

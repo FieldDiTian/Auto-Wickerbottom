@@ -94,8 +94,8 @@ local list={
     catcoon={class="rhythm",hit=16,hpw=2,leak=0,states={pounceattack=true},reach=1},
 
     -- Merms run 8 against her 6: she cannot leave them behind.
-    merm={class="kite",hit=13,hpw=1,leak=0},
-    mermguard={class="kite",hit=13,hpw=1,leak=.1},
+    merm={class="kite",hit=13,recoveryFrames=0,hpw=1,leak=0},
+    mermguard={class="kite",hit=13,recoveryFrames=0,hpw=1,leak=.1,moves={tri_attack={firstHit=12,hit=31}}},
 }
 
 -- Bosses. Each move has its own damage frame and radius (centre to her
@@ -163,7 +163,7 @@ list.dragonfly={class="rhythm",boss=true,cane=true,slide=true,hit=15,hpw=4,leak=
 --            the spin it is dizzy for 4.5 to 5.5 s (spin_pst_loop, busy, no
 --            attack): the opening of the fight.
 list.deerclops={class="rhythm",boss=true,cane=true,hit=40,hpw=4,leak=0,radius=9.5,
-    moves={attack={hit=40,radius=9.5}}}
+    moves={attack={firstHit=34,hit=40,radius=9.5}}}
 list.moose={class="rhythm",boss=true,cane=true,hit=20,hpw=3,leak=0,
     moves={disarm={hit=15,disarm=true}}}
 list.mossling={class="rhythm",hit=20,hpw=2,leak=0,
@@ -210,7 +210,7 @@ list.mossling={class="rhythm",hit=20,hpw=2,leak=0,
 --            into the pst (trials: 9 of 14 hits on her came then). Howl
 --            calls ordinary hounds (seasonal kinds), at most every 15 s.
 local combo={hit=33,radius=10,arc=100,turn=10,back=1}
-list.mutatedbearger={class="rhythm",boss=true,cane=true,hit=33,hpw=3,leak=0,radius=10,
+list.mutatedbearger={class="rhythm",boss=true,cane=true,turnStep=.32,hit=33,hpw=3,leak=0,radius=10,
     moves={attack=combo,attack_combo1=combo,attack_combo2={hit=29,radius=10,arc=100,back=1},
         attack_combo1a={hit=29,radius=10,arc=100,back=1},
         pound={hit=32,radius=7.5},butt_pre={hit=34,radius=11.5},butt={hit=9,radius=11.5},
@@ -238,7 +238,7 @@ list.mutateddeerclops={class="rhythm",boss=true,cane=true,hit=40,hpw=3,leak=0,ra
             -- row came in icegrow, none staggered it).
             and not sg:HasStateTag("icegrow")
     end,
-    moves={attack={hit=40,radius=9.5,arc=35,turn=16,back=4.5},icelance={hit=62,radius=21,lance={min=6,max=14,r=7.5},turn=30,fix=30},
+    moves={attack={firstHit=34,hit=40,radius=9.5,arc=35,turn=16,back=4.5},icelance={firstHit=60,hit=62,radius=21,lance={min=6,max=14,r=7.5},turn=30,fix=30},
         stagger_pre={open=true},stagger_idle={open=true},stagger_hit={open=true},stagger_pst={open=true}}}
 -- Its flame starts the moment flamethrower_cd has run out; from her reach
 -- the walk out of 12.5 takes longer than the 20 frames before the first
@@ -267,7 +267,7 @@ list.mutatedwarg={class="rhythm",boss=true,cane=true,hit=11,hpw=2,leak=0,orbit=t
     -- the pst staggers it at frame 4 for 6 s (busy, no attack), its flame
     -- timer reset to 6 + 4-8 s. So beside the flame, out of its arc, she
     -- strikes (strike) instead of waiting it out.
-    moves={attack={hit=11,aimed=true},flamethrower_pre={hit=30,radius=12.5,arc=95,back=2,first=-1,strike=true},
+    moves={attack={hit=11,aimed=true},flamethrower_pre={firstHit=20,hit=30,radius=12.5,arc=95,back=2,first=-1,strike=true},
         flamethrower_loop={hit=29,radius=12.5,arc=95,back=2,first=-1,strike=true},flamethrower_pst={hit=25,radius=12.5,arc=95,back=2},
         stagger_pre={open=true},stagger_idle={open=true},stagger_hit={open=true},stagger_pst={open=true}}}
 
@@ -280,8 +280,22 @@ local excluded={pigman=true,pigguard=true,warg=true,rook=true,rook_nightmare=tru
     spiderqueen=true,tentacle=true,
     walrus=true,little_walrus=true,slurtle=true,snurtle=true,rocky=true}
 
+-- Leave village pigs alone. A Guide-directed pig that fights back has
+-- the same 13-frame attack and retreat as a merm. Werepigs keep their
+-- own timed encounter, and a neutral pig still needs a first approach.
+local pigDuel={class="kite",hit=13,hpw=3,leak=0,recoveryFrames=0}
 function Profiles.Get(v)
     local name=v and v.prefab
+    if name=="pigman" and v.components and v.components.combat and v.components.combat.target
+        and not v:HasTag("werepig") and not v.franken then
+        local Targets=require("wicker_combat_targets")
+        if Targets.Hunted(v) or Targets.Assisted(v) then return pigDuel end
+        -- A village pig called by the marked pig is another moving threat,
+        -- not an unknown creature that forces the whole group to retreat.
+        local mark=Targets.HuntTarget()
+        if mark and mark.prefab=="pigman" and not mark:HasTag("werepig")
+            and v.components.combat.target==TheWorld.components.wicker_survivor.actor then return pigDuel end
+    end
     if not name or excluded[name] then return end
     return list[name]
 end
@@ -312,6 +326,12 @@ end
 function Profiles.HitFrames(v,p)
     local move=Profiles.Move(v,p)
     return move and move.hit or p.hit
+end
+
+-- Leave before the first impact, return after the last one.
+function Profiles.Impact(v,p)
+    local move=Profiles.Move(v,p)
+    return (move and move.firstHit or Profiles.HitFrames(v,p))*FRAMES
 end
 
 -- Stock GoToState pushes "newstate" before it stamps statestarttime
@@ -384,6 +404,10 @@ function Profiles.LancePoint(actor,v,move)
         local x,_,z=ping.Transform:GetWorldPosition()
         return x,z
     end
+    -- The ping vanishes at the first hit, but the point stays fixed
+    -- through both subsequent area checks.
+    local fixed=v.sg and v.sg.statemem and v.sg.statemem.targetpos
+    if fixed and move.firstHit and Profiles.TimeInState(v)>=move.firstHit*FRAMES then return fixed.x,fixed.z end
     local target=stateTarget(v)
     local facing=facingOf(actor,v,move,target)
     if not facing then return end
@@ -421,7 +445,7 @@ end
 
 function Profiles.Recovering(v,p)
     if p.multi or not Profiles.Danger(v,p) then return false end
-    return Profiles.TimeInState(v)>(Profiles.HitFrames(v,p)+2)*FRAMES
+    return Profiles.TimeInState(v)>(Profiles.HitFrames(v,p)+(p.recoveryFrames or 2))*FRAMES
 end
 
 function Profiles.ThreatRadius(actor,v,p)

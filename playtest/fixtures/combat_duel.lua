@@ -15,8 +15,6 @@ assert(a,"no server-controlled Wickerbottom")
 local brain=a._wickerBrain
 assert(brain,"brain not running")
 local Profiles=require("wicker_combat_profiles")
--- The Guide's combat stance for every trial (hold, normal, survive).
-assert(require("wicker_combat_stance").Set(cfg.stance or "normal"))
 
 local function out(...)
     local parts={}
@@ -154,12 +152,11 @@ local function finish(j,outcome)
     end
     if j.herd then out("HERD",j.name,j.index,"recruited="..recruited) end
     if j.rages then out("RAGE",j.name,j.index,"enraged="..j.rages,"calmed="..(j.calms or 0)) end
-    local lost=j.maxhp-math.min(j.lowest,a.components.health.currenthealth)
     local r={outcome=outcome,time=GetTime()-j.start,lost=j.lost,taken=j.taken,given=j.given,
         windups=j.windups,dodged=j.dodged,lowest=j.lowest}
     results[j.name]=results[j.name] or {}
     table.insert(results[j.name],r)
-    out("TRIAL",j.name,j.index,"outcome="..outcome,"time="..string.format("%.1f",r.time),"hp_lost="..string.format("%.0f",j.lost),
+    out("TRIAL",j.name,j.index,"outcome="..outcome,"time="..string.format("%.1f",r.time),"hp_lost="..string.format("%.0f",j.lost),"max_from_start="..string.format("%.1f",j.farthest or 0),
         "lowest="..string.format("%.0f",j.lowest),"hits_taken="..j.taken,"hits_given="..j.given,
         "windups_near="..j.windups,"dodged="..j.dodged,"moves="..(function()
             local parts={}
@@ -179,14 +176,16 @@ end
 
 local function summarize(name)
     local list=results[name] or {}
+    local timeout=0
     local n,wins,flee,dead,time,lost,taken,windups,dodged=#list,0,0,0,0,0,0,0,0
     for _,r in ipairs(list) do
         if r.outcome=="win" then wins=wins+1;time=time+r.time end
-        if r.outcome=="fled" or r.outcome=="timeout" then flee=flee+1 end
+        if r.outcome=="fled" then flee=flee+1 end
+        if r.outcome=="timeout" then timeout=timeout+1 end
         if r.outcome=="dead" then dead=dead+1 end
         lost=lost+r.lost taken=taken+r.taken windups=windups+r.windups dodged=dodged+r.dodged
     end
-    out("SUMMARY",name,"trials="..n,"wins="..wins,"fled="..flee,"deaths="..dead,
+    out("SUMMARY",name,"trials="..n,"wins="..wins,"fled="..flee,"timeouts="..timeout,"deaths="..dead,
         "win_time="..(wins>0 and string.format("%.1f",time/wins) or "-"),
         "hp_lost_avg="..string.format("%.1f",lost/math.max(1,n)),"hits_taken_avg="..string.format("%.2f",taken/math.max(1,n)),
         "windups_near="..windups,"dodged="..dodged)
@@ -352,7 +351,6 @@ a:ListenForEvent("attacked",function(_,data)
             v and v:IsValid() and math.sqrt(a:GetDistanceSqToInst(v)) or -1,"her="..a.sg.currentstate.name,
             "act="..tostring(a:GetBufferedAction() and (a:GetBufferedAction().wickerStep or a:GetBufferedAction().action.id)))
     end
-    j.lost=j.lost+(data and data.damageresolved or data and data.damage or 0)
     j.lowest=math.min(j.lowest,a.components.health.currenthealth)
 end)
 a:ListenForEvent("healthdelta",function(_,data)
@@ -361,6 +359,8 @@ a:ListenForEvent("healthdelta",function(_,data)
         j.lowest=math.min(j.lowest,a.components.health.currenthealth)
         local amount=data and data.amount
         if amount and amount<0 then
+            -- Count actual health loss once, including cold and damage over time.
+            j.lost=j.lost-amount
             j.causes=j.causes or {}
             local cause=tostring(data.cause or "?")
             if data.afflicter and data.afflicter.prefab then cause=data.afflicter.prefab end
@@ -390,6 +390,7 @@ end)
 TheWorld:DoPeriodicTask(.25,function()
     local j=current
     if j then
+        j.farthest=math.max(j.farthest or 0,a:GetPosition():Dist(origin))
         local alive,engaged=0,false
         for _,v in ipairs(j.mobs) do
             if v:IsValid() and not v.components.health:IsDead() then

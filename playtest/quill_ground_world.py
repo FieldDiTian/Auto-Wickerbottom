@@ -1,5 +1,6 @@
 """Exercise the quill's real client wheel, native ground reticle, cancel and confirm."""
 import argparse
+import itertools
 import json
 from contextlib import ExitStack
 import os
@@ -75,8 +76,56 @@ def check_work_cadence(log, kind):
     print(f"[GuideCadence] {kind} {len(hits)} hits, {min(intervals):.3f}–{max(intervals):.3f}s intervals", flush=True)
 
 
+def setup_wheel(server, scenario):
+    fixtures = PROJECT / "playtest/fixtures"
+    send(server, (fixtures / "guide_wheel_setup.lua").read_text()
+         + (fixtures / f"guide_wheel_{scenario}.lua").read_text())
+
+
+def check_combat(server, client, server_log, client_log):
+    def expect(log, pattern, offset=0, timeout=28):
+        match = wait_for(server, log, r"^\[[\d:]+\]: " + pattern, timeout, offset=offset,
+                         client=client, reject=r"^\[[\d:]+\]: \[QuillGround\] FAIL")
+        print(match[0], flush=True)
+        return match
+
+    send(client, (PROJECT / "playtest/fixtures/quill_ground.lua").read_text())
+    command(client, 'WICKER_QUILL_TEST.combatLabels()')
+    expect(client_log, r"\[GuideFlow\] LOCALE zh")
+    setup_wheel(server, "combat")
+    post = expect(server_log, r"\[Audit\] POST ([-.0-9]+) ([-.0-9]+)")
+    command(client, 'WICKER_QUILL_TEST.chooseLeaf("wicker_battle",1)')
+    expect(client_log, r"\[GuideFlow\] LABELS 备战\|坚守阵地\|讨伐[ \t]*$")
+    expect(client_log, r"\[GuideFlow\] NOTICE 备战[ \t]*$")
+    expect(server_log, r"\[Audit\] RECEIPT #1 .*Gear ready")
+    time.sleep(.6)
+    command(client, f'WICKER_QUILL_TEST.chooseLeaf("wicker_battle",2,{post[1]},{post[2]})')
+    expect(client_log, r"\[GuideFlow\] NOTICE 坚守阵地[ \t]*$")
+    expect(server_log, r"\[Audit\] ON POST")
+    for wave in (1, 2):
+        before = len(contents(server_log))
+        command(server, 'TheWorld._wheelAudit.attack()')
+        expect(server_log, r"\[Audit\] NEUTRAL untouched", before)
+        expect(server_log, rf"\[Audit\] RETURNED left=true hp=125 wave={wave}", before, timeout=80)
+    command(server, 'assert(require("wicker_player_orders").Scripted("wheel","cancel",{}))')
+    for name, cane in itertools.product(("pigman", "merm", "mermguard"), ("false", "true")):
+        before, clicked = len(contents(server_log)), len(contents(client_log))
+        command(server, f'TheWorld._wheelAudit.prepare("{name}",{cane})')
+        expect(server_log, rf"\[Audit\] KIT {name} cane={cane}", before)
+        pos = expect(server_log, r"\[Audit\] TARGET ([-.0-9]+) ([-.0-9]+) (\d+)", before)
+        command(client, f'WICKER_QUILL_TEST.chooseLeaf("wicker_battle",3,{pos[1]},{pos[2]})')
+        expect(client_log, r"\[QuillGround\] CONFIRM CASTAOE .*", clicked)
+        expect(client_log, r"\[GuideFlow\] NOTICE 讨伐[ \t]*$", clicked)
+        order = expect(server_log, rf"\[Audit\] ORDER (\d+) hunt {name} matched=true", before)
+        expect(server_log, rf"\[Audit\] DEAD {pos[3]} .*", before, timeout=120)
+        expect(server_log, rf"\[Wickerbot\] STEP duel {name} .*speed=[0-9.]+ cane={cane}", before, timeout=2)
+        result = expect(server_log, rf"\[Audit\] RESULT id={order[1]} hits=[1-9]\d* killed=true .*"
+                        rf"god=false receipt=#{order[1]} .*Tile cleared.*", before)
+        assert re.search(r" taken=0 lost=0 windups=[1-9]\d* runs=\d+ chase=0\.00 ", result[0]), result[0]
+
+
 def check_wheel_actions(server, client, server_log, client_log):
-    send(server, (PROJECT / "playtest/fixtures/guide_wheel_actions.lua").read_text())
+    setup_wheel(server, "actions")
     prefix = r"^\[[\d:]+\]: \[GuideFlow\] "
     ready = wait_for(server, server_log, prefix + r"READY (-?[\d.]+) (-?[\d.]+)", 15, client=client)
     send(client, (PROJECT / "playtest/fixtures/quill_ground.lua").read_text())
@@ -137,7 +186,7 @@ def check_feedback(server, client, server_log, client_log):
     raise RuntimeError(f"Missing completed capture {path}")
 
 
-def run(auto_close=False, actions=False, feedback=False):
+def run(auto_close=False, actions=False, feedback=False, combat=False):
     root = Path(tempfile.mkdtemp(prefix="wicker-quill-ground-", dir="/tmp"))
     print(root, flush=True)
     app = installed_game()
@@ -152,13 +201,16 @@ def run(auto_close=False, actions=False, feedback=False):
         cache.mkdir(parents=True, exist_ok=True)
         port = free_port(locks=stack, cache=cache)
         env = dict(os.environ, DST_APP=str(private), DST_TEST_PORT=str(port), DST_TEST_MODE="forage",
-                   DST_TEST_AUTO_SUMMON="true" if actions or feedback else "false", DST_TEST_CLUSTER_NAME=cluster)
+                   DST_TEST_AUTO_SUMMON="true" if actions or feedback or combat else "false", DST_TEST_CLUSTER_NAME=cluster)
         server = start(stack, ["bash", "run-isolated.sh", str(root)], root/"console.log", env, PROJECT)
         wait_for(server, server_log, r"Telling Client our new session identifier", 120)
         client, _ = join(stack, server, app, root, profile, port, cluster, "wilson", reconnect=None)
         def hand_back(exc_type, error, traceback):
             finish_client(client, server, client_log, server_log, auto_close, error)
         stack.push(hand_back)
+        if combat:
+            check_combat(server, client, server_log, client_log)
+            return root
         if feedback:
             check_feedback(server, client, server_log, client_log)
             return root
@@ -210,5 +262,6 @@ if __name__ == "__main__":
     group.add_argument("--actions", action="store_true",
                         help="click nested Guide choices and verify Wickerbottom's actual work")
     group.add_argument("--feedback", action="store_true", help="click Report issue and verify the saved capture")
+    group.add_argument("--combat", action="store_true", help="verify preparation, tile defense and tile hunts")
     args = parser.parse_args()
-    run(auto_close=args.auto_close, actions=args.actions, feedback=args.feedback)
+    run(auto_close=args.auto_close, actions=args.actions, feedback=args.feedback, combat=args.combat)

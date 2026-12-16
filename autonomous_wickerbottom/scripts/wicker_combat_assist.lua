@@ -1,11 +1,8 @@
 -- Fighting beside the Guide holder (follow and stand-by). The player leads
 -- the fight; she joins in on the creature fighting them, or the one they
--- are fighting, but only within a leash of her post: on stand-by she keeps
--- to the spot the player picked (outside the lavae's reach at a walled
--- dragonfly arena), following she stays with the player. The stance still
--- decides whether she takes a fight (hold ground stands; survival first
--- leaves what she can outrun).
-local Stance=require("wicker_combat_stance")
+-- are fighting. The leash filters targets relative to the post or player.
+-- A defensive tile is handled separately and never borrows player targets.
+local Targets=require("wicker_combat_targets")
 local Assist={}
 local LEASH=12
 -- A boss fight the player is in moves about: a crystal warg kited by its
@@ -57,7 +54,7 @@ end
 function Assist.Work(h,player,anchor,leash)
     local foe=Assist.Foe(h.actor,player,anchor,leash)
     if not foe then return false end
-    Stance.Assist(foe,HOLD)
+    Targets.Assist(foe,HOLD)
     local Combat=require("wicker_combat")
     local acted,why,delay,signal=Combat.Work(h,foe)
     if acted then return true end
@@ -66,14 +63,7 @@ function Assist.Work(h,player,anchor,leash)
         h.assistSaid,h.assistAt=why,GetTime()
         print(string.format("[Wickerbot] ASSIST %s declined: %s",foe.prefab,tostring(why)))
     end
-    if signal then return false,why,delay,signal end
-    -- A creature without a fight profile of its own (a pigman, a merm):
-    -- the stock attack, as a hunt opens. A profiled one that the duel
-    -- declined stays declined: the stance said no.
-    if require("wicker_combat_duel").Profile(foe) or require("wicker_combat_timing").Kind(foe) then return false end
-    local opened=Combat.HuntOpen(h,foe,function() return Stance.Assisted(foe) end)
-    if opened then return true end
-    return false
+    return false,why,delay,signal
 end
 
 return Assist

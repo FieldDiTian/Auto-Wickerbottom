@@ -17,7 +17,8 @@ ACTIONS={WALKTO={id="WALKTO"}}
 function BufferedAction(actor,target,act,item,point) return {action=act,point=point} end
 local home=Vector3(0,0,0)
 local pos=home
-local actor={GetPosition=function() return pos end,components={locomotor={GetRunSpeed=function() return 6 end},inventory={equipslots={}}}}
+EQUIPSLOTS={HANDS="hands"}
+local actor={GetPosition=function() return pos end,components={locomotor={GetRunSpeed=function() return 6 end},inventory={equipslots={},GetEquippedItem=function() end,FindItems=function() return {} end}}}
 local fullness=1
 actor.components.hunger={GetPercent=function() return fullness end}
 local action

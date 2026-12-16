@@ -126,6 +126,7 @@ local progress={
 function Feedback.Task(owner,event,task,reason)
     local failed=event=="failed"
     if not failed and event~="waiting" and event~="unavailable" then return end
+    if event=="waiting" and task.wait and task.wait.signal=="combat_cooldown" then return end
     local key=task.id
     -- On stand-by or following, her fight steps beside the player (a dodge,
     -- an approach re-aimed every few frames, a wait for its windup) are not

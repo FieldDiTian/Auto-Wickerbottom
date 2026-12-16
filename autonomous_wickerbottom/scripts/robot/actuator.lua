@@ -112,7 +112,7 @@ function Actuator:WaitAtContainer(flight)
     local timer=actor:DoTaskInTime(seconds,function()
         if self.flight~=flight then return end
         flight.containerReady=true
-        self:Tick()
+        self:RunTick()
     end)
     flight.release=function()
         timer:Cancel()
@@ -231,7 +231,7 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
             if doer~=actor or watch then return end
             watch=actor:DoPeriodicTask(FRAMES,function()
                 if m:Pending(token) and plant:IsValid() and not plant:HasTag("tendable_farmplant") then
-                    self:Tick()
+                    self:RunTick()
                 end
             end)
         end
@@ -336,7 +336,11 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
             checkedAt,checkedValid=now,routeStillSafe(a)
         end
         if not checkedValid then return false end
-        return not nativeValid or nativeValid(a)
+        if nativeValid and not nativeValid(a) then
+            if action.wickerDuelTarget then action.wickerReaim=true end
+            return false
+        end
+        return true
     end
     local function result(ok,reason)
         -- A completed native step may have moved stock. Invalidate memoized views.
@@ -429,6 +433,13 @@ function Actuator:UpdateStep(context,now)
     if changed and not a.wickerMissingEffect then why=changed end
     if why=="timeout" and flight.timeout then flight.timeout() end
     local id=m.current.id
+    -- Changing or cancelling a post invalidates its walk, including
+    -- the last few steps after she has already entered the selected tile.
+    if not ok and a.wickerPost and TheWorld.components.wicker_survivor.standby~=a.wickerPost then
+        m:ReplanStep("post changed",now)
+        self:StopMovement()
+        return
+    end
     if not ok and not a.wickerRetreat and m:HomeChanged(now) then
         m:Finish("retired","home anchor changed",now)
         self:StopMovement()
@@ -453,6 +464,12 @@ function Actuator:UpdateStep(context,now)
         and m.current.tier<5 and (m.pending.reportedPhase or m.phase)=="travel" then
         route=self.approaches:Blocked(id,flight,why,distance(self.actor,a))
     end
+    local replan=a.wickerDuelTarget and not flight.detour and Combat.Replan(self.house,a,ok,why)
+    if replan then
+        m:ReplanStep(replan,now)
+        self:StopMovement()
+        return
+    end
     if ok then
         if a.wickerRepair then flight.trace.repair=a.wickerRepair end
         m:Confirm(true,why,now)
@@ -462,6 +479,14 @@ function Actuator:UpdateStep(context,now)
         if not flight.detour and achieved(id,a,m.current.binding,context,flight.resourceKind) then m:Finish("completed","goal observed",now) end
     else
         self:StopMovement()
+        -- Do not resubmit an unreachable swing every frame. A new windup
+        -- still wakes the director immediately, and the obstruction is reported.
+        if why==Nav.NoRoute and a.wickerDuelTarget and a.action==ACTIONS.ATTACK then
+            local option=context[id] or {id=id}
+            m:RetryStep(why,.4,"combat_route",signature(option,self.observation,"combat_route",self.house),now)
+            self.actor:DoTaskInTime(.4,function() self:WakeForDecision() end)
+            return
+        end
         local delay=why==Nav.NoRoute and 16 or 4
         if why==Nav.NoRoute and flight.originalTarget then self.house.retry[flight.originalTarget]=GetTime()+delay end
         if route and route.retry then

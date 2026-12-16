@@ -23,7 +23,7 @@ local tasks={
     pasture_manure={label="去草原捡便便 / Collect pasture manure",worker=manure},
     manure={label="猪村换肥 / Visit the pig village",worker=chores},
     bulbs={label="补充荧光果 / Stock light bulbs",worker=chores},
-    battle={label="备战 / Prepare battle gear",worker=chores},
+    battle={label="备战 / Prepare",worker=chores},
     beefalo={label="照料牛 / Care for beefalo",worker=chores},
     cook={label="按玩家的菜单做饭 / Cook the player’s menu",worker="wicker_command_cook"},
     collect={label="收纳整理 / Collect and put away",worker="wicker_command_collect"},
@@ -157,8 +157,7 @@ end
 -- Vitals and the active survival drive, from the robot kernel.
 local function vitals()
     local ok,line=pcall(function() return require("robot/kernel").Status() end)
-    local stance=" ｜ 战斗姿态 / Stance: "..require("wicker_combat_stance").Label()
-    return (ok and line and line~="" and (" ｜ "..line) or "")..stance
+    return ok and line and line~="" and (" ｜ "..line) or ""
 end
 Orders.Vitals=vitals
 
@@ -168,6 +167,7 @@ function Orders.NoOrder(kind)
 end
 
 local function standbyNote(owner)
+    if owner.standby and owner.standby.defend then return " ｜ 完成后回防 / Returns to her tile afterwards" end
     return owner.standby and " ｜ 完成后回到待机点 / Returns to her stand-by post afterwards" or ""
 end
 
@@ -178,7 +178,6 @@ function Orders.TrackGuide(quill)
     local net=quill._wickerStandby
     if net then net:set(state() and state().standby~=nil or false) end
     if quill._wickerFollow then quill._wickerFollow:set(state() and state().follow~=nil or false) end
-    if quill._wickerStance then quill._wickerStance:set(stanceIndex()) end
 end
 function Orders.SyncStandby()
     local on=state() and state().standby~=nil or false
@@ -186,20 +185,6 @@ function Orders.SyncStandby()
     for quill in pairs(guides) do
         if quill:IsValid() and quill._wickerStandby then quill._wickerStandby:set(on) end
         if quill:IsValid() and quill._wickerFollow then quill._wickerFollow:set(follow) end
-    end
-end
-
--- Every Guide carries the stance index so its combat menu marks the current one.
-local function stanceIndex()
-    local Stance=require("wicker_combat_stance")
-    local mode=Stance.Get()
-    for i,m in ipairs(Stance.Order) do if m==mode then return i end end
-    return 2
-end
-function Orders.SyncStance()
-    local i=stanceIndex()
-    for quill in pairs(guides) do
-        if quill:IsValid() and quill._wickerStance then quill._wickerStance:set(i) end
     end
 end
 
@@ -220,6 +205,7 @@ function Orders.Control(kind)
                 remote.recalled and "已召回 / Recalled" or "本趟洞穴采集 / This cave trip")
         end
         if o then return true,status(o)..queued(owner)..standbyNote(owner)..vitals() end
+        if owner.standby and owner.standby.defend then return true,"坚守阵地 / Hold ground"..vitals() end
         if owner.standby then return true,"待机中，可在「查看或撤回指令」解除 / Standing by; end it under View or cancel order"..vitals() end
         if owner.follow then return true,"跟随中，可在「查看或撤回指令」停止 / Following; stop it under View or cancel order"..vitals() end
     elseif kind=="cancel" then
@@ -235,6 +221,12 @@ function Orders.Control(kind)
         end
         local q=queue(owner)
         if not o then
+            if #q==0 and owner.standby and owner.standby.defend then
+                owner.standby=nil
+                Orders.SyncStandby()
+                wake(actor)
+                return true,"解除坚守 / Post cleared"
+            end
             if #q==0 then return end
             Queue.Advance(owner)
             Learning.OrderStarted(owner.playerOrder)
@@ -277,7 +269,7 @@ end
 -- the same queue, pre-emption and workers as a Guide order.
 local SCRIPTED={standby=true,end_standby=true,follow=true,end_follow=true,offline=true,till=true,chop=true,mine=true,dig=true,tend=true,plant=true,water=true,harvest=true,read=true,
     fertilize=true,pasture_manure=true,bulbs=true,battle=true,beefalo=true,cook=true,
-    move=true,cancel=true,status=true,home_area=true,avoid_area=true,collect=true,stance=true,hunt=true}
+    move=true,cancel=true,status=true,home_area=true,avoid_area=true,collect=true,hold=true,hunt=true}
 function Orders.Scripted(userid,kind,args)
     local owner=state()
     if not owner or not (TheNet and TheNet.IsDedicatedOfflineCluster and TheNet:IsDedicatedOfflineCluster()) then
@@ -323,20 +315,6 @@ function issue(owner,player,quill,kind,args)
         return true,added and "已标记避开区域：以后干活和走路都绕开这一格 / Marked: she keeps out of this spot"
             or "已取消这个避开区域 / Keep-out spot cleared"
     end
-    if kind=="stance" then
-        local Stance=require("wicker_combat_stance")
-        if type(args)~="table" or not Stance.Set(args.mode) then
-            return false,"请选择坚守阵地、标准或优先存活 / Choose Hold ground, Balanced or Survival first"
-        end
-        Orders.SyncStance()
-        wake(actor)
-        local notes={
-            hold="遇敌就地迎战，血量低于两成才撤 / She stands and fights; she leaves only below 20% health",
-            normal="打得过就打，血量低于三成半就撤 / She fights what she can beat and leaves below 35% health",
-            survive="能跑掉的战斗一律撤离，每口都躲，血量低于六成就撤 / She leaves every fight she can outrun, dodges every bite and leaves below 60% health",
-        }
-        return true,"战斗姿态 / Combat stance: "..Stance.Label(args.mode).." · "..notes[args.mode]
-    end
     if kind=="follow" then
         if not usableActor(actor,travel) or travel and travel.trip then return false,"请等奶奶上线并返回当前分片 / Wait for her to return online here" end
         owner.follow={user=player.userid}
@@ -359,7 +337,7 @@ function issue(owner,player,quill,kind,args)
         wake(actor)
         return true,"已解除待机，恢复日常家务 / Stand-by ended; back to her chores"
     end
-    if kind=="move" or kind=="standby" or kind=="offline" then
+    if kind=="move" or kind=="standby" or kind=="hold" or kind=="offline" then
         if kind=="offline" and not travel then return false,"本分片不可用 / Shard unavailable" end
         if kind=="offline" and owner.offline then return true,"奶奶已下线 / Already offline" end
         if kind=="offline" and owner.swap then return false,"请先换回控制权 / Swap control back first" end
@@ -367,12 +345,19 @@ function issue(owner,player,quill,kind,args)
         if type(args)~="table" or not require("wicker_command_area").IsGround(args.x,args.z) then
             return false,"请选择可通行的地面 / Choose passable ground"
         end
-        if kind=="standby" then
-            owner.standby={x=args.x,z=args.z,user=player.userid}
+        if kind=="standby" or kind=="hold" then
+            local x,z=args.x,args.z
+            if kind=="hold" then
+                local area=require("wicker_command_area")
+                x,z=area.Tile(x,z)
+                if not area.IsGround(x,z) then return false,"地皮中心不可通行 / Tile center blocked" end
+            end
+            owner.standby={x=x,z=z,user=player.userid,defend=kind=="hold" or nil}
             owner.follow=nil
             Orders.SyncStandby()
             wake(actor)
-            return true,"待机：她走到标记处原地等候，你在附近打的怪她会帮着打（不离开标记处 12 格），可在「查看或撤回指令」解除 / Stand-by: she waits at the mark and joins your fights within 12 of it. End it under View or cancel order."
+            if kind=="hold" then return true,"坚守阵地 / Hold ground" end
+            return true,"她在标记处待机，协战选敌范围为 12 格。你正交战的首领可达 25 格或更远。可在「查看或撤回指令」解除 / She waits at the mark and assists against foes within 12, or bosses you fight within 25 or more. End under View or cancel order."
         end
         Move.Replace(owner,{x=args.x,z=args.z,user=player.userid,logout=kind=="offline" or nil})
         wake(actor)
@@ -399,16 +384,7 @@ function issue(owner,player,quill,kind,args)
         if not require("wicker_command_area").IsGround(args.x,args.z) then return false,"请选择可通行的地面 / Choose passable ground" end
         o.x,o.z=args.x,args.z
     end
-    if kind=="hunt" then
-        local Hunt=require("wicker_command_hunt")
-        local v,why=Hunt.Find(actor,o.x,o.z)
-        if not v then
-            if why=="no playbook" then return false,"这个首领还没有对应的打法 / No playbook for this boss yet" end
-            if why=="protected" then return false,"不会攻击玩家、同伴或受保护的生物 / She will not attack players, companions or protected creatures" end
-            return false,"标记处附近没有可讨伐的敌对生物 / No hostile creature to hunt near the mark"
-        end
-        Hunt.Bind(o,v)
-    end
+    if kind=="hunt" then o.x,o.z=require("wicker_command_area").Tile(o.x,o.z) end
     -- What the mark is on decides the fertilize mode: farm soil or wild plants.
     if kind=="fertilize" then o.mode=require("wicker_command_fertilize").Mode(o.x,o.z) end
     if kind=="bulbs" then
@@ -466,6 +442,7 @@ function issue(owner,player,quill,kind,args)
     owner.playerOrderSerial=o.id
     if owner.moveOrder and owner.moveOrder.user~=player.userid then Move.Replace(owner,nil) end
     local result=Queue.Push(owner,o)
+    if result=="started" and kind=="hunt" then require("wicker_command_hunt").Scan(actor,o) end
     if result=="handoff" then
         if previous.kind=="bulbs" and travel then travel:RecallOrder(previous.id) end
     elseif result=="queued" then
@@ -486,6 +463,7 @@ local function finish(h,owner,o,message,ok,notice)
     owner.lastPlayerOrder=status(o)
     Queue.Advance(owner)
     if owner.playerOrder then
+        if owner.playerOrder.kind=="hunt" then require("wicker_command_hunt").Scan(h.actor,owner.playerOrder) end
         Learning.OrderStarted(owner.playerOrder)
         wake(owner.actor)
     end
@@ -566,22 +544,28 @@ function Orders.Standby(h)
     local post=owner.standby
     if not post then return "completed","待机已解除 / Stand-by ended" end
     local p=Vector3(post.x,0,post.z)
-    local Assist=require("wicker_combat_assist")
-    if require("wicker_combat_response").BossGuard(h) then return true end
-    local acted,why,delay,signal=Assist.Work(h,Assist.Player(post.user),p)
-    if acted then return true end
-    if signal then return false,why,delay,signal end
-    if h.actor:GetPosition():DistSq(p)<=2.25 then
-        if not post.arrived then
-            post.arrived=true
-            TheWorld.components.wicker_hearth:IncludeDestination(p)
-            print(string.format("[Wickerbot] STANDBY_POST %.1f,%.1f",post.x,post.z))
+    if post.defend then
+        local acted,why,delay,signal=require("wicker_command_hunt").Defend(h,post)
+        if acted~=nil then return acted,why,delay,signal end
+    else
+        local Assist=require("wicker_combat_assist")
+        if require("wicker_combat_response").BossGuard(h) then return true end
+        local acted,why,delay,signal=Assist.Work(h,Assist.Player(post.user),p)
+        if acted then return true end
+        if signal then return false,why,delay,signal end
+        if h.actor:GetPosition():DistSq(p)<=2.25 then
+            if not post.arrived then
+                post.arrived=true
+                TheWorld.components.wicker_hearth:IncludeDestination(p)
+                print(string.format("[Wickerbot] STANDBY_POST %.1f,%.1f",post.x,post.z))
+            end
+            return false,"待机中 / Standing by at the mark"
         end
-        return false,"待机中 / Standing by at the mark"
     end
     post.arrived=nil
     local act=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,p)
     act.wickerStep="WALK_TO_STANDBY"
+    act.wickerPost=post
     act.wickerBeside=true
     act.validfn=function() return owner.standby==post end
     act:AddFailAction(function() post.message="路径受阻，等待重试 / Path blocked, retrying" end)

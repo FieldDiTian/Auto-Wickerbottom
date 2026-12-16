@@ -34,7 +34,7 @@ fight={false,"waiting",.5,"combat_cooldown"}
 assert(run() and table.concat(calls,",")=="fight,light","a waiting fight in unsafe dark lights up first")
 unsafe=false
 
-local hound={}
+local hound={prefab="mutatedhound"}
 local boss={profiled=true,IsValid=function() return true end,
     components={leader={IsFollower=function(_,f) return f==hound end}}}
 calls={}
@@ -47,12 +47,16 @@ assert(Response.Boss(h,hound,boss) and calls[1]=="fight","chased by its own houn
 assert(not Response.Boss(h,{profiled=false},nil),"no boss, no duel")
 -- Chased by a boss's summons beside it: the boss comes before the escape.
 local guarded=false
-local warg={profiled=true,components={health={IsDead=function() return false end}}}
+local warg={profiled=true,components={leader=boss.components.leader,health={IsDead=function() return false end}}}
 package.loaded.wicker_combat_duel.Guard=function() guarded=true; return true end
 nearby={warg}
 fight={false}
 calls={}
-assert(Response.Pursuit(h,{HasTag=function() return true end},nil,light) and table.concat(calls,",")=="fight,fight" and guarded,
-    "a hound chasing her beside a profiled boss: duel the boss, else guard against it; no escape")
+assert(Response.Pursuit(h,hound,nil,light) and table.concat(calls,",")=="fight" and guarded,
+    "the summons belong to the boss fight, with no second duel")
+guarded=false
+calls={}
+assert(Response.Pursuit(h,{prefab="mutatedhound"},nil,light) and table.concat(calls,",")=="fight,escape" and not guarded,
+    "an unrelated boss cannot override a declined fight")
 nearby={}
 print("PASS fight before escape: taken, waiting, declined, dark, raid boss and boss summons")

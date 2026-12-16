@@ -474,6 +474,16 @@ function Machine:Park(reason,delay,signal,signature,snapshot)
     keepIncumbent(self)
 end
 
+-- The combat director invalidated a short-lived step. Keep the same task
+-- and all confirmed work. The old token must no longer accept callbacks.
+function Machine:ReplanStep(reason,snapshot)
+    assert(self.current and self.pending)
+    self.pending=nil
+    self.phase="prepare"
+    self.emit("replanned",self.current,reason,snapshot)
+    self.current.inProgress=nil
+end
+
 function Machine:RetryStep(reason,delay,signal,signature,snapshot)
     assert(self.current and self.pending)
     self.retries[self.current.id]=self.current.inProgress

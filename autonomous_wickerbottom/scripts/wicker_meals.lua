@@ -51,7 +51,7 @@ local function forPlayer(actor,item)
 end
 Meals.ForPlayer=forPlayer
 
-local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOnly)
+local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOnly,healGoal)
     local actor=house.actor
     local menu=personalMenu()
     local allowedFood=emergency and emergencyFood or stat=="sanity" and Meals.SanityFood or safeFood
@@ -87,7 +87,8 @@ local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOn
     local function allowed()
         return personalMenu()==menu and best:IsValid() and unlocked(best) and allowedFood(actor,best) and availableUnits(house,best.prefab)>0
             and (house:reserved("preparedfood")==0 or not Meals.IsReady(actor,best) or Meals.ReadyServings(house)>house:reserved("preparedfood"))
-            and (not held or best.components.inventoryitem:GetGrandOwner()==actor and not promisedToFridge(actor,best.prefab)) and needs(actor,house)==stat
+            and (not held or best.components.inventoryitem:GetGrandOwner()==actor and not promisedToFridge(actor,best.prefab))
+            and (healGoal and actor.components.health.currenthealth<healGoal or not healGoal and needs(actor,house)==stat)
     end
     if not held then
         local function quantity()
@@ -233,6 +234,28 @@ function Meals.PackCampRation(h)
     return campServing(h,true)
 end
 
+-- Try a real serving first. Keep an in-progress recipe, its waits and
+-- its harvest on the same path as her other personal meals. Only nil
+-- permits a gland. During combat only food already in the pack is safe.
+function Meals.TryHealingDish(h,goal,carriedOnly)
+    local hp=h.actor.components.health
+    local deficit=goal-hp.currenthealth
+    if deficit<=0 then return end
+    if direct(h,"health",deficit,true,nil,false,carriedOnly,goal) then return true end
+    if not carriedOnly then return Cooking().SelfMeal(h,"health",deficit,goal) end
+end
+
+function Meals.HomeHealing(h,missing)
+    local ready
+    local actor=h.actor
+    h:eachStock(function(item,held)
+        if not held and not ready and Meals.IsReady(actor,item) and item.components.edible:GetHealth(actor)>0
+            and h:available(item) and not forPlayer(actor,item) and availableUnits(h,item.prefab)>0
+            and (h:reserved("preparedfood")==0 or Meals.ReadyServings(h)>h:reserved("preparedfood")) then ready=true end
+    end)
+    return ready or Cooking().CanHeal(h,missing)
+end
+
 function Meals.EatCarriedInDanger(h)
     local a=h.actor
     if require("wicker_rations").EatCarried(h) then return true end
@@ -283,6 +306,7 @@ function Meals.Work(house)
     if not stat then return false,"no meal needed",10,"meal_pot" end
     local menu=personalMenu()
     if menu and direct(house,stat,deficit,true,menuSet(menu)) then return true end
+    if stat=="health" and direct(house,stat,deficit,true) then return true end
     local acted,reason,delay,signal=Cooking().SelfMeal(house,stat,deficit)
     if acted~=nil then return acted,reason,delay,signal end
     local blocked=reason

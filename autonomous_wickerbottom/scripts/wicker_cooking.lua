@@ -301,7 +301,7 @@ end
 local SELF={hunger=true,health=true,sanity=true}
 
 -- Collect her own finished meal, or say how long the one cooking will take.
-local function ownMeal(h,stat)
+local function ownMeal(h,stat,preview)
     local actor,inv=h.actor,h.actor.components.inventory
     local wait
     for _,pot in ipairs(h.nearby or {}) do
@@ -312,6 +312,7 @@ local function ownMeal(h,stat)
             local recipe=require("cooking").GetRecipe(pot.prefab,st.product)
             local helps=(M.PredictedGain(actor,recipe,stat,1) or 0)>0
             if helps and st:IsDone() and h:canReceive(st.product) then
+                if preview then return true end
                 local expected=st.product
                 local _,before=inv:Has(expected,1)
                 return h:action(pot,ACTIONS.HARVEST,nil,function()
@@ -330,10 +331,47 @@ local function ownMeal(h,stat)
     return nil,wait
 end
 
+-- Shared by the meal worker and the injury planner. A preview never
+-- submits a kitchen action or claims a pot.
+local function nextDish(h,stat,deficit,seconds)
+    local actor=h.actor
+    local pots=Cooking.FreePots(h)
+    if #pots==0 then return nil,h.mealAnyPot and "no free crock pot" or nil end
+    local rows,left=Solver.Pantry(h)
+    local pot=pots[1]
+    local requests=Cooking.SelfRequests(actor,stat,deficit)
+    -- Prefer substantial healing, then accept a smaller positive gain
+    -- before spending a gland. Keep the player's menu restrictions.
+    if stat=="health" and not Cooking.Menu() and deficit>1 then
+        requests[#requests+1]={accept=selfAccept(actor,stat,1)}
+    end
+    for _,request in ipairs(requests) do
+        request=inPot(request,pot,rows)
+        local names,state,outcomes=Solver.Batch(rows,left,pot.prefab,request)
+        if state=="pending" then return false,"检查配方 / Checking recipes",.25,"meal_pot" end
+        if names then
+            local travel=math.sqrt(actor:GetDistanceSqToInst(pot))/math.max(1,actor.components.locomotor:GetRunSpeed())
+            -- Waiting for a preferred menu dish keeps ten seconds in hand.
+            if cookSeconds(pot,outcomes)+travel+(request.dish and 10 or 0)>=seconds then return nil end
+            return {pot=pot,guid=pot.GUID,batch=names,need=Solver.Need(names),request=request}
+        end
+    end
+end
+
+function Cooking.CanHeal(h,deficit)
+    if h.cookJob and h.cookJob.intent=="health" and h.cookJob.menu==Cooking.Menu() then return true end
+    local ready,wait=ownMeal(h,"health",true)
+    if ready then return true end
+    local seconds=M.HungerSeconds(h.actor)
+    if wait then return wait+4<seconds end
+    -- A pending recipe search is also a reason to defer the gland.
+    return nextDish(h,"health",deficit,seconds)~=nil
+end
+
 -- Cook one of her menu dishes (or, with no menu, the cheapest that helps).
 -- Returns acted,reason,delay,signal; nil when cooking cannot help now, with
 -- the reason as a second value when every crock pot is busy.
-function Cooking.SelfMeal(h,stat,deficit)
+function Cooking.SelfMeal(h,stat,deficit,healGoal)
     local actor=h.actor
     local acted,wait=ownMeal(h,stat)
     if acted then return true end
@@ -345,35 +383,21 @@ function Cooking.SelfMeal(h,stat,deficit)
     local job=h.cookJob
     -- A menu edit replaces the saved list, which ends a job planned from it.
     local function valid()
-        return h.cookJob==job and M.NeedsFood(actor,h)==job.stat and Cooking.Menu()==job.menu
+        return h.cookJob==job and Cooking.Menu()==job.menu and
+            (healGoal and actor.components.health.currenthealth<healGoal or not healGoal and M.NeedsFood(actor,h)==job.stat)
     end
     if job and job.intent==stat and job.stat==stat then
         -- A finished job is dropped; its pot is followed through her receipts.
         if Cooking.Run(h,job,valid) then return true end
         h.cookJob=nil
     elseif job and SELF[job.intent] then h.cookJob=nil end
-    local pots=Cooking.FreePots(h)
-    if #pots==0 then return nil,h.mealAnyPot and "no free crock pot" or nil end
-    local rows,left=Solver.Pantry(h)
-    local pot=pots[1]
-    for _,request in ipairs(Cooking.SelfRequests(actor,stat,deficit)) do
-        request=inPot(request,pot,rows)
-        local names,state,outcomes=Solver.Batch(rows,left,pot.prefab,request)
-        if state=="pending" then return false,"检查配方 / Checking recipes",.25,"meal_pot" end
-        if names then
-            local travel=math.sqrt(actor:GetDistanceSqToInst(pot))/math.max(1,actor.components.locomotor:GetRunSpeed())
-            -- Waiting for a preferred menu dish keeps ten seconds in hand.
-            if cookSeconds(pot,outcomes)+travel+(request.dish and 10 or 0)>=seconds then return nil end
-            job=Job.New(stat,{pots={{pot=pot,guid=pot.GUID,batch=names,need=Solver.Need(names),request=request}},
-                total=Solver.Need(names)},{stat=stat,menu=Cooking.Menu(),label="COOK"})
-            h.cookJob=job
-            local result=Cooking.Run(h,job,valid)
-            if result then return true end
-            h.cookJob=nil
-            return false,"食材有变，重新规划 / Ingredients changed; planning again",.5,"meal_pot"
-        end
-    end
-    return nil
+    local batch,why,delay,signal=nextDish(h,stat,deficit,seconds)
+    if not batch then return batch,why,delay,signal end
+    job=Job.New(stat,{pots={batch},total=Solver.Need(batch.batch)},{stat=stat,menu=Cooking.Menu(),label="COOK"})
+    h.cookJob=job
+    if Cooking.Run(h,job,valid) then return true end
+    h.cookJob=nil
+    return false,"食材有变，重新规划 / Ingredients changed; planning again",.5,"meal_pot"
 end
 
 ------------------------------------------------------------------------------

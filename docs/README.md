@@ -10,7 +10,7 @@
 | 指挥奶奶 / Give orders | [轮盘 / Wheel](GUIDE.md#controls) · [各项指令 / Actions](GUIDE.md#actions) · [排队与撤回 / Queue and cancel](GUIDE.md#queue) |
 | 做饭、读书和收纳 / Cook, read and store items | [菜单和配料 / Recipes](GUIDE.md#cooking) · [定点读书 / Reading](GUIDE.md#reading) · [背包 / Inventory](GUIDE.md#inventory) |
 | 看懂她在做什么 / Understand her behavior | [避险 / Safety](BEHAVIOR.md#safety) · [采荧光果和换肥 / Bulbs and manure](BEHAVIOR.md#trips) · [日常家务 / Chores](BEHAVIOR.md#chores) |
-| 打怪和战斗姿态 / Fights and stances | [战斗菜单 / Combat menu](GUIDE.md#actions) · [她怎么打 / How she fights](BEHAVIOR.md#gear) · [战斗设计与实测 / Combat design and trials](COMBAT_DESIGN.md) |
+| 战斗与驻守 / Combat and tile defense | [战斗菜单 / Combat menu](GUIDE.md#actions) · [她怎么打 / How she fights](BEHAVIOR.md#gear) · [战斗设计与实测 / Combat design and trials](COMBAT_DESIGN.md) |
 | 排查异常 / Investigate a problem | [在游戏内标记 / Mark an issue](../README.md#feedback) · [按编号查记录 / Read the trace](../playtest/README.md#decision-trace) |
 
 ## 开发与复测 / Development and testing

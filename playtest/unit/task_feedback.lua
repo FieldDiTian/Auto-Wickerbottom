@@ -54,6 +54,8 @@ feedback.Task(owner,"failed",chore,"container in use")
 assert(#lines==5 and lines[4].text:find("冰箱") and lines[5].text:find("其他玩家"))
 feedback.Task(owner,"unavailable",{id="standby"},"待机中 / Standing by at the mark")
 feedback.Task(owner,"waiting",t,"等候出锅，已做 5 锅 / Waiting for the pots, 5 made")
+feedback.Task(owner,"waiting",{id="player_order",wait={signal="combat_cooldown"}},"native attack cooldown")
+feedback.Task(owner,"replanned",{id="survive_pursuit"},"combat window changed")
 assert(#lines==5)
 language="en"
 feedback.Refused(holder,"move","目标不可到达 / Cannot reach the mark")

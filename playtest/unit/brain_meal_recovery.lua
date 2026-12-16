@@ -18,6 +18,7 @@ function Vector3(x,y,z)
 end
 local t=0
 function GetTime() return t end
+function GetTick() return math.floor(GetTime()/FRAMES+.5) end
 TUNING.TOTAL_DAY_TIME,TUNING.HOUND_TARGET_DIST,TUNING.SEG_TIME=480,20,30
 TUNING.DAY_SEGS_DEFAULT,TUNING.DUSK_SEGS_DEFAULT,TUNING.NIGHT_SEGS_DEFAULT=10,4,2
 TheWorld={state={cycles=0,time=0,timeinphase=0,phase="day",isday=true,season="autumn"},HasTag=no,components={},

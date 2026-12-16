@@ -101,7 +101,8 @@ function Medicine.Plan(h,s,goal)
             if dose then blocked=blocked or v end
             return
         end
-        if edible then meal(edible:GetHealth(actor)*(actor.components.eater.healthabsorption or 1),dist) end
+        if edible and not Meals.ForPlayer(actor,v) and not Meals.PromisedToFridge(actor,v.prefab)
+            and (h:reserved("preparedfood")==0 or Meals.ReadyServings(h)>h:reserved("preparedfood")) then meal(edible:GetHealth(actor)*(actor.components.eater.healthabsorption or 1),dist) end
         if dose and dose>0 and not (v.prefab=="tillweedsalve" and buff and buff:HasDebuff("tillweedsalve_buff"))
             and not (h.failedMedicine and h.failedMedicine[v.prefab] and h.failedMedicine[v.prefab]>GetTime()) then
             local option={kind=held and "use" or "fetch",held=held,item=v,name=v.prefab,entity=src,
@@ -120,6 +121,10 @@ function Medicine.Plan(h,s,goal)
             end
         end
     end
+    -- Let self_meal own the entire cook/harvest/eat sequence. A job
+    -- already in progress must not race a separate gland treatment.
+    if not goal and best and best.name=="spidergland" and (food or s.home and not s.hounds
+        and require("wicker_cooking").CanHeal(h,health:GetMaxWithPenalty()*.75-health.currenthealth)) then return end
     if not goal and food and (not best or food.gain>=math.min(best.gain,toSafety) and food.distance<=best.distance+2) then return end
     if best then return best end
     if blocked then h:needRoom(blocked);return end
@@ -156,6 +161,10 @@ end
 function Medicine.Work(h,s,plan,goal)
     if not plan or not quiet(h,s,goal) then return false end
     local actor,item=h.actor,plan.item
+    if goal and plan.name=="spidergland" then
+        local acted,why,delay,signal=Meals.TryHealingDish(h,goal,not s.home or s.hounds)
+        if acted~=nil then return acted,why,delay,signal end
+    end
     local function stillNeeded()
         if not quiet(h,s,goal) then return false end
         local pack=TheWorld.components.hounded

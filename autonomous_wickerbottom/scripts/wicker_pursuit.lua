@@ -26,7 +26,7 @@ function Pursuit.Active(actor,v)
     -- bites once it has come after her: a tallbird drops her as a target
     -- after each one. Before that the hunt order opens on it (a pig never
     -- turns on her until struck).
-    local hunted=v==actor._wickerPursuer and require("wicker_combat_stance").Hunted(v)
+    local hunted=v==actor._wickerPursuer and require("wicker_combat_targets").Hunted(v)
     if c.combat.target~=actor and now-hit>=2 and not hunted then return false end
     local d=actor:GetPosition():Dist(v:GetPosition())
     local knight=Pursuit.Knight(v)

@@ -27,7 +27,7 @@ end
 -- Moving her, standing her by and logging her out take a mark anywhere on
 -- screen without walking the reader closer first. Work areas keep the stock
 -- casting distance.
-local FAR={move=true,standby=true,offline=true,home_area=true,avoid_area=true,hunt=true}
+local FAR={move=true,standby=true,offline=true,home_area=true,avoid_area=true,hunt=true,hold=true}
 local function setRange(inst,kind)
     local aoe=inst.components.aoetargeting
     if not aoe then return end
@@ -41,6 +41,7 @@ function Target.SetPreview(inst,kind,book,bookRadius)
     local r=inst.components.aoetargeting.reticule
     local radius=kind=="read" and bookRadius or Area.Radius(kind)
     local rain=book=="book_rain"
+    local tile=kind=="hold" or kind=="hunt"
     local circle=radius and radius>0 and not rain
     r.reticuleprefab=circle and workerRing or "reticule"
     -- The confirmation uses the same geometry. Vanilla's animated worker ping
@@ -48,6 +49,14 @@ function Target.SetPreview(inst,kind,book,bookRadius)
     r.pingprefab=r.reticuleprefab
     r.updatepositionfn=function(_,pos,fx)
         fx.Transform:SetPosition(pos.x,0,pos.z)
+        if tile then
+            if not fx._wickerTile then
+                fx._wickerTile=SpawnPrefab("tile_outline")
+                fx:AddChild(fx._wickerTile)
+            end
+            local x,z=Area.Tile(pos.x,pos.z)
+            fx._wickerTile.Transform:SetPosition(x-pos.x,0,z-pos.z)
+        end
         if not fx._wickerPreview then
             fx._wickerPreview=true
             if circle then

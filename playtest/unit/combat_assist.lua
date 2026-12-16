@@ -22,7 +22,7 @@ local world={}
 TheSim={FindEntities=function(_,_,_,r) local out={} for _,v in ipairs(world) do out[#out+1]=v end return out end}
 package.loaded.wicker_combat={Huntable=function(_,v) return not v.protected end}
 local Assist=require("wicker_combat_assist")
-local Stance=require("wicker_combat_stance")
+local Targets=require("wicker_combat_targets")
 assert(Assist.Player("KU_1")==player and Assist.Player("KU_2")==nil)
 local spider=mob("spider",2,0,player)
 local idle=mob("spider",1,0,nil)
@@ -51,8 +51,8 @@ assert(Assist.Foe(her,player,pos(0,0))==nil,"a spider 16 out stays on the leash"
 local pet=mob("spider",1,0,player); pet.protected=true
 world={pet}
 assert(Assist.Foe(her,player,pos(0,0))==nil,"never a protected creature")
-Stance.Assist(spider,2)
-assert(Stance.Assisted(spider)); now=3; assert(not Stance.Assisted(spider),"a joined fight lapses without a new look")
+Targets.Assist(spider,2)
+assert(Targets.Assisted(spider)); now=3; assert(not Targets.Assisted(spider),"a joined fight lapses without a new look")
 
 package.loaded.wicker_combat=nil
 local Profiles=require("wicker_combat_profiles")
@@ -91,6 +91,11 @@ local dp=Profiles.Get(deer)
 assert(not Profiles.AimedAway(at(12,3),deer,dp),"beside the player it lands on, she is hit")
 assert(Profiles.AimedAway(at(2,-9),deer,dp),"well to the side she is not")
 assert(Profiles.AimedAway(at(-5,0),deer,dp),"nor behind it")
+assert(Profiles.Impact(deer,dp)==60*FRAMES and Profiles.HitFrames(deer,dp)==62)
+deer.sg.statemem.targetpos={x=8,z=3}
+deer.sg.GetTimeInState=function() return 61*FRAMES end
+local lx,lz=Profiles.LancePoint(tank,deer,dp.moves.icelance)
+assert(lx==8 and lz==3,"the last two lance frames keep the original marker")
 print("PASS arc moves of the mutated bosses")
 
 local Gear=require("wicker_combat_gear")

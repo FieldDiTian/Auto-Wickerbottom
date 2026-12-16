@@ -278,7 +278,7 @@ function Gear.Cane(h)
     local actor=h.actor
     local function cane(i)
         local eq=i and i.prefab=="cane" and i.components.equippable
-        return eq and eq.equipslot==EQUIPSLOTS.HANDS and eq:GetWalkSpeedMult()>1 and not eq:IsRestricted(actor)
+        return eq and eq.equipslot==EQUIPSLOTS.HANDS and eq:GetWalkSpeedMult()>1 and swappable(actor,i)
             and not i.components.inventoryitem.islockedinslot and canSpend(h,i)
     end
     local inv=actor.components.inventory

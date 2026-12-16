@@ -53,7 +53,7 @@ actor.components.combat={GetWeapon=function() return held end,InCooldown=functio
 actor.sg={HasStateTag=function() return false end}
 actor.components.inventory={GetEquippedItem=function() return held end}
 local pushed
-function actor:PushBufferedAction(a) pushed=a;held=a.invobject end
+function actor:PushBufferedAction(a) pushed=a;held=a.invobject;herSpeed=held==cane and 7.5 or 6 end
 actor.components.playeractionpicker={GetInventoryActions=function(_,item) return {{action=ACTIONS.EQUIP,invobject=item}} end}
 
 local function creature(name,x,z,speed)
@@ -106,6 +106,9 @@ local plan=Group.Assess(h,list,kitFor()())
 assert(plan.stage=="dodge" and plan.cane==nil,"without a cane she still takes the least-bad step")
 plan=Group.Assess(h,engaged(),kitFor({cane=cane})())
 assert(plan.stage=="dodge" and plan.cane==cane,"the cane step clears both")
+assert(Group.Work(h,engaged(),kitFor({cane=cane})))
+assert(held==cane and submitted.wickerStep=="GROUP_DODGE")
+plan.point=submitted.point
 assert(plan.point:Dist(a.pos)>=4.1-1e-6 and plan.point:Dist(b.pos)>=4.1-1e-6,"outside both radii")
 assert(math.abs(plan.point.z)>3,"perpendicular to the pair")
 
@@ -308,36 +311,22 @@ assert(plan.stage=="dodge")
 Group.Release(h)
 assert(next(b.listeners.newstate)==nil,"release detaches every watcher")
 
--- Combat stances from the Guide, and the hunted creature's own floor.
-local Stance=require("wicker_combat_stance")
-TheWorld.components={wicker_survivor={}}
-STRINGS=STRINGS or {NAMES={}}
-assert(Stance.Get()=="normal" and Stance.Floor()==.35)
+-- The same floor applies to an ordinary fight and either tile command.
+local Targets=require("wicker_combat_targets")
+local owner={}
+TheWorld.components={wicker_survivor=owner}
 reset()
 local sp1=creature("spider",2,0,5) creature("spider",-1,2,5)
-plan=Group.Assess(h,engaged(),kitFor()())
-assert(plan,"balanced: two spiders at full health are fought")
-assert(Stance.Set("survive") and Stance.Get()=="survive" and not Stance.Brawls())
-plan,why=Group.Assess(h,engaged(),kitFor()())
-assert(plan==nil and why=="survive","survival first: a group she outruns is left at full health")
--- A hunted creature in the group keeps her in it whatever the stance.
-local order={kind="hunt",id=7}
-TheWorld.components.wicker_survivor.playerOrder=order
-require("wicker_command_hunt").Bind(order,sp1)
-assert(Stance.Hunted(sp1) and Stance.Floor(sp1)==.3)
-plan=Group.Assess(h,engaged(),kitFor()())
-assert(plan,"the hunt goes on in survival first")
-TheWorld.components.wicker_survivor.playerOrder=nil
--- Hold ground: 40 health against spiders she outruns is still a fight;
--- below a fifth of her health she leaves.
-assert(Stance.Set("hold"))
-hp.currenthealth=40
-plan=Group.Assess(h,engaged(),kitFor()())
-assert(plan,"hold ground fights on at 40 of 125")
-hp.currenthealth=20
-plan,why=Group.Assess(h,engaged(),kitFor()())
-assert(plan==nil and why=="estimate","below 20% even hold ground leaves")
-assert(not Stance.Set("berserk") and Stance.Get()=="hold")
-assert(Stance.Set("normal") and TheWorld.components.wicker_survivor.combatStance==nil,"balanced is stored as no setting")
+for _,kind in ipairs({"ambient","hunt","hold"}) do
+    owner.playerOrder=kind=="hunt" and {kind="hunt",id=7} or nil
+    owner.standby=kind=="hold" and {defend=true} or nil
+    if kind~="ambient" then Targets.Bind(Targets.Active(),sp1) end
+    assert(Targets.Hunted(sp1)==(kind~="ambient"))
+    hp.currenthealth=125
+    assert(Group.Assess(h,engaged(),kitFor()()))
+    hp.currenthealth=25
+    plan,why=Group.Assess(h,engaged(),kitFor()())
+    assert(plan==nil and why=="health floor")
+end
 
 print("PASS group: double windup with cane, ready-company step, fewest-hits and stun-lock targets, safe swing, armor, leave rule, reflex and release")

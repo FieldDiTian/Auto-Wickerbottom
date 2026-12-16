@@ -1,6 +1,7 @@
 -- Read-only estimates choose a short defensive engagement. The stock
 -- attack stategraph, combat component and armor still settle every hit.
 local Combat={}
+local Targets=require("wicker_combat_targets")
 local Pursuit=require("wicker_pursuit")
 local Gear=require("wicker_combat_gear")
 local swappable,melee,canSpend=Gear.Swappable,Gear.Melee,Gear.CanSpend
@@ -35,7 +36,7 @@ local function liveEnemy(actor,v,hunting,pond,recentHound,bird,boss)
     local c=v.components
     if v.prefab=="pigman" and v:HasTag("werepig") and require("wicker_pig_claims").Protected(v) then return false end
     return c.health and not c.health:IsDead() and not c.health:IsInvincible() and c.combat and
-        (bird or c.combat.target==actor or require("wicker_combat_stance").Hunted(v) or require("wicker_combat_stance").Assisted(v)
+        (bird or c.combat.target==actor or Targets.Hunted(v) or Targets.Assisted(v)
             or not c.combat.target and (hunting and v.prefab=="pigman" and v:HasTag("werepig")
             or pond and (v.prefab=="frog" or v.prefab=="mosquito") or recentHound and v.prefab=="hound"))
         and not (c.sleeper and c.sleeper:IsAsleep()) and not (c.freezable and c.freezable:IsFrozen())
@@ -49,7 +50,7 @@ local function isolated(actor,target)
     local p=actor:GetPosition()
     -- Beside the Guide holder the player is in the fight too: others on
     -- them (lavae at a dragonfly) do not make it a group fight of hers.
-    local beside=require("wicker_combat_stance").Assisted(target)
+    local beside=Targets.Assisted(target)
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,22,{"_combat"},omit)) do
         local c=v.components
         -- Its own followers (a crystal warg's howl hounds) are part of the
@@ -102,6 +103,7 @@ local function skipBird(actor,v)
 end
 
 function Combat.ClearBird(h,v)
+    if Targets.AtFloor(h.actor.components.health) then return false,"health floor" end
     local actor=h.actor
     local c=actor.components.combat
     if not Combat.BirdTarget(actor,v) then return false,"bird out of reach",.25,"combat_cooldown" end
@@ -132,7 +134,7 @@ local function singleStrikeKit(h,pig,field,intent)
     local c=actor.components
     if not liveEnemy(actor,pig,field,intent and intent.kind=="clear_pond",not field and Combat.Lingering(h)==pig)
         or field and not isolated(actor,pig) or not clearLine(actor,pig)
-        or c.health:GetPercentWithPenalty()<(field and .8 or .7) or c.health.takingfiredamage or c.rider and c.rider:IsRiding()
+        or Targets.AtFloor(c.health) or c.health.takingfiredamage or c.rider and c.rider:IsRiding()
         or c.hunger and c.hunger:GetPercent()<.25 or c.sanity and c.sanity:GetPercent()<.25
         or c.temperature and (c.temperature:IsFreezing() or c.temperature:IsOverheating())
         or field and (not TheWorld.state.isday or TheWorld:HasTag("cave")) then return end
@@ -147,6 +149,7 @@ local function singleStrikeKit(h,pig,field,intent)
     local maximum=math.min(field and raw*.55 or 12,c.health.currenthealth*.16)
     if raw-math.max(best,protection)>maximum then return end
     p.equip=raw-protection>maximum and gear or p.weapon~=c.combat:GetWeapon() and p.weapon or nil
+    p.cane=Gear.Cane(h)
     local duration=p.hits*(math.max(enemy.min_attack_period,c.combat.min_attack_period)+.5)+2
     local revert=pig.components.werebeast and pig.components.werebeast._reverttask
     if revert and GetTaskRemaining(revert)<duration then return end
@@ -172,7 +175,7 @@ local function duelKit(h,v,p)
     -- its freezing damage is counted with the rest against her floor.
     if c.rider and c.rider:IsRiding() or burning
         or c.temperature and c.temperature:IsOverheating() then return nil,"her condition" end
-    if p.class~="lock" and not isolated(actor,v) then return nil,"not isolated" end
+    if p.class~="lock" and not Targets.Hunted(v) and not isolated(actor,v) then return nil,"not isolated" end
     local items=Gear.Items(h)
     -- No carried weapon outlasts a boss (bearger 6000 HP: 177 spear hits of
     -- 150): one that lands a good share of it will do, and the duel ends when
@@ -193,7 +196,6 @@ local function duelKit(h,v,p)
     kit.cane=Gear.Cane(h)
     return kit
 end
-Combat.DuelKit=duelKit
 
 -- Kit for a group fight (wicker_combat_group): the weapon against the closest
 -- creature, both armor slots (absorption does not stack, but two pieces of the
@@ -273,7 +275,7 @@ end
 -- The first move on a hunted creature that is not fighting her yet: her
 -- best armor and weapon for it, then the stock ATTACK, which walks her in.
 -- Once it answers, the duel or group director takes the fight.
-function Combat.HuntOpen(h,v,valid)
+local function openFight(h,v,valid)
     local actor=h.actor
     local c=actor.components
     if c.rider and c.rider:IsRiding() then return false,"riding" end
@@ -283,9 +285,11 @@ function Combat.HuntOpen(h,v,valid)
         local here,there=actor:GetPosition(),v:GetPosition()
         local goal=there+(here-there):GetNormalized()*12
         local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,goal)
+        require("wicker_combat_movement").Equip(h,Gear.Cane(h))
         a.wickerStep="HUNT_APPROACH"
+        a.wickerDuelTarget=v
         local issued=GetTime()
-        a.validfn=function() return (not valid or valid()) and v:IsValid() and GetTime()-issued<4 end
+        a.validfn=function() return valid() and v:IsValid() and GetTime()-issued<4 end
         h.submit(a)
         return true
     end
@@ -309,6 +313,14 @@ function Combat.HuntOpen(h,v,valid)
             or h.findAction(picker:GetInventoryActions(gear,true),ACTIONS.EQUIP)
         if not a then return false,"cannot equip" end
         a.wickerStep="HUNT_EQUIP"
+    elseif c.combat:InCooldown() or v.prefab=="pigman" and v.sg and v.sg:HasStateTag("running") then
+        -- Before the first hit a pig runs from nearby players. Let it stop
+        -- at the end of that short run instead of driving it across the map.
+        local delay=c.combat:InCooldown() and math.max(FRAMES,c.combat:GetCooldown()) or .25
+        if h.wakeForDecision then actor:DoTaskInTime(delay,function()
+            if valid() then h.wakeForDecision() end
+        end) end
+        return false,"waiting to open the fight",delay,"combat_cooldown"
     else
         a=BufferedAction(actor,v,ACTIONS.ATTACK)
         a.wickerStep="HUNT_STRIKE"
@@ -317,7 +329,8 @@ function Combat.HuntOpen(h,v,valid)
         local native=a.validfn
         a.validfn=function(act)
             if native and not native(act) then return false end
-            return (not valid or valid()) and v:IsValid() and not v.components.health:IsDead()
+            return valid() and v:IsValid() and not v.components.health:IsDead()
+                and not (v.prefab=="pigman" and v.sg and (v.sg:HasStateTag("running") or v.sg:HasStateTag("attack")))
                 and c.combat:GetWeapon()==plan.weapon
         end
     end
@@ -353,7 +366,7 @@ function Combat.Plan(h,target,hunting)
     local c=actor.components
     if h.huntWithdrawal and h.huntWithdrawal.target==target and GetTime()<h.huntWithdrawal.untilTime then return end
     if h.combatRetry and h.combatRetry.target==target and GetTime()<h.combatRetry.untilTime then return end
-    if not liveEnemy(actor,target,hunting) or c.health:GetPercentWithPenalty()<.65 or c.rider and c.rider:IsRiding() or not clearLine(actor,target)
+    if not liveEnemy(actor,target,hunting) or Targets.AtFloor(c.health) or c.rider and c.rider:IsRiding() or not clearLine(actor,target)
         or not isolated(actor,target) then return end
     if hunting and swinging(actor,target) then return end
     local items=Gear.Items(h)
@@ -382,8 +395,12 @@ function Combat.Plan(h,target,hunting)
     end
 end
 
-function Combat.Work(h,target,forHunt)
+-- Only a missing tactic can authorize a generic opening. A director that
+-- returns false without a reason still owns its refusal.
+local NO_TACTIC={}
+local function tactics(h,target,forHunt)
     if not target or not target:IsValid() then return false end
+    if Targets.AtFloor(h.actor.components.health) then return false,"health floor" end
     local feeding=h.feedingHunt
     if not forHunt and feeding and feeding.pig==target then
         return feeding.work(h,target,feeding.context)
@@ -395,12 +412,9 @@ function Combat.Work(h,target,forHunt)
         return false
     end
     local hunting=type(guard)=="function"
-    if not hunting and target then
+    if not hunting then
         local grouped,acted,why,delay,signal=Combat.Group(h)
         if grouped then return acted,why,delay,signal end
-        -- Survival first: any creature she can outrun is left, not fought.
-        if require("wicker_combat_stance").Flees(target)
-            and require("wicker_combat_duel").Outruns(h.actor,target) then return false end
         local timing=require("wicker_combat_timing")
         local duel=require("wicker_combat_duel")
         if timing.Kind(target) then
@@ -422,17 +436,11 @@ function Combat.Work(h,target,forHunt)
             end
         end
         if duel.Profile(target) then return duel.Work(h,target,duelKit) end
-        if target:HasTag("hound") or target.prefab=="lunarfrog" then return false end
+        if target:HasTag("hound") or target.prefab=="lunarfrog" then return false,"unsafe target" end
+        if Targets.Hunted(target) or Targets.Assisted(target) then return false,NO_TACTIC end
     end
     local p=Combat.Plan(h,target,hunting)
-    if not p then
-        -- A creature she was sent to hunt with no playbook of its own (a
-        -- pigman: the duel never landed a hit on its back-off) keeps the
-        -- hunt's stock attack, whichever task holds her: refusing here sent a
-        -- close pursuit into the escape (merge round m2: pig hunt timed out).
-        if not hunting and require("wicker_combat_stance").Hunted(target) then return Combat.HuntOpen(h,target) end
-        return false
-    end
+    if not p then return false end
     if p.wait then return false,"waiting for native attack cooldown",p.wait,"combat_cooldown" end
     local actor=h.actor
     local a
@@ -454,7 +462,7 @@ function Combat.Work(h,target,forHunt)
     if not p.equip and not p.approach then a.wickerEffect=false end
     local native=a.validfn
     a.validfn=function(action)
-        if native and not native(action) or guard and not guard() or actor.components.health:GetPercentWithPenalty()<.65 or not liveEnemy(actor,target,hunting)
+        if native and not native(action) or guard and not guard() or Targets.AtFloor(actor.components.health) or not liveEnemy(actor,target,hunting)
             or target.components.health.currenthealth>enemyHealth or not clearLine(actor,target) or not isolated(actor,target) then return false end
         if p.equip then return not swinging(actor,target) and p.equip:IsValid() and p.equip.components.inventoryitem:GetGrandOwner()==actor
             and canSpend(h,p.equip) and swappable(actor,p.equip) end
@@ -468,6 +476,67 @@ function Combat.Work(h,target,forHunt)
     end
     h.submit(a)
     return true
+end
+
+-- The worker contract stays (acted, reason, delay, signal). Taking a step,
+-- waiting on a signal and declining all end the decision. Only a Guide
+-- target with no matching tactic reaches the stock opening attack.
+function Combat.Work(h,target,forHunt)
+    local acted,why,delay,signal=tactics(h,target,forHunt)
+    if acted or signal then return acted,why,delay,signal end
+    if why~=NO_TACTIC then return false,why or "declined" end
+    local ok,reason=Combat.Huntable(h.actor,target)
+    if not ok then return false,reason end
+    local hunted=Targets.Hunted(target)
+    local function valid()
+        if hunted then return Targets.Hunted(target) end
+        return Targets.Assisted(target)
+    end
+    return openFight(h,target,valid)
+end
+
+-- Short combat legs expire as an enemy moves or starts a windup. A cancelled
+-- swing and an unconfirmed hit earn no credit. Leave explicit game errors,
+-- path failures and repeated attempts without progress to normal recovery.
+function Combat.Replan(h,a,ok,why)
+    local target=a.wickerDuelTarget
+    if a.wickerStep=="HUNT_STRIKE" then
+        if ok then
+            h.missedOpening=nil
+        elseif why=="expected change missing" then
+            local last=h.missedOpening
+            local count=last and last.target==target and last.count+1 or 1
+            h.missedOpening={target=target,count=count}
+            -- Walking is not progress if every strike still misses.
+            if count%4==0 then return end
+        end
+    end
+    if ok or not target or a.wickerRouteReason or a.wickerMissingEffect
+        or (a.action~=ACTIONS.ATTACK and a.action~=ACTIONS.WALKTO) then
+        h.combatStall=nil
+        return
+    end
+    local reason
+    if why=="expected change missing" and a.action==ACTIONS.ATTACK then
+        reason="strike not confirmed"
+    elseif why=="target changed" or why=="native action failed" or why=="target removed" then
+        reason=a.wickerReaim and "combat window changed" or "combat action cancelled"
+    else
+        h.combatStall=nil
+        return
+    end
+    local stall=h.combatStall
+    local now=GetTime()
+    local pos=h.actor:GetPosition()
+    if not stall or stall.target~=target or now-stall.last>2 or pos:DistSq(stall.pos)>=1 then
+        stall={target=target,pos=pos,since=now}
+        h.combatStall=stall
+    elseif now-stall.since>=4 then
+        h.combatStall=nil
+        return
+    end
+    stall.last=now
+    return reason
 end
 
 function Combat.Failed(h,action)
@@ -519,7 +588,7 @@ end
 function Combat.Awaiting(actor,a,threat)
     local plan=a.wickerCombat
     return plan and plan.dart and not a.wickerEffect and (plan.target==threat or (plan.hunting or plan.pond) and not threat)
-        and actor.components.health:GetPercentWithPenalty()>=.65 and liveEnemy(actor,plan.target,plan.hunting,plan.pond)
+        and not Targets.AtFloor(actor.components.health) and liveEnemy(actor,plan.target,plan.hunting,plan.pond)
         and plan.shot and plan.shot:IsValid() and GetTime()<plan.deadline and isolated(actor,plan.target)
 end
 

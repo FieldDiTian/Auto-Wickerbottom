@@ -11,7 +11,7 @@ local names={
     tend={"照料作物","Tend crops"}, harvest={"采收","Harvest"}, water={"浇水","Water crops"},
     plant={"播种","Plant seeds"}, fertilize={"施肥","Fertilize"}, read={"读书","Read book"},
     cook={"烹饪并冷藏","Cook and refrigerate"}, chop={"砍树","Chop trees"}, dig={"挖掘","Dig"},
-    mine={"开采","Mine"}, till={"锄地","Till soil"}, battle={"准备战斗装备","Get battle gear"},
+    mine={"开采","Mine"}, till={"锄地","Till soil"}, battle={"备战","Prepare"},
     manure={"去猪村换肥","Trade for manure"}, pasture_manure={"去草原拾肥","Collect manure"},
     bulbs={"采集荧光果","Gather light bulbs"}, beefalo={"照料皮弗娄牛","Care for beefalo"},
     prepare_survival={"准备生存物资","Prepare supplies"}, self_meal={"准备自己的饭","Prepare a meal"},
@@ -24,7 +24,7 @@ local names={
     food_storage={"保存食材","Preserve food"}, store={"整理储物","Store supplies"}, return_home={"回家","Return home"},
     gather={"拾取物资","Pick up supplies"}, recover_pot={"取回锅中食材","Recover pot ingredients"},
     recover_stolen={"捡回被偷的东西","Recover stolen items"},
-    hunt={"讨伐目标","Hunt a target"}, stance={"设置战斗姿态","Set combat stance"},
+    hunt={"讨伐","Hunt"}, hold={"坚守阵地","Hold ground"},
     collect_dishes={"收取出锅的菜","Collect finished dishes"}, dragonpie={"制作火龙果派","Make dragonpie"},
     feed_beefalo={"喂牛","Feed beefalo"}, care_beefalo={"照料牛","Care for beefalo"}, close_pen={"关畜栏门","Close pen"},
     flingomatic={"维护灭火器","Maintain flingo"}, pack_rations={"准备口粮","Pack rations"},
@@ -90,6 +90,7 @@ function Activity.Update(actor,owner)
     end
     if job=="force_move" or job=="standby" or job=="follow" then guide=true
     elseif job=="player_order" and order then job,guide=order.kind,true end
+    if job=="standby" and owner.standby and owner.standby.defend then job="hold" end
     if not current and owner._craftQuestion then job,phase,guide="craft_permission","",false end
     if actor._wickerPackViewers then job,phase,guide,pending="inspect_pack","",false,nil end
     if actor:HasTag("playerghost") then job,guide="survive_ghost",false end

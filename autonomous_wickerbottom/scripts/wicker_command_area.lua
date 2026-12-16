@@ -2,7 +2,7 @@
 local Area={}
 local defaultTiles={tend=4,water=4,plant=4,till=4,harvest=4,chop=4,mine=4,dig=4}
 local tiles={}
-Area.Targeted={move=true,read=true,fertilize=true,standby=true,offline=true,home_area=true,avoid_area=true,collect=true,hunt=true}
+Area.Targeted={move=true,read=true,fertilize=true,standby=true,offline=true,home_area=true,avoid_area=true,collect=true,hunt=true,hold=true}
 for kind in pairs(defaultTiles) do Area.Targeted[kind]=true end
 
 function Area.Configure(getConfig)
@@ -16,10 +16,18 @@ function Area.Radius(kind)
     if kind=="fertilize" then return 4*TILE_SCALE end
     -- Home and keep-out marks cover one turf around the mark.
     if kind=="home_area" or kind=="avoid_area" or kind=="collect" then return TILE_SCALE end
-    -- A hunt takes the creature nearest the mark within this ring.
-    if kind=="hunt" then return 5 end
     local n=tiles[kind] or defaultTiles[kind]
     return n and n*TILE_SCALE
+end
+
+function Area.Tile(x,z)
+    local cx,_,cz=TheWorld.Map:GetTileCenterPoint(x,0,z)
+    return cx,cz
+end
+
+function Area.InTile(mark,point)
+    local x,z=Area.Tile(point.x,point.z)
+    return mark.x==x and mark.z==z
 end
 
 function Area.IsGround(x,z)

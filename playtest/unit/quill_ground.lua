@@ -150,10 +150,24 @@ local areaLabels={
     zh={"锄这片田","给这片作物浇水","在这片田播种（先用她背包里的种子）","照料这片作物"},
     en={"Till this area","Water these crops","Sow this plot (her pack's seeds first)","Tend these crops"},
 }
+local battleLabels={
+    zh={"备战","坚守阵地","讨伐"},
+    en={"Prepare","Hold ground","Hunt"},
+}
 for _,code in ipairs({"zh","en"}) do
     locale=code
     Quill.Configure(quill)
     local menu=quill.components.spellbook
+    local old=ChatHistory
+    local notice
+    ChatHistory={OnSystemMessage=function(_,message) notice=message end}
+    for i,key in ipairs({"battle","hold","hunt"}) do
+        local title=battleLabels[code][i]
+        assert(menu.items[slot.battle].nestedwheel.items[i].label==title)
+        handlers.client_feedback("server details",key)
+        assert(notice==title)
+    end
+    ChatHistory=old
     for i,title in ipairs(areaLabels[code]) do
         assert(menu.items[slot.farm].nestedwheel.items[i].label==title)
     end
@@ -302,23 +316,17 @@ choose(slot.battle,1)
 assert(not pc:IsAOETargeting() and #rpcs==1 and rpcs[1].name=="issue","combat preparation is immediate")
 handlers.issue(player,unpack(rpcs[1].args,1,7))
 assert(issued[#issued].kind=="battle")
--- The combat menu: a stance is set at once, marked current, and a hunt aims.
+-- Both tile actions require a point, neither sends a mode toggle.
 do
     local menu=wheel.items[slot.battle].nestedwheel.items
-    assert(#menu==5,"prepare, three stances and hunt")
-    local before=#rpcs
-    choose(slot.battle,2)
-    assert(not pc:IsAOETargeting() and #rpcs==before+1 and rpcs[#rpcs].name=="issue","a stance is immediate")
-    handlers.issue(player,unpack(rpcs[#rpcs].args,1,7))
-    assert(issued[#issued].kind=="stance" and issued[#issued].args.mode=="hold")
-    quill._wickerStance:set(1)
-    choose(slot.battle,3)
-    handlers.issue(player,unpack(rpcs[#rpcs].args,1,7))
-    assert(issued[#issued].args.mode=="normal")
-    choose(slot.battle,5)
-    assert(pc:IsAOETargeting(),"a hunt aims at the creature")
-    assert(aoe:GetRange()>1000,"a hunt can be marked anywhere on screen")
-    pc:CancelAOETargeting()
+    assert(#menu==3,"prepare, hold and hunt")
+    for _,i in ipairs({2,3}) do
+        local before=#rpcs
+        choose(slot.battle,i)
+        assert(pc:IsAOETargeting() and #rpcs==before)
+        assert(aoe:GetRange()>1000)
+        pc:CancelAOETargeting()
+    end
 end
 -- Stand-by aims a post; while she stands by the same button ends it at once.
 -- Logging out also aims the spot where she should leave.

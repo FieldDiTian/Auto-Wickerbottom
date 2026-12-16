@@ -8,7 +8,7 @@
 --                     pond lanes); it never decides to fight
 --
 -- Combat speaks first. A route runs only when the combat layer declines:
--- the survival-first stance with a creature she outruns, no kit, odds the
+-- health at the retreat threshold, no kit, odds the
 -- duel estimate rejects, or a creature with no playbook that she is not
 -- hunting. Neither layer calls the other, so a change to the escape cannot
 -- reorder the fight, and a new playbook cannot start a walk.
@@ -23,22 +23,17 @@ local nearBoss -- a boss with a duel profile within 30 (below)
 
 function Response.Pursuit(h,threat,home,light)
     local function dark() return light and require("wicker_dark").Unsafe(h.actor) end
-    local acted,why,delay,signal=Combat.Work(h,threat)
+    -- A summon belongs to its boss's duel. Select the fight once, before
+    -- considering an escape. A nearby unrelated boss never gets a retry.
+    local follower=threat and threat.components and threat.components.follower
+    local boss
+    if threat and (follower and follower.leader or threat.prefab=="mutatedhound") then
+        boss=nearBoss(h.actor,threat)
+    end
+    local acted,why,delay,signal=Combat.Work(h,boss or threat)
     if not acted and signal and dark() then return light(h) end
     if acted or signal then return acted,why,delay,signal end
-    -- Chased by its summons (a crystal warg's howl hounds) beside a boss
-    -- she fights: stay on the boss, circling it, rather than run off (a
-    -- raid retreat took her 46-270 away from the Guide holder).
-    local boss=nearBoss(h.actor)
-    if boss and boss~=threat and h.actor:IsNear(boss,15) then
-        acted,why,delay,signal=Combat.Work(h,boss)
-        if acted or signal then return acted,why,delay,signal end
-        if Response.BossGuard(h) then return true end
-        if threat:HasTag("hound") and Duel().Profile(threat) then
-            acted,why,delay,signal=Duel().Work(h,threat,Combat.DuelKit)
-            if acted or signal then return acted,why,delay,signal end
-        end
-    end
+    if boss and Response.BossGuard(h,boss) then return true end
     if TheWorld and TheWorld._wickerDuelTrace then
         print(string.format("[Wickerbot] PURSUIT escape threat=%s why=%s boss=%s d=%s",tostring(threat and threat.prefab),tostring(why),
             tostring(boss and boss.prefab),boss and string.format("%.1f",math.sqrt(h.actor:GetDistanceSqToInst(boss))) or "-"))
@@ -61,7 +56,7 @@ function Response.Boss(h,threat,boss)
     if require("wicker_combat_profiles").Own(boss,threat) and h.actor:IsNear(boss,15) then
         local acted,why,delay,signal=Combat.Work(h,boss)
         if acted or signal then return acted,why,delay,signal end
-        if Response.BossGuard(h) then return true end
+        if Response.BossGuard(h,boss) then return true end
     end
     return false
 end
@@ -71,10 +66,11 @@ end
 -- retreat (a dragonfly at a walled arena: the player leads, she helps).
 
 -- A boss with a playbook within 30 of her.
-nearBoss=function(actor)
+nearBoss=function(actor,summon)
     local x,_,z=actor.Transform:GetWorldPosition()
-    for _,v in ipairs(TheSim:FindEntities(x,0,z,30,{"epic","_combat"},{"INLIMBO"})) do
-        if not v.components.health:IsDead() and Duel().Profile(v) then return v end
+    for _,v in ipairs(TheSim:FindEntities(x,0,z,summon and 15 or 30,{"epic","_combat"},{"INLIMBO"})) do
+        if not v.components.health:IsDead() and Duel().Profile(v)
+            and (not summon or require("wicker_combat_profiles").Own(v,summon)) then return v end
     end
 end
 
@@ -104,15 +100,15 @@ local function armorUp(h,boss)
 end
 
 -- On stand-by or follow: armor on and out of a near boss's moves.
-function Response.BossGuard(h)
-    local boss=nearBoss(h.actor)
+function Response.BossGuard(h,boss)
+    boss=boss or nearBoss(h.actor)
     return boss~=nil and (Duel().Guard(h,boss) or armorUp(h,boss))
 end
 
 function Response.Beside(h)
     local s=TheWorld and TheWorld.components and TheWorld.components.wicker_survivor
     local post=s and (s.standby or s.follow)
-    if not post then return false end
+    if not post or post.defend then return false end
     local Assist=require("wicker_combat_assist")
     local player=Assist.Player(post.user)
     if not Assist.Usable(player) then return false end
@@ -213,7 +209,7 @@ function Response.Pond(h,animal,home,raidLight,intent)
     -- A rain frog with idle frogs around is walked away from, not fought:
     -- each hit calls five more (Group.Recruits).
     local recruits=Pond.RainFrog(animal) and Group.Recruits(animal)>0
-    if animal and not recruits and (work or animal.components.combat and animal.components.combat.target==h.actor) then
+    if not grouped and animal and not recruits and (work or animal.components.combat and animal.components.combat.target==h.actor) then
         local hit,reason,wait,cue=Combat.Encounter(h,animal,work)
         if hit or cue then return hit,reason,wait,cue end
     end

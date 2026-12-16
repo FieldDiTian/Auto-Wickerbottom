@@ -1,6 +1,4 @@
--- Lua 5.1. Hunt order: the creature nearest the mark is taken, found again
--- by kind after a reload, opened on with the stock attack, handed to the
--- fight directors once it answers, and the order ends when it dies.
+-- Lua 5.1. Square turf membership, target lifetimes and a defensive post.
 package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
 local native=assert(os.getenv("DST_SCRIPTS"),"set DST_SCRIPTS")
 dofile(native.."/class.lua")
@@ -35,10 +33,9 @@ local function creature(name,x,z,huntable)
     return v
 end
 
-local opened,worked
+local worked
 package.loaded.wicker_combat={
     Huntable=function(_,v) if v.huntable then return true end return false,"protected" end,
-    HuntOpen=function(_,v,valid) opened={v=v,valid=valid} return true end,
     -- The fight directors take a creature they have a playbook for; the
     -- test marks that with v.duel. A cooldown comes back as a wait signal.
     Work=function(_,v)
@@ -50,62 +47,57 @@ package.loaded.wicker_combat={
 local Hunt=require("wicker_command_hunt")
 local h={actor=actor}
 
--- The nearest huntable creature within the ring; protected ones are skipped
--- and named as the reason when nothing else is there.
-local far=creature("spider",4,0)
+TILE_SCALE=4
+TheWorld.Map={GetTileCenterPoint=function(_,x,_,z)
+    return 4*math.floor((x+2)/4),0,4*math.floor((z+2)/4)
+end}
+function actor:GetPosition() return self.pos end
+local Targets=require("wicker_combat_targets")
+local hp=actor.components.health
+hp.currenthealth,hp.maxhealth=125,125
+local outside=creature("spider",2.01,0)
 local near=creature("hound",1,1)
+local corner=creature("spider",-1.9,1.9)
 local pet=creature("hound",.2,0,false)
-assert(Hunt.Find(actor,0,0)==near)
-local none,why=Hunt.Find(actor,30,30)
-assert(none==nil)
-world={pet}
-none,why=Hunt.Find(actor,0,0)
-assert(none==nil and why=="protected")
-world={far,near,pet}
-
--- Bind keeps plain data on the order; the work opens on a creature that is
--- not fighting her yet.
-local o={kind="hunt",id=3}
+local o={kind="hunt",id=3,x=0,z=0}
 survivor.playerOrder=o
-Hunt.Bind(o,near)
-assert(o.prefab=="hound" and o.name=="Hound" and o.x==1 and o.z==1)
-assert(Hunt.Target(o)==near)
-assert(Hunt.Work(h,{},o)==true and opened.v==near and opened.valid())
--- With a playbook the fight directors carry it from the first step, and
--- their waits reach the order loop as a signal.
+assert(Hunt.Scan(actor,o)==near)
+assert(Hunt.Work(h,{},o)==false and worked==near)
 near.duel=true
-opened=nil
-assert(Hunt.Work(h,{},o)==true and worked==near and not opened)
+hp.currenthealth=25
+assert(not Hunt.Work(h,{},o))
+hp.currenthealth=26
+assert(Hunt.Work(h,{},o))
 near.cooldown=true
 local w,why,notice=Hunt.Work(h,{},o)
-assert(w==false and notice.signal=="combat_cooldown" and notice.delay==.3 and not opened)
+assert(w==false and notice.signal=="combat_cooldown" and notice.delay==.3)
 near.cooldown=nil
--- It moved; the order follows its last position.
-near.pos=Vector3(6,0,2)
-Hunt.Work(h,{},o)
-assert(o.x==6 and o.z==2)
--- Low health: wait before opening on it.
-near.components.combat.target=nil
-actor.components.health.GetPercent=function() return .4 end
-local acted,reason=Hunt.Work(h,{},o)
-assert(acted==false and reason:find("health",1,true))
-actor.components.health.GetPercent=function() return 1 end
-
--- After a reload the live creature is gone from memory: the nearest of its
--- kind near the last position is taken again.
-local o2={kind="hunt",id=4,prefab="spider",name="Spider",x=4.5,z=0}
-assert(Hunt.Target(o2)==far)
-
--- Death ends the order as done.
-near.listeners.death()
-assert(o.killed)
-acted,reason=Hunt.Work(h,{},o)
-assert(acted=="done" and reason:find("Hound",1,true))
--- A target that vanished without dying fails the order.
-local o3={kind="hunt",id=5}
-Hunt.Bind(o3,far)
-survivor.playerOrder=o3
-far.removed=true
-acted=Hunt.Work(h,{},o3)
-assert(acted=="failed")
-print("PASS hunt: nearest huntable at the mark, protected refused, opening, hand-off to the fight, follow, health wait, reload, kill and loss")
+near.pos=Vector3(5,0,1)
+corner.pos=Vector3(-7,0,4)
+assert(Hunt.Work(h,{},o) and o.x==0 and o.z==0)
+local function die(v)
+    v.components.health.dead=true
+    v.listeners.death()
+end
+die(near)
+assert(not Hunt.Work(h,{},o) and worked==corner and o.kills==1)
+die(corner)
+assert(Hunt.Work(h,{},o)=="done" and o.kills==2)
+assert(not outside.listeners.death and not pet.listeners.death)
+local post={defend=true,x=0,z=0}
+survivor.playerOrder,survivor.standby=nil,post
+worked=nil
+assert(Hunt.Defend(h,post)==false and not worked)
+actor.pos=Vector3(4,0,0)
+outside.components.combat.target=actor
+assert(Hunt.Defend(h,post)==nil and not Targets.Hunted(outside))
+actor.pos=Vector3(1,0,0)
+assert(not Hunt.Defend(h,post) and Targets.Hunted(outside))
+actor.pos=Vector3(4,0,0)
+outside.components.combat.target=nil
+assert(not Hunt.Defend(h,post) and Targets.Hunted(outside))
+die(outside)
+assert(Hunt.Defend(h,post)==nil,"return to the post after the kill")
+actor.pos=Vector3(0,0,0)
+assert(Hunt.Defend(h,post)==false)
+print("PASS square turf sweep, defense, return and shared floor")

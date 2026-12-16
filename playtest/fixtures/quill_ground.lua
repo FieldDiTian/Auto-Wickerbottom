@@ -20,6 +20,10 @@ end
 function q.release()
     if q.released then return end
     q.released = true
+    if q.combatNotice then
+        ChatHistory:RemoveChatHistoryListener(q.combatNotice)
+        LOC.SetCurrentLocale(q.previousLocale)
+    end
     if watchdog then watchdog:Cancel(); watchdog = nil end
     for task in pairs(tasks) do task:Cancel() end
     tasks = {}
@@ -181,6 +185,18 @@ end
 -- Click the English or Chinese widget currently rendered for a submenu choice.
 -- Tree/field icon positions use the actual visible wheel index; books use the
 -- prefab carried by the visible entry so a catalog reorder cannot mask a bug.
+-- Select Chinese inside this disposable client before the Guide spawns.
+-- Capture the actual chat notification after the server accepts each click.
+function q.combatLabels()
+    q.previousLocale=LOC.GetLocale()
+    LOC.SetCurrentLocale(LOC.GetLocaleByCode("zh"))
+    q.combatNotice=function(entry)
+        if entry.type==ChatTypes.SystemMessage then print("[GuideFlow] NOTICE "..entry.message) end
+    end
+    ChatHistory:AddChatHistoryListener(q.combatNotice)
+    print("[GuideFlow] LOCALE "..LOC.GetLocaleCode())
+end
+
 function q.chooseLeaf(parent,leaf,x,z)
     q.when(function()
         local guide=q.item("wicker_command_quill")
@@ -209,6 +225,11 @@ function q.chooseLeaf(parent,leaf,x,z)
                 error("missing root "..parent)
             end
             assert(wheel.activeitems==wheel.items[parent])
+            if parent=="wicker_battle" then
+                local names={}
+                for i,entry in ipairs(wheel.activeitems) do names[i]=entry.label end
+                print("[GuideFlow] LABELS "..table.concat(names,"|"))
+            end
             local target
             if type(leaf)=="string" then
                 for _,button in ipairs(wheel.activeitems) do if button.book==leaf then target=button end end

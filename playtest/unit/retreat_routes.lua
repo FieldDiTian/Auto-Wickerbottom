@@ -31,7 +31,8 @@ TheWorld={components={wicker_survivor={},wicker_experience=model,hounded=hounds}
     Pathfinder={IsClear=function() return not blocked end}}
 local home=Vector3(0,0,0)
 local here=home
-local actor={components={locomotor={GetRunSpeed=function() return 6 end},inventory={equipslots={}}},GetPosition=function() return here end}
+EQUIPSLOTS={HANDS="hands"}
+local actor={components={locomotor={GetRunSpeed=function() return 6 end},inventory={equipslots={},GetEquippedItem=function() end,FindItems=function() return {} end}},GetPosition=function() return here end}
 function actor:HasTag() return false end
 local function ent(x,z,prefab,tags,c)
     return {prefab=prefab,components=c or {},IsValid=function() return true end,

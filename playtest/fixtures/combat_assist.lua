@@ -2,7 +2,7 @@
 -- server. A stand-in player (a spawned Wilson in AllPlayers, user KU_assist,
 -- 5000 health) holds the creature's aggro: it "hits" the creature every 2 s.
 -- DUEL_CONFIG = {cases={"standby_dragonfly","follow_spider"}, kit={...},
---   stance="hold", limit=120, timescale=2, trace=false}
+--   limit=120, timescale=2, trace=false}
 local cfg=DUEL_CONFIG or {}
 TheWorld._wickerDuelTrace=cfg.trace or nil
 local function out(...) print("[Duel] "..table.concat({...}," ")) end
@@ -11,7 +11,6 @@ for _,p in ipairs(AllPlayers) do
     if p.prefab=="wickerbottom" and (p.userid or "")=="" then a=p end
 end
 assert(a and a._wickerBrain,"no server-controlled Wickerbottom")
-assert(require("wicker_combat_stance").Set(cfg.stance or "hold"))
 local Orders=require("wicker_player_orders")
 local owner=TheWorld.components.wicker_survivor
 local USER="KU_assist"

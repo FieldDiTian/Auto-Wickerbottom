@@ -1,9 +1,10 @@
 -- Master-sim timing for the ordinary vanilla SGs. All hits and locomotion go
 -- through BufferedAction; facing affects our escape route, not hit legality.
+local Movement=require("wicker_combat_movement")
 local Timing={}
 local profiles={
     frog={hit=25,settled=26,ally="frog"},
-    mosquito={hit=15,settled=16,ally="mosquito"},
+    mosquito={hit=15,settled=16,ally="mosquito",clearance=.55,step=1.35},
     hound={hit=16,settled=17,ally="hound"},
     werepig={hit=16,settled=22,ally="werepig",lunge=2.6},
 }
@@ -82,7 +83,7 @@ local function safeLeg(actor,a,b,second,hazards)
     local distance=a:Dist(b)
     local steps=math.max(1,math.ceil(distance))
     local r=math.min(.5,actor:GetPhysicsRadius(.5))
-    local travel=distance/math.max(.1,actor.components.locomotor:GetRunSpeed())
+    local travel=distance/Movement.Speed(actor)
     for i=0,steps do
         local x,z=a.x+(b.x-a.x)*i/steps,a.z+(b.z-a.z)*i/steps
         if second then
@@ -108,7 +109,7 @@ local function retreatPoint(actor,v,profile,second,hazards)
     local flags=v.sg.currentstate.name=="attack"
     local distance=a:Dist(b)
     local bite=math.sqrt(v.components.combat:CalcHitRangeSq(actor))
-    local radius=bite+(profile.ally=="frog" and .65 or 1.3)+(flags and profile.lunge or 0)
+    local radius=bite+(profile.clearance or (profile.ally=="frog" and .65 or 1.3))+(flags and profile.lunge or 0)
     local best,score
     -- For normal attacks the game tests actual distance, even from behind.
     -- The werepig also moves forward during its lunge; avoid its projected
@@ -117,7 +118,7 @@ local function retreatPoint(actor,v,profile,second,hazards)
     local nose=Vector3(b.x+math.cos(rotation)*advance,0,b.z-math.sin(rotation)*advance)
     for _,angle in ipairs({0,.7,-.7,1.15,-1.15}) do
         local direction=heading+angle
-        local length=math.max(profile.ally=="frog" and 1.8 or 2.6,math.min(6,radius+.45-distance))
+        local length=math.max(profile.step or (profile.ally=="frog" and 1.8 or 2.6),math.min(6,radius+.45-distance))
         local pt=Vector3(a.x+length*math.cos(direction),0,a.z+length*math.sin(direction))
         local increase=math.min(pt:Dist(nose)-a:Dist(nose),pt:Dist(b)-distance)
         if increase>1.1 and (not score or increase>score+.05) and safeLeg(actor,a,pt,second,hazards) then best,score=pt,increase end
@@ -131,7 +132,7 @@ local function opening(h,v,profile,kit)
     if sg:HasStateTag("transform") or sg:HasStateTag("jumping") or sg.currentstate.name=="splat" then return 0 end
     local actor=h.actor
     local distance=math.sqrt(actor:GetDistanceSqToInst(v))
-    local speed=math.max(1,actor.components.locomotor:GetRunSpeed())
+    local speed=Movement.Speed(actor)
     local travel=math.max(0,distance-kit.reach+.1)/speed
     if sg.currentstate.name=="attack" and sg:GetTimeInState()<profile.settled*FRAMES then
         if profile.ally~="frog" then return 0 end
@@ -185,12 +186,21 @@ local function arm(h,v,profile)
         v:RemoveEventCallback("newstate",changed)
         v:RemoveEventCallback("onremove",run.close)
         h.actor:RemoveEventCallback("onremove",run.close)
+        if run.wake then run.wake:Cancel() end
         h.timedDuel=nil
     end
     v:ListenForEvent("newstate",changed)
     v:ListenForEvent("onremove",run.close)
     h.actor:ListenForEvent("onremove",run.close)
     return run
+end
+
+-- Attack tags can persist into recovery (e.g. hound). Planning and
+-- action validation must agree on when the hands are free to swap back.
+local function canEquip(actor,v,profile)
+    return not v.sg:HasStateTag("attack")
+        or v.sg.currentstate.name=="attack" and v.sg:GetTimeInState()>=profile.settled*FRAMES
+        or profile.ally=="frog" and actor:GetDistanceSqToInst(v)>(math.sqrt(v.components.combat:CalcHitRangeSq(actor))+.35)^2
 end
 
 function Timing.Assess(h,v,intent,gear)
@@ -211,23 +221,27 @@ function Timing.Assess(h,v,intent,gear)
     local distance=here:Dist(v:GetPosition())
     local attacking=v.sg.currentstate.name=="attack"
     local moving=attacking and v.sg:GetTimeInState()<profile.settled*FRAMES
-    local withdrawing=hit and (here:DistSq(hit.position)<1.6^2 or distance<math.min(radius,hit.distance+1.5))
+    -- A short dodge with a cane can finish while the same windup is
+    -- still active. Stay just outside the mosquito instead of taking a
+    -- second full step and missing the counter as it turns away.
+    local withdrawing=hit and (kind~="mosquito" or distance<radius)
+        and (here:DistSq(hit.position)<1.6^2 or distance<math.min(radius,hit.distance+1.5))
     local p={target=v,profile=profile,kit=kit,exit=exit}
     if withdrawing then p.stage,p.point="dodge",exit
     elseif leaving(h,v,kit) then
         -- The bug is already giving ground. Holding this safe position lets
         -- the next charge come to us without dragging a duel across the map.
         p.stage="wait"
-    elseif kit.equip and (not moving or kind=="frog") and distance>radius-.25 then p.stage,p.item="equip",kit.equip
+    elseif kit.equip and canEquip(actor,v,profile) and distance>radius-.25 then p.stage,p.item="equip",kit.equip
     elseif not kit.equip and opening(h,v,profile,kit)>.23 and not actor.components.combat:InCooldown()
         and (distance>kit.reach or actor.components.combat:CanAttack(v))
         and safeLeg(actor,here,v:GetPosition(),second,hazards) then p.stage="strike"
-    elseif moving and distance<radius+.4 then p.stage,p.point="dodge",exit
+    elseif moving and distance<radius+(kind=="mosquito" and 0 or .4) then p.stage,p.point="dodge",exit
     elseif (not moving or kind=="frog") and distance>radius+.8 then
         local shadow=v:GetPosition()+(here-v:GetPosition()):GetNormalized()*radius
         if not safeLeg(actor,here,shadow,second,hazards) then return end
         p.stage,p.point="approach",shadow
-    elseif kit.equip and not moving and v.components.combat.target~=actor then p.stage,p.item="equip",kit.equip
+    elseif kit.equip and not moving and v.components.combat.target~=actor and canEquip(actor,v,profile) then p.stage,p.item="equip",kit.equip
     elseif distance<radius-.5 and not moving then p.stage,p.point="dodge",exit
     else p.stage="wait" end
     return p
@@ -243,6 +257,20 @@ function Timing.Work(h,v,intent,gear)
     if plan.stage=="wait" then return false,"waiting beyond the native attack range for a counter",.2,"combat_cooldown" end
     local a
     if plan.point then
+        if plan.stage=="dodge" then
+            Movement.Equip(h,p.cane)
+            local elapsed=v.sg:GetTimeInState()
+            local distance=plan.point:Dist(actor:GetPosition())
+            if v.sg.currentstate.name=="attack" and not run.lastHit and not profile.lunge
+                and not actor.sg:HasStateTag("moving") and not actor.sg:HasStateTag("abouttoattack") then
+                local delay=Movement.Delay(actor,distance,profile.hit*FRAMES-elapsed)
+                if delay>0 and (h.reflex or h.wakeForDecision) then
+                    Movement.Wait(h,run,"timedDuel",delay,true)
+                    return false,"timing the dodge",FRAMES,"combat_cooldown"
+                end
+            end
+            Movement.Trace(actor,"timed",v,elapsed,profile.hit*FRAMES,distance)
+        end
         a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,plan.point)
         a.wickerStep=plan.stage=="dodge" and "DODGE_"..string.upper(profile.ally) or "APPROACH_"..string.upper(profile.ally)
     elseif plan.item and require("wicker_amulet").Is(plan.item) then return false
@@ -265,8 +293,7 @@ function Timing.Work(h,v,intent,gear)
         end
         local live=gear(h,v,false,intent)
         if not live then return false end
-        if plan.item then return live.equip==plan.item and (not v.sg:HasStateTag("attack") or profile.ally=="frog"
-            and actor:GetDistanceSqToInst(v)>(math.sqrt(v.components.combat:CalcHitRangeSq(actor))+.35)^2) end
+        if plan.item then return live.equip==plan.item and canEquip(actor,v,profile) end
         return not live.equip and live.weapon==p.weapon and not leaving(h,v,live) and opening(h,v,profile,p)>0
             and safeLeg(actor,actor:GetPosition(),v:GetPosition(),second,hazards)
     end

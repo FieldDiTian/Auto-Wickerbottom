@@ -27,12 +27,12 @@ def main():
     parser.add_argument("--count", type=int, default=1)
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--port", type=int, help="first of three UDP ports; lets several runs share the machine")
-    parser.add_argument("--stance", default="normal", choices=["hold", "normal", "survive"])
+
     parser.add_argument("--fixture", default="combat_duel.lua", help="fixture under playtest/fixtures (frog_rain.lua: a forced frog rain)")
     opts = parser.parse_args()
 
     config = dict(cases=opts.cases, trials=opts.trials, limit=opts.limit, timescale=opts.timescale,
-                  kit=opts.kit, count=opts.count, trace=opts.trace, stance=opts.stance)
+                  kit=opts.kit, count=opts.count, trace=opts.trace)
     root = Path(tempfile.mkdtemp(prefix="wicker-combat-duel-"))
     print(root, flush=True)
     app = dedicated_bundle(installed_game(), root)
@@ -43,9 +43,9 @@ def main():
         wait_for(server, log, r"\[Wickerbot\] SMOKE PASS", 180)
         command(server, "DUEL_CONFIG=" + lua_value(config))
         send(server, (PROJECT / "playtest/fixtures" / opts.fixture).read_text())
-        wait_for(server, log, r"\[Duel\] DONE", 120 + len(opts.cases) * opts.trials * (opts.limit / opts.timescale + 5))
+        wait_for(server, log, r"^\[[\d:]+\]: \[Duel\] DONE\b", 120 + len(opts.cases) * opts.trials * (opts.limit / opts.timescale + 5))
     lines = [l.split("]: ", 1)[-1] for l in log.read_text(errors="replace").splitlines()
-             if "[Duel] TRIAL" in l or "[Duel] SUMMARY" in l or "[Duel] ISSUE" in l or "DUEL leave" in l or "DUEL decline" in l or "GROUP leave" in l]
+             if "RemoteCommandInput" not in l and ("[Duel] TRIAL" in l or "[Duel] RECEIPT" in l or "[Duel] SUMMARY" in l or "[Duel] ISSUE" in l or "DUEL leave" in l or "DUEL decline" in l or "GROUP leave" in l)]
     out = root / "summary.txt"
     out.write_text("\n".join(lines) + "\n")
     for line in lines:

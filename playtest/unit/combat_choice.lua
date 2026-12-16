@@ -40,6 +40,7 @@ local function entity(name,x)
     return v
 end
 local actor=entity("wickerbottom"); actor.tags.player=true
+actor.sg={HasStateTag=function() return false end}
 actor.Transform=actor.Transform or {GetWorldPosition=function() return 0,0,0 end}
 local c=actor.components
 c.locomotor={pathcaps={}}
@@ -113,7 +114,7 @@ c.combat.CanAttack=no
 assert(strike.validfn(),"the attack animation has started its own cooldown")
 c.combat.CanAttack=yes
 local detach=Combat.WatchHit(actor,strike)
-c.health.currenthealth=25; assert(not strike.validfn()); c.health.currenthealth=100
+c.health.currenthealth=20; assert(not strike.validfn()); c.health.currenthealth=100
 target.x=7; assert(not strike.validfn()); target.x=2.25
 target.components.health.currenthealth=120; assert(not strike.validfn()); target.components.health.currenthealth=50
 local teammate=entity("wilson"); teammate.tags.player=true
@@ -264,7 +265,7 @@ food,finish=false,true
 assert(Hunt.FeedingStrike(h,pig,ctx).stage=="strike","after all food, use a spent lunge and remaining cooldown")
 lunge=true;assert(Hunt.FeedingStrike(h,pig,ctx).stage~="strike","never trade into a live lunge")
 lunge=false
-c.health.currenthealth=65;assert(not Hunt.FeedingStrike(h,pig,ctx));c.health.currenthealth=100
+c.health.currenthealth=20;assert(not Hunt.FeedingStrike(h,pig,ctx));c.health.currenthealth=100
 allowed=false
 assert(not Combat.Work(h,pig) and not h.feedingHunt,"revoked custody hands the pursuit back to ordinary retreat")
 print("PASS 525-HP expedition werepig, timed meal and recovery, protected final portion, exact native hit and measured one-hit withdrawal")
@@ -481,4 +482,51 @@ do
     assert(Combat.BirdTarget(actor,spitter))
     assert(not Combat.BirdTarget(actor,enemy("crow",1,25,0)) and retreat==before)
     print("PASS close mutant birds, unarmed native hit, cooldown, path, range, captive and ordinary bird exclusions")
+end
+
+-- Only an explicitly directed target without a playbook gets a stock opener.
+do
+    local Targets=require("wicker_combat_targets")
+    local duel=require("wicker_combat_duel")
+    local owner={}
+    TheWorld.components.wicker_survivor=owner
+    local foe=enemy("pigman",1,100,20)
+    foe.GetPosition=pig.GetPosition
+    foe.components.combat.defaultdamage=20
+    visible={foe}
+    c.health.currenthealth=c.health.maxhealth
+    inv.equipslots.hands=regular
+    items={regular}
+    proposed=nil
+    c.health.currenthealth=.2*c.health.maxhealth
+    Targets.Assist(foe,2)
+    local acted,why=Combat.Work(h,foe)
+    assert(not acted and why=="health floor" and not proposed)
+    owner.playerOrder={kind="hunt",id=73}
+    Targets.Bind(owner.playerOrder,foe)
+    acted,why=Combat.Work(h,foe)
+    assert(not acted and why=="health floor" and not proposed)
+    c.health.currenthealth=.28*c.health.maxhealth
+    local profile,work=duel.Profile,duel.Work
+    duel.Profile=yes
+    duel.Work=no
+    assert(not Combat.Work(h,foe) and not proposed,"an unnamed refusal cannot reopen the hunt")
+    duel.Work=function() return false,"wait",.2,"combat_cooldown" end
+    local _,_,delay,signal=Combat.Work(h,foe)
+    assert(delay==.2 and signal=="combat_cooldown" and not proposed)
+    duel.Profile,duel.Work=profile,work
+    assert(duel.Profile(foe).class=="kite","a marked pig that retaliates needs its dodge")
+    foe.tags.werepig=true
+    assert(not duel.Profile(foe),"never intercept the werepig feeding encounter")
+    foe.tags.werepig=nil
+    foe.components.combat.target=nil
+    assert(not duel.Profile(foe),"a neutral village pig has no reactive duel yet")
+    c.combat.InCooldown=yes
+    _,_,delay,signal=Combat.Work(h,foe)
+    assert(signal=="combat_cooldown" and not proposed)
+    c.combat.InCooldown=no
+    assert(Combat.Work(h,foe) and proposed.wickerStep=="HUNT_STRIKE" and proposed.validfn())
+    owner.playerOrder.cancel=true
+    assert(not proposed.validfn(),"cancelling the hunt revokes the opening even during assist")
+    print("PASS one combat decision owns refusal, wait, health floor and opening attack")
 end

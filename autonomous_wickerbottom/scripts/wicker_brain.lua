@@ -34,17 +34,22 @@ Brain.CommitTransfer=Actuator.CommitTransfer
 
 
 function Brain:RunTick()
+    -- The heartbeat, native callbacks and enemy windups can share a frame.
+    -- Keep a late signal for the next frame, including signals during Step.
+    local frame=GetTick()
+    if self.ticking or self.lastDecisionFrame==frame then return self:WakeForDecision() end
+    self.lastDecisionFrame=frame
     self.ticking=true
     local perf=TheWorld._wickerPerformance
     if perf then perf:Tick(self) else self:Tick() end
     self.ticking=false
 end
 
--- Decide now, in the frame an enemy's windup starts. A dodge that waits for
--- the next frame's tick lands too late against the fastest attacks.
+-- Windups take the current frame if it is still available.
 function Brain:ReflexTick()
     -- Duels park between swings on "combat_cooldown"; the windup ends that wait.
     self.machine:Signal("combat_cooldown")
+    self.machine:Signal("combat_route")
     if TheWorld._wickerDuelTrace then
         print(string.format("[Wickerbot] REFLEX t=%.3f ticking=%s current=%s flight=%s",GetTime(),tostring(self.ticking),
             tostring(self.machine.current and self.machine.current.id),tostring(self.flight and self.flight.action.wickerStep)))
@@ -198,8 +203,11 @@ function Brain:Step()
     EquippedLight.Attach(actor)
     EquippedLight.Sync(actor)
     local home=self:Home()
-    local danger,threat,raid=Survival.Danger(actor,self.house,home)
     local owner=TheWorld.components.wicker_survivor
+    if owner.standby and owner.standby.defend and not owner.moveOrder and not owner.playerOrder then
+        require("wicker_command_hunt").Scan(actor,owner.standby)
+    end
+    local danger,threat,raid=Survival.Danger(actor,self.house,home)
     local travel=TheWorld.components.wicker_shard_travel
     local caveOrder=not home and travel and travel.trip and travel.trip.orderId
     local homeSeconds
