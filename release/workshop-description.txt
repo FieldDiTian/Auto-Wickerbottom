@@ -30,7 +30,7 @@ mod 已在 GitHub 开源：[url=https://github.com/FieldDiTian/Auto-Wickerbottom
 玩家可以右键机器人打开她的背包，拿走或递给她物品（Shift 点击直接拿进自己的物品栏，装备也能取下或替换）。机器人会优先使用身上的物品。
 
 [h2]季节、饱食度、理智、战斗[/h2]
-奶奶会维持三维，按季节穿衣、带暖石，修补旧衣。她会躲亮茄，首领来袭时离家避险，安全后回来。打怪时看前摇闪避，趁后摇还手。家务卡住 40 秒就先做别的，之后再接着做。
+奶奶会维持三维，按季节穿衣、带暖石、补衣服。首领来袭时离家避险，安全后回来。打怪时看前摇闪避，趁后摇还手。装备够用就清理家附近的亮茄。想留哪株，用「避开区域」标记。家务卡住 40 秒就换个活，稍后再试。
 
 [h2]bug 反馈[/h2]
 直接在创意工坊评论即可。mod 还在开发过程中，遇到机器人的行为 bug 请具体描述她在做什么、为什么卡住，最好附上指南里放大镜显示的状态，方便我复现。
@@ -71,7 +71,7 @@ On her own she fills the whole bed first, one or two crops per batch, in-season 
 Right-click her to open her inventory and take or give items (Shift-click sends an item to your inventory; worn gear can be taken or swapped). She uses what she carries first.
 
 [h2]Seasons, hunger, sanity, combat[/h2]
-She manages her stats, dresses for the season, carries a Thermal Stone and mends clothes. She avoids Brightshades and leaves during boss raids until it's safe. She dodges and counters. If a chore stalls for 40 seconds, she switches tasks and tries again later.
+She manages her stats, dresses for the season, carries a Thermal Stone and mends clothes. She dodges, counters and waits out boss raids away from home. With gear, she clears nearby Brightshades. Mark plants to spare with Keep-out spot. After 40 seconds stuck, she switches tasks and retries later.
 
 [h2]Bug reports[/h2]
 Comment on the Workshop page. The mod is still in development. For behavior bugs, describe what she was doing and where she got stuck; the status shown under the magnifier in the Guide helps a lot.
