@@ -30,10 +30,13 @@ end
 -- On-attack effects read and found to be only a visual (prefabs/
 -- sword_lunarplant OnAttack: hit sparks). Others stay out until checked.
 local cosmeticOnAttack={sword_lunarplant=true}
-local function melee(w)
+local function melee(w,target)
     local c=w.components
+    -- The Ham Bat refreshes its damage from freshness on equip and on hit.
+    -- The Brightshade worker recomputes its estimate between those hits.
+    local ham=w.prefab=="hambat" and target and target.prefab=="lunarthrall_plant"
     return c.weapon and c.equippable and c.equippable.equipslot==EQUIPSLOTS.HANDS and not c.projectile
-        and not c.weapon.projectile and (not c.weapon.onattack or cosmeticOnAttack[w.prefab]) and (not c.complexprojectile or c.complexprojectile.ismeleeweapon)
+        and not c.weapon.projectile and (not c.weapon.onattack or cosmeticOnAttack[w.prefab] or ham) and (not c.complexprojectile or c.complexprojectile.ismeleeweapon)
         and not c.aoeweapon_leap and not c.aoeweapon_lunge and not w:HasOneOfTags("rangedweapon","lighter","extinguisher")
         and w.prefab~="firestaff" and w.prefab~="orangestaff"
 end
@@ -144,7 +147,7 @@ local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,par
         -- Stock plain darts are single-target damage. Fire, electric, sleep
         -- and returning projectiles have different effects and costs.
         local dart=w.prefab=="blowdart_pipe" and w.components.projectile~=nil
-        if (melee(w) or dart) and swappable(actor,w) then
+        if (melee(w,target) or dart) and swappable(actor,w) then
             local reach=math.max(0,combat.attackrange+(w.components.weapon.attackrange or 0))+target:GetPhysicsRadius(0)
             local damage,special=combat:CalcDamage(target,w)
             damage=received(target,actor,w,damage or 0)

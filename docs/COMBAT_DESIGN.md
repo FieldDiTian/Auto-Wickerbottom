@@ -493,11 +493,21 @@ Boss 对决实测（长矛 ×3 + 手杖 + 木甲，真实 brain，boss 一直锁
 
 单只猎犬的原因：单击规则找到理由就不出手，于是一直走逃跑路线。现在单击规则拒绝、且 20 格内没有别的猎犬时，交给单挑（猎犬档案）。
 
-### 5.1b 亮茄补冻 / Refreezing a brightshade
+### 5.1b 成群的致命亮茄 / Brightshade clusters
+
+家附近有活跃亮茄时，奶奶先检查手头的护具和武器。护具至少能挡下藤蔓单次物理伤害的一半。她按实际伤害估算本体需要几下，每十下再为周围每株亮茄预留一条藤的耐久。讨伐只算选中本体的血量，邻地的藤也要预留。装备不够就避开，血量到 20% 立即撤退。
+
+她打断藤蔓，等对应本体疲软再近身。几株同时疲软时，优先收掉附近受伤较重的那株。走位前尝试换上手杖，按实际移速选方向，同时避开所有将要拍下的藤、快醒的本体、墙和电网。藤在第 17 帧命中，本体醒来在第 4 到 6 帧反击。她会提前停手，新的前摇也能取消已经准备好的攻击。连续 14 秒没打中，或 60 秒都只打到了藤，她会脱离并暂停重试 15 秒。
+
+She cuts a vine to expose its own plant. If several plants are vulnerable, she favors a wounded one nearby. She watches every incoming swing, checks her actual speed after trying to equip a cane, and backs out before a plant wakes. She budgets durability for all nearby vines, including those rooted outside a Hunt tile. Only a confirmed hit on a plant resets the minute-long limit on fighting vines alone.
+
+离线实测（`playtest/fixtures/brightshade_cluster.lua`，开阔地，原版生命值，每项一次）。家附近的三株用亮茄套装带手杖清完耗时 78.5 秒，不带手杖 79.4 秒，一字排开不带手杖 138.5 秒。火腿棒配橄榄球头盔耗时 263.5 秒。四轮各捡回 6 个外壳，未掉血。讨伐分别验证了同地皮三株和只选中间一株。没有装备、仅有长矛和头盔、血量恰为 20% 时均避开。
+
+The offline fixture supplies the starting gear and three infested plants. All four home trials ended with six husks and no HP loss. These timings are single runs on open ground. Hunt checks the number of plants cleared on the selected tile, independent of loot.
 
 实测：冰魔杖每发加 1 点冰冻值（升级冰杖 2、3）。亮茄抗性 6，所以从零要 6 发。冻住 10 秒，解冻 10 秒，解冻期间同样不能攻击；之后完全恢复。冰冻值不存档，重上服务器归零（`freezable.lua` 的 `OnSave` 只存递减抗性）。
 
-她只补最后一发（`Response.Brightshade`）：亮茄再挨一发就冻住、她身上有冰魔杖时，进到它的范围里打这一发，这一发不受亮茄禁区寻路限制（`wickerShadeShot`）。从零开始要在藤蔓够得到的地方站 6 发，她不做，照旧绕开。实测：冰冻值 5 的亮茄，她 7.1 秒内冻住，用掉 1 次耐久，0 损血。
+没有合适的近战装备时，仍可用冰魔杖补最后一发（`Response.Brightshade`）。之前实测冰冻值为 5 的亮茄，她用 7.1 秒和 1 次耐久冻住，没掉血。她不会站在藤蔓范围内从零开始连打 6 发。If she lacks melee gear and a single Ice Staff shot will freeze the plant, she can take that shot and move on.
 
 ### 5.1c 月后 boss：装甲熊獾、晶体巨鹿、晶体座狼 / Moon-mutated bosses
 

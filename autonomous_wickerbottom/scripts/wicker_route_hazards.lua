@@ -57,15 +57,15 @@ local function refresh()
     end
 end
 
-function Hazard.At(x,z,atBank)
+function Hazard.At(x,z,atBank,fightingShade)
     refresh()
     for _,v in ipairs(zones) do
         local rr=atBank=="contact" and v.contact or atBank and v.bank or v.rr
-        if (x-v.x)^2+(z-v.z)^2<=rr then return v.reason end
+        if (x-v.x)^2+(z-v.z)^2<=rr and not (fightingShade and v.reason=="brightshade") then return v.reason end
     end
 end
 
-function Hazard.Crossing(x,z,u,w,atBank)
+function Hazard.Crossing(x,z,u,w,atBank,fightingShade)
     refresh()
     if #zones==0 then return end
     local dx,dz=u-x,w-z
@@ -75,7 +75,7 @@ function Hazard.Crossing(x,z,u,w,atBank)
         local rr=atBank and v.bank or v.rr
         -- A new vine can appear under her feet. Allow escape from its
         -- radius while still checking every other hazard on the way out.
-        if ox*ox+oz*oz>rr then
+        if ox*ox+oz*oz>rr and not (fightingShade and v.reason=="brightshade") then
             local t=math.max(0,math.min(1,(ox*dx+oz*dz)/len))
             if (ox-t*dx)^2+(oz-t*dz)^2<=rr then return v.reason end
         end

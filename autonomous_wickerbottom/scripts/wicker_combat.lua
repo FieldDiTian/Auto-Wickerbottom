@@ -401,6 +401,9 @@ local NO_TACTIC={}
 local function tactics(h,target,forHunt)
     if not target or not target:IsValid() then return false end
     if Targets.AtFloor(h.actor.components.health) then return false,"health floor" end
+    if target.prefab=="lunarthrall_plant" or target.prefab=="lunarthrall_plant_vine_end" then
+        return require("wicker_combat_brightshade").Work(h,target)
+    end
     local feeding=h.feedingHunt
     if not forHunt and feeding and feeding.pig==target then
         return feeding.work(h,target,feeding.context)

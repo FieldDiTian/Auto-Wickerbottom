@@ -52,7 +52,7 @@ House.Produce = produce
 -- Loose building materials lying around home are tidied into its chests.
 local LITTER={cutgrass=true,twigs=true,cutreeds=true,log=true,rocks=true,flint=true}
 House.Litter = LITTER
-local STOCK = { cutgrass=true, twigs=true, cutreeds=true, berries=true, berries_juicy=true,
+local STOCK = { cutgrass=true, twigs=true, cutreeds=true, berries=true, berries_juicy=true, lunarplant_husk=true,
     cave_banana=true, rock_avocado_fruit=true, seeds=true, beefalofeed=true, bird_egg=true, goldnugget=true }
 for _, plant in pairs(plants) do
     if plant.product then STOCK[plant.product],produce[plant.product]=true,true end
@@ -346,11 +346,13 @@ function House:observe(home)
                 and inv:CanAcceptCount(v,1)>0 and Storage.Destination(self,v,1)~=nil then
                 s.litter=target(v)
             end
-            if wantsLoose and not s.loot and item and not item.owner and Materials.LocalDrop(actor,home,v)
+            local husk=v.prefab=="lunarplant_husk"
+            if wantsLoose and (not s.loot or husk and not s.loot.husk) and item and not item.owner and Materials.LocalDrop(actor,home,v)
                 and not require("wicker_pig_claims").IsFieldStock(v)
                 and not Giants.LeaveMixed(TheWorld.components.wicker_hearth,v) and (home and STOCK[v.prefab] or
                 not home and (STOCK[v.prefab] or food)) and inv:CanAcceptCount(v,1)>0 then
                 s.loot=target(v)
+                s.loot.husk=husk
                 s.loot.food=not not food
                 s.loot.stockProduct=produce[v.prefab] and v.prefab or nil
             end

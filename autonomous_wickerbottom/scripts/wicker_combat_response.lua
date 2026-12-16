@@ -141,6 +141,7 @@ end
 -- her inside its vines' reach for six swings, so only the last shot is
 -- hers to take. shade may be a vine: its plant is the one that freezes.
 function Response.Brightshade(h,shade)
+    if require("wicker_combat_targets").AtFloor(h.actor.components.health) then return false end
     local Gear=require("wicker_combat_gear")
     local plant=shade and (shade.parentplant or shade.headplant and shade.headplant.parentplant or shade)
     if not plant or not plant:IsValid() or plant.prefab~="lunarthrall_plant" then return false end

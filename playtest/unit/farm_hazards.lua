@@ -77,6 +77,8 @@ root.components.freezable.IsFrozen=no
 root.unfreeze()
 assert(not stock.available(house,garlic) and not stock.available(house,chest),"unfreeze restores danger immediately")
 assert(not field.SafeAt(actor,chest:GetPosition()))
+assert(nav.Leg(actor,here,garlic:GetPosition(),true,nil,true),"a Brightshade fight can cross the plant radius")
+assert(not nav.Leg(actor,here,garlic:GetPosition(),true),"the next ordinary job still avoids it")
 segment.remove()
 owner.moveOrder=garlic:GetPosition()
 assert(nav.Leg(actor,here,owner.moveOrder,true),"a direct player mark can open its own zone")
@@ -99,6 +101,8 @@ right.components.electricconnector.fields[left]=field
 time=time+1
 assert(not nav.Leg(actor,here,grass,true))
 assert(hazard.At(-184.6,350.3,"contact"),"spring tolerance never weakens a live fence")
+assert(hazard.At(-184.6,350.3,nil,true),"a Brightshade fight never ignores a live fence")
+assert(not nav.Leg(actor,pos(-186.8,341.4),grass,true,nil,true),"a dodge cannot cross the fence")
 assert(nav.Leg(actor,pos(-184.6,350.3),pos(-184.6,344),true))
 local dest=walk(grass)
 local cache={}

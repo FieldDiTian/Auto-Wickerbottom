@@ -351,7 +351,11 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
     if s.litter and not s.loot and not s.full then
         add("tidy_ground",1,16,2,"inventory space","put loose materials away","loose materials on the home ground",s.litter)
     end
-    if s.loot then add("gather", (not s.home or s.need and s.loot.food) and 3 or 1, 47, 2, "inventory space", "pick up a useful ground item", "visible supplies", s.loot) end
+    if s.loot then
+        -- Collect the husks before starting another round of routine harvesting.
+        local tier=(not s.home or s.need and s.loot.food) and 3 or s.loot.husk and 2 or 1
+        add("gather",tier,s.loot.husk and 78 or 47,2,"inventory space","pick up a useful ground item","visible supplies",s.loot)
+    end
     -- Preparing for optional foraging is also optional. A dry plot should not
     -- have to wait for us to cook rations for a different, lower-tier outing.
     local tripLight,rations,rationPriority,climatePriority

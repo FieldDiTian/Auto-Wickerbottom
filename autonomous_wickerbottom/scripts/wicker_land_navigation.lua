@@ -119,14 +119,14 @@ end
 
 -- A segment may start on the wrong side of the graphics overhang when the
 -- actor is already stuck. Permit only a short, passable exit onto solid land.
-function Nav.Leg(actor,a,b,checkWalls,atBank)
+function Nav.Leg(actor,a,b,checkWalls,atBank,fightingShade)
     local map=TheWorld.Map
     local deck=platform(actor)
     local r=math.min(.45,actor.GetPhysicsRadius and actor:GetPhysicsRadius(.45) or .45)
     local dx,dz=b.x-a.x,b.z-a.z
     local length=math.sqrt(dx*dx+dz*dz)
     -- Marked and freezing ground: walk around it.
-    if Keep.Blocks(a,b) or Hazard.Crossing(a.x,a.z,b.x,b.z,atBank) then return false end
+    if Keep.Blocks(a,b) or Hazard.Crossing(a.x,a.z,b.x,b.z,atBank,fightingShade) then return false end
     if checkWalls and not TheWorld.Pathfinder:IsClear(a.x,0,a.z,b.x,0,b.z,
         deck and {allowocean=true,ignorewalls=false} or actor.components.locomotor.pathcaps or {}) then return false end
     if not map.IsAboveGroundAtPoint then return map:IsPassableAtPoint(b.x,0,b.z) end
@@ -389,6 +389,12 @@ function Nav.Plan(actor,a,cache,shortOnly)
     -- No work or walk ends inside ground she keeps out of (the player's own
     -- move or stand-by mark opens its circle).
     if Keep.Contains(dest) then return fails(cache,from,dest,a.wickerStep or id) end
+    -- Only the Brightshade worker can cross the plant's perimeter. Keep
+    -- checking the shoreline, player exclusions, walls and electric fences.
+    if a.wickerShadeFight then
+        if Nav.Leg(actor,from,dest,true,nil,true) then return end
+        return nil,NO_ROUTE
+    end
     if a.wickerSpringBank then
         -- The water worker has already walked to this bank. Native FILL
         -- stops at contact, not at the spring's centre.

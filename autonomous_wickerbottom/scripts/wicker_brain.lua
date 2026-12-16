@@ -206,6 +206,11 @@ function Brain:Step()
     local owner=TheWorld.components.wicker_survivor
     if owner.standby and owner.standby.defend and not owner.moveOrder and not owner.playerOrder then
         require("wicker_command_hunt").Scan(actor,owner.standby)
+    elseif owner.playerOrder and owner.playerOrder.kind=="hunt" and not owner.moveOrder
+        and not owner.playerOrder.cancel and not require("wicker_combat_targets").Current(owner.playerOrder) then
+        -- Losing a plant to a confirmed kill clears its binding. The next
+        -- one on this tile may already be holding the survival worker.
+        require("wicker_command_hunt").Scan(actor,owner.playerOrder)
     end
     local danger,threat,raid=Survival.Danger(actor,self.house,home)
     local travel=TheWorld.components.wicker_shard_travel

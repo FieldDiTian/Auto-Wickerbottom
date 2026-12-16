@@ -65,7 +65,10 @@ function Hunt.Scan(actor,o)
     end
     local unsupported
     for _,v in ipairs(TheSim:FindEntities(x,0,z,guard and 24 or TILE_SCALE,{"_combat","_health"},omit)) do
-        if (guard and v.components.combat.target==actor or not guard and Area.InTile(o,v:GetPosition())) and living(v) then
+        -- A moving vine crossing a marked tile is not a new plant on it.
+        -- The Brightshade worker still watches and disables nearby heads.
+        local onTile=not guard and v.prefab~="lunarthrall_plant_vine_end" and Area.InTile(o,v:GetPosition())
+        if (guard and v.components.combat.target==actor or onTile) and living(v) then
             local ok,why=Combat.Huntable(actor,v)
             if ok then remember(o,v)
             elseif why=="no playbook" or why=="unsafe" or why=="untargetable" then unsupported=true end

@@ -33,7 +33,7 @@ local names={
     survive_dark={"寻找照明","Find light"}, survive_fire={"避火","Escape fire"}, survive_hot={"降温","Cool down"},
     survive_cold={"取暖","Warm up"}, survive_pursuit={"应付追击","Deal with an attacker"},
     survive_mutant_bird={"清理变异鸟","Fight mutant bird"},
-    survive_pond_animals={"避开池塘生物","Avoid pond animals"}, survive_brightshade={"避开致命亮茄","Avoid brightshades"},
+    survive_pond_animals={"避开池塘生物","Avoid pond animals"}, survive_brightshade={"应对亮茄","Handle Brightshades"},
     craft_permission={"等待制作许可","Waiting for crafting permission"}, inspect_pack={"玩家正在查看背包","Inventory open"},
     idle={"查看附近的工作","Looking for work"}, starting={"准备行动","Getting ready"},
 }

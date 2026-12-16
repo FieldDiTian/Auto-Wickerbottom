@@ -59,6 +59,7 @@ local outside=creature("spider",2.01,0)
 local near=creature("hound",1,1)
 local corner=creature("spider",-1.9,1.9)
 local pet=creature("hound",.2,0,false)
+local passing=creature("lunarthrall_plant_vine_end",.1,0)
 local o={kind="hunt",id=3,x=0,z=0}
 survivor.playerOrder=o
 assert(Hunt.Scan(actor,o)==near)
@@ -83,7 +84,7 @@ die(near)
 assert(not Hunt.Work(h,{},o) and worked==corner and o.kills==1)
 die(corner)
 assert(Hunt.Work(h,{},o)=="done" and o.kills==2)
-assert(not outside.listeners.death and not pet.listeners.death)
+assert(not outside.listeners.death and not pet.listeners.death and not passing.listeners.death)
 local post={defend=true,x=0,z=0}
 survivor.playerOrder,survivor.standby=nil,post
 worked=nil

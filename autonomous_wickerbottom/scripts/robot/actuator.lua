@@ -289,7 +289,8 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
         if not litForWork() then return false end
         if not forced and usesHome and point then
             local here=actor:GetPosition()
-            local danger=Hazard.Crossing(here.x,here.z,point.x,point.z,a.wickerSpringBank) or Hazard.At(point.x,point.z,a.wickerSpringBank)
+            local danger=Hazard.Crossing(here.x,here.z,point.x,point.z,a.wickerSpringBank,a.wickerShadeFight)
+                or Hazard.At(point.x,point.z,a.wickerSpringBank,a.wickerShadeFight)
             if danger then
                 action.wickerRouteReason="route blocked by "..danger
                 return false
