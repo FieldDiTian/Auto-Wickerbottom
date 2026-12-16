@@ -11,12 +11,13 @@ Pen.UnsafeCow=unsafe
 -- Stock fence posts occupy the centres of one-unit cells. Flood only the
 -- observed interior around the target, treating open gates as boundaries too.
 -- An open pasture, a lone gate or an incomplete fence has no entry protocol.
-function Pen.Find(h,target,evacuation)
+local function boundary(nearby,target,needCow,allWalls)
     local posts,cows={},{}
     local loX,hiX,loZ,hiZ
-    for _,v in ipairs(h.nearby or {}) do
+    for _,v in ipairs(nearby) do
         if v:IsValid() then
-            if v.prefab=="fence" or v.prefab=="fence_gate" then
+            if v.prefab=="fence" or v.prefab=="fence_gate" or allWalls and v:HasTag("wall")
+                and not (v.components.health and v.components.health:IsDead()) then
                 local pos=v:GetPosition()
                 local i,j=math.floor(pos.x),math.floor(pos.z)
                 posts[key(i,j)]=v
@@ -25,7 +26,7 @@ function Pen.Find(h,target,evacuation)
             elseif v.prefab=="beefalo" then cows[#cows+1]=v end
         end
     end
-    if not next(posts) or not evacuation and #cows==0 then return end
+    if not next(posts) or needCow and #cows==0 then return end
     local p=target:GetPosition()
     local x,z=math.floor(p.x),math.floor(p.z)
     if x<=loX or x>=hiX or z<=loZ or z>=hiZ then return end
@@ -52,6 +53,17 @@ function Pen.Find(h,target,evacuation)
         end
         n=n+1
     end
+    return inside,gates,cows
+end
+
+-- Count a gate as a boundary even when someone left it open.
+function Pen.Enclosed(target,walls)
+    return boundary(walls,target,false,true)~=nil
+end
+
+function Pen.Find(h,target,evacuation)
+    local inside,gates,cows=boundary(h.nearby or {},target,not evacuation,false)
+    if not inside then return end
     local residents={}
     for _,cow in ipairs(cows) do if inside[cell(cow:GetPosition())] then residents[#residents+1]=cow end end
     if not evacuation and #residents==0 then return end

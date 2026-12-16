@@ -4,6 +4,7 @@ local Combat={}
 local Targets=require("wicker_combat_targets")
 local Pursuit=require("wicker_pursuit")
 local Gear=require("wicker_combat_gear")
+local Access=require("wicker_brightshade_access")
 local swappable,melee,canSpend=Gear.Swappable,Gear.Melee,Gear.CanSpend
 local absorbs,received,chooseWeapon,armorFor=Gear.Absorbs,Gear.Received,Gear.Weapon,Gear.ArmorFor
 local groups={"spider","hound","pig","merm","rabbitman"}
@@ -24,6 +25,7 @@ function Combat.TamedBeefalo(v)
 end
 
 local function protected(actor,v)
+    if Access.Blocked(actor,v) then return true end
     if v:HasTag("player") or actor.components.combat:IsAlly(v) then return true end
     if v:HasTag("beefalo") and Combat.TamedBeefalo(v) then return true end
     local follower=v.components.follower
@@ -401,7 +403,8 @@ local NO_TACTIC={}
 local function tactics(h,target,forHunt)
     if not target or not target:IsValid() then return false end
     if Targets.AtFloor(h.actor.components.health) then return false,"health floor" end
-    if target.prefab=="lunarthrall_plant" or target.prefab=="lunarthrall_plant_vine_end" then
+    if Access.IsShade(target) then
+        if Access.Blocked(h.actor,target) then return false,"protected" end
         return require("wicker_combat_brightshade").Work(h,target)
     end
     local feeding=h.feedingHunt

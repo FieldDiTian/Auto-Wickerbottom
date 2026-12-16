@@ -11,8 +11,12 @@ Keep.RADIUS = TILE_SCALE or 4
 local ICE_MARGIN = .5
 
 local ice = setmetatable({}, {__mode="k"})
+local towers = setmetatable({}, {__mode="k"})
 
 function Keep.Register(post)
+    post("deerclopseyeball_sentryward", function(v)
+        if TheWorld.ismastersim then towers[v] = true end
+    end)
     post("deerclopseyeball_sentryward_fx", function(v)
         if TheWorld.ismastersim then ice[v] = true end
     end)
@@ -43,8 +47,8 @@ local function opened()
     return list
 end
 
-local function each(visit)
-    local open = opened()
+local function each(visit,strict)
+    local open = not strict and opened()
     local function offer(z)
         if open then
             for _, p in ipairs(open) do
@@ -78,6 +82,17 @@ function Keep.At(p)
 end
 
 function Keep.Contains(p) return Keep.At(p) ~= nil end
+
+-- A move or post can authorize walking into a mark, never harvesting the
+-- player's defenses there. A tower still counts while its eye is out.
+function Keep.ProtectsPlant(p)
+    if each(function(z) return inside(z,p.x,p.z) end,true) then return true end
+    local r=iceRadius()
+    for v in pairs(towers) do
+        if v:IsValid() and not v:IsInLimbo() and v:GetPosition():DistSq(p)<=r*r then return true end
+    end
+    return false
+end
 
 -- Does the straight leg a->b pass through a circle that a is not already in?
 function Keep.Blocks(a, b)

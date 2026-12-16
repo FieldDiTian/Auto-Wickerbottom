@@ -328,6 +328,10 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     end
     action.validfn=function(a)
         if not m.pending or m.pending.token~=token then return false end
+        -- Other combat workers (e.g. an assist) must respect the same
+        -- protection as the Brightshade worker, right up to the hit.
+        if a.action==ACTIONS.ATTACK and not a.wickerShadeFight
+            and require("wicker_brightshade_access").Blocked(actor,a.target) then return false end
         if m.current.id=="player_order" then
             local order=TheWorld.components.wicker_survivor.playerOrder
             if not Tasks.MatchesOrder(m.current,order) then return false end

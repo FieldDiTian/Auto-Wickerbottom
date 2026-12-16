@@ -149,7 +149,7 @@ The table describes automatic restocking. Guide orders count newly stored bulbs 
 - 家里有龙鳞火炉时，冬天取暖走去火炉，不再另生营火（巨兽来袭撤离时除外）。With a Scaled Furnace at home she warms up there instead of building a campfire, except when fleeing a raid.
 - 月圆夜的虚影无害，她不再躲避。Full-moon gestalts are harmless and she no longer flees them.
 - 唤星法杖的矮星不会召唤在家园范围内，周围 8 格内也不能有可燃物或建筑。She never calls a dwarf star inside the base, nor within 8 units of anything flammable or a structure.
-- 家附近的致命亮茄成群出现时，奶奶会同时看几条藤的前摇。装备够用就清掉本体，随后捡外壳。冻住和解冻中的亮茄都先放着，完全解冻后重新判断。With suitable gear she watches all nearby vines, clears the plants around home and gathers the husks. She leaves frozen and thawing plants alone until they can attack again.
+- 家附近出现成群的致命亮茄时，奶奶同时看几条藤的前摇，清掉能安全接近的本体后捡外壳。她保留冰眼结晶器旁、围栏内、避开区域内，以及冻结、解冻中或只差一发冰杖就会冻结的亮茄。With suitable gear she clears accessible Brightshades around home and gathers the husks. She spares plants near Ice Crystaleyezers, inside enclosures or keep-out marks, and those frozen, thawing or one shot from freezing.
 
 ### 行走、砍树与猪人 / Routes, forestry and pigs
 

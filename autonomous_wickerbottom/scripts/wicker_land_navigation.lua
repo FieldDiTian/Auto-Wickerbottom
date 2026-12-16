@@ -128,7 +128,8 @@ function Nav.Leg(actor,a,b,checkWalls,atBank,fightingShade)
     -- Marked and freezing ground: walk around it.
     if Keep.Blocks(a,b) or Hazard.Crossing(a.x,a.z,b.x,b.z,atBank,fightingShade) then return false end
     if checkWalls and not TheWorld.Pathfinder:IsClear(a.x,0,a.z,b.x,0,b.z,
-        deck and {allowocean=true,ignorewalls=false} or actor.components.locomotor.pathcaps or {}) then return false end
+        deck and {allowocean=true,ignorewalls=false} or fightingShade and {ignorewalls=false}
+            or actor.components.locomotor.pathcaps or {}) then return false end
     if not map.IsAboveGroundAtPoint then return map:IsPassableAtPoint(b.x,0,b.z) end
     local n=math.max(1,math.ceil(length))
     local grounded,centerOnGround=false,false
@@ -374,10 +375,6 @@ function Nav.Plan(actor,a,cache,shortOnly)
         or a.distance==math.huge or actor:HasTag("playerghost") then return end
     local ii=target and target.components.inventoryitem
     if target==actor or ii and ii:GetGrandOwner()==actor then return end
-    -- The ice-staff shot that freezes a brightshade (wicker_combat_response
-    -- .Brightshade) is taken inside its ground on purpose: it cannot attack
-    -- once that shot lands.
-    if a.wickerShadeShot then return end
     -- The fishing rod explicitly checks cast range at the shore, and the
     -- water-tree workflow previews native platform hops before dispatch.
     if id:match("^OCEAN_FISHING_") then return end

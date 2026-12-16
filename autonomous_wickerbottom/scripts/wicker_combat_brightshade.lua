@@ -1,6 +1,7 @@
 -- The vine has its own health pool. Cutting it buys time on just its
 -- parent. The other plants can still swing, even during the last strike.
 local Shade=require("wicker_brightshade")
+local Access=require("wicker_brightshade_access")
 local Gear=require("wicker_combat_gear")
 local Move=require("wicker_combat_movement")
 local Targets=require("wicker_combat_targets")
@@ -15,11 +16,7 @@ local function alive(v)
     return v and v:IsValid() and v.components.health and not v.components.health:IsDead()
 end
 
-local function plant(v)
-    v=v and (v.headplant or v)
-    v=v and (v.parentplant or v)
-    if alive(v) and v.prefab==PLANT then return v end
-end
+local plant=Access.Root
 
 -- The wake task survives the tired_hit animation. Checking the state name
 -- alone would let her strike the instant before the four-frame retaliation.
@@ -49,7 +46,7 @@ local function enough(h,v,plan,selected,home)
     if uses==math.huge then return true end
     local hits,plants=0,0
     Shade.VisitNearby(v:GetPosition(),TUNING.LUNARTHRALL_PLANT_RANGE,function(root)
-        if root.prefab~=PLANT then return end
+        if root.prefab~=PLANT or Access.Blocked(h.actor,root) then return end
         plants=plants+1
         if root==v or not selected and Range.Contains(home,root:GetPosition(),Range.StorageRadius) then
             hits=hits+math.ceil(root.components.health.currenthealth/plan.damage)
@@ -83,8 +80,20 @@ local function kit(h,v,selected,home)
     if stopped>=raw*.5 then return plan end
 end
 
-local function atHome(home,v)
-    return Range.Contains(home,v:GetPosition(),Range.StorageRadius) and not Keep.Contains(v:GetPosition())
+local function atHome(actor,home,v)
+    return Range.Contains(home,v:GetPosition(),Range.StorageRadius) and not Access.Blocked(actor,v)
+end
+
+local function nearest(actor,home,radius)
+    local best,score
+    local p=actor:GetPosition()
+    Shade.VisitNearby(p,radius,function(v)
+        if v.prefab==PLANT then
+            local d=v:GetPosition():DistSq(p)
+            if (not score or d<score) and atHome(actor,home,v) then best,score=v,d end
+        end
+    end)
+    return best
 end
 
 -- A field may be completely fenced off by the avoidance radius. Notice
@@ -92,14 +101,7 @@ end
 function Fight.AtHome(h,home)
     local s=TheWorld.components.wicker_survivor
     if not s or s.moveOrder or s.playerOrder or s.standby or s.follow or not home then return end
-    local best,score
-    local p=h.actor:GetPosition()
-    Shade.VisitNearby(p,30,function(v)
-        if v.prefab==PLANT and atHome(home,v) then
-            local d=v:GetPosition():DistSq(p)
-            if not score or d<score then best,score=v,d end
-        end
-    end)
+    local best=nearest(h.actor,home,30)
     if best and h.actor.components.hunger:GetPercent()>Hunger.URGENT and active(h) and kit(h,best,nil,home) then return best end
 end
 
@@ -113,11 +115,18 @@ local function danger(v,actor,dist)
     if v.prefab==HEAD then
         -- With several heads emerging together a committed swing can
         -- consume most of the next head's windup. Leave before it starts.
-        if state(v)=="emerge" then
+        -- An already emerged head can also strike straight from idle at
+        -- animover. At point blank, waiting for frame one is too late.
+        local idle=state(v)=="idle" and v.mode=="attack" and v.components.combat.target==actor
+            and dist<TUNING.LUNARTHRALL_PLANT_VINE_INITIATE_ATTACK
+        if state(v)=="emerge" or idle then
             local radius=TUNING.LUNARTHRALL_PLANT_VINE_ATTACK_RANGE+.4
             local step=math.max(0,radius-dist)/Move.Speed(actor)
             local lead=math.max(.24,step+14*FRAMES-17*FRAMES)
-            if v.AnimState:GetCurrentAnimationLength()-v.sg:GetTimeInState()<=lead then return radius end
+            local remaining=v.AnimState:GetCurrentAnimationLength()-v.sg:GetTimeInState()
+            if remaining<=lead and (not idle or (v.components.timer:GetTimeLeft("attack_cooldown") or 0)<=remaining) then
+                return radius
+            end
         end
         if state(v)=="attack" and v.sg:GetTimeInState()<=17*FRAMES then
             return TUNING.LUNARTHRALL_PLANT_VINE_ATTACK_RANGE+.4
@@ -143,7 +152,7 @@ local function watch(v)
     end
     v:ListenForEvent("newstate",function()
         if state(v)=="attack" then wake()
-        elseif state(v)=="emerge" then
+        elseif state(v)=="emerge" or state(v)=="idle" then
             v:DoTaskInTime(math.max(FRAMES,v.AnimState:GetCurrentAnimationLength()-.52),wake)
             v:DoTaskInTime(math.max(FRAMES,v.AnimState:GetCurrentAnimationLength()-.22),wake)
         end
@@ -168,7 +177,8 @@ local function submit(h,a,v,step,valid)
     local order=Targets.Active()
     a.validfn=function(act)
         return (not native or native(act)) and alive(v) and not Shade.Frozen(v) and order==Targets.Active()
-            and not Targets.AtFloor(h.actor.components.health) and valid()
+            and not Targets.AtFloor(h.actor.components.health)
+            and (step=="SHADE_DODGE" or not Access.Blocked(h.actor,v)) and valid()
     end
     h.submit(a)
     return true
@@ -203,7 +213,7 @@ local function dodge(h,origin)
             impact=left(v)+4*FRAMES
         elseif v.prefab==HEAD then
             impact=17*FRAMES-v.sg:GetTimeInState()
-            if state(v)=="emerge" then
+            if state(v)=="emerge" or radius and state(v)=="idle" then
                 impact=impact+v.AnimState:GetCurrentAnimationLength()
                 radius=TUNING.LUNARTHRALL_PLANT_VINE_ATTACK_RANGE+.4
             end
@@ -271,9 +281,16 @@ function Fight.Work(h,threat)
     local selected=plant(mark)
     local home=h.currentHome and h.currentHome()
     local root=selected or plant(threat)
-    if not root or Keep.Contains(root:GetPosition()) or Shade.Frozen(root) then return false,"no live plant" end
-    if not selected and (order or s.standby or s.playerOrder or s.follow or not atHome(home,root)) then
-        return false,"outside assignment"
+    if selected then
+        if Access.Blocked(actor,mark) then return false,"protected plant" end
+    else
+        if order or s.standby or s.playerOrder or s.follow then return false,"outside assignment" end
+        -- The danger scan can return a protected neighbor first. It still
+        -- threatens her, but must never become the target of this fight.
+        if not root or not atHome(actor,home,root) then
+            root=home and nearest(actor,home,TUNING.LUNARTHRALL_PLANT_RANGE+2)
+            if not root then return false,"no accessible plant" end
+        end
     end
     local plan=kit(h,root,selected,home)
     if not plan then return false,"no kit" end
@@ -303,14 +320,14 @@ function Fight.Work(h,threat)
         end
         if v.prefab==HEAD and dist<4.5 and v.components.combat.target==actor
             and (v.sg:HasStateTag("emerged") or v:HasTag("weakvine"))
-            and not v:HasTag("noattack") and actor.components.combat:CanTarget(v) then
+            and not v:HasTag("noattack") and actor.components.combat:CanTarget(v) and not Access.Blocked(actor,v) then
             local parent=plant(v)
             local priority=selected and (selected==parent and 0 or 10)
                 or parent and parent.components.health:GetPercent()*10 or 10
             local n=priority+dist+v.components.health:GetPercent()*4+(state(v)=="emerge" and -2 or 0)
             if not vscore or n<vscore then vine,vscore=v,n end
-        elseif v.prefab==PLANT and (selected and v==selected or not selected and atHome(home,v))
-            and left(v)>1.6+math.max(0,dist-plan.reach)/Move.Speed(actor) then
+        elseif v.prefab==PLANT and left(v)>1.6+math.max(0,dist-plan.reach)/Move.Speed(actor)
+            and (selected and v==selected or not selected and atHome(actor,home,v)) then
             local n=dist+v.components.health:GetPercent()*20
             if not bscore or n<bscore then body,bscore=v,n end
         end
@@ -326,6 +343,8 @@ function Fight.Work(h,threat)
         if not a then return false,"cannot equip" end
         a.wickerStep="SHADE_ARMOR"
         a.wickerDuelTarget=root
+        local native=a.validfn
+        a.validfn=function(act) return (not native or native(act)) and not Access.Blocked(actor,root) end
         h.submit(a)
         return true
     end

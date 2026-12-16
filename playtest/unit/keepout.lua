@@ -19,24 +19,33 @@ assert(Keep.Blocks(pt(0,0),pt(10,1)),"no leg ends inside the mark")
 -- Her own move mark opens its circle; nothing else does.
 survivor.moveOrder={x=10,z=1}
 assert(not Keep.Contains(pt(10,0)) and not Keep.Blocks(pt(0,0),pt(10,1)))
+assert(Keep.ProtectsPlant(pt(10,0)))
 survivor.moveOrder=nil
 survivor.standby={x=9,z=0}
 assert(not Keep.Contains(pt(10,0)))
+assert(Keep.ProtectsPlant(pt(10,0)))
 survivor.standby=nil
 assert(Keep.Toggle(11,1)==false and not Keep.Any(),"marking again clears the spot")
 
 -- The Ice Crystaleyezer's ground ice ring (3.5 + margin) is kept out of.
-local fxPost
-Keep.Register(function(name,fn) assert(name=="deerclopseyeball_sentryward_fx"); fxPost=fn end)
+local hooks={}
+Keep.Register(function(name,fn) hooks[name]=fn end)
 local ring={IsValid=function() return true end,IsInLimbo=function() return false end,
     Transform={GetWorldPosition=function() return -20,0,0 end}}
-fxPost(ring)
+hooks.deerclopseyeball_sentryward_fx(ring)
+assert(Keep.ProtectsPlant(pt(-16,0)))
 assert(Keep.Contains(pt(-17,0)) and not Keep.Contains(pt(-15,0)))
 assert(Keep.Blocks(pt(-30,0),pt(-10,0)) and not Keep.Blocks(pt(-30,10),pt(-10,10)))
 local z=Keep.At(pt(-20,1))
 assert(z and z.kind=="ice" and z.r==4)
 ring.IsValid=function() return false end
 assert(not Keep.Contains(pt(-20,0)),"a removed ring stops counting")
+local tower={IsValid=function()return true end,IsInLimbo=ring.IsInLimbo,
+    GetPosition=function()return {DistSq=function(_,p)return p.x^2+p.z^2 end} end}
+hooks.deerclopseyeball_sentryward(tower)
+assert(Keep.ProtectsPlant(pt(4,0)) and not Keep.ProtectsPlant(pt(4.1,0)) and not Keep.Contains(pt(0,0)))
+tower.IsValid=function()return false end
+assert(not Keep.ProtectsPlant(pt(0,0)))
 
 -- Home spots: one turf, marking again clears, wider move extensions stay.
 dofile(os.getenv("DST_SCRIPTS").."/class.lua")

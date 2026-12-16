@@ -1,6 +1,5 @@
--- A thawed brightshade next to her with an ice staff in her pack: one shot
--- from freezing (coldness 5 of 6) she freezes it; six shots away she
--- leaves it alone. Cases via DUEL_CONFIG.cases: {"near"} or {"far"}.
+-- A carried Ice Staff should stay unused both one shot from freezing
+-- (coldness 5 of 6) and at zero. Cases via DUEL_CONFIG.cases: {"near"} or {"far"}.
 local cfg=DUEL_CONFIG or {}
 local function out(...) print("[Duel] "..table.concat({...}," ")) end
 local a
@@ -15,7 +14,9 @@ local origin
 for _,n in ipairs(TheWorld.topology.nodes) do local p=Vector3(n.x,0,n.y) if open(p) then origin=p break end end
 TheWorld:PushEvent("ms_setphase","day")
 local case=(cfg.cases or {"near"})[1]
-a.components.inventory:GiveItem(SpawnPrefab("icestaff"))
+local staff=SpawnPrefab("icestaff")
+local initial=staff.components.finiteuses:GetUses()
+a.components.inventory:GiveItem(staff)
 a.Physics:Teleport((origin+Vector3(13,0,0)):Get())
 local plant=SpawnPrefab("lunarthrall_plant")
 plant.entity:SetCanSleep(false)
@@ -29,9 +30,9 @@ plant:DoTaskInTime(2,function()
     a.Physics:Teleport((origin+Vector3(9,0,0)):Get())
 end)
 a:DoTaskInTime(40,function()
-    local s=a.components.inventory:FindItems(function(i) return i.prefab=="icestaff" end)[1] or a.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
+    local remaining=staff:IsValid() and staff.components.finiteuses:GetUses() or 0
     out("TRIAL refreeze_"..case,"froze="..tostring(froze and string.format("%.1f",froze) or "no"),
-        "staff_uses="..(s and s.components.finiteuses and s.components.finiteuses:GetUses() or -1),
+        "staff_uses="..remaining,"pass="..tostring(not froze and initial==remaining),
         "hp="..string.format("%.0f",a.components.health.currenthealth),"dist="..string.format("%.1f",math.sqrt(a:GetDistanceSqToInst(plant))))
     plant:Remove()
     out("DONE")

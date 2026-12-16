@@ -661,8 +661,6 @@ function Survival.BaseEmergency(house, reason, threat, home)
     if reason=="brightshade" then
         local acted,why,delay,signal=require("wicker_combat_brightshade").Work(house,threat)
         if acted or signal then return acted,why,delay,signal end
-        -- One ice-staff shot from freezing: freeze it, then go on working.
-        if require("wicker_combat_response").Brightshade(house,threat) then return true end
         return Retreat.Escape(house,threat,home)
     end
     if reason=="mutant_bird" then return Combat.ClearBird(house,threat) end

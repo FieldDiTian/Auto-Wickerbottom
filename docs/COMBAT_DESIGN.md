@@ -495,11 +495,11 @@ Boss 对决实测（长矛 ×3 + 手杖 + 木甲，真实 brain，boss 一直锁
 
 ### 5.1b 成群的致命亮茄 / Brightshade clusters
 
-家附近有活跃亮茄时，奶奶先检查手头的护具和武器。护具至少能挡下藤蔓单次物理伤害的一半。她按实际伤害估算本体需要几下，每十下再为周围每株亮茄预留一条藤的耐久。讨伐只算选中本体的血量，邻地的藤也要预留。装备不够就避开，血量到 20% 立即撤退。
+家附近有活跃亮茄时，奶奶先排除受保护和无法接近的植株，再检查手头的护具和武器。护具至少能挡下藤蔓单次物理伤害的一半。她按实际伤害估算本体需要几下，每十下再为每株可攻击的亮茄预留一条藤的耐久。讨伐只算选中本体的血量，邻地可以打断的藤也要预留。装备不够就避开，血量到 20% 立即撤退。
 
 她打断藤蔓，等对应本体疲软再近身。几株同时疲软时，优先收掉附近受伤较重的那株。走位前尝试换上手杖，按实际移速选方向，同时避开所有将要拍下的藤、快醒的本体、墙和电网。藤在第 17 帧命中，本体醒来在第 4 到 6 帧反击。她会提前停手，新的前摇也能取消已经准备好的攻击。连续 14 秒没打中，或 60 秒都只打到了藤，她会脱离并暂停重试 15 秒。
 
-She cuts a vine to expose its own plant. If several plants are vulnerable, she favors a wounded one nearby. She watches every incoming swing, checks her actual speed after trying to equip a cane, and backs out before a plant wakes. She budgets durability for all nearby vines, including those rooted outside a Hunt tile. Only a confirmed hit on a plant resets the minute-long limit on fighting vines alone.
+She cuts a vine to expose its own plant. If several plants are vulnerable, she favors a wounded one nearby. She watches every incoming swing, checks her actual speed after trying to equip a cane, and backs out before a plant wakes. She budgets durability for vines she can cut, including those rooted outside a Hunt tile. Only a confirmed hit on a plant resets the minute-long limit on fighting vines alone.
 
 离线实测（`playtest/fixtures/brightshade_cluster.lua`，开阔地，原版生命值，每项一次）。家附近的三株用亮茄套装带手杖清完耗时 78.5 秒，不带手杖 79.4 秒，一字排开不带手杖 138.5 秒。火腿棒配橄榄球头盔耗时 263.5 秒。四轮各捡回 6 个外壳，未掉血。讨伐分别验证了同地皮三株和只选中间一株。没有装备、仅有长矛和头盔、血量恰为 20% 时均避开。
 
@@ -507,7 +507,11 @@ The offline fixture supplies the starting gear and three infested plants. All fo
 
 实测：冰魔杖每发加 1 点冰冻值（升级冰杖 2、3）。亮茄抗性 6，所以从零要 6 发。冻住 10 秒，解冻 10 秒，解冻期间同样不能攻击；之后完全恢复。冰冻值不存档，重上服务器归零（`freezable.lua` 的 `OnSave` 只存递减抗性）。
 
-没有合适的近战装备时，仍可用冰魔杖补最后一发（`Response.Brightshade`）。之前实测冰冻值为 5 的亮茄，她用 7.1 秒和 1 次耐久冻住，没掉血。她不会站在藤蔓范围内从零开始连打 6 发。If she lacks melee gear and a single Ice Staff shot will freeze the plant, she can take that shot and move on.
+`wicker_brightshade_access` 在选目标、接近和出手前都检查藤蔓所属本体。避开区域始终保护区域里的亮茄，即使移动或驻守指令允许奶奶走进去。冰眼结晶器按脚下冰圈半径 3.5 加 0.5 余量保护，取下眼球也保留。栅栏或墙围成一圈时，打开的门仍算边界。直线路径过不了墙、电网、禁区或水面，或近战站位已被建筑占用，就跳过这一株。
+
+冰冻和解冻期间都不打。还差一发普通冰魔杖就能冻结的也不打，即使奶奶身上没带冰杖。若她带了可用的升级冰杖，按其中最高的冰冻值判断。她会躲避受保护植株的藤蔓，既不砍藤也不补冻。讨伐遇到这类目标会跳过，不计击杀。
+
+The bot checks each vine’s parent before selection, approach and attack. A keep-out mark, an enclosure, nearby ground ice or a blocked approach rules out both plant and vine. Wickerbottom leaves the final Ice Staff shot to the player. She uses the strongest usable staff she carries to estimate that shot, with a minimum of one coldness point.
 
 ### 5.1c 月后 boss：装甲熊獾、晶体巨鹿、晶体座狼 / Moon-mutated bosses
 

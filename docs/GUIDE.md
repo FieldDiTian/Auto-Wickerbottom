@@ -99,6 +99,10 @@ While she is alive, **Move to point** and **Log out at a spot** take priority ev
 
 With no other orders, Wickerbottom clears Brightshades around home if her gear can last the fight. For three plants, a fresh Ham Bat and football helmet or a Brightshade Sword and Brightshade armor worked in testing. A walking cane is optional. She avoids three full-health plants if she has only one ordinary spear.
 
+想留亮茄做防御时，可以用「避开区域」标记它。奶奶也会保留冰眼结晶器周围 4 个游戏单位内、栅栏或围墙内、冻住或只差一发冰杖就会冻住的亮茄。即使下了讨伐指令，她也只躲这些亮茄的藤。走不到本体或没有近战站位时，她会跳过这株。
+
+Use a keep-out mark to save a Brightshade for defense. She also leaves plants within four game units of an Ice Crystaleyezer, inside enclosures, frozen or one Ice Staff shot from freezing. Even during a Hunt she only dodges their vines. She skips plants without a clear approach or room to stand.
+
 <a id="cooking"></a>
 ## 食谱、配料和制作许可 / Recipes, ingredients and crafting permissions
 

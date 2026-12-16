@@ -3,6 +3,7 @@
 -- A defensive post only remembers attackers acquired while she is on it.
 local Area=require("wicker_command_area")
 local Targets=require("wicker_combat_targets")
+local Access=require("wicker_brightshade_access")
 local Hunt={}
 local omit={"INLIMBO","FX","NOCLICK","playerghost","player"}
 local rosters=setmetatable({},{__mode="k"})
@@ -40,6 +41,8 @@ local function selectNext(actor,o)
         if not living(v) then
             roster(o)[v]=nil
             if not o.defend and not (v.components.health and v.components.health:IsDead()) then o.lost=true end
+        elseif Access.Blocked(actor,v) then
+            roster(o)[v]=nil
         elseif living(current) and current==v then
             best=v
             break
@@ -63,18 +66,19 @@ function Hunt.Scan(actor,o)
         if not Area.InTile(o,pos) then return selectNext(actor,o) end
         x,z=pos.x,pos.z
     end
-    local unsupported
+    local unsupported,skipped
     for _,v in ipairs(TheSim:FindEntities(x,0,z,guard and 24 or TILE_SCALE,{"_combat","_health"},omit)) do
         -- A moving vine crossing a marked tile is not a new plant on it.
         -- The Brightshade worker still watches and disables nearby heads.
-        local onTile=not guard and v.prefab~="lunarthrall_plant_vine_end" and Area.InTile(o,v:GetPosition())
+        local onTile=not guard and (not Access.IsShade(v) or v.prefab=="lunarthrall_plant") and Area.InTile(o,v:GetPosition())
         if (guard and v.components.combat.target==actor or onTile) and living(v) then
             local ok,why=Combat.Huntable(actor,v)
             if ok then remember(o,v)
+            elseif why=="protected" and Access.IsShade(v) then skipped=true
             elseif why=="no playbook" or why=="unsafe" or why=="untargetable" then unsupported=true end
         end
     end
-    return selectNext(actor,o),unsupported
+    return selectNext(actor,o),unsupported,skipped
 end
 
 function Hunt.Status(o)
@@ -104,9 +108,10 @@ function Hunt.Defend(h,post)
 end
 
 function Hunt.Work(h,s,o)
-    local v,blocked=Hunt.Scan(h.actor,o)
+    local v,blocked,skipped=Hunt.Scan(h.actor,o)
     if not v then
         if o.lost or blocked then return "failed","仍有目标未确认击败 / Could not confirm all kills" end
+        if skipped then return "done","已跳过亮茄 / Skipped Brightshades" end
         return "done","地皮已清空 / Tile cleared"
     end
     local acted,why,delay,signal=engage(h,v)

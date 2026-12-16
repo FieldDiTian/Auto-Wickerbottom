@@ -308,17 +308,20 @@ end
 -- 30 of play_flute, no sanity) or the sleep book (range 30, sleep 58
 -- frames after the read starts, measured; 33 sanity, kept above 15%). Both add sleepiness 10 over any
 -- resistance (sleeper.lua AddSleepiness; dragonfly resistance 4).
--- An ice staff she carries with a shot left, and the coldness a shot adds
+-- The strongest usable ice staff she carries, and the coldness a shot adds
 -- (icestaff 1; the upgraded icestaff2/icestaff3 more: staff.lua).
 function Gear.IceStaff(h)
     local inv=h.actor.components.inventory
     local held=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
     local list=inv:FindItems(function(i) return i:HasTag("icestaff") end)
     if held and held:HasTag("icestaff") then table.insert(list,1,held) end
+    local best,cold
     for _,s in ipairs(list) do
         local uses=s.components.finiteuses
-        if not uses or uses:GetUses()>=1 then return s,s.icestaff_coldness or 1 end
+        local n=s.icestaff_coldness or 1
+        if (not uses or uses:GetUses()>=1) and (not cold or n>cold) then best,cold=s,n end
     end
+    return best,cold
 end
 
 function Gear.Calmer(h,d)
