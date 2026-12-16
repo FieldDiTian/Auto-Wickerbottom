@@ -14,13 +14,14 @@ mod 已在 GitHub 开源：[url=https://github.com/FieldDiTian/Auto-Wickerbottom
 [*]农务：锄地、浇水、播种、照料、采收。
 [*]做饭：按清单顺序做菜放进冰箱，直到家里能用的食材用完；也能设定她自己饿了吃什么。
 [*]驯牛、喂疯猪换便便、去草原捡便便、施肥、补荧光果。
-[*]开矿、砍树、挖掘、备战、讨伐指定怪物，可设战斗姿态。
+[*]开矿、砍树、挖掘、备战、跟随协战。
+[*]点一块地皮。「讨伐」清完就结束。「坚守阵地」只反击盯上她的敌人，打完回去继续守。
 [*]在指定地点读魔法书。
 [*]查看或撤回命令、待机、下线、在地图上选目的地（隔海划船）、维护/避开区域。
 [*]交换控制权：你操控奶奶，机器人操控你的角色。
 [/list]
-需要注意的是：最好在烹饪里定义好机器人的食谱和可以使用的原料，不然机器人会自己挑选食材做饭吃。
-有一些功能加了便捷化设置：比如让她在指定地点读魔法书时，如果身上和书架上都没有这本书，她会用家里的材料先做一本。站在她身边的玩家不需要科技站也能做魔法书和书架。
+在烹饪里设好食谱和可用原料，否则奶奶会自己挑食材做饭。
+让她读书时，如果身上和书架上都没这本书，她会用家里的材料先做一本。站在她身边就能做魔法书和书架，无需科技站。
 
 [h2]种植与耕地[/h2]
 平时她会先把田种满，每批一到两种作物，优先种应季的；巨大作物的配比只在同样能种满时才用。用指南下播种命令只需要标出田地：她先用自己背包里的种子，不够再用家里的，种完把剩下的放回冰箱。想种什么，就先把那种种子放进她的背包。
@@ -29,7 +30,7 @@ mod 已在 GitHub 开源：[url=https://github.com/FieldDiTian/Auto-Wickerbottom
 玩家可以右键机器人打开她的背包，拿走或递给她物品（Shift 点击直接拿进自己的物品栏，装备也能取下或替换）。机器人会优先使用身上的物品。
 
 [h2]季节、饱食度、理智、战斗[/h2]
-机器人会自己维持三维。不同季节会使用对应的衣物和暖石，衣物耐久低时会自己修补。会自己躲避亮茄，boss 袭击时会自己跑出家的范围，安全后再回来。打怪时看前摇闪避、在后摇反击。
+奶奶会维持三维，按季节穿衣、带暖石，修补旧衣。她会躲亮茄，首领来袭时离家避险，安全后回来。打怪时看前摇闪避，趁后摇还手。家务卡住 40 秒就先做别的，之后再接着做。
 
 [h2]bug 反馈[/h2]
 直接在创意工坊评论即可。mod 还在开发过程中，遇到机器人的行为 bug 请具体描述她在做什么、为什么卡住，最好附上指南里放大镜显示的状态，方便我复现。
@@ -46,7 +47,7 @@ The mod is a classic robot control loop (observe, prioritize, act through vanill
 
 [h2]How to use[/h2]
 At a Prestihatitator, craft the Wickerbottom Singularity (Nightmare Fuel, Papyrus, Telltale Heart) and the Wickerbottom Guide (Nightmare Fuel, Papyrus, Feather Pencil). Drop the Singularity to summon her; that spot becomes her home. The surface and caves share one bot.
-Give orders with the Guide. Whoever holds it is in charge. Orders come first, but danger, hunger and darkness come before orders; she returns to the order afterwards.
+Whoever holds the Guide gives orders. She'll pause to handle danger, hunger or darkness, then resume.
 
 [h2]Features[/h2]
 Right-click the Guide to open the command wheel. An icon either opens a submenu or sends the order. For ground orders, left-click to confirm and right-click to cancel.
@@ -54,13 +55,14 @@ Right-click the Guide to open the command wheel. An icon either opens a submenu 
 [*]Farm: till, water, sow, tend, harvest.
 [*]Cooking: dishes for the Ice Box in list order until ingredients run out, plus what she eats herself.
 [*]Beefalo training, Werepig manure, savanna manure, fertilizing, Light Bulb restock.
-[*]Mining, chopping, digging, battle prep, hunting a marked creature, combat stances.
+[*]Mine, chop, dig, prepare for battle or follow you into a fight.
+[*]Pick a tile. With Hunt, she clears it once. With Hold ground, she fights enemies that target her and returns to guard the tile.
 [*]Reading a spellbook at a marked spot.
 [*]Check or cancel orders, stand by, log out, or send her to a map spot, rowing if needed.
 [*]Swap control: you play Wickerbottom, she plays your character.
 [/list]
-Set up her menu and allowed ingredients in the cookbook; otherwise she picks ingredients and cooks for herself.
-Some conveniences: if you ask her to read a book that neither she nor the Bookcase has, she crafts one from home materials first. Players near her can craft spellbooks and the Bookcase without a station.
+Set her menu and ingredients in the cookbook or let her choose.
+If the book you request is missing from her pack and the Bookcase, she crafts it from supplies at home. Nearby players can craft spellbooks and the Bookcase without a station.
 
 [h2]Farming[/h2]
 On her own she fills the whole bed first, one or two crops per batch, in-season crops preferred; a giant-crop layout is used only when it fills the bed just as well. For a sow order you only mark the plot: she uses the seeds in her pack first, then seeds from home, and puts leftovers back in the Ice Box. To choose the crop, put those seeds in her pack.
@@ -69,7 +71,7 @@ On her own she fills the whole bed first, one or two crops per batch, in-season 
 Right-click her to open her inventory and take or give items (Shift-click sends an item to your inventory; worn gear can be taken or swapped). She uses what she carries first.
 
 [h2]Seasons, hunger, sanity, combat[/h2]
-She keeps her stats up, wears seasonal clothing and a Thermal Stone, and repairs worn clothing. She avoids Brightshades and leaves the base during boss raids, returning once it is safe. In fights she dodges windups and strikes during the recovery.
+She manages her stats, dresses for the season, carries a Thermal Stone and mends clothes. She avoids Brightshades and leaves during boss raids until it's safe. She dodges and counters. If a chore stalls for 40 seconds, she switches tasks and tries again later.
 
 [h2]Bug reports[/h2]
 Comment on the Workshop page. The mod is still in development. For behavior bugs, describe what she was doing and where she got stuck; the status shown under the magnifier in the Guide helps a lot.
