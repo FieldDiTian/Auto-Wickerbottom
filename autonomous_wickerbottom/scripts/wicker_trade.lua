@@ -90,9 +90,7 @@ local function offer(h,s,recipient,id,place,outing,forFood)
     local options
     if id=="bird_trade" then
         -- A cage holding a dead bird on its shelf has no occupiable at all.
-        local cage=recipient.components.occupiable
-        local bird=cage and cage:GetOccupant()
-        if not bird or bird:HasTag("bird_mutant") or bird:HasTag("bird_mutant_rift") then return end
+        if require("robot/causes").Bird(recipient)~="bird_egg" then return end
         options={{eta=dist/s.speed*1.4}}
     else
         options=Routes.Options(h,s.home,destination,outing)
@@ -159,6 +157,8 @@ function Trade.FoodCage(h,home)
 end
 
 function Trade.FoodExchange(h,s)
+    local retry=TheWorld.components.wicker_survivor.exchangeRetry
+    if retry and (retry.bird_trade or 0)>time() then return end
     local cage=Trade.FoodCage(h,s.home)
     if not cage or not require("wicker_dark").WorkAccess(h.actor,cage) then return end
     local plan=offer(h,s,cage,"bird_trade",nil,nil,true)
@@ -413,6 +413,9 @@ function Trade.Work(h,s,plan)
     end
     if outing and outing.lane and trip.lane and outing.lane.key~=trip.lane.key then trip.disrupted=true end
     local function eligible()
+        if plan.needsMeal and (require("wicker_food_policy").NeedsFood(h.actor,h)~=plan.needsMeal
+            or require("robot/causes").Bird(v)~="bird_egg"
+            or (h:counts()[item.prefab] or 0)<=h:reserved(item.prefab)) then return false end
         if not canGive(h,v,item) then return false end
         if plan.id=="gold_trade" then
             local safe,eta,total=safeJourney(h,s.home,p,trip.lane)

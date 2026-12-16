@@ -259,6 +259,7 @@ function Machine:Begin(option, snapshot)
     if self.momentum and self.momentum.id~=id then self.momentum=nil end
     if self.current and self.current.id==option.id then
         if option.binding then self.current.binding=option.binding end
+        self.current.origin=option.origin
         self.current.reason,self.current.tier,self.current.priority=option.reason,option.tier,option.priority
         return
     end
@@ -272,6 +273,7 @@ function Machine:Begin(option, snapshot)
         self.current=record
     end
     self.current.binding=option.binding
+    self.current.origin=option.origin
     -- Start of this turn at the task, for the commitment window.
     self.current.committedAt=self.clock and self.clock() or nil
     self.waitProbe=record and record.wait

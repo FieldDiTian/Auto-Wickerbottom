@@ -121,6 +121,22 @@ function Collect.Work(h,s,o)
             and stow(h,item) then return true end
     end
     local rows=scan(h,o)
+    if s.world and #rows>0 then
+        local options={}
+        for _,row in ipairs(rows) do
+            if eligible(h,row.v) then
+                if options[1] and row.rank~=options[1].rank then break end
+                options[#options+1]=row
+            end
+        end
+        if #options>0 then
+            local choice,status=require("robot/schedule").Site(h,s,o,"PICKUP",options)
+            if status=="budget" then return "continue" end
+            for i,row in ipairs(rows) do
+                if row==choice then table.remove(rows,i);table.insert(rows,1,row);break end
+            end
+        end
+    end
     local full
     for _,row in ipairs(rows) do
         local v=row.v

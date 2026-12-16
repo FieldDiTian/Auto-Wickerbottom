@@ -49,6 +49,10 @@ function Survivor:Record(event,task,reason,observation)
     if task.id=="scout_pig_king" and (event=="failed" or event=="interrupted") then
         require("wicker_trade_search").Interrupt(self,reason)
     end
+    local trace=task.inProgress and task.inProgress.trace
+    if event=="interrupted" and trace and trace.proposal and not trace.proposal.settled then
+        require("robot/proposal").Result(self.inst.components.wicker_experience,trace.proposal,event,nil,reason)
+    end
     History.Task(self.inst.components.wicker_experience,event,task,reason,observation)
     require("robot/learning").TaskOutcome(task.id,event)
     Meals.Task(self,event,task,reason)
@@ -65,7 +69,7 @@ function Survivor:Record(event,task,reason,observation)
             if carried>=self.exchange.beforeInput then self.exchange=nil end
         end
     end
-    local entry={event=event, task=task.id,run=task.run,goal=task.goal, reason=reason, confirmed=task.confirmed,
+    local entry={event=event, origin=task.origin, checkpoint=task.confirmed, task=task.id,run=task.run,goal=task.goal, reason=reason, confirmed=task.confirmed,
         tier=task.tier, eta=task.eta, cost=task.cost,attempts=task.attempts,at=observation}
     if task.start and observation then
         entry.elapsed=((entry.at.day-task.start.day)+(entry.at.time-task.start.time))*TUNING.TOTAL_DAY_TIME
@@ -134,7 +138,7 @@ function Survivor:OnSave()
     for _,id in ipairs(pigRefs) do combined[#combined+1]=id end
     local village,villageRefs=PigVillage.Save(self)
     for _,id in ipairs(villageRefs or {}) do combined[#combined+1]=id end
-    return {swap=self.swap,offline=self.offline,moveOrder=Move.Intent(self.moveOrder),standby=self.standby,follow=self.follow,preferredDishes=self.preferredDishes,playerDishes=self.playerDishes,playerPins=self.playerPins,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
+    return {atlas=self.atlas,swap=self.swap,offline=self.offline,moveOrder=Move.Intent(self.moveOrder),standby=self.standby,follow=self.follow,preferredDishes=self.preferredDishes,playerDishes=self.playerDishes,playerPins=self.playerPins,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
         craftPermissions=self.craftPermissions,craftSerial=self.craftSerial,
         player=record,references=refs,history=self.history,incidents=self.incidents,reading=self.reading,
         timberSites=self.timberSites,bookLoans=BookShelf.Save(self),bookHarvest=self.bookHarvest,bookHarvestSerial=self.bookHarvestSerial,saltTransfer=self.saltTransfer,stonePantry=self.stonePantry,
@@ -146,6 +150,7 @@ function Survivor:OnSave()
 end
 
 function Survivor:OnLoad(data)
+    self.atlas=data and data.atlas
     self.craftPermissions=data and data.craftPermissions
     self.craftSerial=data and data.craftSerial
     self.offline=data and data.offline

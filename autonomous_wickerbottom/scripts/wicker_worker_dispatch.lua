@@ -246,7 +246,10 @@ end
 
 function Dispatch.Run(h,option,s)
     local w=Dispatch.Get(option.id)
-    if w and w.run then return w.run(h,option,s) end
+    if w and w.run then
+        h.tradeMeal=Trade.Work
+        return w.run(h,option,s)
+    end
 end
 
 -- A confirmed native step does not always finish the enclosing task.

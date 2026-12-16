@@ -395,6 +395,7 @@ end
 function Resources.Observe(h,s)
     if not s.home then return end
     local best,score,bestCommitted,transplantPlan
+    s.resourceOptions={}
     local function offer(v,kind,item,urgency,seconds,reason,extra)
         local distance=math.sqrt(h.actor:GetDistanceSqToInst(v))
         if (kind=="bird_harvest" or kind=="shore_fishing") and v.components.inventoryitem and v.components.inventoryitem:GetGrandOwner()==h.actor then
@@ -417,14 +418,17 @@ function Resources.Observe(h,s)
         local same=s.resourceSubject and (extra and extra.stockSite or subject(kind,v))==s.resourceSubject
         if same then value=value+6 end
         local committed=same and h.chore and h.chore.id=="resources" or false
+        local candidate={}
+        for k,x in pairs(extra or {}) do candidate[k]=x end
+        candidate.entity,candidate.distance,candidate.kind,candidate.item=v,distance,kind,item
+        candidate.urgency,candidate.seconds,candidate.reason=urgency,seconds,reason
+        candidate.stayAtSite=pigSteps[kind] or candidate.fishingHere or candidate.surfaceBatch~=nil or nil
+        candidate.observeHere,candidate.following=recent or candidate.fishingHere,following
+        candidate.committed=committed
+        s.resourceOptions[#s.resourceOptions+1]=candidate
         if bestCommitted and not committed then return end
         if not score or committed and not bestCommitted or value>score or value==score and v.GUID<best.entity.GUID then
-            score,bestCommitted=value,committed
-            best=extra or {}
-            best.entity,best.distance,best.kind,best.item=v,distance,kind,item
-            best.urgency,best.seconds,best.reason=urgency,seconds,reason
-            best.stayAtSite=pigSteps[kind] or best.fishingHere or best.surfaceBatch~=nil or nil
-            best.observeHere,best.following=recent or best.fishingHere,following
+            score,bestCommitted,best=value,committed,candidate
         end
     end
     local bulbOrder=h.playerOrder and h.playerOrder.kind=="bulbs"
@@ -551,6 +555,8 @@ function Resources.Observe(h,s)
             end
         end
     end
+    if village then s.resourceOptions[#s.resourceOptions+1]=village end
+    if pasture then s.resourceOptions[#s.resourceOptions+1]=pasture end
     if village and not (pasture and (pasture.kind=="pickup" or pasture.penTransit)) and
         (not score or village.urgency-math.min(12,village.roundTrip/16)>score) then return village end
     if pasture then
@@ -622,22 +628,28 @@ function Resources.Work(h,s,plan)
     if plan.kind=="pen_exit" then return Pasture.LeavePen(h,plan) end
     if not plan.entity:IsValid() or not h:available(plan.entity) then return false end
     local v,kind,name=plan.entity,plan.kind,plan.item
+    local function requested()
+        if not s.provenance or not s.targets or s.targets[name]==nil then return true end
+        local counts=h:counts()
+        return (counts[name] or 0)<h:target(name,0)
+            or kind=="MINE" and (counts.flint or 0)<h:target("flint",0)
+    end
     if kind=="store" then return storePlant(h,v,name) end
     if kind=="pickup" then
         if name=="poop" then return Pasture.Collect(h,plan) end
         return h:pickup(v,function()
-            return Materials.LocalDrop(h.actor,s.home,v) and not nearDanger(v:GetPosition(),h.actor)
+            return requested() and Materials.LocalDrop(h.actor,s.home,v) and not nearDanger(v:GetPosition(),h.actor)
                 and (not Materials.IsStaple(name) or (h:counts()[name] or 0)<h:target(name,targets[name]))
         end)
     elseif kind=="pick" then
         return h:action(v,ACTIONS.PICK,nil,function() return v.components.pickable and v.components.pickable:CanBePicked() end)
     elseif TOOL[kind] then
-        return h:work(v,ACTIONS[kind],TOOL[kind])
+        return h:work(v,ACTIONS[kind],TOOL[kind],requested)
     elseif kind=="light" then
-        if not canBurn(h,s,v) then return false end
+        if not requested() or not canBurn(h,s,v) then return false end
         local torch=h:held("torch")
         if not torch then return h:fetch("torch",1) or h:craft("torch") end
-        return h:action(v,ACTIONS.LIGHT,torch,function() return canBurn(h,s,v) end,
+        return h:action(v,ACTIONS.LIGHT,torch,function() return requested() and canBurn(h,s,v) end,
             function() return v:IsValid() and (v:HasTag("burnt") or v.components.burnable and v.components.burnable:IsBurning()) end)
     elseif kind=="feed_transplant" then
         local function stillNeeded()

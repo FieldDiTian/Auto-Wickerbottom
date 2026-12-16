@@ -225,7 +225,7 @@ task("forage_supplies",{urgent=true,guide=commandSurvival,siteWithFocus=true,
 task("recover_sanity",{urgent=true,
     precedence=function(s) return s.need=="sanity" and survivalPrecedence(s) or 0 end,
     goal=function(_,c) if c.Survival.SanityRecovered(c.actor,c.house) then return "sanity restored" end end})
-task("prepare_survival",{shelterExempt=true,tripGearForAll=true,
+task("prepare_survival",{shelterExempt=true,tripGearForAll=true,survivalSupplies=true,
     optionFields=function(s) return {preparation=s.preparation} end,
     precedence=function(s,o)
         if s.thermalDeadline or s.hearthDeadline then return 5 end
@@ -344,7 +344,7 @@ task("gather",{individual=true,farmScanYields=true,whileAccessBlocked=true})
 task("tidy_ground",{whileAccessBlocked=true})
 -- The fresh harvest goes into cold storage between field steps; it never
 -- interrupts a chore that is using food (cooking, a meal, a pie).
-task("store",{cutsIn=true,retargets=true,transferCompletes=true,
+task("store",{proposalField="deliveryPlan",cutsIn=true,retargets=true,transferCompletes=true,
     precedence=function(s,o)
         if o.target and o.target.clearPack and not s.foodUrgent and not s.hounds
             and (s.full or s.spaceNeeded or not (type(s.field)=="table" and s.field.deadlineDue)) then return 3 end
@@ -372,8 +372,8 @@ task("dragonpie",{
         end
     end,
     transferCompletes=function(o) return o.target.kind=="deliver" end})
-task("return_home",{momentum=false,foodReserveExempt=true})
-task("resources",{boundTarget=true,farmScanYields=true,siteWithFocus=true,
+task("return_home",{proposalField="homePlan",momentum=false,foodReserveExempt=true})
+task("resources",{proposalField="resourcePlan",boundTarget=true,farmScanYields=true,siteWithFocus=true,
     bind=function(entry,c)
         local plan=entry.target
         entry.subject=c.Resources.Subject(plan)
@@ -470,6 +470,7 @@ function Tasks.Momentum(id) return field(id,"momentum")~=false end
 function Tasks.Individual(id) return field(id,"individual")==true end
 function Tasks.BoundTarget(id) return Tasks.Individual(id) or field(id,"boundTarget")==true end
 function Tasks.StallExempt(id) return field(id,"stallExempt")==true end
+function Tasks.Proposal(s,id) return s[field(id,"proposalField")] end
 function Tasks.Flag(id,name) return field(id,name)==true end
 
 function Tasks.RankTier(o)

@@ -263,7 +263,12 @@ function Brain:Step()
     Resources.Remember(self.house,home,tripDanger)
     BulbExpedition.Remember(self.house,home,tripDanger or raid and raid.reason)
     Trade.Remember(self.house)
-    if not raid and not control.veto and not control.remedies and not (directedAlive and self.flight and (m.current.priority or 0)<7) and continuedAction(self,danger,home) then return end
+    if require("robot/goals").Fast(owner,caveOrder,m.current) and not raid and not control.veto and not control.remedies and not (directedAlive and self.flight and (m.current.priority or 0)<7) and continuedAction(self,danger,home) then return end
+    -- A cast already in the native stategraph owns its receipt. An order
+    -- may cancel travel, but must not discard a committed interaction.
+    if self.orderChanged and self.flight and m.pending and not danger and not control.veto
+        and m.phase~="travel" and m.pending.ok==nil and not self.flight.containerReady
+        and actor.sg:HasStateTag("busy") and GetTime()<m.pending.deadline then return end
     if self.orderChanged and self.flight and m.current and m.current.id=="player_order" and m.phase=="travel"
         and m.pending.ok==nil and TheWorld.components.wicker_survivor.playerOrder and TheWorld.components.wicker_survivor.playerOrder.cancel then
         m:Finish("interrupted","issuer recalled order",Observation.Snapshot(actor,home))
@@ -282,6 +287,7 @@ function Brain:Step()
     local model=TheWorld.components.wicker_experience
     local ranked,byID,rejected=Planning.Rank(self,s,now,model)
     self:UpdateStep(byID,now)
+    if self.flight and m.pending and m.pending.ok~=nil and not danger then return end
     local plan=Planning.Sequence(self,s,now,ranked,byID)
     local eligible,readiness,observedGoal=plan.eligible,plan.readiness,plan.observedGoal
     local directed,chore=plan.directed,plan.chore
@@ -372,10 +378,19 @@ function Brain:Step()
             tostring(m.current and m.current.id or self.lastDecided or "-"),tostring(o.reason),table.concat(parts," ")))
     end
     local checks=rejected and {}
-    for _,o in ipairs(ranked) do
+    local function available(option)
+        return m:Available(option.id,readiness(option))
+    end
+    for index,o in ipairs(ranked) do
         local key=readiness(o)
         local admitted,why=eligible(o)
         local ready=admitted and m:Available(o.id,key)
+        if ready then
+            local status=require("robot/schedule").Next(self.house,s,ranked,eligible,available,index)
+            if status=="budget" then return end
+            if status and status~="found" then ready,why=false,status end
+            o=ranked[index]
+        end
         if checks then checks[o]=ready and "tried" or (admitted and "backoff" or why or "ineligible") end
         if ready then
             if (not m.current or m.current.id~=o.id) and self.lastDecided~=o.id then
@@ -392,14 +407,22 @@ function Brain:Step()
             Tasks.OnTake(m.current,o)
             self.house.awaitCraft=nil
             self.selectedOption=o
+            self.house.proposal,self.house.context=o.proposal,s
             local acted,reason,delay,signal=Dispatch.Run(self.house,o,s)
             self.selectedOption=nil
+            local proposal=self.house.proposal
+            self.house.proposal,self.house.context=nil,nil
             if self.flight then return end
             local question=self.house.awaitCraft
             if question and not acted then
                 question.waiters[o.id]=true
-                m:Park("waiting for crafting permission",60,"craft_permission",signature(o,s,"craft_permission",self.house),now)
-                return
+                -- The question blocks the recipe, never a search for light or
+                -- other emergency work. Keep the worker's own wake signal.
+                if not danger then
+                    local retry=Tasks.Flag(o.id,"survivalSupplies") and (s.hearthDeadline and 1 or 4) or 60
+                    m:Park("waiting for crafting permission",retry,"craft_permission",signature(o,s,"craft_permission",self.house),now)
+                    return
+                end
             end
             if acted=="continue" then return end
             if acted=="completed" then
@@ -418,6 +441,7 @@ function Brain:Step()
                 settled.stock=self.house:counts()
                 settled.threat,settled.hounds=danger,s.hounds
                 m:Confirm(true,"inventory or cooker changed",settled)
+                if proposal then require("robot/proposal").Result(model,proposal,"confirmed",0,"instant transfer") end
                 if Tasks.TransferCompletes(o) then m:Finish("completed","surplus transferred",settled) end
                 return
             else

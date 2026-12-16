@@ -66,7 +66,7 @@ function Yields.Describe(v)
     end
     rows.dynamic=c.lootdropper and (c.lootdropper.lootsetupfn~=nil or c.lootdropper.chanceloottable~=nil
         and not (LootTables and LootTables[c.lootdropper.chanceloottable])) or false
-    return rows
+    return require("robot/causes").Apply(v,rows)
 end
 
 local function wildWork(h,v,name)

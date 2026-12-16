@@ -1,0 +1,11 @@
+0.4.0
+
+• 奶奶现在会先看家里有什么、手里有什么，再决定下一步。比如想吃波兰水饺回血，冰被拿走了，她会重新算这锅还缺什么。能用鸟蛋补上，就看有没有怪物肉可以换蛋。你已经把材料放回去了，她就不用再跑一趟。
+• 你用指南下单后，她会先做你交代的事。中途遇险，脱险后接着做。已经撤掉的单不会再接着做。
+• 天快黑了，哪怕你还没回复火把制作申请，她也会继续找光，必要时用没被预留的树枝或草给火坑添火。
+• 默认只记录经验。想让她按这个世界里实际花过的时间选路线，可以把 World experience 改成 Use learned estimates。
+
+• Wickerbottom checks her pack and home storage before choosing her next step. If the ice for her Pierogi is gone, she checks whether an extra egg will work and whether she has Monster Meat to trade for it. Put the ingredient back and she can skip the trip.
+• Guide orders come first. If danger interrupts her, she resumes your order once she's safe. Cancel it and it stays cancelled.
+• While she waits for your permission to craft a torch, she keeps looking for light. Near nightfall she can use unreserved twigs or grass to fuel a firepit.
+• By default she records outcomes. To let her use travel times from your world when choosing a route, set World experience to Use learned estimates.

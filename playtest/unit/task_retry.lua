@@ -43,11 +43,13 @@ package.loaded.wicker_meals={Estimate=function(_,id,default) return default end,
 package.loaded.wicker_dragonpie={Observe=noop}
 package.loaded.wicker_resources={Remember=noop}
 local attempts,books=0,0
+local approval
 local stalled=true
 package.loaded.wicker_survival={
     Danger=function() return danger end,NightWindow=zero,LightSupply=zero,
-    Emergency=function()
+    Emergency=function(h)
         attempts=attempts+1
+        if approval then h.awaitCraft=approval end
         if bag.torch or #sources>0 or danger=="pursuit" then return native("WALKTO") end
         if not stalled then return false,"searching for light",1,"dark_light" end
         return false
@@ -86,8 +88,11 @@ m:Result(m.pending.token,true,"arrived")
 sources={}; hunger=1; bag={}; stalled=false
 tick(.1)
 local checks=attempts
+approval={item="torch",waiters={}}
 for i=1,5 do tick(1.01) end
 assert(attempts==checks+5 and count("survive_dark","waiting")==1)
+assert(approval.waiters.survive_dark and m.blocked.survive_dark.signal=="dark_light")
+approval=nil
 local charged=attempts
 bag.torch=1
 tick(.01)

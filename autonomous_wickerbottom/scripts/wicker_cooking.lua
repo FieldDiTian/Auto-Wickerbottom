@@ -333,7 +333,7 @@ end
 
 -- Shared by the meal worker and the injury planner. A preview never
 -- submits a kitchen action or claims a pot.
-local function nextDish(h,stat,deficit,seconds)
+local function nextDish(h,stat,deficit,seconds,context)
     local actor=h.actor
     local pots=Cooking.FreePots(h)
     if #pots==0 then return nil,h.mealAnyPot and "no free crock pot" or nil end
@@ -344,6 +344,15 @@ local function nextDish(h,stat,deficit,seconds)
     -- before spending a gland. Keep the player's menu restrictions.
     if stat=="health" and not Cooking.Menu() and deficit>1 then
         requests[#requests+1]={accept=selfAccept(actor,stat,1)}
+    end
+    if context and context.world then
+        local batch,exchange,status=require("robot/nutrition").Plan(h,context,stat,rows,left,pot,requests,seconds,inPot,cookSeconds)
+        if status=="budget" then
+            if h.wakeForDecision then h.wakeForDecision() end
+            return false,"checking meal options",.25,"meal_pot"
+        end
+        if exchange then return nil,status,exchange end
+        return batch
     end
     for _,request in ipairs(requests) do
         request=inPot(request,pot,rows)
@@ -391,7 +400,25 @@ function Cooking.SelfMeal(h,stat,deficit,healGoal)
         if Cooking.Run(h,job,valid) then return true end
         h.cookJob=nil
     elseif job and SELF[job.intent] then h.cookJob=nil end
-    local batch,why,delay,signal=nextDish(h,stat,deficit,seconds)
+    local context=h.context
+    local exchange=owner() and owner().exchange
+    if context and h.tradeMeal and exchange and exchange.forFood then
+        local result,reason,delay,signal=h.tradeMeal(h,context,{id="bird_trade",forFood=true})
+        if result=="completed" then return "continue" end
+        return result,reason,delay,signal
+    end
+    local batch,why,delay,signal=nextDish(h,stat,deficit,seconds,context)
+    if why=="fetch" then
+        local name=delay.prefab
+        local _,held=actor.components.inventory:Has(name,1)
+        local function needed() return M.NeedsFood(actor,h)==stat end
+        return h:fetch(name,held+delay.count,needed,function(item) return Ingredients.Eligible(h,item,false) end)
+    end
+    if why=="exchange" then
+        local nextTrade=delay
+        nextTrade.needsMeal=stat
+        return h.tradeMeal(h,context,nextTrade)
+    end
     if not batch then return batch,why,delay,signal end
     job=Job.New(stat,{pots={batch},total=Solver.Need(batch.batch)},{stat=stat,menu=Cooking.Menu(),label="COOK"})
     h.cookJob=job

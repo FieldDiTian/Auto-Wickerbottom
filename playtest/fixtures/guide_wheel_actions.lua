@@ -4,7 +4,7 @@ hearth:SetHome(place("firepit",-4,2):GetPosition())
 for _,name in ipairs({"twigs","cutgrass","rocks","flint","charcoal","poop","lightbulb","pigskin","goldnugget","berries","seeds","log"}) do hearth:SetTarget(name,0) end
 local inv=actor.components.inventory
 give(inv,"pickaxe");give(inv,"shovel");give(inv,"axe");give(inv,"meat_dried",5);give(inv,"lantern")
-actor.components.sanity:SetPercent(1);actor.components.hunger:SetPercent(.95)
+assert(not actor.components.health:IsInvincible())
 local ore=place("rock1",3,1)
 local outside=place("rock1",19,0)
 local stump=place("evergreen",5,0);stump:OnLoad({stump=true})

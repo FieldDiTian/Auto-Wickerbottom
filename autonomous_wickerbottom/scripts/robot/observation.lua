@@ -65,6 +65,12 @@ function Observation.Build(self,home,danger,threat,raid,control)
         local freezeRevision=require("wicker_brightshade").FreezeRevision()
         Spread.Begin(self.house,Perception.Version(),home,freezeRevision)
         s=self.house:observe(home)
+        local resident=TheWorld.components.wicker_survivor
+        local hearth=TheWorld.components.wicker_hearth
+        s.targets=hearth and hearth.targets or {}
+        s.reserves=hearth and hearth.reserves or {}
+        s.tradeActive=resident.exchange or resident.kingSurvey and resident.kingSurvey.trip
+        s.resourceTrip=resident.pigVillage and resident.pigVillage.trip or resident.pastures and resident.pastures.trip
         s.foodUrgent=actor.components.hunger:GetPercent()<Hunger.URGENT
         if not s.need then self.house.foodSearchSince,self.house.foodSearchRange=nil,nil end
         s.chore=chore
@@ -93,6 +99,10 @@ function Observation.Build(self,home,danger,threat,raid,control)
         if not s.retreat then
             if s.need=="health" then s.treatment=require("wicker_medicine").Plan(self.house,s) end
             s.exchange=Trade.Observe(self.house,s)
+            if home and s.need and not s.hounds and not s.playerOrder and not s.moveOrder and not resident.exchange
+                and ((s.counts.monstermeat or 0)>0 or (s.counts.cookedmonstermeat or 0)>0) then
+                s.mealExchange=Trade.FoodExchange(self.house,s)
+            end
             if home then
                 local ongoing,subject=m:Record("resources")
                 if ongoing and (ongoing.chore or ongoing.confirmed>0 and not ongoing.wait) then s.resourceSubject=subject end
@@ -152,6 +162,7 @@ function Observation.Build(self,home,danger,threat,raid,control)
     end
     Spread.End(self.house)
     self.house.pendingTrade=s.exchange
+    s.provenance=require("robot/goals").For
     self.observation=s
     local now=snapshot(actor,home)
     s.lightSeconds=now.light
@@ -164,6 +175,8 @@ function Observation.Build(self,home,danger,threat,raid,control)
     now.eggs,now.gold=now.bag.bird_egg or 0,now.bag.goldnugget or 0
     now.cowHunger=s.cow and s.cow.hunger
     now.feedPot=s.feedPotState
+    if not danger and not raid then s.world=require("robot/world").Capture(self.house,s,now) end
+    require("robot/atlas").Observe(self,s,now)
     return s,now
 end
 

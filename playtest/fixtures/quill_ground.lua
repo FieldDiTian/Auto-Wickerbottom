@@ -3,7 +3,6 @@
 local player, controller = ThePlayer, ThePlayer.components.playercontroller
 local hud, inv = player.HUD, player.replica.inventory
 local q, tasks, watchdog = {}, {}, nil
-local camera, oldDistance = TheCamera, TheCamera:GetDistance()
 local control, oldControl = controller.OnControl, rawget(controller,"OnControl")
 local oldWorldMouse = rawget(TheInput,"GetWorldPosition")
 local oldHudMouse = rawget(TheInput,"GetHUDEntityUnderMouse")
@@ -29,10 +28,6 @@ function q.release()
     tasks = {}
     restoreMouse()
     if controller.OnControl == testControl then controller.OnControl = oldControl end
-    if camera == TheCamera and camera:GetDistance() == 57 then
-        camera:SetDistance(oldDistance)
-        camera:Snap()
-    end
     if q.quill and controller.reticule and controller.reticule.inst == q.quill then
         controller:CancelAOETargeting()
     end
@@ -51,8 +46,8 @@ end
 WICKER_QUILL_TEST = q
 keepFixtureAlive()
 player:ListenForEvent("onremove",q.release)
-camera:SetDistance(57)
-camera:Snap()
+-- Use the player's own zoom for both aiming and the captured preview.
+print("[QuillGround] CAMERA " .. tostring(TheCamera:GetDistance()))
 -- This window's native button handlers are driven directly during the checks.
 controller.OnControl = testControl
 

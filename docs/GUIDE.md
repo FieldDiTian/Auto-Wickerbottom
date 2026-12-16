@@ -112,7 +112,7 @@ The book opens on the Player’s menu; both menus show in their saved order. The
 
 顶部书签依次为「全部」「收藏」「饱食」「回血」「理智」。三项回复分类分别从每份 60 饱食、20 生命、15 理智起算，按该项从高到低排列，可以重叠。点料理角上的星标即可收藏，收藏在本机按玩家保存，浏览时优先显示。
 
-右页每道菜旁有锅形按钮，可以指定下锅食材（最多四样）。四样全指定时，界面预览这锅会做出什么，做不出所选菜就不能点「完成」，也不能切换清单或保存，直到换掉一样；只指定几样时，这几样必须下锅，其余由她用家里的食材补齐。家里缺指定食材时，指令状态会写明缺什么、差多少，补齐后接着做。The pot button beside each dish on the right pins up to four ingredients. With all four pinned, the picker previews the result and refuses a set that would not make the dish; switching lists and saving wait until it is fixed. With fewer, the pinned ones always go in and she fills the rest from home stock. If a pinned ingredient is short, the order status names it and the count, and she cooks once it arrives. Clearing her menu and saving lets her pick the cheapest dish that covers what she is short of.
+右页每道菜旁有锅形按钮，可以指定下锅食材（最多四样）。四样全指定时，界面预览这锅会做出什么，做不出所选菜就不能点「完成」，也不能切换清单或保存，直到换掉一样；只指定几样时，这几样必须下锅，其余由她用家里的食材补齐。如果缺指定食材，菜单里一道菜都做不了，订单会结束并提示缺什么、差多少。补齐后再下单。The pot button beside each dish on the right pins up to four ingredients. With all four pinned, the picker previews the result and refuses a set that would not make the dish; switching lists and saving wait until it is fixed. With fewer, the pinned ones always go in and she fills the rest from home stock. If missing pinned ingredients leave her with no dish she can cook, the order ends and lists the shortage. Restock and place the order again. Clearing her menu and saving lets her pick the cheapest dish that covers what she is short of.
 
 The five top tabs filter recipes. The hunger, health and sanity categories begin at 60, 20 and 15 per serving and can overlap. Click the active filter again to see all recipes. Stars are saved per player on this device and sort favorite dishes first.
 
@@ -134,9 +134,9 @@ For a marked read, Granny accounts for the actual sanity cost and leaves enough 
 <a id="farm"></a>
 ## 采收、浇水和远处的田 / Harvest, water and distant fields
 
-熟了的作物只在相邻作物 90 秒内也会熟、且赶得及在烂掉之前时才等它们一起收；后种的或被友好果蝇落下的邻株不会拖住采收。指定采收时，她也按同样的规则等选区里的作物。每株巨大作物都先采、再锤开、捡完掉落物才继续。她饿的时候会先收自家熟了的作物，再出门觅食。家里已有的肥料和浇水、照料一样及时施，要去远处取肥料的才排到最后。作物种子留着补种，只有快饿死时才会吃。她会根据所在位置和工作路线的实测亮度使用照明，装备栏有空时也会拾取并穿上附近的背包，家里地上有格子更多的背包时会换上，再把旧背包里的东西挪过来。
+熟了的作物只在相邻作物 90 秒内也会熟、且赶得及在烂掉之前时才等它们一起收；后种的或被友好果蝇落下的邻株不会拖住采收。指定采收时，她也按同样的规则等选区里的作物。每株巨大作物都先采、再锤开、捡完掉落物才继续。她饿的时候会先收自家熟了的作物，再出门觅食。家里已有的肥料和浇水、照料一样及时施，要去远处取肥料的才排到最后。作物种子留着补种，只有快饿死时才会吃。她会根据所在位置和工作路线的实测亮度使用照明。要换地上的背包，请用「收纳整理」标出位置，她会把旧包里的东西移到新包。
 
-A ripe crop waits for its neighbours only when they ripen within 90 seconds and before it would rot; a later sowing, or one the Friendly Fruit Fly left behind, doesn't hold the harvest. Marked harvests follow the same rule. She picks each giant, hammers it open and gathers its drops before picking the next. When hungry, she picks her own ripe crops before going out to forage. She spreads fertilizer already at home as promptly as watering and tending; fetching it from farther away comes last. She keeps crop seed for replanting and eats it only when starving. She checks light at her position and along work routes, and picks up a nearby backpack when its equipment slot is free. She swaps to a roomier backpack left on the ground at home and moves her things over from the old one.
+A ripe crop waits for its neighbours only when they ripen within 90 seconds and before it would rot; a later sowing, or one the Friendly Fruit Fly left behind, doesn't hold the harvest. Marked harvests follow the same rule. She picks each giant, hammers it open and gathers its drops before picking the next. When hungry, she picks her own ripe crops before going out to forage. She spreads fertilizer already at home as promptly as watering and tending; fetching it from farther away comes last. She keeps crop seed for replanting and eats it only when starving. She checks light at her position and along work routes. To change backpacks, mark the new one with Collect and put away. She transfers the contents of her old pack.
 
 以前走过的远处地点仍可用于农田、书架和温泉。日常采摘草、树枝和浆果以家附近 28 个地图单位为主，外圈移植的植株最多到 40 个单位。想让她照看更远的植株，可以用家园标牌明确标记。
 

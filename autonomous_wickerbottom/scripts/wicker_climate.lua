@@ -822,7 +822,20 @@ function Climate.CampNightFire(h,home,survival)
                     end) then return true end
                 end
                 local getThere=dist>2.8 and burning() and seconds>eta+5 and untilDark<=eta+25
-                if not getThere and demand() and survival.UseFuel(h,fire,canFetch,true,demand) then return true end
+                -- Bring fuel back before dusk, but don't spend a night's
+                -- supply lighting an empty pit in daylight. When a torch
+                -- cannot be made, ordinary unreserved twigs can save her.
+                local imminent=untilDark<=eta+6
+                if not getThere and demand() then
+                    if imminent or burning() or temp<10 then
+                        if survival.UseFuel(h,fire,canFetch,not imminent,demand) then return true end
+                    elseif canFetch and not survival.UseFuel(h,fire,false,true,demand,true)
+                        and survival.UseFuel(h,fire,true,true,demand) then return true
+                    elseif untilDark<=eta+18 and survival.UseFuel(h,fire,false,false,demand,true) then
+                        if dist<=2.8 then return "continue" end
+                        return h:walkOut(fire,point,function() return demand() and safeLeg(a,point,true) end)
+                    end
+                end
                 if burning() then
                     if dist<=2.8 and a:IsInLight() and (not TheWorld.state.isnight or dark.HearthRadius(fire)>0) then
                         if a.components.hunger:GetPercent()<Hunger.CRITICAL and require("wicker_meals").CampRation(h) then return true end

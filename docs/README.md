@@ -15,6 +15,9 @@
 
 ## 开发与复测 / Development and testing
 
+- [开发任务单与交接 / Development plan and handoff](../DEVELOPMENT_PLAN.md) 后续开发从第一个未完成项继续。
+- [0.4.0 迁移与实测 / Migration and tests](reports/migration_040.md) · [逐项对照 / Coverage](reports/requirements_matrix.md) · [更新说明 / Release notes](../release/notes-0.4.0.txt)
+
 - [决策流程图 / Decision diagrams](ROBOT_LOGIC.md) 从感知、排序到原版动作和结果确认。Follow one decision through sensing, ranking, execution and confirmation.
 - [战斗设计 / Combat design](COMBAT_DESIGN.md) 怪物档案的帧数据、单挑和群战的打法、姿态与讨伐，以及每轮实测。Frame data, duel and group tactics, stances, hunts and trial results.
 - [架构与数据归属 / Architecture](ARCHITECTURE.md) 查[模块职责](ARCHITECTURE.md#layers)、[指令抢占](ARCHITECTURE.md#arbitration)、[存档](ARCHITECTURE.md#saves)和[扩展方法](ARCHITECTURE.md#extend)。Find the owner of a decision, order, save record or new task.

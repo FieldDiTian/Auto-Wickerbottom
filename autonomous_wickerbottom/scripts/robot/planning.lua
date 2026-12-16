@@ -12,6 +12,7 @@ local Planning={}
 
 function Planning.Rank(self,s,now,model)
     local actor,m,home=self.actor,self.machine,s.home
+    require("robot/executive").Resources(self.house,s)
     local rejected=require("wicker_recorder").Enabled() and {} or nil
     local ranked=Decision.Rank(s,m.current and m.current.id,function(id,target,reason,default,tier)
         local extra=Tasks.EstimateFields(id,s) or {}
@@ -29,6 +30,7 @@ function Planning.Rank(self,s,now,model)
     self.house.tripFood=s.tripFood
     local bindContext={Resources=Resources}
     for _,entry in ipairs(ranked) do
+        entry.proposal=Tasks.Proposal(s,entry.id)
         byID[entry.id]=entry
         -- Each task names its own subject and binding (robot/tasks `bind`).
         Tasks.Bind(entry,bindContext)

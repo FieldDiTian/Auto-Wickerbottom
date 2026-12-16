@@ -102,13 +102,21 @@ local function workArea(h,s,o,center,rule)
         if collecting~=nil then return collecting,reason end
     end
     local best,distance,hasWork
+    local choices={}
     for _,v in ipairs(TheSim:FindEntities(center.x,0,center.z,radius,{rule.tag},excluded)) do
         if eligible(v) then
             hasWork=true
             local d=h.actor:GetDistanceSqToInst(v)
-            if (not best or d<distance or d==distance and v.GUID<best.GUID)
-                and h:available(v) and safe(h,v:GetPosition()) then best,distance=v,d end
+            if h:available(v) and safe(h,v:GetPosition()) then
+                choices[#choices+1]={v=v,d=d}
+                if not best or d<distance or d==distance and v.GUID<best.GUID then best,distance=v,d end
+            end
         end
+    end
+    if best and s.world then
+        local row,status=require("robot/schedule").Site(h,s,o,rule.action,choices)
+        if not row then return status=="budget" and "continue" or false,"rechecking area" end
+        best,distance=row.v,row.d
     end
     -- Before setting out, bring every tool the area needs in one trip.
     -- Getting a shovel can take several steps (withdraw flint, craft), so

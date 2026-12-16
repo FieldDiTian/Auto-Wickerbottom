@@ -275,14 +275,15 @@ function Fish.Observe(h,s)
     for _,fish in ipairs(visible) do
         local c=not seen[fish] and fish.components.oceanfishable
         seen[fish]=true
-        if c and fish.fish_def and not fish:IsAsleep() and not c:GetRod() and compatible(data,fish.fish_def,setup,fish) and product(h,s,fish.fish_def,fish)
-            and not fish:HasTag("projectile") and h:available(fish) then
+        local dest=c and fish.fish_def and not fish:IsAsleep() and not c:GetRod() and compatible(data,fish.fish_def,setup,fish)
+            and product(h,s,fish.fish_def,fish)
+        if dest and not fish:HasTag("projectile") and h:available(fish) then
             local pt=fish:GetPosition()
             for _,p in ipairs(shore(h,s)) do
                 local d=h.actor:GetPosition():DistSq(p)
                 if (not bestDistance or d<bestDistance) and castable(h,p,pt,range) and safe(h,s,p) then
                     best=plan(rod,"cast",62,"catch an accessible school for kitchen supplies")
-                    best.point,best.targetFish,bestDistance=p,fish,d
+                    best.point,best.targetFish,bestDistance,best.item=p,fish,d,dest
                 end
             end
         end

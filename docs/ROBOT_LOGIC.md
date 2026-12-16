@@ -21,10 +21,13 @@ flowchart TD
   U --> G{"沿用当前动作？<br/>Continue step?"}
   G -->|继续 Yes| P["轮询与确认 · Poll"]
   G -->|重新判断 No| D["Observation.Build<br/>紧急快照或常规家务"]
-  D --> S["提出候选 · Decision.Rank<br/>需求、家务、路程、风险"]
+  D --> F["世界快照和来源 · World + Goals<br/>去重、锁定、预留和时效"]
+  F --> S["提出候选 · Decision.Rank<br/>需求、家务、路程、风险"]
   S --> C["结算上一步 · UpdateStep<br/>核对目标 · Reconcile"]
   C --> Q["排序与准入 · Sequence<br/>MayStart / Available / Preempt"]
-  Q --> T["选择任务 · Machine.Consider<br/>Worker dispatch"]
+  Q --> N["方案分解与搜索 · HTN + GOAP<br/>预算不足时保留进度"]
+  Q -->|即时控制或紧急反射 Direct| T
+  N --> T["选择任务 · Machine.Consider<br/>Worker dispatch"]
   T --> J["指令执行器 · Guide worker"]
   T --> A["自主技能 · Survival / home"]
   J --> B["动作与路线 · Actuator.Submit<br/>寻路、校验、登记 token"]
@@ -38,6 +41,7 @@ flowchart TD
   P -.-> C
   C -.-> L["历史、经验、检查点<br/>History / model / save"]
   L -.-> S
+  L -.-> N
 ```
 
 主循环每轮只协调一个角色和一个在途步骤。观察层产生本轮快照，规划层负责排序与准入，任务机记录进度。技能选择具体步骤，执行层持有动作编号并验证效果。每轮确认的结果会改变下一轮的可选任务。
@@ -200,7 +204,7 @@ flowchart TD
 [Rank, precedence and sequence](../autonomous_wickerbottom/scripts/wicker_decision.lua) · [Planning](../autonomous_wickerbottom/scripts/robot/planning.lua)
 
 <a id="guide"></a>
-## 06　指南的 17 类工作 / Guide commands
+## 06　指南的 18 类工作 / Guide commands
 
 ```mermaid
 flowchart TD
@@ -213,7 +217,7 @@ flowchart TD
   Q -->|换人 Change| C["旧单收尾，只清一次前任候补<br/>Retire head and replace waiting list"]
   C --> T
   H --> B["仲裁选中 player_order<br/>Orders.Work"]
-  B --> U["按 kind 找六个执行器之一<br/>worker.Work"]
+  B --> U["按 kind 找七个执行器之一<br/>worker.Work"]
   U -->|动作已发 Action| P["等待原版步骤与效果<br/>Confirm then rescan"]
   P --> B
   U -->|子步骤结束 Continue| B
@@ -235,6 +239,7 @@ flowchart TD
 | [chores](../autonomous_wickerbottom/scripts/wicker_command_chores.lua) | `manure` `bulbs` `battle` `beefalo` | 活跃猪人换肥、荧光果、备战物资、牛的照料与倾向。Manure from active pigs, bulbs, supplies and beefalo care. |
 | [cook](../autonomous_wickerbottom/scripts/wicker_command_cook.lua) | `cook` | 按菜单开锅、记批次、收菜和入冰箱。Plan batches and track collection and delivery. |
 | [collect](../autonomous_wickerbottom/scripts/wicker_command_collect.lua) | `collect` | 选择可收物与去处，搬运并复查。Pick up, store and recheck. |
+| [hunt](../autonomous_wickerbottom/scripts/wicker_command_hunt.lua) | `hunt` | 按选定地皮检查讨伐或坚守目标，核对敌人状态。Check targets within the selected tiles. |
 
 - `done` 成功出队，`failed` 记录失败并推进。助手的 `completed` 或 `continue` 留在原订单。取消时猪村、草原和洞穴行程有自己的收尾。普通等待每次最多累计 5 秒，累计达到 120 秒放弃，成功迈出一步会清零。`pasture_manure/manure/bulbs` 使用自己的时限。
 - A worker owns its entire assignment. A helper can complete a subtask without releasing the order. Immediate controls include `status/cancel/online/swap/home_area/avoid_area`. The independent movement and standby paths use `move/offline/standby/end_standby`. The head remains resumable through movement.
@@ -246,7 +251,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  B["Worker dispatch · 单个候选<br/>One admitted option"] --> O["指令 · Orders<br/>移动、待机、六个执行器"]
+  B["Worker dispatch · 单个候选<br/>One admitted option"] --> O["指令 · Orders<br/>移动、待机、七个执行器"]
   B --> E["紧急 · Survival<br/>复活、避险、保温、照明"]
   B --> A["自主 · Household<br/>家务与个人需求"]
   O --> H["共享工作接口 · House<br/>工具、库存、容器、动作"]
@@ -261,18 +266,18 @@ flowchart TD
   H --> S["原版步骤或显式等待与终态<br/>Step / wait / completion"]
 ```
 
-以下按正式分派列出全部 **51 个任务 ID**。指令内部的 17 个 `kind` 共用 `player_order`，无需在主脑重复一套执行逻辑。The table covers all 51 scheduling options. The 17 Guide jobs are subtypes of one option.
+以下按正式分派列出全部 **54 个任务 ID**。指令内部的 18 个 `kind` 共用 `player_order`，无需在主脑重复一套执行逻辑。The table covers all 54 scheduling options. The 18 Guide jobs are subtypes of one option.
 
 | 范围 / Domain | 调度 ID / Scheduler IDs | 下游 / Worker or result |
 |---|---|---|
-| 指挥 / Commands | `force_move` `standby` `player_order` | Orders.Move / Standby / Work |
+| 指挥 / Commands | `force_move` `standby` `player_order` `follow` | Orders.Move / Standby / Work / Follow |
 | 死亡、火与环境 / Ghost and exposure | `survive_ghost` `survive_fire` `survive_brightshade` `survive_dark` `survive_cold` `survive_hot` | Ghost.Work、Survival.Emergency、Books.Emergency。等待复活结束、脱离伤害或补足防护。 |
-| 追击和袭击 / Threats | `survive_pursuit` `survive_pond_animals` `giant_raid` `hound_shelter` `werepig_withdraw` `retreat_recover` | Pond、Combat、Retreat、Raid、Resources。判断威胁与应急进食、撤离、复查安全并回营。 |
+| 追击和袭击 / Threats | `survive_pursuit` `survive_pond_animals` `survive_mutant_bird` `giant_raid` `hound_shelter` `werepig_withdraw` `retreat_recover` | Pond、Combat、Retreat、Raid、Resources。判断威胁与应急进食、撤离、复查安全并回营。 |
 | 个人需求 / Personal | `emergency_ration` `self_meal` `forage_supplies` `treat_injury` `recover_sanity` | Meals、Rations、Survival、Medicine。优先实际可用的补给，复查对应体征。 |
 | 准备 / Preparation | `prepare_survival` `repair_gear` `season_gear` `prepare_walking_cane` `pack_rations` `equip_backpack` `flingomatic` | WetCold → Summer → Survival，Repair、Cane、Rations、Backpack、Flingomatic。 |
 | 农林 / Fields and trees | `farm` `fertilize_field` `fertilize_transplant` `timber_cleanup` `tend` `harvest` | Farm、Water、Nutrients、Resources、Timber。按地块轮次、植物状态、成熟度复查。 |
 | 读书与资源 / Books and resources | `read_book` `harvest_book` `resources` `gather` `bulb_expedition` | Books、BookHarvest、Resources、House.pickup、BulbExpedition。处理读书后产物和跨区补给。 |
-| 食物与仓储 / Kitchen and storage | `dragonpie` `recover_pot` `collect_dishes` `store` `food_storage` `tidy_ground` | Dragonpie、PartialPot、Cooking、Storage、FoodStorage。区分锅内、背包、容器和地面归属。 |
+| 食物与仓储 / Kitchen and storage | `dragonpie` `recover_pot` `collect_dishes` `store` `food_storage` `tidy_ground` `recover_stolen` | Dragonpie、PartialPot、Cooking、Storage、FoodStorage。区分锅内、背包、容器和地面归属。 |
 | 牛、交易与回家 / Animals and travel | `feed_beefalo` `care_beefalo` `close_pen` `bird_trade` `gold_trade` `scout_pig_king` `return_home` | Feed、Care、Trade、House.homeward。观察喂养、栏门、交换产物和归家位置。 |
 
 [全部分派 / runTask](../autonomous_wickerbottom/scripts/wicker_worker_dispatch.lua) · [自主观察 / House](../autonomous_wickerbottom/scripts/wicker_housework.lua) · [远行 / Resources](../autonomous_wickerbottom/scripts/wicker_resources.lua) · [书籍 / Books](../autonomous_wickerbottom/scripts/wicker_books.lua)

@@ -77,5 +77,17 @@ end
 -- Only used by standalone previews and older clients without a server catalog.
 Oracle.DefaultCookers={"cookpot","archive_cookpot"}
 
+-- Recipe changes can alter competition for every combination in one
+-- cooker. An ingredient definition change affects only sets containing it.
+function Oracle.Invalidate(cooker,ingredient)
+    for key in pairs(memo) do
+        local pot,items=key:match("^([^|]+)|(.+)$")
+        if (not cooker or cooker==pot) and
+            (not ingredient or (","..items..","):find(","..ingredient..",",1,true)) then
+            memo[key],size=nil,size-1
+        end
+    end
+end
+
 function Oracle.Reset() memo,size={},0 end
 return Oracle

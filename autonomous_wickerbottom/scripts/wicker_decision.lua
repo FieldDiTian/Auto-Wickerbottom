@@ -30,6 +30,8 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
         local function skip(why)
             if rejected then rejected[#rejected+1]={id=id,reason=why} end
         end
+        local origin=s.provenance and s.provenance(s,id,target,reason)
+        if s.provenance and not origin then return skip("no_goal_source") end
         if s.chore and id==s.chore.id then s.choreObserved=true end
         local travel = target and target.distance or 0
         if s.holdShelter and tier<4 and not Tasks.ShelterExempt(id,target)
@@ -80,7 +82,7 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
         elseif tier<=2 and not returning and not Tasks.Flag(id,"foodReserveExempt") and s.foodSeconds<=eta+homeward+8 then
             return skip("food_reserve")
         end
-        local option = {id=id, tier=tier, urgency=urgency, eta=eta, cost=cost,risk=risk,
+        local option = {id=id, origin=origin, tier=tier, urgency=urgency, eta=eta, cost=cost,risk=risk,
             goal=goal, reason=reason, target=target, estimateKey=estimateKey,score=urgency - math.min(eta/15, 12) - 10*(risk or 0)}
         for k,v in pairs(Tasks.OptionFields(id,s) or {}) do option[k]=v end
         if travelCost and tier<=2 then

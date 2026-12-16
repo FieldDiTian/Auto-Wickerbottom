@@ -11,7 +11,6 @@ task = TheWorld:DoPeriodicTask(.1, function()
     if player and player.HUD and player:IsValid() then
         if not ready then
             ready = true
-            if not manual then TheCamera:SetDistance(44) end
             print("[WickerTest] IN_WORLD " .. player.prefab)
         end
         if not identified and survivor=="wilson" and player.prefab=="wilson" then

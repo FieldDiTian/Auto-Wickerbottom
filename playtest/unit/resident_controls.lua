@@ -73,6 +73,18 @@ assert(actions.WICKER_PACK.fn({doer=user,target=bot}) and wire:find("twigs"))
 handlers.slot(user,ticket,1,1,400,false);assert(twig.owner==bot)
 handlers.slot(user,ticket,1,1,501,false);assert(twig.owner==user and bag.active==twig and not pack:GetItemInSlot(1))
 handlers.slot(user,ticket,1,2,0,false);assert(twig.owner==bot and pack:GetItemInSlot(2)==twig and not bag.active)
+-- A partial merge cannot take more than the free stack capacity.
+local more=item(509,"twigs")
+bag.active,more.owner=more,user
+local held,stored=5,38
+more.components.stackable={StackSize=function()return held end,Get=function(_,n) held=held-n;return n end}
+twig.components.stackable={StackSize=function()return stored end,CanStackWith=yes,RoomLeft=function()return 40-stored end,
+    Put=function(_,n) stored=stored+n end}
+handlers.slot(user,ticket,1,2,501,false)
+assert(stored==40 and held==3 and bag.active==more and pack:GetItemInSlot(2)==twig)
+handlers.slot(user,ticket,1,2,501,false)
+assert(stored==40 and held==3)
+twig.components.stackable=nil
 local leaf=item(503,"cutgrass");bag.active=leaf;leaf.owner=user
 handlers.slot(user,ticket,1,2,503,false);assert(twig.owner==bot,"a click must match the slot the player saw")
 handlers.slot(user,ticket,1,2,501,false);assert(pack:GetItemInSlot(2)==leaf and bag.active==twig,"swap with the cursor")

@@ -20,6 +20,9 @@
 | 感知 / Sensing | `robot/kernel`, `robot/vitals`, `robot/perception`, `wicker_stock` | 身体、近期趋势、装备、库存与变更事件。Reading cached counts never commits a transfer. |
 | 仲裁 / Arbitration | `robot/homeostasis`, `robot/arbitration`, `robot/governor` | 本轮谁能下令、是否中断、是否重算。One verdict applies to continued actions, ranking and admission. |
 | 观察 / Observation | `robot/observation`, `wicker_housework`, `robot/task_inputs` | 紧急或普通快照、候选目标和唤醒条件。The observation is valid for this pass only. |
+| 知识 / Knowledge | `robot/rule`, `robot/knowledge`, `robot/causes`, `robot/guide_index` | 手册 ID 提供线索，配方与可见组件决定当前可用性。Only verified drops count toward stock. |
+| 世界模型 / Scene | `robot/world`, `robot/atlas`, `robot/transition` | 区分背包、容器、在途、地面和预留。地图按存档与分片隔离。Search updates independent scalar copies. |
+| 任务分解和搜索 / Search | `robot/goals`, `robot/schedule`, `robot/executive`, `robot/supply`, `robot/nutrition`, `robot/proposal`, `robot/htn`, `robot/goap` | 先查来源和权限，再用 HTN 展开可选方法，按成本从小到大搜索。Only the first step binds to a live worker. |
 | 规划 / Planning | `robot/planning`, `wicker_decision`, `robot/tasks` | 估算、绑定、排序、准入与抢占。每个任务和别的任务不一样的地方都登记在 `robot/tasks`：优先级、指南期间能否开始、插队与打断、绑定对象、完成目标、未被提出时是否仍有效或该暂停、遇险时怎样处理手上的目标、唤醒签名。Produces choices without submitting game actions. |
 | 任务状态 / Task state | `wicker_task_state` | 当前任务、暂停断点、等待、退避、步骤编号。Only a matching step token can report a result. |
 | 调度与分派 / Execution | `wicker_brain`, `wicker_worker_dispatch` | 主循环协调各层，把入选任务交给对应技能。每个任务由谁执行、哪一步原版动作算完成，登记在 `wicker_worker_dispatch`。The worker owns its sequence, recovery and completion test. |
@@ -27,13 +30,13 @@
 | 战斗 / Combat | `wicker_combat_response`、`wicker_combat`、`wicker_combat_duel`、`wicker_combat_group`、`wicker_combat_movement`、`wicker_combat_targets`、`wicker_combat_gear` | `wicker_command_hunt` 按原版地皮选敌。讨伐登记地皮上的目标，驻守登记在地皮上锁定奶奶的敌人。`Combat.Work` 只选一次战术，等待和拒战都结束本轮。拒战后由 `wicker_retreat` 找路线。单挑、群战、协战与指令共用 20% 撤退线。跟随与普通待机由 `wicker_combat_assist` 选协战目标。 / Tile orders select targets. Combat chooses one tactic per decision. Retreat handles routing. Movement reads actual run speed after equipment changes. |
 | 物品归属 / Claims | `wicker_pig_claims`, `wicker_order_delivery` | 投料、产物和战利品按实际掉落和堆叠归属。库存核对转出与转入数量，交付模块复核当前订单再记账。Only the active order receives credit after a verified transfer. |
 | 植物分类 / Plants | `wicker_garden` | 采收、挖掘、补肥和收纳共用植物与肥料分类。Orchard reach is 40 units. Berry fertilization retains its 48-unit reach. |
-| 经验 / Feedback | `wicker_history`, `robot/learning`, `components/wicker_experience` | 世界保存有上限的统计。Prediction may change costs, never safety or ownership. |
+| 经验 / Feedback | `robot/estimates`, `wicker_history`, `robot/learning`, `components/wicker_experience` | 世界保存有上限的统计。Prediction may change costs, never safety or ownership. |
 
 **每轮调用顺序 / Tick order**
 
 1. `Brain.Step → Survival.Danger → Kernel.Sense → Arbitration.Resolve`。先判断安全和指令，再决定是否沿用当前动作。An active veto forces a fresh decision.
 2. `Observation.Build → Planning.Rank → Actuator.UpdateStep → Planning.Sequence`。上一动作的结果先核实，再决定谁能接手。The new candidates provide the context for checking the previous result.
-3. `Machine.Consider → Dispatch.Run → worker.Work`。家务与指南执行器使用同一个工作上下文。The worker chooses a step, a wait or an explicit terminal result.
+3. `Schedule.Next → Machine.Consider → Dispatch.Run → worker.Work`。家务与指南执行器使用同一个工作上下文。The worker chooses a step, a wait or an explicit terminal result.
 4. `wicker_native_actions → Actuator.Submit → DST → Machine.Result`。在已打开的箱子里即时转移、锅具开煮和已由建造菜单提交的动作另有确认路径。See diagrams 09–11 for native callbacks, direct transfers and interruptions.
 
 <a id="arbitration"></a>

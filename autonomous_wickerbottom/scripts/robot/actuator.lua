@@ -205,6 +205,17 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     local point=action.wickerSpringBank or action.target and action.target:GetPosition() or action:GetActionPoint()
     local trace={guid=action.target and action.target.GUID or action.invobject and action.invobject.GUID,
         x=point and point.x,z=point and point.z,item=action.invobject and action.invobject.prefab}
+    local proposal=not detour and self.house.proposal
+    if proposal then
+        trace.proposal=proposal
+        -- If a worker equips or fetches first, do not teach that cost as
+        -- a successful chop, harvest or delivery.
+        if proposal.action and proposal.action:upper()~=action.action.id and self.observation.world then
+            trace.proposal={method=proposal.method,first=proposal.first,order=proposal.order,point=proposal.point,
+                estimate=require("robot/estimates").Key(action.action.id.."/"..(name or "-"),self.observation.world,
+                    self.observation.home,point)}
+        end
+    end
     local token=m:BeginStep(action.wickerStep or action.action.id,name,distance(actor,action),trace,action.action.id)
     require("wicker_recorder").Note("action",{token=token,action=action.action.id,step=action.wickerStep,
         target=name,guid=target and target.GUID,x=trace.x,z=trace.z,item=trace.item,detour=detour~=nil,
@@ -436,6 +447,12 @@ function Actuator:UpdateStep(context,now)
     if not ok and result=="confirm" then why=a.wickerMissingEffect or "expected change missing" end
     local changed=not ok and changedWorld(self.actor,flight.originalTarget,a)
     if changed and not a.wickerMissingEffect then why=changed end
+    if flight.trace and flight.trace.proposal then
+        local status=ok and "confirmed" or (changed or replaced) and "intervention" or "failed"
+        require("robot/proposal").Result(TheWorld.components.wicker_experience,flight.trace.proposal,status,
+            math.max(0,GetTime()-m.pending.started),why)
+        flight.trace.proposal.settled=true
+    end
     if why=="timeout" and flight.timeout then flight.timeout() end
     local id=m.current.id
     -- Changing or cancelling a post invalidates its walk, including

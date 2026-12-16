@@ -170,6 +170,7 @@ local function plan(s,now,ranked,rejected,checks,chosen)
     local candidates={}
     for i,o in ipairs(ranked) do
         local row=fields(o,"id tier priority score eta risk cost reason goal travelPenalty continues deferred")
+        row.origin=o.origin
         row.status=o==chosen and "dispatch" or checks[o] or "not_reached"
         local t=o.target
         if type(t)=="table" then

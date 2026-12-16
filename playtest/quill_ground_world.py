@@ -32,7 +32,10 @@ for w in windows where w[kCGWindowOwnerPID as String] as? Int == pid && w[kCGWin
     result = subprocess.run(["/usr/bin/swift", "-", str(pid)], text=True, input=source, capture_output=True, check=True)
     window = result.stdout.strip()
     if not window.isdecimal():
-        raise RuntimeError(f"No visible DST window for test client {pid}")
+        # A player can minimize the private window while we check the RPC.
+        # Never raise it, switch desktops or capture a different client.
+        print(f"SKIP {output.name} (test window is not visible)", flush=True)
+        return
     subprocess.run(["/usr/sbin/screencapture", "-x", "-o", "-t", "jpg", "-l", window, str(output)], check=True)
 
 
@@ -225,6 +228,7 @@ def run(auto_close=False, actions=False, feedback=False, combat=False):
             return result
         command(server, "local w=TheWorld; assert(not w.components.wicker_survivor.actor); w:PushEvent('ms_setphase','day'); local p=AllPlayers[1]; local pt=p:GetPosition(); SpawnPrefab('researchlab4').Transform:SetPosition(pt.x+1,0,pt.z); for _,v in ipairs({'papyrus','papyrus','nightmarefuel','nightmarefuel','featherpencil','reviver'}) do p.components.inventory:GiveItem(SpawnPrefab(v)) end")
         send(client, (PROJECT/"playtest/fixtures/quill_ground.lua").read_text())
+        expect(client_log, r"CAMERA [\d.]+")
         command(client, "Q=WICKER_QUILL_TEST; Q.when(Q.craft,22)")
         expect(client_log, "CRAFT guide and paper separately")
         capture_window(client.pid, root/"crafted-guide-and-paper.jpg")

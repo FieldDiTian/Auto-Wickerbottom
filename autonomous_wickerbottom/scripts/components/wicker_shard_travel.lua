@@ -333,6 +333,8 @@ function Travel:Hear(id,session,isCave,epoch,owner,ports,summoned,x,z,recallId,d
     if not ok or type(links)~="table" then return end
     id=tostring(id)
     self.knownShards[id]=true
+    local atlas=self.inst.components.wicker_survivor.atlas
+    if atlas and atlas.peers and atlas.peers[id] and atlas.peers[id].session~=session then atlas.peers[id]=nil end
     local reply
     local checking=type(probe)=="string" and probe~="" and owner==id
     if checking and self.initialReady and self.durable>=self.epoch and self.epoch<=epoch and not self:OwnsPlayer() then
@@ -425,6 +427,7 @@ function Travel:UsePortal(actor,portal,trip)
         self.epoch=self.epoch+1
         self.owner=dest
         self.outbox={epoch=self.epoch,to=dest,destSession=peer.session,migration=migration,player=record,trip=trip,
+            atlas=require("robot/atlas").Export(self.inst),
             craftPermissions=s.craftPermissions or {},preferredDishes=s.preferredDishes or {}}
         self.trip,self.arrival,self.requested=nil,nil,nil
         if s.machine then
@@ -466,6 +469,9 @@ function Travel:Receive(payload)
     if d.epoch<self.epoch then return true end
     if d.epoch==self.epoch then return self.durable>=d.epoch end
     if self.owner~=origin or self.inst.components.wicker_survivor.actor or self.incoming or self.firstSpawn then return false end
+    if d.atlas and d.migration then
+        require("robot/atlas").Receive(self.inst,origin,d.migration.sessionid,d.atlas)
+    end
     if d.craftPermissions then self.inst.components.wicker_survivor.craftPermissions=d.craftPermissions end
     if d.preferredDishes then self.inst.components.wicker_survivor.preferredDishes=d.preferredDishes end
     if d.vacated then
