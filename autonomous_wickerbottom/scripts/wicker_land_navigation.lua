@@ -405,6 +405,11 @@ function Nav.Plan(actor,a,cache,shortOnly)
         if danger then return nil,"unsafe destination: "..danger,dest end
     end
     local reach=id=="WALKTO" and 0 or nativeReach(actor,a,target)
+    -- A spin can pin her on a tile where even a zero-length walk is
+    -- rejected. For a checked staff escape only the landing needs footing.
+    if id=="BLINK" and a.wickerStep=="DUEL_MOON_BLINK" and a.wickerDuelTarget
+        and a.wickerLanding and closeEnough(dest,a.wickerLanding,.01) and reach>0 and closeEnough(from,dest,reach)
+        and Nav.Leg(actor,dest,dest) and not map:IsGroundTargetBlocked(dest) then return end
     if reach>0 and closeEnough(from,dest,reach) and Nav.Leg(actor,from,from) then return end
     -- Standing just outside a solid target's reach, the native action takes
     -- the last half step itself; a waypoint there would only repeat.

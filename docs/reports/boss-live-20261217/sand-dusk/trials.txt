@@ -1,0 +1,150 @@
+## antlion_448652337
+World generated on build 768513 with save version: 5.27, using seed: 448652337
+[Champion] ARENA antlion dusk surface summer dusk -244.00 -264.00
+[Champion] SAND trader 106242.00 118207.00 118226.00 118229.00 true true
+[Champion] HUNT antlion 118207.00 true 已接单 / Accepted · #1 讨伐 / Hunt · 已击败 0 / 0 defeated
+[Wickerbot] TASK player_order step cause=native action completed confirmed=1 action=ANTLION_ARMOR run=2 target=armorruins day=1
+[Champion] SAND accept 118207.00 true freeze
+[Champion] SAND give 118207.00 118229.00 true 1.00 1.00
+[Wickerbot] TASK player_order step cause=native action completed confirmed=2 action=ANTLION_TRIBUTE run=2 target=antlion day=1
+[Champion] SAND angry 118207.00 false true
+[Champion] FIELD target 118207.00 antlion 6000.00 true
+[Champion] PHASE 1.00 1.00 antlion 3 hp=125
+[Champion] SAND target 118207.00 wickerbottom 14.20
+[Champion] SIGHT 16.87 deserthat false true 6.00 true
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=5 action=DUEL_LIGHT run=3 target=wormlight day=1
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 5932.00 true 18.73
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 5864.00 true 19.20
+[Champion] LIGHT wormlight_light 0.93 true 1.54
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 5796.00 true 19.67
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 5728.00 true 20.13
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 5660.00 true 20.60
+[Champion] SIGHT 20.87 deserthat true true 6.00 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 5592.00 true 21.07
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 5524.00 true 22.50
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 5456.00 true 22.97
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 5388.00 true 23.43
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 5320.00 true 23.90
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 5252.00 true 24.37
+[Champion] SIGHT 24.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 5184.00 true 26.20
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 5116.00 true 26.67
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 5048.00 true 27.13
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 4980.00 true 27.60
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 4912.00 true 28.07
+[Champion] SIGHT 28.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 4844.00 true 30.67
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 4776.00 true 31.13
+[Champion] SIGHT 32.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 4708.00 true 34.00
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 4640.00 true 34.47
+[Champion] SIGHT 36.87 deserthat true true 6.00 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 4572.00 true 37.07
+[Champion] SIGHT 40.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 4504.00 true 42.10
+[Champion] SIGHT 44.87 deserthat true true 6.00 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 4436.00 true 44.93
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 4368.00 true 45.40
+[Champion] SIGHT 48.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 4300.00 true 52.07
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 4232.00 true 52.53
+[Champion] SIGHT 52.87 deserthat true true 7.50 true
+[Champion] SIGHT 56.87 deserthat true true 7.50 true
+[Champion] SIGHT 60.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 4164.00 true 61.23
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 4096.00 true 61.70
+[Champion] SIGHT 64.87 deserthat true true 7.50 true
+[Champion] SIGHT 68.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 4028.00 true 70.37
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 3960.00 true 70.83
+[Champion] SIGHT 72.87 deserthat true true 6.00 true
+[Champion] SIGHT 76.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 3892.00 true 79.47
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 3824.00 true 79.93
+[Champion] SIGHT 80.87 deserthat true true 7.50 true
+[Champion] SIGHT 84.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 3756.00 true 86.67
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 3688.00 true 87.13
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 3620.00 true 87.60
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 3552.00 true 88.07
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 3484.00 true 88.53
+[Champion] SIGHT 88.87 deserthat true true 7.50 true
+[Champion] SIGHT 92.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 3416.00 true 95.03
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 3348.00 true 95.50
+[Champion] SIGHT 96.87 deserthat true true 7.50 true
+[Champion] SIGHT 100.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 3280.00 true 104.30
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 3212.00 true 104.77
+[Champion] SIGHT 104.87 deserthat true true 7.50 true
+[Champion] SIGHT 108.87 deserthat true true 6.00 true
+[Champion] SIGHT 112.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 3144.00 true 113.43
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 3076.00 true 113.90
+[Champion] SIGHT 116.87 deserthat true true 7.50 true
+[Champion] SIGHT 120.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 3008.00 true 122.53
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 2940.00 true 123.00
+[Champion] SIGHT 124.87 deserthat true true 7.50 true
+[Champion] SIGHT 128.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 2872.00 true 129.73
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 2804.00 true 130.20
+[Champion] SIGHT 132.87 deserthat true true 7.50 true
+[Champion] SIGHT 136.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 2736.00 true 138.83
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 2668.00 true 139.30
+[Champion] SIGHT 140.87 deserthat true true 7.50 true
+[Champion] SIGHT 144.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 2600.00 true 146.07
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 2532.00 true 146.53
+[Champion] SIGHT 148.87 deserthat true true 7.50 true
+[Champion] SIGHT 152.87 deserthat true true 6.00 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 2464.00 true 152.97
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 2396.00 true 153.43
+[Champion] SIGHT 156.87 deserthat true true 7.50 true
+[Champion] SIGHT 160.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 2328.00 true 162.03
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 2260.00 true 162.50
+[Champion] SIGHT 164.87 deserthat true true 7.50 true
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 2192.00 true 169.23
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 2124.00 true 169.70
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 2056.00 true 178.37
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 1988.00 true 178.83
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 1920.00 true 187.70
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 1852.00 true 188.17
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 1784.00 true 196.83
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 1716.00 true 197.30
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 1648.00 true 206.00
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 1580.00 true 206.47
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 1512.00 true 213.27
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 1444.00 true 213.73
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 1376.00 true 222.33
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 1308.00 true 222.80
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 1240.00 true 229.50
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 1172.00 true 229.97
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 1104.00 true 236.53
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 1036.00 true 237.00
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 968.00 true 243.57
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 900.00 true 244.03
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 832.00 true 250.73
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 764.00 true 251.20
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 696.00 true 259.87
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 628.00 true 260.33
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 560.00 true 268.90
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 492.00 true 269.37
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 424.00 true 276.00
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 356.00 true 276.47
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 288.00 true 283.07
+[Champion] FIELD damage 118207.00 wickerbottom -68.00 220.00 true 283.53
+[Champion] FIELD damage 118207.00 wickerbottom -57.73 162.27 true 290.00
+[Champion] FIELD damage 118207.00 wickerbottom -57.73 104.55 true 290.47
+[Champion] FIELD damage 118207.00 wickerbottom -57.66 46.88 true 297.20
+[Champion] FIELD death 118207.00 true 297.67
+[Champion] FIELD damage 118207.00 wickerbottom -57.66 0.00 true 297.67
+[Champion] SAND end 106242.00 118207.00 true
+[Champion] WEAPONS hambat:4,nightsword:85
+[Champion] TRIAL 1.00 boss=antlion arena=surface scene=dusk surface_full=true surface_fatal=true surface_hits=89 surface_other=0 ant_tribute=true hunt_marked=true hunt_kills=1 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=297.7 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=summer phase_start=dusk phase_end=day precipitation=false defeated=1 required=1 resets=0 adds=false temp_min=8 temp_max=25 outcome=win phase=1 time=298 hp_lost=0 lowest=125 temp_meals=0 food_used=1 food_delta=1 healed=0 book_uses_delta=0 dark=false   worn=deserthat kit=hambat,nightsword,armorruins,ruinshat,armorruins,ruinshat,cane,minerhat,heatrock,heatrock books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=295s/hp0/hits0/given89 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by= commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:4/231,nightsword:85/5780 steps=DUEL_LIGHT,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source 36d2e0a2e113c3f733037d1f7f49c8b89634fb258fdedc8f8ad1ab5e01705310
+Audit win

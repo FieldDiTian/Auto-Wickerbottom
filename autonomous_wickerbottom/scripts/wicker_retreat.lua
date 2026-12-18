@@ -103,6 +103,12 @@ local function sight(house,threat,pondEscape)
             if Raid.Destructive(v) then
                 scene.giants[#scene.giants+1]=v:GetPosition()
                 hazard(v,18)
+                if watchFire and v.prefab=="antlion" and c.combat and c.combat.target==actor then
+                    -- A sand ring may only permit lateral steps. Keep the usual
+                    -- evacuation radius unless actively escaping flames.
+                    scene.hazards[#scene.hazards].sandRing=true
+                    scene.sandRing=true
+                end
             end
             if alive and v~=shadeThreat and not v:HasTag("brightmare_gestalt") and (v==threat or Pursuit.Active(actor,v))
                 and not (c.sleeper and c.sleeper:IsAsleep()) and not (c.freezable and c.freezable:IsFrozen()) then
@@ -167,7 +173,8 @@ local function corridor(scene,p,from)
         -- In a spreading base fire, escaping one burning structure may mean
         -- passing closer to another already touching the survivor.
         if not (scene.leavingFlames and v.fire and at<=v.radius+.1) then
-            if nearestToSegment(a,p,v.pos)<math.min(v.radius,at)-.15 or p:Dist(v.pos)<math.min(v.radius,at+.3) then return false end
+            local radius=scene.leavingFlames and v.sandRing and 3.5 or v.radius
+            if nearestToSegment(a,p,v.pos)<math.min(radius,at)-.15 or p:Dist(v.pos)<math.min(radius,at+.3) then return false end
         end
     end
     for _,v in ipairs(scene.chasers) do
@@ -194,11 +201,12 @@ local function fireClearance(scene,p)
     return gap
 end
 
-local function fireExits(scene,p,needed)
+local function fireExits(scene,p,needed,step)
+    step=step or 3
     local exits=0
     for i=0,7 do
         local a=i*math.pi/4
-        local q=Vector3(p.x+3*math.cos(a),0,p.z+3*math.sin(a))
+        local q=Vector3(p.x+step*math.cos(a),0,p.z+step*math.sin(a))
         if corridor(scene,q,p) then
             exits=exits+1
             if exits==needed then break end
@@ -306,6 +314,9 @@ local function choose(house,mode,home,scene,state)
             local gap=fireClearance(scene,p)
             if gap<fireClearance(scene,here)+.5 then return end
             local exits=fireExits(scene,p)
+            if exits==0 and scene.leavingFlames and scene.sandRing and gap>0 then
+                exits=fireExits(scene,p,1,2)
+            end
             if exits<(scene.leavingFlames and 1 or 2) then return end
             score=4*math.min(3,gap)+.3*exits+math.min(6,clearance(scene.chasers,p))
         elseif mode=="escape" then
@@ -371,7 +382,9 @@ local function choose(house,mode,home,scene,state)
     -- evacuation or a sprint to actual light can require a longer leg.
     local radii=mode=="shelter" and {8,17,25}
         or (mode=="raid" or scene.escapeToLight) and {24,14,8,4}
-        or (mode=="escape" or mode=="pond") and {4,7,10} or {12,7,3.5}
+        or (mode=="escape" or mode=="pond") and {4,7,10}
+        or mode=="fire" and scene.sandRing and scene.leavingFlames and {12,7,3.5,2.25}
+        or {12,7,3.5}
     if mode=="escape" then
         local fire=scene.refuge or scene.escapeToLight and house.nightHearth
         if fire and fire:IsValid() and (scene.escapeToLight or here:DistSq(fire:GetPosition())<=8^2) then
@@ -499,6 +512,9 @@ local function raidDetour(house,scene,home,state)
 end
 
 local function walk(house,leg,home,threat)
+    -- If ExitStep found no clear side lane, keep the fallback escape.
+    local checkTwins=(leg.mode=="escape" or leg.mode=="raid" or leg.mode=="raid_detour")
+        and not (TheWorld.state.isday and require("wicker_combat_twins").Departing(house.actor))
     if leg.mode=="escape" or leg.mode=="pond" or leg.mode=="raid" or leg.mode=="raid_detour" then
         Movement.Equip(house,require("wicker_combat_gear").Cane(house))
     end
@@ -513,6 +529,10 @@ local function walk(house,leg,home,threat)
     a.wickerRetreat=leg
     local nextCheck=0
     a.validfn=function()
+        if checkTwins and TheWorld.state.isday and require("wicker_combat_twins").Departing(house.actor) then
+            leg.changed=true
+            return false
+        end
         if leg.changed or (leg.mode=="raid" or leg.mode=="raid_detour" or leg.gate) and not (TheWorld.components.wicker_survivor.retreat or {}).raid then return false end
         if leg.gate and (not leg.gate:IsValid() or leg.crossing and not leg.gate._isopen:value()) then
             leg.changed=true
@@ -648,6 +668,7 @@ function Retreat.PondEscape(house,home)
 end
 
 function Retreat.Escape(house,threat,home)
+    if TheWorld.state.isday and require("wicker_combat_twins").ExitStep(house) then return true end
     local st=episode()
     st.lastDanger=now()
     local scene=sight(house,threat)
@@ -684,6 +705,7 @@ end
 
 function Retreat.Work(house,plan,raidSupplies,returnGear)
     if not plan then return false end
+    if TheWorld.state.isday and require("wicker_combat_twins").ExitStep(house) then return true end
     local st=episode()
     local scene=sight(house)
     if plan.id=="giant_raid" then

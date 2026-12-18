@@ -42,11 +42,24 @@ end
 
 local function saddle(h)
     local best,bestItem,bestName
+    local options={}
     local rank={use=3,pickup=2,fetch=1}
     for _,name in ipairs({"saddle_basic","saddle_war","saddle_race","saddle_shadow","saddle_wathgrithr"}) do
         local method,item=supplies(h,name,true)
-        if method=="use" then return method,item,name end
+        if method then
+            local site=method=="fetch" and item.components.inventoryitem.owner or method=="pickup" and item or nil
+            options[#options+1]={id=name.."/"..item.GUID,kind=method,entity=site,item=item,name=name,
+                action=method=="use" and "SADDLE" or method=="pickup" and "PICKUP" or "FETCH"}
+        end
         if method and (not best or rank[method]>rank[best]) then best,bestItem,bestName=method,item,name end
+    end
+    if h.context and h.context.world then
+        if Knowledge.Plan(h,"saddle_basic") then
+            options[#options+1]={kind="craft",name="saddle_basic",action="BUILD",penalty=12}
+        end
+        local chosen=require("robot/methods").Select(h,h.context,"saddle",options,nil,false)
+        if chosen then return chosen.kind,chosen.item,chosen.name end
+        return
     end
     if best then return best,bestItem,bestName end
     if Knowledge.Plan(h,"saddle_basic",false,true) then return "craft",nil,"saddle_basic" end
@@ -153,38 +166,41 @@ function Care.Observe(h,s)
     if mount and mount.prefab=="beefalo" then return mounted(h,s,mount) end
     if h.careRide then h.nextBeefaloRide=GetTime()+TUNING.SEG_TIME;h.careRide=nil end
     if mount or not s.home or s.need or s.hounds or not TheWorld.state.isday then return end
+    s.careOptions={}
+    local function include(p) s.careOptions[#s.careOptions+1]=p end
     for _,cow in ipairs(h.nearby) do
         if cow.prefab=="beefalo" and h:available(cow) and Care.Resident(h,cow) and Forage.SafePoint(h.actor,cow:GetPosition()) then
             local pen,blocked=Pen.Find(h,cow)
             if not blocked and (not pen or Pen.Safe(h,pen)) then
                 if brushDue(cow) then
                     local method,item=supplies(h,"brush")
-                    if method then return target(h,cow,"brush",method,item,pen) end
+                    if method then include(target(h,cow,"brush",method,item,pen)) end
                 end
                 if snackNeeded(h,cow,s.counts) then
                     local method,item,name=snack(h,cow)
                     if method then
                         local p=target(h,cow,"snack",method,item,pen)
                         p.name=name
-                        return p
+                        include(p)
                     end
                 end
                 if (not h.nextBeefaloRide or GetTime()>=h.nextBeefaloRide) and wantsRide(h,cow,s.counts)
                     and (Training.Goal(cow) or s.feedPotState~="ready") then
                     local r=cow.components.rideable
-                    if r:IsSaddled() and r.canride and r:TestObedience() then return target(h,cow,"mount","use",nil,pen) end
+                    if r:IsSaddled() and r.canride and r:TestObedience() then include(target(h,cow,"mount","use",nil,pen)) end
                     if not r:IsSaddled() and r.saddleable and (Training.Goal(cow) or r:TestObedience()) then
                         local method,item,name=saddle(h)
                         if method then
                             local p=target(h,cow,"saddle",method,item,pen)
                             p.name=name
-                            return p
+                            include(p)
                         end
                     end
                 end
             end
         end
     end
+    return s.careOptions[1]
 end
 
 -- The stock brushable emits this before the beefalo applies its own

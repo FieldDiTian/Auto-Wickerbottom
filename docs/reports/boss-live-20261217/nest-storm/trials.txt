@@ -1,0 +1,140 @@
+## moose_2126354111
+World generated on build 768513 with save version: 5.27, using seed: 2126354111
+[Champion] ARENA moose baseline surface spring day 23.00 -172.00
+[Champion] FIELD target 117058.00 moose 6000.00 true
+[Champion] PHASE 1.00 1.00 moose 0 hp=125
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 5932.00 true 1.00
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 5864.00 true 2.47
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 5796.00 true 2.90
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 5728.00 true 3.47
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 5660.00 true 3.93
+[Champion] NEST hatch 117059.00 117063.00 525.00
+[Champion] NEST hatch 117059.00 117064.00 525.00
+[Champion] NEST hatch 117059.00 117065.00 525.00
+[Champion] NEST hatch 117059.00 117066.00 525.00
+[Champion] NEST hatch 117059.00 117067.00 525.00
+[Champion] NEST calls 117059.00 1.00 5.07
+[Champion] NEST bound 117059.00 117058.00 5.00 5.07
+[Champion] NEST calls 117059.00 6.00 5.10
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 5592.00 true 5.70
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 5524.00 true 6.20
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 5456.00 true 6.67
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 5388.00 true 8.70
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 5320.00 true 9.20
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 5252.00 true 9.70
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 5184.00 true 10.17
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 5116.00 true 11.80
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 5048.00 true 12.30
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 4980.00 true 12.77
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 4912.00 true 13.23
+[Champion] HONK 0.00 nightsword true 13.43
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=34 action=DUEL_UNEQUIP run=2 target=nightsword day=1
+[Champion] HONK 14.00 empty true 13.90
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 4844.00 true 14.33
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 4776.00 true 14.80
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 4708.00 true 16.40
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 4640.00 true 16.90
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 4572.00 true 17.37
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 4504.00 true 17.83
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 4436.00 true 19.47
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 4368.00 true 19.97
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 4300.00 true 20.43
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 4232.00 true 20.90
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 4164.00 true 22.50
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 4096.00 true 23.00
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 4028.00 true 23.47
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 3960.00 true 23.93
+[Champion] NEST calls 117059.00 5.00 25.10
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 3892.00 true 25.60
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 3824.00 true 26.07
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 3756.00 true 26.57
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 3688.00 true 27.03
+[Champion] HONK 0.00 nightsword true 27.23
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=67 action=DUEL_UNEQUIP run=2 target=nightsword day=1
+[Champion] HONK 14.00 empty true 27.70
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 3620.00 true 28.13
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 3552.00 true 28.60
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 3484.00 true 30.20
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 3416.00 true 30.67
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 3348.00 true 31.13
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 3280.00 true 31.60
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 3212.00 true 33.30
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 3144.00 true 33.77
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 3076.00 true 34.23
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 3008.00 true 34.70
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 2940.00 true 36.40
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 2872.00 true 36.90
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 2804.00 true 37.37
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 2736.00 true 37.83
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 2668.00 true 39.47
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 2600.00 true 39.97
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 2532.00 true 40.43
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 2464.00 true 40.90
+[Champion] HONK 0.00 nightsword true 41.03
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=101 action=DUEL_UNEQUIP run=2 target=nightsword day=1
+[Champion] HONK 14.00 empty true 41.50
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 2396.00 true 41.93
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 2328.00 true 42.40
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 2260.00 true 43.97
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 2192.00 true 44.40
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 2124.00 true 45.00
+[Champion] NEST calls 117059.00 4.00 45.10
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 2056.00 true 45.47
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 1988.00 true 47.10
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 1920.00 true 47.63
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 1852.00 true 48.13
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 1784.00 true 50.20
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 1716.00 true 50.67
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 1648.00 true 51.13
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 1580.00 true 51.60
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 1512.00 true 53.30
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 1444.00 true 53.77
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 1376.00 true 54.27
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 1308.00 true 54.73
+[Champion] HONK 0.00 nightsword true 54.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=136 action=DUEL_UNEQUIP run=2 target=nightsword day=1
+[Champion] HONK 14.00 empty true 55.40
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 1240.00 true 55.83
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 1172.00 true 56.30
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 1104.00 true 57.87
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 1036.00 true 58.30
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 968.00 true 58.80
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 900.00 true 59.27
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 832.00 true 61.00
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 764.00 true 61.47
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 696.00 true 61.93
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 628.00 true 62.40
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 560.00 true 64.10
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 492.00 true 64.60
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 424.00 true 65.07
+[Champion] NEST calls 117059.00 3.00 65.10
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 356.00 true 65.53
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 288.00 true 67.23
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 220.00 true 67.77
+[Champion] FIELD damage 117058.00 wickerbottom -68.00 152.00 true 68.27
+[Champion] HONK 0.00 nightsword true 68.83
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=171 action=DUEL_UNEQUIP run=2 target=nightsword day=1
+[Champion] HONK 14.00 empty true 69.30
+[Champion] FIELD damage 117058.00 wickerbottom -59.12 92.88 true 69.73
+[Champion] FIELD damage 117058.00 wickerbottom -59.12 33.75 true 70.20
+[Champion] FIELD death 117058.00 true 71.80
+[Champion] FIELD damage 117058.00 wickerbottom -59.06 0.00 true 71.80
+[Champion] NEST pursuit 117064.00 true false 12.02
+[Champion] NEST pursuit 117065.00 true false 13.03
+[Champion] NEST pursuit 117063.00 true false 14.81
+[Champion] NEST pursuit 117066.00 true false 16.79
+[Champion] NEST pursuit 117067.00 true false 13.36
+[Champion] NEST guardian 117059.00 117058.00 true 5.00 72.07
+[Champion] NEST spin_pre 117064.00 true 79.53
+[Champion] NEST spin_pre 117067.00 true 79.70
+[Champion] NEST spin_pre 117065.00 true 79.70
+[Champion] NEST damage 117065.00 false true spin_pre 515.00 80.20
+[Champion] NEST damage 117066.00 false true walk 515.00 80.20
+[Champion] NEST damage 117063.00 false true walk 515.00 80.20
+[Champion] NEST damage 117067.00 false true spin_pre 515.00 80.20
+[Champion] WEAPONS hambat:3,nightsword:86
+[Champion] TRIAL 1.00 boss=moose arena=surface scene=baseline surface_full=true surface_fatal=true surface_hits=89 surface_other=0 nest_bound=true nest_kills=0 hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=71.8 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=spring phase_start=day phase_end=day precipitation=false defeated=1 required=1 resets=0 adds=false temp_min=25 temp_max=35 outcome=unverified_nest phase=1 time=80 hp_lost=0 lowest=125 temp_meals=0 food_used=0 food_delta=0 healed=0 book_uses_delta=0 dark=false   worn= kit=hambat,nightsword,armorruins,ruinshat,armorruins,ruinshat,cane,minerhat books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=80s/hp0/hits0/given89 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by= commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:3/177,nightsword:86/5848 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=0
+[Champion] DONE
+Source 80f101f1b4ef3b2dea489fc55f5cdfdb781cb80a65164bcd6d77aee0b2643249
+Audit unverified_nest

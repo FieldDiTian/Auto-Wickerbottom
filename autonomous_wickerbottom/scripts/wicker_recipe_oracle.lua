@@ -1,8 +1,5 @@
 -- What a cooker makes from four ingredients, by the game's own recipe tests.
--- The answer for one cooker and one multiset of names never changes during a
--- session, so it is remembered: a planner may ask the same question thousands
--- of times while the pantry changes and only pays for each set once.
--- The game's cooking module, read at call time (it is loaded with the world).
+-- Check the active registry once per tick on demand. Never roll a product.
 local function cooking() return require("cooking") end
 local Oracle={}
 
@@ -14,6 +11,42 @@ Oracle.ToIngredient,Oracle.ToPrefab=toIngredient,toPrefab
 
 local memo,size={},0
 local LIMIT=60000
+
+local registries,tags,checked={},{},nil
+
+local function changed(a,b)
+    for k,v in pairs(a) do if b[k]~=v then return true end end
+    for k in pairs(b) do if a[k]==nil then return true end end
+end
+
+local function refresh(cooker)
+    local tick=GetTime and GetTime()
+    local registry=cooking()
+    if not tick or tick~=checked then
+        checked=tick
+        local current={}
+        for name,info in pairs(registry.ingredients or {}) do
+            local values={}
+            for k,v in pairs(info.tags or {}) do values[k]=v end
+            if not tags[name] or changed(values,tags[name]) then
+                if size>0 then Oracle.Invalidate(nil,toPrefab[name] or name) end
+            end
+            current[name]=values
+        end
+        for name in pairs(tags) do
+            if not current[name] then Oracle.Invalidate(nil,toPrefab[name] or name) end
+        end
+        tags=current
+    end
+    local old=registries[cooker]
+    if tick and old and old.tick==tick then return end
+    local current={}
+    for id,r in pairs((registry.recipes or {})[cooker] or {}) do
+        current[id]=table.concat({tostring(r),tostring(r.name),tostring(r.test),r.priority or 0,r.weight or 1},"/")
+    end
+    if old and changed(current,old.rows) then Oracle.Invalidate(cooker) end
+    registries[cooker]={tick=tick,rows=current}
+end
 
 function Oracle.IsIngredient(prefab)
     return type(prefab)=="string" and cooking().ingredients[toIngredient[prefab] or prefab]~=nil
@@ -42,6 +75,7 @@ end
 -- Returns the list of possible recipes (empty when nothing can be made) and
 -- whether the answer was already known.
 function Oracle.Outcomes(cooker,prefabs)
+    refresh(cooker)
     if #prefabs~=4 then return {},true end
     local sorted={prefabs[1],prefabs[2],prefabs[3],prefabs[4]}
     table.sort(sorted)
@@ -56,10 +90,23 @@ end
 
 -- The remembered answer, or nil when it would have to be worked out.
 function Oracle.Known(cooker,prefabs)
+    refresh(cooker)
     if #prefabs~=4 then return {} end
     local sorted={prefabs[1],prefabs[2],prefabs[3],prefabs[4]}
     table.sort(sorted)
     return memo[cooker.."|"..table.concat(sorted,",")]
+end
+
+function Oracle.Predicted(cooker,names)
+    local results=Oracle.Outcomes(cooker,names)
+    local weight=0
+    for _,r in ipairs(results) do weight=weight+(r.weight or 1) end
+    local rows={}
+    for _,r in ipairs(results) do
+        rows[#rows+1]={product=r.name,priority=r.priority or 0,seconds=(r.cooktime or 1)*TUNING.BASE_COOK_TIME,
+            probability=weight>0 and (r.weight or 1)/weight or nil,health=r.health,hunger=r.hunger,sanity=r.sanity}
+    end
+    return rows
 end
 
 function Oracle.Names(outcomes)
@@ -89,5 +136,7 @@ function Oracle.Invalidate(cooker,ingredient)
     end
 end
 
-function Oracle.Reset() memo,size={},0 end
+function Oracle.Reset()
+    memo,size,registries,tags,checked={},0,{},{},nil
+end
 return Oracle

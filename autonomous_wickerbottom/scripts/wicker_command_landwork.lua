@@ -20,7 +20,13 @@ local function till(h,s,center)
         local retry=h.pointRetry and h.pointRetry[string.format("TILL:%.2f,%.2f",p.x,p.z)]
         return (not retry or retry<=GetTime()) and safe(h,p)
     end
-    local site,hasWork=Farm.OrderSlot(h,s.home,center,radius,nil,available)
+    local rows=s.world and {}
+    local site,hasWork=Farm.OrderSlot(h,s.home,center,radius,nil,available,rows)
+    if rows and site then
+        local status
+        site,status=require("robot/field").Till(h,s,rows,Farm.Hoe(h))
+        if status=="budget" then return "continue" end
+    end
     if not site then
         if hasWork then return false,"剩余耕点暂时被占用或无法到达 / Waiting for the remaining till sites to clear or become reachable" end
         return inspectOrFinish(h,center,radius,"标记区域没有可耕的空地 / Checked the area, no vacant tillable spots remain")
@@ -81,6 +87,10 @@ local function workArea(h,s,o,center,rule)
         local lighting,reason=Field.LightAt(h,v:GetPosition())
         if lighting~=nil then return lighting,reason end
         local function needed() return eligible(v) and safe(h,v:GetPosition()) end
+        if h.proposal and h.proposal.method=="landwork" then
+            local prepared=require("robot/worksite").Material(h,h.proposal,v,needed)
+            if prepared~=nil then return prepared end
+        end
         local acted=h:work(v,action,rule.tool,needed,o.kind~="chop" and o or nil)
         return acted,not acted and ("等候可用工具、材料或通路 / Waiting for a usable "..rule.tool..", materials or access") or nil
     end
@@ -92,10 +102,8 @@ local function workArea(h,s,o,center,rule)
         and h:available(active.target) and safe(h,active.target:GetPosition()) then
         return work(active.target)
     end
-    -- Greedy: the nearest work that needs no tool change comes next, so a
-    -- chop fells every tree and picks up logs on the way with the axe in
-    -- hand, then digs all stumps in one shovel pass. Work one trip can
-    -- finish is never split into two.
+    -- Preserve an active swing and unfinished drops. Send every other
+    -- eligible site to the work planner before choosing a subject.
     local pending
     if o.kind~="chop" then
         local collecting,reason=require("wicker_landwork_loot").Collect(h,s,o,center,radius,safe,Field.LightAt)
@@ -113,18 +121,15 @@ local function workArea(h,s,o,center,rule)
             end
         end
     end
-    if best and s.world then
-        local row,status=require("robot/schedule").Site(h,s,o,rule.action,choices)
-        if not row then return status=="budget" and "continue" or false,"rechecking area" end
-        best,distance=row.v,row.d
-    end
-    -- Before setting out, bring every tool the area needs in one trip.
-    -- Getting a shovel can take several steps (withdraw flint, craft), so
-    -- this repeats until nothing is left to do, at most a few times.
     if best and not o.toolsChecked then
         o.toolSteps=(o.toolSteps or 0)+1
         if o.toolSteps<=6 and Landwork.PackTools(h,o.kind) then return true end
         o.toolsChecked=true
+    end
+    if best and s.world then
+        local row,status=require("robot/schedule").Site(h,s,o,rule.action,choices)
+        if not row then return status=="budget" and "continue" or false,"rechecking area" end
+        best,distance=row.v,row.d
     end
     local stumpsWaiting
     if o.kind=="chop" then
@@ -157,6 +162,14 @@ function Landwork.PackTools(h,kind)
     -- Any shovel digs a stump. Asking about a tree would rule them all out.
     local tool,held,ground=Knowledge.FindTool(h,ACTIONS.DIG,nil)
     if tool and (held or h.actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)==tool) then return false end
+    if tool and h.context and h.context.world then
+        local step,status=require("robot/equipment").Choose(h,h.context,"stumps",
+            {{kind=ground and "pickup" or "fetch",item=tool,carry=true}})
+        if not step then return status=="budget" and "continue" or false end
+        if ground then
+            return h:pickup(tool,function() return Knowledge.FindTool(h,ACTIONS.DIG,nil)==tool end,nil,"GET_TOOL")
+        end
+    end
     if tool and not ground then
         local _,already=h.actor.components.inventory:Has(tool.prefab,1)
         return h:fetch(tool.prefab,already+1,nil,function(v) return v==tool end)

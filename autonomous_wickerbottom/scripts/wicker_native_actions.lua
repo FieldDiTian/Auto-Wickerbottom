@@ -15,7 +15,7 @@ local function keepStockValidity(action,valid)
     action.validfn=function(a) return (not native or native(a)) and valid(a) end
 end
 
-function Actions:action(target, wanted, item, valid, settled, label,bank)
+function Actions:action(target, wanted, item, valid, settled, label,bank,onDispatch)
     -- The Guide worker supplies its marked-area maturity and loot checks.
     -- Autonomous picking uses the connected planting around the crop.
     if wanted==ACTIONS.PICK and target.plant_def and label~="HARVEST_MARKED_CROP" then
@@ -36,6 +36,7 @@ function Actions:action(target, wanted, item, valid, settled, label,bank)
     if not action then return false end
     keepStockValidity(action,valid)
     action.wickerStep = label
+    action.wickerOnDispatch=onDispatch
     if label=="FILL_WATERING_CAN" then action.wickerSpringBank=bank end
     local name = target.prefab
     action:AddFailAction(function()
@@ -265,7 +266,11 @@ function Actions:atContainer(target, operate, valid, label)
         return false
     end
     if container:IsOpenedBy(actor) then
-        return transfer()
+        local done=transfer()
+        if done then
+            self.transferReceipt={name=target.prefab,point=target:GetPosition(),label=label}
+        end
+        return done
     end
     return self:action(target, ACTIONS.RUMMAGE, nil, allowed, transfer, label)
 end
@@ -311,14 +316,59 @@ function Actions:fetch(prefab, desiredTotal, valid, eligible, also)
     end
     local function needed() return shortfall() > 0 and (not valid or valid()) end
     if not needed() then return false end
-    for _, target in ipairs(self.stores) do
+    local selected
+    if self.context and self.context.world then
+        local rows={}
+        local function offer(item,box)
+            if not item or item.prefab~=prefab or eligible and not eligible(item)
+                or not self:available(item) or inventory:CanAcceptCount(item,1)<1 then return end
+            local fresh=item.components.perishable and item.components.perishable:GetPercent() or 1
+            local units=item.components.stackable and item.components.stackable:StackSize() or 1
+            local n=math.min(shortfall(),units)
+            local stock="source:lot/"..item.GUID
+            rows[#rows+1]={id=tostring(item.GUID),kind="withdraw",entity=box or item,item=item,box=box,
+                name=prefab,action=box and "FETCH" or "PICKUP",facts={[stock]=units},consume={[stock]=n},
+                penalty=fresh*3+math.max(0,shortfall()-n)*.25,verify="inventory gain from selected source"}
+        end
+        for _,box in ipairs(self.stores) do
+            local c=box:IsValid() and box.components.container
+            if c and self:available(box) and not c:IsOpenedByOthers(actor) then
+                for i=1,c:GetNumSlots() do offer(c:GetItemInSlot(i),box) end
+            end
+        end
+        for _,v in ipairs(self.nearby) do
+            if v.prefab==prefab and Materials.LocalDrop(actor,self.materialHome,v) then offer(v) end
+        end
+        local status
+        selected,status=require("robot/methods").Select(self,self.context,"fetch_"..prefab,rows)
+        if status=="budget" then return "continue" end
+        if not selected then
+            for _,box in ipairs(self.stores) do
+                local c=box:IsValid() and box.components.container
+                if c and not c:IsOpenedByOthers(actor) then
+                    for i=1,c:GetNumSlots() do
+                        local v=c:GetItemInSlot(i)
+                        if v and v.prefab==prefab and (not eligible or eligible(v)) and self:needRoom(v) then return false end
+                    end
+                end
+            end
+            return false
+        end
+        if not selected.box then
+            return self:pickup(selected.item,function()
+                return needed() and Materials.LocalDrop(actor,self.materialHome,selected.item)
+                    and (not eligible or eligible(selected.item))
+            end)
+        end
+    end
+    for _, target in ipairs(selected and {selected.box} or self.stores) do
         local container = target:IsValid() and target.components.container
         local function source()
             if not target:IsValid() or not container or container:IsOpenedByOthers(actor) then return end
             local chosen, found, freshness
             for slot = 1, container:GetNumSlots() do
                 local item = container:GetItemInSlot(slot)
-                if item and item.prefab == prefab and (not eligible or eligible(item)) and not self:needRoom(item) then
+                if item and (not selected or item==selected.item) and item.prefab == prefab and (not eligible or eligible(item)) and not self:needRoom(item) then
                     local value = item.components.perishable and item.components.perishable:GetPercent() or 1
                     if not freshness or value < freshness then chosen, found, freshness = slot, item, value end
                 end
@@ -356,6 +406,7 @@ function Actions:fetch(prefab, desiredTotal, valid, eligible, also)
             return taken > 0
         end, canFetch,"WITHDRAW_"..prefab) then return true end
     end
+    if selected then return false end
     for _, item in ipairs(self.nearby) do
         if item.prefab == prefab and Materials.LocalDrop(actor,self.materialHome,item) and
             (not eligible or eligible(item)) and self:pickup(item, needed) then return true end

@@ -24,6 +24,7 @@ local omit={"INLIMBO","FX","NOCLICK","playerghost"}
 -- the sleep book before the first of them arrives (a hound covers 24 m in
 -- 2 s; the book needs 50 frames).
 local SCAN=24
+Group.SCAN=SCAN
 local MARGIN=.6
 -- Her swing lands 8 frames into the stock attack state.
 local function swing() return 8*FRAMES end
@@ -41,15 +42,21 @@ local function engaged(actor,v)
     return v==actor._wickerLastAttacker and GetTime()-(actor._wickerHitTime or -math.huge)<2
 end
 
--- Everyone fighting her now. A creature without a profile (or a boss) makes
+-- Everyone fighting her now. Mixing bosses outside a known encounter makes
 -- the picture unreadable: the caller leaves the group to the retreat.
 function Group.Engaged(actor)
     local p=actor:GetPosition()
-    local list,unknown={},nil
+    local list,unknown,formation={},nil,nil
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,SCAN,{"_combat"},omit)) do
         if engaged(actor,v) and actor:GetDistanceSqToInst(v)<=SCAN*SCAN then
             local prof=Profiles.Get(v)
-            if prof and not prof.boss then list[#list+1]={v=v,p=prof} else unknown=unknown or v end
+            local family=prof and (not prof.boss and "ordinary" or Profiles.Formation(v))
+            if family and (not formation or formation==family) then
+                formation=family
+                list[#list+1]={v=v,p=prof}
+            else
+                unknown=unknown or v
+            end
         end
     end
     return list,unknown
@@ -82,7 +89,17 @@ local function read(actor,e,kit)
     local combat=v.components.combat
     e.ready=combat.GetCooldown and combat:GetCooldown() or 0
     e.speed=loco and math.max(loco:GetRunSpeed(),loco.walkspeed or 0) or 0
-    e.cheap=p.class~="kite" and kit and cheapHit(actor,kit,v) or false
+    local move=Profiles.Move(v,p)
+    e.spin=v.prefab=="mossling" and move and move.side
+    e.cheap=not e.spin and p.class~="kite" and kit and cheapHit(actor,kit,v) or false
+    if e.spin then
+        -- A running spin can hit immediately. Its long state duration
+        -- isn't a safe windup, even with both armor pieces equipped.
+        e.left=0
+        local rot=v.Transform and math.rad(v.Transform:GetRotation())
+        local away=actor:GetPosition()
+        e.axis=rot and Vector3(math.cos(rot),0,-math.sin(rot)) or (away-e.pos):GetNormalized()
+    end
     e.stunned=v.sg and (v.sg:HasStateTag("hit") or v.sg.currentstate and v.sg.currentstate.name:find("hit")~=nil) or false
     return e
 end
@@ -127,6 +144,16 @@ local function hazards(actor)
     return list
 end
 
+-- Stay near a real rod during an orphaned brood fight. A spin
+-- may call a strike up to three units from the bird. Leave a margin
+-- for the next dodge, but never cross a blocked lane to reach a rod.
+local function broodRod(actor,list)
+    for _,e in ipairs(list) do
+        if e.v.prefab~="mossling" or not e.v.mother_dead then return end
+    end
+    return Duel.NearRod(actor)
+end
+
 -- Penalty for standing at q: inside the ground a creature can cover before
 -- it is ready to bite again.
 local function exposure(list,q,except)
@@ -159,6 +186,7 @@ function Group.DodgePoint(actor,list,speed)
     cx,cz=cx/n,cz/n
     local away=math.atan2(here.z-cz,here.x-cx)
     local burning=hazards(actor)
+    local rod=broodRod(actor,list)
     local best,bestScore,fallback,fallbackShort
     for i=0,15 do
         local angle=away+i*math.pi/8
@@ -175,6 +203,11 @@ function Group.DodgePoint(actor,list,speed)
             for _,e in ipairs(threats) do
                 local r=e.R+MARGIN
                 local t=exitDistance(here,u,e.pos,r)
+                if e.spin then
+                    local delta=goal-e.pos
+                    local lateral=math.abs(delta.x*e.axis.z-delta.z*e.axis.x)
+                    short=short+math.max(0,r-lateral)*3
+                end
                 if t>len then
                     ok=false
                     short=short+(r-goal:Dist(e.pos))
@@ -185,6 +218,11 @@ function Group.DodgePoint(actor,list,speed)
             end
             -- Keep away from the group as a whole, and keep steps short.
             local score=exposure(list,goal)+len*(counter and 1 or .08)+(math.abs(((i+8)%16)-8)/8)*.3
+            if rod then
+                local offset=math.max(0,goal:Dist(rod)-15)
+                score=score+offset*.25
+                short=short+offset*.25
+            end
             if ok then
                 if (not bestScore or score<bestScore) and Duel.ClearLeg(actor,here,goal,burning) then best,bestScore=goal,score end
             elseif (not fallbackShort or short<fallbackShort) and Duel.ClearLeg(actor,here,goal,burning) then
@@ -206,6 +244,7 @@ end
 
 -- Can she swing at c now without another creature landing first?
 local function strikeable(actor,list,c,kit,speed)
+    if c.spin then return false end
     if c.p.class=="kite" then
         if c.danger or c.ready<math.max(0,c.d-kit.reach)/speed+.55 or c.v.sg:HasStateTag("moving") or c.d>math.max(c.R+.95,kit.reach+1.5) then return false end
     elseif c.d>kit.reach+.2 then return false end
@@ -218,14 +257,14 @@ local function strikeable(actor,list,c,kit,speed)
     local room=swing()+2*FRAMES
     if c.p.class~="lock" and not c.cheap then
         if c.danger and c.d<c.R+.4 and slack(c,speed)<room then return false end
-        if not c.danger and c.ready<swing() and not canLeave(c,speed) then return false end
+        if not c.danger and not Profiles.Open(c.v,c.p) and c.ready<swing() and not canLeave(c,speed) then return false end
     end
     for _,e in ipairs(list) do
         if e~=c and not e.cheap then
             if e.danger and e.d<e.R+.4 and slack(e,speed)<room then return false end
             -- Another one can reach her and start before her swing lands.
             local soon=swing()+2*FRAMES
-            if e.ready<soon and e.d<e.R+e.speed*soon and not canLeave(e,speed) then return false end
+            if not Profiles.Open(e.v,e.p) and e.ready<soon and e.d<e.R+e.speed*soon and not canLeave(e,speed) then return false end
         end
     end
     return true
@@ -242,8 +281,13 @@ end
 local function pickTarget(actor,list,kit,filter)
     local best,score
     for _,e in ipairs(list) do
-        if not filter or filter(e) then
+        if not e.spin and (not filter or filter(e)) then
             local s=hitsToKill(actor,e,kit)*10+e.d+(e.stunned and -15 or 0)+(e.danger and 5 or 0)
+            if e.v.prefab=="mossling" and Profiles.Open(e.v,e.p) then
+                -- The stun lasts a few seconds. Favor an opening close
+                -- enough to use over a distant, almost dead runner.
+                s=s-80+e.d*3
+            end
             if not score or s<score then best,score=e,s end
         end
     end
@@ -324,7 +368,7 @@ function Group.Assess(h,list,kit)
     local actor=h.actor
     local health=actor.components.health
     for _,e in ipairs(list) do read(actor,e,kit) end
-    local floor=health.maxhealth*Targets.FLOOR
+    local floor=health.maxhealth*Targets.FloorIn(list)
     local loss,outruns=Group.Estimate(actor,list,kit)
     local fighting=h.group~=nil
     local open=not Group.Surrounded(actor,list)
@@ -373,7 +417,14 @@ function Group.Assess(h,list,kit)
     -- the estimate prices armored hound bites low, but six hounds took 65-96
     -- health in 120 s and killed none (round g9). Asleep they drop her as a
     -- target, and she walks off.
-    local pack=#list>=4
+    -- Sleep drops aggro, and the scattered chicks may eat harmful
+    -- loot. For a pure brood use the normal health and loss checks
+    -- below instead of sleeping them solely because four are left.
+    local brood=true
+    for _,e in ipairs(list) do
+        if e.v.prefab~="mossling" or not e.v.mother_dead then brood=false break end
+    end
+    local pack=#list>=4 and not brood
     if not outruns and kit.sleep and (pack or health.currenthealth<=floor*1.2 or health.currenthealth-loss<floor) then
         local sleepers=0
         for _,e in ipairs(list) do if e.v.components.sleeper then sleepers=sleepers+1 end end
@@ -399,11 +450,40 @@ function Group.Assess(h,list,kit)
     if swinging then return {stage="wait",why="her swing is landing",delay=FRAMES} end
     -- Nobody to hit safely: take position at the edge of the next target.
     local next=pickTarget(actor,list,kit)
-    if not next then return {stage="wait",why="no target",delay=.25} end
+    if brood and (not next or next.d>kit.reach+2) then
+        local here=actor:GetPosition()
+        local rod=broodRod(actor,list)
+        if rod and here:Dist(rod)>17 and (not next or next.pos:Dist(rod)>32) then
+            local goal=here+(rod-here):GetNormalized()*5
+            if Duel.ClearLeg(actor,here,goal,hazards(actor)) then
+                return {stage="space",point=goal,cane=kit.cane,why="return toward lightning rod"}
+            end
+        end
+    end
+    if brood and not next then
+        -- All are spinning. Follow the closest receding one only if
+        -- the whole leg clears its neighbours and stays near the rod.
+        local nearest,point
+        local rod=broodRod(actor,list)
+        for _,e in ipairs(list) do
+            local goal=Duel.AfterSpin(actor,e.v)
+            if goal and (not rod or goal:Dist(rod)<32) and (not nearest or nearest.d>e.d) then
+                local safe=true
+                for _,other in ipairs(list) do
+                    if other~=e and (other.d<6 or goal:Dist(other.pos)<6) then safe=false break end
+                end
+                if safe then nearest,point=e,goal end
+            end
+        end
+        if nearest then return {stage="space",point=point,cane=kit.cane,target=nearest.v,afterSpin=true} end
+    end
+    if not next then return {stage="wait",why="no target",delay=.12} end
     if next.p.class=="kite" then
         return {stage="wait",why="waiting for its approach",delay=.15}
     end
-    if actor.components.combat:GetWeapon()~=kit.weapon and next.d>next.R+1 then return {stage="equip",item=kit.weapon} end
+    -- Keep the cane through successive approach steps. Equipping
+    -- the weapon here would swap it right back on every long step.
+    if not brood and actor.components.combat:GetWeapon()~=kit.weapon and next.d>next.R+1 then return {stage="equip",item=kit.weapon} end
     local spot=stand(actor,list,next,kit)
     if spot and spot:Dist(actor:GetPosition())>.4 then
         local cane=kit.cane and held~=kit.cane and spot:Dist(actor:GetPosition())>kit.reach+2 and kit.cane or nil
@@ -432,6 +512,21 @@ local function watch(h,list)
             end
         end
         run.release=release
+        -- A group may cross the normal pursuit boundary together.
+        -- Retain a recent spin only for its own dizzy window, while
+        -- the bird still targets her. Never acquire a neutral chick.
+        function run.opening()
+            if h.group~=run or GetTime()-run.touched>6 then return end
+            local best,dist
+            for v in pairs(run.watched) do
+                if v.prefab=="mossling" and v.mother_dead and engaged(actor,v)
+                    and v.components.combat.target==actor and Profiles.Open(v,Profiles.Get(v)) then
+                    local d=actor:GetDistanceSqToInst(v)
+                    if d<=30*30 and (not dist or d<dist) then best,dist=v,d end
+                end
+            end
+            return best
+        end
         function run.close()
             if h.group~=run then return end
             for v in pairs(run.watched) do release(v) end
@@ -446,6 +541,10 @@ local function watch(h,list)
             local function changed()
                 if h.group~=run or not actor:IsValid() or GetTime()-run.touched>6 then run.close() return end
                 Profiles.Mark(v)
+                if v.prefab=="mossling" and Profiles.Open(v,p) then
+                    if h.wakeForDecision then h.wakeForDecision() end
+                    return
+                end
                 if not Profiles.Danger(v,p) then return end
                 if actor:IsNear(v,Profiles.ThreatRadius(actor,v,p)+1.5) then
                     run.windups=(run.windups or 0)+1
@@ -488,7 +587,7 @@ local function underThreat(actor,list,except,urgent)
             local R=Profiles.ThreatRadius(actor,v,p)
             local d=math.sqrt(actor:GetDistanceSqToInst(v))
             if d<R+.4 then
-                if not urgent then return true end
+                if not urgent or e.spin then return true end
                 local left=math.max(0,Profiles.Impact(v,p)-Profiles.TimeInState(v))
                 local spare=left-(math.max(0,R+MARGIN-d)/speed+2*FRAMES)
                 if spare<swingLeft(actor)+2*FRAMES then return true end
@@ -557,7 +656,10 @@ function Group.Work(h,list,kitFor)
             a.validfn=function() return underThreat(actor,list) end
         else
             a.wickerStep="GROUP_SPACE"
-            a.validfn=function() return not underThreat(actor,list) and GetTime()-issued<.35 end
+            a.validfn=function()
+                if plan.afterSpin and (not alive(plan.target) or not Duel.AfterSpin(actor,plan.target)) then return false end
+                return not underThreat(actor,list) and GetTime()-issued<.35
+            end
         end
     elseif plan.stage=="read" then
         local picker=actor.components.playeractionpicker

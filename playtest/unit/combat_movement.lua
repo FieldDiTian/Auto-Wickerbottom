@@ -26,6 +26,8 @@ assert(delay()==2*FRAMES,"a confirmed swap buys two frames")
 assert(not Movement.Equip(h,cane) and delay()==2*FRAMES,"no double speedup")
 speed=4.5
 assert(delay()==0,"groggy with the cane still needs an immediate exit")
+hand,speed={prefab="orangestaff"},7.5
+assert(Movement.HoldingCane(actor) and delay()==2*FRAMES)
 hand,speed=spear,8
 assert(not Movement.HoldingCane(actor) and delay()==2*FRAMES,"terrain also changes the budget")
 local cancelled,woke,recheck=false,false,nil

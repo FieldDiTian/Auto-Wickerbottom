@@ -140,7 +140,19 @@ end
 
 function Stock:target(prefab, default)
     local hearth = TheWorld.components.wicker_hearth
-    return hearth and hearth.targets[prefab] or default
+    local target = hearth and hearth.targets[prefab] or default
+    -- The current mission stage's own count (E02) also sets the target.
+    -- So do a wanted farm tile's plow and a night fire's fuel (E05).
+    local function raise(extra)
+        if extra and extra > (target or 0) then target = extra end
+    end
+    raise(require("wicker_mission").Target(prefab))
+    raise(require("wicker_field_expand").Target(prefab))
+    raise(require("wicker_night_fuel").Target(prefab))
+    raise(require("wicker_settle").Target(prefab))
+    -- The strategy agenda's materials (S2): winter fuel, a thermal stone.
+    raise(require("wicker_strategy").Target(prefab))
+    return target
 end
 
 function Stock:available(target)

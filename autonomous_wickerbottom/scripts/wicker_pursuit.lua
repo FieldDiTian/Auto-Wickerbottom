@@ -15,6 +15,20 @@ function Pursuit.Knight(v)
     return v and v.prefab=="knight_yoth" and v:HasTag("hostile")
 end
 
+-- BLINK temporarily hides the player. Accept only a brief loss of
+-- target, never a switch to another creature or an expired pursuit.
+function Pursuit.Landing(actor)
+    local landing=actor._wickerVargLanding
+    if not landing then return end
+    local v=landing.boss
+    if GetTime()>=landing.expires or not v:IsValid() or v.components.health:IsDead()
+        or not actor:IsNear(v,15) or v.components.combat.target and v.components.combat.target~=actor then
+        actor._wickerVargLanding=nil
+        return
+    end
+    return v
+end
+
 function Pursuit.Active(actor,v)
     if not v or not v:IsValid() or Pursuit.Bird(v) or Pond.Kind(v) or v:HasTag("brightmare_gestalt") then return false end
     local c=v.components
@@ -27,7 +41,8 @@ function Pursuit.Active(actor,v)
     -- after each one. Before that the hunt order opens on it (a pig never
     -- turns on her until struck).
     local hunted=v==actor._wickerPursuer and require("wicker_combat_targets").Hunted(v)
-    if c.combat.target~=actor and now-hit>=2 and not hunted then return false end
+    local inTransit=actor._wickerVargLanding and Pursuit.Landing(actor)==v
+    if c.combat.target~=actor and now-hit>=2 and not hunted and not inTransit then return false end
     local d=actor:GetPosition():Dist(v:GetPosition())
     local knight=Pursuit.Knight(v)
     local limit=knight and TUNING.YOTH_KNIGHT_FLEE_RADIUS or v==actor._wickerPursuer and RETAIN or Pursuit.range
@@ -35,6 +50,10 @@ function Pursuit.Active(actor,v)
     local watch=actor._wickerPursuitWatch or setmetatable({},{__mode="k"})
     actor._wickerPursuitWatch=watch
     local w=watch[v]
+    -- The Terrarium brings the very same entity back. Its previous
+    -- night's closest approach and 30-second timer are no longer live.
+    if w and v.prefab=="eyeofterror" and v.sg and v.sg.currentstate.name=="flyback"
+        and now-w.since>STALEMATE then w=nil end
     -- A windup aimed at her is an attack even when the duel dodges it: a
     -- flawless bearger duel otherwise read as a stalemate after 30 s.
     local swing=v==actor._wickerWindupBy and actor._wickerWindupTime or -math.huge

@@ -19,7 +19,11 @@ function Causes.Apply(v,rows)
         if not product then return end
         for _,row in ipairs(rows) do
             if row.action==action and row.product==product then
-                if row.minimum~=minimum then
+                if row.superseded then
+                    row.certainty,row.conditional,row.minimum=state,state~="certain",minimum
+                    row.ready,row.tool,row.input=ready==true,tool,input
+                    row.source,row.location,row.superseded="vanilla/"..v.prefab,"ground",nil
+                elseif row.minimum~=minimum then
                     row.certainty,row.conditional,row.minimum="conflict",true,0
                 end
                 return
@@ -30,7 +34,9 @@ function Causes.Apply(v,rows)
     end
     local function invalidate(action)
         for _,row in ipairs(rows) do
-            if row.action==action then row.minimum,row.conditional,row.certainty=0,true,"unknown" end
+            if row.action==action then
+                row.minimum,row.conditional,row.certainty,row.superseded=0,true,"unknown",true
+            end
         end
     end
     if v.prefab=="birdcage" then

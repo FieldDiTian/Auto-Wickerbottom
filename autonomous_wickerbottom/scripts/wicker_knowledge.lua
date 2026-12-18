@@ -1,5 +1,6 @@
 -- Query the live server registries and collections; never spawn sample items.
 local Knowledge = {}
+local Fabrication=require("robot/fabrication")
 local Permission=require("wicker_craft_permission")
 local Recovery=require("wicker_recovery")
 local Materials=require("wicker_material_index")
@@ -82,9 +83,11 @@ local function toolStats(actor,item,action,target)
     local remaining=cost>0 and math.ceil(left/cost) or math.huge
     local special=c.fueled or c.hunger or f and f.modifyuseconsumption
     local total=f and f.total or 1
-    return {finish=remaining>=hits,loss=hits*cost/math.max(total,1),hits=hits,
+    return {remaining=remaining,finish=remaining>=hits,loss=hits*cost/math.max(total,1),hits=hits,
         fraction=f and f:GetPercent() or 1,special=special~=nil and special~=false}
 end
+
+Knowledge.ToolStats=toolStats
 
 -- Better tools first among those she carries: brightshade and thulecite,
 -- then gold, then flint.
@@ -127,6 +130,7 @@ function Knowledge.FindTool(house,action,target)
     local inv=actor.components.inventory
     local hand=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
     local best,blocked
+    local tools=house.context and house.context.world and {}
     local function consider(item,held,ground)
         local candidate=toolStats(actor,item,action,target)
         if not candidate or not house:available(item) then return end
@@ -136,12 +140,24 @@ function Knowledge.FindTool(house,action,target)
         local owner=item.components.inventoryitem.owner
         local location=not held and (owner or item)
         candidate.distance=location and actor:GetDistanceSqToInst(location) or 0
+        if tools then
+            local steps={}
+            if not held then steps[#steps+1]={action=ground and "PICKUP" or "FETCH",name=item.prefab,entity=location} end
+            if item~=hand then steps[#steps+1]={action="EQUIP",name=item.prefab} end
+            steps[#steps+1]={action=action.id or "WORK",name=item.prefab,seconds=candidate.hits}
+            tools[#tools+1]={kind="tool",id=tostring(item.GUID),tool=candidate,steps=steps,
+                penalty=(candidate.finish and 0 or 35)+candidate.loss+(3-Knowledge.ToolTier(item))*2}
+        end
         if preferable(candidate,best) then best=candidate end
     end
     if hand then consider(hand,true) end
     house:eachStock(consider)
-    if house.materialSources and not (best and best.held and best.finish) then
+    if house.materialSources and (tools or not (best and best.held and best.finish)) then
         Materials.EachGroundTool(house,action,function(v) consider(v,false,true) end)
+    end
+    if tools and #tools>1 then
+        local selected=require("robot/methods").Select(house,house.context,"tool_"..(action.id or "work"),tools,nil,false)
+        best=selected and selected.tool
     end
     if best then
         local ground=best.ground and {kind="material_pickup",prefab=best.item.prefab,entity=best.item}
@@ -217,7 +233,7 @@ local function recipeSkin(actor, recipe)
     end
 end
 
-local function access(house, recipe, placement)
+local function access(house, recipe, placement,stations)
     local builder = house.actor.components.builder
     -- Spellbooks are made only for a Guide craft order, never as a side step.
     if recipe.product and recipe.product:sub(1,5)=="book_" and require("wicker_book_catalog").Rules[recipe.product]
@@ -242,9 +258,13 @@ local function access(house, recipe, placement)
             local granted = stationGrants(station, recipe)
             if (known or granted or CanPrototypeRecipe(recipe.level, trees))
                 and (not recipe.manufactured or granted or CanPrototypeRecipe(recipe.level, proto.trees))
-                and materialsAt(recipe, trees) then return true, station end
+                and materialsAt(recipe, trees) then
+                if not stations then return true,station end
+                stations[#stations+1]=station
+            end
         end
     end
+    if stations and stations[1] then return true,stations[1] end
     return false
 end
 
@@ -282,10 +302,11 @@ end
 local function resolve(house, recipe, runs, state, path, done, placement)
     if Permission.Blocked(house,recipe) then return nil,"craft_not_allowed:"..recipe.name end
     if path[recipe.product] then return nil, "recipe_cycle:"..recipe.product end
-    local allowed, station = access(house, recipe, placement)
+    local stations=state.bill and {}
+    local allowed, station = access(house, recipe, placement,stations)
     if not allowed then return nil, "recipe_unavailable:"..recipe.name end
     local actor, builder = house.actor, house.actor.components.builder
-    local start = {left=copy(state.left), carried=state.carried, character=copy(state.character), first=state.first}
+    local start = {left=copy(state.left), carried=state.carried, character=copy(state.character), first=state.first,bill=state.bill and copy(state.bill)}
     path = copy(path)
     path[recipe.product] = true
     for _,ing in ipairs(recipe.character_ingredients) do
@@ -298,6 +319,15 @@ local function resolve(house, recipe, runs, state, path, done, placement)
         return math.max(1, RoundBiasedUp(ing.amount*builder.ingredientmod))
     end
     local function finish(plan)
+        if plan.bill then
+            local cost,tools={},{}
+            for _,ing in ipairs(recipe.ingredients) do
+                local dest=ing.amount>0 and cost or tools
+                dest[ing.type]=(dest[ing.type] or 0)+required(ing)
+            end
+            local output=recipe.override_numtogive_fn and recipe.override_numtogive_fn(recipe,actor) or recipe.numtogive or 1
+            plan.bill[#plan.bill+1]={recipe=recipe,runs=runs,output=output,cost=cost,tools=tools,station=station,stations=stations}
+        end
         if not plan.first then
             for _,ing in ipairs(recipe.ingredients) do
                 local amount = required(ing)
@@ -347,17 +377,37 @@ end
 
 local function complete(plan) return plan end
 
-local function planRecipe(house, name, onHandOnly, placement)
+local function planRecipe(house, name, onHandOnly, placement,request)
     local literal = GetValidRecipe(name)
     local candidates = literal and literal.product ~= name and {literal} or alternatives(name)
     local reason = "no_recipe:"..name
     if #candidates == 0 then return nil, reason end
     local counts,carried=stock(house)
-    local state = {left=counts, carried=carried, character={}}
+    if request and request.shelves then
+        for k,rows in pairs(request.shelves) do
+            if (counts[k] or 0)<=0 and #rows>0 then counts[k]=1 end
+        end
+    end
+    local bills=request and {}
+    local state = {left=counts, carried=carried, character={},bill=bills and {}}
     for _, recipe in ipairs(candidates) do
-        local planned, why = resolve(house, recipe, 1, state, {}, complete, placement)
+        local function collect(plan)
+            if onHandOnly and (plan.first.kind~="craft" or plan.first.recipe~=recipe) then return end
+            if request.want then
+                local fresh=Fabrication.Matches(request.want,plan.bill[1],carried)
+                if fresh then return {first=fresh} end
+            else
+                bills[#bills+1]=plan.bill
+            end
+        end
+        local planned, why = resolve(house, recipe, 1, state, {}, request and collect or complete, placement)
         if planned and (not onHandOnly or planned.first.kind=="craft" and planned.first.recipe==recipe) then return planned.first end
         reason = why or reason
+    end
+    if bills and #bills>0 then
+        local first,status=Fabrication.Choose(house,house.context,name,bills,counts,carried,request.shelves)
+        request.status=status
+        return first,status
     end
     return nil, reason
 end
@@ -369,7 +419,8 @@ local golden={axe="goldenaxe",pickaxe="goldenpickaxe",shovel="goldenshovel",
     farm_hoe="golden_farm_hoe",pitchfork="goldenpitchfork"}
 Knowledge.Golden=golden
 
-function Knowledge.Plan(house,name,onHandOnly)
+function Knowledge.Plan(house,name,onHandOnly,request)
+    if type(request)~="table" then request=nil end
     if name=="torch" and Recovery.Lamp(house,house.materialHome) then return nil,"use_existing_light" end
     if name=="eyebrellahat" then
         if house:held(name) or (house:counts()[name] or 0)>0 then return nil,"already_stocked" end
@@ -379,26 +430,38 @@ function Knowledge.Plan(house,name,onHandOnly)
     if better and GetValidRecipe(better) then
         local counts=stock(house)
         if (counts.goldnugget or 0)>Knowledge.GOLD_RESERVE then
-            local plan=planRecipe(house,better,onHandOnly)
-            if plan then return plan end
+            local plan=planRecipe(house,better,onHandOnly,nil,request)
+            if plan or request and request.status=="budget" then return plan end
         end
     end
-    return planRecipe(house,name,onHandOnly)
+    return planRecipe(house,name,onHandOnly,nil,request)
 end
 
-function Knowledge.PlanPlacement(house,recipe)
+-- Only campfires are placed on her own initiative; the opening's first base
+-- (wicker_settle, opening=true) also places its five structures at its site.
+function Knowledge.PlanPlacement(house,recipe,request,opening)
     -- Check before buffered builds too, including kits from older saves.
-    if recipe.name~="campfire" and recipe.name~="coldfire" then return nil end
+    local listed=false
+    if opening then
+        for _,b in ipairs(require("robot/site_survey").BUILD) do if b.name==recipe.name then listed=true end end
+    end
+    if recipe.name~="campfire" and recipe.name~="coldfire" and not listed then return nil end
     if house.actor.components.builder:IsBuildBuffered(recipe.name) then return {kind="place",recipe=recipe} end
-    return planRecipe(house,recipe.name,false,recipe)
+    return planRecipe(house,recipe.name,false,recipe,request)
 end
 
-local function runPlan(house,plan,place)
-    local step = plan()
-    if not step then return false end
+local function runPlan(house,plan,place,shelf)
+    local request=house.context and house.context.world and {}
+    local step = plan(request)
+    if not step then
+        if request and request.status=="budget" then return "continue" end
+        return false
+    end
+    if shelf and step.kind=="shelf" then return shelf.take(step) end
+    if request then request.want=step end
     if step.kind == "fetch" then
         local function needed()
-            local fresh = plan()
+            local fresh = plan(request)
             return fresh and fresh.kind == "fetch" and fresh.prefab == step.prefab and fresh.total == step.total
         end
         -- The recipe's other missing ingredients come along in the same visit.
@@ -418,7 +481,7 @@ local function runPlan(house,plan,place)
         local heading = step.station:GetAngleToPoint(house.actor.Transform:GetWorldPosition()) * DEGREES
         local offset = FindWalkableOffset(position, heading, math.min(1.5, TUNING.RESEARCH_MACHINE_DIST/2), 12, false, false)
         return offset ~= nil and house:walkOut(step.station,position+offset,function()
-            local fresh=plan()
+            local fresh=plan(request)
             return fresh and (fresh.kind=="craft" or fresh.kind=="station" and fresh.station==step.station)
         end)
     end
@@ -438,26 +501,30 @@ local function runPlan(house,plan,place)
     local nativeValid = act.validfn
     act.validfn = function(action)
         if nativeValid and not nativeValid(action) then return false end
-        local fresh = plan()
+        local fresh = plan(request)
         return fresh ~= nil and fresh.kind == "craft" and fresh.recipe == recipe and builder:HasIngredients(recipe)
     end
     house.submit(act, nil, true)
     return true
 end
 
-function Knowledge.Craft(house,name,onHandOnly,neededFor)
+function Knowledge.Craft(house,name,onHandOnly,neededFor,shelf)
+    -- Older callers pass a trailing true that 0.3 ignored. Only a book
+    -- shelf plan (rows, take) is a shelf.
+    if type(shelf)~="table" then shelf=nil end
     if name=="eyebrellahat" then
         local old=Recovery.Existing(house,name)
         if old and not house:held(name) then return Recovery.Take(house,old,neededFor) end
     end
-    return runPlan(house,function()
-        if not neededFor or neededFor() then return Knowledge.Plan(house,name,onHandOnly) end
-    end)
+    return runPlan(house,function(request)
+        if request and shelf then request.shelves=shelf.rows end
+        if not neededFor or neededFor() then return Knowledge.Plan(house,name,onHandOnly,request) end
+    end,nil,shelf)
 end
 
-function Knowledge.Place(house,recipe,point,needed)
-    return runPlan(house,function()
-        if needed() then return Knowledge.PlanPlacement(house,recipe) end
+function Knowledge.Place(house,recipe,point,needed,opening)
+    return runPlan(house,function(request)
+        if needed() then return Knowledge.PlanPlacement(house,recipe,request,opening) end
     end,function(r,builder)
         local function valid()
             return needed() and TheWorld.Map:CanDeployRecipeAtPoint(point,r,0,house.actor)

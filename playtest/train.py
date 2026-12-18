@@ -38,10 +38,28 @@ if private_worlds.is_file():
     if set(WORLDS).intersection(local_specs):
         raise ValueError("A local save name conflicts with a public training world")
     WORLDS.update(local_specs)
+SETS = json.loads((ASSETS / "world_sets.json").read_text())
 SHARDS = ("Master", "Caves")
 CLUSTER = Path("state/DoNotStarveTogether/WickerTraining")
 SAMPLE = re.compile(r"^\[[\d:]+\]: \[Training\] SAMPLE (\{.*\})\s*$", re.M)
 TRACE = re.compile(r"^\[[\d:]+\]: \[WickerTrace\] (\{.*\})[ \t]*$", re.M)
+
+
+def mod_tree_hash(root=None):
+    """One digest over every file the mod ships, to prove an acceptance run's code."""
+    root = root or PROJECT / "autonomous_wickerbottom"
+    h = hashlib.sha256()
+    for path in sorted(p for p in root.rglob("*") if p.is_file() and p.name != ".DS_Store"):
+        h.update(str(path.relative_to(root)).encode() + b"\0" + path.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def expand_sets(names):
+    """@development and @acceptance name the E05 world sets."""
+    out = []
+    for n in names:
+        out.extend(SETS[n[1:]] if n.startswith("@") and n[1:] in SETS else [n])
+    return out
 
 
 def replicas(names, copies, faults):
@@ -252,6 +270,9 @@ def episode(run, name, binary, opts, stopping, startup):
             if fresh:
                 send_script(proc, (ASSETS / "resident.lua").read_text())
             send_script(proc, (ASSETS / "observe.lua").read_text())
+            if opts.approve:
+                send_script(proc, (ASSETS / "holder.lua").read_text())
+                wait_for(proc, logs[shard], r"^\[[\d:]+\]: \[Training\] HOLDER ", 20)
             wait_for(proc, logs[shard], SAMPLE.pattern, 35)
             if fault and shard == "Master":
                 command(proc, "WICKER_TRAINING_FAULT = " + json.dumps(fault))
@@ -385,6 +406,11 @@ def worker(run, names, opts):
             if any(mode for _, mode in getattr(opts, "instances", {}).values()):
                 shutil.copyfile((opts.repeat or ASSETS) / "fault.lua", run / "fault.lua")
             (app / "Contents/mods/autonomous_wickerbottom").symlink_to((run / "mod").resolve())
+            # The servers load this frozen copy; acceptance.py rehashes it.
+            write_json(run / "code.json", dict(mod_tree_sha256=mod_tree_hash(run / "mod"),
+                                               acceptance=sorted(set(names) & set(SETS["acceptance"])),
+                                               approve=bool(opts.approve),
+                                               started=datetime.now().isoformat(timespec="seconds")))
             binary = app / "Contents/MacOS" / DEDICATED
             pending = iter(names)
             startup = threading.BoundedSemaphore(1)
@@ -443,11 +469,16 @@ def main():
     parser.add_argument("--repeat", type=Path, help="repeat a recorded run from the same mod and initial saves, as a trial")
     parser.add_argument("--fresh", action="store_true", help="start from the original world save, not the last checkpoint (implies --trial)")
     parser.add_argument("--orders", action="store_true", help="have a scripted Guide holder issue a queue of orders")
+    parser.add_argument("--approve", action="store_true", help="have a scripted Guide holder answer every crafting question with 1 (always allow)")
     parser.add_argument("--run", type=Path, help=argparse.SUPPRESS)
     opts = parser.parse_args()
+    opts.worlds = expand_sets(opts.worlds)
     names = opts.worlds or list(WORLDS)
     if len(set(names)) != len(names) or any(n not in WORLDS for n in names):
         parser.error("Choose distinct catalog worlds")
+    if opts.action == "start" and set(names) & set(SETS["acceptance"]):
+        if not (opts.fresh and opts.until_death) or opts.repeat or opts.fault or set(names) - set(SETS["acceptance"]):
+            parser.error("Acceptance worlds run alone, from their original save, with --fresh --until-death")
     if opts.copies < 1 or len(opts.fault) > opts.copies or (opts.fault and opts.orders):
         parser.error("Choose positive --copies, at most one --fault per copy, and no --orders with faults")
     if opts.fault:
@@ -562,6 +593,7 @@ def main():
             parser.error("A training run is already active. Use status or stop.")
         run = Path(tempfile.mkdtemp(prefix=datetime.now().strftime("%Y%m%d-%H%M%S-"), dir=runs))
         write_json(run / "status.json", dict(state="starting", replicas=opts.instances))
+
         with (run / "worker.log").open("w") as out:
             subprocess.Popen([sys.executable, "-u", __file__, "_worker", *opts.worlds, "--run", str(run),
                               "--copies", str(opts.copies), *[v for f in opts.fault for v in ("--fault", f)],
@@ -573,6 +605,7 @@ def main():
                               *(["--keep-world"] if opts.keep_world else []),
                               *(["--fresh"] if opts.fresh else []),
                               *(["--orders"] if opts.orders else []),
+                              *(["--approve"] if opts.approve else []),
                               *(["--until-death"] if opts.until_death else [])], stdin=subprocess.DEVNULL, stdout=out, stderr=out,
                              start_new_session=True, pass_fds=(lock.fileno(),))
         write_json(active, run.name)

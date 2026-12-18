@@ -61,6 +61,13 @@ local function allowed(s,item)
         or once and once.actor==s.actor and now()<once.expires
 end
 
+-- A pending question cannot authorize a new debit. Optional preparations
+-- yield until it settles. Previously approved products remain usable.
+function Permission.Waiting(h,item)
+    local s=resident(h)
+    return s~=nil and s._craftQuestion~=nil and not allowed(s,item)
+end
+
 function Permission.Blocked(h,recipe)
     local s=resident(h)
     if not s then return false end

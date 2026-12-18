@@ -4,6 +4,107 @@
 
 所有命令都在仓库根目录运行。Run every command from the repository root.
 
+## 单人 Boss 战 / Solo boss trials
+
+[手册与各场地参数](../docs/BOSS_COMBAT.md) · [实战与复盘](../docs/reports/boss_trials.md) · [当前覆盖](../docs/reports/boss-live-20261217/coverage.md) · [历史场次](../docs/reports/boss-20261217/index.md)
+
+远程只给两个目标。藏影女王藤蔓反击时优先阴郁回旋镖，嚎弹炮备用，反射时用亮茄剑，切换中停手。暗影憎恶本体只用嚎弹炮作远程。禁用吹箭、火药、火腺和亮茄炸弹。两种蟾蜍只练砍树、躲避和近战。见[女王换形实测](../docs/reports/boss-queen-modes-20261217/index.md)。
+
+Use the Gloomerang or the Howlitzer during the Queen’s vine counter. Switch to melee for reflection. Save at least ten teeth for the Abomination in the chain trial.
+
+先用 `python3 playtest/champion_world.py --verify` 检查本机图鉴与场景表。加 `--dry-run` 只打印开场配置。真实试验要选对应场地，明确验收终点。大霜鲨用 `--boss sharkboi --ice-hole` 从原生冰洞钓鱼到认输，加 `--ice-trade` 验证换靴和拾取。四塔取钥石用 `--boss towers --vault-trial --vault-key`。实验场用 `--boss wagboss_robot --wag-arena`，加 `--wag-build` 从交付捕获机开始，加 `--wag-chain` 才会继续验后裔和首次结局。
+
+Use the [encounter guide](../docs/BOSS_COMBAT.md) to choose a native arena. The catalog includes combat proxies. For Frostjaw, use `--ice-hole` for fishing and surrender, with `--ice-trade` for Bootleg recovery. A dry run lists configurations. The robot checkpoint ends at the native Scion transition. Only the chain mode requires both fights and the unlock.
+
+[按入口批测](../docs/BOSS_COMBAT.md#分场景批测--encounter-suite)用 `python3 playtest/boss_suite.py --dry-run --scene autumn winter spring summer`。改成 `--results` 加新文件路径才会实跑，默认原速。脚本为每个入口选择已有配装、触发方式和场地，显示跳过原因，遇到失败或版本变化就停。只测部分入口可加 `--boss crabking malbatross`。
+
+Use `boss_suite.py` to inspect or run per-encounter trials with their saved loadouts and dedicated arenas. It prints exclusions explicitly. The general catalog also includes diagnostic combat proxies.
+
+[逐场备战清单](../docs/reports/boss_packing.md)由手册的前置和默认批测配置生成。运行 `python3 playtest/boss_packing.py` 可预览最新清单，不启动游戏。要更新清单，将其标准输出保存到 `docs/reports/boss_packing.md`。第 70 场起 `MOON slots` 记录三阶死亡后每次物品栏占用变化，字段为经过秒数、占用格数、总格数和光标是否持物。
+
+Run `python3 playtest/boss_packing.py` to render all baseline loadouts without launching the game. From trial 70, `MOON slots` records used slots, capacity and cursor occupancy after the third death.
+
+变异巨兽从 `mutantProof` 起核对满血、每次减血和死亡实体。用 `python3 playtest/boss_suite.py --dry-run --boss mutatedbearger mutateddeerclops mutatedwarg --scene winter summer night` 核对直接战斗的设置。晶体独眼巨鹿的点火、熄灭与干火荨麻叶保温分开查看。回放检查见 `test_boss_suite.py`，旧场次不补写来源。The mutant fixtures start with the boss present and verify damage ownership. They do not test possession or travel.
+
+附身座狼用 `python3 playtest/boss_suite.py --boss mutatedwarg --scene adds mixed --timescale 1 --results /tmp/varg-fresh.jsonl`。每场独立开局，首个未通过场次后停止。套件用 `--varg-blink --varg-warmth`，带橙色法杖和 4 份干火荨麻叶。`PACK` 记录猎犬实体、换目标、睡醒和伤害，`MUTANT` 记录座狼伤害，`GUARD` 核对额外猎犬。用 `python3 -m unittest discover -s playtest -p test_varg_trace.py` 复查已归档的命中、反咬与催眠。The Varg suite starts with a full-health mutant. A bite from a summoned hound invalidates solo credit. Scenes with an extra guard also require Wickerbottom to kill that specific hound.
+
+
+实验场用 `python3 playtest/boss_suite.py --dry-run --boss wagboss_robot --scene winter dusk night adds mixed` 核对物资。混合场在后裔阶段放犬。前期实验场旧武器参数只用于阅读历史记录，当前入口见[手册](../docs/BOSS_COMBAT.md)。Use the suite to inspect the current arena loadout before running a chain.
+
+[地表专项](../docs/reports/boss-live-20261217/field.md)分别核对原版孵化后的整巢和原版农场管理器触发的果蝇王。两种场次单列。These trials accelerate hatching or crop maturity and keep separate records.
+
+```sh
+python3 playtest/champion_world.py --boss moose --moose-nest --field-light --recorded-kit --scene mixed --limit 480 --trace --timescale 10 --results /tmp/brood.jsonl
+python3 playtest/champion_world.py --boss lordfruitfly --crop-spawn --field-light --recorded-kit --scene mixed --limit 350 --trace --timescale 10 --results /tmp/crops.jsonl
+python3 playtest/champion_world.py --boss antlion --antlion-tribute --scene summer dusk night rocks adds --limit 850 --trace --timescale 10 --results /tmp/antlion.jsonl
+```
+
+[夏季蚁狮](../docs/BOSS_COMBAT.md#蚁狮暖石专项--antlion-tribute)的 `--antlion-tribute` 自动启用地表配装，限定夏季干燥场景。查看 `SAND` 的出生点、交石、冻结、锁敌与击杀事件，`SIGHT` 核对夜间照明和移速，`COOLING` 核对冷饮。The standard suite starts combat directly. The tribute fixture marks a generated summer trader and checks the actual gift and kill.
+
+[盒中泰拉](../docs/BOSS_COMBAT.md#盒中泰拉指令--terrarium-orders)批测用 `--hunt-box`，夹具只下单一次，后续只观察。每次回场检查同一订单、盒子、目标和实际伤害。双子另用 `--shore --night-segs 12`。指定 `--return-night` 时首夜击杀不算通过。`--guide-box` 保留旧对照，由夹具隔天再下召唤指令。只传 `--terrarium` 是由夹具直接启动。Use `--hunt-box` to test one Guide order across nights. The fixture supplies equipment and the box, then observes activation, real combat and returns.
+
+地表直接战斗可用 `python3 playtest/boss_suite.py --dry-run --boss bearger moose deerclops spiderqueen --scene winter spring night adds mixed`。熊獾加蘑菇蛋糕，巨鹿加 4 份干火荨麻叶（`--deer-warmth`），四个入口用矿工帽。增援与组合场要求普通猎犬也由奶奶亲自收尾。麋鹿鹅非春季会离场。批测跳过三种反季开局，但保留原始启动器做反例。见[地表记录](../docs/reports/boss_trials.md#地表六场与突发增援--six-surface-encounters)。
+
+织影者用 `--boss fuelweaver --atrium-ritual --scene winter --limit 1600 --insert 60 --trace`。要求原版门、原版骨架、无护符单杀、三件掉落逐件归属。夹具给材料和到场位置。旧 `--atrium --recorded-kit` 只保留作对照。详见[中庭实测](../docs/reports/boss_trials.md#织影者自主召唤与回收--fuelweaver-ritual-and-recovery)。
+
+天体英雄用 `--boss champion --moon-device --recorded-kit` 从第二轮工地开始。夹具只提供未完成的工地、材料和指定物资。奶奶自行施工、三阶段作战、等待原版剧情、挖残骸并拾取。即便三阶死亡，只要没拿齐四件或世界计数没增加，都记为 `incomplete_moon`。本项不包含 C074 交出碎片。详见[战斗手册](../docs/BOSS_COMBAT.md#天体英雄--celestial-champion)。
+
+Use `--moon-device` to start at the second construction site. A phase-three kill alone is insufficient. The trial checks the native handoff, mining and item ownership. It keeps the shard for C074.
+
+`--moon-pack beefalo` 和 `--moon-pack nettle` 都用牛帽和干火荨麻叶，`--moon-pack eyebrella` 用眼球伞和冷饮。三套都带蘑菇蛋糕。选一套即可，不能与 `--recorded-kit` 混用。另加 `--moon-hound` 会在第三阶段开始 12 秒后放出一只普通猎犬，让它以奶奶为目标。额外要求奶奶击杀这只猎犬。若猎犬被 Boss 杀死，即使 Boss 单杀与回收均已完成，专项测试仍为 `incomplete_moon`。
+
+For a cold-weather comparison choose `--moon-pack beefalo` or `--moon-pack nettle`. For rain and summer use `--moon-pack eyebrella`. The optional `--moon-hound` check requires the killing blow on the introduced hound. Read `moon_solo` separately for outside damage to the boss. No fixture changes the boss's target.
+
+第 63 场起，`MOON heat` 每 30 秒左右依次记录经过秒数、体温、环境温度、火腺数、火腺剩余新鲜度比例、食物类别是否允许、干火荨麻叶数、火腺和火毒效果是否生效。第 72 场后另附原版 `PrefersToEat`，旧版只记录 `CanEat`，无法据此判断实际拒食。没有火腺时新鲜度记为 −1。读数保留两位小数，拒食以原版组件读数为准。`MOON meal` 中的补热标记对应当次食物的原版效果。
+
+From trial 63, `champion_trace.py` reports the latest thermal sample and the first sample where a remaining gland fails `PrefersToEat`. Trials 63–72 contain only the food type check, so the preference field is unknown. Sampling cannot identify an exact transition time.
+
+装置场开启 `--trace` 后，`MOON wear` 在受击事件时依次记录经过秒数、头部与身体装备及耐久、体温和理智。第 1–38 场早于这个字段，不能据此反推破甲时刻。
+
+With device tracing enabled, `MOON wear` samples elapsed seconds, equipped head and body items with durability, temperature and sanity on each attacked event. Trials 1–38 predate this sample.
+
+以下为历史场次的读法。第 42 场起，`MOON motion` 在同一次受击时记录跑速、是否困倦、短时睡眠免疫、火腺热效和环境温度。`MOON meal` 在吃下蘑菇蛋糕或火腺一帧后采样，此处的温度为奶奶体温。用以下命令读取归档，或单独传入一场的 `server.log`。同一秒有多次受击时按事件顺序匹配。没有对应采样的旧记录不用于计算困倦比例。攻击事件包括没有扣血的陷阱脉冲，失血量另查 `lost_by`。
+
+```sh
+python3 playtest/champion_trace.py docs/reports/boss-20261217/trials.txt 39 42 43 44
+```
+
+From trial 42 onward, motion samples record actual speed, grogginess, short immunity, the gland effect and ambient temperature. Food samples check effects one frame after consumption and use body temperature. The reader also accepts one live server log. Attack events can include harmless pulses. Use health deltas for actual losses.
+
+邪天翁用下列命令从深海斑鱼群外开始。`--leak` 需要奶奶用一块补丁封住开场漏点。只在这个无客户端场景中让原生鱼群和斑鱼保持活动，刷鸟、咬钩和战斗仍由原版处理。加速复盘可另加 `--timescale 10`。
+
+```sh
+python3 playtest/champion_world.py --boss malbatross --shoal --leak --recorded-kit --scene mixed --limit 420 --trace --insert 8
+```
+
+This offline fixture keeps the native shoal and its fish awake without a connected client. The optional leak requires a consumed patch and a sealed hull. Success requires rowing in, killing the bird unaided and recovering its own bill on the same boat.
+
+帝王蟹用 `--reef` 从空槽的原生帝王蟹外 23 单位出发。夹具只提供船、船具和随身补给。验收要求亲自划船、镶嵌并单杀，绞盘吊起的贡品放上原船，开裂珍珠入包，船体无漏。省略 `--reef` 的直接生成场只供诊断。详见[配色和战备](../docs/BOSS_COMBAT.md#帝王蟹--crab-king)。
+
+```sh
+python3 playtest/champion_world.py --boss crabking --reef --recorded-kit --scene mixed --limit 580 --insert 8 --trace --timescale 10
+```
+
+The reef trial starts outside a world-generated Crab King with empty sockets. Follow the nine trades, lethal hit, native death state, winch, tribute on deck and cracked pearl in inventory. Use `--timescale 1` for normal speed.
+
+## 0.4.0 同任务改选 / Fixed-task checks
+
+P01–P15 全部接入后，运行 `lua5.1 playtest/unit/decision_changes_040.lua`。同一任务只改变库存、路线、设施、风险或学习成本，并核对返回对象和搜索路径。再用 `python3 playtest/planner_world.py` 检查离线原版动作和实收。详见[本轮报告](../docs/reports/methods_040.md)。
+
+Run these checks after P01–P15 are implemented. The first command compares choices at the domain boundary. The second verifies native results on an isolated offline shard.
+
+对照用例直接记录 `goap.Resume` 展开的规则和实际价格。末五列为改选类型、改动前两条路径的成本、改动后两条路径的成本。短横线表示无法按同一组规则编号重算。用例返回的目标也要随搜索路径改变。学习对照显式开启估价，正常配置默认只记录经验。
+
+The last five fields show the cause and both paths’ costs before and after the change. A dash means the exact rule identifiers are unavailable for that comparison. The learning case explicitly enables learned estimates.
+
+完成本地集中验收后，可用 `python3 playtest/parity_040.py --evidence-dir evidence/0.4.0-methods` 核对本轮日志、按退出状态登记的 Lua 用例清单 `passed`、Python 详细日志和各行引用。省略该参数只检查基线文件和用例映射。每个附魔书操作的检查范围见矩阵末列。
+
+With the local acceptance records available, the optional evidence check matches each row to logs and successful Lua exits. Without it the script checks file parity and test mappings only.
+
+旧档复验可用 `python3 playtest/migration_world.py --replay <wicker-upgrade-目录>`。输入为首次隔离运行输出的临时目录，需保留升级阶段的日志和对应快照。命令将集群复制到新目录，只在副本中排除更新的快照。运行三次天亮，监听原版黑暗伤害事件。复验日志单独存为 `replay.log`，保留最初的 `migration.log`。
+
+The replay option copies an isolated upgrade cluster and reloads its migration checkpoint. It leaves the original save intact. The evidence checker verifies the session ID and requires the replay to record three dawns and zero darkness hits.
+
 <a id="decision-trace"></a>
 ## 决策黑匣子和一键反馈 / Decision recorder and in-game feedback
 
@@ -141,6 +242,36 @@ Each script builds a small scene on a local offline dedicated server and checks 
 python3 playtest/farm_world.py
 ```
 
+### 0.4.0 集中验收 / Migration checks
+
+先按[开发计划](../DEVELOPMENT_PLAN.md)完成 P01–P15。出现缺陷时先修复对应开发项，再针对改动复验。场景只使用独立离线目录。日志路径在每次启动时输出。
+
+After P01–P15, run the checks in plan order. Each game command creates a separate offline profile. To isolate the meal or wood scenario after a change, pass `--case meals` or `--case wood` to `planner_world.py`.
+
+```sh
+python3 -B playtest/decision_ownership.py
+lua5.1 playtest/unit/ownership_040.lua
+python3 -B playtest/planner_world.py
+python3 -B playtest/parity_040.py
+python3 -B playtest/priority_world.py
+python3 -B playtest/cooking_round_world.py
+python3 -B playtest/farm_world.py
+python3 -B playtest/quill_ground_world.py --auto-close
+python3 -B playtest/quill_ground_world.py --auto-close --actions
+python3 -B playtest/quill_ground_world.py --auto-close --feedback
+python3 -B playtest/quill_ground_world.py --auto-close --combat
+python3 -B playtest/bulb_shards_world.py --order
+python3 -B playtest/migration_world.py
+```
+
+静态索引生成后须人工复核条目归属，不能将摘要相同计作行为通过。MenuTrace 将订单分配的锅与实际开锅回执按 GUID 配对。FarmPlan 比较布局方法并核对种植动作。农田场景重载后提供锤子，同步并推进原版生长阶段，第二批通过家园预留保护上一批掉落的种子。
+
+The source index tracks file changes. MenuTrace links each assigned pot to its native cooking receipt. The farm fixture supplies a hammer after reload, advances synchronized crop stages and reserves recovered seeds for the next round. FarmPlan records the selected layout and actual planting.
+
+Meal040 检查真实配方预演。MealLive 逐单核对交付、拾蛋、开锅、收锅与食用。WoodLive 使用现有库存目标和制作许可，实际核对箱内净增加的木头。Priority040 用同一只猎犬分别观察远处追踪和近身交战。客户端用例记录相机距离，沿用游戏原有镜头。
+
+Meal040 tests predictions. MealLive and WoodLive check actual receipts and inventory changes. Priority040 distinguishes pursuit at a distance from close contact in the same order. Client tests read the camera distance without adjusting it.
+
 ### 追击与脱险 / Pursuit and escape
 
 [池边和夜间场景](pond_night_world.py)的两个追击用例各自启动本地离线专服，无需客户端。按要排查的情况选一条运行。Both scenarios use an isolated offline server. Pick the case you need.
@@ -246,6 +377,16 @@ Runs real saves from `training/worlds` and records how long she survives, which 
 python3 playtest/train.py start spring summer --days 20 --speed 16 --parallel 2 --fresh --until-death
 python3 playtest/train.py status
 python3 playtest/trial_report.py training/runs/<run-id>
+```
+
+**E05 世界集与验收 / World sets and acceptance**：`playtest/training/world_sets.json` 把世界分成开发集和验收集，`@development`、`@acceptance` 可直接当世界名用。训练服务器没有玩家，`--approve` 让脚本持书人对每个制作请求回复 `1`（`playtest/training/holder.lua`），否则她每次制作都等 60 秒后放弃。验收世界只能单独、`--fresh --until-death` 运行；服务器加载的模组副本哈希写在运行目录的 `code.json`，`acceptance.py` 据此判定。`tools/generate_world.py NAME --base` 生成带入门基地的第 1 天新世界，`tools/import_world.py` 导入本机存档压缩包。
+
+`world_sets.json` splits worlds into development and acceptance sets; `@development` and `@acceptance` work as world names. Training servers have no player, so `--approve` has a scripted Guide holder answer every crafting question with `1`. Acceptance worlds run alone with `--fresh --until-death`; `code.json` records the hash of the mod copy the servers loaded, and `acceptance.py` checks it.
+
+```sh
+python3 playtest/train.py start @development --days 20 --speed 16 --parallel 5 --fresh --until-death --approve
+python3 playtest/train.py start @acceptance --days 100 --speed 16 --parallel 2 --fresh --until-death --approve
+python3 playtest/acceptance.py training/runs/<run-id>
 ```
 
 ### 后台训练场 / Headless training worlds

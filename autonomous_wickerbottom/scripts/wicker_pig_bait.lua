@@ -208,6 +208,7 @@ local function packPlan(h,counts,seconds,limit,pig,withLoot)
     if n>=limit and not canBring then return {},0,0,false end
     return rows,n,carried,canBring,slots
 end
+Bait.PackPlan=packPlan
 function Bait.Stock(h,counts,seconds,pig,limit,heldOnly)
     if limit and not heldOnly then return packPlan(h,counts,seconds,limit,pig) end
     return stock(h,counts,feedingWindow(seconds,limit),pig,Bait.Eligible,limit,heldOnly)

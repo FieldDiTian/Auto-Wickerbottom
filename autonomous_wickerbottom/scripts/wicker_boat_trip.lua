@@ -7,12 +7,14 @@ local Move=require("wicker_move_state")
 -- made from a log), uses a boat near the shore or deploys a boat kit from her
 -- pack or home, walks aboard, raises any lowered anchor and rows. Each stroke
 -- is the native ROW action at a point just past the deck edge, aimed at the
--- landing shore and corrected for the boat's drift. Near the shore she hops
--- off and walks the rest of the way.
+-- next waypoint of a sea route (wicker_sea_route, E07: open water, clear of
+-- the shore and sea stacks, searched again when the boat drifts off it or
+-- stops making headway) and corrected for the boat's drift. Without a sea
+-- route she steers straight at the landing. Near the shore she hops off
+-- and walks the rest of the way.
 local Boat={}
 local STEP=2
 local ROW_CD=.45
-local OARS={"oar","oar_driftwood","oar_monkey","malbatross_beak","yotd_oar"}
 local KITS={"boat_item","boat_grass_item","boat_ancient_item"}
 
 local function ocean(x,z)
@@ -49,12 +51,6 @@ local function heldOar(h)
     return inv:FindItem(function(v) return v.components.oar~=nil end)
 end
 
-local function heldKit(h)
-    return h.actor.components.inventory:FindItem(function(v)
-        for _,id in ipairs(KITS) do if v.prefab==id then return true end end
-    end)
-end
-
 local function usableBoat(v)
     return v:IsValid() and v:HasTag("boat") and v.components.boatphysics and not v:HasTag("burnt")
         and not (v.components.health and v.components.health:IsDead())
@@ -62,24 +58,23 @@ end
 
 -- She can walk aboard only when land lies within a short hop of the deck.
 local HOP=TUNING.WILSON_HOP_DISTANCE or 4
--- The land spot nearest `from` within a short hop of the deck, if any.
-local function docked(boat,from)
+-- Keep a hop candidate in every sector, including the far side.
+local function docked(boat)
     local p=boat:GetPosition()
     local r=boat:GetPhysicsRadius(4)
-    local best,dist
+    local spots={}
     for i=0,23 do
         local a=2*math.pi*i/24
         for d=r+.5,r+HOP-1,.5 do
             local x,z=p.x+math.cos(a)*d,p.z+math.sin(a)*d
             if not ocean(x,z) and TheWorld.Map:IsPassableAtPoint(x,0,z) then
                 local q=Vector3(x,0,z)
-                local dd=from and q:DistSq(from) or 0
-                if not best or dd<dist then best,dist=q,dd end
+                spots[#spots+1]={point=q,sector=i}
                 break
             end
         end
     end
-    return best
+    return spots
 end
 
 -- The shore spot must be one she can walk to from where she is.
@@ -96,10 +91,7 @@ Boat._reachable=reachable
 
 -- The walkable land spot to board this boat from: a hop spot by the deck,
 -- or a little inland of it when her navigation refuses the shoreline.
-local function boardingSpot(h,boat)
-    local here=h.actor:GetPosition()
-    local spot=docked(boat,here)
-    if not spot then return end
+local function boardingSpot(h,boat,spot)
     local p=boat:GetPosition()
     local dx,dz=spot.x-p.x,spot.z-p.z
     local len=math.max(.01,math.sqrt(dx*dx+dz*dz))
@@ -110,18 +102,20 @@ local function boardingSpot(h,boat)
     end
 end
 
-local function nearestBoat(h,launch)
-    local best,dist
+local function deckOptions(h,launch)
+    local rows,seen={},{}
     for _,origin in ipairs({h.actor:GetPosition(),launch}) do
         for _,v in ipairs(TheSim:FindEntities(origin.x,0,origin.z,30,{"boat"},{"INLIMBO","burnt"})) do
-            -- A sleeping boat would not move under the oar; launch a kit instead.
-            if usableBoat(v) and not v:IsAsleep() and boardingSpot(h,v) then
-                local d=v:GetDistanceSqToPoint(launch:Get())
-                if not best or d<dist then best,dist=v,d end
+            if not seen[v] and usableBoat(v) and not v:IsAsleep() then
+                seen[v]=true
+                for _,site in ipairs(docked(v)) do
+                    local shore=boardingSpot(h,v,site.point)
+                    if shore then rows[#rows+1]={boat=v,shore=shore,sector=site.sector} end
+                end
             end
         end
     end
-    return best
+    return rows
 end
 
 -- A water point off the launch shore where a boat kit fits.
@@ -138,12 +132,24 @@ local function deploySpot(launch,toward,kit)
     end
 end
 
--- Get an oar into her inventory: from home, or craft one from a log.
-local function getOar(h,valid)
-    for _,id in ipairs(OARS) do
-        if h:fetch(id,1,valid) then return true end
+local function supplies(h)
+    local oars,kits={},{}
+    local held=heldOar(h)
+    if held then oars[1]={id="carried",held=true,name=held.prefab} end
+    h:eachStock(function(item,own)
+        if not h:available(item) or item.components.inventoryitem.islockedinslot then return end
+        local name=item.prefab
+        local source=not own and item.components.inventoryitem.owner or nil
+        if source and not h:available(source) then return end
+        if not own and (h:counts()[name] or 0)<=h:reserved(name) then return end
+        local r={name=name,held=own,item=item,id=name.."/"..item.GUID,source=source}
+        if not held and item.components.oar then oars[#oars+1]=r end
+        for _,k in ipairs(KITS) do if name==k then kits[#kits+1]=r end end
+    end)
+    if not held and require("wicker_knowledge").Plan(h,"oar") then
+        oars[#oars+1]={id="craft",name="oar",craft=true}
     end
-    return h:craft("oar","rowing across the water")
+    return oars,kits
 end
 
 local function raiseAnchor(h,boat)
@@ -187,13 +193,23 @@ local function sail(h,trip,boat)
         return true
     end
     local now=GetTime()
-    -- Progress check: steer around a rock or shoal that holds the boat.
+    local Sea=require("wicker_sea_route")
+    -- Progress check: a boat that has hardly moved in 8 seconds is held by
+    -- a rock, shoal or boat. Search the sea route again from here, and
+    -- sidestep for a moment meanwhile.
     if not trip.check or now>=trip.check.time+8 then
-        if trip.check and trip.check.dist-dist<1.5 then trip.detour=(trip.detour or 1)*-1;trip.detourUntil=now+3 end
-        trip.check={time=now,dist=dist}
+        if trip.check and (bp.x-trip.check.x)^2+(bp.z-trip.check.z)^2<1.5*1.5 then
+            trip.detour=(trip.detour or 1)*-1;trip.detourUntil=now+3
+            Sea.Stalled(trip)
+        end
+        trip.check={time=now,x=bp.x,z=bp.z}
     end
+    local aim=Sea.Aim(trip,boat,landing)
+    if not aim then return false,"规划海路 / Planning a sea route",.1 end
     if trip.lastRow and now<trip.lastRow+ROW_CD then return false,"划船中 / Rowing",math.max(.1,trip.lastRow+ROW_CD-now) end
-    local ux,uz=dx/dist,dz/dist
+    local ax,az=aim.x-bp.x,aim.z-bp.z
+    local alen=math.max(.01,math.sqrt(ax*ax+az*az))
+    local ux,uz=ax/alen,az/alen
     if trip.detourUntil and now<trip.detourUntil then ux,uz=-uz*trip.detour,ux*trip.detour end
     -- Aim the stroke so the boat's velocity turns toward the landing.
     local vx,vz=0,0
@@ -229,78 +245,78 @@ function Boat.Step(h,move,dest)
         if trip.sailed then return nil end
         return sail(h,trip,platform)
     end
-    if runtime.landRoute or trip and trip.sailed then return nil end
+    if trip and trip.sailed then return nil end
     local here=actor:GetPosition()
-    if not trip then
-        local launch,landing=Boat.Crossing(here,dest)
-        if not launch then return nil end
-        -- Her own land navigation decides: the same check that plans and
-        -- vets every walk she makes.
-        -- A long search the move order already finished is the answer.
-        local known=runtime.longRoute and runtime.longRoute.status
-        if known=="found" then runtime.landRoute=true;return nil end
-        if known~="none" then
-            local Nav=require("wicker_land_navigation")
-            runtime.navCache=runtime.navCache or {}
-            local _,why=Nav.Plan(actor,BufferedAction(actor,nil,ACTIONS.WALKTO,nil,dest),runtime.navCache)
-            if why==Nav.Searching then return false,"正在寻找陆路 / Finding a land route",.5 end
-            if why~=Nav.NoRoute then runtime.landRoute=true;return nil end
-        end
-        -- The last dry sample sits on the shoreline, which her navigation
-        -- may refuse as a goal; step inland until it accepts one.
-        local dx,dz=here.x-launch.x,here.z-launch.z
-        local len=math.max(.01,math.sqrt(dx*dx+dz*dz))
-        local shore
-        for d=0,math.min(12,len),1 do
+    local launch,landing=Boat.Crossing(here,dest)
+    if not launch then return nil end
+    local land=require("wicker_long_route").Length(runtime)
+    if not land and not (runtime.longRoute and runtime.longRoute.status=="none") then
+        local Nav=require("wicker_land_navigation")
+        runtime.navCache=runtime.navCache or {}
+        local _,why=Nav.Plan(actor,BufferedAction(actor,nil,ACTIONS.WALKTO,nil,dest),runtime.navCache)
+        if why==Nav.Searching then return false,"正在寻找陆路 / Finding a land route",.5 end
+        if why~=Nav.NoRoute then land=here:Dist(dest) end
+    end
+    local oars,kits=supplies(h)
+    local legs={}
+    for _,d in ipairs(deckOptions(h,launch)) do
+        d.id,d.landing="deck/"..d.boat.GUID.."/"..d.sector,landing
+        legs[#legs+1]=d
+    end
+    local dx,dz=here.x-launch.x,here.z-launch.z
+    local len=math.max(.01,math.sqrt(dx*dx+dz*dz))
+    for _,kit in ipairs(kits) do
+        for d=0,math.min(12,len),2 do
             local p=Vector3(launch.x+dx/len*d,0,launch.z+dz/len*d)
-            if reachable(h,p) then shore=p break end
-        end
-        if not shore then return false,"走不到岸边 / Cannot reach the shore" end
-        trip={launch=shore,landing=landing}
-        runtime.boat=trip
-        print(string.format("[Wickerbot] BOAT_TRIP launch=%.0f,%.0f landing=%.0f,%.0f",launch.x,launch.z,landing.x,landing.z))
-    end
-    local function valid() return TheWorld.components.wicker_survivor.moveOrder==move end
-    if not heldOar(h) then
-        if getOar(h,valid) then return true end
-        return false,"需要船桨，带一根木头或船桨回家 / Needs an oar: leave one or a log at home"
-    end
-    local boat=nearestBoat(h,trip.launch)
-    if not boat then
-        local kit=heldKit(h)
-        if not kit then
-            for _,id in ipairs(KITS) do
-                if h:fetch(id,1,valid) then return true end
+            local spot=deploySpot(p,landing,kit.item)
+            if spot and reachable(h,p) then
+                legs[#legs+1]={id="launch/"..kit.id.."/"..d,shore=p,landing=landing,kit=kit,spot=spot}
             end
-            return false,"需要船或船套件 / Needs a boat or a boat kit"
         end
-        if actor:GetPosition():DistSq(trip.launch)>9 then
+    end
+    local chosen,status=require("robot/expedition").Journey(h,h.context,dest,land,legs,oars)
+    if not chosen then
+        if status=="budget" then return false,"规划渡海路线 / Comparing crossings",.25 end
+        return false,#oars==0 and "需要船桨 / Need an oar" or "等待可用的船和岸边 / Waiting for a usable crossing",1
+    end
+    if chosen.kind=="land" then runtime.landRoute=true;runtime.boat=nil;return nil end
+    runtime.landRoute=nil
+    local leg=chosen.leg
+    trip=trip or {}
+    trip.launch,trip.landing=leg.shore,leg.landing
+    runtime.boat=trip
+    local function valid() return TheWorld.components.wicker_survivor.moveOrder==move end
+    local function fetch(r) return h:fetch(r.name,1,valid,function(v) return v==r.item end) end
+    if chosen.oar.craft then return require("wicker_knowledge").Craft(h,"oar",false,valid) end
+    if not chosen.oar.held then return fetch(chosen.oar) end
+    local boat=leg.boat
+    if not boat then
+        local kit=leg.kit
+        if not kit.held then return fetch(kit) end
+        if here:DistSq(trip.launch)>9 then
             local act=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,trip.launch)
-            act.wickerStep="WALK_TO_SHORE"
+            act.wickerStep,act.validfn="WALK_TO_SHORE",valid
             h.submit(act)
             return true
         end
-        local spot=deploySpot(trip.launch,trip.landing,kit)
-        if not spot then return false,"岸边放不下船 / No room to launch a boat here" end
-        if h:point(spot,kit,ACTIONS.DEPLOY,valid,nil,"DEPLOY_BOAT") then return true end
-        return false,"放船失败，换个地点重试 / Could not launch the boat; retrying"
+        return h:point(leg.spot,kit.item,ACTIONS.DEPLOY,valid,nil,"DEPLOY_BOAT")
     end
     -- Walk to the shore beside the deck, then aboard: the stock locomotor
     -- hops onto a boat within reach of the shore.
-    local spot=boardingSpot(h,boat)
+    local spot=leg.shore
     if not spot then return false,"够不着船，请把船靠岸 / Cannot reach the boat; bring it to the shore" end
     -- Within two units she boards from where she stands (the same reach
     -- boardingSpot accepted).
     if actor:GetPosition():DistSq(spot)>4 then
         local walk=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,spot)
-        walk.wickerStep="WALK_TO_BOAT"
+        walk.wickerStep,walk.validfn="WALK_TO_BOAT",function() return valid() and usableBoat(boat) end
         h.submit(walk)
         return true
     end
     trip.boardTries=(trip.boardTries or 0)+1
     if trip.boardTries>12 then return false,"够不着船，请把船靠岸 / Cannot reach the boat; bring it to the shore" end
     local act=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,boat:GetPosition())
-    act.wickerStep="BOARD_BOAT"
+    act.wickerStep,act.validfn="BOARD_BOAT",function() return valid() and usableBoat(boat) end
     h.submit(act)
     return true
 end

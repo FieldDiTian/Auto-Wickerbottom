@@ -82,11 +82,13 @@ function Fertilize.Work(h,s,o)
     local radius=Area.Radius("fertilize")
     local function inside(v) return v:GetPosition():DistSq(center)<=radius^2 end
     local pending,best,dist,shade=0,nil,nil,false
+    local choices={}
     for _,v in ipairs(TheSim:FindEntities(o.x,0,o.z,radius,nil,SKIP,NEEDY)) do
         if Fertilize.Needs(v) and inside(v) then
             pending=pending+1
             if h:available(v) and Forage.SafeAt(h.actor,v:GetPosition()) then
                 local d=h.actor:GetDistanceSqToInst(v)
+                choices[#choices+1]={action="fertilize",entity=v,distance=math.sqrt(d)}
                 if not dist or d<dist or d==dist and v.GUID<best.GUID then best,dist=v,d end
             elseif require("wicker_brightshade").Near(v:GetPosition()) then
                 shade=true
@@ -111,6 +113,12 @@ function Fertilize.Work(h,s,o)
         local why=shade and "缺肥植株旁有未冻住的亮茄 / Active Brightshade near the barren plants"
             or "等待安全通往缺肥植株的路线 / Waiting for safe access to the barren plants"
         return false,why,"home_access"
+    end
+    if s.world then
+        for _,r in ipairs(choices) do r.material=name end
+        local selected,status=require("robot/field").Select(h,s,choices,o)
+        if not selected then return status=="budget" and "continue" or false,"rechecking fertilizer" end
+        best=selected.entity
     end
     local v=best
     local function needed()

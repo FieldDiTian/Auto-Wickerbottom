@@ -68,6 +68,7 @@ function Pen.Find(h,target,evacuation)
     for _,cow in ipairs(cows) do if inside[cell(cow:GetPosition())] then residents[#residents+1]=cow end end
     if not evacuation and #residents==0 then return end
     local best,score
+    local options={}
     for gate,edge in pairs(gates) do
         if not inside[edge.outside] and (not gate._isunlocked or gate._isunlocked:value()) then
             local g=gate:GetPosition()
@@ -78,12 +79,18 @@ function Pen.Find(h,target,evacuation)
                 and not require("wicker_land_navigation").NearHole(TheWorld.Map,exit) and not require("wicker_land_navigation").NearHole(TheWorld.Map,entry)
                 and (not evacuation or evacuation(gate,entry,exit)) then
                 local value=h.actor:GetPosition():Dist(exit)+(gate._isopen:value() and 0 or 10)
+                options[#options+1]={kind="gate",entity=gate,point=exit,action="WALKTO",penalty=gate._isopen:value() and 0 or 10,
+                    pen={gate=gate,inside=inside,cows=residents,entry=entry,exit=exit}}
                 if not score or value<score or value==score and gate.GUID<best.gate.GUID then
                     score=value
                     best={gate=gate,inside=inside,cows=residents,entry=entry,exit=exit}
                 end
             end
         end
+    end
+    if not evacuation and #options>1 and h.context and h.context.world then
+        local row=require("robot/methods").Select(h,h.context,"pen_access",options,nil,false)
+        best=row and row.pen
     end
     return best,best==nil
 end

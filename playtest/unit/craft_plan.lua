@@ -211,6 +211,25 @@ local buffered={actor={components={builder={IsBuildBuffered=function() return tr
 for _,name in ipairs({"firepit","coldfirepit","firesuppressor","researchlab","treasurechest"}) do
     assert(not K.PlanPlacement(buffered,{name=name}),name)
 end
+-- The opening (wicker_settle) may place its first base, and only that.
+for _,name in ipairs({"firepit","researchlab","treasurechest","cookpot","meatrack"}) do
+    assert(K.PlanPlacement(buffered,{name=name},nil,true).kind=="place",name)
+end
+assert(not K.PlanPlacement(buffered,{name="firesuppressor"},nil,true))
 for _,name in ipairs({"campfire","coldfire"}) do
     assert(K.PlanPlacement(buffered,{name=name}).kind=="place")
 end
+
+-- 0.3 callers pass a trailing true; only a shelf plan table is a shelf.
+do
+    local seen
+    local realPlan=K.Plan
+    K.Plan=function(house,name,onHand,request) seen=request and request.shelves or false; return nil end
+    local ctx={actor=h.actor,context={world={}}}
+    assert(K.Craft(ctx,"torch",true,nil,true)==false,"a stray true argument is ignored")
+    assert(seen==false,"and sets no shelves")
+    assert(K.Craft(ctx,"torch",true,nil,{rows={1},take=function() end})==false)
+    assert(type(seen)=="table","a shelf plan still passes its rows")
+    K.Plan=realPlan
+end
+print("PASS Knowledge.Craft ignores a stray trailing true")

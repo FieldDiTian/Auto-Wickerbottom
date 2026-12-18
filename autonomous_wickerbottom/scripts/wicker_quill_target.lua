@@ -41,7 +41,7 @@ function Target.SetPreview(inst,kind,book,bookRadius)
     local r=inst.components.aoetargeting.reticule
     local radius=kind=="read" and bookRadius or Area.Radius(kind)
     local rain=book=="book_rain"
-    local tile=kind=="hold" or kind=="hunt"
+    local tile=kind=="hold" or kind=="hunt" or kind=="summon_eye" or kind=="summon_twins" or kind=="hunt_eye" or kind=="hunt_twins"
     local circle=radius and radius>0 and not rain
     r.reticuleprefab=circle and workerRing or "reticule"
     -- The confirmation uses the same geometry. Vanilla's animated worker ping

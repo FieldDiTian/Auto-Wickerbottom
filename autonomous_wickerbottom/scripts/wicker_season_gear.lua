@@ -99,6 +99,7 @@ local function each(h,home,want,visit)
 end
 
 local function choose(h,home,want,value)
+    local choices={}
     local best,score
     local cost={equip=0,pickup=1,fetch=2,take=2}
     each(h,home,want,function(item,kind,box)
@@ -107,16 +108,18 @@ local function choose(h,home,want,value)
             if n<=h:reserved(item.prefab) then return end
         end
         local v=value(item)-cost[kind]*.01
+        if v>0 then choices[#choices+1]={kind=kind,item=item,box=box,value=v} end
         if v>0 and (not score or v>score or v==score and item.GUID<best.item.GUID) then
             best,score={kind=kind,item=item,box=box},v
         end
     end)
+    if best then best.choices=choices end
     return best
 end
 
-local function plan(kind,goal,item,box,reason)
+local function plan(kind,goal,item,box,reason,choices)
     local target=box or kind=="pickup" and item or nil
-    return {kind=kind,goal=goal,item=item,box=box,entity=target,eta=kind=="equip" and 1 or 4,reason=reason}
+    return {kind=kind,goal=goal,item=item,box=box,entity=target,choices=choices,eta=kind=="equip" and 1 or 4,reason=reason}
 end
 
 local function equippedCover(inv)
@@ -160,7 +163,7 @@ local function stormGear(h,s)
     if carried then return {kind="equip",goal="storm",item=carried,eta=1,storm=true,reason="wear goggles in the storm"} end
     if s.home and (s.homeDistance or math.huge)<=Storage.RADIUS then
         local c2=choose(h,s.home,function(v) return goggles(v) and wearable(h,v,EQUIPSLOTS.HEAD) end,function() return 1 end)
-        if c2 then return plan(c2.kind,"storm",c2.item,c2.box,"fetch goggles for the storm") end
+        if c2 then return plan(c2.kind,"storm",c2.item,c2.box,"fetch goggles for the storm",c2.choices) end
         local name=craftable(h,stormRecipes)
         if name then return {kind="craft",goal="storm",name=name,eta=4,storm=true,reason="make goggles for the storm"} end
     end
@@ -180,6 +183,13 @@ end
 -- chests and the ground for the best garment.
 function Season.Seasonal(h,s)
     local winter,spring=Season.Phase()
+    -- Strategy S2: the thermal stone is made ahead of winter, once the
+    -- agenda's stock targets have brought in its stone and flint.
+    if not winter and require("wicker_strategy").WantsCraft(h,"heatrock") and free(h,s)
+        and (h:counts().heatrock or 0)==0 then
+        local name=craftable(h,{"heatrock"})
+        if name then return {kind="craft",goal="stone",name=name,eta=6,reason="make a thermal stone before winter"} end
+    end
     if not winter and not spring or not free(h,s) then return end
     local actor,home=h.actor,s.home
     local inv=actor.components.inventory
@@ -192,19 +202,19 @@ function Season.Seasonal(h,s)
             and not (head and Dark.NeedsEquippedLight(actor,head,nil)) and not (head and head.components.equippable.preventunequipping) then
             local worn=warmth(head)
             local c=choose(h,home,function(v) return wearable(h,v,EQUIPSLOTS.HEAD) and warmth(v)>worn and v~=head end,warmth)
-            if c then return plan(c.kind,"head",c.item,c.box,"wear a warm hat for winter") end
+            if c then return plan(c.kind,"head",c.item,c.box,"wear a warm hat for winter",c.choices) end
         end
         -- A warm vest only on a free body slot: the backpack keeps its place.
         -- One large garment's worth is enough; more overheats her by the furnace.
         local worn=warmth(inv:GetEquippedItem(EQUIPSLOTS.HEAD))
         if not inv:GetEquippedItem(EQUIPSLOTS.BODY) and worn<(TUNING.INSULATION_LARGE or 240) then
             local c=choose(h,home,function(v) return wearable(h,v,EQUIPSLOTS.BODY) and warmth(v)>0 end,warmth)
-            if c then return plan(c.kind,"body",c.item,c.box,"wear a warm vest for winter") end
+            if c then return plan(c.kind,"body",c.item,c.box,"wear a warm vest for winter",c.choices) end
         end
         if not inv:FindItem(warmStone) then
             -- The warmest stone first: one resting in a furnace is already hot.
             local c=choose(h,home,warmStone,function(v) return 1+math.max(0,v.components.temperature:GetCurrent())/100 end)
-            if c and c.kind~="equip" then return plan(c.kind,"stone",c.item,c.box,"carry a thermal stone for winter") end
+            if c and c.kind~="equip" then return plan(c.kind,"stone",c.item,c.box,"carry a thermal stone for winter",c.choices) end
         end
         if warmth(inv:GetEquippedItem(EQUIPSLOTS.HEAD))==0 and not inv:FindItem(function(v) return warmth(v)>0 end) then
             local name=craftable(h,warmRecipes)
@@ -214,7 +224,7 @@ function Season.Seasonal(h,s)
     if spring and not carriedCover(h) then
         local c=choose(h,home,function(v) return covers[v.prefab] and lasting(v) and v.components.equippable
             and not v.components.equippable:IsRestricted(actor) end,function(v) return covers[v.prefab] end)
-        if c and c.kind~="equip" then return plan(c.kind,"cover",c.item,c.box,"carry rain cover for spring") end
+        if c and c.kind~="equip" then return plan(c.kind,"cover",c.item,c.box,"carry rain cover for spring",c.choices) end
         if not c then
             local name=craftable(h,coverRecipes)
             if name then return {kind="craft",goal="cover",name=name,eta=4,reason="make rain cover for spring"} end
@@ -225,8 +235,23 @@ end
 function Season.Work(h,s)
     local p=Season.Observe(h,s)
     if not p then return false end
+    if s.world and p.choices then
+        for _,row in ipairs(p.choices) do row.goal,row.reason=p.goal,p.reason end
+        local status
+        p,status=require("robot/equipment").Choose(h,s,"season",p.choices)
+        if not p then
+            if status=="budget" then return "continue" end
+            return false
+        end
+    end
     local function needed()
         local fresh=Season.Observe(h,s)
+        if fresh and fresh.goal==p.goal and fresh.choices then
+            for _,row in ipairs(fresh.choices) do
+                if row.kind==p.kind and row.item==p.item and row.box==p.box then return true end
+            end
+            return false
+        end
         return fresh and fresh.kind==p.kind and fresh.goal==p.goal and fresh.item==p.item and fresh.name==p.name
     end
     if p.kind=="craft" then return Knowledge.Craft(h,p.name,false,needed) end

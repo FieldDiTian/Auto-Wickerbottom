@@ -6,7 +6,7 @@ local function location(v)
     if p then return {x=p.x,z=p.z} end
 end
 function World.New(shard,at,actor)
-    return {shard=shard,at=at,actor=actor,rows={},seen={},closed={},available={},
+    return {shard=shard,at=at,actor=actor,rows={},seen={},closed={},partial={},available={},room={},capacity={},stacks={},
         bag={},store={},ground={},transit={},blocked={},equipped={},reserved={},expiry={}}
 end
 
@@ -24,21 +24,52 @@ end
 
 function World.Count(w,place,name,now,ttl)
     if not w or not w[place] then return nil,"unknown" end
-    if now<w.at or now-w.at>(ttl or 2) then return nil,"expired" end
+    if not w.at or not now then return nil,"unknown" end
+    local age=now-w.at
+    if age<0 or age>(ttl or 2) then return nil,"expired" end
+    local deadline=w.expiry[place..":"..name]
+    if deadline and deadline<=age then return nil,"expired" end
     if w[place][name] then return w[place][name],"present" end
-    if w.closed[place] then return 0,"absent" end
+    if w.closed[place] and not w.partial[place] then return 0,"absent" end
     return nil,"unknown"
 end
 
-local function read(w,place,item,point,source)
+-- Apply claims exactly once. A blocked or unobserved container never
+-- manufactures an absence. A positive count is the visible lower bound.
+function World.Spendable(w,name,now)
+    local stored,ss=World.Count(w,"store",name,now)
+    local carried,bs=World.Count(w,"bag",name,now)
+    local keep=w.reserved[name] or 0
+    return math.max(0,(carried or 0)-math.max(0,keep-(stored or 0))),
+        math.max(0,(stored or 0)-keep),bs,ss
+end
+
+local function read(w,place,item,point,source,actor)
     if not item or not item:IsValid() then return end
+    if w.seen[item.GUID or item] then return end
     local c=item.components
+    if c.inventoryitem and c.inventoryitem.islockedinslot then
+        w.partial[place]=true
+        place="blocked"
+    end
     local count=c.stackable and c.stackable:StackSize() or 1
     local perish=c.perishable and c.perishable.perishremainingtime
+    if perish and actor and (place=="store" or place=="bag") then
+        local rate=require("wicker_perish").PerishRate
+        local holder=c.inventoryitem and c.inventoryitem.owner
+        perish=perish/math.max(.001,rate(actor,item,actor),holder and rate(actor,item,holder) or 0)
+    end
+    local name=item.prefab
+    if place=="bag" then
+        w.stacks[name]=(w.stacks[name] or 0)+1
+        local max=c.stackable and c.stackable.maxsize or 1
+        w.room[name]=(w.room[name] or 0)+math.max(0,max-count)
+    end
+    if c.stackable then w.capacity[name]=c.stackable.maxsize end
     World.Add(w,place,item.prefab,count,item.GUID or item,point,source,perish)
 end
 
-function World.Capture(h,s,now)
+function World.Capture(h,s,now,storage)
     local shard=TheShard and tostring(TheShard:GetShardId()) or "local"
     local actor=h.actor
     local w=World.New(shard,GetTime(),{x=now.x,z=now.z,health=now.health,hunger=now.hunger,
@@ -50,8 +81,9 @@ function World.Capture(h,s,now)
         for i=1,c:GetNumSlots() do
             local item=c:GetItemInSlot(i)
             if item then
-                local protected=require("wicker_inventory").IsPlayerSupply(item.prefab)
-                read(w,protected and "blocked" or place,item,point,source)
+                local protected=storage.IsPlayerSupply(item.prefab) or c.readonlycontainer
+                if protected then w.partial[place]=true end
+                read(w,protected and "blocked" or place,item,point,source,actor)
             end
         end
     end
@@ -66,14 +98,16 @@ function World.Capture(h,s,now)
     if s.home and h.stores then
         for _,v in ipairs(h.stores) do
             local c=v:IsValid() and v.components.container
-            if c and require("wicker_inventory").AtHome(h,v,s.home) then
-                local blocked=c:IsOpenedByOthers(actor) or not h:available(v)
+            if c and storage.AtHome(h,v,s.home) then
+                local blocked=not storage.Usable(h,v)
+                if blocked then w.partial.store=true end
                 slots(c,v,blocked and "blocked" or "store",v.prefab)
             end
         end
         w.closed.store=true
     end
-    for _,v in ipairs(h.maintained or h.nearby or {}) do
+    local function scan(list)
+    for _,v in ipairs(list or {}) do
         local c=v:IsValid() and v.components
         local item=c and c.inventoryitem
         if item and not item.owner and not v:IsInLimbo() then
@@ -83,6 +117,9 @@ function World.Capture(h,s,now)
             slots(c.container,v,"transit","cooker")
         end
     end
+    end
+    scan(h.maintained)
+    if h.nearby~=h.maintained then scan(h.nearby) end
     -- Ground visibility covers a local patch, never the entire world.
     local hearth=TheWorld.components.wicker_hearth
     for name,n in pairs(hearth and hearth.reserves or {}) do

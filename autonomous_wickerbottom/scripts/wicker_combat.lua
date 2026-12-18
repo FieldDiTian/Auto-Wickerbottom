@@ -33,16 +33,18 @@ local function protected(actor,v)
     return leader and leader:HasTag("player")
 end
 
-local function liveEnemy(actor,v,hunting,pond,recentHound,bird,boss)
+local function liveEnemy(actor,v,hunting,pond,recentHound,bird,boss,queenGap)
     if not v or not v:IsValid() or protected(actor,v) or v:HasTag("brightmare_gestalt") then return false end
     local c=v.components
     if v.prefab=="pigman" and v:HasTag("werepig") and require("wicker_pig_claims").Protected(v) then return false end
     return c.health and not c.health:IsDead() and not c.health:IsInvincible() and c.combat and
-        (bird or c.combat.target==actor or Targets.Hunted(v) or Targets.Assisted(v)
+        (bird or queenGap or c.combat.target==actor or Targets.Hunted(v) or Targets.Assisted(v)
             or not c.combat.target and (hunting and v.prefab=="pigman" and v:HasTag("werepig")
             or pond and (v.prefab=="frog" or v.prefab=="mosquito") or recentHound and v.prefab=="hound"))
         and not (c.sleeper and c.sleeper:IsAsleep()) and not (c.freezable and c.freezable:IsFrozen())
-        and not c.damagereflect and not c.explosive and not c.combat.redirectdamagefn and not c.combat.areahitrange
+        -- A profiled boss's splash (the Fuelweaver's 2-radius hit) is in its
+        -- profile: refused for it, she never struck it once.
+        and not c.damagereflect and not c.explosive and not c.combat.redirectdamagefn and (boss or not c.combat.areahitrange)
         and not v:HasOneOfTags("explosive","reflectdamage","electricdamage","alwaysblock")
         and (boss or not v:HasTag("epic"))
         and actor.components.combat:CanTarget(v)
@@ -53,17 +55,24 @@ local function isolated(actor,target)
     -- Beside the Guide holder the player is in the fight too: others on
     -- them (lavae at a dragonfly) do not make it a group fight of hers.
     local beside=Targets.Assisted(target)
+    local hound=false
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,22,{"_combat"},omit)) do
         local c=v.components
         -- Its own followers (a crystal warg's howl hounds) are part of the
         -- duel, which deals with them (wicker_combat_duel Minion): refused,
         -- she stood by the warg looking for a way out and was killed.
-        local own=require("wicker_combat_profiles").Own(target,v)
+        local profiles=require("wicker_combat_profiles")
+        local own=profiles.Own(target,v) or v.prefab=="antlion" and profiles.FrozenHunt(actor,v,target)
+            or profiles.Champion(target) and profiles.PackIntruder(actor,target,v)
+        if not hound and profiles.SurfaceHound(target) and profiles.PackIntruder(actor,target,v,true) then
+            own,hound=true,true
+        end
         if v~=actor and v~=target and not own and c.combat and c.health and not c.health:IsDead() and not protected(actor,v) then
             local enemy=c.combat.target
             if enemy==actor or enemy and enemy:HasTag("player") and not beside then
                 if TheWorld._wickerDuelTrace then
-                    print(string.format("[Wickerbot] ISOLATED %s by %s leader=%s",target.prefab,v.prefab,tostring(c.follower and c.follower.leader and c.follower.leader.prefab)))
+                    print(string.format("[Wickerbot] ISOLATED %s by %s leader=%s d=%.2f",target.prefab,v.prefab,
+                        tostring(c.follower and c.follower.leader and c.follower.leader.prefab),math.sqrt(actor:GetDistanceSqToInst(v))))
                 end
                 return false
             end
@@ -160,12 +169,13 @@ end
 
 -- Kit for a profiled duel (wicker_combat_duel): the weapon with the fewest
 -- hits, and the incoming hit after the worn and the best carried armor.
-local function duelKit(h,v,p)
+local function duelKit(h,v,p,intercept)
     local actor=h.actor
     local c=actor.components
     -- Profiled bosses (bearger, dragonfly) carry per-move data for the duel.
-    if not liveEnemy(actor,v,nil,nil,nil,nil,p.boss) then return nil,"not a live enemy" end
-    if not clearLine(actor,v) then return nil,"no clear line" end
+    local gap=v.prefab=="spiderqueen" and require("wicker_combat_duel").QueenGap(h,v)
+    if not liveEnemy(actor,v,nil,nil,nil,nil,p.boss,gap) then return nil,"not a live enemy" end
+    if not intercept and not clearLine(actor,v) then return nil,"no clear line" end
     -- Burning beside a creature she is about to calm (an enraged dragonfly's
     -- flames) is part of that fight: the dodge holds until the calm.
     local burning=c.health.takingfiredamage and not (p.calm and p.calm(v))
@@ -178,22 +188,24 @@ local function duelKit(h,v,p)
     if c.rider and c.rider:IsRiding() or burning
         or c.temperature and c.temperature:IsOverheating() then return nil,"her condition" end
     if p.class~="lock" and not Targets.Hunted(v) and not isolated(actor,v) then return nil,"not isolated" end
-    local items=Gear.Items(h)
-    -- No carried weapon outlasts a boss (bearger 6000 HP: 177 spear hits of
-    -- 150): one that lands a good share of it will do, and the duel ends when
-    -- it breaks and nothing else qualifies.
-    -- The duel itself decides how far to go: a mossling ends its spin up to
-    -- 30 away, dizzy (Duel.Opening reaches 40).
-    local kit=chooseWeapon(actor,v,items,true,true,true,p.boss and 20 or nil,40)
-    if not kit or kit.dart then return nil,"no weapon" end
+    local items=Gear.Items(h,true)
+    local kit=p.queen and Gear.QueenShot(h,v) or p.volley and Gear.PipeShot(h,v)
+        or chooseWeapon(actor,v,items,true,true,true,p.boss and 20 or nil,40,false)
+    if not kit then return nil,"no weapon" end
     local enemy=v.components.combat
     local incoming,special=enemy:CalcDamage(actor,enemy:GetWeapon())
+    if p.hazardDamage and (not incoming or incoming<=0) then incoming=p.hazardDamage() end
     if not incoming or incoming<=0 then return nil,"no incoming damage" end
     local raw=received(actor,v,enemy:GetWeapon(),incoming)
     local planar=special and special.planar or 0
     for k,x in pairs(special or {}) do if k~="planar" then raw=raw+x end end
     local worn,best,piece=Gear.BestArmor(actor,v,items,raw,enemy:GetWeapon(),planar)
     kit.hit=raw+planar-worn
+    -- The committed response owns both slots in the trial room. A
+    -- separate single-hit estimate was swapping away its Grue helmet
+    -- every tick when a fresh hood had more durability left.
+    if (p.queen or p.volley) and v.IsInArena and v:IsInArena()
+        and require("wicker_commitment_live").Bound(v) then piece=nil end
     if piece and best>worn+.5 and not piece.components.equippable:IsEquipped() then kit.armor,kit.armored=piece,raw+planar-best end
     kit.cane=Gear.Cane(h)
     return kit
@@ -209,12 +221,16 @@ local function groupKit(h,list)
     if c.rider and c.rider:IsRiding() or c.health.takingfiredamage then return nil,"her condition" end
     local near,nd
     for _,e in ipairs(list) do
-        if not liveEnemy(actor,e.v) then return nil,"not a live enemy" end
+        -- Group.Engaged has already rejected mixed formations.
+        if not liveEnemy(actor,e.v,nil,nil,nil,nil,e.p and e.p.boss) then return nil,"not a live enemy" end
         local d=actor:GetDistanceSqToInst(e.v)
         if not nd or d<nd then near,nd=e.v,d end
     end
     local items=Gear.Items(h)
-    local kit=chooseWeapon(actor,near,items,true,true,true,10,16)
+    -- A spin can carry every chick past 16 while still in the
+    -- engaged group. Keep the kit for the approach, not a longer reach.
+    local range=near.prefab=="mossling" and require("wicker_combat_group").SCAN or 16
+    local kit=chooseWeapon(actor,near,items,true,true,true,10,range)
     if not kit or kit.dart then return nil,"no weapon" end
     local worst=0
     for _,e in ipairs(list) do
@@ -252,7 +268,15 @@ Combat.GroupKit=groupKit
 function Combat.Group(h,min)
     local Group=require("wicker_combat_group")
     local list,unknown=Group.Engaged(h.actor)
-    if #list>=(min or 2) and not unknown then return true,Group.Work(h,list,groupKit) end
+    if #list>=(min or 2) and not unknown then
+        for _,e in ipairs(list) do
+            if e.p.arrival and e.v.sg and e.p.arrival[e.v.sg.currentstate.name]
+                and e.v.components.health:IsInvincible() then
+                return true,false,"waiting for landing",.15,"combat_cooldown"
+            end
+        end
+        return true,Group.Work(h,list,groupKit)
+    end
     Group.Release(h)
     return false
 end
@@ -464,7 +488,7 @@ local function tactics(h,target,forHunt)
     else a=BufferedAction(actor,target,ACTIONS.ATTACK) end
     if not a then return false end
     local enemyHealth=target.components.health.currenthealth
-    a.wickerCombat={target=target,weapon=p.weapon,dart=not p.equip and p.weapon.prefab=="blowdart_pipe",hunting=hunting}
+    a.wickerCombat={target=target,weapon=p.weapon,hunting=hunting}
     if not p.equip and not p.approach then a.wickerEffect=false end
     local native=a.validfn
     a.validfn=function(action)
@@ -506,6 +530,14 @@ end
 -- path failures and repeated attempts without progress to normal recovery.
 function Combat.Replan(h,a,ok,why)
     local target=a.wickerDuelTarget
+    -- SGwilson.mine_recoil clears the buffered action before DoToolWork
+    -- calls WorkedBy_Internal. Replan only on an actual vibration made
+    -- by this actor. A missed hit still follows normal failure handling.
+    if not ok and a.wickerStep=="PRISON_MINE" and a.target and a.target:IsValid()
+        and a.target.prefab=="daywalker_pillar" and a.target:GetPrisoner()==target
+        and a.target.components.workable.lastworker==h.actor and a.target:IsResonating() then
+        return "pillar resonating"
+    end
     if a.wickerStep=="HUNT_STRIKE" then
         if ok then
             h.missedOpening=nil
@@ -517,13 +549,17 @@ function Combat.Replan(h,a,ok,why)
             if count%4==0 then return end
         end
     end
+    local interrupted=a.wickerBlinkInterrupted and a.action==ACTIONS.BLINK and target
+        and why=="native action failed" and require("wicker_commitment_live").Bound(target)
     if ok or not target or a.wickerRouteReason or a.wickerMissingEffect
-        or (a.action~=ACTIONS.ATTACK and a.action~=ACTIONS.WALKTO) then
+        or (not interrupted and a.action~=ACTIONS.ATTACK and a.action~=ACTIONS.WALKTO) then
         h.combatStall=nil
         return
     end
     local reason
-    if why=="expected change missing" and a.action==ACTIONS.ATTACK then
+    if interrupted then
+        reason="blink interrupted by hit"
+    elseif why=="expected change missing" and a.action==ACTIONS.ATTACK then
         reason="strike not confirmed"
     elseif why=="target changed" or why=="native action failed" or why=="target removed" then
         reason=a.wickerReaim and "combat window changed" or "combat action cancelled"
@@ -555,7 +591,20 @@ function Combat.WatchHit(actor,action,wake)
     local expected=action.wickerCombat
     local launching=false
     local function started(_,data)
-        if data and data.target==expected.target and data.weapon==expected.weapon and not data.projectile then launching=true end
+        if data and data.target==expected.target and data.weapon==expected.weapon and not data.projectile then
+            launching=true
+            if expected.pipe or expected.returning then
+                expected.deadline=GetTime()+1.4
+            end
+        end
+    end
+    local function launched(_,data)
+        if launching and data and data.attacker==actor and data.target==expected.target
+            and data.projectile and (expected.pipe and data.projectile.prefab=="houndstooth_proj"
+                or expected.returning and data.projectile._boomerang==expected.weapon) then
+            expected.shot=data.projectile
+            launching=false
+        end
     end
     local function dropped(_,data)
         local shot=data and data.item
@@ -563,39 +612,109 @@ function Combat.WatchHit(actor,action,wake)
             -- Native DropItem splits a single dart off a held stack before Throw.
             launching=false
             expected.shot=shot
+            if expected.bomb then
+                Gear.TrackBomb(actor,shot,expected.target)
+                expected.deadline=GetTime()+1.5
+                return
+            end
             local speed=shot.components.projectile.speed
             expected.deadline=GetTime()+.4+math.sqrt(actor:GetDistanceSqToInst(expected.target))/math.max(1,speed)
         end
     end
     local function hit(_,data)
         local weapon=expected.weapon
-        if expected.dart then weapon=expected.shot end
-        if data and (weapon or expected.unarmed) and data.target==expected.target and data.weapon==weapon and data.from_doattack
+        if expected.dart or expected.pipe or expected.returning then weapon=expected.shot end
+        local matched=data and data.target==expected.target
+        if expected.worm then
+            -- Vanilla emits the real damage from the controller inside
+            -- GetAttacked_Internal, then a second redirected proxy event.
+            matched=data and data.target==expected.worm and expected.worm.components.combat.redirected_from==expected.target
+        end
+        if data and (weapon or expected.unarmed) and matched and data.weapon==weapon and data.from_doattack
             and not data.redirected and not action.wickerEffect and (data.damageresolved or 0)>0 then
             action.wickerEffect=true
             if expected.onConfirmed then expected.onConfirmed(data) end
-            if (expected.dart or expected.onConfirmed) and wake then wake() end
+            if (expected.dart or expected.pipe or expected.returning or expected.onConfirmed) and wake then wake() end
+        end
+    end
+    if expected.bomb then
+        -- Explosive:GetAttacked names the split bomb as the attacker.
+        -- Matching the held stack or any nearby explosion is insufficient.
+        local function blast(_,data)
+            if not expected.shot or not data or data.attacker~=expected.shot or data.redirected
+                or (data.damageresolved or 0)<=0 or action.wickerEffect then return end
+            local e=data.attacker.components.explosive
+            if not e or (e.pvpattacker or e.attacker)~=actor then return end
+            action.wickerEffect=true
+            if wake then wake() end
+        end
+        actor:ListenForEvent("onattackother",started)
+        actor:ListenForEvent("dropitem",dropped)
+        expected.target:ListenForEvent("attacked",blast)
+        return function()
+            actor:RemoveEventCallback("onattackother",started)
+            actor:RemoveEventCallback("dropitem",dropped)
+            expected.target:RemoveEventCallback("attacked",blast)
         end
     end
     actor:ListenForEvent("onhitother",hit)
-    if expected.dart then
-        actor:ListenForEvent("onattackother",started)
-        actor:ListenForEvent("dropitem",dropped)
-    end
+    if expected.dart or expected.pipe or expected.returning then actor:ListenForEvent("onattackother",started) end
+    if expected.pipe or expected.returning then expected.weapon:ListenForEvent("weapononprojectilelaunched",launched) end
+    if expected.dart then actor:ListenForEvent("dropitem",dropped) end
     return function()
         actor:RemoveEventCallback("onhitother",hit)
-        if expected.dart then
-            actor:RemoveEventCallback("onattackother",started)
-            actor:RemoveEventCallback("dropitem",dropped)
-        end
+        if expected.dart or expected.pipe or expected.returning then actor:RemoveEventCallback("onattackother",started) end
+        if expected.pipe or expected.returning then expected.weapon:RemoveEventCallback("weapononprojectilelaunched",launched) end
+        if expected.dart then actor:RemoveEventCallback("dropitem",dropped) end
     end
 end
 
 function Combat.Awaiting(actor,a,threat)
     local plan=a.wickerCombat
-    return plan and plan.dart and not a.wickerEffect and (plan.target==threat or (plan.hunting or plan.pond) and not threat)
-        and not Targets.AtFloor(actor.components.health) and liveEnemy(actor,plan.target,plan.hunting,plan.pond)
-        and plan.shot and plan.shot:IsValid() and GetTime()<plan.deadline and isolated(actor,plan.target)
+    if plan and (plan.pipe or plan.returning or plan.bomb) then
+        return plan.deadline and GetTime()<plan.deadline and not a.wickerEffect and plan.target==threat
+            and plan.target:IsValid() and not plan.target.components.health:IsDead()
+            and not plan.target.sg:HasStateTag("attack") and not Targets.AtFloor(actor.components.health)
+    end
+    -- The hound is usually not isolated. Once the dart has split, the
+    -- nearest pursuer may be its leader again before the projectile lands.
+    if plan and plan.arena and plan.dart then
+        local v=plan.arena
+        return not a.wickerEffect and plan.shot and plan.shot:IsValid() and GetTime()<plan.deadline
+            and (threat==v or threat==plan.target) and v:IsValid() and not v.components.health:IsDead()
+            and require("wicker_commitment_live").Bound(v) and require("wicker_combat_wag").DartWindow(v,actor)
+            and plan.target:IsValid() and not plan.target.components.health:IsDead()
+            and not Targets.AtFloor(actor.components.health)
+    end
+    if plan and plan.varg and plan.dart then
+        return not a.wickerEffect and plan.shot and plan.shot:IsValid() and GetTime()<plan.deadline
+            and (threat==plan.varg or threat==plan.target)
+            and plan.varg:IsValid() and not plan.varg.components.health:IsDead()
+            and plan.target:IsValid() and not plan.target.components.health:IsDead()
+            and not Targets.AtFloor(actor.components.health)
+    end
+    -- A hive, prison or heap shot is aimed at an explicitly assigned individual. A
+    -- neighbouring guard or the target falling asleep does not cancel
+    -- a dart already in flight. WatchHit still requires the split dart
+    -- and positive damage to this exact entity, within its deadline.
+    if plan and plan.worm and plan.dart then
+        return not a.wickerEffect and plan.shot and plan.shot:IsValid() and GetTime()<plan.deadline
+            and require("wicker_commitment_live").Bound(plan.worm)
+            and require("wicker_combat_worm").Linked(plan.target,plan.worm)
+            and not Targets.AtFloor(actor.components.health)
+    end
+    if plan and (plan.hive or plan.prison or plan.scrap) and plan.dart then
+        return not a.wickerEffect and plan.shot and plan.shot:IsValid() and GetTime()<plan.deadline
+            and plan.target:IsValid() and not plan.target.components.health:IsDead()
+            and require("wicker_commitment_live").Bound(plan.target)
+            and not Targets.AtFloor(actor.components.health)
+    end
+    -- In a managed pair the closest threat may be the other twin or
+    -- a hatchling. Keep the exact split projectile until impact/expiry.
+    local twin=plan and (plan.twins or plan.chess) and plan.boss
+    return plan and plan.dart and not a.wickerEffect and (twin or plan.target==threat or (plan.hunting or plan.pond) and not threat)
+        and not Targets.AtFloor(actor.components.health) and liveEnemy(actor,plan.target,plan.hunting,plan.pond,nil,nil,plan.boss)
+        and plan.shot and plan.shot:IsValid() and GetTime()<plan.deadline and (twin or isolated(actor,plan.target))
 end
 
 return Combat

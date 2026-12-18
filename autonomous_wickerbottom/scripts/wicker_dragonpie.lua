@@ -26,9 +26,9 @@ local function delivery(h)
     end
 end
 
-function Pie.Observe(h,s)
+function Pie.Observe(h,s,chosen)
     if not sameHome(h,s) then return end
-    local p=delivery(h) or production(h,s)
+    local p=delivery(h) or production(h,s,chosen)
     if p and p.kind=="crack" then
         p.stone=Stone.ForPie(h,s,p.gap,false,p.rolls,p.pot)
         if not p.stone then return end
@@ -39,9 +39,45 @@ end
 
 function Pie.Work(h,s,plan)
     if not plan or not s.home then return false end
+    if s.world and (plan.kind=="fetch" or plan.kind=="cook") then
+        local pot=plan.pot or plan.entity
+        if not pot or not pot:IsValid() then return false end
+        local pantry=counts(h,pot)
+        local bill={[fruit]=1,[flesh]=3}
+        local job={intent="dragonpie",total=bill,pots={{guid=pot.GUID,pot=pot,batch=batch,need=bill}}}
+        local function sources(_,_,name,n,visit)
+            local row=pantry[name]
+            if row.free<n then return false end
+            table.sort(row.lots,function(a,b)
+                local x,y=Kitchen.fresh(a),Kitchen.fresh(b)
+                return x<y or x==y and a.GUID<b.GUID
+            end)
+            local left=n-row.held
+            for _,v in ipairs(row.lots) do
+                if left<=0 then break end
+                local amount=math.min(left,units(v))
+                visit(v,amount)
+                left=left-amount
+            end
+            return left<=0
+        end
+        local selected,status=require("robot/kitchen").Start(h,job,sources)
+        if not selected then
+            if status=="budget" then return "continue" end
+            return false
+        end
+        if selected.kind=="fetch" then
+            for _,lot in ipairs(selected.lots) do
+                if selected.amounts[lot.id] then
+                    plan={kind="fetch",pot=pot,entity=selected.entity,item=lot.item,units=lot.n}
+                    break
+                end
+            end
+        else plan={kind="cook",entity=pot,pot=pot} end
+    end
     local function current()
         local fresh={home=s.home,counts=h:counts()}
-        local p=Pie.Observe(h,fresh)
+        local p=Pie.Observe(h,fresh,plan)
         if p and p.kind==plan.kind and p.entity==plan.entity and (not plan.item or p.item==plan.item) then return p end
     end
     local p=current()

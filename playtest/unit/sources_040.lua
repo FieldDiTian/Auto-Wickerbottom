@@ -78,3 +78,48 @@ assert(request({kind="pack_pig_bait"}).quantity==4)
 s.manureGap=0
 assert(not request({kind="pack_pig_bait"}))
 print("PASS fish size and active line, crystalizer, farm demand and scouting")
+
+assert(K.InputRank("side_play_bird_egg","monstermeat")<K.InputRank("side_play_bird_egg","smallmeat"))
+local stump={prefab="evergreen",IsValid=yes,HasTag=function(_,k)return k=="stump" end,
+    components={workable={GetWorkAction=function() return ACTIONS.DIG end,CanBeWorked=yes},lootdropper={loot={"log","log"}}}}
+assert(check(stump,"DIG","log").minimum==1)
+local O=require("wicker_recipe_oracle")
+local tick,calls=0,0
+GetTime=function()return tick end
+local data={ingredients={a={tags={fish=1}},b={tags={meat=1}}},recipes={pot={r={name="one"}},other={}}}
+package.loaded.cooking=data
+GetCandidateRecipes=function() calls=calls+1;return {{name="one"}} end
+local a,b={"a","a","a","a"},{"b","b","b","b"}
+O.Reset()
+O.Outcomes("pot",a);O.Outcomes("pot",b);O.Outcomes("other",b)
+tick=1
+data.ingredients.a.tags.fish=2
+assert(not O.Known("pot",a) and O.Known("pot",b))
+tick=2
+data.recipes.pot.r.priority=3
+assert(not O.Known("pot",b) and O.Known("other",b) and calls==3)
+
+local active={playerOrder={id=31,kind="cook"}}
+assert(G.Authority(active)=="player_order")
+local scope=G.Scope(active)
+active.playerOrder.cancel=true
+assert(G.Scope(active)~=scope)
+active.moveOrder={x=1,z=2,user="holder"}
+assert(G.Authority(active)=="force_move")
+assert(not G.Fast(active,nil,{id="force_move",origin={order="old"}}))
+assert(not G.For({},"farm",{},"routine"))
+
+local field={tile={x=2,z=4}}
+local demand={targets={log=12},counts={log=1},field=field}
+local forecast={expected={cutgrass=3},targets={{prefab="grass",x=2,z=4,product="cutgrass"}}}
+assert(not G.For(demand,"read_book",{growth=forecast},"grass"))
+forecast.expected.log=2
+assert(G.Growth(demand,forecast).quantity==11)
+demand.counts.log=12
+assert(not G.Growth(demand,forecast))
+forecast.targets[1]={prefab="farm_plant_carrot",x=2,z=4,product="carrot"}
+forecast.expected.carrot=1
+assert(G.Growth(demand,forecast))
+field.tile.x=10
+assert(not G.Growth(demand,forecast))
+print("PASS unrelated growth refused, donation cancels cast and field target must match")

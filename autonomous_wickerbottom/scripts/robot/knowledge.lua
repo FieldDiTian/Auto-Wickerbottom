@@ -2,7 +2,18 @@
 local K={}
 function K.Guide(id)
     local row=require("robot/guide_index")[id]
-    if row then return {id=id,category=row[1],kind=row[2],parent=row[3],inputs=row[4],outputs=row[5]} end
+    if row then return {id=id,category=row[1],kind=row[2],parent=row[3],inputs=row[4],outputs=row[5],links=row[6] or {}} end
+end
+
+-- Hints are a ranking input after policy, access and trader checks.
+function K.InputRank(id,name)
+    local guide=K.Guide(id)
+    for _,input in ipairs(guide and guide.inputs or {}) do
+        for rank,entry in ipairs(input[4] or {input}) do
+            if entry[1]==name and entry[2] and not entry[3] then return rank end
+        end
+    end
+    return math.huge
 end
 
 function K.Recipes(product)
@@ -19,18 +30,34 @@ function K.Recipes(product)
     return options
 end
 
-function K.Cook(cooker,names)
-    local oracle=require("wicker_recipe_oracle")
-    local results=oracle.Outcomes(cooker,names)
-    local weight=0
-    for _,r in ipairs(results) do weight=weight+(r.weight or 1) end
-    local rows={}
-    for _,r in ipairs(results) do
-        rows[#rows+1]={product=r.name,priority=r.priority or 0,seconds=(r.cooktime or 1)*TUNING.BASE_COOK_TIME,
-            probability=weight>0 and (r.weight or 1)/weight or nil,health=r.health,hunger=r.hunger,sanity=r.sanity}
+-- Never treat a reference to a building or fuel as a tool. The work
+-- action determines the allowed family, the server determines the bill.
+local leads={side_ref_axe="axe",guide_w_0e89b26bd8be="shovel"}
+function K.WoodTool(h,kind,observed)
+    local expected=kind=="DIG" and "shovel" or "axe"
+    local guide=K.Guide("side_daily_w_log")
+    local hint
+    for _,id in ipairs(guide and guide.links or {}) do
+        if leads[id]==expected then hint=leads[id];break end
     end
-    return rows
+    local name=observed or hint or expected
+    local knowledge=require("wicker_knowledge")
+    local step=knowledge.Plan(h,name)
+    if not step or not step.recipe then return end
+    local product=step.recipe.product
+    if product~=name and product~=knowledge.Golden[name] then return end
+    for _,recipe in ipairs(K.Recipes(product)) do
+        if recipe.id==step.recipe.name and not recipe.placement then
+            local bill={}
+            for item,n in pairs(recipe.materials) do
+                bill[item]=math.max(1,RoundBiasedUp(n*h.actor.components.builder.ingredientmod))
+            end
+            return product,bill,step
+        end
+    end
 end
+
+K.Cook=require("wicker_recipe_oracle").Predicted
 
 function K.Observe(v)
     local rows=require("wicker_yields").Describe(v)

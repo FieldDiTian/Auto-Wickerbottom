@@ -13,9 +13,9 @@ local preservedFood=Inventory.PreservedFood
 local storageRoute=Inventory.StorageRoute
 local accessCost=Inventory.AccessCost
 local Ground=require("wicker_ground_storage")
-local function destination(h,item,count)
+local function destination(h,item,count,options)
     if Ground.Wants(item) then return end
-    return Inventory.Destination(h,item,count)
+    return Inventory.Destination(h,item,count,nil,options)
 end
 
 local function tidyable(item,stored)
@@ -29,6 +29,8 @@ local function candidates(h,known,mode)
     protect(h,rows)
     local incoming=capacity(h)
     local pressure=incoming~=nil or Storage.FreeSlots(h.actor)==0
+    local hearth=TheWorld.components.wicker_hearth
+    local commitments=require("robot/field").SeedDemand(hearth and hearth.farmPlans,TheWorld.state and TheWorld.state.season)
     local state=TheWorld.components.wicker_survivor
     local transfer=not pressure and state and state.saltTransfer
     local holding=0
@@ -71,6 +73,11 @@ local function candidates(h,known,mode)
         local tidied=tidy and r.n>r.keep and (tidyable(item,stored) or duplicate)
         -- Fertilizer carried for barren home plants is kept for them.
         if (h.fertilizerNeed or 0)>0 and FERTILIZER[r.id] then r.keep=r.n end
+        local needed=commitments[r.id] or 0
+        if needed>0 and not incoming then
+            r.keep=math.max(r.keep,math.min(needed,r.n))
+            commitments[r.id]=math.max(0,needed-r.n)
+        end
         -- During a field round the seeds she carries are for sowing.
         if seed(item) and not pressure and (h.farmStatus=="work" or h.farmStatus=="blocked")
             and h.chore and (h.chore.id=="farm" or h.chore.id=="fertilize_field") then r.keep=r.n end
@@ -115,12 +122,13 @@ local function candidates(h,known,mode)
     return keep,pressure,stagingStone,haul,rows,incoming
 end
 
-function Storage.Plan(h,known,mode)
+function Storage.Plan(h,known,mode,choices)
     local rows,pressure,stagingStone,haul,all,incoming=candidates(h,known,mode)
     local partial,produce,first,loose
     for _,r in ipairs(rows) do
         local count=r.n-r.keep
-        local best,bestCount,sum,rank=destination(h,r.item,count)
+        local destinations=choices and {}
+        local best,bestCount,sum,rank=destination(h,r.item,count,destinations)
         if best then
             -- preserve: carried harvest food that a salt box or fridge will
             -- keep fresh. harvest: produce picked at home or in the field.
@@ -133,15 +141,31 @@ function Storage.Plan(h,known,mode)
                 harvest=own and (h.Produce and h.Produce[r.id] or preservedFood(r.item) and rank>=1
                     or h.tidiedLitter and h.tidiedLitter[r.id]) or nil,
                 tidy=mode=="tidy" or nil,distance=math.sqrt(h.actor:GetDistanceSqToInst(best))}
+            if choices then
+                plan.priority=pressure and (plan.makesRoom and (own and 5 or 4) or 1)
+                    or plan.preserve and 3 or plan.harvest and 2 or 1
+                for _,dest in ipairs(destinations) do
+                    if dest.rank==rank then
+                        local candidate={}
+                        for k,v in pairs(plan) do candidate[k]=v end
+                        candidate.entity,candidate.count=dest.entity,dest.count
+                        candidate.freesSlot=r.canFree and dest.count>=r.n
+                        candidate.distance=math.sqrt(h.actor:GetDistanceSqToInst(dest.entity))
+                        candidate.preference=require("robot/haul").Preference(dest)
+                        choices[#choices+1]=candidate
+                    end
+                end
+            end
             if pressure then
                 -- Free room with the harvest first; seeds and set-aside items
                 -- stay with her for the task that needs them.
-                if plan.makesRoom and own then return plan end
+                if plan.makesRoom and own and not choices then return plan end
                 if plan.makesRoom then first=first or plan end
                 partial=partial or plan
             elseif plan.preserve then
                 -- Fresh food goes into cold storage before the rest of the haul.
-                return plan
+                if not choices then return plan end
+                produce=produce or plan
             elseif plan.harvest then
                 produce=produce or plan
             else
@@ -185,11 +209,18 @@ function Storage.Signature(h)
 end
 
 function Storage.Deposit(h,known,mode)
-    local plan=Storage.Plan(h,known,mode)
+    local context=h.context
+    local choices=context and context.world and {}
+    local plan=Storage.Plan(h,known,mode,choices)
+    if choices and #choices>0 and plan and not plan.ground and not plan.book then
+        local status
+        plan,status=require("robot/haul").Store(h,h.context,choices)
+        if status=="budget" then return "continue" end
+    end
     if not plan then return false,"no shared storage can accept pack surplus",8,"storage" end
     local item,store,src,slot=plan.item,plan.entity,plan.source,plan.slot
     if plan.book then
-        return require("wicker_book_shelf").Work(h,{home=h.materialHome},plan)
+        return require("wicker_book_shelf").Work(h,h.context or {home=h.materialHome},plan)
     end
     if plan.ground then
         local active=TheWorld.components.wicker_survivor
@@ -220,6 +251,14 @@ function Storage.Deposit(h,known,mode)
         local list=candidates(h,known,mode)
         for _,r in ipairs(list) do
             if r.item==item then
+                if choices then
+                    local valid={}
+                    local _,_,_,rank=destination(h,item,r.n-r.keep,valid)
+                    for _,d in ipairs(valid) do
+                        if d.entity==store and d.rank==rank then return math.min(plan.count,d.count) end
+                    end
+                    return 0
+                end
                 local preferred,n=destination(h,item,r.n-r.keep)
                 return preferred==store and n or 0
             end
@@ -233,7 +272,16 @@ function Storage.Deposit(h,known,mode)
         for _=1,16 do
             local moved=false
             for _,r in ipairs(candidates(h,known,mode)) do
-                local preferred,n=destination(h,r.item,r.n-r.keep)
+                local preferred,n
+                if choices then
+                    -- The worker may already have yielded when this open
+                    -- callback runs. Reobserve slots and compare destinations
+                    -- for every extra stack before its own transfer receipt.
+                    local options={}
+                    destination(h,r.item,r.n-r.keep,options)
+                    local pick=require("robot/haul").Destination(h,context,r.item,options)
+                    if pick then preferred,n=pick.entity,pick.count end
+                else preferred,n=destination(h,r.item,r.n-r.keep) end
                 if preferred==store and n>0 then
                     local put=Storage.Put(h,r.src,r.slot,r.item,store,n)
                     if put>0 then
@@ -248,6 +296,7 @@ function Storage.Deposit(h,known,mode)
         return done
     end
     local function forStore()
+        if choices then return false end
         for _,r in ipairs(candidates(h,known,mode)) do
             local preferred,n=destination(h,r.item,r.n-r.keep)
             if preferred==store and n>0 then return true end

@@ -212,7 +212,10 @@ function Brain:Step()
         -- one on this tile may already be holding the survival worker.
         require("wicker_command_hunt").Scan(actor,owner.playerOrder)
     end
+    require("wicker_boss_commitment").Update(actor)
+    require("wicker_mission").Update()
     local danger,threat,raid=Survival.Danger(actor,self.house,home)
+    if danger=="pursuit" then require("wicker_boss_commitment").Offer(actor,threat) end
     local travel=TheWorld.components.wicker_shard_travel
     local caveOrder=not home and travel and travel.trip and travel.trip.orderId
     local homeSeconds
@@ -221,14 +224,16 @@ function Brain:Step()
         local loco=actor.components.locomotor
         homeSeconds=math.sqrt((x-home.x)^2+(z-home.z)^2)/math.max(1,loco and loco.GetRunSpeed and loco:GetRunSpeed() or 6)
     end
-    local pressed=danger=="pond_animals" and threat and require("wicker_pond_threat").Pressed(actor)
-        or danger=="pursuit" and threat and threat.components and threat.components.combat
-            and threat.components.combat.target==actor and actor:GetDistanceSqToInst(threat)<=8*8
+    local pond=danger=="pond_animals" and threat and require("wicker_pond_threat").Pressed(actor)
+    local encounter,pressed=require("robot/encounter").Observe(actor,danger,threat,owner,m.current,caveOrder,pond)
+    if encounter then
+        danger,threat=Survival.Exposure(actor),nil
+    end
     local vitals,drives=Kernel.Sense(self,{danger=danger,threat=threat,homeSeconds=homeSeconds,pressed=pressed})
     local control=Arbitration.Resolve(vitals,drives,{
         alive=danger~="ghost" and not actor.components.health:IsDead(),
         order=owner.playerOrder or caveOrder,move=owner.moveOrder,standby=owner.standby or owner.follow,
-        held=self.safetyOverride,danger=danger,
+        held=self.safetyOverride,danger=danger,commitment=owner.commitment,
     })
     if control.hold~=self.safetyOverride then
         print(control.hold and "[Wickerbot] SAFETY override="..control.hold.." pausing the Guide order"
@@ -283,6 +288,7 @@ function Brain:Step()
     self.previousPhase=TheWorld.state.phase
     if self.governor and not self.governor:ShouldDeliberate(self,danger or raid or control.veto or control.remedies,drives) then return end
     self.passRan=true
+    control.encounter=encounter
     local s,now=Observation.Build(self,home,danger,threat,raid,control)
     local model=TheWorld.components.wicker_experience
     local ranked,byID,rejected=Planning.Rank(self,s,now,model)
@@ -407,11 +413,12 @@ function Brain:Step()
             Tasks.OnTake(m.current,o)
             self.house.awaitCraft=nil
             self.selectedOption=o
-            self.house.proposal,self.house.context=o.proposal,s
+            self.house.transferReceipt=nil
+            self.house.proposal,self.house.context,self.house.origin=o.proposal,s,o.origin
             local acted,reason,delay,signal=Dispatch.Run(self.house,o,s)
             self.selectedOption=nil
             local proposal=self.house.proposal
-            self.house.proposal,self.house.context=nil,nil
+            self.house.proposal,self.house.context,self.house.origin=nil,nil,nil
             if self.flight then return end
             local question=self.house.awaitCraft
             if question and not acted then
@@ -434,14 +441,26 @@ function Brain:Step()
                 m:Defer(o.id,signature(o,s,nil,self.house),delay or 4,why,40)
             elseif acted then
                 -- An already opened container can complete its transfer in this tick.
+                local receipt=self.house.transferReceipt
+                local settled=Observation.Snapshot(actor,home)
+                local changes=require("wicker_history").Changes(now,settled)
+                -- Without a native container callback or an actual pack delta
+                -- this was an internal worker transition, not an inventory win.
+                if not receipt and not (changes and changes.items) then m:Commit() return end
                 WorkTravel.Instant(model,actor,home,o)
                 Perception.Bump()
-                m:BeginStep("TRANSFER",nil,0)
-                local settled=Observation.Snapshot(actor,home)
+                local primitive=require("robot/proposal")
+                local bound=primitive.Submitted(s,o,proposal,receipt and "RUMMAGE" or "TRANSFER",
+                    receipt and receipt.name,receipt and receipt.point,receipt and receipt.label)
+                local token=m:BeginStep("TRANSFER",receipt and receipt.name,0,{proposal=bound})
                 settled.stock=self.house:counts()
                 settled.threat,settled.hounds=danger,s.hounds
+                if bound then
+                    bound.token=token
+                    primitive.Result(model,bound,"confirmed",0,"instant transfer")
+                    bound.settled=true
+                end
                 m:Confirm(true,"inventory or cooker changed",settled)
-                if proposal then require("robot/proposal").Result(model,proposal,"confirmed",0,"instant transfer") end
                 if Tasks.TransferCompletes(o) then m:Finish("completed","surplus transferred",settled) end
                 return
             else

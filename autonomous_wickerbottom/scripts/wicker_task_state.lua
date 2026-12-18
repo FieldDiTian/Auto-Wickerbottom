@@ -364,6 +364,13 @@ function Machine:Reconcile(candidates, snapshot, stillRelevant, observedGoal, su
     end
 end
 
+-- A worker that acted without a native step (an internal transition) still
+-- took over from the incumbent: settle the pending choice so the next
+-- Consider starts clean.
+function Machine:Commit()
+    announceChoice(self,true)
+end
+
 function Machine:BeginStep(name, target, distance, trace, native)
     assert(self.current and not self.pending)
     announceChoice(self,true)
@@ -541,7 +548,7 @@ end
 
 function Machine:AwaitingSignal(id)
     local b=self.blocked[id]
-    return b and b.signal and not stalled(self,id)
+    return b and b.signal and b.signal~="craft_permission" and not stalled(self,id)
 end
 
 function Machine:Available(id, signature)

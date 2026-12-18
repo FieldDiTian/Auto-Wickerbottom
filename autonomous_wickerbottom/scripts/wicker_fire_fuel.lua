@@ -66,8 +66,9 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
         return reserved==0 or (house:counts()[v.prefab] or 0)>reserved
     end
     local item,value=nil,0
-    local function consider(v)
-        if item and v.prefab=="glommerfuel" and item.prefab~="glommerfuel" then return end
+    local s=house.context
+    local rows=not inspect and s and s.world and {}
+    local function consider(v,store)
         local component=v.components.fuel or v.components.fueler
         local n=(component.fuelvalue or 0)*(v:GetIsWet() and TUNING.WET_FUEL_PENALTY or 1)
         if type(budget)=="number" then
@@ -76,11 +77,20 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
             local mastery=actor.components.fuelmaster
             if mastery then n=n*mastery:GetBonusMult(v,target) end
         end
+        if rows and n>0 then rows[#rows+1]={item=v,value=n,store=store} end
+        if item and v.prefab=="glommerfuel" and item.prefab~="glommerfuel" then return end
         local enough=type(budget)=="number" and value>=budget
         if n>0 and (item and item.prefab=="glommerfuel" and v.prefab~="glommerfuel" or
             enough and n>=budget and n<value or not enough and n>value) then item,value=v,n end
     end
     for _,v in ipairs(actor.components.inventory:FindItems(function(v) return spare(v,false) end)) do consider(v) end
+    local function choose()
+        if not rows or #rows==0 then return end
+        local picked,status=require("robot/preparation").Fuel(house,s,target,rows,budget)
+        item,value=picked and picked.item,picked and picked.value
+        return status
+    end
+    if item and choose()=="budget" then return "continue" end
     if not item and fromStores then
         -- A trip to a chest should also bring fuel for the next top-up.
         -- Comparing loose items in the pack only needs the current shortfall.
@@ -89,8 +99,9 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
         end
         house:eachStock(function(v,held)
             local owner=v.components.inventoryitem and v.components.inventoryitem.owner
-            if not held and (not owner or house:available(owner)) and spare(v,true) then consider(v) end
+            if not held and (not owner or house:available(owner)) and spare(v,true) then consider(v,owner) end
         end)
+        if item and choose()=="budget" then return "continue" end
         if item then
             if inspect then return true end
             local candidate=item.prefab
@@ -110,7 +121,7 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
                     or require("wicker_light_gear").Refillable(target))
             end
             local keep=saveTorch and torchAmount(actor,candidate) or 0
-            if house:fetch(candidate,qty+keep,stillShort,function(v) return spare(v,true) end) then return true end
+            if house:fetch(candidate,qty+keep,stillShort,function(v) return (not rows or item==v) and spare(v,true) end) then return true end
             item=nil
         end
         local drop=closest(actor,16,function(v)

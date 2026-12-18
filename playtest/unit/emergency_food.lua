@@ -41,6 +41,10 @@ do
     hunger=.3
     actor._wickerHasFarmland=false
     assert(Meals.SafeFood(actor,seed),"a home without farmland treats seed as food")
+    local oldWorld=TheWorld
+    TheWorld={components={wicker_survivor={fieldExpansion={have=0,want=2}}}}
+    assert(not Meals.SafeFood(actor,seed),"a home about to open a field keeps its seed")
+    TheWorld=oldWorld
     actor._wickerHasFarmland=nil
     print("PASS crop seed is kept for planting unless starving")
 end

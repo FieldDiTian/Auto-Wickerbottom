@@ -1,7 +1,10 @@
 -- Shard-local observations travel only in the existing checkpointed player
 -- envelope. A saved location is a lead, never a live target or victory flag.
 local Atlas={}
-local LIMIT=192
+-- E06: 512 remembered points (was 192); what she has seen is kept apart,
+-- as a coarse grid (robot/explored) in map.explored.
+local LIMIT=512
+local Explored=require("robot/explored")
 local points={pigking="trade",cave_entrance="portal",cave_entrance_open="portal",cave_exit="portal",
     atrium_gate="mission",moonbase="mission",archive_switch="mission",moon_fissure="mission",
     wagstaff_npc="mission",birdcage="kitchen",cookpot="kitchen",icebox="store",treasurechest="store"}
@@ -29,8 +32,10 @@ function Atlas.Local(world)
     if not owner or not id or not world.state then return end
     local map=owner.atlas
     if type(map)~="table" or map.version~=1 or map.session~=id then
+        local legacy=type(map)~="table" or not map.session
         map={version=1,session=id,shard=shard(),keys={},cells={},peers={}}
         owner.atlas=map
+        if not legacy then return map end
         -- Migrate old leads, with low confidence until she revisits.
         if valid(owner.pigKing) then add(map,"trade",owner.pigKing,"pigking",nil,day(world)-3) end
         for _,p in pairs(owner.bulbPortals or {}) do
@@ -39,6 +44,13 @@ function Atlas.Local(world)
     end
     map.shard=shard()
     return map
+end
+-- The seen-cell grid of this map, created or upgraded on first use.
+function Atlas.Explored(map)
+    if type(map.explored)~="table" or map.explored.version~=Explored.VERSION or not map.explored.count then
+        map.explored=Explored.Load(map.explored)
+    end
+    return map.explored
 end
 function Atlas.Query(map,kind,when)
     local result={}
@@ -53,6 +65,52 @@ function Atlas.Query(map,kind,when)
     end
     return result
 end
+-- Only remembered cells on this shard influence the cost of a leg.
+-- Never turn a remembered point into a route permission or a live entity.
+function Atlas.RouteMap(world,map)
+    map=map or Atlas.Local(world)
+    if not map or map.session~=session(world) or map.shard~=shard() then return end
+    local when=day(world)
+    return {danger=Atlas.Query(map,"danger",when),terrain=Atlas.Query(map,"terrain",when),
+        portal=Atlas.Query(map,"portal",when)}
+end
+
+local function segment(p,a,dx,dz,length)
+    local t=math.max(0,math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/length))
+    return (p.x-a.x-dx*t)^2+(p.z-a.z-dz*t)^2
+end
+
+function Atlas.Cost(view,a,b,speed)
+    if not view or not valid(a) or not valid(b) then return 0 end
+    local dx,dz=b.x-a.x,b.z-a.z
+    local length=dx*dx+dz*dz
+    if length<1 then return 0 end
+    local danger,slow=0,0
+    for _,p in ipairs(view.danger) do
+        local d=segment(p,a,dx,dz,length)
+        if d<100 then danger=math.max(danger,(p.cost or 0)*p.confidence*(1-d/100)) end
+    end
+    local baseline=4/math.max(1,speed or 1)
+    for _,p in ipairs(view.terrain) do
+        if p.cost and p.cost>baseline and segment(p,a,dx,dz,length)<=8 then
+            slow=slow+(p.cost-baseline)*p.confidence
+        end
+    end
+    return math.floor((danger+math.min(20,slow))*10+.5)/10
+end
+
+function Atlas.Forget(map,kind,point)
+    if not map then return end
+    for i=#map.keys,1,-1 do
+        local id=map.keys[i]
+        local p=map.cells[id]
+        if p.kind==kind and (point.x-p.x)^2+(point.z-p.z)^2<4 then
+            map.cells[id]=nil
+            table.remove(map.keys,i)
+        end
+    end
+end
+
 function Atlas.Observe(brain,s,now)
     local world=TheWorld
     local map=Atlas.Local(world)
@@ -64,6 +122,7 @@ function Atlas.Observe(brain,s,now)
     local o=owner.playerOrder
     map.progress=o and {id=o.id,kind=o.kind,remaining=o.remaining,cancel=o.cancel} or nil
     local pos=brain.actor:GetPosition()
+    Explored.See(Atlas.Explored(map),pos.x,pos.z,t)
     local terrain=world.Map
     if terrain and terrain.GetTileAtPoint then
         local ocean=terrain.IsOceanAtPoint and terrain:IsOceanAtPoint(pos.x,0,pos.z,false)
@@ -91,7 +150,7 @@ function Atlas.Observe(brain,s,now)
 end
 function Atlas.Export(world)
     local m=Atlas.Local(world)
-    if m then return {version=1,session=m.session,shard=m.shard,cells=m.cells,keys=m.keys,progress=m.progress} end
+    if m then return {version=1,session=m.session,shard=m.shard,cells=m.cells,keys=m.keys,progress=m.progress,facts=m.facts} end
 end
 function Atlas.Receive(world,id,origin,data)
     local m=Atlas.Local(world)

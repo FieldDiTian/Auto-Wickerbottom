@@ -197,7 +197,9 @@ local function record(entry)
         end
         row.order=state.order
     end
+    row.origin,row.checkpoint=entry.origin,entry.checkpoint
     row.trace=fields(entry.trace,"guid x z item")
+    if entry.trace and entry.trace.proposal then row.proposal=entry.trace.proposal end
     local at=entry.at
     row.vitals=fields(at,"x z health hunger sanity temperature wetness light")
     if at and at.bag then

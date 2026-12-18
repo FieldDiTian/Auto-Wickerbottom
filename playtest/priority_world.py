@@ -22,7 +22,7 @@ def run():
         wait_for(server, log, r"\[Wickerbot\] TEST_HOME position", 140)
         send_script(server, (PROJECT/"playtest/fixtures/priority_040.lua").read_text())
         command(server, "TheSim:SetTimeScale(2)")
-        for step in ("autonomous", "accepted", "interrupted", "resumed", "completed", "cancel", "PASS"):
+        for step in ("autonomous", "accepted", "distant", "contact", "interrupted", "resumed", "completed", "cancel", "PASS"):
             match = wait_for(server, log, r"^\[[\d:]+\]: \[Priority040\] " + step + r"[^\n]*", 100)
             print(match[0], flush=True)
 

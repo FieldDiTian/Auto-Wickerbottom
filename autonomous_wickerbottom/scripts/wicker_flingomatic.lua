@@ -34,16 +34,23 @@ function Flinger.PauseForPit(h,pit,inspect)
     return false
 end
 
-function Flinger.Plan(h,home,refuel)
+function Flinger.Plan(h,home,refuel,rows,critical)
     if not home or not TheWorld.state.issummer or TheWorld:HasTag("cave") then return end
     local existing=machines(home)
     for _,v in ipairs(existing) do
         local fuel,machine=v.components.fueled,v.components.machine
         if h:available(v) then
-            if not fuel:IsEmpty() and not machine:IsOn() and machine:CanInteract() and not coolingAtPit(h,v,h.summerPit) then return {kind="on",target=v} end
-            if fuel:GetPercent()<.35 and refuel(h,v,true,false,nil,true) then return {kind="fuel",target=v} end
+            if not fuel:IsEmpty() and not machine:IsOn() and machine:CanInteract() and not coolingAtPit(h,v,h.summerPit) then
+                if not rows then return {kind="on",target=v} end
+                rows[#rows+1]={kind="on",target=v}
+            end
+            if fuel:GetPercent()<(critical and .12 or .35) and refuel(h,v,true,false,nil,true) then
+                if not rows then return {kind="fuel",target=v} end
+                rows[#rows+1]={kind="fuel",target=v}
+            end
         end
     end
+    return rows and rows[1]
 end
 
 function Flinger.Work(h,home,plan,refuel)

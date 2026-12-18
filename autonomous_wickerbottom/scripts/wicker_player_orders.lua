@@ -27,6 +27,10 @@ local tasks={
     beefalo={label="照料牛 / Care for beefalo",worker=chores},
     cook={label="按玩家的菜单做饭 / Cook the player’s menu",worker="wicker_command_cook"},
     collect={label="收纳整理 / Collect and put away",worker="wicker_command_collect"},
+    hunt_eye={label="跨夜讨伐恐怖之眼 / Hunt the Eye across nights",worker="wicker_command_terrarium"},
+    hunt_twins={label="跨夜讨伐双子 / Hunt the Twins across nights",worker="wicker_command_terrarium"},
+    summon_eye={label="召唤恐怖之眼 / Summon the Eye",worker="wicker_command_terrarium"},
+    summon_twins={label="召唤双子魔眼 / Summon the Twins",worker="wicker_command_terrarium"},
     hunt={label="讨伐 / Hunt",worker="wicker_command_hunt"},
 }
 local location=require("wicker_command_area").Targeted
@@ -68,6 +72,8 @@ local function status(o)
     elseif o.kind=="fertilize" then
         n=" · "..require("wicker_command_fertilize").ModeName(o.mode)
         if o.fertilized then n=n..string.format(" · 已施 %d 株 / %d fertilized",o.fertilized,o.fertilized) end
+    elseif o.boxNights then
+        n=" · 已接战 "..o.boxNights.." 夜 / nights engaged"
     elseif o.kind=="hunt" then
         n=require("wicker_command_hunt").Status(o)
     elseif o.kind=="bulbs" then
@@ -87,6 +93,16 @@ local function queued(owner)
     end
     local wait=eta and eta>0 and string.format(" · 约 %d 分钟 / ~%d min",math.ceil(eta/60),math.ceil(eta/60)) or ""
     return string.format(" · 排队 %d / %d queued: %s%s",#q,#q,table.concat(names,", "),wait)
+end
+-- A committed boss fight holds new orders as candidates (robot/commitment).
+local function committed(owner)
+    local c=owner.commitment
+    if not c then return "" end
+    local names={}
+    for i,o in ipairs(c.waiting) do names[i]="#"..o.id.." "..(tasks[o.kind] and tasks[o.kind].label or o.kind) end
+    local text=" · Boss 战中 / Boss fight: "..tostring(c.boss)
+    if #names>0 then text=text..string.format(" · 候补 %d / %d candidates: %s",#names,#names,table.concat(names,", ")) end
+    return text
 end
 Orders.Status=function(o) return status(o) end
 local function wake(actor)
@@ -129,7 +145,7 @@ local function checkStack(inv,item,requested)
     return true
 end
 local function queueFull(owner)
-    return "指令队列已满 / Order queue is full ("..Orders.QueueLimit..")"..queued(owner)
+    return "指令队列已满 / Order queue is full ("..Orders.QueueLimit..")"..queued(owner)..committed(owner)
 end
 
 local function handover(player,actor,item,n)
@@ -204,7 +220,8 @@ function Orders.Control(kind)
             return true,string.format("#%d %s · %d/%d · %s",remote.orderId,tasks.bulbs.label,remote.picked or 0,remote.goal,
                 remote.recalled and "已召回 / Recalled" or "本趟洞穴采集 / This cave trip")
         end
-        if o then return true,status(o)..queued(owner)..standbyNote(owner)..vitals() end
+        if o then return true,status(o)..queued(owner)..committed(owner)..standbyNote(owner)..vitals() end
+        if owner.commitment then return true,committed(owner):sub(5)..vitals() end
         if owner.standby and owner.standby.defend then return true,"坚守阵地 / Hold ground"..vitals() end
         if owner.standby then return true,"待机中，可在「查看或撤回指令」解除 / Standing by; end it under View or cancel order"..vitals() end
         if owner.follow then return true,"跟随中，可在「查看或撤回指令」停止 / Following; stop it under View or cancel order"..vitals() end
@@ -218,6 +235,15 @@ function Orders.Control(kind)
         if remote then
             travel:RecallOrder(remote.orderId)
             return true,"正在从洞穴返回 / Returning from the caves"
+        end
+        if owner.commitment then
+            local c=owner.commitment
+            if o and c.order==o.id and not o.cancel then
+                o.cancel=true
+                o.message="正在收尾 / Finishing the current step"
+            end
+            Orders.ReleaseCommitment(owner,"recalled")
+            return true,"已撤回 Boss 战，候补按顺序接手 / Boss fight recalled; candidates follow in order"..queued(owner)
         end
         local q=queue(owner)
         if not o then
@@ -246,6 +272,61 @@ function Orders.Control(kind)
     end
 end
 
+local function admit(owner,o)
+    local actor=owner.actor
+    local travel=TheWorld.components.wicker_shard_travel
+    local previous=owner.playerOrder
+    if owner.moveOrder and owner.moveOrder.user~=o.user then Move.Replace(owner,nil) end
+    local result=Queue.Push(owner,o)
+    if result=="started" and o.kind=="hunt" then require("wicker_command_hunt").Scan(actor,o) end
+    if result=="handoff" then
+        if previous.kind=="bulbs" and travel then travel:RecallOrder(previous.id) end
+    elseif result=="queued" then
+        wake(actor)
+        return true,string.format("已排队 / Queued (%d) · %s",#queue(owner),status(o))
+    else
+        Learning.OrderStarted(o)
+    end
+    wake(actor)
+    return true,"已接单 / Accepted · "..status(o)
+end
+
+-- The window closed: candidates enter the Guide queue in arrival order,
+-- as if issued now, then the latest stand-by or follow request applies.
+function Orders.Readmit(owner,waiting,control)
+    for _,o in ipairs(waiting or {}) do admit(owner,o) end
+    if control then
+        if control.standby~=nil then owner.standby=control.standby or nil end
+        if control.follow~=nil then owner.follow=control.follow or nil end
+        Orders.SyncStandby()
+    end
+end
+
+-- Close the boss commitment window, whatever ended it, and hand the
+-- candidates back. The runtime (wicker_boss_commitment) calls this too.
+local finish
+function Orders.ReleaseCommitment(owner,reason)
+    local c=owner and owner.commitment
+    if not c then return end
+    require("wicker_commitment_live").Unbind(c)
+    require("robot/commitment").Release(owner,reason,GetTime())
+    print(string.format("[Wickerbot] COMMIT end %s stage=%d/%d reason=%s candidates=%d",
+        tostring(c.boss),c.stage,#c.chain,tostring(reason),#c.waiting))
+    local o=owner.playerOrder
+    if o and c.order==o.id and (o.kind=="hunt_eye" or o.kind=="hunt_twins") then
+        local resume=require("wicker_command_terrarium").Depart(owner,o,c,reason)
+        if not resume then
+            local won=reason=="victory" and not o.cancel
+            o.boxWon=won
+            finish({actor=owner.actor},owner,o,won and "讨伐完成 / Hunt complete"
+                or "讨伐中止 / Hunt ended · "..tostring(reason),won or o.cancel==true)
+        end
+    end
+    Orders.Readmit(owner,c.waiting,c.control)
+    wake(owner.actor)
+    return c
+end
+
 local issue
 local function submit(owner,player,quill,kind,args)
     local ok,message=issue(owner,player,quill,kind,args)
@@ -269,7 +350,7 @@ end
 -- the same queue, pre-emption and workers as a Guide order.
 local SCRIPTED={standby=true,end_standby=true,follow=true,end_follow=true,offline=true,till=true,chop=true,mine=true,dig=true,tend=true,plant=true,water=true,harvest=true,read=true,
     fertilize=true,pasture_manure=true,bulbs=true,battle=true,beefalo=true,cook=true,
-    move=true,cancel=true,status=true,home_area=true,avoid_area=true,collect=true,hold=true,hunt=true}
+    move=true,cancel=true,status=true,home_area=true,avoid_area=true,collect=true,hold=true,hunt=true,summon_eye=true,summon_twins=true,hunt_eye=true,hunt_twins=true}
 function Orders.Scripted(userid,kind,args)
     local owner=state()
     if not owner or not (TheNet and TheNet.IsDedicatedOfflineCluster and TheNet:IsDedicatedOfflineCluster()) then
@@ -295,6 +376,7 @@ function issue(owner,player,quill,kind,args)
     end
     if kind=="swap" then
         if not player.components then return false,"需要玩家 / Needs a player" end
+        if owner.commitment then return false,"Boss 战中不能交换控制权，可先撤回 / Recall the boss fight before swapping control" end
         return require("wicker_control_swap").Request(player)
     end
     if kind=="home_area" or kind=="avoid_area" then
@@ -314,6 +396,25 @@ function issue(owner,player,quill,kind,args)
         wake(actor)
         return true,added and "已标记避开区域：以后干活和走路都绕开这一格 / Marked: she keeps out of this spot"
             or "已取消这个避开区域 / Keep-out spot cleared"
+    end
+    -- Stand-by, hold and follow wait for the committed fight to end.
+    if owner.commitment and (kind=="follow" or kind=="end_follow" or kind=="end_standby" or kind=="standby" or kind=="hold") then
+        local Commitment=require("robot/commitment")
+        if kind=="standby" or kind=="hold" then
+            local area=require("wicker_command_area")
+            if type(args)~="table" or not area.IsGround(args.x,args.z) then return false,"请选择可通行的地面 / Choose passable ground" end
+            local x,z=args.x,args.z
+            if kind=="hold" then
+                x,z=area.Tile(x,z)
+                if not area.IsGround(x,z) then return false,"地皮中心不可通行 / Tile center blocked" end
+            end
+            Commitment.DeferControl(owner,"standby",{x=x,z=z,user=player.userid,defend=kind=="hold" or nil})
+        elseif kind=="follow" then
+            Commitment.DeferControl(owner,"follow",{user=player.userid})
+        else
+            Commitment.DeferControl(owner,kind)
+        end
+        return true,"Boss 战中，战斗结束后生效 / Boss fight in progress; applies when it ends"
     end
     if kind=="follow" then
         if not usableActor(actor,travel) or travel and travel.trip then return false,"请等奶奶上线并返回当前分片 / Wait for her to return online here" end
@@ -374,17 +475,18 @@ function issue(owner,player,quill,kind,args)
     if kind=="beefalo" and args.tendency~=nil and not Training.Valid(args.tendency) then
         return false,"请选择战牛、行牛、宠物牛或普通牛 / Choose a valid beefalo tendency"
     end
-    if not Queue.Accepts(owner,player.userid) then return false,queueFull(owner) end
+    local commit=owner.commitment
+    if commit and not require("robot/commitment").Accepts(owner)
+        or not commit and not Queue.Accepts(owner,player.userid) then return false,queueFull(owner) end
     if not usableActor(actor,travel) then
         return false,"奶奶尚未召唤、正在复活或不在本分片家园 / Summon her here or wait for her return"
     end
-    local previous=o
     o={kind=kind,user=player.userid,id=(owner.playerOrderSerial or 0)+1}
     if location[kind] then
         if not require("wicker_command_area").IsGround(args.x,args.z) then return false,"请选择可通行的地面 / Choose passable ground" end
         o.x,o.z=args.x,args.z
     end
-    if kind=="hunt" then o.x,o.z=require("wicker_command_area").Tile(o.x,o.z) end
+    if kind=="hunt" or kind=="summon_eye" or kind=="summon_twins" or kind=="hunt_eye" or kind=="hunt_twins" then o.x,o.z=require("wicker_command_area").Tile(o.x,o.z) end
     -- What the mark is on decides the fertilize mode: farm soil or wild plants.
     if kind=="fertilize" then o.mode=require("wicker_command_fertilize").Mode(o.x,o.z) end
     if kind=="bulbs" then
@@ -440,22 +542,16 @@ function issue(owner,player,quill,kind,args)
         o.quantity,o.remaining=n,n
     end
     owner.playerOrderSerial=o.id
-    if owner.moveOrder and owner.moveOrder.user~=player.userid then Move.Replace(owner,nil) end
-    local result=Queue.Push(owner,o)
-    if result=="started" and kind=="hunt" then require("wicker_command_hunt").Scan(actor,o) end
-    if result=="handoff" then
-        if previous.kind=="bulbs" and travel then travel:RecallOrder(previous.id) end
-    elseif result=="queued" then
+    if commit then
+        -- Committed: a candidate, never a pre-emption or an issuer handoff.
+        local n=require("robot/commitment").Defer(owner,o)
         wake(actor)
-        return true,string.format("已排队 / Queued (%d) · %s",#queue(owner),status(o))
-    else
-        Learning.OrderStarted(o)
+        return true,string.format("Boss 战中，已进候补 / Boss fight in progress; candidate (%d) · %s",n,status(o))
     end
-    wake(actor)
-    return true,"已接单 / Accepted · "..status(o)
+    return admit(owner,o)
 end
 
-local function finish(h,owner,o,message,ok,notice)
+finish=function(h,owner,o,message,ok,notice)
     if o.kind=="cook" then require("wicker_cook_job").EndOrder(h,o.id) end
     if notice or ok==false then Feedback.Order(o,notice or "failed",notice=="timeout" and o.message or message) end
     o.message=message
@@ -468,6 +564,18 @@ local function finish(h,owner,o,message,ok,notice)
         wake(owner.actor)
     end
     return "completed",message
+end
+
+-- A pursuit can keep the Guide worker suspended during the entire arrival.
+-- Finish just this switch order before evaluating the normal combat gates.
+function Orders.ObserveTerrarium(owner)
+    local o=owner.playerOrder
+    local source=require("wicker_command_terrarium").Arrival(o)
+    if not source then return end
+    if require("wicker_command_terrarium").IsHunt(o) then return source end
+    o.summoned=true
+    finish({actor=owner.actor},owner,o,"已召唤 / Summoned",true)
+    return source
 end
 
 function Orders.Move(h)

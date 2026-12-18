@@ -120,21 +120,17 @@ end
 
 -- Ingredients set aside for her own next meals before a player's order.
 function Cooking.SelfReserve(h,rows,left,pots)
-    local pot=pots[1]
-    if not pot then return {} end
+    if #pots==0 then return {} end
     local hunger=h.actor.components.hunger
     local requests=Cooking.SelfRequests(h.actor,"hunger",hunger.max*.5)
     local keep,work={},Solver.Copy(left)
-    for _=1,SELF_RESERVE do
-        local found
-        for _,request in ipairs(requests) do
-            local names,state=Solver.Batch(rows,work,pot.prefab,request)
-            if state=="pending" then return nil,"pending" end
-            if names then found=names;break end
-        end
-        if not found then break end
-        Solver.Take(work,found)
-        for name,n in pairs(Solver.Need(found)) do keep[name]=(keep[name] or 0)+n end
+    for turn=1,SELF_RESERVE do
+        local projected,status,remaining=Solver.Round(rows,work,pots,requests,h,
+            {source="survival",reason="reserve"..turn,exit="one serving protected"},1)
+        if status then return nil,status end
+        if not projected.pots[1] then break end
+        work=remaining
+        for name,n in pairs(projected.total) do keep[name]=(keep[name] or 0)+n end
     end
     return keep
 end
@@ -176,33 +172,28 @@ local function sources(h,job,id,total,visit)
     return left<=0
 end
 
-local function gather(h,job,valid)
+local function withdraw(h,job,valid,step)
     local inv=h.actor.components.inventory
-    local ids,requests={},{}
-    local store
-    for id,n in pairs(job.total) do if n>0 then ids[#ids+1]=id end end
-    table.sort(ids)
-    for _,id in ipairs(ids) do
+    local remaining,goals,requests=Solver.Copy(step.amounts),{},{}
+    for id,n in pairs(remaining) do
         local _,held=inv:Has(id,1)
-        local goal=held
-        local function visit(item,take)
-            local owner=item.components.inventoryitem.owner
-            if (store and store~=owner) or inv:CanAcceptCount(item,take)<=0 then return end
-            store=owner
-            goal=goal+take
-            local function shortfall()
-                if not Ingredients.Eligible(h,item,false,job.skip)
+        goals[id]=held+n
+    end
+    for _,row in ipairs(step.lots) do
+        local id=row.id
+        if (remaining[id] or 0)>0 then
+            local take=math.min(remaining[id],row.n)
+            remaining[id]=remaining[id]-take
+            requests[#requests+1]={item=row.item,id=id,quantity=function()
+                if not Ingredients.Eligible(h,row.item,false,job.skip)
                     or Ingredients.Available(h,id,job.skip)<(job.total[id] or 0) then return 0 end
                 local _,now=inv:Has(id,1)
-                return math.min(take,math.max(0,goal-now))
-            end
-            requests[#requests+1]={item=item,id=id,quantity=shortfall}
+                return math.min(take,math.max(0,goals[id]-now))
+            end}
         end
-        if not sources(h,job,id,job.total[id],visit) then return nil end
     end
-    if not store then return false end
-    if Transfer.WithdrawMany(h,store,requests,valid) then return true end
-    return nil
+    if #requests==0 then return false end
+    return Transfer.WithdrawMany(h,step.entity,requests,valid)
 end
 
 -- The finished dish's freshness, as the vanilla stewer sets it.
@@ -242,35 +233,33 @@ local function ready(inv,p)
     return true
 end
 
-local function fill(h,job,valid)
+local function fill(h,job,valid,p)
     local inv=h.actor.components.inventory
-    for _,p in ipairs(job.pots) do
-        local pot=p.pot
-        if not p.done and ready(inv,p) then
-            -- Units reserved for others since planning are not hers to use.
-            local function unreserved()
-                for id,n in pairs(p.need) do
-                    if Ingredients.Available(h,id,job.skip)<n then return false end
-                end
-                return true
+    local pot=p.pot
+    if not p.done and ready(inv,p) then
+        -- Units reserved for others since planning are not hers to use.
+        local function unreserved()
+            for id,n in pairs(p.need) do
+                if Ingredients.Available(h,id,job.skip)<n then return false end
             end
-            local function available() return valid() and free(h,pot) and unreserved() end
-            return h:atContainer(pot,function()
-                if not available() then return false end
-                if not ready(inv,p) then return false end
-                local cooked=Kitchen.cook(h.actor,pot,p.batch,function(outcomes,items)
-                    return valid() and p.request.accept(outcomes,p.batch,nil,productFresh(pot,items))
-                end,job.keepOne,function(item) return Ingredients.Eligible(h,item,true,job.skip) end)
-                if not cooked then return false end
-                settle(job,p)
-                local receipt={plan=p.batch}
-                Kitchen.Preparing(h,receipt,job.intent)
-                if job.started then job.started(receipt,p,pot) end
-                Kitchen.Started(h,receipt,pot,p.batch)
-                print(string.format("[Wickerbot] COOK %s %s <- %s",job.intent,tostring(pot.components.stewer.product),table.concat(p.batch,"+")))
-                return true
-            end,available,job.label or "COOK")
+            return true
         end
+        local function available() return valid() and free(h,pot) and unreserved() end
+        return h:atContainer(pot,function()
+            if not available() then return false end
+            if not ready(inv,p) then return false end
+            local cooked=Kitchen.cook(h.actor,pot,p.batch,function(outcomes,items)
+                return valid() and p.request.accept(outcomes,p.batch,nil,productFresh(pot,items))
+            end,job.keepOne,function(item) return Ingredients.Eligible(h,item,true,job.skip) end)
+            if not cooked then return false end
+            settle(job,p)
+            local receipt={plan=p.batch}
+            Kitchen.Preparing(h,receipt,job.intent)
+            if job.started then job.started(receipt,p,pot) end
+            Kitchen.Started(h,receipt,pot,p.batch)
+            print(string.format("[Wickerbot] COOK %s %s <- %s",job.intent,tostring(pot.components.stewer.product),table.concat(p.batch,"+")))
+            return true
+        end,available,job.label or "COOK")
     end
     return false
 end
@@ -283,16 +272,18 @@ function Cooking.Run(h,job,valid)
     for _,p in ipairs(job.pots) do
         if not p.done and not free(h,p.pot) then settle(job,p) end
     end
-    if gather(h,job,valid) then return true end
-    if fill(h,job,valid) then return true end
-    for _,p in ipairs(job.pots) do
-        if not p.done then
-            -- Keep this job's ingredients reserved while freeing space.
-            if job.intent=="order" and h.deposit and h:freeSlots()==0 and h:deposit() then return true end
-            return nil
-        end
+    if not valid() then return nil end
+    local pending=false
+    for _,p in ipairs(job.pots) do if not p.done then pending=true;break end end
+    if not pending then return false end
+    local step,status=require("robot/kitchen").Start(h,job,sources)
+    if status=="budget" then return "continue" end
+    if step and step.kind=="fetch" then return withdraw(h,job,valid,step) end
+    if step and step.kind=="fill" then return fill(h,job,valid,step.batch) end
+    if status=="unavailable" and job.intent=="order" and h.deposit and h:freeSlots()==0 then
+        return h:deposit()
     end
-    return false
+    return nil
 end
 
 ------------------------------------------------------------------------------
@@ -303,7 +294,7 @@ local SELF={hunger=true,health=true,sanity=true}
 -- Collect her own finished meal, or say how long the one cooking will take.
 local function ownMeal(h,stat,preview)
     local actor,inv=h.actor,h.actor.components.inventory
-    local wait
+    local wait,ready=nil,{}
     for _,pot in ipairs(h.nearby or {}) do
         local row=receipts()[tostring(pot.GUID)]
         local st=row and SELF[row.intent] and pot:IsValid() and pot.components.stewer
@@ -313,19 +304,33 @@ local function ownMeal(h,stat,preview)
             local helps=(M.PredictedGain(actor,recipe,stat,1) or 0)>0
             if helps and st:IsDone() and h:canReceive(st.product) then
                 if preview then return true end
-                local expected=st.product
-                local _,before=inv:Has(expected,1)
-                return h:action(pot,ACTIONS.HARVEST,nil,function()
-                    return pot:IsValid() and st:IsDone() and st.product==expected and not pot.components.container:IsOpenedByOthers(actor)
-                end,function()
-                    local _,after=inv:Has(expected,1)
-                    if after<=before then return false end
-                    h.mealToEat=expected
-                    return true
-                end,"HARVEST_OWN_MEAL")
+                ready[#ready+1]={pot=pot,dish=st.product,receipt=row,
+                    gain=M.PredictedGain(actor,recipe,stat,1),fresh=1}
             elseif helps and st:IsCooking() then
                 wait=math.min(wait or math.huge,st:GetTimeToCook())
             end
+        end
+    end
+    if #ready>0 then
+        local choice=ready[1]
+        if h.context and h.context.world then
+            local status
+            choice,status=require("robot/nutrition").Servings(h,h.context,stat,ready)
+            if status=="budget" then return "continue" end
+        end
+        if choice then
+            local pot,expected=choice.pot,choice.dish
+            local st=pot.components.stewer
+            local _,before=inv:Has(expected,1)
+            return h:action(pot,ACTIONS.HARVEST,nil,function()
+                return pot:IsValid() and st:IsDone() and st.product==expected
+                    and receipts()[tostring(pot.GUID)]==choice.receipt and not pot.components.container:IsOpenedByOthers(actor)
+            end,function()
+                local _,after=inv:Has(expected,1)
+                if after<=before then return false end
+                h.mealToEat=expected
+                return true
+            end,"HARVEST_OWN_MEAL")
         end
     end
     return nil,wait
@@ -333,54 +338,55 @@ end
 
 -- Shared by the meal worker and the injury planner. A preview never
 -- submits a kitchen action or claims a pot.
-local function nextDish(h,stat,deficit,seconds,context)
+local function nextDish(h,stat,deficit,seconds,context,alternatives)
     local actor=h.actor
     local pots=Cooking.FreePots(h)
-    if #pots==0 then return nil,h.mealAnyPot and "no free crock pot" or nil end
+    if #pots==0 and (not alternatives or #alternatives==0) then return nil,h.mealAnyPot and "no free crock pot" or nil end
     local rows,left=Solver.Pantry(h)
-    local pot=pots[1]
     local requests=Cooking.SelfRequests(actor,stat,deficit)
     -- Prefer substantial healing, then accept a smaller positive gain
     -- before spending a gland. Keep the player's menu restrictions.
     if stat=="health" and not Cooking.Menu() and deficit>1 then
         requests[#requests+1]={accept=selfAccept(actor,stat,1)}
     end
-    if context and context.world then
-        local batch,exchange,status=require("robot/nutrition").Plan(h,context,stat,rows,left,pot,requests,seconds,inPot,cookSeconds)
-        if status=="budget" then
-            if h.wakeForDecision then h.wakeForDecision() end
-            return false,"checking meal options",.25,"meal_pot"
-        end
-        if exchange then return nil,status,exchange end
-        return batch
-    end
-    for _,request in ipairs(requests) do
-        request=inPot(request,pot,rows)
-        local names,state,outcomes=Solver.Batch(rows,left,pot.prefab,request)
-        if state=="pending" then return false,"检查配方 / Checking recipes",.25,"meal_pot" end
-        if names then
-            local travel=math.sqrt(actor:GetDistanceSqToInst(pot))/math.max(1,actor.components.locomotor:GetRunSpeed())
-            -- Waiting for a preferred menu dish keeps ten seconds in hand.
-            if cookSeconds(pot,outcomes)+travel+(request.dish and 10 or 0)>=seconds then return nil end
-            return {pot=pot,guid=pot.GUID,batch=names,need=Solver.Need(names),request=request}
+    if not context or not context.world then
+        -- Injury/food previews before World.Capture own only the eligible
+        -- pantry. The same meal search still chooses the bill and stove.
+        context=require("robot/proposal").Scene(h,context)
+        local w=context.world
+        w.closed.bag,w.closed.store=true,true
+        for name,n in pairs(left) do
+            local held=math.min(n,rows[name].carried or 0)
+            w.bag[name],w.store[name]=held,n-held
         end
     end
+    local batch,exchange,status=require("robot/nutrition").Plan(h,context,stat,rows,left,pots,requests,seconds,inPot,cookSeconds,alternatives,deficit)
+    if status=="budget" then
+        if h.wakeForDecision then h.wakeForDecision() end
+        return false,"budget"
+    end
+    if exchange then return nil,status,exchange end
+    if not batch and #pots==0 and h.mealAnyPot then return nil,"no free crock pot" end
+    return batch
 end
 
-function Cooking.CanHeal(h,deficit)
+function Cooking.CanHeal(h,deficit,context)
     if h.cookJob and h.cookJob.intent=="health" and h.cookJob.menu==Cooking.Menu() then return true end
     local ready,wait=ownMeal(h,"health",true)
     if ready then return true end
     local seconds=M.HungerSeconds(h.actor)
     if wait then return wait+4<seconds end
     -- A pending recipe search is also a reason to defer the gland.
-    return nextDish(h,"health",deficit,seconds)~=nil
+    local old=h.proposal
+    local batch,why=nextDish(h,"health",deficit,seconds,context)
+    h.proposal=old
+    return batch~=nil or why=="fetch" or why=="exchange"
 end
 
 -- Cook one of her menu dishes (or, with no menu, the cheapest that helps).
 -- Returns acted,reason,delay,signal; nil when cooking cannot help now, with
 -- the reason as a second value when every crock pot is busy.
-function Cooking.SelfMeal(h,stat,deficit,healGoal)
+function Cooking.SelfMeal(h,stat,deficit,healGoal,alternatives)
     local actor=h.actor
     local acted,wait=ownMeal(h,stat)
     if acted then return true end
@@ -407,18 +413,44 @@ function Cooking.SelfMeal(h,stat,deficit,healGoal)
         if result=="completed" then return "continue" end
         return result,reason,delay,signal
     end
-    local batch,why,delay,signal=nextDish(h,stat,deficit,seconds,context)
+    local batch,why,delay,signal=nextDish(h,stat,deficit,seconds,context,alternatives)
+    if why=="serving" then return nil,why,delay end
+    if why=="budget" then
+        if context and context.world then return "continue" end
+        return false,"检查配方 / Checking recipes",.25,"meal_pot"
+    end
     if why=="fetch" then
         local name=delay.prefab
         local _,held=actor.components.inventory:Has(name,1)
-        local function needed() return M.NeedsFood(actor,h)==stat end
+        local function needed()
+            return (healGoal and actor.components.health.currenthealth<healGoal or M.NeedsFood(actor,h)==stat)
+                and Ingredients.Available(h,name)>=held+delay.count
+        end
         return h:fetch(name,held+delay.count,needed,function(item) return Ingredients.Eligible(h,item,false) end)
     end
     if why=="exchange" then
         local nextTrade=delay
         nextTrade.needsMeal=stat
-        return h.tradeMeal(h,context,nextTrade)
+        local acted,reason,delay,signal=h.tradeMeal(h,context,nextTrade)
+        if acted then
+            -- Retain only a short-lived intention. A missed handoff or a
+            -- route detour spends no meat and cannot authorize a pickup.
+            local old=h.mealRetry
+            if not old or old.cage~=nextTrade.entity or old.expires<=GetTime() then
+                h.mealRetry={cage=nextTrade.entity,expires=GetTime()+15,stat=stat,menu=Cooking.Menu()}
+            end
+        end
+        return acted,reason,delay,signal
     end
+    local pending=h.mealRetry
+    if not batch and pending and context and not context.mealExchange and pending.stat==stat
+        and pending.menu==Cooking.Menu() and pending.expires>GetTime() and seconds>30
+        and pending.cage:IsValid() and require("robot/causes").Bird(pending.cage)=="bird_egg"
+        and (Ingredients.Available(h,"monstermeat")+Ingredients.Available(h,"cookedmonstermeat")>0)
+        and not context.playerOrder and not context.moveOrder and not context.hounds then
+        return false,"rechecking birdcage access",.5,"meal_pot"
+    end
+    h.mealRetry=nil
     if not batch then return batch,why,delay,signal end
     job=Job.New(stat,{pots={batch},total=Solver.Need(batch.batch)},{stat=stat,menu=Cooking.Menu(),label="COOK"})
     h.cookJob=job
@@ -437,6 +469,7 @@ function Cooking.Ration(h,ration)
         local row=receipts()[tostring(pot.GUID)]
         local st=row and row.intent=="ration" and pot:IsValid() and pot.components.stewer
         if st and st.product==row.product and h:available(pot) and not pot.components.container:IsOpenedByOthers(actor) then
+            if ration.preview then return {pot=pot,active=true} end
             if st:IsDone() and h:canReceive(st.product) then
                 local expected=st.product
                 local _,before=actor.components.inventory:Has(expected,1)
@@ -453,6 +486,7 @@ function Cooking.Ration(h,ration)
     local job=h.cookJob
     local function valid() return h.cookJob==job and ration.needed() end
     if job and job.intent=="ration" then
+        if ration.preview then return {active=true} end
         if Cooking.Run(h,job,valid) then return true end
         h.cookJob=nil
     end
@@ -504,19 +538,29 @@ function Cooking.Ration(h,ration)
         end}
     end
     requests[#requests+1]={accept=lasts}
-    local pot=pots[1]
-    for _,request in ipairs(requests) do
-        local names,state=Solver.Batch(rows,left,pot.prefab,request)
-        if state=="pending" then return false,"检查配方 / Checking recipes",.25,"meal_pot" end
-        if names then
-            job=Job.New("ration",{pots={{pot=pot,guid=pot.GUID,batch=names,need=Solver.Need(names),request=request}},
-                total=Solver.Need(names)},{skip=skip,keepOne=cargo and cargo.item,label="COOK_RATION"})
-            h.cookJob=job
-            local result=Cooking.Run(h,job,valid)
-            if result then return true end
-            h.cookJob=nil
-            return false,"食材有变，重新规划 / Ingredients changed; planning again",.5,"meal_pot"
+    local round,status=Solver.Round(rows,left,pots,requests,h,h.origin or
+        {source="survival",reason="ration",exit="edible at destination"},1)
+    if ration.preview then
+        if not round then return nil,status end
+        local b=round.pots[1]
+        if b then
+            local gain=math.huge
+            for _,r in ipairs(b.outcomes) do
+                gain=math.min(gain,M.PredictedGain(actor,r,"hunger",1)*(r.stacksize or 1)-rawHunger(b.batch))
+            end
+            return {pot=b.pot,batch=b,gain=gain,seconds=cookSeconds(b.pot,b.outcomes)}
         end
+        return
+    end
+    if status=="pending" then return "continue" end
+    if status then return false,"检查配方 / Checking recipes",2,"meal_pot" end
+    if round.pots[1] then
+        job=Job.New("ration",round,{skip=skip,keepOne=cargo and cargo.item,label="COOK_RATION"})
+        h.cookJob=job
+        local result=Cooking.Run(h,job,valid)
+        if result then return true end
+        h.cookJob=nil
+        return false,"食材有变，重新规划 / Ingredients changed; planning again",.5,"meal_pot"
     end
     return false,"no lasting four-ingredient meal",15,"meal_pot"
 end
@@ -582,12 +626,15 @@ function Cooking.StoneGap(h,stat)
                 worth=not base and 10 or nil}
             l[raw]=(left[raw] or 0)+extra
         end
-        for _,request in ipairs(requests) do
-            local names,state=Solver.Batch(r,l,pots[1].prefab,request)
-            if state=="pending" then return cache or 0 end
-            if names then
-                h.stoneGap=extra
-                return extra
+        local checked={}
+        for _,pot in ipairs(pots) do
+            if not checked[pot.prefab] then
+                checked[pot.prefab]=true
+                for _,request in ipairs(requests) do
+                    local names,state=Solver.Batch(r,l,pot.prefab,request)
+                    if state=="pending" then return cache or 0 end
+                    if names then h.stoneGap=extra;return extra end
+                end
             end
         end
     end

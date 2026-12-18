@@ -245,7 +245,7 @@ stored.count=10
 assert(info().missing==0,"no immediate reopen after a finished batch")
 TheWorld.state.time=.2
 stored.count=10;local elsewhere=fruit(6,.91);h.chest.components.container:put(elsewhere)
-p=plan();assert(p.stage=="move_raw" and p.count==6,"existing opened fruit goes into salt first")
+p=plan();assert(p.stage=="move_raw" and p.count==6,"existing opened fruit goes into salt first, got "..tostring(p.stage).." "..tostring(p.count))
 h.reserves[raw]=5;p=plan();assert(p.stage=="move_raw" and p.count==1,"new shared reservation protects existing stock")
 h.reserves[raw]=0;h.chest.components.container.slots={}
 local _,_,_,mixed=Pantry.Slot(c,fruit(1,.99));assert(mixed)

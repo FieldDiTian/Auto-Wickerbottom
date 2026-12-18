@@ -159,7 +159,7 @@ class Replay(unittest.TestCase):
             self.assertEqual(result.returncode, expected, result.stderr)
 
     def test_worker_keeps_audit_even_if_episode_fails(self):
-        opts = SimpleNamespace(trial=True, orders=True, days=1, minutes=None, keep_world=False,
+        opts = SimpleNamespace(trial=True, orders=True, approve=False, days=1, minutes=None, keep_world=False,
                                until_death=False, repeat=None, parallel=1, speed=1)
         app = self.root / "dummy"
         (app / "Contents/mods").mkdir(parents=True)

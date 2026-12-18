@@ -109,8 +109,24 @@ encode_user_path = $encode_users
 master_server_port = $((port + 1))
 authentication_port = $((port + 2))
 CONFIG
+lava_fixture=""
+if [[ "${DST_TEST_LAVA_FIELD:-false}" == true ]]; then
+    [[ "$(cd "$source_app" && pwd -P)" == "$(cd "$test_root" && pwd -P)/WickerDedicated.app" ]] || exit 1
+    [[ -L "$source_app/Contents/mods/active_lava" && "$linked" == false ]] || exit 1
+    lava_fixture="active_lava={enabled=true}, "
+fi
+if [[ "${DST_TEST_SHOAL:-false}" == true ]]; then
+    [[ "$(cd "$source_app" && pwd -P)" == "$(cd "$test_root" && pwd -P)/WickerDedicated.app" ]] || exit 1
+    [[ -L "$source_app/Contents/mods/active_shoal" && "$linked" == false && -z "$lava_fixture" ]] || exit 1
+    lava_fixture="active_shoal={enabled=true}, "
+fi
+if [[ "${DST_TEST_REEF:-false}" == true ]]; then
+    [[ "$(cd "$source_app" && pwd -P)" == "$(cd "$test_root" && pwd -P)/WickerDedicated.app" ]] || exit 1
+    [[ -L "$source_app/Contents/mods/active_reef" && "$linked" == false && -z "$lava_fixture" ]] || exit 1
+    lava_fixture="active_reef={enabled=true}, "
+fi
 cat > "$cluster/Master/modoverrides.lua" <<CONFIG
-return { autonomous_wickerbottom = { enabled = true, configuration_options = { mode = "$mode", test_auto_summon = $auto_summon, learning = $learning, perf_sampling = true, test_observer = true } } }
+return { ${lava_fixture}autonomous_wickerbottom = { enabled = true, configuration_options = { mode = "$mode", test_auto_summon = $auto_summon, learning = $learning, perf_sampling = true, test_observer = true } } }
 CONFIG
 if [[ "$linked" == true ]]; then
     mkdir -p "$cluster/Caves" "$test_root/ugc-caves"

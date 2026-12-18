@@ -12,6 +12,22 @@ local Planning={}
 
 function Planning.Rank(self,s,now,model)
     local actor,m,home=self.actor,self.machine,s.home
+    -- Scope reads the same commitment and mission stage as the survivor.
+    local resident=TheWorld.components.wicker_survivor
+    s.commitment,s.missionStage=resident.commitment,resident.missionStage
+    s.fieldExpansion=resident.fieldExpansion
+    s.settleTargets=resident.settleTargets
+    local scope=require("robot/goals").Scope(s)
+    if self.house.searchScope~=scope then
+        self.house.searches,self.house.searchScope={},scope
+    end
+    require("robot/maintenance").Survey(self.house,s)
+    require("robot/production").Local(self.house,s)
+    require("robot/husbandry").Survey(self.house,s)
+    require("robot/exchange").Survey(self.house,s)
+    require("robot/field").Survey(self.house,s)
+    require("robot/reading").Survey(self.house,s)
+    require("robot/worksite").Timber(self.house,s)
     require("robot/executive").Resources(self.house,s)
     local rejected=require("wicker_recorder").Enabled() and {} or nil
     local ranked=Decision.Rank(s,m.current and m.current.id,function(id,target,reason,default,tier)
@@ -48,7 +64,7 @@ function Planning.Sequence(self,s,now,ranked,byID)
         if task.confirmed==0 or danger then return end
         return Tasks.Goal(id,task,c,replaced)
     end
-    local directed=s.playerOrder or s.moveOrder or s.orderedCaveTrip or s.standby or s.follow
+    local directed=Tasks.Authority(s)
     if not danger then
         m:Reconcile(byID,now,function(id,record)
             return Tasks.Relevant(id,record,c)

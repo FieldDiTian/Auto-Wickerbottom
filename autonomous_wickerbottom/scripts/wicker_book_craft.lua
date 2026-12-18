@@ -32,44 +32,47 @@ local function watch(actor)
     end)
 end
 
--- An upgraded book consumes a base copy. Take the most worn copy from the
--- home bookcase when neither her pack nor a home store holds one.
-local function withdrawBase(h,s,o)
-    local r=GetValidRecipe(o.book)
+-- Supply all accessible base copies to the complete recipe search. A
+-- shelf transfer is possible only along a feasible, permitted build path.
+local function baseCopies(h,s,o)
+    local rows={}
     local counts=h:counts()
-    for _,ing in ipairs(r and r.ingredients or {}) do
+    for _,ing in ipairs(GetValidRecipe(o.book).ingredients or {}) do
         if Books.Rules[ing.type] and (counts[ing.type] or 0)<ing.amount then
-            local best,station,worn
+            local copies={}
             for _,v in ipairs(h.nearby or {}) do
                 local c=Shelf.IsHome(h,v,s.home) and v.components.container
-                if c and not c:IsOpenedByOthers(h.actor) then
+                if c and not c:IsOpenedByOthers(h.actor) and Dark.WorkAccess(h.actor,v) then
                     for _,b in pairs(c.slots) do
-                        local f=b.components.finiteuses
-                        local uses=f and f:GetUses() or 0
-                        if b.prefab==ing.type and Shelf.Unclaimed(h,b,v) and (not best or uses<worn) then
-                            best,station,worn=b,v,uses
+                        if b.prefab==ing.type and Shelf.Unclaimed(h,b,v) then
+                            local f=b.components.finiteuses
+                            copies[#copies+1]={kind="shelf",entity=v,book=b,uses=f and f:GetUses() or 0}
                         end
                     end
                 end
             end
-            if best and Dark.WorkAccess(h.actor,station) then
-                local inv=h.actor.components.inventory
-                local function stillThere()
-                    return not o.cancel and best:IsValid() and best.components.inventoryitem.owner==station
-                end
-                return h:atContainer(station,function()
-                    local c=station.components.container
-                    local slot=stillThere() and c:GetItemSlot(best)
-                    if not slot or inv:CanAcceptCount(best,1)<=0 then return false end
-                    c:MoveItemFromCountOfSlot(slot,h.actor,1,h.actor)
-                    if best.components.inventoryitem:GetGrandOwner()~=h.actor then return false end
-                    -- If the craft is abandoned, the order's shelving returns this copy.
-                    Shelf.Mark(TheWorld.components.wicker_survivor,best,station,false,o.id)
-                    return true
-                end,stillThere,"WITHDRAW_BASE_BOOK")
-            end
+            if #copies>0 then rows[ing.type]=copies end
         end
     end
+    local function take(p)
+        local station,book=p.entity,p.book
+        local function valid()
+            return current()==o and not o.cancel and station:IsValid() and book:IsValid()
+                and book.components.inventoryitem.owner==station and Shelf.Unclaimed(h,book,station)
+                and Dark.WorkAccess(h.actor,station) and not station.components.container:IsOpenedByOthers(h.actor)
+                and (h:counts()[book.prefab] or 0)==0
+        end
+        return h:atContainer(station,function()
+            local c=station.components.container
+            local slot=valid() and c:GetItemSlot(book)
+            if not slot or h.actor.components.inventory:CanAcceptCount(book,1)<=0 then return false end
+            c:MoveItemFromCountOfSlot(slot,h.actor,1,h.actor)
+            if book.components.inventoryitem:GetGrandOwner()~=h.actor then return false end
+            Shelf.Mark(TheWorld.components.wicker_survivor,book,station,false,o.id)
+            return true
+        end,valid,"WITHDRAW_BASE_BOOK")
+    end
+    return {rows=rows,take=take}
 end
 
 -- Name each top-level ingredient she cannot cover from her pack and home stores.
@@ -108,12 +111,14 @@ function Craft.ForRead(h,s,o)
     if o.made or not Craft.IsBook(o.book) or not s.home then return false end
     o.crafting=true
     watch(h.actor)
-    local acted=withdrawBase(h,s,o)
-    if acted then return true end
+    local shelf=baseCopies(h,s,o)
+    local request=h.context and h.context.world and {shelves=shelf.rows}
     local Knowledge=require("wicker_knowledge")
-    local step,why=Knowledge.Plan(h,o.book)
+    local step,why=Knowledge.Plan(h,o.book,false,request)
+    if why=="budget" then return "continue" end
+    if step and step.kind=="shelf" then return shelf.take(step) end
     if not step then return explain(h,o,why) end
-    if Knowledge.Craft(h,o.book,false,function() return current()==o end) then return true end
+    if Knowledge.Craft(h,o.book,false,function() return current()==o end,shelf) then return true end
     if step.kind=="fetch" then
         return false,"去家里取"..name(step.prefab).."来做书 / Fetching "..name(step.prefab).." to make the book"
     end

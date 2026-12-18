@@ -1,0 +1,120 @@
+## lordfruitfly_1083812878
+World generated on build 768513 with save version: 5.27, using seed: 1083812878
+[Champion] CROP timer 16789.33 16800.00
+[Champion] CROP elapsed
+[Champion] ARENA lordfruitfly baseline surface autumn day -168.00 599.00
+[Champion] CROP plant 117865.00 1.00 -
+[Champion] CROP plant 117866.00 2.00 -
+[Champion] CROP plant 117867.00 3.00 -
+[Champion] CROP plant 117868.00 4.00 -
+[Champion] CROP plant 117869.00 5.00 -
+[Champion] CROP plant 117870.00 6.00 -
+[Champion] CROP plant 117871.00 7.00 -
+[Champion] CROP plant 117872.00 8.00 -
+[Champion] CROP plant 117873.00 9.00 -
+[Champion] CROP plant 117874.00 10.00 -
+[Champion] CROP plant 117875.00 11.00 -
+[Champion] CROP plant 117876.00 12.00 -
+[Champion] CROP plant 117877.00 13.00 -
+[Champion] CROP plant 117878.00 14.00 -
+[Champion] CROP plant 117879.00 15.00 117880.00
+[Champion] FIELD target 117880.00 lordfruitfly 1500.00 true
+[Champion] PHASE 1.00 1.00 lordfruitfly 0 hp=125
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 1432.00 true 5.63
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 1364.00 true 6.10
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 1296.00 true 6.57
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 1228.00 true 7.87
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 1160.00 true 8.33
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 1092.00 true 8.80
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 1024.00 true 10.20
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 956.00 true 10.67
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 888.00 true 11.13
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 820.00 true 12.43
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 752.00 true 12.90
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 684.00 true 13.37
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 616.00 true 14.63
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 548.00 true 15.10
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 480.00 true 15.57
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 412.00 true 16.17
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 344.00 true 16.63
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 276.00 true 17.10
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 208.00 true 17.57
+[Champion] FIELD damage 117880.00 wickerbottom -68.00 140.00 true 18.03
+[Champion] FIELD damage 117880.00 wickerbottom -59.44 80.56 true 19.03
+[Champion] FIELD damage 117880.00 wickerbottom -59.44 21.13 true 19.50
+[Champion] CROP killed 117880.00
+[Champion] FIELD death 117880.00 true 19.97
+[Champion] FIELD damage 117880.00 wickerbottom -59.44 0.00 true 19.97
+[Champion] CROP fruit 117880.00 117886.00 true
+[Champion] CROP reset 9599.90 9600.00
+[Champion] WEAPONS hambat:3,nightsword:20
+[Champion] TRIAL 1.00 boss=lordfruitfly arena=surface scene=baseline surface_full=true surface_fatal=true surface_hits=23 surface_other=0 crop_spawn=true crop_fruit=true hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=20.0 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=autumn phase_start=day phase_end=day precipitation=false defeated=1 required=1 resets=0 adds=false temp_min=25 temp_max=35 outcome=win phase=1 time=20 hp_lost=0 lowest=125 temp_meals=0 food_used=0 food_delta=0 healed=0 book_uses_delta=0 dark=false   worn= kit=hambat,nightsword,armorruins,ruinshat,armorruins,ruinshat,cane,minerhat books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=20s/hp0/hits0/given23 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by= commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:3/178,nightsword:20/1360 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source 07f91fdeade857b998693eef4e2b95e06865411aca5f0eb8dba14d784f8bb4fa
+Audit win
+
+## lordfruitfly_1124096475
+World generated on build 768513 with save version: 5.27, using seed: 1124096475
+[Champion] CROP timer 16789.63 16800.00
+[Champion] CROP elapsed
+[Champion] ARENA lordfruitfly mixed surface spring dusk 262.00 -167.00
+[Champion] CROP plant 116589.00 1.00 -
+[Champion] CROP plant 116590.00 2.00 -
+[Champion] CROP plant 116591.00 3.00 -
+[Champion] CROP plant 116592.00 4.00 -
+[Champion] CROP plant 116593.00 5.00 -
+[Champion] CROP plant 116594.00 6.00 -
+[Champion] CROP plant 116595.00 7.00 -
+[Champion] CROP plant 116596.00 8.00 -
+[Champion] CROP plant 116597.00 9.00 -
+[Champion] CROP plant 116598.00 10.00 -
+[Champion] CROP plant 116599.00 11.00 -
+[Champion] CROP plant 116600.00 12.00 -
+[Champion] CROP plant 116601.00 13.00 -
+[Champion] CROP plant 116602.00 14.00 -
+[Champion] CROP plant 116603.00 15.00 116604.00
+[Champion] FIELD target 116604.00 lordfruitfly 1500.00 true
+[Champion] PHASE 1.00 1.00 lordfruitfly 0 hp=125
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 1432.00 true 4.60
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 1364.00 true 5.07
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 1296.00 true 5.53
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 1228.00 true 6.60
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 1160.00 true 7.00
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 1092.00 true 8.93
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 1024.00 true 9.37
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 956.00 true 10.73
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 888.00 true 11.20
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 820.00 true 11.67
+[Champion] GUARD target 12.00 wickerbottom
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 752.00 true 12.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=21 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=13.87 hound attack d=2.4  her=attack act=DUEL_MINION weapon=nil hp=123
+[Champion] GUARD dropped 14.10 attack 150.00
+[Champion] GUARD target 14.37 wickerbottom
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=22 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=23 action=DUEL_MINION run=3 target=hound day=1
+[Champion] GUARD hound 116622.00 true 15.63 wickerbottom
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=25 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 684.00 true 16.07
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 616.00 true 16.53
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 548.00 true 17.33
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 480.00 true 17.80
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 412.00 true 18.27
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 344.00 true 18.73
+[Champion] FIELD damage 116604.00 wickerbottom -68.00 276.00 true 19.20
+[Champion] FIELD damage 116604.00 wickerbottom -59.43 216.57 true 20.17
+[Champion] FIELD damage 116604.00 wickerbottom -59.43 157.15 true 20.63
+[Champion] FIELD damage 116604.00 wickerbottom -59.43 97.72 true 21.10
+[Champion] FIELD damage 116604.00 wickerbottom -59.43 38.29 true 22.33
+[Champion] CROP killed 116604.00
+[Champion] FIELD death 116604.00 true 22.80
+[Champion] FIELD damage 116604.00 wickerbottom -59.36 0.00 true 22.80
+[Champion] CROP fruit 116604.00 116635.00 true
+[Champion] CROP reset 9599.80 9600.00
+[Champion] WEAPONS hambat:5,nightsword:21
+[Champion] TRIAL 1.00 boss=lordfruitfly arena=surface scene=mixed surface_full=true surface_fatal=true surface_hits=23 surface_other=0 crop_spawn=true crop_fruit=true hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=22.8 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=spring phase_start=dusk phase_end=dusk precipitation=true defeated=1 required=1 resets=0 adds=true temp_min=25 temp_max=34 outcome=win phase=1 time=23 hp_lost=2 lowest=123 temp_meals=0 food_used=0 food_delta=0 healed=0 book_uses_delta=0 dark=false guard_own=true  worn= kit=hambat,nightsword,armorruins,ruinshat,armorruins,ruinshat,cane,minerhat books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=23s/hp2/hits1/given23 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=hound/attack:2 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:5/297,nightsword:18/1224 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source 07f91fdeade857b998693eef4e2b95e06865411aca5f0eb8dba14d784f8bb4fa
+Audit win

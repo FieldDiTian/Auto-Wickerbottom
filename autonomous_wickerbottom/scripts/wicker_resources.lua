@@ -17,7 +17,10 @@ local Resources = {}
 
 local targets = {log=12, charcoal=4, flint=8, rocks=8, cutgrass=12, twigs=12,
     lightbulb=6, poop=4, fig=4, glommerfuel=1, dug_grass=1, dug_sapling=1,
-    dug_berrybush=1, dug_berrybush2=1, dug_berrybush_juicy=1}
+    dug_berrybush=1, dug_berrybush2=1, dug_berrybush_juicy=1,
+    -- No standing stock; gathered only when a target asks (the opening's
+    -- science machine, wicker_settle).
+    goldnugget=0}
 local transplant = {grass="dug_grass",sapling="dug_sapling",berrybush="dug_berrybush",
     berrybush2="dug_berrybush2",berrybush_juicy="dug_berrybush_juicy"}
 local fuelTrees = {evergreen=true, evergreen_sparse=true, deciduoustree=true, twiggytree=true}
@@ -44,7 +47,7 @@ local function heldCount(h, name)
 end
 
 local function deficit(h,s,name)
-    return h:target(name,targets[name] or 0) - (s.counts[name] or 0)
+    return math.max(h:target(name,targets[name] or 0),h:reserved(name)) - (s.counts[name] or 0)
 end
 
 -- The soil planner already subtracts usable soil nutrients and fertilizer.
@@ -334,10 +337,26 @@ local function manurePlan(h,s,pig,trip)
     end
 end
 
+-- While the first base is going up (wicker_settle) there is no stock to
+-- fall back on: material trips reach as far as a player's would.
+Resources.BUILD_RADIUS=128
+Resources.TRIP_RADIUS=30
 local function materialScan(h,s)
-    if not h.resourceScan or h.resourceOrigin:DistSq(s.home)>1 or GetTime()>=h.nextResourceScan then
-        h.resourceOrigin,h.nextResourceScan=s.home,GetTime()+3
-        h.resourceScan=require("wicker_home_range").Entities(s.home,SEARCH_RADIUS,OMIT,nil,RESOURCE_TAGS)
+    local o=TheWorld.components.wicker_survivor
+    local radius=o and o.settleBuilding and Resources.BUILD_RADIUS or SEARCH_RADIUS
+    if not h.resourceScan or h.resourceOrigin:DistSq(s.home)>1 or GetTime()>=h.nextResourceScan or h.resourceRadius~=radius then
+        h.resourceOrigin,h.nextResourceScan,h.resourceRadius=s.home,GetTime()+3,radius
+        h.resourceScan=require("wicker_home_range").Entities(s.home,radius,OMIT,nil,RESOURCE_TAGS)
+        -- On a material trip for the first base (wicker_settle) she works
+        -- what is around her too, wherever the trip led.
+        if o and o.settleBuilding then
+            local p=h.actor:GetPosition()
+            local seen={}
+            for _,v in ipairs(h.resourceScan) do seen[v]=true end
+            for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,Resources.TRIP_RADIUS,nil,OMIT,RESOURCE_TAGS)) do
+                if not seen[v] then h.resourceScan[#h.resourceScan+1]=v end
+            end
+        end
     end
     return h.resourceScan
 end
@@ -395,7 +414,7 @@ end
 function Resources.Observe(h,s)
     if not s.home then return end
     local best,score,bestCommitted,transplantPlan
-    s.resourceOptions={}
+    s.resourceOptions,s.transplantOptions={},{}
     local function offer(v,kind,item,urgency,seconds,reason,extra)
         local distance=math.sqrt(h.actor:GetDistanceSqToInst(v))
         if (kind=="bird_harvest" or kind=="shore_fishing") and v.components.inventoryitem and v.components.inventoryitem:GetGrandOwner()==h.actor then
@@ -403,9 +422,9 @@ function Resources.Observe(h,s)
         end
         if kind=="lead_pig" or kind=="light_fuel" and extra.point then distance=h.actor:GetPosition():Dist(extra.point) end
         if kind=="feed_transplant" then
-            if not transplantPlan or distance<transplantPlan.distance then
-                transplantPlan={entity=v,distance=distance,kind=kind,item=item,urgency=urgency,seconds=seconds,reason=reason}
-            end
+            local row={entity=v,distance=distance,kind=kind,item=item,urgency=urgency,seconds=seconds,reason=reason}
+            s.transplantOptions[#s.transplantOptions+1]=row
+            if not transplantPlan or distance<transplantPlan.distance then transplantPlan=row end
             return
         end
         local recent,following
@@ -434,7 +453,8 @@ function Resources.Observe(h,s)
     local bulbOrder=h.playerOrder and h.playerOrder.kind=="bulbs"
     local light
     if bulbOrder then
-        light=LightFuel.Observe(h,s,h.nearby or {})
+        s.orderedLightOptions={}
+        light=LightFuel.Observe(h,s,h.nearby or {},s.orderedLightOptions)
         if light and light.item=="lightbulb" then s.orderedBulbs=light end
     end
     Pasture.Remember(h,s.home)
@@ -469,8 +489,9 @@ function Resources.Observe(h,s)
         return craftable[name]
     end
     local area=materialScan(h,s)
-    local hunt=Hunt.Observe(h,s,area,retreatPoint,nearDanger)
-    if hunt then offer(hunt.entity,hunt.kind,hunt.item,hunt.urgency,hunt.seconds,hunt.reason,hunt) end
+    local hunts={}
+    Hunt.Observe(h,s,area,retreatPoint,nearDanger,hunts)
+    for _,hunt in ipairs(hunts) do offer(hunt.entity,hunt.kind,hunt.item,hunt.urgency,hunt.seconds,hunt.reason,hunt) end
     -- The pig can cross the home scan boundary while naturally following.
     -- Keep observing the same visible animal without searching distant mobs.
     local seen=h.manurePig
@@ -478,17 +499,22 @@ function Resources.Observe(h,s)
         local option=manurePlan(h,s,seen)
         if option then offer(seen,option.kind,option.item,option.urgency,option.seconds,option.reason,option) end
     end
-    local birds=Birds.Observe(h,s)
-    if birds then offer(birds.entity,birds.kind,birds.item,birds.urgency,birds.seconds,birds.reason,birds) end
-    local fishing=Fishing.Observe(h,s)
-    if fishing then offer(fishing.entity,fishing.kind,fishing.item,fishing.urgency,fishing.seconds,fishing.reason,fishing) end
+    local birds={}
+    Birds.Observe(h,s,birds)
+    for _,r in ipairs(birds) do offer(r.entity,r.kind,r.item,r.urgency,r.seconds,r.reason,r) end
+    local function forward(p,rows)
+        if #rows==0 and p then rows[1]=p end
+        for _,r in ipairs(rows) do offer(r.entity,r.kind,r.item,r.urgency,r.seconds,r.reason,r) end
+    end
+    local shores={}
+    forward(Fishing.Observe(h,s,shores),shores)
     HomeFood.Observe(h,s,offer)
     Ice.Observe(h,s,offer,hasTool)
     WaterTree.Observe(h,s,area,offer)
-    if not bulbOrder then light=LightFuel.Observe(h,s,area) end
-    if light then offer(light.entity,light.kind,light.item,light.urgency,light.seconds,light.reason,light) end
-    local rack=Drying.Observe(h,s)
-    if rack then offer(rack.entity,rack.kind,rack.item,rack.urgency,rack.seconds,rack.reason,rack) end
+    local lights,racks={},{}
+    if not bulbOrder then light=LightFuel.Observe(h,s,area,lights) end
+    forward(light,lights)
+    forward(Drying.Observe(h,s,racks),racks)
     local pendingCoal=0
     for _,tree in ipairs(area) do
         if tree:IsValid() and fuelTrees[tree.prefab] and (tree:HasTag("burnt") or tree:HasTag("fire"))
@@ -533,7 +559,8 @@ function Resources.Observe(h,s)
                         offer(v,"light","charcoal",42,8,"burn isolated tree for charcoal")
                     end
                 elseif not atBase and v:HasTag("boulder") and work==ACTIONS.MINE and hasTool("MINE",v)
-                    and (deficit(h,s,"flint")>0 or deficit(h,s,"rocks")>0) then
+                    and (deficit(h,s,"flint")>0 or deficit(h,s,"rocks")>0
+                        or name=="rock2" and deficit(h,s,"goldnugget")>0) then
                     offer(v,"MINE","rocks",44,8,"mine wild boulder for stone and flint")
                 elseif not atBase and v.components.pickable and v.components.pickable:CanBePicked() then
                     local product=v.components.pickable.product
@@ -607,6 +634,7 @@ end
 
 function Resources.Work(h,s,plan)
     if not plan then return false end
+    if plan.decision then h.proposal=plan.decision end
     if plan.kind=="crystal_ice" then return Ice.Work(h,plan) end
     if plan.kind=="pig_village" then
         local gap=villageGap(h,h:counts())
@@ -627,12 +655,26 @@ function Resources.Work(h,s,plan)
     if plan.kind=="pasture" then return Pasture.Work(h,s,plan) end
     if plan.kind=="pen_exit" then return Pasture.LeavePen(h,plan) end
     if not plan.entity:IsValid() or not h:available(plan.entity) then return false end
+    if s.world and plan.village and (plan.kind=="pig_meat" or plan.kind=="pig_bait") then
+        local t=Village.Trip()
+        if not t or t.pig~=plan.entity then return false end
+        local rows
+        if plan.kind=="pig_meat" then rows=Bait.Meat(h,h:counts(),4,t.pig)
+        else rows=Bait.Stock(h,h:counts(),3,t.pig,math.max(0,t.batch-t.dropped),true) end
+        local step,status=require("robot/manure").Payment(h,s,plan,rows)
+        if not step then
+            if status=="budget" then return "continue" end
+            return false,"已分配的食物有变 / Packed feed changed",1,"pig_activity"
+        end
+        plan=step
+    end
     local v,kind,name=plan.entity,plan.kind,plan.item
     local function requested()
-        if not s.provenance or not s.targets or s.targets[name]==nil then return true end
+        if not s.provenance or not s.targets then return true end
         local counts=h:counts()
-        return (counts[name] or 0)<h:target(name,0)
-            or kind=="MINE" and (counts.flint or 0)<h:target("flint",0)
+        return (counts[name] or 0)<math.max(h:target(name,0),h:reserved(name))
+            or kind=="MINE" and (counts.flint or 0)<math.max(h:target("flint",0),h:reserved("flint"))
+            or kind=="MINE" and v.prefab=="rock2" and (counts.goldnugget or 0)<h:target("goldnugget",0)
     end
     if kind=="store" then return storePlant(h,v,name) end
     if kind=="pickup" then
@@ -644,6 +686,10 @@ function Resources.Work(h,s,plan)
     elseif kind=="pick" then
         return h:action(v,ACTIONS.PICK,nil,function() return v.components.pickable and v.components.pickable:CanBePicked() end)
     elseif TOOL[kind] then
+        if h.proposal then
+            local acted=require("robot/worksite").Material(h,h.proposal,v,requested)
+            if acted~=nil then return acted end
+        end
         return h:work(v,ACTIONS[kind],TOOL[kind],requested)
     elseif kind=="light" then
         if not requested() or not canBurn(h,s,v) then return false end

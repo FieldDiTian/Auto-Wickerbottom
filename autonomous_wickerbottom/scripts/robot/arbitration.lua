@@ -27,8 +27,14 @@ function Arbitration.Resolve(v,drives,context)
     -- tallbird hunt cost 90 health; the same tallbird met as a pursuer, 0).
     local order=context.order
     local fighting=danger=="pursuit" and type(order)=="table" and order.kind=="hunt" and not order.cancel
+    -- A committed boss fight (E01): orders arriving now are candidates.
+    -- Only the order that opened the fight may direct her; a forced move
+    -- returned above. Anything else left in the queue cannot pre-empt.
+    local commit=context.commitment
+    local candidate=commit and not (type(order)=="table" and commit.order==order.id)
     local verdict={
-        directed=order and not override and not fighting or false,
+        committed=commit and true or nil,
+        directed=order and not override and not fighting and not candidate or false,
         hold=override and reason or nil,
         danger=lingering and held or nil,
         veto=override or false,

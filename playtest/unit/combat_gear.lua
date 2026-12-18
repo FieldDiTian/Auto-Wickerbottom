@@ -49,6 +49,59 @@ local function entity(name,x,slot,damage,uses,absorb,condition)
     if absorb then v.components.armor={condition=condition,conditionlossmultipliers={Get=one},GetAbsorption=function()return absorb end} end
     return v
 end
+do
+    local choose=require("wicker_combat_gear").ArmorBySlot
+    for _,slot in ipairs({"body","head"}) do
+        local spare=entity("spare",0,slot,nil,nil,.9,800)
+        local worn=entity("worn",0,slot,nil,nil,.9,90)
+        inv.equipslots[slot]=worn
+        assert(choose(actor,nil,{spare,worn},50)[slot].item==worn)
+        assert(choose(actor,nil,{worn,spare},50)[slot].item==worn)
+        worn.components.armor.condition=10
+        assert(choose(actor,nil,{spare,worn},50)[slot].item==spare)
+        inv.equipslots[slot]=nil
+    end
+end
+do
+    local lamp=require("wicker_combat_gear").ChaseLamp
+    local hat=entity("minerhat",0,EQUIPSLOTS.HEAD)
+    hat.components.fueled={IsEmpty=no}
+    assert(lamp(actor,hat))
+    assert(not lamp(actor,entity("torch",0,EQUIPSLOTS.HANDS)))
+    assert(not lamp(actor,entity("footballhat",0,EQUIPSLOTS.HEAD)))
+    hat.components.fueled.IsEmpty=yes
+    assert(not lamp(actor,hat))
+    inv.equipslots[EQUIPSLOTS.HEAD]=hat
+    TheWorld.state.isnight=true
+    assert(lamp(actor,entity("minerhat",0,EQUIPSLOTS.HEAD)),"replace a spent lamp")
+    inv.equipslots[EQUIPSLOTS.HEAD]=nil
+    TheWorld.state.isnight=nil
+    local darkHelm=require("wicker_combat_gear").DarkHelm
+    local helm=entity("lunarplanthat",0,EQUIPSLOTS.HEAD,nil,nil,.8,100)
+    actor.components.grue={}
+    assert(darkHelm(actor,helm))
+    assert(not darkHelm(actor,entity("ruinshat",0,EQUIPSLOTS.HEAD,nil,nil,.9,100)))
+    helm.components.armor.condition=0
+    assert(not darkHelm(actor,helm),"broken helmet")
+    helm.components.armor.condition=100
+    helm.components.equippable=nil
+    assert(not darkHelm(actor,helm),"unequippable helmet")
+    actor.components.grue=nil
+    local canOpen=require("wicker_combat_gear").BossWeapon
+    local boss={HasTag=yes}
+    assert(not canOpen(actor,entity("cane",0,EQUIPSLOTS.HANDS,17,99),boss))
+    assert(not canOpen(actor,entity("nightsword",0,EQUIPSLOTS.HANDS,68,0),boss))
+    assert(canOpen(actor,entity("nightsword",0,EQUIPSLOTS.HANDS,68,100),boss))
+    local ham=entity("hambat",0,EQUIPSLOTS.HANDS,59,1)
+    ham.components.weapon.onattack=yes
+    ham.components.perishable={IsSpoiled=no}
+    assert(canOpen(actor,ham,boss))
+    assert(canOpen(actor,ham,{prefab="warg",HasTag=no}),"ordinary Wargs lack the epic tag")
+    assert(canOpen(actor,ham,{prefab="mossling",HasTag=no}),"keep the bat when the brood splits into single duels")
+    assert(not canOpen(actor,ham,{prefab="pigman",HasTag=no}),"keep the existing limits on other targets")
+    ham.components.perishable.IsSpoiled=yes
+    assert(not canOpen(actor,ham,boss))
+end
 function h:pickup(v,valid)
     assert(valid() and not v.components.inventoryitem.owner);captured=valid;return true
 end

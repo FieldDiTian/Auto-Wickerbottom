@@ -68,7 +68,7 @@ local function wanted(h,id,finished,pending,total)
     return total<h:target("driedfood",2)
 end
 
-function Rack.Observe(h,s)
+function Rack.Observe(h,s,rows)
     local racks,finished,pending,raw,total=supplies(h)
     local inv=h.actor.components.inventory
     local best,score
@@ -82,10 +82,10 @@ function Rack.Observe(h,s)
                 if item and ready(h.actor,item) and inv:CanAcceptCount(item,1)>0 then
                     local fresh=item.components.perishable and item.components.perishable:GetPercent() or 1
                     local priority=72+(1-fresh)*8-dist/8
-                    if not best or priority>score then
-                        score,best=priority,{kind="drying_rack",stage="collect",entity=v,slot=slot,source=item,item=item.prefab,
+                    local p={kind="drying_rack",stage="collect",entity=v,slot=slot,source=item,item=item.prefab,
                             urgency=72+(1-fresh)*8,seconds=2,reason="collect dried "..item.prefab}
-                    end
+                    if rows then rows[#rows+1]=p end
+                    if not best or priority>score then best,score=p,priority end
                 elseif not item and not dry.dryingpaused and not dry.isinacid and s.need~="hunger" then
                     for _,row in ipairs(raw) do
                         local food=row.item
@@ -95,11 +95,11 @@ function Rack.Observe(h,s)
                             local fresh=food.components.perishable and food.components.perishable:GetPercent() or 1
                             local days=food.components.dryable:GetDryTime()/TUNING.TOTAL_DAY_TIME
                             local priority=53+5*(1-fresh)-math.min(days,3)*.5-dist/8-(row.held and 0 or 8)
-                            if not best or priority>score then
-                                score,best=priority,{kind="drying_rack",stage=row.held and "hang" or "fetch",entity=v,slot=slot,
+                            local p={kind="drying_rack",stage=row.held and "hang" or "fetch",entity=v,slot=slot,
                                     source=food,product=id,item=food.prefab,seconds=3,urgency=53+5*(1-fresh),
                                     reason="dry surplus "..food.prefab.." for rations"}
-                            end
+                            if rows then rows[#rows+1]=p end
+                            if not best or priority>score then best,score=p,priority end
                         end
                     end
                 end

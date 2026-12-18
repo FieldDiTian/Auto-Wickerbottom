@@ -234,11 +234,12 @@ function Pasture.Remember(h,home,danger)
     end
 end
 
-local function nearby(h,outsideHome,allowed)
+local function nearby(h,outsideHome,allowed,choices)
     local best,distance
     for _,v in ipairs(scene(h).droppings) do
         if Pasture.SafePickup(h,v) and (not outsideHome or v:GetPosition():DistSq(outsideHome)>30^2)
             and allowed(v) and h:available(v) and h.actor.components.inventory:CanAcceptCount(v,1)>0 then
+            if choices then choices[#choices+1]=v end
             local d=h.actor:GetDistanceSqToInst(v)
             if not distance or d<distance then best,distance=v,d end
         end
@@ -350,6 +351,19 @@ function Pasture.Observe(h,s,gap,order)
         local pos=v:GetPosition()
         return s.home:DistSq(pos)<=30^2 or not blockedApproach(store,s.home,here,pos)
     end
+    local piles={}
+    local function collection(site,item)
+        local plan=make(h,s,site,"pickup",item:GetPosition(),item,"collect observed manure")
+        local choices={}
+        for _,v in ipairs(piles) do
+            if order or trip or v:GetPosition():DistSq(s.home)>30^2 then
+                local target=trip and site or siteAt(store,v:GetPosition())
+                choices[#choices+1]=make(h,s,target,"pickup",v:GetPosition(),v,plan.reason)
+            end
+        end
+        plan.choices=choices
+        return plan
+    end
     if trip then
         local site=trip.surveySite
         if not site then for _,v in ipairs(store.sites) do if v.key==trip.key then site=v; break end end end
@@ -365,12 +379,12 @@ function Pasture.Observe(h,s,gap,order)
         local why=trip.reason
         -- The normal home collector handles fenced pens. A trip already
         -- underway must not turn back for droppings inside the compound.
-        local item=nearby(h,not order and s.home or nil,reachablePile)
+        local item=nearby(h,not order and s.home or nil,reachablePile,piles)
         if trip.returning or gap<=0 or s.full and not item or s.hounds or site.retry and site.retry>clock() then
             why=why or (gap<=0 and "stock target met" or s.full and "pack full" or s.hounds and "hound warning" or site.cause)
             return make(h,s,site,"return",s.home,nil,why or "return to hearth")
         end
-        if item then return make(h,s,site,"pickup",item:GetPosition(),item,"collect observed manure") end
+        if item then return collection(site,item) end
         if order and trip.picked>(trip.orderStartPicked or 0) then
             return make(h,s,site,"return",s.home,nil,"collected visible pasture manure")
         end
@@ -385,7 +399,7 @@ function Pasture.Observe(h,s,gap,order)
         return make(h,s,site,"travel",goal,nil,"revisit observed grazing site")
     end
     if gap<=0 or s.hounds then return end
-    local item=nearby(h,nil,reachablePile)
+    local item=nearby(h,nil,reachablePile,piles)
     if item then
         local pos=item:GetPosition()
         if not order and pos:DistSq(s.home)<=30^2 then
@@ -402,20 +416,25 @@ function Pasture.Observe(h,s,gap,order)
             return {kind="pickup",entity=item,item="poop",urgency=69,seconds=2,
                 distance=here:Dist(pos),reason="collect nearby manure"}
         end
-        return make(h,s,siteAt(store,pos),"pickup",pos,item,"collect observed manure")
+        return collection(siteAt(store,pos),item)
     end
     if s.full and (not order or not h:canReceive("poop")) then return end
-    local best,score
+    local best,score,choices=nil,nil,{}
     for _,site in ipairs(store.sites) do
         local goal=destination(site)
         local wanted=order and grassland(site) or not order and s.home:DistSq(goal)>30^2
         if wanted and (not site.retry or site.retry<=clock()) and here:DistSq(goal)>ARRIVAL^2
             and not blockedApproach(store,s.home,here,goal,site.key) then
+            choices[#choices+1]=make(h,s,site,"travel",goal,nil,"revisit observed grazing site")
             local rank=(site.droppings and 60 or site.herd and 32 or 0)-here:Dist(goal)/12
             if not score or rank>score then best,score=site,rank end
         end
     end
-    if best then return make(h,s,best,"travel",destination(best),nil,"revisit observed grazing site") end
+    if best then
+        local plan=make(h,s,best,"travel",destination(best),nil,"revisit observed grazing site")
+        plan.choices=choices
+        return plan
+    end
     return order and survey(h,s,order)
 end
 
@@ -433,6 +452,11 @@ local function bringHome(h,s,store,trip)
     end
     if supplied>0 then return "completed","brought "..supplied.." manure to the hearth" end
     return "failed",store.last.reason
+end
+
+function Pasture.Select(h,s,plan)
+    if not plan or not s.world or not plan.choices then return plan end
+    return require("robot/manure").Pasture(h,s,plan.choices)
 end
 
 function Pasture.Work(h,s,plan,order)

@@ -158,28 +158,177 @@ assert(retreat>=6 and inv.equipslots.body==pack)
 h.reserved=zero; target.x=6
 local dart=weapon("blowdart_pipe",100,8,1)
 dart.components.projectile={speed=60}
-assert(decide().invobject==dart)
+do
+    local selectWeapon=require("wicker_combat_gear").Weapon
+    local was,name=target.x,target.prefab
+    local gear=require("wicker_combat_gear")
+    for _,id in ipairs({"charlie_boss","hound","toadstool","wagboss_robot","shrouden_eye"}) do
+        target.prefab=id
+        assert(not gear.Allowed("blowdart_pipe",target))
+        assert(not selectWeapon(actor,target,{dart},true,true,false,1,10,true,true,1))
+    end
+    target.prefab="shrouden"
+    assert(not gear.Allowed("blowdart_pipe",target) and not gear.Allowed("blowdart_fire",target))
+    local pipe=weapon("houndstooth_blowpipe",10,12,1)
+    pipe.components.weapon.projectile="houndstooth_proj"
+    local tooth={prefab="houndstooth"}
+    pipe.components.container={GetItemInSlot=function() return tooth end}
+    assert(gear.CanAttack(pipe,target))
+    for _,id in ipairs({"charlie_boss","hound","toadstool","toadstool_dark","shrouden_eye","shadowthrall_hands"}) do
+        assert(not gear.CanAttack(pipe,{prefab=id}))
+    end
+    local saved=TUNING
+    TUNING={VOIDCLOTH_BOOMERANG_DAMAGE={max=27},VOIDCLOTH_BOOMERANG_PLANAR_DAMAGE={max=27},
+        HOUNDSTOOTH_BLOWPIPE_DAMAGE=30,HOUNDSTOOTH_BLOWPIPE_PLANAR_DAMAGE=20}
+    local q=enemy("charlie_boss",9,15000,80)
+    q.sg={mem={},currentstate={name="idle"}}
+    local boom=weapon("voidcloth_boomerang",0,10,85)
+    boom.components.weapon.projectile="voidcloth_boomerang_proj"
+    local teeth=11
+    tooth.components={stackable={StackSize=function() return teeth end}}
+    assert(gear.QueenRanged(actor,boom) and gear.QueenRanged(actor,pipe) and not gear.QueenRanged(actor,axe))
+    assert(gear.QueenStrike(h,q,{weapon=axe}) and not gear.QueenShot(h,q))
+    q.canvinecounter=true
+    local shot=gear.QueenShot(h,q)
+    assert(shot.returning and shot.weapon==boom and gear.QueenStrike(h,q,shot))
+    assert(not gear.QueenStrike(h,q,{weapon=axe}))
+    q.x=5
+    assert(not gear.QueenStrike(h,q,shot))
+    q.x=9
+    q.sg.mem.forcetaunt=true
+    assert(not gear.QueenStrike(h,q,shot))
+    q.sg.mem.forcetaunt=nil
+    q.sg.currentstate.name="taunt"
+    assert(not gear.QueenShot(h,q))
+    q.sg.currentstate.name="idle"
+    q.isreflectingprojectiles=true
+    assert(not gear.QueenStrike(h,q,shot) and not gear.QueenShot(h,q))
+    q.canvinecounter,q.canreflectprojectiles=false,true
+    assert(gear.QueenStrike(h,q,{weapon=axe}) and not gear.QueenStrike(h,q,shot))
+    q.canvinecounter,q.canreflectprojectiles,q.isreflectingprojectiles=true,false,false
+    boom.components.weapon.projectile=nil
+    assert(not gear.CanAttack(boom,q) and gear.QueenShot(h,q).returning)
+    boom.components.finiteuses.GetUses=zero
+    shot=gear.QueenShot(h,q)
+    assert(shot.pipe and shot.weapon==pipe and gear.QueenStrike(h,q,shot))
+    h.reserved=function(_,name) return name=="houndstooth" and 1 or 0 end
+    assert(not gear.QueenStrike(h,q,shot) and not gear.QueenShot(h,q))
+    h.reserved=zero
+    teeth=10
+    assert(not gear.QueenRanged(actor,boom) and not gear.QueenRanged(actor,pipe))
+    assert(not gear.QueenShot(h,q) and not gear.QueenStrike(h,q,shot) and gear.CanAttack(pipe,target))
+    assert(table.remove(items)==boom)
+    TUNING=saved
+    tooth=nil
+    assert(not gear.CanAttack(pipe,target))
+    assert(not gear.CanAttack(dart,target))
+    assert(not gear.CanAttack({prefab="unknown",components={weapon={projectile="bolt"}}},target))
+    target.x,target.prefab=was,name
+end
+assert(not decide(),"no ordinary dart defense")
 inv.equipslots.hands=dart
 c.combat.CalcHitRangeSq=function() return 110 end
-local shot=assert(decide()); assert(shot.action==ACTIONS.ATTACK and shot.validfn())
-h.reserved=function(_,id) return id=="blowdart_pipe" and 1 or 0 end
-assert(not shot.validfn(),"reserve changes during windup protect the unspent dart")
-h.reserved=zero
-TheWorld.Pathfinder.IsClear=no; assert(not shot.validfn() and not decide())
-TheWorld.Pathfinder.IsClear=yes
+local shot={action=ACTIONS.ATTACK,wickerCombat={target=target,weapon=dart,dart=true}}
 local woke=0
 detach=Combat.WatchHit(actor,shot,function() woke=woke+1 end)
 actor.listeners.onattackother(actor,{target=target,weapon=dart})
 local split=entity("blowdart_pipe"); split.components.projectile={speed=60}
 actor.listeners.dropitem(actor,{item=split})
 assert(Combat.Awaiting(actor,shot,target) and not Combat.Awaiting(actor,shot,other))
+do
+    local Live=require("wicker_commitment_live")
+    local before=TheWorld.components
+    local window={key="beequeen"}
+    TheWorld.components={wicker_survivor={commitment=window}}
+    shot.wickerCombat.hive=true
+    Live.Bind(window,target)
+    assert(Combat.Awaiting(actor,shot,other),"a guard does not consume the queen's shot receipt")
+    Live.Bind(window,other)
+    assert(not Combat.Awaiting(actor,shot,target),"stop waiting when the hive target changes")
+    Live.Unbind(window)
+    shot.wickerCombat.hive=nil
+    TheWorld.components=before
+end
+do
+    local leader=entity("mutatedwarg")
+    leader.components.health=health(3000,3000)
+    shot.wickerCombat.varg=leader
+    assert(Combat.Awaiting(actor,shot,leader) and Combat.Awaiting(actor,shot,target))
+    assert(not Combat.Awaiting(actor,shot,other))
+    leader.components.health.currenthealth=0
+    assert(not Combat.Awaiting(actor,shot,target))
+    shot.wickerCombat.varg=nil
+end
+shot.wickerCombat.twins,shot.wickerCombat.boss=true,true
+assert(Combat.Awaiting(actor,shot,other),"nearer hatchling cannot cancel a twin's split projectile")
+actor.listeners.onhitother(actor,{target=other,weapon=split,damageresolved=100,from_doattack=true})
+assert(not shot.wickerEffect,"the wrong target cannot confirm a shot")
+shot.wickerCombat.twins,shot.wickerCombat.boss=nil,nil
 actor.listeners.onhitother(actor,{target=target,weapon=dart,damageresolved=100,from_doattack=true})
 assert(not shot.wickerEffect,"equipped stack is not the projectile that caused the hit")
 now=now+1; assert(not Combat.Awaiting(actor,shot,target),"unconfirmed miss expires")
 actor.listeners.onhitother(actor,{target=target,weapon=split,damageresolved=50,from_doattack=true})
 assert(shot.wickerEffect and woke==1 and not Combat.Awaiting(actor,shot,target))
 detach(); assert(not next(actor.listeners))
-print("PASS native melee and single dart defense, armor wear, pack/light reserves, range, allies, threat changes and attributed hits")
+do
+    local boom=entity("houndstooth_blowpipe")
+    local previous={_boomerang=boom}
+    boom._projectiles={previous}
+    local throw={wickerCombat={weapon=boom,target=target,pipe=true}}
+    detach=Combat.WatchHit(actor,throw,function() woke=woke+1 end)
+    actor.listeners.onattackother(actor,{target=target,weapon=boom})
+    local function impact(projectile)
+        actor.listeners.onhitother(actor,{target=target,weapon=projectile,damageresolved=26,from_doattack=true})
+    end
+    local issued={prefab="houndstooth_proj"}
+    boom.listeners.weapononprojectilelaunched(boom,{attacker=actor,target=target,projectile=issued})
+    impact(previous)
+    impact({_boomerang=other})
+    assert(not throw.wickerEffect,"another projectile cannot confirm this throw")
+    impact(issued)
+    assert(throw.wickerEffect and woke==2)
+    detach()
+    assert(not next(boom.listeners))
+end
+do
+    local stack=entity("bomb_lunarplant")
+    local bomb=entity("bomb_lunarplant")
+    local throw={wickerCombat={weapon=stack,target=target,bomb=true}}
+    detach=Combat.WatchHit(actor,throw,function() woke=woke+1 end)
+    actor.listeners.onattackother(actor,{target=target,weapon=stack})
+    actor.listeners.dropitem(actor,{item=bomb})
+    bomb.components.explosive={pvpattacker=other}
+    local fn=target.listeners.attacked
+    fn(target,{attacker=bomb,damageresolved=220})
+    bomb.components.explosive.pvpattacker=actor
+    fn(target,{attacker=stack,damageresolved=220})
+    fn(target,{attacker=bomb,damageresolved=0})
+    assert(not throw.wickerEffect)
+    fn(target,{attacker=bomb,damageresolved=220})
+    assert(throw.wickerEffect and woke==3)
+    detach()
+    assert(not next(actor.listeners) and not target.listeners.attacked)
+    local gear=require("wicker_combat_gear")
+    bomb.IsInLimbo=no
+    local start={x=target.x-7,z=0}
+    assert(gear.BombPending(actor))
+    assert(not gear.BlastPath(actor,start,{x=target.x+6,z=0}),"a reflex cannot run through a live bomb")
+    assert(gear.BlastPath(actor,start,{x=start.x,z=10}))
+    bomb.IsValid=no
+    assert(not gear.BombPending(actor))
+    assert(gear.BlastPath(actor,start,{x=target.x+6,z=0}),"a spent bomb no longer blocks movement")
+    local boss=entity("shrouden")
+    boss.IsInArena=yes
+    boss.x=actor.x+9
+    for _,name in ipairs({"gunpowder","bomb_lunarplant","mitegland","firegland"}) do
+        assert(not gear.CanSpend({},entity(name)))
+        assert(not gear.Swappable(actor,entity(name)))
+    end
+    boss.prefab="charlie_boss"
+    assert(not gear.CanAttack(entity("voidcloth_boomerang"),boss))
+    assert(not gear.CanAttack(entity("houndstooth_blowpipe"),boss))
+end
+print("PASS native melee and restricted blowpipe targeting, armor wear, pack/light reserves, range, allies, threat changes and attributed hits")
 
 -- The same brain may be in the village resource task or its pursuit interrupt.
 -- Both paths must use the same single-strike receipt and physical retreat.
@@ -390,6 +539,14 @@ dog.sg.currentstate.name="attack";dog.sg.time=15*FRAMES
 visible={dog}
 assert(Combat.Work(h,dog) and proposed.wickerStep=="DODGE_HOUND")
 dog.sg.time=17*FRAMES
+do
+    local m=plain("mossling",525,50)
+    m.x=actor.x+21
+    local kit=assert(Combat.GroupKit(h,{{v=m}}),"dizzy target after spin is still approachable")
+    assert(kit.reach<5,"never extend melee range")
+    m.x=actor.x+25
+    assert(not Combat.GroupKit(h,{{v=m}}))
+end
 local nextDog=plain("hound",150,20)
 nextDog.x=30
 visible={dog,nextDog}
@@ -424,8 +581,7 @@ lunge=false;elapsed=.76;assert(Combat.Assess(h,pig).stage=="strike")
 pig._wickerPigCustody="protected";assert(not Combat.Assess(h,pig))
 dog.prefab="hound";dog.components.health.currenthealth=50;dog.sg.currentstate.name="idle"
 visible={dog};inv.equipslots.hands=dart;items={dart,hat};actor.x=6
-assert(Combat.Work(h,dog) and proposed.action==ACTIONS.ATTACK and proposed.wickerCombat.dart,
-    "an isolated target in range still permits a single ordinary dart with the projectile receipt")
+assert(not Combat.Plan(h,dog), "no ordinary dart for a hound even if already in hand")
 print("PASS isolated frog, mosquito, hound and aggressive werepig native attack frames, crowd refusal, farm authority and safe withdrawals")
 
 -- Day 273. Two hostile mutant birds can be dispatched without provisions,

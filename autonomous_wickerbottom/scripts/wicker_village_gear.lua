@@ -18,7 +18,7 @@ local function seasonalInsulation(worn)
     return state.iswinter and kind~="summer" or state.issummer and kind=="summer"
 end
 
-local function choose(h,score,recipes,forecast)
+local function choose(h,score,recipes,forecast,rows,role)
     local actor,inv=h.actor,h.actor.components.inventory
     local wornBest,carry,carryValue,store,storeValue=nil,nil,0,nil,0
     local speed=actor.components.locomotor and math.max(1,actor.components.locomotor:GetRunSpeed()) or 1
@@ -34,9 +34,20 @@ local function choose(h,score,recipes,forecast)
             or Dark.NeedsEquippedLight(actor,worn,item) or seasonalInsulation(worn)) then return end
         return score(h,item)
     end
+    local carried,stored={},{}
+    local function add(kind,item,name,eta,value,onHand)
+        local step={kind=kind,item=item,name=name,eta=eta,onHand=onHand,value=value,role=rows and role,carry=not forecast}
+        if rows then rows[#rows+1]=step end
+        return step
+    end
     local function consider(item,held)
         local value=available(item)
         if not value then return end
+        if rows then
+            if held then carried[item]=value
+            elseif inv:CanAcceptCount(item,1)>0 and (not forecast or forecast.nearHome and
+                travelTime(item.components.inventoryitem.owner)<=forecast.errand) then stored[item]=value end
+        end
         if held then
             if inv:GetEquippedItem(item.components.equippable.equipslot)==item then wornBest=item end
             if value>carryValue or value==carryValue and item.GUID<carry.GUID then carry,carryValue=item,value end
@@ -47,13 +58,29 @@ local function choose(h,score,recipes,forecast)
     for _,item in pairs(inv.equipslots or {}) do consider(item,true) end
     h:eachStock(consider)
     if wornBest then return end
+    if rows and carry then
+        if forecast and forecast.seconds>=1 then
+            for item,value in pairs(carried) do add("equip",item,item.prefab,1,value) end
+        end
+        return
+    end
     if carry then return forecast and forecast.seconds>=1 and {kind="equip",item=carry,name=carry.prefab,eta=1} or nil end
 
-    local loose=Spare.Find(h,function(item)
+    local function evaluate(item)
         if not forecast or travelTime(item)<=forecast.errand then return available(item) end
-    end)
-    if loose then return {kind="pickup",item=loose,name=loose.prefab,eta=travelTime(loose)} end
-    if store then return {kind="fetch",item=store,name=store.prefab,eta=travelTime(store.components.inventoryitem.owner)} end
+    end
+    if rows then
+        local start=#rows
+        Spare.Each(h,evaluate,function(item,value) add("pickup",item,item.prefab,travelTime(item),value) end)
+        for item,value in pairs(stored) do
+            add("fetch",item,item.prefab,travelTime(item.components.inventoryitem.owner),value)
+        end
+        if #rows>start then return end
+    else
+        local loose=Spare.Find(h,evaluate)
+        if loose then return add("pickup",loose,loose.prefab,travelTime(loose)) end
+        if store then return add("fetch",store,store.prefab,travelTime(store.components.inventoryitem.owner)) end
+    end
     for _,name in ipairs(recipes) do
         local slot=name=="armorwood" and EQUIPSLOTS.BODY or name=="footballhat" and EQUIPSLOTS.HEAD or EQUIPSLOTS.HANDS
         local worn=inv:GetEquippedItem(slot)
@@ -74,33 +101,54 @@ local function choose(h,score,recipes,forecast)
             if native then
                 local immediate=type(native)=="table" and native.kind=="craft" and native.recipe.product==name
                 local eta=immediate and 3 or 18
-                if not forecast or eta<=forecast.errand then return {kind="craft",name=name,eta=eta,onHand=onHand} end
+                if not forecast or eta<=forecast.errand then
+                    local row=add("craft",nil,name,eta,nil,onHand)
+                    if not rows then return row end
+                end
             end
         end
     end
 end
 
-local function kit(h,forecast,hp,n,impact)
+local function kit(h,forecast,hp,n,impact,rows)
     local function weapon(h,item) return Kit.PreparationWeapon(h,item,hp,n) end
     local function armor(h,item) return Kit.PreparationArmor(h,item,impact) end
-    local w=choose(h,forecast and weapon or Kit.HuntWeapon,{"spear"},forecast)
-    local a=choose(h,forecast and armor or Kit.HuntArmor,{"armorwood","footballhat"},forecast)
+    local w=choose(h,forecast and weapon or Kit.HuntWeapon,{"spear"},forecast,rows,"hand")
+    local a=choose(h,forecast and armor or Kit.HuntArmor,{"armorwood","footballhat"},forecast,rows,"armor")
     if a and (not w or rank[a.kind]<rank[w.kind] or forecast and rank[a.kind]==rank[w.kind]) then return a end
     return w
 end
 
 function Gear.Plan(h) return kit(h,false) end
 
-local function commandStep(h)
+local function commandStep(h,rows)
     local budget={nearHome=true,seconds=math.huge,errand=math.huge}
-    local w=choose(h,Kit.HuntWeapon,{"spear"},budget)
-    local a=choose(h,Kit.HuntArmor,{"armorwood","footballhat"},budget)
+    local w=choose(h,Kit.HuntWeapon,{"spear"},budget,rows,"hand")
+    local a=choose(h,Kit.HuntArmor,{"armorwood","footballhat"},budget,rows,"armor")
     if a and (not w or rank[a.kind]<rank[w.kind]) then return a end
     return w
 end
 
+local function selectStep(h,plan)
+    local s=h.context
+    if not s or not s.world then return plan() end
+    local rows={}
+    plan(rows)
+    if #rows==0 then return end
+    return require("robot/equipment").Choose(h,s,"combat_kit",rows)
+end
+
 local function execute(h,step,plan)
     local function needed()
+        if step.role then
+            local rows={}
+            plan(rows)
+            for _,now in ipairs(rows) do
+                if now.role==step.role and now.kind==step.kind and now.name==step.name and now.item==step.item
+                    and now.onHand==step.onHand then return true end
+            end
+            return false
+        end
         local now=plan()
         return now and now.kind==step.kind and now.name==step.name and now.item==step.item
     end
@@ -136,7 +184,7 @@ end
 function Gear.ReadyForCommand(h,o)
     o=o or {}
     if Gear.Carried(h) then return "done","装备已齐 / Gear ready" end
-    local function plan() if not Gear.Carried(h) then return commandStep(h) end end
+    local function plan(rows) if not Gear.Carried(h) then return commandStep(h,rows) end end
     local inv=h.actor.components.inventory
     local weapon=Kit.HuntWeapon(h,inv:GetEquippedItem(EQUIPSLOTS.HANDS))
     local armor=Kit.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.BODY)) or Kit.HuntArmor(h,inv:GetEquippedItem(EQUIPSLOTS.HEAD))
@@ -148,7 +196,8 @@ function Gear.ReadyForCommand(h,o)
             o.gearWorn[worn.prefab]=true
         end
     end
-    local step=plan()
+    local step,status=selectStep(h,plan)
+    if status=="budget" then return "continue" end
     if step and step.kind=="equip" and o.gearWorn[step.name] then
         o.gearEquips=o.gearEquips or {}
         local n=(o.gearEquips[step.name] or 0)+1
@@ -172,7 +221,11 @@ function Gear.ReadyForCommand(h,o)
 end
 
 function Gear.Work(h,step,needed)
-    return execute(h,step,function() return needed() and Gear.Plan(h) end)
+    local function plan(rows) if needed() then return kit(h,false,nil,nil,nil,rows) end end
+    if not h.context or not h.context.world then return execute(h,step,plan) end
+    local selected,status=selectStep(h,plan)
+    if status=="budget" then return "continue" end
+    return selected and execute(h,selected,plan) or false
 end
 
 local function exposed(h)
@@ -220,7 +273,7 @@ local function profile(h,intent)
     if hp and dmg then return hp,1,dmg*2,math.huge end
 end
 
-function Gear.Anticipate(h,intent)
+function Gear.Anticipate(h,intent,rows)
     if not intent then return end
     local hp,n,damage,budget=profile(h,intent)
     if not hp or exposed(h) then return end
@@ -229,17 +282,21 @@ function Gear.Anticipate(h,intent)
     budget=math.min(budget,intent.seconds or math.huge)
     if budget<1 then return end
     local nearHome=h.materialHome and h.actor:GetPosition():DistSq(h.materialHome)<=18^2
-    return kit(h,{seconds=budget,errand=math.min(budget,day),nearHome=nearHome},hp,n,damage)
+    return kit(h,{seconds=budget,errand=math.min(budget,day),nearHome=nearHome},hp,n,damage,rows)
 end
 
 function Gear.Prepare(h,intent,stillNeeded)
     local start=GetTime()
-    local function plan()
+    local function plan(rows)
         if stillNeeded and not stillNeeded() then return end
-        local step=Gear.Anticipate(h,intent)
+        local step=Gear.Anticipate(h,intent,rows)
+        if rows and intent.seconds then
+            for i=#rows,1,-1 do if GetTime()-start+rows[i].eta>intent.seconds then table.remove(rows,i) end end
+        end
         if step and (not intent.seconds or GetTime()-start+step.eta<=intent.seconds) then return step end
     end
-    local step=plan()
+    local step,status=selectStep(h,plan)
+    if status=="budget" then return "continue" end
     return step and execute(h,step,plan) or false
 end
 return Gear

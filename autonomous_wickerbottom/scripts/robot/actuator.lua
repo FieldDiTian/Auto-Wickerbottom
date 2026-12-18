@@ -43,6 +43,51 @@ local function evidence(actor,a)
     if id=="EAT" then
         local name,before=item.prefab,count(inv,item.prefab)
         local c=actor.components
+        -- Full health, hunger and sanity are common between Champion casts.
+        -- Verify the intended effect, including when those meters cannot rise.
+        if a.wickerStep=="DUEL_CAP" and name=="green_cap" then
+            local previous=c.sanity.current
+            return function()
+                return count(inv,name)<before and c.sanity.current<previous
+            end
+        end
+        if a.wickerStep=="DUEL_YAWN" and name=="shroomcake" then
+            local protected=actor:HasDebuff("shroomsleepimmunity")
+            return function()
+                return not protected and count(inv,name)<before and actor:HasDebuff("shroomsleepimmunity")
+            end
+        end
+        if a.wickerStep=="DUEL_AWAKE" and name=="shroomcake" then
+            local groggy=c.grogginess and c.grogginess:IsGroggy()
+            return function()
+                return groggy and count(inv,name)<before and not c.grogginess:IsGroggy()
+                    and actor:HasDebuff("shroomsleepimmunity")
+            end
+        end
+        if a.wickerStep=="DUEL_TEMP" and (name=="mitegland" or name=="firenettles_dried") then
+            local buff=name=="mitegland" and "mitegland_debuff" or "firenettle_toxin"
+            local warm=actor:HasDebuff(buff)
+            return function()
+                return not warm and count(inv,name)<before and actor:HasDebuff(buff)
+            end
+        end
+        if a.wickerStep=="DUEL_TEMP" and c.temperature and item.components.edible then
+            local temp=c.temperature
+            local old,delta=temp.bellytime,item.components.edible.temperaturedelta or 0
+            return function()
+                return count(inv,name)<before and temp.bellytime~=old and temp.bellytime~=nil
+                    and (temp.bellytemperaturedelta or 0)*delta>0
+            end
+        end
+        if a.wickerStep=="DUEL_LIGHT" or a.wickerStep=="DUEL_REGEN" then
+            return function()
+                if count(inv,name)>=before then return false end
+                if a.wickerStep=="DUEL_REGEN" then return actor:HasDebuff("healthregenbuff") end
+                local light=actor.wormlight
+                local spell=light and light:IsValid() and light.components.spell
+                return spell and spell.active and spell.target==actor and spell.lifetime<3
+            end
+        end
         local hp,sp,hunger=c.health.currenthealth,c.sanity.current,c.hunger.current
         return function()
             return count(inv,name)<before and (c.health.currenthealth>hp or c.sanity.current>sp or c.hunger.current>hunger
@@ -85,7 +130,9 @@ local function changedWorld(actor,target,act)
     local owner=c.inventoryitem and c.inventoryitem:GetGrandOwner()
     if owner and owner~=actor and owner:HasTag("player") then return "item taken by another player" end
     if c.container and c.container:IsOpenedByOthers(actor) then return "container in use" end
-    if act.wickerStep=="COOK" and c.stewer and (c.stewer:IsCooking() or c.stewer:IsDone()) then return "pot occupied" end
+    if act.wickerStep and act.wickerStep:match("^COOK") and c.stewer and (c.stewer:IsCooking() or c.stewer:IsDone()) then return "pot occupied" end
+    if c.workable and (act.action==ACTIONS.CHOP or act.action==ACTIONS.MINE or act.action==ACTIONS.DIG)
+        and (not c.workable:CanBeWorked() or c.workable:GetWorkAction()~=act.action) then return "work site changed" end
     if act.action==ACTIONS.PICK and c.pickable and not c.pickable:CanBePicked() then return "plant no longer ripe" end
 end
 
@@ -151,6 +198,8 @@ local function sameSwing(brain,swing)
         and actor:GetPosition():DistSq(swing.from)<.01 and old.target:GetPosition():DistSq(swing.to)<.01
 end
 
+Actuator.ROUTE_STALL=20
+Actuator.NO_ROUTE_MAX=480
 function Actuator:Submit(action,onTimeout,alreadyQueued)
     local m,actor=self.machine,self.actor
     local swing=self.swing
@@ -173,6 +222,18 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
             -- position for one step, then the task replans and walks it.
             refusal,waypoint=nil,actor:GetPosition()
         end
+        -- A route step that keeps "arriving" where she already stands is a
+        -- livelock, not progress (fresh trial 2026-12-17: 1.5 days in place).
+        if waypoint then
+            local here=actor:GetPosition()
+            local stuck=self.routeStall
+            if stuck and here:DistSq(stuck.at)<.25 then stuck.n=stuck.n+1
+            else self.routeStall={at=here,n=1} end
+            if self.routeStall.n>Actuator.ROUTE_STALL then
+                self.routeStall,self.landRoute=nil,nil
+                waypoint,refusal=nil,"land route makes no progress"
+            end
+        else self.routeStall=nil end
         if waypoint then
             action=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,waypoint)
             action.wickerStep=finding and "FIND_ROUTE" or "FOLLOW_COAST"
@@ -205,25 +266,24 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     local point=action.wickerSpringBank or action.target and action.target:GetPosition() or action:GetActionPoint()
     local trace={guid=action.target and action.target.GUID or action.invobject and action.invobject.GUID,
         x=point and point.x,z=point and point.z,item=action.invobject and action.invobject.prefab}
-    local proposal=not detour and self.house.proposal
-    if proposal then
-        trace.proposal=proposal
-        -- If a worker equips or fetches first, do not teach that cost as
-        -- a successful chop, harvest or delivery.
-        if proposal.action and proposal.action:upper()~=action.action.id and self.observation.world then
-            trace.proposal={method=proposal.method,first=proposal.first,order=proposal.order,point=proposal.point,
-                estimate=require("robot/estimates").Key(action.action.id.."/"..(name or "-"),self.observation.world,
-                    self.observation.home,point)}
-        end
-    end
+    local actual=action.target or action.invobject
+    local subject=actual and actual.prefab or action.wickerExpectedProduct or name
+    trace.proposal=require("robot/proposal").Submitted(self.observation,self.selectedOption or m.current,
+        self.house.proposal,action.action.id,subject,point,action.wickerStep,detour~=nil)
     local token=m:BeginStep(action.wickerStep or action.action.id,name,distance(actor,action),trace,action.action.id)
-    require("wicker_recorder").Note("action",{token=token,action=action.action.id,step=action.wickerStep,
+    local issued=trace.proposal
+    if issued then issued.token=token end
+    require("wicker_recorder").Note("action",{token=token,search=issued and issued.search,
+        first=issued and issued.first,estimate=issued and issued.estimate,action=action.action.id,step=action.wickerStep,
         target=name,guid=target and target.GUID,x=trace.x,z=trace.z,item=trace.item,detour=detour~=nil,
         intended=original.action.id,refusal=type(refusal)=="string" and refusal or nil})
     WorkTravel.Begin(TheWorld.components.wicker_experience,actor,self.observation.home,self.selectedOption,original,detour)
     self.flight={action=action,token=token,trace=trace,observe=evidence(actor,action),timeout=onTimeout,
         resourceKind=m.current.id=="resources" and self.observation.resources and self.observation.resources.kind,
         detour=detour,startedPhase=m.phase,originalTarget=original.target}
+    -- Only the selected native operation owns its in-flight checkpoint.
+    -- An approach waypoint or equipment substitution has a different token.
+    if not refusal and action.wickerOnDispatch then action.wickerOnDispatch(token) end
     local order=TheWorld.components.wicker_survivor.playerOrder
     local step=action.wickerStep or ""
     self.flight.cooking=m.current.id=="player_order" and order and order.kind=="cook"
@@ -339,6 +399,13 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     end
     action.validfn=function(a)
         if not m.pending or m.pending.token~=token then return false end
+        if a.action==ACTIONS.ATTACK then
+            local gear=require("wicker_combat_gear")
+            local intended=a.wickerCombat and a.wickerCombat.weapon
+            local combat=actor.components.combat
+            local held=combat and combat.GetWeapon and combat:GetWeapon()
+            if not gear.CanAttack(intended,a.target) or not gear.CanAttack(held,a.target) then return false end
+        end
         -- Other combat workers (e.g. an assist) must respect the same
         -- protection as the Brightshade worker, right up to the hit.
         if a.action==ACTIONS.ATTACK and not a.wickerShadeFight
@@ -434,6 +501,13 @@ function Actuator:UpdateStep(context,now)
     local result,why=m:Poll(valid,distance(self.actor,a),self.actor.bufferedaction==a)
     if not result then return end
     if result=="confirm" and Combat.Awaiting(self.actor,a,self.observation.threat) then return end
+    if result=="confirm" and a.wickerLanding and self.actor:GetPosition():DistSq(a.wickerLanding)>1 then
+        -- Blinkstaff re-checks the destination .25 s after a successful cast.
+        a.wickerArrivalUntil=a.wickerArrivalUntil or GetTime()+.45
+        if GetTime()<a.wickerArrivalUntil then return end
+        a.wickerEffect=false
+        a.wickerMissingEffect="blink destination not reached"
+    end
     if result=="confirm" and a.wickerDismountUntil and self.actor.components.rider:IsRiding() then
         if GetTime()<a.wickerDismountUntil then return end
         a.wickerEffect=false
@@ -447,6 +521,11 @@ function Actuator:UpdateStep(context,now)
     if not ok and result=="confirm" then why=a.wickerMissingEffect or "expected change missing" end
     local changed=not ok and changedWorld(self.actor,flight.originalTarget,a)
     if changed and not a.wickerMissingEffect then why=changed end
+    if not ok then
+        self.house.searches={}
+        require("wicker_observe_spread").Forget(self.house)
+        Perception.Bump()
+    end
     if flight.trace and flight.trace.proposal then
         local status=ok and "confirmed" or (changed or replaced) and "intervention" or "failed"
         require("robot/proposal").Result(TheWorld.components.wicker_experience,flight.trace.proposal,status,
@@ -510,13 +589,27 @@ function Actuator:UpdateStep(context,now)
             return
         end
         local delay=why==Nav.NoRoute and 16 or 4
-        if why==Nav.NoRoute and flight.originalTarget then self.house.retry[flight.originalTarget]=GetTime()+delay end
+        if why==Nav.NoRoute and flight.originalTarget then
+            -- The same unreachable target waits twice as long each time, up
+            -- to a game day (fresh trial 2026-12-17: four boulders across a
+            -- gap took 113 tries over five days).
+            local misses=self.house.noRoute or setmetatable({},{__mode="k"})
+            self.house.noRoute=misses
+            local n=(misses[flight.originalTarget] or 0)+1
+            misses[flight.originalTarget]=n
+            delay=math.min(Actuator.NO_ROUTE_MAX,16*2^(n-1))
+            self.house.retry[flight.originalTarget]=GetTime()+delay
+        end
         if route and route.retry then
             if flight.originalTarget then self.house.retry[flight.originalTarget]=nil end
             delay=1
         elseif route then
             delay=45
             if flight.originalTarget then self.house.retry[flight.originalTarget]=GetTime()+delay end
+        end
+        if flight.detour and Tasks.Flag(id,"trackWorkApproach") and flight.originalTarget then
+            require("robot/worksite").Miss(self.house,flight.originalTarget)
+            self.house.retry[flight.originalTarget]=math.max(self.house.retry[flight.originalTarget] or 0,GetTime()+16)
         end
         local order=id=="player_order" and TheWorld.components.wicker_survivor.playerOrder
         if Tasks.MatchesOrder(m.current,order) then

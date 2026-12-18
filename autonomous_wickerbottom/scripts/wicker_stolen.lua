@@ -23,7 +23,7 @@ function Stolen.Track(a)
 end
 
 -- The nearest marked item still lying loose near her.
-function Stolen.Observe(h)
+function Stolen.Observe(h,options)
     local a=h.actor
     local marks=a._wickerStolen
     if not marks then return end
@@ -35,7 +35,12 @@ function Stolen.Observe(h)
             marks[v]=nil
         else
             local d=a:GetDistanceSqToInst(v)
-            if d<=RANGE*RANGE and (not dist or d<dist) then best,dist=v,d end
+            if d<=RANGE*RANGE then
+                if options and require("wicker_pond_threat").WorkRoute(a,v:GetPosition()) then
+                    options[#options+1]={entity=v}
+                end
+                if not dist or d<dist then best,dist=v,d end
+            end
         end
     end
     return best and {entity=best} or nil

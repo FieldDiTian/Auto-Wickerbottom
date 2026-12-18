@@ -87,7 +87,7 @@ local function beeGarden(v)
     return #TheSim:FindEntities(p.x,0,p.z,30,beeTags,exclude)>0
 end
 
-local function nearestFlower(h)
+local function nearestFlower(h,rows)
     local actor=h.actor
     if not forageTime(actor) or not hasRoom(actor.components.inventory) then return end
     local p=actor:GetPosition()
@@ -98,7 +98,10 @@ local function nearestFlower(h)
         for _,box in ipairs(boxes) do if v:GetDistanceSqToInst(box)<=30^2 then return true end end
     end
     for _,v in ipairs(flowers) do
-        if wild(v) and h:available(v) and not tended(v) and safeRoute(actor,v:GetPosition()) then return v end
+        if wild(v) and h:available(v) and not tended(v) and safeRoute(actor,v:GetPosition()) then
+            if not rows then return v end
+            rows[#rows+1]={kind="pick",entity=v,distance=math.sqrt(actor:GetDistanceSqToInst(v)),eta=2}
+        end
     end
 end
 
@@ -125,7 +128,7 @@ local function usableCap(h,counts)
         and Need.HealthBudget(h.actor,-TUNING.HEALING_TINY) and not warning()
 end
 
-local function mushroom(h,counts)
+local function mushroom(h,counts,rows)
     local a=h.actor
     if warning() then return end
     local pos=a:GetPosition()
@@ -154,8 +157,10 @@ local function mushroom(h,counts)
     for _,lot in ipairs(lots) do
         local fire,eta,needsFuel=roasting.AfterPickup(h,lot.location,lot.raw)
         if fire then
-            return {kind=needsFuel and "fuel_cap" or lot.held and "roast_cap" or "fetch_cap",entity=lot.raw,fire=fire,
+            local row={source=lot.held and "held" or "fetch",fresh=lot.fresh,kind=needsFuel and "fuel_cap" or lot.held and "roast_cap" or "fetch_cap",entity=lot.raw,fire=fire,
                 distance=a:GetPosition():Dist(lot.location:GetPosition()),reason="roast a green cap for sanity",eta=eta}
+            if not rows then return row end
+            rows[#rows+1]=row
         end
     end
     if #visible==0 or (counts.green_cap or 0)+1<=h:reserved("green_cap") or not h:canReceive("green_cap")
@@ -163,12 +168,16 @@ local function mushroom(h,counts)
     table.sort(visible,function(v,w) return a:GetDistanceSqToInst(v)<a:GetDistanceSqToInst(w) end)
     for _,v in ipairs(visible) do
         local fire,eta,needsFuel=roasting.AfterPickup(h,v)
-        if fire then return {kind=needsFuel and "fuel_cap" or "pick_cap",entity=v,fire=fire,distance=math.sqrt(a:GetDistanceSqToInst(v)),
-            reason="pick an open green mushroom near a working cooker",eta=eta} end
+        if fire then
+            local row={source="pick",kind=needsFuel and "fuel_cap" or "pick_cap",entity=v,fire=fire,distance=math.sqrt(a:GetDistanceSqToInst(v)),
+            reason="pick an open green mushroom near a working cooker",eta=eta}
+            if not rows then return row end
+            rows[#rows+1]=row
+        end
     end
 end
 
-function Sanity.Observe(h,s)
+function Sanity.Observe(h,s,rows)
     if not needsRecovery(h) then h.recoveringSanity=nil; return end
     if h.actor.components.sanity:GetPercentWithPenalty()<.55 then h.recoveringSanity=true end
     if s.danger or s.retreat then return end
@@ -189,6 +198,9 @@ function Sanity.Observe(h,s)
             and (held or safeRoute(actor,store:GetPosition())) then food=true end
         local gain=improvement(actor,item)
         if gain<=0 or not held and not safeRoute(actor,store:GetPosition()) then return end
+        if rows then
+            rows[#rows+1]={kind=held and "equip" or "fetch",entity=item,distance=distance,gain=gain,eta=2}
+        end
         if not result or held and result.kind=="fetch" or (held==(result.kind=="equip") and
             (gain>bestBenefit or gain==bestBenefit and distance<result.distance)) then
             bestBenefit=gain
@@ -196,6 +208,20 @@ function Sanity.Observe(h,s)
                 reason="wear "..item.prefab.." for sanity",eta=2}
         end
     end)
+    if rows then
+        Spare.Each(h,function(item)
+            if (counts[item.prefab] or 0)+1>h:reserved(item.prefab) then return improvement(actor,item) end
+        end,function(item,gain)
+            rows[#rows+1]={kind="pickup",entity=item,distance=math.sqrt(actor:GetDistanceSqToInst(item)),gain=gain,eta=2}
+        end)
+        local home=s.home or h.materialHome
+        for _,name in ipairs({"tophat","flowerhat"}) do
+            if craftable(h,name,home) then rows[#rows+1]={kind="craft",name=name,entity=actor,distance=0,eta=3} end
+        end
+        if not food then mushroom(h,counts,rows) end
+        nearestFlower(h,rows)
+        return
+    end
     if not result or result.kind~="equip" then
         local ground=Spare.Find(h,function(item)
             local keep=h:reserved(item.prefab)
@@ -227,11 +253,22 @@ end
 
 function Sanity.Work(h,s,plan)
     if not plan or not needsRecovery(h) then return false end
+    if s.world then
+        local rows,status={}
+        Sanity.Observe(h,s,rows)
+        plan,status=require("robot/recovery").Choose(h,s,"sanity",rows)
+        if status=="budget" then return "continue" end
+        if not plan then return false end
+    end
     local actor,item=h.actor,plan.entity
     local inv=actor.components.inventory
     local function stillChosen()
-        local fresh=Sanity.Observe(h,{home=s.home,danger=s.danger,retreat=s.retreat})
-        return fresh and fresh.kind==plan.kind and fresh.entity==item and fresh.name==plan.name and fresh.fire==plan.fire
+        local rows={}
+        Sanity.Observe(h,{home=s.home,danger=s.danger,retreat=s.retreat},rows)
+        for _,fresh in ipairs(rows) do
+            if fresh.kind==plan.kind and fresh.entity==item and fresh.name==plan.name and fresh.fire==plan.fire then return true end
+        end
+        return false
     end
     if plan.kind=="craft" then
         local home=s.home or h.materialHome
@@ -239,7 +276,7 @@ function Sanity.Work(h,s,plan)
     end
     if plan.kind=="pickup" then return Spare.Work(h,item,stillChosen,"PICK_UP_SANITY_GEAR") end
     if plan.kind=="fuel_cap" then return require("wicker_fire_fuel").FuelForRoast(h,plan.fire,plan.eta,stillChosen,false) end
-    if plan.kind=="roast_cap" then return require("wicker_roasting").Work(h,"sanity",Need.Deficit(actor,h)) end
+    if plan.kind=="roast_cap" then return require("wicker_roasting").Work(h,"sanity",Need.Deficit(actor,h),plan) end
     if plan.kind=="fetch_cap" then
         local _,held=inv:Has("green_cap",1)
         return h:fetch("green_cap",held+1,stillChosen,function(v) return v==item end)

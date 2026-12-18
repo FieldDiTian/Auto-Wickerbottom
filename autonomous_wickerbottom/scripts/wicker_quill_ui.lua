@@ -39,6 +39,10 @@ end
 local combatNames={
     battle={"备战","Prepare"}, hunt={"讨伐","Hunt"},
     hold={"坚守阵地","Hold ground"},
+    hunt_eye={"跨夜讨伐恐怖之眼","Hunt the Eye across nights"},
+    hunt_twins={"跨夜讨伐双子（普通盒耗 1 份噩梦燃料）","Hunt Twins across nights (1 fuel for a normal box)"},
+    summon_eye={"召唤恐怖之眼","Summon the Eye"},
+    summon_twins={"召唤双子魔眼（普通盒耗 1 份噩梦燃料）","Summon the Twins (1 Nightmare Fuel for a normal box)"},
 }
 local function combatButton(kind,icon)
     local name=combatNames[kind]
@@ -64,6 +68,10 @@ local submenus = {
         combatButton("battle","spear.tex"),
         combatButton("hold","wall_stone_item.tex"),
         combatButton("hunt","spear_wathgrithr.tex"),
+        combatButton("summon_eye","terrarium.tex"),
+        combatButton("summon_twins","nightmarefuel.tex"),
+        combatButton("hunt_eye","eyemaskhat.tex"),
+        combatButton("hunt_twins","shieldofterror.tex"),
     },
     farm_menu = {
         {"till", "锄这片田", "Till this area", "golden_farm_hoe.tex"},

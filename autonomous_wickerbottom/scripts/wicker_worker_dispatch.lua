@@ -54,6 +54,8 @@ local function raid(h,option,s)
         and Meals.EatCarriedInDanger(h) then return true end
     local warmth=s.danger~="pursuit" and Survival.FieldWarmth(h,s.home,s.raid)
     if warmth then return warmth end
+    -- A giant asleep at the hearth can outlast her travel food (E05).
+    if not s.danger and option.id=="giant_raid" and require("wicker_raid_food").Work(h,s.raid) then return true end
     -- A profiled boss that hunts her (bearger, dragonfly) is a duel when her
     -- kit allows it: the duel declines on its own estimate, and a declined
     -- duel falls through to the raid retreat below.
@@ -97,6 +99,10 @@ def("survive_pond_animals",{run=function(h,_,s)
 end})
 def("survive_pursuit",{run=function(h,option,s)
     if Meals.EatDuringPursuit(h,s.threat) then return true end
+    if require("wicker_commitment_live").Bound(s.threat) then
+        local acted,why,delay,signal=Response.Committed(h)
+        if acted or signal then return acted,why,delay,signal end
+    end
     if s.raid then return raid(h,option,s) end
     return emergency(h,option,s)
 end})
@@ -201,6 +207,7 @@ def("recover_pot",{run=function(h,option) return require("wicker_partial_pot").W
         return label=="RETURN_OWN_POT_INGREDIENTS" and action.wickerEffect==true and action.wickerPotReturned==true
     end})
 def("collect_dishes",{completedBy="HARVEST",run=function(h) return require("wicker_cooking").CollectLeftovers(h) end})
+def("spider_hunt",{run=function(h,option,s) return require("wicker_spider_hunt").Work(h,s,option.target) end})
 def("dragonpie",{run=function(h,option,s) return Dragonpie.Work(h,s,option.target) end,
     achieved=function(action,label) return label=="STORE_DRAGONPIE" and action.wickerEffect==true end})
 def("return_home",{completedBy="WALKTO",run=function(h,_,s) return h:homeward(s.home) end})
@@ -222,6 +229,9 @@ def("resources",{run=resources,
             (action.wickerEffect==true and (label=="HOUSE_CAPTURED_BIRD" or label=="PROCESS_CAPTURED_BIRD" or label=="PROCESS_LANDED_FISH")) or
             (action.wickerStep and action.wickerStep:match("^STORE_")~=nil)
     end})
+def("plow_field",{run=function(h,option) return require("wicker_field_expand").Work(h,option.target) end})
+def("settle_base",{run=function(h,option) return require("wicker_settle").Work(h,option.target) end})
+def("explore_frontier",{run=function(h,option) return require("wicker_explore").Work(h,option.target) end})
 def("timber_cleanup",{run=function(h,option) return require("wicker_timber").Work(h,option.target) end})
 def("harvest_book",{run=function(h,option,s) return BookHarvest.Work(h,s,option.target) end})
 def("read_book",{run=function(h,option,s) return Books.Work(h,s,option.target) end,

@@ -72,12 +72,13 @@ local function accessible(h,v)
     return true
 end
 
-function Materials.Visible(h,name)
+function Materials.Visible(h,name,choices)
     local best,distance,rank,total=nil,nil,nil,0
     for _,v in ipairs(index(h)[name] or {}) do
         if v:IsValid() then
             local kind,n,action,tool=source(h,v,name)
             if kind and n>0 and accessible(h,v) then
+                if choices then choices[#choices+1]={kind=kind,prefab=name,entity=v,action=action,tool=tool,minimum=n} end
                 total=total+n
                 local d=h.actor:GetDistanceSqToInst(v)
                 local priority=kind=="material_pickup" and 1 or kind=="material_work" and 3 or 2
@@ -104,6 +105,7 @@ local function fertilizerScan(h,stock)
     for name in pairs(h.materialFertilizers or {}) do
         local heldForTeam=math.max(0,h:reserved(name)-(stock[name] or 0))
         local units,uses,nearest,distance=0,0,nil,nil
+        local lots={}
         local nutrients
         for _,v in ipairs(itemsByName[name] or {}) do
             local c=v:IsValid() and v.components
@@ -118,12 +120,13 @@ local function fertilizerScan(h,stock)
                     heldForTeam=math.max(0,heldForTeam-n)
                     uses=uses+take*charges
                     units=units+n
+                    if take*charges>0 then lots[#lots+1]={item=v,uses=take*charges} end
                     local d=h.actor:GetDistanceSqToInst(v)
                     if charges>0 and (not nearest or d<distance) then nearest,distance=v,d end
                 end
             end
         end
-        rows[#rows+1]={name=name,units=units,uses=uses,nearest=nearest,distance=distance,nutrients=nutrients}
+        rows[#rows+1]={lots=lots,name=name,units=units,uses=uses,nearest=nearest,distance=distance,nutrients=nutrients}
     end
     h.fertilizerScan={at=now,home=h.materialHome,rows=rows}
     return rows
@@ -131,6 +134,7 @@ end
 
 function Materials.FarmFertilizer(h,shortage,stock)
     local best,bestGain,bestDistance
+    local options={}
     local total,groups={0,0,0},{}
     for _,row in ipairs(fertilizerScan(h,stock)) do
         local name,units,uses,nearest,distance,nutrients=row.name,row.units,row.uses,row.nearest,row.distance,row.nutrients
@@ -143,12 +147,23 @@ function Materials.FarmFertilizer(h,shortage,stock)
                 gain=gain+math.min(shortage[i] or 0,n)
             end
             groups[#groups+1]={nutrients=nutrients,uses=uses}
+            for _,lot in ipairs(row.lots) do
+                local benefit=0
+                for i=1,3 do benefit=benefit+math.min(shortage[i] or 0,(nutrients[i] or 0)*lot.uses) end
+                if benefit>0 and lot.item:IsValid() and accessible(h,lot.item) then
+                    options[#options+1]={kind="material_pickup",entity=lot.item,prefab=name,
+                        name=name,action="PICKUP",penalty=30/benefit}
+                end
+            end
             if gain>0 and (not best or gain>bestGain or gain==bestGain and (distance<bestDistance
                 or distance==bestDistance and nearest.GUID<best.entity.GUID)) then
                 best={kind="material_pickup",entity=nearest,prefab=name}
                 bestGain,bestDistance=gain,distance
             end
         end
+    end
+    if h.context and h.context.world then
+        best=require("robot/methods").Select(h,h.context,"fertilizer_supply",options,nil,false)
     end
     return best,total,groups
 end

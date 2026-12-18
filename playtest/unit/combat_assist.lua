@@ -103,8 +103,9 @@ local staff={prefab="icestaff3",icestaff_coldness=3,components={finiteuses={GetU
 function staff:HasTag(t) return t=="icestaff" end
 local h={actor={components={inventory={GetEquippedItem=function() return nil end,FindItems=function(_,fn) return fn(staff) and {staff} or {} end}}}}
 local s,cold=Gear.IceStaff(h)
-assert(s==staff and cold==3,"an upgraded staff adds more coldness a shot")
-print("PASS assist target choice, aimed swings and the ice staff")
+assert(s==staff and cold==3,"identify a protected Brightshade without casting")
+assert(not Gear.CanAttack(staff,{prefab="dragonfly"}),"do not use the observed ice staff")
+print("PASS assist target choice, aimed swings and ice staff exclusion")
 
 -- Planar rules (planarentity, spdamageutil, inventory ApplyDamage).
 assert(math.abs(Gear.PlanarTaken({components={planarentity={}}},34)-24.57)<.05,"a 34 spear does 24.6 to a planar creature")

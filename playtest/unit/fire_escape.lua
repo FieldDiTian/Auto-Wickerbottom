@@ -59,6 +59,9 @@ local h={actor=actor,submit=function(a)leg=a end}
 assert(S.Danger(actor)=="cold","a heater can warm a freezing player without dealing fire damage")
 warmth=false
 assert(not S.Danger(actor),"a burning campfire is no reason to flee")
+TheWorld.components.wicker_survivor.commitment={moonStep="loot"}
+assert(S.Danger(actor,h)=="boss_transition","keep the loot slots free before the orb binds")
+TheWorld.components.wicker_survivor.commitment=nil
 tree.components.propagator.spreading=true
 fx.components.propagator.spreading=true
 local health=actor.components.health
@@ -82,6 +85,25 @@ local arrival=leg.point
 TheWorld.Pathfinder.IsClear=function(_,x,_,z)return x==here.x and z==here.z end
 local acted,reason,_,signal=S.Emergency(h,"fire")
 assert(not acted and signal=="retreat" and reason:find("route"))
+-- A narrow sand ring permits two short lateral legs but no long exit.
+actor.IsValid=yes
+actor.HasTag=function(_,tag)return tag=="player" end
+local lion=item("antlion",4,0,{epic=true,_combat=true})
+lion.components.health={IsDead=no}
+lion.components.combat={target=actor}
+tree.components.propagator.spreading=false
+houseFire.components.propagator.spreading=false
+local ember=item("evergreen",0,-1,{fire=true},{spreading=true,damages=true,propagaterange=4,damagerange=1.6,heatoutput=5})
+TheWorld.Pathfinder.IsClear=function(_,x,_,z,tx,_,tz)
+    return math.abs(tx)<.1 and tz>z and tz-z<2.4
+end
+assert(S.Emergency(h,"fire") and leg.point.z>2 and leg.validfn(),"short exit with a second safe step")
+lion.prefab="bearger"
+assert(not S.Emergency(h,"fire"),"a mobile giant still needs room to evacuate")
+table.remove(entities)
+table.remove(entities)
+tree.components.propagator.spreading=true
+houseFire.components.propagator.spreading=true
 TheWorld.Pathfinder.IsClear=yes
 here=arrival
 acted,reason,_,signal=S.Emergency(h,"fire")
@@ -129,12 +151,25 @@ health.takingfiredamage=false
 actor._wickerFireHit=nil
 t=100
 local guard=item("pigguard",8,0,{_combat=true},nil)
-guard.components.combat={target=actor}
+-- At four units this guard is within the contact envelope. The
+-- distant-only case is covered by the same-world priority fixture.
+health.GetPercentWithPenalty=function() return 1 end
+guard.components.combat={target=actor,GetAttackRange=function()return 3 end}
 assert(S.Danger(actor)=="pursuit","a targeting creature is a chase at first")
 t=t+20
 assert(S.Danger(actor)=="pursuit")
 t=t+11
 assert(not S.Danger(actor),"no hit and no approach for 30 s is a stalemate")
+local oldprefab,oldsg=guard.prefab,guard.sg
+guard.prefab="eyeofterror"
+guard.sg={currentstate={name="taunt"}}
+local pursuit=require("wicker_pursuit")
+assert(not pursuit.Active(actor,guard))
+guard.sg.currentstate.name="flyback"
+assert(pursuit.Active(actor,guard),"same Eye coming back on the next night is a fresh pursuit")
+guard.prefab,guard.sg=oldprefab,oldsg
+t=t+31
+assert(not pursuit.Active(actor,guard))
 actor.components.combat={IsAlly=no}
 actor.events.attacked(nil,{attacker=guard})
 assert(S.Danger(actor)=="pursuit","a landed hit restores the chase at once")

@@ -63,6 +63,11 @@ function Observation.Build(self,home,danger,threat,raid,control)
         self.house.observeFresh={farm=engaged("farm","fertilize_field") or self.house.farmSubject~=nil,
             food_storage=engaged("food_storage"),storage=engaged("store")}
         local freezeRevision=require("wicker_brightshade").FreezeRevision()
+        if self.house.pendingInspection then
+            self.house.pendingInspection=nil
+            Spread.Forget(self.house,"resources")
+            Perception.Bump()
+        end
         Spread.Begin(self.house,Perception.Version(),home,freezeRevision)
         s=self.house:observe(home)
         local resident=TheWorld.components.wicker_survivor
@@ -86,9 +91,9 @@ function Observation.Build(self,home,danger,threat,raid,control)
         local homeward=hearth and hearth:IsValid() and actor:GetPosition():Dist(hearth:GetPosition())/math.max(1,actor.components.locomotor:GetRunSpeed()) or 12
         s.hearthDeadline=night>0 and dusk<=homeward+40 and Survival.NeedsNightSupplies(self.house,home)
         if not s.hearthDeadline then
-            local flinger=require("wicker_flingomatic").Plan(self.house,home,Survival.UseFuel)
-            if not s.foodUrgent or flinger and (flinger.kind=="on" or flinger.kind=="fuel" and actor.components.hunger:GetPercent()>=Hunger.CRITICAL and flinger.target.components.fueled:GetPercent()<.12) then
-                s.flingomatic=flinger
+            if not s.foodUrgent or actor.components.hunger:GetPercent()>=Hunger.CRITICAL then
+                s.flingerOptions={}
+                s.flingomatic=require("wicker_flingomatic").Plan(self.house,home,Survival.UseFuel,s.flingerOptions,s.foodUrgent)
             end
         end
         if home then
@@ -97,7 +102,6 @@ function Observation.Build(self,home,danger,threat,raid,control)
         end
         s.retreat=not directedAlive and Retreat.Observe(self.house,s) or nil
         if not s.retreat then
-            if s.need=="health" then s.treatment=require("wicker_medicine").Plan(self.house,s) end
             s.exchange=Trade.Observe(self.house,s)
             if home and s.need and not s.hounds and not s.playerOrder and not s.moveOrder and not resident.exchange
                 and ((s.counts.monstermeat or 0)>0 or (s.counts.cookedmonstermeat or 0)>0) then
@@ -114,15 +118,26 @@ function Observation.Build(self,home,danger,threat,raid,control)
                 local scope=order and table.concat({order.id,order.kind,order.cancel and "cancel" or order.remaining or ""},"/")
                 s.resources=Spread.Observe(self.house,"resources",busy,s,Resources.Observe,scope)
                 s.werepigWithdraw=Resources.Withdrawal(self.house,s)
-                s.timber=require("wicker_timber").Observe(self.house)
+                s.timberOptions={}
+                s.timber=require("wicker_timber").Observe(self.house,s.timberOptions)
                 s.bookHarvest=BookHarvest.Observe(self.house,s)
                 s.pendingBookHarvest=TheWorld.components.wicker_survivor.bookHarvest~=nil
                 s.book=Books.Observe(self.house,s)
                 s.dragonpie=Dragonpie.Observe(self.house,s)
+                -- Strategy S2: monster meat from lone spiders when the wild falls short.
+                s.spiderHunt=require("wicker_spider_hunt").Observe(self.house,s)
+                -- E05: a home short of farm tiles opens one itself.
+                s.fieldExpansionPlan,s.fieldExpansionWhy=require("wicker_field_expand").Observe(self.house,s)
+                -- E05 opening: no base yet, so scout, choose a site, build it.
+                s.settlePlan,s.settleWhy=require("wicker_settle").Observe(self.house,s)
+                -- E06: walk to unseen ground when something asked for it.
+                s.explore,s.exploreWhy=require("wicker_explore").Observe(self.house,s)
             else
                 self.house.bookSanityTarget=nil
             end
             s.need=Meals.NeedsFood(actor,self.house)
+            -- Strategy S1: the daily ledger forecast, logged only (no effect yet).
+            s.strategy=require("wicker_strategy").Observe(self.house,s)
             s.sanityRecovery,s.sanityPassive=Survival.ObserveSanity(self.house,s)
             s.bulbExpedition=BulbExpedition.Observe(self.house,s)
             local travel=TheWorld.components.wicker_shard_travel
@@ -139,6 +154,10 @@ function Observation.Build(self,home,danger,threat,raid,control)
                 s.forage=Survival.ObserveForage(self.house,s)
             elseif home and s.need=="hunger" and actor.components.hunger:GetPercent()<.5 and not s.danger and not s.hounds then
                 s.forage=require("wicker_foraging").NearMeal(self.house,s)
+            elseif home and s.need~="hunger" and TheWorld.state.isday and not s.danger and not s.hounds
+                and require("wicker_strategy").Stocking(self.house) then
+                -- Strategy S2: stock the pantry while not hungry.
+                s.forage=Survival.ObserveForage(self.house,s)
             elseif home and s.need~="hunger" and self.house.fishedPond then
                 s.forage=require("wicker_foraging").FishReserve(self.house,s)
             end
@@ -151,6 +170,7 @@ function Observation.Build(self,home,danger,threat,raid,control)
                 or self.house.rewarming and temp:GetCurrent()<16
         end
         s.holdNightLight=Survival.HoldNightLight(actor)
+        s.keepDuskLight=s.holdNightLight or Survival.KeepDuskLight(actor,home)
         s.holdShelter=Survival.HoldShelter(actor) or s.holdNightLight
         if not s.retreat then
             s.gearRepair=Repair.Plan(self.house,home)
@@ -175,8 +195,18 @@ function Observation.Build(self,home,danger,threat,raid,control)
     now.eggs,now.gold=now.bag.bird_egg or 0,now.bag.goldnugget or 0
     now.cowHunger=s.cow and s.cow.hunger
     now.feedPot=s.feedPotState
-    if not danger and not raid then s.world=require("robot/world").Capture(self.house,s,now) end
+    if not danger and not raid then s.world=require("robot/world").Capture(self.house,s,now,require("wicker_inventory")) end
+    if s.world then s.world.encounter=control.encounter end
     require("robot/atlas").Observe(self,s,now)
+    -- E08: the facts the mission criteria read (rooms, sightings, sanity).
+    -- A new cave resident may be attacked before the first safe scan.
+    -- Subscribe to deaths now, even when the heavier survey must wait.
+    local facts=require("wicker_mission_facts")
+    if danger then facts.Attach(self.actor)
+    else facts.Observe(self.actor,self.house.nearby,self.actor:GetPosition()) end
+    if s.world and not s.retreat and s.need=="health" then
+        s.treatment=require("wicker_medicine").Plan(self.house,s)
+    end
     return s,now
 end
 

@@ -76,24 +76,7 @@ function V.Remember(h,home,danger)
 end
 
 local function viableBatch(h,s,site)
-    local order=h.playerOrder
-    if order and order.kind=="manure" then
-        local n=math.min(80,order.remaining)
-        if n<1 then return 0 end
-        local _,eta=budget(h,s,site,n)
-        if not window(s,eta) then return 0 end
-        return Bait.CommandBatch(h,s.counts,eta-1.7*n,n)
-    end
-    local _,one=budget(h,s,site,40)
-    if not window(s,one) then return 0 end
-    local _,two=budget(h,s,site,80)
-    -- Bait's seconds cover preparation and travel before the first bite.
-    -- It accounts for the subsequent native eating time for each unit.
-    local first=math.max(12,one-1.7*40)
-    local maximum=window(s,two) and 80 or 40
-    local hunt=Bait.HuntBatch(h,s.counts,first,maximum)
-    if hunt>=40 then return hunt,true end
-    return Bait.Batch(h,s.counts,first,nil,maximum),false
+    return require("robot/manure").Batch(h,s,site,budget,window,Bait.PackPlan)
 end
 function V.StoneBait(h,s,gap)
     if not s.home or not h.eachStock or gap<=0 or meat(h,s)<4 then return 0 end
@@ -224,7 +207,7 @@ function V.Ground(trip,pig,entireField)
     end
     return n
 end
-local function groundPickup(h,t,danger,kind)
+local function groundPickup(h,t,danger,kind,offer)
     local pig=t.pig
     local were=pig and pig:IsValid() and not pig.components.health:IsDead() and pig.components.werebeast:IsInWereState()
     local radius=were and (SpringCombatMod(TUNING.PIG_TARGET_DIST)+3)^2
@@ -244,11 +227,11 @@ local function groundPickup(h,t,danger,kind)
         local p=v:GetPosition()
         -- For a remembered field, approach in short hazard-checked legs and
         -- inspect the pickup area once it is actually within local sight.
-        if at:DistSq(p)>24^2 then return v end
         local cell=math.floor(p.x).."/"..math.floor(p.z)
         if not unsafe[cell] then
-            if not danger(p,h.actor) then return v end
-            unsafe[cell]=true
+            if at:DistSq(p)>24^2 or not danger(p,h.actor) then
+                if offer then offer(v,kind) else return v end
+            else unsafe[cell]=true end
         end
     end
 end
@@ -257,10 +240,10 @@ local function hasLoot(t)
     for v in pairs(owner().fauna or {}) do if lootUnits(t,v) then return true end end
     return false
 end
-local function gather(h,t,nearDanger,recoverBait)
+local function gather(h,t,nearDanger,recoverBait,offer)
     for _,kind in ipairs({"loot","poop","bait"}) do
         if kind=="poop" or kind=="loot" and t.huntKilled or kind=="bait" and recoverBait then
-            local v=groundPickup(h,t,nearDanger,kind)
+            local v=groundPickup(h,t,nearDanger,kind,offer)
             if v then return v,kind end
         end
     end
@@ -303,15 +286,8 @@ local function waypoint(h,goal)
 end
 -- A surveyed route contains only waypoints reached during the native village
 -- search. Retrace the actual outbound walk if the return aims at the same base.
-local function knownRoad(h,home,site)
-    local best,length
-    for _,road in ipairs(Routes.TradePaths(owner(),home,pt(site))) do
-        local d,prev=0,home
-        for _,v in ipairs(road.points) do local q=pt(v); d=d+prev:Dist(q);prev=q end
-        d=d+prev:Dist(pt(site))
-        if not length or d<length then best,length=road.points,d end
-    end
-    return best
+local function knownRoad(h,s,site)
+    return require("robot/manure").Road(h,s,pt(site),Routes.TradePaths(owner(),s.home,pt(site)))
 end
 local function routeGoal(h,s,p,t)
     local here=h.actor:GetPosition()
@@ -448,9 +424,19 @@ function V.Observe(h,s,gap,manurePlan,nearDanger,exit)
         local p=choice(site,"prepare",s.home,0,eta);p.batch=n;return p
     end
     local back=here:Dist(s.home)
+    local choices={}
+    local function add(p) choices[#choices+1]=p end
+    local function decide()
+        add(choice(site,"return",s.home,back,back/math.max(s.speed or 6,1)+3))
+        local selected=require("robot/manure").Trip(h,s,choices,t)
+        if selected and selected.stage=="return" and not t.back then
+            t.back=t.picked>0 and "collected manure" or "pig, feed or remaining safe window unavailable"
+        end
+        return selected
+    end
     if not t.back and (gap<=0 and not paid(t) or s.hounds or here:DistSq(s.home)>28^2 and
         not window(s,back/math.max(s.speed or 6,1)+12) or s.home.x~=t.hx or s.home.z~=t.hz) then t.back="conditions changed" end
-    if t.back then return choice(site,"return",s.home,back,back/math.max(s.speed or 6,1)+3) end
+    if t.back then return decide() end
     local seeking=not t.pig and not t.startedPig and not t.recoverOnly
     if seeking then
         local target=nearestPig(s.home,book,pt(site),40)
@@ -471,26 +457,27 @@ function V.Observe(h,s,gap,manurePlan,nearDanger,exit)
         packing(t,meats,rows)
         if viable<4 then t.back="meat will not last the journey"; return choice(site,"return",s.home,back,5) end
         local gear=hunt and Gear.Plan(h)
-        if gear then local p=choice(site,"pack_gear",s.home,0,seconds);p.gear=gear;return p end
+        if gear then local p=choice(site,"pack_gear",s.home,0,seconds);p.gear=gear;add(p) end
         if carrying<4 then
             for _,r in ipairs(meats) do if not r.held then
                 local p=choice(site,"pack_meat",s.home,0,seconds,r)
-                p.name,p.count=r.name,held(h,r.name)+math.min(4-carrying,r.units);return p
+                p.name,p.count=r.name,held(h,r.name)+math.min(4-carrying,r.units);add(p)
             end end
         end
         if packed<t.batch then
             for _,r in ipairs(rows) do if not r.held then
                 local p=choice(site,"pack_bait",s.home,0,seconds,r)
-                p.name,p.count=r.name,held(h,r.name)+math.min(r.units,t.batch-packed);return p
+                p.name,p.count=r.name,held(h,r.name)+math.min(r.units,t.batch-packed);add(p)
             end end
         end
+        if #choices>0 then return decide() end
     end
     if seeking then
         if here:DistSq(arrival(site))>12^2 then
-            return choice(site,t.departed and "outbound" or "depart",arrival(site),d,seconds)
+            add(choice(site,t.departed and "outbound" or "depart",arrival(site),d,seconds));return decide()
         end
         local pig=visiblePig(h,s,book,site)
-        if pig then local p=choice(site,"select_pig",pig:GetPosition(),0,seconds);p.entity=pig;return p end
+        if pig then local p=choice(site,"select_pig",pig:GetPosition(),0,seconds);p.entity=pig;add(p);return decide() end
         t.back="no unowned active pig at village"
         return choice(site,"return",s.home,back,seconds)
     end
@@ -498,43 +485,44 @@ function V.Observe(h,s,gap,manurePlan,nearDanger,exit)
     if pig and (not pig:IsValid() or pig.components.health:IsDead()) then pig=nil end
     if t.pig and not t.pig:IsValid() then t.pig=nil end
     if pig and pig.components.werebeast:IsInWereState() then t.transformed=true end
+    local encounterActive=false
     if pig and exit and t.ownedWere then
         local ctx=huntContext(h,s,t,nearDanger,exit)
         if ctx.allowed() then
             local step=Hunt.FeedingStrike(h,pig,ctx)
             if step then
+                encounterActive=true
                 local p=choice(site,"hunt",pig:GetPosition(),here:Dist(pig:GetPosition()),seconds)
-                p.entity,p.observeHere,p.reason=pig,true,"use a safe opening on the expedition's fed werepig";return p
+                p.entity,p.observeHere,p.reason=pig,true,"use a safe opening on the expedition's fed werepig";add(p)
             end
         end
     end
     local recoverBait=t.recoverOnly or not pig or t.transformed and not pig.components.werebeast:IsInWereState()
-    local available,claimKind=gather(h,t,nearDanger,recoverBait)
-    if available then
+    gather(h,t,nearDanger,recoverBait,function(available,claimKind)
         local distance=here:Dist(available:GetPosition())
         local p=choice(site,distance>16 and "revisit" or "collect",available:GetPosition(),distance,pickupTime(h,s,available:GetPosition()))
-        p.entity,p.claimKind=available,claimKind;return p
-    end
+        p.entity,p.claimKind=available,claimKind;add(p)
+    end)
     if not t.recoverOnly and not t.transformed and pig and t.dropped<=t.batch and t.picked<t.batch then
         local p=manurePlan(h,s,pig,t)
         if p then
             p.entity,p.stockSite,p.site,p.village=pig,"pig_village/"..site.key,site,true
             p.distance,p.roundTrip,p.stayAtSite=here:Dist(pig:GetPosition()),seconds,true
             p.following,p.observeHere=true,true
-            return p
+            if p.kind=="withdraw" then return p end
+            add(p)
         end
     end
-    if pig and (t.transformed or t.dropped>0) and (next(t.poop) or V.Ground(t,pig)>0) then
+    if not encounterActive and not recoverBait and pig and (t.transformed or t.dropped>0) and (next(t.poop) or V.Ground(t,pig)>0) then
         if here:DistSq(pig:GetPosition())<(SpringCombatMod(TUNING.PIG_TARGET_DIST)+4)^2 then
             return {kind="withdraw",entity=pig,stockSite="pig_village/"..site.key,urgency=96,seconds=4,distance=0,
                 reason="retreat from village feeding ground",following=true,stayAtSite=true}
         end
         if clock()<(t.deadline or t.started+seconds+TUNING.SEG_TIME*4+45) then
-            local p=choice(site,"watch",here,0,pickupTime(h,s,here));p.observeHere=back>28;return p
+            local p=choice(site,"watch",here,0,pickupTime(h,s,here));p.observeHere=back>28;add(p)
         end
     end
-    t.back=t.picked>0 and "collected manure" or "pig, feed or remaining safe window unavailable"
-    return choice(site,"return",s.home,back,seconds)
+    return decide()
 end
 
 function V.Work(h,s,p,gap,nearDanger,exit)
@@ -552,9 +540,12 @@ function V.Work(h,s,p,gap,nearDanger,exit)
         if n<(order and 1 or 40) then return false end
         local _,roundTrip=budget(h,s,site,n)
         local first=roundTrip-1.7*n
+        local road,status=knownRoad(h,s,site)
+        if status=="budget" then return "continue" end
+        if status and not road then return false,"waiting for a safe road",2,"village" end
         b.sites[site.key]=site
         local t={orderId=order and order.id,site=site.key,hx=s.home.x,hz=s.home.z,started=clock(),deadline=clock()+roundTrip+TUNING.SEG_TIME*4+45,
-            batch=n,batchVersion=1,road=knownRoad(h,s.home,site),trace={},
+            batch=n,batchVersion=1,road=road,trace={},
             bait={},poop={},lootPicked={},stored={},dropped=0,eaten=0,produced=0,picked=0,meatEaten=0,given=0,
             baseDung=held(h,"poop"),baseLoot={meat=held(h,"meat"),pigskin=held(h,"pigskin")}}
         local meats=Bait.Meat(h,counts,first)
@@ -577,6 +568,19 @@ function V.Work(h,s,p,gap,nearDanger,exit)
         return Gear.Work(h,p.gear,function() return b.trip==t and not t.departed and not t.back end)
     end
     if p.stage=="pack_meat" or p.stage=="pack_bait" then
+        if s.world then
+            local eta=math.max(8,p.roundTrip-1.7*t.batch)
+            local counts=h:counts()
+            local meats=Bait.Meat(h,counts,eta)
+            local baits=Bait.Stock(h,counts,eta,nil,t.batch)
+            local step,status=require("robot/manure").Pack(h,s,t,{meat=meats,bait=baits})
+            if not step then
+                if status=="budget" or status=="achieved" then return "continue" end
+                return false,"等待出行物资 / Waiting for expedition supplies",1,"village"
+            end
+            p=choice(p.site,step.stage,s.home,0,p.roundTrip,step.row)
+            p.name,p.count=step.row.name,held(h,step.row.name)+step.units
+        end
         local function valid()
             local counts=h:counts()
             if b.trip~=t or t.back or require("wicker_farm_nutrients").VillageSupplyGap(h,counts)<=0 then return false end

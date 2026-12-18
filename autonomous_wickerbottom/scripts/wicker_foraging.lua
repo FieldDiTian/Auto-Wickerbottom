@@ -86,7 +86,8 @@ local function homeHungry(h,home)
     local current
     if h.currentHome then current=h.currentHome()
     else current=TheWorld.components.wicker_hearth:GetHome() end
-    return current and current:DistSq(home)<.25 and require("wicker_food_policy").NeedsFood(h.actor)=="hunger"
+    return current and current:DistSq(home)<.25
+        and (require("wicker_food_policy").NeedsFood(h.actor)=="hunger" or require("wicker_strategy").Stocking(h))
         and not houndWarning()
 end
 
@@ -151,7 +152,7 @@ local function torchTrip(h,v,refuge)
         <require("wicker_light_budget").NightWindow()
 end
 
-local function source(h,food,materials,radius,s,torchRefuge,pantryShort)
+local function source(h,food,materials,radius,s,torchRefuge,pantryShort,rows)
     local actor=h.actor
     local pos=actor:GetPosition()
     local best,bestScore
@@ -187,18 +188,20 @@ local function source(h,food,materials,radius,s,torchRefuge,pantryShort)
                 -- One native pick drops three servings beside this bush.
                 score=score+math.min(18,2*(wildCalories(actor,item) or 0))
             end
-            if not bestScore or score>bestScore or score==bestScore and v.GUID<best.entity.GUID then
+            local improve=not bestScore or score>bestScore or score==bestScore and v.GUID<best.entity.GUID
+            if rows or improve then
                 local gain=s and homeYield(actor,v,item,action)
                 local planted=action=="harvest" or action=="pick" and v.components.pickable.transplanted
                     or action=="pickup" and dist<=5 and (item=="berries_juicy" or item=="blue_cap" or item=="green_cap")
                 local native=s and gain>0 and (planted or side) and urgentHarvest(h,v,item,side)
                 local budget=s and (native or homeTrip(h,s.home,v:GetPosition(),item,gain,s))
                 if (not s or budget) and (not torchRefuge or torchTrip(h,v,torchRefuge)) then
-                    bestScore=score
-                    best={kind=action,entity=v,product=item,food=meal,material=light,distance=dist,
+                    local row={benefit=score+dist,kind=action,entity=v,product=item,food=meal,material=light,distance=dist,
                         home=s and s.home,roundTrip=budget,nativeHarvest=native,pickSide=side,torchRefuge=torchRefuge,pantryShort=pantryShort,
                         forEgg=forEgg,reason=forEgg and "collect meat to exchange for fresh eggs" or light and "collect "..item.." for a torch" or s and "gather food near home" or "collect a safe travel ration",
                         urgency=native and 94 or light and 81 or 78,tier=native and 4 or 3,eta=2}
+                    if improve then bestScore,best=score,row end
+                    if rows then rows[#rows+1]=row end
                 end
             end
         end
@@ -208,8 +211,13 @@ end
 
 function Forage.NearMeal(h,s)
     if packedFood(h.actor)>=.4*h.actor.components.hunger.max then return end
-    local plan=source(h,true,false,h.actor.components.hunger:GetPercent()<.3 and 80 or 48,s)
+    local rows={}
+    local plan=source(h,true,false,h.actor.components.hunger:GetPercent()<.3 and 80 or 48,s,nil,nil,rows)
     if plan and homeYield(h.actor,plan.entity,plan.product,plan.kind)>0 then
+        s.forageOptions={}
+        for _,p in ipairs(rows) do
+            if homeYield(h.actor,p.entity,p.product,p.kind)>0 then table.insert(s.forageOptions,p) end
+        end
         plan.tier=4
         plan.urgency=94
         return plan
@@ -301,7 +309,7 @@ local function foodSearchWeather(actor)
     return wet:GetWaterproofness()>=.75 or t:GetCurrent()+math.min(0,t.rate or 0)*30>=15
 end
 
-local function explore(h,reason,s)
+local function explore(h,reason,s,rows)
     local actor=h.actor
     local p=actor:GetPosition()
     local choices={}
@@ -317,14 +325,57 @@ local function explore(h,reason,s)
         end
     end
     table.sort(choices,function(a,b) return a.score>b.score or a.score==b.score and a.angle<b.angle end)
+    local first
     for _,choice in ipairs(choices) do
         local q=choice.q
         local budget=s and homeTrip(h,s.home,q,nil,nil,s)
         if budget or not s and harmless(actor,q) and Nav.Leg(actor,p,q,true) then
-            return {kind="explore",point=q,bearing=choice.angle,distance=16,reason=reason,urgency=49,tier=3,eta=1,
+            local row={kind="explore",benefit=12*choice.score,point=q,bearing=choice.angle,distance=16,reason=reason,urgency=49,tier=3,eta=1,
                 home=s and s.home,roundTrip=budget}
+            if not rows then return row end
+            first=first or row
+            rows[#rows+1]=row
         end
     end
+    return first
+end
+
+-- A berry or carrot patch she saw while scouting (robot/site_survey):
+-- like a player, walk back to food she knows about before searching at
+-- random. A patch is revisited after PATCH_REVISIT seconds (bushes regrow).
+local PATCH_REVISIT=2*480
+local function knownPatch(h,s,radius)
+    local m=require("robot/atlas").Local(TheWorld)
+    local survey=m and m.survey
+    if type(survey)~="table" or type(survey.cells)~="table" then return end
+    local Ex=require("robot/explored")
+    local actor=h.actor
+    local p=actor:GetPosition()
+    h.patchVisits=h.patchVisits or {}
+    local now=GetTime()
+    local best
+    for k,c in pairs(survey.cells) do
+        local food=(c.berries or 0)+(c.carrot or 0)
+        local seen=h.patchVisits[k]
+        if food>=2 and (not seen or now-seen>=PATCH_REVISIT) then
+            local cx,cz=Ex.Unkey(k)
+            local x,z=Ex.Centre(cx,cz)
+            local q=Vector3(x,0,z)
+            local d=p:Dist(q)
+            if d>12 and d<=radius then
+                local score=food*8-d/4
+                if not best or score>best.score then best={q=q,d=d,k=k,score=score,food=food} end
+            end
+        end
+    end
+    if not best then return end
+    local budget=homeTrip(h,s.home,best.q,nil,nil,s)
+    if not budget then
+        h.patchVisits[best.k]=now
+        return
+    end
+    return {kind="explore",benefit=10+best.food,point=best.q,distance=best.d,urgency=52,tier=3,eta=1,
+        reason="walk to a known berry or carrot patch",home=s.home,roundTrip=budget,patch=best.k}
 end
 
 local function reserveAtPond(h)
@@ -449,7 +500,19 @@ end
 
 function Forage.Observe(h,s,hasLight)
     if s.home then
-        if s.need~="hunger" or s.danger or s.retreat or s.hounds or houndWarning() then return end
+        -- Not hungry: stock the pantry to the strategy agenda's level, by day
+        -- (S2), as a lower-tier chore that yields to the rest.
+        local stocking=s.need~="hunger" and require("wicker_strategy").Stocking(h)
+        if s.need~="hunger" and not (stocking and TheWorld.state.isday) then return end
+        if s.danger or s.retreat or s.hounds or houndWarning() then return end
+        if stocking then
+            -- A near shortage in the forecast widens the round to a day trip.
+            local a=h.strategyAgenda
+            local radius=a and a.foodAlert and 96 or 48
+            local plan=source(h,true,false,radius,s,nil,true,{})
+            if plan then plan.tier,plan.urgency,plan.reason=2,40,"stock the pantry: "..tostring(plan.reason) end
+            return plan
+        end
         if h.foodSearchSince and GetTime()-h.foodSearchSince>18 then
             h.foodSearchRange=math.min(144,48+16*math.floor((GetTime()-h.foodSearchSince)/18))
         end
@@ -459,15 +522,22 @@ function Forage.Observe(h,s,hasLight)
         local hungry=h.actor.components.hunger:GetPercent()<Hunger.CRITICAL
         local lit=TheWorld.state.isday or TheWorld.state.isdusk and hungry and (s.untilDark or 0)>20
         local radius=lit and math.min(144,math.max(hungry and 96 or 48,h.foodSearchRange or 0)) or hungry and 28 or 16
-        local plan=source(h,true,false,radius,s,nil,true)
+        s.forageOptions={}
+        local plan=source(h,true,false,radius,s,nil,true,s.forageOptions)
         if plan and (not s.counts or plan.forEgg or plan.distance<=8) then return plan end
         if s.counts then
             local pond=pondMeal(h,s)
+            if pond then table.insert(s.forageOptions,pond) end
             if pond and (not plan or pond.distance+10<plan.distance) then return pond end
         end
         if plan then return plan end
         if TheWorld.state.isday and foodSearchWeather(h.actor) and not s.full and not TheWorld:HasTag("cave") then
-            return explore(h,"search for food within walking distance of home",s)
+            local lead=knownPatch(h,s,radius)
+            if lead then
+                table.insert(s.forageOptions,lead)
+                return lead
+            end
+            return explore(h,"search for food within walking distance of home",s,s.forageOptions)
         end
         return
     end
@@ -482,23 +552,34 @@ function Forage.Observe(h,s,hasLight)
             (actor.components.builder:IsBuildBuffered("torch") or actor.components.builder:HasIngredients(torch)) then
         return {kind="craft",distance=0,reason="craft a torch before leaving shelter",urgency=82,tier=3,eta=2}
     end
-    local plan=source(h,meal,materials,TheWorld.state.isday and 48 or 20)
+    s.forageOptions={}
+    local plan=source(h,meal,materials,TheWorld.state.isday and 48 or 20,nil,nil,nil,s.forageOptions)
     if plan then return plan end
     if not s.hounds and TheWorld.state.isday and not TheWorld.state.israining and not s.full then
-        return explore(h,meal and "search for edible plants" or "search for torch materials")
+        return explore(h,meal and "search for edible plants" or "search for torch materials",nil,s.forageOptions)
     end
 end
 
 function Forage.Work(h,s,plan)
     if not plan then return false end
+    if s and s.world and s.forageOptions and #s.forageOptions>0 then
+        local status
+        plan,status=require("robot/production").Gather(h,s,"forage",s.forageOptions)
+        if status=="budget" then return "continue" end
+        if not plan then return false end
+    end
     if plan.kind=="fish" then return fish(h,plan) end
     if plan.kind=="craft" then return h:craft("torch") end
     if plan.kind=="explore" then
         local pt=plan.point
         local from=h.actor:GetPosition()
         h.searchCells=h.searchCells or {}
+        if plan.patch then
+            h.patchVisits=h.patchVisits or {}
+            h.patchVisits[plan.patch]=GetTime()
+        end
         local a=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,pt)
-        a.wickerStep=plan.home and "SEARCH_HOME_FOOD" or nil
+        a.wickerStep=plan.patch and "WALK_TO_FOOD_PATCH" or plan.home and "SEARCH_HOME_FOOD" or nil
         a.validfn=function()
             if not TheWorld.state.isday or not harmless(h.actor,pt) then return false end
             return not plan.home or foodSearchWeather(h.actor) and homeHungry(h,plan.home) and homeTrip(h,plan.home,pt)~=nil

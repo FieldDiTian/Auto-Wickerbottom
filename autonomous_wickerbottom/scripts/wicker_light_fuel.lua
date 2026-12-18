@@ -375,13 +375,13 @@ function Fuel.NearbyBulbs(h,s)
     return false
 end
 
-function Fuel.Observe(h,s,area)
+function Fuel.Observe(h,s,area,choices)
     if not s.home then return end
     local commanded=h.playerOrder and h.playerOrder.kind=="bulbs"
     local hat=not commanded and needed(h) or nil
     local gap=Fuel.BulbGap(h,s.counts)
     local view=Fuel.Remember(h)
-    local bulk=Surface.Observe(h,s,Fuel,view,trip)
+    local bulk=Surface.Observe(h,s,Fuel,view,trip,choices)
     if bulk then return bulk end
     if not hat and gap<=0 then return end
     local best,checked=nil,{}
@@ -391,6 +391,7 @@ function Fuel.Observe(h,s,area)
         checked[v]=true
         if (Fuel.IsBulbPlant(v) or v.prefab=="lightbulb") and not commanded and not shortPickup(h,s,v) then return end
         local p=option(h,s,v,hat,gap)
+        if choices and p then choices[#choices+1]=p end
         if p and (not best or p.urgency>best.urgency or p.urgency==best.urgency and p.distance<best.distance) then best=p end
     end
     for _,v in ipairs(area) do consider(v) end

@@ -1,0 +1,542 @@
+## eyeofterror_826055945
+World generated on build 768513 with save version: 5.27, using seed: 826055945
+[Champion] ARENA eyeofterror winter surface winter night -386.00 64.00
+[Champion] BOX order 116911.00 116721.00 hunt_eye 1.00 false
+[Champion] BOX on 116911.00 116721.00 1.00 false
+[Wickerbot] TASK player_order step cause=native action completed confirmed=1 action=TERRARIUM_ON run=2 target=terrarium day=1
+[Wickerbot] COMMIT route	eyeofterror	direct	-377.03726999186	71.979315183726
+[Wickerbot] TERRARIUM engaged	1	1	116911	116914
+[Wickerbot] COMMIT bind eyeofterror stage=1/1
+[Champion] TERRARIUM 116911.00 summoned 116914.00 15.27 arrive
+[Champion] BOX target 116914.00 eyeofterror 5000.00 5000.00
+[Champion] PHASE 1.00 1.00 eyeofterror 15 hp=125
+[Champion] EYE 116914.00 taunt 20.23 5000.00
+[Wickerbot] TASK player_order interrupted cause=pursuit confirmed=1 action=- run=2 target=- day=1
+[Champion] BOX hit 116914.00 wickerbottom 4940.57
+[Champion] BOX hit 116914.00 wickerbottom 4881.15
+[Champion] EYE 116914.00 idle 22.23 4881.15
+[Champion] EYE 116914.00 charge_pre 22.27 4881.15
+[Champion] EYE 116914.00 charge_loop 23.37 4881.15
+[Champion] EYE 116914.00 charge_pst 24.37 4881.15
+[Champion] WARMING 24.87 true 2.28
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=5 action=DUEL_TEMP run=4 target=firenettles_dried day=1
+[Champion] EYE 116914.00 taunt 25.20 4881.15
+[Champion] BOX hit 116914.00 wickerbottom 4821.78
+[Champion] BOX hit 116914.00 wickerbottom 4762.42
+[Champion] EYE 116914.00 spawnminieyes 27.20 4762.42
+[Champion] EYE 116914.00 idle 27.20 4762.42
+[Champion] BOX hit 116914.00 wickerbottom 4703.06
+[Champion] BOX hit 116914.00 wickerbottom 4643.69
+[Champion] BOX hit 116914.00 wickerbottom 4584.33
+[Champion] EYE 116914.00 hit 28.60 4584.33
+[Champion] EYE 116914.00 idle 29.00 4584.33
+[Champion] EYE 116914.00 walk_start 29.00 4584.33
+[Champion] BOX hit 116914.00 wickerbottom 4524.96
+[Champion] EYE 116914.00 walk 29.33 4524.96
+[Champion] EYE 116914.00 walk_stop 29.87 4524.96
+[Champion] EYE 116914.00 idle 30.23 4524.96
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=13 action=DUEL_MINION run=4 target=eyeofterror_mini_grounded day=1
+[Champion] EYE 116914.00 charge_pre 30.37 4524.96
+[Champion] EYE 116914.00 charge_loop 31.47 4524.96
+[Champion] EYE 116914.00 charge_pst 32.47 4524.96
+[Champion] EYE 116914.00 taunt 33.30 4524.96
+[Champion] BOX hit 116914.00 wickerbottom 4465.65
+[Champion] BOX hit 116914.00 wickerbottom 4406.33
+[Champion] EYE 116914.00 idle 35.30 4406.33
+[Champion] BOX hit 116914.00 wickerbottom 4347.01
+[Champion] EYE 116914.00 hit 35.50 4347.01
+[Champion] EYE 116914.00 idle 35.90 4347.01
+[Champion] BOX hit 116914.00 wickerbottom 4287.69
+[Champion] EYE 116914.00 walk_start 36.40 4287.69
+[Champion] BOX hit 116914.00 wickerbottom 4228.38
+[Champion] EYE 116914.00 hit 36.43 4228.38
+[Champion] EYE 116914.00 idle 36.83 4228.38
+[Champion] EYE 116914.00 walk_start 36.83 4228.38
+[Champion] EYE 116914.00 walk 37.17 4228.38
+[Champion] EYE 116914.00 walk_stop 37.60 4228.38
+[Champion] BOX hit 116914.00 wickerbottom 4169.06
+[Champion] EYE 116914.00 hit 37.87 4169.06
+[Champion] EYE 116914.00 idle 38.27 4169.06
+[Champion] BOX hit 116914.00 wickerbottom 4109.74
+[Champion] EYE 116914.00 charge_pre 38.60 4109.74
+[Champion] EYE 116914.00 charge_loop 39.70 4109.74
+[Champion] EYE 116914.00 charge_pst 40.70 4109.74
+[Champion] EYE 116914.00 taunt 41.53 4109.74
+[Champion] BOX hit 116914.00 wickerbottom 4050.47
+[Champion] BOX hit 116914.00 wickerbottom 3991.20
+[Champion] EYE 116914.00 idle 43.53 3991.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=27 action=DUEL_MINION run=4 target=eyeofterror_mini day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=28 action=DUEL_MINION run=4 target=eyeofterror_mini day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=29 action=DUEL_MINION run=4 target=eyeofterror_mini day=1
+[Champion] EYE 116914.00 walk_start 44.63 3991.20
+[Champion] EYE 116914.00 walk 44.97 3991.20
+[Champion] EYE 116914.00 walk_stop 45.47 3991.20
+[Champion] EYE 116914.00 idle 45.83 3991.20
+[Champion] BOX hit 116914.00 wickerbottom 3931.93
+[Champion] EYE 116914.00 hit 45.93 3931.93
+[Champion] EYE 116914.00 idle 46.33 3931.93
+[Champion] BOX hit 116914.00 wickerbottom 3872.66
+[Champion] BOX hit 116914.00 wickerbottom 3813.39
+[Champion] EYE 116914.00 hit 46.87 3813.39
+[Champion] EYE 116914.00 idle 47.27 3813.39
+[Champion] BOX hit 116914.00 wickerbottom 3754.12
+[Champion] BOX hit 116914.00 wickerbottom 3694.85
+[Champion] EYE 116914.00 hit 47.80 3694.85
+[Champion] EYE 116914.00 idle 48.20 3694.85
+[Champion] BOX hit 116914.00 wickerbottom 3635.58
+[Champion] EYE 116914.00 charge_pre 48.47 3635.58
+[Champion] EYE 116914.00 charge_loop 49.57 3635.58
+[Champion] EYE 116914.00 charge_pst 50.57 3635.58
+[Champion] EYE 116914.00 taunt 51.40 3635.58
+[Champion] BOX hit 116914.00 wickerbottom 3576.31
+[Champion] BOX hit 116914.00 wickerbottom 3517.09
+[Champion] EYE 116914.00 spawnminieyes 53.40 3517.09
+[Champion] EYE 116914.00 idle 53.40 3517.09
+[Champion] BOX hit 116914.00 wickerbottom 3457.86
+[Champion] BOX hit 116914.00 wickerbottom 3398.64
+[Champion] BOX hit 116914.00 wickerbottom 3339.42
+[Champion] BOX hit 116914.00 wickerbottom 3280.19
+[Champion] EYE 116914.00 hit 54.90 3280.19
+[Champion] EYE 116914.00 idle 55.30 3280.19
+[Champion] EYE 116914.00 walk_start 55.30 3280.19
+[Champion] BOX hit 116914.00 wickerbottom 3220.97
+[Champion] EYE 116914.00 transform 55.37 3220.97
+[Champion] BOX hit 116914.00 wickerbottom 3161.74
+[Champion] BOX hit 116914.00 wickerbottom 3102.52
+[Champion] BOX hit 116914.00 wickerbottom 3043.30
+[Champion] BOX hit 116914.00 wickerbottom 2984.07
+[Champion] BOX hit 116914.00 wickerbottom 2924.85
+[Champion] BOX hit 116914.00 wickerbottom 2865.63
+[Champion] EYE 116914.00 idle 58.30 2865.63
+[Champion] EYE 116914.00 walk_start 58.30 2865.63
+[Champion] EYE 116914.00 charge_pre 58.47 2865.63
+[Champion] EYE 116914.00 mouthcharge_loop 59.57 2865.63
+[Champion] EYE 116914.00 charge_pst 60.57 2865.63
+[Champion] EYE 116914.00 mouthcharge_loop 61.13 2865.63
+[Champion] EYE 116914.00 charge_pst 62.13 2865.63
+[Champion] EYE 116914.00 mouthcharge_loop 62.70 2865.63
+[Champion] EYE 116914.00 charge_pst 63.70 2865.63
+[Champion] EYE 116914.00 taunt 64.53 2865.63
+[Champion] BOX hit 116914.00 wickerbottom 2806.45
+[Champion] BOX hit 116914.00 wickerbottom 2747.27
+[Champion] BOX hit 116914.00 wickerbottom 2688.10
+[Champion] BOX hit 116914.00 wickerbottom 2628.92
+[Champion] EYE 116914.00 idle 66.53 2628.92
+[Champion] EYE 116914.00 walk_start 66.53 2628.92
+[Champion] EYE 116914.00 walk 66.87 2628.92
+[Champion] EYE 116914.00 walk_stop 67.33 2628.92
+[Champion] EYE 116914.00 idle 67.70 2628.92
+[Champion] BOX hit 116914.00 wickerbottom 2569.74
+[Champion] EYE 116914.00 walk_start 67.80 2569.74
+[Champion] EYE 116914.00 hit 67.80 2569.74
+[Champion] EYE 116914.00 idle 68.20 2569.74
+[Champion] EYE 116914.00 walk_start 68.20 2569.74
+[Champion] BOX hit 116914.00 wickerbottom 2510.57
+[Champion] EYE 116914.00 walk_stop 68.33 2510.57
+[Champion] EYE 116914.00 idle 68.70 2510.57
+[Champion] EYE 116914.00 walk_start 68.70 2510.57
+[Champion] BOX hit 116914.00 wickerbottom 2451.39
+[Champion] EYE 116914.00 hit 68.73 2451.39
+[Champion] EYE 116914.00 idle 69.13 2451.39
+[Champion] EYE 116914.00 walk_start 69.13 2451.39
+[Champion] BOX hit 116914.00 wickerbottom 2392.21
+[Champion] EYE 116914.00 walk_stop 69.27 2392.21
+[Champion] EYE 116914.00 idle 69.63 2392.21
+[Champion] EYE 116914.00 walk_start 69.63 2392.21
+[Champion] BOX hit 116914.00 wickerbottom 2333.04
+[Champion] EYE 116914.00 hit 69.67 2333.04
+[Champion] EYE 116914.00 idle 70.07 2333.04
+[Champion] EYE 116914.00 walk_start 70.07 2333.04
+[Champion] EYE 116914.00 walk 70.40 2333.04
+[Champion] EYE 116914.00 walk_stop 70.77 2333.04
+[Champion] BOX hit 116914.00 wickerbottom 2273.86
+[Champion] EYE 116914.00 hit 71.07 2273.86
+[Champion] EYE 116914.00 idle 71.47 2273.86
+[Champion] EYE 116914.00 walk_start 71.47 2273.86
+[Champion] BOX hit 116914.00 wickerbottom 2214.68
+[Champion] EYE 116914.00 chomp 71.77 2214.68
+[Champion] BOX hit 116914.00 wickerbottom 2155.55
+[Champion] EYE 116914.00 taunt 73.97 2155.55
+[Champion] BOX hit 116914.00 wickerbottom 2096.42
+[Champion] BOX hit 116914.00 wickerbottom 2037.29
+[Champion] BOX hit 116914.00 wickerbottom 1978.16
+[Champion] BOX hit 116914.00 wickerbottom 1919.03
+[Champion] BOX hit 116914.00 wickerbottom 1859.90
+[Champion] EYE 116914.00 spawnminieyes_mouth 75.97 1859.90
+[Champion] EYE 116914.00 idle 75.97 1859.90
+[Champion] BOX hit 116914.00 wickerbottom 1800.77
+[Champion] EYE 116914.00 spawnminieyes_mouth_loop 76.60 1800.77
+[Champion] BOX hit 116914.00 wickerbottom 1741.64
+[Champion] EYE 116914.00 spawnminieyes_mouth_loop 77.17 1741.64
+[Champion] BOX hit 116914.00 wickerbottom 1682.51
+[Champion] EYE 116914.00 spawnminieyes_mouth_pst 77.73 1682.51
+[Champion] BOX hit 116914.00 wickerbottom 1623.38
+[Champion] EYE 116914.00 charge_pre 78.27 1623.38
+[Champion] EYE 116914.00 mouthcharge_loop 79.37 1623.38
+[Champion] EYE 116914.00 charge_pst 80.37 1623.38
+[Champion] EYE 116914.00 mouthcharge_loop 80.93 1623.38
+[Champion] EYE 116914.00 charge_pst 81.93 1623.38
+[Champion] EYE 116914.00 mouthcharge_loop 82.50 1623.38
+[Champion] EYE 116914.00 charge_pst 83.50 1623.38
+[Champion] EYE 116914.00 taunt 84.33 1623.38
+[Champion] BOX hit 116914.00 wickerbottom 1564.30
+[Champion] BOX hit 116914.00 wickerbottom 1505.22
+[Champion] BOX hit 116914.00 wickerbottom 1446.13
+[Champion] BOX hit 116914.00 wickerbottom 1387.05
+[Champion] EYE 116914.00 focustarget 86.33 1387.05
+[Champion] EYE 116914.00 idle 86.33 1387.05
+[Champion] BOX hit 116914.00 wickerbottom 1327.97
+[Champion] BOX hit 116914.00 wickerbottom 1268.88
+[Champion] BOX hit 116914.00 wickerbottom 1209.80
+[Champion] BOX hit 116914.00 wickerbottom 1150.72
+[Champion] EYE 116914.00 idle 88.33 1150.72
+[Champion] EYE 116914.00 walk_start 88.33 1150.72
+[Champion] EYE 116914.00 walk 88.67 1150.72
+[Champion] EYE 116914.00 walk_stop 89.13 1150.72
+[Champion] EYE 116914.00 idle 89.50 1150.72
+[Champion] EYE 116914.00 walk_start 89.60 1150.72
+[Champion] BOX hit 116914.00 wickerbottom 1091.64
+[Champion] EYE 116914.00 hit 89.67 1091.64
+[Champion] EYE 116914.00 idle 90.07 1091.64
+[Champion] EYE 116914.00 walk_start 90.07 1091.64
+[Champion] BOX hit 116914.00 wickerbottom 1032.55
+[Champion] EYE 116914.00 walk 90.40 1032.55
+[Champion] EYE 116914.00 chomp 90.63 1032.55
+[Champion] BOX hit 116914.00 wickerbottom 973.47
+[Champion] EYE 116914.00 taunt 92.83 973.47
+[Champion] BOX hit 116914.00 wickerbottom 914.39
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=100 action=DUEL_MINION run=4 target=eyeofterror_mini day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=101 action=DUEL_MINION run=4 target=eyeofterror_mini day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=102 action=DUEL_MINION run=4 target=eyeofterror_mini day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=103 action=DUEL_MINION run=4 target=eyeofterror_mini day=1
+[Champion] EYE 116914.00 idle 94.83 914.39
+[Champion] EYE 116914.00 walk_start 94.83 914.39
+[Champion] EYE 116914.00 walk 95.17 914.39
+[Champion] EYE 116914.00 walk_stop 95.17 914.39
+[Champion] EYE 116914.00 idle 95.53 914.39
+[Champion] EYE 116914.00 walk_start 95.53 914.39
+[Champion] EYE 116914.00 walk 95.87 914.39
+[Champion] EYE 116914.00 charge_pre 96.00 914.39
+[Champion] EYE 116914.00 mouthcharge_loop 97.10 914.39
+[Champion] EYE 116914.00 charge_pst 98.10 914.39
+[Champion] EYE 116914.00 mouthcharge_loop 98.67 914.39
+[Champion] EYE 116914.00 charge_pst 99.67 914.39
+[Champion] EYE 116914.00 mouthcharge_loop 100.23 914.39
+[Champion] EYE 116914.00 charge_pst 101.23 914.39
+[Champion] EYE 116914.00 mouthcharge_loop 101.80 914.39
+[Champion] EYE 116914.00 charge_pst 102.80 914.39
+[Champion] EYE 116914.00 mouthcharge_loop 103.37 914.39
+[Champion] EYE 116914.00 charge_pst 104.37 914.39
+[Champion] EYE 116914.00 taunt 105.20 914.39
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=110 action=DUEL_MINION run=4 target=eyeofterror_mini day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=111 action=DUEL_MINION run=4 target=eyeofterror_mini day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=112 action=DUEL_MINION run=4 target=eyeofterror_mini day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=113 action=DUEL_MINION run=4 target=eyeofterror_mini day=1
+[Champion] EYE 116914.00 spawnminieyes_mouth 107.20 914.39
+[Champion] EYE 116914.00 idle 107.20 914.39
+[Champion] BOX hit 116914.00 wickerbottom 855.41
+[Champion] EYE 116914.00 spawnminieyes_mouth_loop 107.83 855.41
+[Champion] BOX hit 116914.00 wickerbottom 796.44
+[Champion] EYE 116914.00 spawnminieyes_mouth_loop 108.40 796.44
+[Champion] BOX hit 116914.00 wickerbottom 737.46
+[Champion] EYE 116914.00 spawnminieyes_mouth_pst 108.97 737.46
+[Champion] BOX hit 116914.00 wickerbottom 678.49
+[Champion] EYE 116914.00 focustarget 109.50 678.49
+[Champion] EYE 116914.00 idle 109.50 678.49
+[Champion] BOX hit 116914.00 wickerbottom 619.52
+[Champion] BOX hit 116914.00 wickerbottom 560.54
+[Champion] BOX hit 116914.00 wickerbottom 501.57
+[Champion] BOX hit 116914.00 wickerbottom 442.60
+[Champion] EYE 116914.00 idle 111.50 442.60
+[Champion] EYE 116914.00 walk_start 111.97 442.60
+[Champion] EYE 116914.00 walk 112.30 442.60
+[Champion] EYE 116914.00 walk_stop 112.50 442.60
+[Champion] EYE 116914.00 idle 112.87 442.60
+[Champion] EYE 116914.00 walk_start 112.87 442.60
+[Champion] EYE 116914.00 walk 113.20 442.60
+[Champion] EYE 116914.00 charge_pre 114.00 442.60
+[Champion] EYE 116914.00 mouthcharge_loop 115.10 442.60
+[Champion] EYE 116914.00 charge_pst 116.10 442.60
+[Champion] EYE 116914.00 mouthcharge_loop 116.67 442.60
+[Champion] EYE 116914.00 charge_pst 117.67 442.60
+[Champion] EYE 116914.00 mouthcharge_loop 118.23 442.60
+[Wickerbot] COMMIT end eyeofterror stage=1/1 reason=withdraw: departure candidates=0
+[Champion] EYE 116914.00 charge_pst 119.23 442.60
+[Champion] EYE 116914.00 mouthcharge_loop 119.80 442.60
+[Wickerbot] COMMIT refused eyeofterror pending orders, time
+[Champion] HIT t=120.73 eyeofterror mouthcharge_loop d=3.3 tis=0.93 her=run act=RETREAT_RAID weapon=nil hp=110
+[Champion] EYE 116914.00 charge_pst 120.80 442.60
+[Champion] EYE 116914.00 mouthcharge_loop 121.37 442.60
+[Champion] HIT t=121.60 eyeofterror mouthcharge_loop d=2.5 tis=0.23 her=run act=RETREAT_RAID weapon=nil hp=97
+[Champion] EYE 116914.00 charge_pst 122.37 442.60
+[Champion] EYE 116914.00 taunt 123.20 442.60
+[Champion] EYE 116914.00 flyaway 125.20 442.60
+[Champion] EYE 116914.00 idle 125.20 442.60
+[Champion] EYE 116914.00 standby 126.53 442.60
+[Champion] TERRARIUM 116911.00 departed 116914.00 126.73 442.60
+[Wickerbot] TASK player_order interrupted cause=pursuit confirmed=1 action=WALKTO run=2 target=- day=2
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] TASK player_order interrupted cause=pursuit confirmed=1 action=WALKTO run=2 target=- day=2
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] TASK player_order interrupted cause=pursuit confirmed=2 action=WALKTO run=2 target=- day=2
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] TASK player_order interrupted cause=pursuit confirmed=2 action=WALKTO run=2 target=- day=2
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] TASK player_order interrupted cause=pursuit confirmed=2 action=WALKTO run=2 target=- day=2
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] TASK player_order interrupted cause=pursuit confirmed=2 action=WALKTO run=2 target=- day=2
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] TASK player_order interrupted cause=pursuit confirmed=2 action=WALKTO run=2 target=- day=2
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] TASK player_order interrupted cause=pursuit confirmed=2 action=WALKTO run=2 target=- day=2
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] TASK player_order interrupted cause=pursuit confirmed=3 action=WALKTO run=2 target=- day=2
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] TASK player_order interrupted cause=pursuit confirmed=3 action=WALKTO run=2 target=- day=2
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] TASK player_order interrupted cause=pursuit confirmed=3 action=WALKTO run=2 target=- day=2
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Champion] BOX resume 116911.00 116721.00 1.00
+[Champion] BOX on 116911.00 116721.00 1.00 false
+[Champion] BOX phase 116911.00 dusk 299.53
+[Champion] TERRARIUM 116911.00 reactivated 299.53
+[Wickerbot] TASK player_order step cause=native action completed confirmed=5 action=TERRARIUM_ON run=2 target=terrarium day=2
+[Wickerbot] TASK player_order waiting cause=已开盒，等待入夜 / Waiting for nightfall confirmed=5 action=- run=2 target=- day=2
+[Champion] HIT t=328.93 eyeofterror_mini attack d=2.2  her=idle act=nil weapon=nil hp=81
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Champion] HIT t=362.97 eyeofterror_mini attack d=2.0  her=idle act=nil weapon=nil hp=44
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=declined boss=nil d=-
+[Champion] HIT t=398.17 eyeofterror_mini attack d=2.0  her=funnyidle act=nil weapon=nil hp=22
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Wickerbot] PURSUIT escape threat=eyeofterror_mini why=health floor boss=nil d=-
+[Champion] BOX hunt 1.00 1.00 false false
+[Champion] BOX end 116911.00 false false false false
+[Champion] WEAPONS hambat:89
+[Champion] TRIAL 1.00 boss=eyeofterror arena=surface scene=winter hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=- shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=winter phase_start=night phase_end=dusk precipitation=false defeated=0 required=1 resets=0 adds=false temp_min=-4 temp_max=59 outcome=dead phase=1 time=416 hp_lost=153 lowest=0 temp_meals=0 food_used=2 food_delta=2 healed=28 book_uses_delta=0 dark=false   worn=minerhat,armorwood,hambat kit=cane,armorwood,footballhat,minerhat books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=443 phases=p1=401s/hp153/hits5/given77 crimson=false twin_manager=- twin1_hp=- twin2_hp=- twin1_hit=false twin2_hit=false first_down=- returns=0 returns_hit=0 eye_dark=false eye_depart_hp=442.59542505489 eye_return_hp=- eye_return=- eye_return_hit=false guardian_awake=false guardian_fought=false pillar_stun=false pillar_hits=0 lava_ice=0 lava_frozen=0 ponds=0 lava_engaged=false lava_attack=false pillars_mined=0 chains_broken=false leeches=0 slams=0 shattered=0 stone=0 horrorfuel=0 scrap_falls=0 heap_cannon=false scrap_shots=0 heap_picks=0 uncovered=false scrap_counter=false scrap_owned=false scrap_bits=0 scrap_prize=- cap_store=false cap_balanced=false cap_visits=0 cap_fetched=0 cap_tree_stock=0 cap_flutes=0     cap_chopped=false cap_dark=false cave_phase=- bat_den=false bat_full=false  tower_blasts=0 tower_charges=0 tower_hits=0 tower_counter=false tower_owned=0 tower_fatal=false tower_sockets=0 vault_key=false bat_converted=false bat_hits=0 bat_counter=false bat_clones=0 bat_fatal=false bat_owned=false bat_attached=0 bat_removed=0 bat_stuns=0 bat_raised=false bat_led=false rock_led=false rock_assembled=false rock_herd=false rock_full=false rock_converted=false rock_mines=0 rock_open=0 rock_stuns=0 rock_dashes=0 rock_counter=false rock_hits=0 rock_fatal=false rock_owned=false worm_wave=false worm_full=false worm_converted=false worm_redirects=0 worm_fatal=false worm_owned=false cap_emerged=false cap_counter=false cap_kill=false cap_timer=false cap_owned=false cap_trees=0 cap_clear=0 cap_blasts=0 cap_burn=0 cap_powder_left=0 cap_bombs_left=0 cap_kits_left=0 cap_pies_left=0 cap_bandages_left=0 cap_light_left=0 cap_clouds=0 cap_skins=0 scrap_surrender=false prison_amulet=false surrender=false prison_owned=false hive_hammers=0 hive_summon=false guard_kills=0 swarm_clear=false guards=0 guard_sleeps=0 focuses=0 screeches=0 honey_trails=0 hive_jelly=0 hive_last_hit=false hive_owned=false lavae=0 lavae_ended=0 enrages=0 flute_plays=0 fly_sleeps=0 fly_last_hit=false fly_recovered=false  fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false cave_fossil=false stalker_attack=false stalker_last_hit=false night_kill=false fossil_drops=0 fossil_recovered=false sack_summon=false klaus_first=false klaus_second=false deer_safe=false fire_circles=0 ice_circles=0 krampus=0 sack_key=false sack_open=false bundles=0 garden_pillars=0 guardian_hit=false guardian_horn=false guardian_chest=false guardian_key=false guardian_rams=0 guardian_stuns=0 guardian_leaps=0 guardian_misses=0 new_moon=false hammered=false chess_order=- heart_picked=false box_hunt=false guide_box=true box_done=false box_solo=false terrarium_spawn=15.266667462885 box_cooldown=false eye_transform=55.366669554263 mouth_charges=16 mini_hits=12 lost_by=cold:113,eyeofterror/mouthcharge_loop:25,eyeofterror_mini/attack:12,firenettles_dried:3 commit=eyeofterror commit_end=withdraw: departure insert=nil stomps=0 dealt=hambat:77/4557 steps=TERRARIUM_ON,DUEL_STRIKE,DUEL_TEMP,DUEL_STRIKE,
+[Champion] SUMMARY trials=1 wins=0
+[Champion] DONE
+Source d3d56c0b90070a55b84f9face68930fb3bbe4511618bb0a09f6d476dc6f72f17
+Audit dead

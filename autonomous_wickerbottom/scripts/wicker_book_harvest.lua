@@ -15,11 +15,13 @@ function Harvest.Product(v)
 end
 
 local function safeApproach(h,v)
+    if not v:IsValid() then return false end
     local p,actor=v:GetPosition(),h.actor
     local here=actor:GetPosition()
     local distance=here:Dist(p)
     local near=distance>1 and p+(here-p)*(1/distance) or here
-    return require("wicker_field_safety").SafeAt(actor,near)
+    if not require("wicker_field_safety").SafeAt(actor,near) then return false end
+    return require("wicker_dark").WorkAccess(actor,v)
 end
 
 function Harvest.Start(owner,growth,point,radius)
@@ -104,6 +106,7 @@ function Harvest.Observe(h,s)
         end
     end
     local best,score,blocked
+    local rows={}
     local capacity={}
     for _,v in ipairs(TheSim:FindEntities(job.x,0,job.z,job.range+6,nil,omit,tags)) do
         local gathered=v.components.inventoryitem~=nil
@@ -118,11 +121,12 @@ function Harvest.Observe(h,s)
                         (not gathered or not require("wicker_giant_harvest").LeaveMixed(TheWorld.components.wicker_hearth,v)) then
                         local distance=math.sqrt(h.actor:GetDistanceSqToInst(v))
                         local value=(gathered and 3 or 0)-distance
+                        local row={entity=v,site=site,action=gathered and "PICKUP" or site.action,id=job.id,
+                            product=name,distance=distance,urgency=76,eta=gathered and 2 or 4,
+                            reason=(gathered and "collect loose " or "harvest ")..name.." for home stock",benefit=value+distance}
+                        rows[#rows+1]=row
                         if not best or value>score or value==score and v.GUID<best.entity.GUID then
-                            best={entity=v,site=site,action=gathered and "PICKUP" or site.action,id=job.id,
-                                product=name,distance=distance,urgency=76,eta=gathered and 2 or 4,
-                                reason=(gathered and "collect loose " or "harvest ")..name.." for home stock"}
-                            score=value
+                            best,score=row,value
                         end
                     end
                     break
@@ -131,10 +135,22 @@ function Harvest.Observe(h,s)
         end
     end
     if not blocked then finish(owner,job,"no matching ripe plants or loose supplies remain",s) end
+    if best then s.harvestOptions=rows end
     return best
 end
 
 function Harvest.Work(h,s,plan)
+    if s.world then
+        local status
+        local choices={}
+        for _,row in ipairs(s.harvestOptions or {plan}) do
+            if safeApproach(h,row.entity) then choices[#choices+1]=row end
+        end
+        if #choices==0 then return false,"waiting for a lit harvest route",2,"light" end
+        plan,status=require("robot/production").Gather(h,s,"book_harvest",choices)
+        if status=="budget" then return "continue" end
+        if not plan then return false end
+    end
     local owner=TheWorld.components.wicker_survivor
     local job,v,name=owner.bookHarvest,plan.entity,plan.product
     local inv=h.actor.components.inventory

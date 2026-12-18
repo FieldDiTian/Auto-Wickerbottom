@@ -131,4 +131,23 @@ table.sort(found)
 assert(table.concat(found,",")=="berries,honey,honey,honey",table.concat(found,","))
 Solver.BUDGET=300
 
+-- A change to one ingredient invalidates only combinations containing it.
+-- A new competitor changes the whole cooker, even for a cached miss.
+local sweet={"honey","honey","honey","berries"}
+local bland={"twigs","twigs","twigs","twigs"}
+recipes.otherpot={wetgoop=recipes.cookpot.wetgoop}
+local other=Oracle.Outcomes("otherpot",bland)
+local original=Oracle.Outcomes("cookpot",bland)
+assert(Oracle.Outcomes("cookpot",sweet)[1].name=="taffy")
+ingredients.honey.tags.sweetener=.5
+now=now+1
+assert(Oracle.Known("cookpot",sweet)==nil and Oracle.Known("cookpot",bland)==original)
+assert(Oracle.Outcomes("cookpot",sweet)[1].name=="wetgoop")
+recipes.cookpot.extra={name="extra",priority=2,test=function()return true end}
+now=now+1
+assert(Oracle.Known("cookpot",bland)==nil and Oracle.Known("otherpot",bland)==other)
+assert(Oracle.Outcomes("cookpot",bland)[1].name=="extra")
+recipes.cookpot.extra.test=function()return false end
+now=now+1
+assert(Oracle.Outcomes("cookpot",bland)[1].name=="wetgoop")
 print("cook_solver ok")

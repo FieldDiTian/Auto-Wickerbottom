@@ -16,7 +16,11 @@ local function camp()
             local x, _, z = entity.Transform:GetWorldPosition()
             local nearby = TheSim:FindEntities(x, 0, z, 18, {"structure"}, {"INLIMBO"})
             local points = weights[entity.prefab] + #nearby
-            if not score or points > score or points == score and (x < bestX or x == bestX and z < bestZ) then
+            -- A lone worldgen piece (an abandoned crock pot with recipe
+            -- cards) is not a camp: a camp has two base structures.
+            local kinds = 0
+            for _, v in ipairs(nearby) do if weights[v.prefab] then kinds = kinds + 1 end end
+            if kinds >= 2 and (not score or points > score or points == score and (x < bestX or x == bestX and z < bestZ)) then
                 best, score, bestX, bestZ = entity, points, x, z
             end
         end

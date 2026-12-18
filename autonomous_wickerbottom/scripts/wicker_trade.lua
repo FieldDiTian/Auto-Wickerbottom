@@ -83,7 +83,7 @@ local function safeJourney(h,home,destination,lane)
     return Routes.Daylight(total),eta,total
 end
 
-local function offer(h,s,recipient,id,place,outing,forFood)
+local function offer(h,s,recipient,id,place,outing,forFood,choices)
     local kind=KINDS[id]
     local destination=place or recipient:GetPosition()
     local dist=h.actor:GetPosition():Dist(destination)
@@ -110,13 +110,16 @@ local function offer(h,s,recipient,id,place,outing,forFood)
         local keep=h:reserved(v.prefab)
         if id=="gold_trade" then keep=math.max(keep,h:target("bird_egg",2)) end
         if (s.counts[v.prefab] or 0)<=keep then return end
-        lots[#lots+1]={item=v,carried=own==true,fresh=food:GetPercent()}
+        local rank=kind.input and 1 or require("robot/knowledge").InputRank("side_play_bird_egg",v.prefab)
+        lots[#lots+1]={item=v,carried=own==true,fresh=food:GetPercent(),rank=rank}
     end)
     table.sort(lots,function(a,b)
         if a.carried~=b.carried then return a.carried end
-        return a.fresh<b.fresh
+        if a.fresh~=b.fresh then return a.fresh<b.fresh end
+        if a.rank~=b.rank then return a.rank<b.rank end
+        return a.item.GUID<b.item.GUID
     end)
-    local prep
+    local prep,ready
     for _,o in ipairs(options) do
         if not o.lane or Routes.Daylight(o.total) then
             local eta=o.eta+2
@@ -129,54 +132,75 @@ local function offer(h,s,recipient,id,place,outing,forFood)
                         reason=id=="bird_trade" and "perishable monster meat for eggs" or "surplus eggs for needed gold",
                         urgency=id=="bird_trade" and 72+(1-lot.fresh)*12 or 58,tier=id=="bird_trade" and 2 or 1}
                     local provisions=o.lane and s.rationPlan and s.rationPlan(o.total,plan)
-                    if not provisions or provisions.kind=="ready" then return plan end
-                    if not prep and (provisions.kind=="fetch" or provisions.kind=="cook") then prep=plan end
+                    if not provisions or provisions.kind=="ready" then
+                        if not choices then return plan,lots end
+                        plan.routePenalty=math.max(0,(o.score or 0)-(o.total or eta))
+                        choices[#choices+1]=plan
+                        ready=ready or plan
+                        -- The first viable lot of this prefab/carriage class
+                        -- has the least freshness. Do not exchange fresher
+                        -- units of the same stack type for a cheaper route.
+                    elseif not prep and (provisions.kind=="fetch" or provisions.kind=="cook") then prep=plan end
                 end
             end
         end
     end
-    return prep
+    return ready or prep,lots
 end
 
 -- Remember a live caged bird while working around the camp. Only meat the
 -- native trader actually accepts can be counted as a source of meals.
-function Trade.FoodCage(h,home)
+local function cages(h,home)
     local a=h.actor
-    local function usable(v)
-        if not v or not v:IsValid() or v.prefab~="birdcage" or v:GetPosition():DistSq(home)>72^2 or not h:available(v) then return end
-        local bird=v.components.occupiable and v.components.occupiable:GetOccupant()
-        return bird and not bird:HasTag("bird_mutant") and not bird:HasTag("bird_mutant_rift")
-    end
-    if usable(h.foodCage) then return h.foodCage end
-    if h.nextCageScan and h.nextCageScan>GetTime() then return end
     local p=a:GetPosition()
-    h.nextCageScan=GetTime()+3
-    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,48,{"cage"},EXCLUDE)) do
-        if usable(v) then h.foodCage=v;return v end
+    local rows,known={},{}
+    local function add(v)
+        if not v or known[v] or not v:IsValid() or v.prefab~="birdcage"
+            or v:GetPosition():DistSq(home)>72^2 or not h:available(v) then return end
+        if require("robot/causes").Bird(v)=="bird_egg" and require("wicker_dark").WorkAccess(a,v) then
+            rows[#rows+1]=v
+            known[v]=true
+        end
     end
+    add(h.foodCage)
+    for _,v in ipairs(h.nearby or {}) do if v.prefab=="birdcage" then add(v) end end
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,48,{"cage"},EXCLUDE)) do add(v) end
+    return rows
+end
+
+function Trade.FoodCage(h,home)
+    -- A discovery hint only. Never constrain the next census to this cage.
+    h.foodCage=cages(h,home)[1]
+    return h.foodCage
 end
 
 function Trade.FoodExchange(h,s)
     local retry=TheWorld.components.wicker_survivor.exchangeRetry
     if retry and (retry.bird_trade or 0)>time() then return end
-    local cage=Trade.FoodCage(h,s.home)
-    if not cage or not require("wicker_dark").WorkAccess(h.actor,cage) then return end
-    local plan=offer(h,s,cage,"bird_trade",nil,nil,true)
-    if plan then
-        plan.forFood,plan.tier,plan.urgency,plan.reason=true,4,92,"feed the caged bird for a personal meal"
-        return plan
+    local variants={}
+    for _,cage in ipairs(cages(h,s.home)) do
+        offer(h,s,cage,"bird_trade",nil,nil,true,variants)
     end
+    if #variants==0 then return end
+    for _,v in ipairs(variants) do
+        v.forFood,v.tier,v.urgency,v.reason=true,4,92,"feed the caged bird for a personal meal"
+    end
+    local plan={}
+    for k,v in pairs(variants[1]) do plan[k]=v end
+    plan.variants=variants
+    return plan
 end
 
 function Trade.FoodInput(h,home,item)
     if not MEAT[item.prefab] then return false end
-    local cage=Trade.FoodCage(h,home)
-    return cage and canGive(h,cage,item)
+    for _,v in ipairs(cages(h,home)) do if canGive(h,v,item) then return true end end
+    return false
 end
 
 function Trade.Observe(h,s)
     local state=TheWorld.components.wicker_survivor
     local trip=state.exchange
+    s.tradeChoices={}
     local king=Trade.Remember(h)
     local wantsGold=s.home and (s.counts.goldnugget or 0)<h:target("goldnugget",6)
     local scouting=state.kingSurvey and state.kingSurvey.trip
@@ -191,7 +215,7 @@ function Trade.Observe(h,s)
         elseif (s.counts.goldnugget or 0)>=h:target("goldnugget",6) then why="gold target already met"
         elseif trip.cancelCause then why=trip.cancelCause
         else
-            local nextStep=offer(h,s,king,"gold_trade",p,trip)
+            local nextStep=offer(h,s,king,"gold_trade",p,trip,nil,s.tradeChoices)
             if nextStep and nextStep.carried then return nextStep end
             why="trade, travel time or cargo no longer viable"
         end
@@ -220,19 +244,21 @@ function Trade.Observe(h,s)
     local delays=state.exchangeRetry or {}
     local known=state.pigKing
     if not scouting and wantsGold and eggs>keep and known and (not king or h:available(king)) and (delays.gold_trade or 0)<=time() then
-        local nextLeg=offer(h,s,king,"gold_trade",Vector3(known.x,0,known.z))
+        local nextLeg=offer(h,s,king,"gold_trade",Vector3(known.x,0,known.z),nil,nil,s.tradeChoices)
         if nextLeg then return nextLeg end
     end
     if (wantsEggs or wantsGold and eggs<=keep) and (delays.bird_trade or 0)<=time()
         and ((s.counts.monstermeat or 0)>0 or (s.counts.cookedmonstermeat or 0)>0) then
+        local preview
         for _,v in ipairs(h.nearby) do
             if v.prefab=="birdcage" and h:available(v) then
-                local plan=offer(h,s,v,"bird_trade")
-                if plan then
-                    plan.forGold=wantsGold and known~=nil and eggs>=keep and not scouting
-                    return plan
-                end
+                local plan=offer(h,s,v,"bird_trade",nil,nil,nil,s.tradeChoices)
+                preview=preview or plan
             end
+        end
+        if preview then
+            for _,plan in ipairs(s.tradeChoices) do plan.forGold=wantsGold and known~=nil and eggs>=keep and not scouting end
+            return preview
         end
     end
     return survey()
@@ -242,7 +268,7 @@ local function finish(state,trip,ok,reason)
     print(string.format("[Wickerbot] EXCHANGE %s %s input=%s spent=%d received=%d reason=%s",
         trip.id,ok and "completed" or "unresolved",trip.input,trip.spent or 0,trip.received or 0,reason))
     state.exchangeRetry=state.exchangeRetry or {}
-    state.exchangeRetry[trip.id]=time()+(ok and 1 or 60)
+    state.exchangeRetry[trip.id]=time()+(ok and (trip.forFood and 0 or 1) or 60)
     if trip.lane then
         local model=TheWorld.components.wicker_experience
         if ok and not trip.disrupted and trip.leftHome and Routes.TookPath(trip.lane) then
@@ -285,7 +311,19 @@ local function collect(h,s,state,trip)
         if trip.homeX and (trip.homeX~=s.home.x or trip.homeZ~=s.home.z) then trip.disrupted=true end
         if s.homeDistance<=8 then return finish(state,trip,not trip.cancelCause,trip.cancelCause or "reward brought home") end
         local dest=Vector3(trip.x,0,trip.z)
-        local route=Routes.Options(h,s.home,dest,trip,true)[1]
+        local lanes=Routes.Options(h,s.home,dest,trip,true)
+        local route=lanes[1]
+        if s.world then
+            local rows={}
+            for _,v in ipairs(lanes) do
+                local point=v.lane.points[v.lane.back or 0] or s.home
+                rows[#rows+1]={id=v.lane.key,kind="return",action="WALKTO",name="hearth",point=point,
+                    distance=0,seconds=v.eta,penalty=math.max(0,v.score-v.eta),route=v}
+            end
+            local chosen,status=require("robot/methods").Select(h,s,"trade_home",rows)
+            if status=="budget" then return "continue" end
+            route=chosen and chosen.route
+        end
         if not route then return false,"waiting for a safe route home from the Pig King",4 end
         trip.lane=route.lane
         return Routes.Walk(h,trip,true,s.home)
@@ -335,9 +373,18 @@ local function collect(h,s,state,trip)
     end
     local total,items=loose(kind.output,trip.x,trip.z)
     if total>trip.beforeGround then
+        if s.world then
+            local choice,status=require("robot/exchange").Payout(h,s,trip,kind.output,items,total-trip.beforeGround)
+            if status=="budget" then return "continue" end
+            items=choice and {choice} or {}
+        end
         for _,v in ipairs(items) do
             local before=bag(h,kind.output)
-            if h:pickup(v,nil,function(gained)
+            local function stillOwed()
+                return state.exchange==trip and trip.received<trip.expected
+                    and loose(kind.output,trip.x,trip.z)>trip.beforeGround
+            end
+            if h:pickup(v,stillOwed,function(gained)
                 -- A merged ground pile can contain gold that was already there.
                 trip.received=trip.received+math.min(gained,trip.expected-trip.received,total-trip.beforeGround)
                 print(string.format("[Wickerbot] EXCHANGE_COLLECT %s before=%d gained=%d",kind.output,before,gained))
@@ -362,7 +409,7 @@ function Trade.Work(h,s,plan)
     if not item or not item:IsValid() then return false end
     if not plan.carried then
         local function eligible(x)
-            if v and not canGive(h,v,x) then return false end
+            if plan.selected and x~=item or v and not canGive(h,v,x) then return false end
             return plan.id=="bird_trade" and (plan.forFood or x.components.perishable:GetPercent()<=.5)
                 or plan.id=="gold_trade" and x.components.tradable and (x.components.tradable.goldvalue or 0)>0 and enoughTime(h.actor,x,plan.eta)
         end
@@ -413,9 +460,18 @@ function Trade.Work(h,s,plan)
     end
     if outing and outing.lane and trip.lane and outing.lane.key~=trip.lane.key then trip.disrupted=true end
     local function eligible()
+        if not item:IsValid() or item.components.inventoryitem:GetGrandOwner()~=h.actor then return false end
+        if plan.id=="bird_trade" and ((h:counts()[item.prefab] or 0)<=h:reserved(item.prefab)
+            or require("robot/causes").Bird(v)~="bird_egg") then return false end
         if plan.needsMeal and (require("wicker_food_policy").NeedsFood(h.actor,h)~=plan.needsMeal
             or require("robot/causes").Bird(v)~="bird_egg"
             or (h:counts()[item.prefab] or 0)<=h:reserved(item.prefab)) then return false end
+        if plan.mealStock then
+            local counts=h:counts()
+            for name,n in pairs(plan.mealStock) do
+                if (counts[name] or 0)-h:reserved(name)~=n then return false end
+            end
+        end
         if not canGive(h,v,item) then return false end
         if plan.id=="gold_trade" then
             local safe,eta,total=safeJourney(h,s.home,p,trip.lane)
@@ -427,8 +483,11 @@ function Trade.Work(h,s,plan)
         end
         return true
     end
-    state.exchange=trip
+    local function submitted()
+        state.exchange=trip
+    end
     local sent=h:action(v,ACTIONS.GIVE,item,eligible,function()
+        submitted()
         trip.spent=trip.beforeInput-bag(h,trip.input)
         -- Keep the pre-GIVE ground baseline even when payout spawns in the
         -- same native callback or immediately merges with another stack.
@@ -439,7 +498,7 @@ function Trade.Work(h,s,plan)
         end
         print(string.format("[Wickerbot] EXCHANGE_GIVE %s %s spent=%d",trip.id,trip.input,trip.spent))
         return trip.spent==1
-    end,"GIVE_"..item.prefab)
+    end,"GIVE_"..item.prefab,nil,submitted)
     if not sent then state.exchange=outing end
     return sent
 end

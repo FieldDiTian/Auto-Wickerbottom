@@ -60,7 +60,7 @@ local function belowTarget(h)
     return (h:counts().log or 0)<require("wicker_book_harvest").Goal(h,"log")
 end
 
-function Timber.Scan(h,site)
+function Timber.Scan(h,site,options)
     local best,pending,missing
     local function needsWood()
         if missing==nil then missing=belowTarget(h) end
@@ -76,6 +76,7 @@ function Timber.Scan(h,site)
                 if method=="PICKUP" and not h:canReceive("log") then h:needRoom(v)
                 else
                     local p={entity=v,site=site,method=method,distance=math.sqrt(h.actor:GetDistanceSqToInst(v))}
+                    if options then options[#options+1]=p end
                     if better(p,best) then best=p end
                 end
             end
@@ -84,13 +85,13 @@ function Timber.Scan(h,site)
     return best,pending
 end
 
-function Timber.Observe(h)
+function Timber.Observe(h,options)
     local owner=TheWorld.components.wicker_survivor
     local best
     for id,site in pairs(owner.timberSites or {}) do
         -- Magic growth can take several seconds. Do not retire it mid-spell.
         if not (site.grove and owner.reading and owner.reading.phase~="observed") then
-            local p,pending=Timber.Scan(h,site)
+            local p,pending=Timber.Scan(h,site,options)
             if p and better(p,best) then best=p end
             if not pending then owner.timberSites[id]=nil end
         end
@@ -105,6 +106,10 @@ function Timber.Work(h,p)
             and require("wicker_field_safety").SafeAt(h.actor,v:GetPosition())
     end
     if method=="PICKUP" then return h:pickup(v,needed,nil,"COLLECT_FELLED_LOG") end
+    if h.proposal and h.proposal.method=="timber" then
+        local prepared=require("robot/worksite").Material(h,h.proposal,v,needed)
+        if prepared~=nil then return prepared end
+    end
     return h:work(v,ACTIONS[method],method=="DIG" and "shovel" or "axe",needed)
 end
 

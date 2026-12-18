@@ -253,7 +253,7 @@ function Giants.ClaimMarked(hearth,order,center,radius)
     end
 end
 
-function Giants.Observe(house,home,stock,current,full,access,blocked,order)
+function Giants.Observe(house,home,stock,current,full,access,blocked,order,options)
     if not home then return end
     local records=ledger(homeState(house))
     local best,bestWeight
@@ -278,12 +278,16 @@ function Giants.Observe(house,home,stock,current,full,access,blocked,order)
                 if access then reachable,lamp=access(v,loose) end
                 if not reachable and not lamp then
                     if blocked then blocked(row.plot) end
-                elseif not best or localPlot and not best.continuing or localPlot==best.continuing and
-                    (weight>bestWeight or weight==bestWeight and v.GUID<best.entity.GUID) then
-                    best={processing=row.processing,plot=row.plot,continuing=localPlot,lamp=lamp,action=loose and "collect_giant" or "open_giant",entity=v,tile=pos,distance=d,urgent=true,
-                        urgency=loose and 95 or 89,eta=loose and 2 or 5,
+                else
+                    local pick={processing=row.processing,plot=row.plot,continuing=localPlot,lamp=lamp,
+                        action=loose and "collect_giant" or "open_giant",entity=v,tile=pos,distance=d,urgent=true,
+                        carried=not loose and belongs(house,v),urgency=loose and 95 or 89,eta=loose and 2 or 5,
                         reason=loose and "collect the opened harvest" or "open the bot's giant crop for food"}
-                    bestWeight=weight
+                    if options then options[#options+1]=pick end
+                    if not best or localPlot and not best.continuing or localPlot==best.continuing and
+                        (weight>bestWeight or weight==bestWeight and v.GUID<best.entity.GUID) then
+                        best,bestWeight=pick,weight
+                    end
                 end
             end
         end

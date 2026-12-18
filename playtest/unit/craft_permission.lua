@@ -50,6 +50,9 @@ local h={actor=a}
 assert(policy.Check({actor=p},{name="torch"}))
 assert(not builder:DoBuild("eye_recipe") and paid==0 and shown[1]:find("眼球伞"))
 local first=s._craftQuestion.id
+assert(policy.Waiting(h,"eyebrellahat") and policy.Waiting(h,"torch"))
+s.craftPermissions={axe=1}
+assert(not policy.Waiting(h,"axe") and not policy.Waiting({actor=p},"axe"))
 assert(not builder:DoBuild("torch") and #shown==1)
 say("1","another")
 say("1",nil,true)

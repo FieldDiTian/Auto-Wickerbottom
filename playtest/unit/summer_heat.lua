@@ -51,8 +51,10 @@ function inv:MoveItemFromCountOfSlot(i,who,n)
     assert(who==box and n==1)
     slots[4]=bag[i];bag[i]=nil;slots[4].components.inventoryitem.owner=box;room=true
 end
+local serial=0
 local function stone(temp,owner)
-    local v={prefab="heatrock",live=true,components={temperature={GetCurrent=function()return temp end},
+    serial=serial+1
+    local v={GUID=serial,prefab="heatrock",live=true,components={temperature={GetCurrent=function()return temp end},
         inventoryitem={owner=owner,GetGrandOwner=function(ii)return ii.owner end}}}
     function v:IsValid()return self.live end
     -- The native getter evaluates the relative range and updates IsEndothermic.

@@ -206,8 +206,13 @@ def dedicated_bundle(app, run):
     private = run / "WickerDedicated.app/Contents"
     (private / "MacOS").mkdir(parents=True)
     (private / "mods").mkdir()
-    for directory in ("Library", "Resources"):
-        (private / directory).symlink_to(contents / directory, target_is_directory=True)
+    (private / "Resources").symlink_to(contents / "Resources", target_is_directory=True)
+    # The private headless app has a different signing identity. Keep
+    # matching local copies of its dependencies. Never sign a Steam link.
+    libraries = private / "Library"
+    shutil.copytree(contents / "Library", libraries, symlinks=False)
+    for library in libraries.glob("*.dylib"):
+        subprocess.run(["codesign", "--force", "--sign", "-", str(library)], check=True)
     # DST resolves ../mods from data. Share the assets inside that directory.
     (private / "data").mkdir()
     for source in (contents / "data").iterdir():

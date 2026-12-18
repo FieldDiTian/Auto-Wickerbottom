@@ -179,7 +179,7 @@ function Partial.Return(actor,pot,row,valid)
     return moved,moved==#starting and s.partialPots[tostring(pot.GUID)]~=row
 end
 
-function Partial.Observe(h,home)
+function Partial.Observe(h,home,options)
     local s=state(h.actor)
     if not s or not next(s.partialPots or {}) then return end
     local best,distance,blocked
@@ -191,7 +191,9 @@ function Partial.Observe(h,home)
             for _,e in ipairs(owned) do
                 if returnable(h,e) then
                     local d=math.sqrt(h.actor:GetDistanceSqToInst(pot))
-                    if not best or d<distance then best,distance={entity=pot,row=row.id,distance=d},d end
+                    local candidate={entity=pot,row=row.id,distance=d}
+                    if options then options[#options+1]=candidate end
+                    if not best or d<distance then best,distance=candidate,d end
                     break
                 elseif not e.item.components.inventoryitem.islockedinslot then blocked=blocked or e.item end
             end

@@ -1,0 +1,500 @@
+{
+  "abomination": {
+    "bombs": 120,
+    "books": [],
+    "food": {
+      "dragonpie": 38,
+      "vegstinger": 12,
+      "wormlight": 6
+    },
+    "kit": [
+      "sword_lunarplant",
+      "armor_voidcloth",
+      "armor_voidcloth",
+      "voidclothhat",
+      "voidclothhat",
+      "orangestaff"
+    ],
+    "scene": "autumn",
+    "seed": "1282457320",
+    "worn": [
+      "lunarplanthat",
+      "armor_voidcloth",
+      "orangestaff"
+    ]
+  },
+  "beequeen": {
+    "books": [],
+    "darts": 240,
+    "food": {
+      "dragonpie": 20,
+      "watermelonicle": 12,
+      "wormlight": 4
+    },
+    "kit": [
+      "hammer",
+      "cane",
+      "panflute",
+      "panflute",
+      "lunarplanthat",
+      "ruinshat",
+      "ruinshat",
+      "ruinshat",
+      "ruinshat",
+      "ruinshat",
+      "ruinshat",
+      "ruinshat",
+      "ruinshat",
+      "ruinshat"
+    ],
+    "scene": "autumn",
+    "seed": "1156347277",
+    "worn": [
+      "krampus_sack",
+      "ruinshat",
+      "hambat"
+    ]
+  },
+  "charlie_boss": {
+    "bombs": 160,
+    "books": [],
+    "food": {
+      "dragonpie": 38,
+      "leafymeatsouffle": 20,
+      "wormlight": 6
+    },
+    "kit": [
+      "sword_lunarplant",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidclothhat",
+      "orangestaff"
+    ],
+    "scene": "autumn",
+    "seed": "583296185",
+    "worn": [
+      "lunarplanthat",
+      "armor_voidcloth",
+      "orangestaff"
+    ]
+  },
+  "crabking": {
+    "books": [],
+    "darts": 200,
+    "food": {
+      "dragonpie": 16,
+      "vegstinger": 6,
+      "wormlight": 3
+    },
+    "kit": [
+      "hermit_pearl",
+      "greengem",
+      "greengem",
+      "greengem",
+      "greengem",
+      "greengem",
+      "greengem",
+      "greengem",
+      "greengem",
+      "oar_driftwood",
+      "minerhat",
+      "panflute",
+      "ruinshat",
+      "ruinshat",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch"
+    ],
+    "scene": "mixed",
+    "seed": "862013310",
+    "worn": [
+      "backpack",
+      "ruinshat",
+      "goldenpickaxe"
+    ]
+  },
+  "daywalker": {
+    "books": [],
+    "darts": 120,
+    "food": {
+      "cactus_meat_cooked": 12,
+      "dragonpie": 20,
+      "green_cap": 8,
+      "wormlight": 4
+    },
+    "kit": [
+      "multitool_axe_pickaxe",
+      "cane",
+      "ruinshat",
+      "ruinshat",
+      "armorruins"
+    ],
+    "scene": "summer",
+    "seed": "999021411",
+    "worn": [
+      "armorruins",
+      "minerhat",
+      "hambat"
+    ]
+  },
+  "daywalker2": {
+    "books": [],
+    "darts": 140,
+    "food": {
+      "cactus_meat_cooked": 12,
+      "dragonpie": 20,
+      "wormlight": 4
+    },
+    "kit": [
+      "minerhat",
+      "cane",
+      "ruinshat",
+      "ruinshat",
+      "armorruins"
+    ],
+    "scene": "autumn",
+    "seed": "1841147103",
+    "worn": [
+      "armorruins",
+      "ruinshat",
+      "hambat"
+    ]
+  },
+  "dragonfly": {
+    "books": [],
+    "food": {
+      "dragonpie": 20,
+      "watermelonicle": 12
+    },
+    "kit": [
+      "cane",
+      "panflute",
+      "icestaff",
+      "minerhat",
+      "nightsword",
+      "nightsword",
+      "armorruins",
+      "armorruins",
+      "armorruins",
+      "ruinshat",
+      "ruinshat"
+    ],
+    "scene": "autumn",
+    "seed": "1000333453",
+    "worn": [
+      "armorruins",
+      "ruinshat",
+      "hambat"
+    ]
+  },
+  "fuelweaver": {
+    "books": [],
+    "food": {
+      "perogies": 18,
+      "vegstinger": 28
+    },
+    "kit": [
+      "sword_lunarplant",
+      "sword_lunarplant",
+      "sword_lunarplant",
+      "armorruins",
+      "lunarplanthat",
+      "armorruins",
+      "lunarplanthat",
+      "cane",
+      "purpleamulet",
+      "staff_lunarplant",
+      "staff_lunarplant",
+      "staff_lunarplant",
+      "staff_lunarplant"
+    ],
+    "scene": "baseline",
+    "seed": "198725085"
+  },
+  "malbatross": {
+    "books": [],
+    "darts": 80,
+    "food": {
+      "dragonpie": 16,
+      "vegstinger": 6
+    },
+    "kit": [
+      "oceanfishingrod",
+      "oar_driftwood",
+      "boatpatch",
+      "boatpatch",
+      "boatpatch",
+      "armorruins",
+      "ruinshat",
+      "minerhat"
+    ],
+    "scene": "mixed",
+    "seed": "1401787230",
+    "worn": [
+      "armorruins",
+      "ruinshat",
+      "hambat"
+    ]
+  },
+  "mutateddeerclops": {
+    "books": [
+      "book_sleep"
+    ],
+    "food": {
+      "perogies": 30
+    },
+    "kit": [
+      "hambat",
+      "nightsword",
+      "armorruins",
+      "ruinshat",
+      "armorruins",
+      "ruinshat",
+      "cane",
+      "lantern",
+      "firestaff",
+      "firestaff"
+    ],
+    "scene": "baseline",
+    "seed": "1040035467"
+  },
+  "sharkboi": {
+    "books": [],
+    "darts": 120,
+    "food": {
+      "dragonpie": 20,
+      "vegstinger": 10
+    },
+    "kit": [
+      "oceanfishingrod",
+      "armorruins",
+      "ruinshat",
+      "orangestaff",
+      "orangestaff",
+      "minerhat"
+    ],
+    "scene": "winter",
+    "seed": "1770783753",
+    "worn": [
+      "armorruins",
+      "ruinshat",
+      "hambat"
+    ]
+  },
+  "toadstool": {
+    "bombs": 20,
+    "books": [],
+    "darts": 20,
+    "food": {
+      "gunpowder": 240,
+      "jellybean": 10,
+      "wormlight": 8
+    },
+    "kit": [
+      "multitool_axe_pickaxe",
+      "cane",
+      "icestaff",
+      "torch",
+      "panflute"
+    ],
+    "scene": "autumn",
+    "seed": "551882787",
+    "worn": [
+      "armor_lunarplant",
+      "lunarplanthat",
+      "sword_lunarplant"
+    ]
+  },
+  "toadstool_dark": {
+    "bombs": 40,
+    "books": [],
+    "darts": 20,
+    "food": {
+      "gunpowder": 492,
+      "jellybean": 10,
+      "lunarplant_kit": 10,
+      "wormlight": 8
+    },
+    "kit": [
+      "canary_poisoned",
+      "multitool_axe_pickaxe",
+      "cane",
+      "icestaff",
+      "torch",
+      "panflute",
+      "panflute",
+      "panflute",
+      "panflute",
+      "panflute"
+    ],
+    "scene": "spring",
+    "seed": "880583515",
+    "worn": [
+      "krampus_sack",
+      "lunarplanthat",
+      "sword_lunarplant"
+    ]
+  },
+  "towers": {
+    "books": [],
+    "food": {
+      "dragonpie": 12,
+      "gunpowder": 160,
+      "jellybean": 4,
+      "wormlight": 10
+    },
+    "kit": [
+      "security_pulse_cage_full",
+      "security_pulse_cage_full",
+      "security_pulse_cage_full",
+      "security_pulse_cage_full",
+      "torch",
+      "cane"
+    ],
+    "scene": "autumn",
+    "seed": "59444953",
+    "worn": [
+      "armor_voidcloth",
+      "lunarplanthat",
+      "sword_lunarplant"
+    ]
+  },
+  "twins": {
+    "books": [],
+    "darts": 180,
+    "food": {
+      "dragonpie": 36
+    },
+    "kit": [
+      "cane",
+      "lunarplanthat",
+      "panflute",
+      "panflute",
+      "panflute"
+    ],
+    "scene": "rocks",
+    "seed": "1202019005",
+    "worn": [
+      "lunarplanthat",
+      "armorruins",
+      "hambat"
+    ]
+  },
+  "wagboss_robot": {
+    "assembled_chain": {
+      "bombs": 160,
+      "books": [],
+      "food": {
+        "dragonpie": 40,
+        "vegstinger": 20,
+        "voidcloth_kit": 10
+      },
+      "kit": [
+        "gestalt_cage_filled1",
+        "gestalt_cage_filled2",
+        "gestalt_cage_filled2",
+        "gestalt_cage_filled2",
+        "gestalt_cage_filled2",
+        "gestalt_cage_filled2",
+        "gestalt_cage_filled3",
+        "armor_voidcloth",
+        "cane",
+        "orangestaff",
+        "orangestaff",
+        "orangestaff"
+      ],
+      "scene": "spring",
+      "seed": "102560205",
+      "worn": [
+        "backpack",
+        "voidclothhat",
+        "sword_lunarplant"
+      ]
+    },
+    "bombs": 120,
+    "books": [],
+    "food": {
+      "dragonpie": 40,
+      "vegstinger": 20,
+      "voidcloth_kit": 10
+    },
+    "kit": [
+      "ruinshat",
+      "sword_lunarplant",
+      "cane",
+      "orangestaff",
+      "orangestaff"
+    ],
+    "scene": "autumn",
+    "seed": "965097280",
+    "worn": [
+      "armor_voidcloth",
+      "ruinshat",
+      "sword_lunarplant"
+    ]
+  },
+  "worm_boss": {
+    "books": [],
+    "darts": 80,
+    "food": {
+      "dragonpie": 20,
+      "wormlight": 6
+    },
+    "kit": [
+      "cane"
+    ],
+    "scene": "autumn",
+    "seed": "2146893174",
+    "worn": [
+      "armor_lunarplant",
+      "lunarplanthat",
+      "sword_lunarplant"
+    ]
+  },
+  "worm_boss_shadow": {
+    "books": [],
+    "darts": 140,
+    "food": {
+      "dragonpie": 20,
+      "jellybean": 4,
+      "wormlight": 6
+    },
+    "kit": [
+      "thurible",
+      "armor_voidcloth",
+      "lunarplanthat"
+    ],
+    "scene": "spring",
+    "seed": "1984783273",
+    "worn": [
+      "armor_voidcloth",
+      "lunarplanthat",
+      "sword_lunarplant"
+    ]
+  }
+}

@@ -393,7 +393,7 @@ local function locations(house,s,name,emergency)
     return result
 end
 
-local function growthCandidate(house,s,name,entry)
+local function growthCandidate(house,s,name,entry,sites)
     local r=rules[name]
     local actor=house.actor
     if not r or not Growth.IsFamily(r.family) or not s.home or actor:HasTag("playerghost") or s.danger
@@ -425,14 +425,16 @@ local function growthCandidate(house,s,name,entry)
                 if growth.coverage~=best.growth.coverage then better=growth.coverage>best.growth.coverage
                 elseif reliable~=previous then better=reliable end
             end
-            if better then
+            if better or sites then
                 local products={}
                 for product,n in pairs(growth.expected) do products[#products+1]=product.." +"..n end
                 table.sort(products)
                 local reason="accelerate "..table.concat(products,", ")
                 if growth.coverage then reason=reason.." across "..growth.coverage.." growable plants" end
-                best={name=name,entity=entry.item,owner=owner,point=p,growth=growth,
+                local choice={name=name,entity=entry.item,owner=owner,point=p,growth=growth,
                     score=score,tier=1,urgency=urgency,distance=distance,reason=reason}
+                if better then best=choice end
+                if sites then sites[#sites+1]=choice end
             end
         end
     end
@@ -440,11 +442,11 @@ local function growthCandidate(house,s,name,entry)
 end
 
 -- Estimate the effect of an existing physical book before spending a use.
-local function useCandidate(house,s,name,entry,emergency)
+local function useCandidate(house,s,name,entry,emergency,sites)
     local rule=rules[name]
     if not rule or not house.actor.components.reader or not Books.HasSpareUse(entry.item)
         or house.bookRetry and (house.bookRetry[name] or 0)>GetTime() then return end
-    if Growth.IsFamily(rule.family) then return growthCandidate(house,s,name,entry) end
+    if Growth.IsFamily(rule.family) then return growthCandidate(house,s,name,entry,sites) end
     local best
     for _,p in ipairs(locations(house,s,name,emergency)) do
         local urgency,reason,tier,followup=evaluate(house,s,name,p)
@@ -456,18 +458,27 @@ local function useCandidate(house,s,name,entry,emergency)
                 distance=math.max(distance,origin:Dist(source)+source:Dist(p))
             end
             local score=urgency-distance*.2
-            if not best or score>best.score then
-                best={entity=entry.item,owner=entry.owner,point=p,urgency=urgency,tier=tier,
-                    distance=distance,reason=reason,score=score,followup=followup}
-            end
+            local choice={entity=entry.item,owner=entry.owner,point=p,urgency=urgency,tier=tier,
+                distance=distance,reason=reason,score=score,followup=followup}
+            if not best or score>best.score then best=choice end
+            if sites then sites[#sites+1]=choice end
         end
     end
     return best
 end
 
+local function describeCast(p,actor,order)
+    local item=p.entity
+    local uses=item.components.finiteuses
+    p.costUses=1+math.max(0,uses.consumption and uses.consumption[ACTIONS.READ] or 0)
+    p.sanity=Books.RequiredSanity(item,actor,order)
+    return p
+end
+
 local function choose(house,s,emergency)
     if house.actor:HasTag("playerghost") then return end
     local candidates={}
+    if not emergency then s.bookOptions={} end
     local prep,prepRank
     local loans=Shelf.Loans(house)
     local returning
@@ -478,27 +489,34 @@ local function choose(house,s,emergency)
         local family=rules[name].family
         if not emergency or s.danger=="pursuit" and family=="sleep" or s.danger=="dark" and family=="light"
             or (s.danger=="hot" or s.danger=="cold") and family=="temperature" then
-            local candidate=useCandidate(house,s,name,entry,emergency)
-            if candidate and (not returning or emergency or candidate.tier>=3)
-                and not (s.pendingBookHarvest and candidate.growth)
-                and (emergency or house.actor:GetPosition():DistSq(candidate.point)<=2.25
-                    or require("wicker_dark").WorkAccess(house.actor,nil,candidate.point)) then
-                -- Urgent life/fire/cold effects outrank routine demand. Of the
-                -- everyday books, prefer harvests we can actually use.
-                local priority=candidate.tier>=3 and 3 or candidate.growth and 2 or 1
-                local score=candidate.score+(loans[item] and 3 or 0)
-                local value=priority*1000+score
-                if Books.CanRead(item,house.actor) then
-                    local origin=not entry.owner and 3 or entry.owner.prefab=="bookstation" and 2 or 1
-                    local other=candidates[name]
-                    if not other or origin>other.origin or origin==other.origin and (value>other.value
-                        or value==other.value and item.GUID<other.entity.GUID) then
-                        candidate.value,candidate.origin=value,origin
-                        candidates[name]=candidate
+            local sites={}
+            useCandidate(house,s,name,entry,emergency,sites)
+            for _,candidate in ipairs(sites) do
+                if candidate and (not returning or emergency or candidate.tier>=3)
+                    and not (s.pendingBookHarvest and candidate.growth)
+                    and (emergency or house.actor:GetPosition():DistSq(candidate.point)<=2.25
+                        or require("wicker_dark").WorkAccess(house.actor,nil,candidate.point)) then
+                    -- Urgent life/fire/cold effects outrank routine demand. Of the
+                    -- everyday books, prefer harvests we can actually use.
+                    local priority=candidate.tier>=3 and 3 or candidate.growth and 2 or 1
+                    local score=candidate.score+(loans[item] and 3 or 0)
+                    candidate.castScore=score
+                    local value=priority*1000+score
+                    if Books.CanRead(item,house.actor) then
+                        if not emergency then
+                            s.bookOptions[#s.bookOptions+1]=describeCast(candidate,house.actor)
+                        end
+                        local origin=not entry.owner and 3 or entry.owner.prefab=="bookstation" and 2 or 1
+                        local other=candidates[name]
+                        if not other or origin>other.origin or origin==other.origin and (value>other.value
+                            or value==other.value and item.GUID<other.entity.GUID) then
+                            candidate.value,candidate.origin=value,origin
+                            candidates[name]=candidate
+                        end
+                    elseif not emergency and (not prep or value>prepRank) then
+                        local target=Books.RequiredSanity(item,house.actor)
+                        if target and target<=house.actor.components.sanity:GetMaxWithPenalty() then prep,prepRank=target,value end
                     end
-                elseif not emergency and (not prep or value>prepRank) then
-                    local target=Books.RequiredSanity(item,house.actor)
-                    if target and target<=house.actor.components.sanity:GetMaxWithPenalty() then prep,prepRank=target,value end
                 end
             end
         end
@@ -536,11 +554,12 @@ local function routineChoice(house,s)
         and memo.pending==(s.pendingBookHarvest and true or false)
         and (memo.home==nil)==(s.home==nil) and (not memo.home or memo.home:DistSq(s.home)<.01)
         and (not memo.best or stillUsable(house,memo.best)) then
+        s.bookOptions=memo.options
         house.bookSanityTarget=memo.prep
         return memo.best
     end
     local best=choose(house,s,false)
-    house.bookChoice={time=now,best=best,prep=house.bookSanityTarget,home=s.home,
+    house.bookChoice={time=now,best=best,options=s.bookOptions,prep=house.bookSanityTarget,home=s.home,
         pending=s.pendingBookHarvest and true or false}
     return best
 end
@@ -632,7 +651,8 @@ function Books.Work(house,s,plan)
             lastGrowthPoint=p
             growthContext=growthContext or Growth.Context(house,live,r)
             local forecast=Growth.CanStand(actor,p) and Growth.Plan(growthContext,r,p)
-            growthOK=forecast and (not forecast.coverage or Growth.CoversBest(growthContext,r,forecast)) or false
+            growthOK=forecast and (not live.provenance or require("robot/goals").Growth(live,forecast))
+                and (not forecast.coverage or Growth.CoversBest(growthContext,r,forecast)) or false
             return growthOK
         end
         local value,_,_,followup=evaluate(house,live,item.prefab,p)
@@ -712,7 +732,8 @@ function Books.Work(house,s,plan)
             live.counts=house:counts()
             local ctx=Growth.Context(house,live,r)
             castGrowth=Growth.Plan(ctx,r,p)
-            if not castGrowth or castGrowth.coverage and not Growth.CoversBest(ctx,r,castGrowth) then return false end
+            if not castGrowth or live.provenance and not require("robot/goals").Growth(live,castGrowth)
+                or castGrowth.coverage and not Growth.CoversBest(ctx,r,castGrowth) then return false end
             prior=Growth.Capture(r,p,castGrowth)
         else
             if not validAt(p) or r.family=="fish" and not Fishing.CanRead(house,live,p,true) then return false end
@@ -827,8 +848,11 @@ function Books.Order(h,s,order)
         return false,"等候去阅读点的照明 / Waiting for a lit route to the reading position"
     end
     local best,rank
+    local copies={}
     for _,entry in ipairs(collectBooks(h,s)) do
         if entry.item.prefab==order.book and (not entry.owner or Shelf.IsHome(h,entry.owner,s.home)) then
+            copies[#copies+1]=describeCast({entity=entry.item,owner=entry.owner,point=p,order=order,
+                reason="read at the player's marked position"},h.actor,true)
             local cost=entry.owner and 1+h.actor:GetDistanceSqToInst(entry.owner) or 0
             if not best or cost<rank then best,rank=entry,cost end
         end
@@ -847,7 +871,14 @@ function Books.Order(h,s,order)
     end
     if best then
         order.crafting=nil
-        return Books.Work(h,s,{entity=best.item,owner=best.owner,point=p,order=order,reason="read at the player's marked position"})
+        local chosen,status=copies[1]
+        if s.world then
+            chosen,status=require("robot/reading").Select(h,s,copies,order)
+            if not chosen then return status=="budget" and "continue" or false,"rechecking copy and reading point" end
+        else
+            for _,copy in ipairs(copies) do if copy.entity==best.item then chosen=copy;break end end
+        end
+        return Books.Work(h,s,chosen)
     end
     local copy,station=existingCopy(h,s,order.book)
     if copy then

@@ -284,6 +284,13 @@ return function(ui)
     assert(not state.standby)
     ground(8,3)
     run("hunt","Tile cleared")
+    for n,kind in ipairs({"summon_eye","summon_twins","hunt_eye","hunt_twins"}) do
+        ground(8,n+3)
+        local o=check(kind)
+        assert(o.x==ui.cursor.x and o.z==ui.cursor.z)
+        local result,reason=orders.Work(h,{},o)
+        assert(result=="failed" and reason:find("Mark one Terrarium",1,true) and not state.playerOrder)
+    end
     AllPlayers=previousPlayers
     print("PASS every Guide leaf issues the expected real player order and reaches its worker; stack handover, cancellation, status, cookbook and tendencies")
 end

@@ -257,6 +257,30 @@ local emitter={IsValid=yes,IsAsleep=no,Light={IsEnabled=yes,GetCalculatedRadius=
 pit.components.burnable={IsBurning=yes,fxchildren={{components={firefx={light=emitter}}}}}
 h.nearby={pit}
 assert(not survival.PreparationReason(h,here),"a fueled base fire covers the rest of the night")
+do
+    -- Summer trial 2026-12-17: a creature near a fuelled fire at night can
+    -- make the spot "unsafe" for refuge, so the hold lapsed and return_home
+    -- walked into the dark. Actual attacks are survival work; the hold stays.
+    local savedItems,savedState,savedLight=items,TheWorld.state,illumination
+    items={}; TheWorld.state={isnight=true,moonphase="new"}; illumination=yes
+    world[#world+1]=pit; pit.tags.campfire=true; pit.components.fueled.consuming=true
+    local Lit=require("wicker_dark")
+    local ambient=Lit.AmbientLit; Lit.AmbientLit=no
+    local pig=ent("frog",2,{hostile=true}); pig.components.combat={}
+    assert(survival.HoldNightLight(actor),"a lasting fire holds her at night even with a hostile creature nearby")
+    TheWorld.state={isdusk=true}
+    illumination=function(x) return x<4 end
+    assert(survival.KeepDuskLight(actor,Vector3(45,0,0)),"dusk at a lasting fire: do not walk to an unlit home")
+    assert(not survival.KeepDuskLight(actor,Vector3(2,0,0)),"home lies inside the same light: walking there is fine")
+    TheWorld.state={isday=true}
+    assert(not survival.KeepDuskLight(actor,Vector3(45,0,0)),"daytime walks home are not restricted")
+    TheWorld.state={isnight=true,moonphase="new"}; illumination=yes
+    for k,v in ipairs(world) do if v==pig then table.remove(world,k) end end
+    for k,v in ipairs(world) do if v==pit then table.remove(world,k) end end
+    assert(not survival.HoldNightLight(actor) or Lit.AtRainRefuge(actor),"no fire: no hold")
+    pit.tags.campfire=nil; pit.components.fueled.consuming=nil; Lit.AmbientLit=ambient
+    items,TheWorld.state,illumination=savedItems,savedState,savedLight
+end
 emitter.IsAsleep=yes
 assert(survival.PreparationReason(h,here)=="insufficient light for the return trip","fuel without a working light cannot cover the night")
 emitter.IsAsleep=no
@@ -449,3 +473,52 @@ assert(dark.RequiresLight(actor) and select(2,survival.NightWindow(actor))==30)
 TheWorld.state.moonphase="full";TheWorld.HasTag=yes
 assert(dark.RequiresLight(actor),"surface moonlight cannot illuminate a dark cave")
 print("PASS local light, fading emitters, bright storm nights and dark caves")
+
+-- Book-grown produce can be visible beyond a firepit's illuminated area.
+-- Keep the batch when blocked and recheck the same target as the sky fades.
+do
+    world={}
+    local plant=ent("carrot",10,{_inventoryitem=true})
+    plant.GUID=210
+    plant.GetPhysicsRadius=fridge.GetPhysicsRadius
+    plant.components.inventoryitem={}
+    local owner={}
+    local harvest=require("wicker_book_harvest")
+    TheWorld.components.wicker_survivor=owner
+    TheWorld.HasTag=no
+    TheWorld.state={isnight=true,moonphase="new",timeinphase=.5}
+    package.loaded.wicker_giant_harvest={LeaveMixed=no}
+    harvest.Start(owner,{products={carrot=2},targets={{x=10,z=0,prefab="farm_plant_carrot",product="carrot"}}},here,20)
+    local scene={home=here,counts={}}
+    local worker={actor=actor,canReceive=yes,available=yes,reserved=h.reserved,
+        target=function(_,_,n)return n end,counts=function()return {} end}
+    illumination=function(x)return x<2 or x>7 end
+    assert(not harvest.Observe(worker,scene) and owner.bookHarvest,"do not cross darkness or drop the batch")
+    illumination=yes
+    TheWorld.state.timeinphase=.01
+    assert(not harvest.Observe(worker,scene) and owner.bookHarvest,"fading dusk is not permanent light")
+    assert(not dark.WorkAccess(actor,fridge),"ambient light during the fade cannot cover a storage trip")
+    items={torch}
+    local lit,lamp=dark.WorkAccess(actor,fridge)
+    assert(not lit and lamp==torch,"a carried lamp is a prerequisite before leaving the hearth")
+    items={}
+    TheWorld.state={isdusk=true,moonphase="new"}
+    TheWorld.net.components.clock.GetTimeUntilPhase=function()return 3 end
+    assert(not dark.WorkAccess(actor,fridge),"a late dusk trip needs a safe return")
+    TheWorld.net.components.clock.GetTimeUntilPhase=function()return 30 end
+    assert(dark.WorkAccess(actor,fridge),"there is time for the round trip")
+    print("PASS storage and harvest share a fading-light window and lamp prerequisite")
+    TheWorld.state={isday=true}
+    local plan=assert(harvest.Observe(worker,scene))
+    assert(plan.entity==plant)
+    local allowed
+    function worker:pickup(v,check)assert(v==plant);allowed=check;return true end
+    local has=inv.Has
+    inv.Has=function()return false,0 end
+    assert(harvest.Work(worker,scene,plan) and allowed())
+    TheWorld.state={isnight=true,moonphase="new",timeinphase=.5}
+    illumination=function(x)return x<2 or x>7 end
+    assert(not allowed() and owner.bookHarvest,"a lost corridor must cancel the pending pickup")
+    inv.Has=has
+    print("PASS book harvest waits for a lit route, resumes and cancels a stale pickup")
+end

@@ -72,8 +72,10 @@ end
 -- Keep one of this tool or piece of gear in her pack?
 function Use.Keep(h,item)
     local c=item.components
-    -- Away from home there is no chest to fall back on.
-    if not h.materialHome then return true end
+    -- Away from home there is no chest to fall back on; nor at a new home
+    -- before its first chest (wicker_settle): a tool dropped on the ground
+    -- there was crafted again and again (fresh trial 2026-12-17).
+    if not h.materialHome or #(h.stores or {})==0 then return true end
     if Use.InUse(h,item.prefab) or Use.Regular(h,item.prefab) then return true end
     if h.reserved and h:reserved(item.prefab)>0 then return true end
     -- Something to defend herself with, and armor against everything.

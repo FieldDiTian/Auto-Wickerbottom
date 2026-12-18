@@ -1,0 +1,19 @@
+{
+  "_comment": "E05. Development worlds may be studied and tuned against. Acceptance worlds are run only from their original save (--fresh, --until-death) with the mod tree hash recorded; their failures are fixed only after the same cause is reproduced on a development world. plant-demon shares its map with love-lxx-day257, so it is a development world. fresh-dev is a day-1 world generated the same way as the acceptance worlds, so the new-game start can be tuned without looking at them. wild-dev is a day-1 world with no base at all: she scouts, chooses a site and builds the first base herself (wicker_settle). 2026-12-17: a real opening has no base, so the acceptance worlds are wild-a and wild-b (day 1, no base, generated without --base, never run). fresh-a and fresh-b, which carry the withdrawn starter base, moved to development.",
+  "development": [
+    "spring",
+    "summer",
+    "winter",
+    "love-lxx",
+    "love-lxx-day257",
+    "plant-demon",
+    "fresh-dev",
+    "wild-dev",
+    "fresh-a",
+    "fresh-b"
+  ],
+  "acceptance": [
+    "wild-a",
+    "wild-b"
+  ]
+}

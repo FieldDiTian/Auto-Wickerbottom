@@ -73,7 +73,7 @@ local function accessibleStep(h,home,step)
     return n+held>=step.total
 end
 
-function Medicine.Plan(h,s,goal)
+function Medicine.Plan(h,s,goal,rows)
     local actor=h.actor
     if not needs(actor,goal) or s.retreat or s.danger then return end
     local health=actor.components.health
@@ -107,6 +107,7 @@ function Medicine.Plan(h,s,goal)
             and not (h.failedMedicine and h.failedMedicine[v.prefab] and h.failedMedicine[v.prefab]>GetTime()) then
             local option={kind=held and "use" or "fetch",held=held,item=v,name=v.prefab,entity=src,
                 gain=math.min(dose,toSafety),waste=math.max(0,dose-toSafety),distance=dist}
+            if rows then rows[#rows+1]=option end
             if prefer(option,best) then best=option end
         end
     end)
@@ -124,7 +125,7 @@ function Medicine.Plan(h,s,goal)
     -- Let self_meal own the entire cook/harvest/eat sequence. A job
     -- already in progress must not race a separate gland treatment.
     if not goal and best and best.name=="spidergland" and (food or s.home and not s.hounds
-        and require("wicker_cooking").CanHeal(h,health:GetMaxWithPenalty()*.75-health.currenthealth)) then return end
+        and require("wicker_cooking").CanHeal(h,health:GetMaxWithPenalty()*.75-health.currenthealth,s)) then return end
     if not goal and food and (not best or food.gain>=math.min(best.gain,toSafety) and food.distance<=best.distance+2) then return end
     if best then return best end
     if blocked then h:needRoom(blocked);return end
@@ -141,10 +142,14 @@ function Medicine.Plan(h,s,goal)
         if not (h.failedMedicine and (h.failedMedicine[row.name] or 0)>GetTime()) then
             local step=Knowledge.Plan(h,row.name,false,true)
             if step and accessibleStep(h,s.home,step) then
-                return {kind="craft",name=row.name,distance=step.station and actor:GetPosition():Dist(step.station:GetPosition()) or 0}
+                local option={kind="craft",name=row.name,distance=step.station and actor:GetPosition():Dist(step.station:GetPosition()) or 0,
+                    gain=math.min(row.hp,toSafety),waste=math.max(0,row.hp-toSafety),entity=step.station}
+                if not rows then return option end
+                rows[#rows+1]=option
             end
         end
     end
+    return rows and rows[1]
 end
 
 local function watch(actor)
@@ -160,6 +165,13 @@ end
 
 function Medicine.Work(h,s,plan,goal)
     if not plan or not quiet(h,s,goal) then return false end
+    if s.world then
+        local rows,status={}
+        if not Medicine.Plan(h,s,goal,rows) then return false end
+        plan,status=require("robot/recovery").Treatment(h,s,rows)
+        if status=="budget" then return "continue" end
+        if not plan then return false end
+    end
     local actor,item=h.actor,plan.item
     if goal and plan.name=="spidergland" then
         local acted,why,delay,signal=Meals.TryHealingDish(h,goal,not s.home or s.hounds)
@@ -169,8 +181,12 @@ function Medicine.Work(h,s,plan,goal)
         if not quiet(h,s,goal) then return false end
         local pack=TheWorld.components.hounded
         local live={home=s.home,hounds=pack and (pack:GetWarning() or pack:GetAttacking()),counts=h:counts()}
-        local nextPlan=Medicine.Plan(h,live,goal)
-        return nextPlan and nextPlan.kind==plan.kind and nextPlan.name==plan.name and nextPlan.item==item
+        local rows={}
+        if not Medicine.Plan(h,live,goal,rows) then return false end
+        for _,nextPlan in ipairs(rows) do
+            if nextPlan.kind==plan.kind and nextPlan.name==plan.name and nextPlan.item==item then return true end
+        end
+        return false
     end
     if plan.kind=="craft" then
         local step=Knowledge.Plan(h,plan.name,false,true)

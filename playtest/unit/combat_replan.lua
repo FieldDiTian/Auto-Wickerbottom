@@ -64,6 +64,21 @@ for i=1,4 do
     assert((reason~=nil)==(i<4),"a stationary loop must reach normal failure handling")
 end
 assert(not Combat.Replan(h,a,false,"no path"))
+do
+    local Live=require("wicker_commitment_live")
+    local c={key="wagboss_robot"}
+    TheWorld.components.wicker_survivor.commitment=c
+    Live.Bind(c,target)
+    ACTIONS.BLINK={}
+    local interrupted={action=ACTIONS.BLINK,wickerDuelTarget=target}
+    assert(not Combat.Replan(h,interrupted,false,"native action failed"))
+    interrupted.wickerBlinkInterrupted=true
+    assert(Combat.Replan(h,interrupted,false,"native action failed")=="blink interrupted by hit")
+    assert(not Combat.Replan(h,interrupted,false,"timeout"))
+    assert(not Combat.Replan(h,interrupted,true,"native action failed"))
+    TheWorld.components.wicker_survivor.commitment=nil
+    assert(not Combat.Replan(h,interrupted,false,"native action failed"))
+end
 -- A route refusal must not queue another attack on the very next frame.
 token=m:BeginStep("DUEL_STRIKE",nil,0)
 a.action=ACTIONS.ATTACK

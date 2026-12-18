@@ -15,6 +15,10 @@ Drop the Singularity, feed it to a fire pit, incinerate it in a scaled furnace, 
 
 The Singularity’s release point sets the home origin. See [Quick start](../README.md#summon) for recipes and the [Guide](GUIDE.md) for orders and cancellation.
 
+在没有基地的空地上召唤（20 格内少于两件火坑、科学机器、锅、箱子之类的基地建筑）时，她像玩家一样开局：先探图几天，黄昏在哪里就在哪里扎营，记下各处的食物、材料、石头和危险；然后选一处食物和石头都近、危险远的地方搬过去，自己建火坑、科学机器、木箱、烹饪锅和晾肉架，每件建筑都先请求许可。路上会先捡燧石、树枝和草，做出斧头和镐子。在玩家家里召唤时不会这样做。
+
+Released on open ground (fewer than two base structures within 20 units), she opens the game like a player. She scouts for a few days and camps wherever dusk finds her, noting food, materials, stone and dangers. Then she moves to a site with food and stone close and danger far, and builds a fire pit, science machine, chest, crock pot and drying rack, asking permission for each. On the way she picks up flint, twigs and grass for an axe and a pickaxe. A summon into a player's base does none of this.
+
 <a id="crops"></a>
 ## 书架和农田收获 / Bookshelf and harvest
 
@@ -73,9 +77,9 @@ She keeps a ledger of the tools and gear each finished step used. Items used acr
 
 服务器日志中的 `INCIDENT` 记录原版提供的死亡原因和伤害来源，也记录观察到的家园建筑被破坏或烧毁。最近 32 条随世界存档保存。The last 32 incident records are saved with the world.
 
-被追到近处，即使生命值还高，奶奶也会暂停普通指令。被青蛙围住时，她会找能脱身的空隙。遇到多名追兵时，她会先检查岸边有没有路能继续走。脱险后，采荧光果或换肥的指令还在，却没有正在进行的行程时，她会先回营地准备。
+在本地 0.4.0 中，健康的奶奶遇到远处的普通追兵，会把它的位置计入路线成本，继续做你交代的事。对方逼近、开始出招或刚刚打中她时，奶奶会暂停普通指令，交给战斗系统处理。被青蛙围住时，她会找能脱身的空隙。遇到多名追兵时，她会先检查岸边有没有路能继续走。脱险后，采荧光果或换肥的指令还在，却没有正在进行的行程时，她会先回营地准备。
 
-A close pursuit can interrupt an ordinary order even at high health. Wickerbottom looks for a gap between frogs and checks for a way past the shore when several enemies chase her. After escaping, she heads back to camp to prepare if a bulb or manure order is pending and no trip is underway.
+In the local 0.4.0 build, a healthy Wickerbottom factors ordinary distant pursuers into route cost and keeps working. Combat takes over when a pursuer closes in, starts its attack or hits her. She looks for a gap between frogs and checks for a way past the shore when several enemies chase her. After escaping, she heads back to camp to prepare if a bulb or manure order is pending and no trip is underway.
 
 <a id="trips"></a>
 ## 荧光果、换肥和石果 / Light Bulbs, manure and stone fruit

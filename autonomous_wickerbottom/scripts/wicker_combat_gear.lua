@@ -6,15 +6,22 @@
 local Gear={}
 local lights=setmetatable({},{__index=function(_,prefab) return require("wicker_light_gear").IsPrefab(prefab) end})
 
-local function swappable(actor,item)
+local function swappable(actor,item,target)
+    if not Gear.Allowed(item.prefab,target) then return false end
     local eq=item.components.equippable
     if not eq or eq:IsRestricted(actor) then return false end
     local old=actor.components.inventory:GetEquippedItem(eq.equipslot)
     if old==item then return true end
-    if old and (old.components.container or old.components.equippable:ShouldPreventUnequipping()) then return false end
+    if old and (old.components.container and old.prefab~="houndstooth_blowpipe" or old.components.equippable:ShouldPreventUnequipping()) then return false end
+    if eq.equipslot==EQUIPSLOTS.HANDS and old and lights[old.prefab] then
+        local grue=actor.components.grue
+        if (grue and grue.immunity and grue.immunity.lunarplanthat or actor.wormlight and require("wicker_combat_shadow").Lit(actor))
+            and TheWorld.Map and TheWorld.Map.IsPointInCharlieBossArena
+            and TheWorld.Map:IsPointInCharlieBossArena(actor.Transform:GetWorldPosition()) then return true end
+    end
     -- An equipped torch itself makes IsInLight true. Preserve it when the
     -- ambient phase cannot independently support sight.
-    return not (old and lights[old.prefab] and (TheWorld:HasTag("cave") or TheWorld.state.isnight and not require("wicker_dark").Moonlit(actor)))
+    return not (old and lights[old.prefab] and require("wicker_light_gear").Working(old) and (TheWorld:HasTag("cave") or TheWorld.state.isnight and not require("wicker_dark").Moonlit(actor)))
 end
 
 local function wearLeft(actor,w)
@@ -27,21 +34,100 @@ local function wearLeft(actor,w)
     return perHit>0 and math.ceil(f:GetUses()/perHit) or math.huge
 end
 
--- On-attack effects read and found to be only a visual (prefabs/
--- sword_lunarplant OnAttack: hit sparks). Others stay out until checked.
-local cosmeticOnAttack={sword_lunarplant=true}
-local function melee(w,target)
+-- On-attack effects read and found harmless to her (prefabs/
+-- sword_lunarplant OnAttack: hit sparks; prefabs/ruins_bat: a chance of a
+-- shadow tentacle that attacks her target only). Others stay out until
+-- checked. Without the club she fought the Celestial Champion with the
+-- walking cane (fixture: 132 hits of 17).
+local cosmeticOnAttack={sword_lunarplant=true,ruins_bat=true}
+local function melee(w,target,allowHam)
     local c=w.components
     -- The Ham Bat refreshes its damage from freshness on equip and on hit.
     -- The Brightshade worker recomputes its estimate between those hits.
-    local ham=w.prefab=="hambat" and target and target.prefab=="lunarthrall_plant"
+    local ham=w.prefab=="hambat" and (allowHam or target and ( target.prefab=="lunarthrall_plant" or target.prefab=="warg" or target.prefab=="mossling" or target.prefab=="eyeofterror_mini" or target.prefab=="klaus_sack" or target.prefab=="beequeenhivegrown" or target.prefab=="junk_pile_big" or target.prefab=="shadowheart" or target.prefab=="fossil_stalker" or target:HasTag("epic") or target:HasTag("shadowchesspiece") or target:HasTag("chess_moonevent")))
     return c.weapon and c.equippable and c.equippable.equipslot==EQUIPSLOTS.HANDS and not c.projectile
         and not c.weapon.projectile and (not c.weapon.onattack or cosmeticOnAttack[w.prefab] or ham) and (not c.complexprojectile or c.complexprojectile.ismeleeweapon)
         and not c.aoeweapon_leap and not c.aoeweapon_lunge and not w:HasOneOfTags("rangedweapon","lighter","extinguisher")
         and w.prefab~="firestaff" and w.prefab~="orangestaff"
 end
 
-local function canSpend(h,item)
+-- hats.lua gives the wearer protection from the Grue. This does not
+-- illuminate a path or make the helmet a general-purpose lamp.
+function Gear.DarkHelm(actor,item)
+    if not item or item.prefab~="lunarplanthat" or not actor.components.grue then return false end
+    local c=item.components
+    return c.armor and (c.armor.condition or 0)>0 and c.equippable
+        and c.equippable.equipslot==EQUIPSLOTS.HEAD and swappable(actor,item) or false
+end
+
+-- Opening a scripted fight needs a usable melee weapon, even if a
+-- travel item also implements the weapon component. A moving strike
+-- may still use a cane in an emergency once the fight has started.
+function Gear.BossWeapon(actor,item,target,allowHam)
+    if not Gear.Allowed(item.prefab) then return false end
+    local c=item.components
+    local eq=c.equippable
+    if not eq or item.prefab=="gestalt_cage" or item.prefab=="cane" or item.prefab=="orangestaff" or item.prefab=="walking_stick"
+        or not melee(item,target,allowHam) or eq:IsRestricted(actor) then return false end
+    return type(c.weapon.damage)=="number" and c.weapon.damage>0
+        and (not c.finiteuses or c.finiteuses:GetUses()>0)
+        and (not c.perishable or not c.perishable:IsSpoiled())
+end
+
+local excluded={gunpowder=true,mitegland=true,firegland=true,bomb_lunarplant=true,
+    staff_tornado=true,boomerang=true,voidcloth_boomerang=true,staff_lunarplant=true,firestaff=true,
+    icestaff=true,icestaff2=true,icestaff3=true,firepen=true,firestaff2=true}
+-- The mode flags change before the taunt actually turns reflection off.
+-- Never authorize a projectile on a health threshold or animation alone.
+function Gear.QueenMode(v)
+    if not v or v.prefab~="charlie_boss" then return end
+    local sg=v.sg
+    if sg and (sg.mem and sg.mem.forcetaunt or sg.currentstate and sg.currentstate.name=="taunt") then return "switch" end
+    if v.canvinecounter then
+        if v.canreflectprojectiles or v.isreflectingprojectiles then return "switch" end
+        return "vine"
+    end
+    return (v.canreflectprojectiles or v.isreflectingprojectiles) and "reflect" or "opening"
+end
+
+function Gear.Allowed(prefab,target)
+    if prefab=="voidcloth_boomerang" then return Gear.QueenMode(target)=="vine" end
+    if prefab=="houndstooth_blowpipe" then
+        return target~=nil and (target.prefab=="shrouden" or Gear.QueenMode(target)=="vine")
+    end
+    return not excluded[prefab] and not (type(prefab)=="string" and
+        (prefab:match("^blowdart") or prefab:match("^slingshot")))
+end
+local function teeth(c)
+    local tooth=c.container and c.container:GetItemInSlot(1)
+    if tooth and tooth.prefab=="houndstooth" and c.weapon and c.weapon.projectile=="houndstooth_proj" then
+        return tooth.components and tooth.components.stackable and tooth.components.stackable:StackSize() or 1
+    end
+    return 0
+end
+
+local reserve=10
+function Gear.QueenRanged(actor,item)
+    local c=item.components
+    if not c.equippable or c.equippable:IsRestricted(actor) then return false end
+    if item.prefab=="houndstooth_blowpipe" then return teeth(c)>reserve end
+    return item.prefab=="voidcloth_boomerang" and c.weapon and c.finiteuses and c.finiteuses:GetUses()>0 or false
+end
+
+function Gear.CanAttack(item,target)
+    if not item then return true end
+    if not Gear.Allowed(item.prefab,target) then return false end
+    local c=item.components or {}
+    if item.prefab=="houndstooth_blowpipe" then
+        return teeth(c)>(target.prefab=="shrouden" and 0 or reserve)
+    elseif item.prefab=="voidcloth_boomerang" then
+        return c.weapon and c.weapon.projectile=="voidcloth_boomerang_proj" and c.finiteuses and c.finiteuses:GetUses()>0 or false
+    end
+    return not (c.projectile or c.weapon and c.weapon.projectile or
+        c.complexprojectile and not c.complexprojectile.ismeleeweapon or item.HasTag and item:HasTag("rangedweapon"))
+end
+local function canSpend(h,item,target)
+    if not Gear.Allowed(item.prefab,target) then return false end
     local keep=h:reserved(item.prefab)
     if keep==0 then return true end
     local amount=0
@@ -138,16 +224,112 @@ end
 Gear.PlanarTaken=planarTaken
 Gear.WornPlanar=wornPlanar
 
-local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,partial,range)
+-- A reflex may cancel the action after the throw. The projectile lives
+-- on. Avoid the actual landing zone until the native explosion removes it.
+local airborne=setmetatable({},{__mode="k"})
+function Gear.TrackBomb(actor,shot,target)
+    local pending=airborne[actor] or {}
+    pending[shot]=target:GetPosition()
+    airborne[actor]=pending
+end
+
+function Gear.BombPending(actor)
+    local pending=airborne[actor]
+    if not pending then return false end
+    for shot in pairs(pending) do
+        if shot:IsValid() and not shot:IsInLimbo() then return true end
+    end
+    airborne[actor]=nil
+    return false
+end
+
+function Gear.BlastPath(actor,a,b)
+    local pending=airborne[actor]
+    if not pending then return true end
+    local dx,dz=b.x-a.x,b.z-a.z
+    local d2=math.max(.001,dx*dx+dz*dz)
+    for shot,pt in pairs(pending) do
+        if not shot:IsValid() or shot:IsInLimbo() then
+            pending[shot]=nil
+        else
+            local x,z=pt.x-a.x,pt.z-a.z
+            local dot=dx*x+dz*z
+            local t=math.min(1,dot/d2)
+            -- If already inside, permit movement strictly away.
+            if dot>0 and (x-t*dx)^2+(z-t*dz)^2<4.25^2 then return false end
+        end
+    end
+    if not next(pending) then airborne[actor]=nil end
+    return true
+end
+
+-- A melee hit in the switching vine mode produces seven more pursuers.
+-- Recheck reservations before an actual strike. Plan checks can be run
+-- before the fight has acquired a worker or the boss has spawned.
+function Gear.Blade(actor,h)
+    local best
+    for _,i in ipairs(actor.components.inventory:FindItems(function(item)
+        return Gear.BossWeapon(actor,item,nil,true) and Gear.CanAttack(item)
+            and (not h or canSpend(h,item))
+    end)) do
+        if not best or i.components.weapon.damage>best.components.weapon.damage then best=i end
+    end
+    return best
+end
+function Gear.Pipe(h,target)
+    if not Gear.Allowed("houndstooth_blowpipe",target) or h:reserved("houndstooth")>0 then return end
+    local a=h.actor
+    return a.components.inventory:FindItems(function(i)
+        return i.prefab=="houndstooth_blowpipe" and Gear.CanAttack(i,target)
+            and swappable(a,i,target) and canSpend(h,i,target)
+    end)[1]
+end
+function Gear.PipeShot(h,target)
+    local a=h.actor
+    if a:IsNear(target,4) or not a:IsNear(target,11.5) then return end
+    local pipe=Gear.Pipe(h,target)
+    if not pipe then return end
+    local dmg=TUNING.HOUNDSTOOTH_BLOWPIPE_DAMAGE+TUNING.HOUNDSTOOTH_BLOWPIPE_PLANAR_DAMAGE
+    return {weapon=pipe,pipe=true,damage=dmg,hits=math.ceil(target.components.health.currenthealth/dmg),
+        reach=pipe.components.weapon.attackrange+target:GetPhysicsRadius(0)}
+end
+
+-- Carry a repairable boomerang. Waiting for it to return costs no teeth.
+-- A broken or missing one permits the pipe, with ten shots kept for Shrouden.
+function Gear.QueenShot(h,v)
+    if Gear.QueenMode(v)~="vine" then return end
+    local a=h.actor
+    local w=a.components.inventory:FindItems(function(i)
+        return i.prefab=="voidcloth_boomerang" and i.components.finiteuses and i.components.finiteuses:GetUses()>0
+            and swappable(a,i,v) and canSpend(h,i,v)
+    end)[1]
+    local returning=w~=nil
+    w=w or Gear.Pipe(h,v)
+    if not w then return end
+    local dmg=returning and (TUNING.VOIDCLOTH_BOOMERANG_DAMAGE.max+TUNING.VOIDCLOTH_BOOMERANG_PLANAR_DAMAGE.max)
+        or (TUNING.HOUNDSTOOTH_BLOWPIPE_DAMAGE+TUNING.HOUNDSTOOTH_BLOWPIPE_PLANAR_DAMAGE)
+    return {weapon=w,pipe=not returning,returning=returning,damage=dmg,
+        hits=math.ceil(v.components.health.currenthealth/dmg),reach=returning and 10 or 11.5}
+end
+
+function Gear.QueenStrike(h,v,kit)
+    local mode=Gear.QueenMode(v)
+    if not mode or mode=="switch" then return false end
+    if kit.returning or kit.pipe then
+        return mode=="vine" and not h.actor:IsNear(v,5.5) and h.actor:IsNear(v,kit.reach)
+            and Gear.CanAttack(kit.weapon,v) and canSpend(h,kit.weapon,v)
+            and (not kit.pipe or h:reserved("houndstooth")==0)
+    end
+    return mode~="vine" and Gear.CanAttack(kit.weapon,v) and canSpend(h,kit.weapon,v)
+end
+
+local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,partial,range,volley,allowHam,minRange)
     local combat=actor.components.combat
     local current=combat:GetWeapon()
     local best
     local d2=actor:GetDistanceSqToInst(target)
     for _,w in ipairs(items) do
-        -- Stock plain darts are single-target damage. Fire, electric, sleep
-        -- and returning projectiles have different effects and costs.
-        local dart=w.prefab=="blowdart_pipe" and w.components.projectile~=nil
-        if (melee(w,target) or dart) and swappable(actor,w) then
+        if melee(w,target,allowHam) and swappable(actor,w,target) and Gear.CanAttack(w,target) then
             local reach=math.max(0,combat.attackrange+(w.components.weapon.attackrange or 0))+target:GetPhysicsRadius(0)
             local damage,special=combat:CalcDamage(target,w)
             damage=received(target,actor,w,damage or 0)
@@ -165,8 +347,7 @@ local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,par
             end
             if hp.maxdamagetakenperhit then damage=math.min(damage,-hp.maxdamagetakenperhit) end
             local hits=damage>0 and math.ceil(hp.currenthealth/damage) or math.huge
-            local available=(not kiting or preferEquipped) and dart and hits==1 and d2<=reach^2
-                or not dart and (kiting or hits<=(hunting and 12 or 2)) and wearLeft(actor,w)>=(partial and math.min(hits,partial) or hits)
+            local available=(kiting or hits<=(hunting and 12 or 2)) and wearLeft(actor,w)>=(partial and math.min(hits,partial) or hits)
                     and d2<=math.max(reach,range or hunting and 24 or 7)^2
             -- Kiting estimates count planar damage (above) but no other
             -- special kind. Excluding planar too left a brightshade sword
@@ -175,14 +356,14 @@ local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,par
             local unknown=false
             for k in pairs(special or {}) do if k~="planar" then unknown=true end end
             if available and (not kiting or not unknown) then
-                local score=hits*10+(w~=current and 1 or 0)+(d2>reach*reach and 25 or 0)+(dart and 4 or 0)
+                local score=hits*10+(w~=current and 1 or 0)+(d2>reach*reach and 25 or 0)
                 if preferEquipped and w==current and w.components.weapon.damage~=(TUNING.UNARMED_DAMAGE or 10) then
                     -- A usable weapon should stay in hand, but the stock
                     -- watering can only punches for unarmed damage.
                     score=score-8
                 end
                 if not best or score<best.score or score==best.score and w.GUID<best.weapon.GUID then
-                    best={weapon=w,hits=hits,score=score,reach=reach,damage=damage,dart=dart}
+                    best={weapon=w,hits=hits,score=score,reach=reach,damage=damage}
                 end
             end
         end
@@ -228,15 +409,29 @@ Gear.Swappable=swappable
 Gear.WearLeft=wearLeft
 Gear.Melee=melee
 Gear.CanSpend=canSpend
+
+-- The Eye charges much farther than the radius of a camp lantern.
+-- Keep the hands free and leave the body slot available for armor.
+function Gear.GlowAmulet(item)
+    return item and item.prefab=="yellowamulet" and item.components.fueled
+        and not item.components.fueled:IsEmpty() or false
+end
+
+function Gear.ChaseLamp(actor,item)
+    local eq=item and item.components.equippable
+    return eq and eq.equipslot==EQUIPSLOTS.HEAD and require("wicker_light_gear").Working(item)
+        and swappable(actor,item) or false
+end
 Gear.Absorbs=absorbs
 Gear.Received=received
 Gear.Weapon=chooseWeapon
 Gear.ArmorFor=armorFor
 
 -- Weapons and armor she may spend (reservations honoured).
-function Gear.Items(h)
+function Gear.Items(h,excludePipe,target)
     return h.actor.components.inventory:FindItems(function(i)
-        return (i.components.weapon or i.components.armor) and canSpend(h,i)
+        return (i.components.weapon or i.components.armor) and not (excludePipe and i.prefab=="houndstooth_blowpipe")
+            and canSpend(h,i,target)
     end)
 end
 
@@ -268,7 +463,11 @@ function Gear.ArmorBySlot(actor,attacker,items,raw,weapon)
         local slot=eq and eq.equipslot
         if i.components.armor and (slot==EQUIPSLOTS.HEAD or slot==EQUIPSLOTS.BODY) and swappable(actor,i) then
             local n=absorbs(i,attacker,weapon,raw)
-            if not best[slot] or n>best[slot].n then best[slot]={item=i,n=n} end
+            -- FindItems visits the pack before the worn slots. Two
+            -- equivalents would trade places on every decision tick.
+            if not best[slot] or n>best[slot].n or n==best[slot].n and eq:IsEquipped() then
+                best[slot]={item=i,n=n}
+            end
         end
     end
     return best
@@ -280,7 +479,10 @@ end
 function Gear.Cane(h)
     local actor=h.actor
     local function cane(i)
-        local eq=i and i.prefab=="cane" and i.components.equippable
+        local eq=i and (i.prefab=="cane" or i.prefab=="orangestaff" and TheWorld.Map
+            and (TheWorld.Map.IsPointInCharlieBossArena and TheWorld.Map:IsPointInCharlieBossArena(actor.Transform:GetWorldPosition())
+                or TheWorld.Map.IsPointInWagPunkArenaAndBarrierIsUp and TheWorld.Map:IsPointInWagPunkArenaAndBarrierIsUp(actor.Transform:GetWorldPosition())))
+            and i.components.equippable
         return eq and eq.equipslot==EQUIPSLOTS.HANDS and eq:GetWalkSpeedMult()>1 and swappable(actor,i)
             and not i.components.inventoryitem.islockedinslot and canSpend(h,i)
     end
@@ -311,6 +513,7 @@ end
 -- The strongest usable ice staff she carries, and the coldness a shot adds
 -- (icestaff 1; the upgraded icestaff2/icestaff3 more: staff.lua).
 function Gear.IceStaff(h)
+    -- Observation only. Preserve a player’s partially frozen Brightshade.
     local inv=h.actor.components.inventory
     local held=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
     local list=inv:FindItems(function(i) return i:HasTag("icestaff") end)

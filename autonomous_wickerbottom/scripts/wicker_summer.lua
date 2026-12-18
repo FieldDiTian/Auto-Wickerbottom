@@ -137,6 +137,7 @@ function Summer.Plan(h,home,request)
         return {kind="recover_stone",box=pit,item=grounded,reason="collect the chilled stone beside the endothermic fire"}
     end
     local chilled,recharge,lowest,nearest,needsSlot,emptyFridge
+    local transfers={}
     if home and (atSummerBase or risk or warm or request) then
         for _,box in ipairs(h.stores or {}) do
             if fridge(h,box) and near(h,box) then
@@ -157,20 +158,36 @@ function Summer.Plan(h,home,request)
                             local temp=item.components.temperature:GetCurrent()
                             if inv:CanAcceptCount(item,1)<=0 then
                                 needsSlot=true
-                            elseif not lowest or temp<lowest then
-                                lowest,chilled=temp,{kind="take",box=box,item=item,preparation="provision",reason="carry a chilled thermal stone"}
+                            else
+                                local r={kind="take",box=box,item=item,preparation="provision",reason="carry a chilled thermal stone"}
+                                transfers[#transfers+1]={kind="take",id="take/"..item.GUID,entity=box,
+                                    action="RUMMAGE",plan=r,penalty=math.max(0,temp+10)*.15}
+                                if not lowest or temp<lowest then lowest,chilled=temp,r end
                             end
                         end
                     end
                 end
                 if warm and c:CanAcceptCount(warm,1)>0 then
                     local dist=a:GetDistanceSqToInst(box)
-                    if not nearest or dist<nearest then
-                        nearest,recharge=dist,{kind="chill",box=box,item=warm,reason="refrigerate the spent thermal stone"}
-                    end
+                    local r={kind="chill",box=box,item=warm,reason="refrigerate the spent thermal stone"}
+                    transfers[#transfers+1]={kind="chill",entity=box,action="RUMMAGE",plan=r,penalty=5}
+                    if not nearest or dist<nearest then nearest,recharge=dist,r end
                 end
             end
         end
+    end
+    if h.context and h.context.world and #transfers>0 then
+        local options={}
+        for _,r in ipairs(transfers) do
+            if r.kind=="take" and (h:counts().heatrock or 0)>h:reserved("heatrock")
+                or r.kind=="chill" and (not t:IsOverheating() or needsSlot) then options[#options+1]=r end
+        end
+        if #options>0 then
+            local pick=require("robot/methods").Select(h,h.context,"summer_stone",options,nil,false)
+            if pick then return pick.plan end
+            return
+        end
+        chilled,recharge=nil,nil
     end
     if chilled or needsSlot then
         local keep=h:reserved("heatrock")

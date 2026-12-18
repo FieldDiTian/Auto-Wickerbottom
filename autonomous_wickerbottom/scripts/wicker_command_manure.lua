@@ -22,7 +22,7 @@ local function fertilize(h,s,o)
             table.insert(plots[key].crops,v)
         end
     end
-    local best,score,awaiting
+    local best,score,awaiting,choices=nil,nil,nil,{}
     for _,plot in pairs(plots) do
         local tile=plot.tile
         local stock,deficient=Nutrients.Best(h,tile,plot.crops)
@@ -31,6 +31,10 @@ local function fertilize(h,s,o)
             if Forage.SafeAt(h.actor,tile) then
                 local supply=not stock and Materials.FarmFertilizer(h,Nutrients.Shortfall(tile,plot.crops),s.counts or h:counts())
                 local distance=h.actor:GetPosition():DistSq(tile)
+                if stock or supply then
+                    choices[#choices+1]={tile=tile,action="fertilize",supply=supply,
+                        material=stock and stock.item.prefab,distance=math.sqrt(distance)}
+                end
                 if (stock or supply) and (not best or distance<score or distance==score and
                     (tile.x<best.tile.x or tile.x==best.tile.x and tile.z<best.tile.z)) then
                     best,score=plot,distance
@@ -44,6 +48,14 @@ local function fertilize(h,s,o)
         local walk,why=Field.VisitForInspection(h,center,radius)
         if walk~=nil then return walk,why end
         return "done","圈内作物下一生长阶段的养分已够 / Marked crops have enough nutrients for the next stage","skipped"
+    end
+    if s.world then
+        local selected,status=require("robot/field").Select(h,s,choices,o)
+        if not selected then
+            if status=="budget" then return "continue" end
+            return false,"等待养分或肥料变化 / Waiting for nutrients or fertilizer"
+        end
+        best=selected
     end
     local tile=best.tile
     local function marked()
@@ -107,7 +119,8 @@ local function pasture(h,s,o)
     if trip and (o.cancel or s.hounds) then
         trip.returning,trip.interrupted,trip.reason=true,true,o.cancel and "issuer recalled trip" or "hound warning"
     end
-    local plan=Pasture.Observe(h,s,1,o)
+    local plan,status=Pasture.Select(h,s,Pasture.Observe(h,s,1,o))
+    if status=="budget" then return "continue" end
     if not plan then
         if s.pen then return require("wicker_beefalo_feed").CloseGate(h) end
         if s.full and not h:canReceive("poop") then return h:deposit() end

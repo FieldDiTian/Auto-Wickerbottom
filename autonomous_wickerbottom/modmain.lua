@@ -67,6 +67,7 @@ local function addWorldComponents(inst)
         inst:AddComponent("wicker_survivor")
         inst.components.wicker_survivor._craftChat=CraftPermission.Send
         require("wicker_debug_log").Install(inst,modinfo.version,debugLog~=false)
+        require("wicker_mission").VERSION=modinfo.version
         require("wicker_control_swap").Install(inst)
         require("wicker_book_lending").Install(inst)
         inst:AddComponent("wicker_experience")

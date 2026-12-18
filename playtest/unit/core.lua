@@ -7,10 +7,22 @@ local s={home=true, homeDistance=3, speed=6, foodSeconds=300, feedSeconds=10,
     cow={distance=3,hunger=.10},plant={distance=2,stageLeft=120}, field=true}
 local function best() return Decision.Rank(s)[1] end
 assert(best().id=="feed_beefalo")
+s.prepare,s.preparation,s.untilDark="spare torch","provision",120
+assert(best().id=="feed_beefalo")
+local ordinary=Decision.Rank(s)
+Decision.Sequence(s,ordinary,{id="feed_beefalo"},nil,1)
+assert(ordinary[1].id=="feed_beefalo")
+s.untilDark,s.lightSeconds=5,0
+assert(best().id=="prepare_survival")
+s.prepare,s.preparation,s.untilDark,s.lightSeconds=nil,nil,nil,nil
 s.plant.stageLeft=1
 assert(best().id=="tend")
 s.need="hunger"
 assert(best().id=="self_meal")
+s.danger="boss_transition"
+s.deliveryPlan={kind="store",reason="free a slot"}
+assert(best().id=="survive_boss_transition" and #Decision.Rank(s)==1,"keep gear during the handoff")
+s.deliveryPlan=nil
 s.danger="pursuit"
 assert(best().id=="survive_pursuit" and #Decision.Rank(s)==1)
 s.danger,s.need,s.plant=nil,nil,nil

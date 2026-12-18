@@ -1,0 +1,153 @@
+-- Frontier exploration (E06). The seen-cell grid (robot/explored) lives in
+-- the shard's atlas and fills as she walks. When something asks for
+-- ground she has not seen (Explore.Want: a mission lead, the open-sea
+-- search of E07, a Guide request), the explore_frontier task walks to the
+-- cheapest frontier cell that still leaves time to get home: daylight on
+-- the surface; in caves and ruins the light she carries, since nothing
+-- else holds the dark off there. A cell she cannot reach is recorded with
+-- its reason and tried again only after a backoff.
+local Explored=require("robot/explored")
+local Explore={}
+Explore.RESERVE=30 -- seconds kept in hand beyond the estimate
+
+local function owner() return TheWorld and TheWorld.components and TheWorld.components.wicker_survivor end
+local function day() return (TheWorld.state.cycles or 0)+(TheWorld.state.time or 0) end
+
+-- The grid for this shard and session, created on first use. Kept inside
+-- the atlas so it is saved with it and reset with it.
+function Explore.Grid(world)
+    local Atlas=require("robot/atlas")
+    local map=Atlas.Local(world or TheWorld)
+    return map and Atlas.Explored(map)
+end
+
+-- Mark what she can see from where she stands (called by Atlas.Observe).
+function Explore.See(world,pos)
+    local grid=Explore.Grid(world)
+    if grid then return Explored.See(grid,pos.x,pos.z,day()) end
+end
+
+-- Seconds she may spend away before she must be home: daylight left above
+-- ground (dusk counts as half), carried light below. Nil means no limit
+-- is known (a test world); 0 means none.
+function Explore.Budget(actor)
+    local w=TheWorld
+    if w:HasTag("cave") then
+        return require("wicker_dark").WornLightSeconds(actor)
+    end
+    local st=w.state
+    if st.isnight then return 0 end
+    local seg=TUNING.SEG_TIME or 30
+    local left=st.remainingdaytime
+    if left==nil and st.timeinphase then
+        local segs=st.isday and (st.daysegs or 10)+(st.dusksegs or 4)*.5 or (st.dusksegs or 4)*.5
+        left=(1-st.timeinphase)*segs*seg
+    end
+    return left
+end
+
+-- Ask for exploration. reason is shown to the Guide holder; expires in
+-- seconds (default: until Done).
+function Explore.Want(reason,seconds)
+    local o=owner()
+    if not o then return end
+    o.exploreWant={reason=reason,until_=seconds and GetTime()+seconds or nil}
+end
+function Explore.Done()
+    local o=owner()
+    if o then o.exploreWant=nil end
+end
+local function wanted()
+    local o=owner()
+    local w=o and o.exploreWant
+    if w and w.until_ and GetTime()>w.until_ then o.exploreWant=nil;w=nil end
+    return w
+end
+
+local function land(x,z)
+    local map=TheWorld.Map
+    return map:IsPassableAtPoint(x,0,z) and not map:IsOceanAtPoint(x,0,z,false)
+        and require("wicker_long_route").Walkable(x,z)
+end
+
+-- Observation: the frontier cell to walk to, or nil and why.
+-- Observation scans tiles or cells: reuse the result for PERIOD seconds
+-- while the plan's target still holds.
+Explore.PERIOD=5
+local observe
+-- Exploring is optional: go only with most of a day's food in stomach and
+-- pack together. Fresh trial 2026-12-17: a mission search on day 1 left a
+-- new home's survivor starving far from the berry bushes she lived on.
+Explore.FOOD_DAYS=.75
+function Explore.FoodSecure(actor)
+    local hunger=actor.components.hunger
+    if not hunger then return true end
+    local rate=math.max(.001,hunger.hungerrate*(hunger.burnrate or 1)*(hunger.burnratemodifiers and hunger.burnratemodifiers:Get() or 1))
+    local total=hunger.current
+    local inv=actor.components.inventory
+    if inv and inv.FindItems then
+        local Meals=require("wicker_meals")
+        for _,v in ipairs(inv:FindItems(function(v) return v.components.edible~=nil and Meals.SafeFood(actor,v) end)) do
+            local n=v.components.stackable and v.components.stackable:StackSize() or 1
+            total=total+math.max(0,v.components.edible:GetHunger(actor))*n
+        end
+    end
+    return total/rate>=Explore.FOOD_DAYS*TUNING.TOTAL_DAY_TIME
+end
+
+function Explore.Observe(h,s)
+    local now=GetTime and GetTime() or 0
+    local c=h.exploreCache
+    -- A cached target cell she has since seen is stale: look again.
+    local stale=c and c.plan and Explore.Grid() and Explore.Grid().cells[Explored.Key(c.plan.cx,c.plan.cz)]
+    if c and not stale and now-c.at<Explore.PERIOD and c.home==s.home then return c.plan,c.why end
+    local plan,why=observe(h,s)
+    h.exploreCache={at=now,home=s.home,plan=plan,why=why}
+    return plan,why
+end
+-- Drop the cached observation (after work changed the ground).
+function Explore.Forget(h) h.exploreCache=nil end
+observe=function(h,s)
+    local want=wanted()
+    if not want then return nil,"no exploration wanted" end
+    local hearth=TheWorld.components.wicker_hearth
+    if hearth and hearth.noExploration then return nil,"the Guide holder turned exploration off" end
+    if s.danger or s.playerOrder or s.moveOrder then return nil,"busy" end
+    -- The opening (wicker_settle) is building the first base: stay near it.
+    local o=owner()
+    if o and o.settleBuilding then return nil,"building the first base" end
+    if not Explore.FoodSecure(h.actor) then return nil,"not enough food in hand for a trip" end
+    local grid=Explore.Grid()
+    if not grid then return nil,"no atlas" end
+    local pos=h.actor:GetPosition()
+    if grid.count==0 then Explored.See(grid,pos.x,pos.z,day()) end
+    local budget=Explore.Budget(h.actor)
+    if budget and budget<=Explore.RESERVE then return nil,"no daylight or light to come back by" end
+    local home=s.home or pos
+    local speed=h.actor.components.locomotor and h.actor.components.locomotor:GetRunSpeed() or 6
+    local target,why=Explored.Next(grid,{from=pos,home=home,speed=speed,day=day(),land=land,
+        seconds=budget and budget-Explore.RESERVE or nil})
+    if not target then return nil,why end
+    target.reason=want.reason
+    target.point=Vector3(target.x,0,target.z)
+    return target
+end
+
+-- Worker: walk toward the cell. The submitted walk goes through the land
+-- navigator, which plans the long leg (wicker_long_route); a walk that
+-- fails (no route, unsafe ground) marks the cell failed with its reason.
+function Explore.Work(h,t)
+    Explore.Forget(h)
+    local grid=Explore.Grid()
+    local function open() return grid and not grid.cells[Explored.Key(t.cx,t.cz)] end
+    if not open() then return false end
+    local act=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,t.point)
+    act.wickerStep,act.validfn="EXPLORE",open
+    h.submit(act,function()
+        Explored.Fail(grid,t.cx,t.cz,"walk failed",day())
+        print(string.format("[Wickerbot] EXPLORE fail %d,%d walk failed",t.cx,t.cz))
+    end)
+    return true
+end
+
+return Explore

@@ -1,0 +1,21 @@
+## antlion_627451298
+World generated on build 768513 with save version: 5.27, using seed: 627451298
+[Champion] ARENA antlion adds surface summer day 164.00 680.00
+[Champion] SAND trader 106785.00 116005.00 116028.00 116031.00 true true
+[Champion] HUNT antlion 116005.00 true 已接单 / Accepted · #1 讨伐 / Hunt · 已击败 0 / 0 defeated
+[Wickerbot] TASK player_order step cause=native action completed confirmed=1 action=ANTLION_ARMOR run=6 target=armorruins day=1
+[Champion] SAND accept 116005.00 true freeze
+[Champion] SAND give 116005.00 116031.00 true 1.00 1.00
+[Wickerbot] TASK player_order step cause=native action completed confirmed=2 action=ANTLION_TRIBUTE run=6 target=antlion day=1
+[Champion] SAND angry 116005.00 false true
+[Champion] FIELD target 116005.00 antlion 6000.00 true
+[Champion] PHASE 1.00 1.00 antlion 3 hp=125
+[Champion] GUARD target 12.00 wickerbottom
+[Champion] SAND target 116005.00 wickerbottom 13.93
+[Champion] SAND end 106785.00 116005.00 false
+[Champion] WEAPONS -
+[Champion] TRIAL 1.00 boss=antlion arena=surface scene=adds surface_full=true surface_fatal=false surface_hits=0 surface_other=0 ant_tribute=false hunt_marked=true hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=- shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=summer phase_start=day phase_end=day precipitation=false defeated=0 required=1 resets=0 adds=true temp_min=10 temp_max=25 outcome=fled phase=1 time=18 hp_lost=0 lowest=125 temp_meals=0 food_used=0 food_delta=0 healed=0 book_uses_delta=0 dark=false guard_own=false  worn=deserthat kit=hambat,nightsword,armorruins,ruinshat,armorruins,ruinshat,cane,minerhat,heatrock,heatrock books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=6000 phases=p1=15s/hp0/hits0/given0 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by= commit=nil commit_end=nil insert=nil stomps=0 dealt= steps=ANTLION_TRIBUTE
+[Champion] SUMMARY trials=1 wins=0
+[Champion] DONE
+Source 0cf1c66733131cc03698c0687ea28101d04ab4c4f5532432257d3617341d1af2
+Audit fled

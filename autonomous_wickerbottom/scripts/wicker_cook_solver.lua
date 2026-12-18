@@ -49,6 +49,7 @@ function Solver.Pantry(house,keep,skip)
         local row=rows[item.prefab]
         if not row then row={name=item.prefab,count=0,sample=item};rows[item.prefab]=row end
         row.count=row.count+size(item)
+        if carried then row.carried=(row.carried or 0)+size(item) end
         local f=fresh(item)
         if not row.fresh or f<row.fresh then row.fresh,row.sample=f,item end
     end)
@@ -141,7 +142,7 @@ function Solver.Cheapest(kinds,cooker,accept,opts)
     while #heap>0 do
         local node=pop(heap)
         visits=visits+1
-        if visits>Solver.VISITS then return nil end
+        if visits>Solver.VISITS or opts.ceiling and node.cost>opts.ceiling+1e-8 then return nil end
         local idx=node.idx
         for k in pairs(use) do use[k]=nil end
         local ok=true
@@ -212,35 +213,26 @@ function Solver.Batch(rows,left,cooker,request)
     return names,cost,outcomes
 end
 
--- Fill free pots from a ranked list of requests. Each pass gives every
--- request, highest first, one pot; passes repeat until the pots or the
--- ingredients run out. A higher request takes a contested ingredient first.
--- Returns {pots={{pot=,batch=,need=,request=}},total=} or nil,"pending".
-function Solver.Round(rows,left,pots,requests)
-    left=Solver.Copy(left)
-    local plan,remaining,blocked={pots={},total={}},{},{}
-    for i,pot in ipairs(pots) do remaining[i]=pot end
-    while #remaining>0 do
-        local progress=false
-        for r,request in ipairs(requests) do
-            local pot=remaining[1]
-            if not pot then break end
-            local key=r.."@"..pot.prefab
-            if not blocked[key] then
-                local names,state=Solver.Batch(rows,left,pot.prefab,request)
-                if state=="pending" then return nil,"pending" end
-                if names then
-                    take(left,names)
-                    table.remove(remaining,1)
-                    for name,n in pairs(need(names)) do plan.total[name]=(plan.total[name] or 0)+n end
-                    plan.pots[#plan.pots+1]={pot=pot,guid=pot.GUID,batch=names,need=need(names),request=request}
-                    progress=true
-                else blocked[key]=true end
-            end
-        end
-        if not progress then break end
+-- Enumerate legal bills up to the shared recipe visit budget. Each can
+-- free different ingredients for the rest of the round.
+function Solver.Options(rows,left,cooker,request,uniform)
+    local work=Solver.Copy(left)
+    local pins=request.pins
+    if pins and not enough(work,pins) then return {} end
+    if pins then take(work,pins) end
+    local options,opts={},{fixed=pins,waste=not pins}
+    local function accept(outcomes,names,cost)
+        if not request.accept(outcomes,names,cost) then return false end
+        options[#options+1]={names=names,price=cost,need=need(names),outcomes=outcomes}
+        return uniform or pins and #pins==4
     end
-    return plan,nil,left
+    local _,status=Solver.Cheapest(Solver.Kinds(rows,work),cooker,accept,opts)
+    if status=="pending" then return nil,status end
+    return options
+end
+
+function Solver.Round(rows,left,pots,requests,h,origin,limit)
+    return require("robot/menu").Round(Solver,rows,left,pots,requests,h,origin,limit)
 end
 
 function Solver.Copy(t)

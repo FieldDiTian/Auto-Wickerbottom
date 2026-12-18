@@ -1,0 +1,750 @@
+## moose_1139885599
+World generated on build 768513 with save version: 5.27, using seed: 1139885599
+[Champion] ARENA moose mixed surface spring dusk 370.00 -119.00
+[Champion] NEST rod 117550.00 44.00 8.00
+[Champion] FIELD target 117548.00 moose 6000.00 true
+[Champion] PHASE 1.00 1.00 moose 0 hp=125
+[Champion] FIELD damage 117548.00 wickerbottom -68.00 5932.00 true 1.00
+[Champion] FIELD damage 117548.00 wickerbottom -68.00 5864.00 true 2.50
+[Champion] FIELD damage 117548.00 wickerbottom -68.00 5796.00 true 3.00
+[Champion] FIELD damage 117548.00 wickerbottom -68.00 5728.00 true 3.47
+[Champion] FIELD damage 117548.00 wickerbottom -68.00 5660.00 true 3.93
+[Champion] NEST hatch 117549.00 117554.00 525.00
+[Champion] NEST hatch 117549.00 117555.00 525.00
+[Champion] NEST hatch 117549.00 117556.00 525.00
+[Champion] NEST hatch 117549.00 117557.00 525.00
+[Champion] HIT t=4.80 moose attack d=5.6 tis=0.67 her=run act=DUEL_DODGE weapon=nil hp=118
+[Champion] NEST hatch 117549.00 117558.00 525.00
+[Champion] NEST calls 117549.00 1.00 5.07
+[Champion] NEST bound 117549.00 117548.00 5.00 5.07
+[Champion] NEST calls 117549.00 6.00 5.10
+[Champion] FIELD damage 117548.00 wickerbottom -68.00 5592.00 true 5.97
+[Champion] FIELD damage 117548.00 wickerbottom -68.00 5524.00 true 6.43
+[Champion] FIELD damage 117548.00 wickerbottom -68.00 5456.00 true 6.90
+[Champion] FIELD damage 117548.00 wickerbottom -68.00 5388.00 true 9.63
+[Champion] FIELD damage 117548.00 wickerbottom -68.00 5320.00 true 10.10
+[Champion] FIELD damage 117548.00 wickerbottom -68.00 5252.00 true 11.93
+[Champion] GUARD target 12.00 wickerbottom
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=8 action=DUEL_MINION run=4 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=9 action=DUEL_MINION run=4 target=hound day=1
+[Champion] HIT t=13.37 hound attack d=2.4  her=attack act=nil weapon=nil hp=116
+[Champion] HONK 0.00 nightsword true 13.43
+[Champion] GUARD dropped 13.60 attack 14.00
+[Champion] HONK 14.00 nightsword true 13.90
+[Champion] HONK drop nightsword 13.93
+[Champion] GUARD hound 117567.00 true 14.27 wickerbottom
+[Champion] GUARD target 14.27 wickerbottom
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=10 action=DUEL_MINION run=4 target=hound day=1
+[Champion] FIELD damage 117548.00 wickerbottom -59.43 5192.57 true 14.87
+[Champion] FIELD damage 117548.00 wickerbottom -59.43 5133.14 true 16.50
+[Champion] FIELD damage 117548.00 wickerbottom -59.43 5073.70 true 17.03
+[Champion] FIELD damage 117548.00 wickerbottom -59.43 5014.27 true 17.50
+[Champion] FIELD damage 117548.00 wickerbottom -59.43 4954.84 true 19.60
+[Champion] FIELD damage 117548.00 wickerbottom -59.43 4895.41 true 20.13
+[Champion] FIELD damage 117548.00 wickerbottom -59.43 4835.98 true 20.60
+[Champion] FIELD damage 117548.00 wickerbottom -59.37 4776.61 true 22.67
+[Champion] FIELD damage 117548.00 wickerbottom -59.37 4717.24 true 23.20
+[Champion] FIELD damage 117548.00 wickerbottom -59.37 4657.87 true 23.67
+[Champion] NEST calls 117549.00 5.00 25.10
+[Champion] FIELD damage 117548.00 wickerbottom -59.37 4598.50 true 25.70
+[Champion] FIELD damage 117548.00 wickerbottom -59.37 4539.14 true 26.23
+[Champion] FIELD damage 117548.00 wickerbottom -59.37 4479.77 true 26.70
+[Champion] HONK 0.00 hambat true 27.23
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=36 action=DUEL_UNEQUIP run=4 target=hambat day=1
+[Champion] HONK 14.00 empty true 27.70
+[Champion] FIELD damage 117548.00 wickerbottom -59.37 4420.40 true 28.13
+[Champion] FIELD damage 117548.00 wickerbottom -59.37 4361.03 true 28.60
+[Champion] FIELD damage 117548.00 wickerbottom -59.37 4301.66 true 30.20
+[Champion] FIELD damage 117548.00 wickerbottom -59.37 4242.29 true 30.70
+[Champion] FIELD damage 117548.00 wickerbottom -59.37 4182.93 true 31.17
+[Champion] FIELD damage 117548.00 wickerbottom -59.37 4123.56 true 31.63
+[Champion] FIELD damage 117548.00 wickerbottom -59.30 4064.25 true 33.43
+[Champion] FIELD damage 117548.00 wickerbottom -59.30 4004.95 true 33.97
+[Champion] FIELD damage 117548.00 wickerbottom -59.30 3945.64 true 34.43
+[Champion] FIELD damage 117548.00 wickerbottom -59.30 3886.34 true 36.53
+[Champion] FIELD damage 117548.00 wickerbottom -59.30 3827.03 true 37.07
+[Champion] FIELD damage 117548.00 wickerbottom -59.30 3767.73 true 37.53
+[Champion] FIELD damage 117548.00 wickerbottom -59.30 3708.42 true 39.60
+[Champion] FIELD damage 117548.00 wickerbottom -59.30 3649.12 true 40.13
+[Champion] FIELD damage 117548.00 wickerbottom -59.30 3589.81 true 40.60
+[Champion] HONK 0.00 hambat true 41.03
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=66 action=DUEL_UNEQUIP run=4 target=hambat day=1
+[Champion] HONK 14.00 empty true 41.50
+[Champion] FIELD damage 117548.00 wickerbottom -59.30 3530.51 true 41.93
+[Champion] FIELD damage 117548.00 wickerbottom -59.24 3471.27 true 42.40
+[Champion] FIELD damage 117548.00 wickerbottom -59.24 3412.03 true 44.07
+[Champion] FIELD damage 117548.00 wickerbottom -59.24 3352.78 true 44.60
+[Champion] NEST calls 117549.00 4.00 45.10
+[Champion] FIELD damage 117548.00 wickerbottom -59.24 3293.54 true 45.13
+[Champion] FIELD damage 117548.00 wickerbottom -59.24 3234.30 true 47.23
+[Champion] FIELD damage 117548.00 wickerbottom -59.24 3175.06 true 47.77
+[Champion] FIELD damage 117548.00 wickerbottom -59.24 3115.82 true 48.23
+[Champion] FIELD damage 117548.00 wickerbottom -59.24 3056.58 true 50.30
+[Champion] FIELD damage 117548.00 wickerbottom -59.24 2997.34 true 50.83
+[Champion] FIELD damage 117548.00 wickerbottom -59.24 2938.09 true 51.30
+[Champion] FIELD damage 117548.00 wickerbottom -59.18 2878.92 true 53.43
+[Champion] FIELD damage 117548.00 wickerbottom -59.18 2819.74 true 53.97
+[Champion] FIELD damage 117548.00 wickerbottom -59.18 2760.56 true 54.43
+[Champion] HONK 0.00 hambat true 54.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=95 action=DUEL_UNEQUIP run=4 target=hambat day=1
+[Champion] HONK 14.00 empty true 55.40
+[Champion] FIELD damage 117548.00 wickerbottom -59.18 2701.38 true 55.83
+[Champion] FIELD damage 117548.00 wickerbottom -59.18 2642.21 true 56.30
+[Champion] FIELD damage 117548.00 wickerbottom -59.18 2583.03 true 58.00
+[Champion] FIELD damage 117548.00 wickerbottom -59.18 2523.85 true 58.57
+[Champion] FIELD damage 117548.00 wickerbottom -59.18 2464.67 true 59.03
+[Champion] FIELD damage 117548.00 wickerbottom -59.18 2405.49 true 61.17
+[Champion] FIELD damage 117548.00 wickerbottom -59.18 2346.32 true 61.70
+[Champion] FIELD damage 117548.00 wickerbottom -59.18 2287.14 true 62.17
+[Champion] FIELD damage 117548.00 wickerbottom -59.11 2228.02 true 64.20
+[Champion] FIELD damage 117548.00 wickerbottom -59.11 2168.91 true 64.73
+[Champion] NEST calls 117549.00 3.00 65.10
+[Champion] FIELD damage 117548.00 wickerbottom -59.11 2109.80 true 65.20
+[Champion] FIELD damage 117548.00 wickerbottom -59.11 2050.68 true 67.30
+[Champion] FIELD damage 117548.00 wickerbottom -59.11 1991.57 true 67.80
+[Champion] FIELD damage 117548.00 wickerbottom -59.11 1932.45 true 68.27
+[Champion] HONK 0.00 hambat true 68.83
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=123 action=DUEL_UNEQUIP run=4 target=hambat day=1
+[Champion] HONK 14.00 empty true 69.30
+[Champion] FIELD damage 117548.00 wickerbottom -59.11 1873.34 true 69.73
+[Champion] FIELD damage 117548.00 wickerbottom -59.11 1814.22 true 70.20
+[Champion] FIELD damage 117548.00 wickerbottom -59.11 1755.11 true 71.97
+[Champion] FIELD damage 117548.00 wickerbottom -59.11 1696.00 true 72.53
+[Champion] FIELD damage 117548.00 wickerbottom -59.11 1636.88 true 73.00
+[Champion] FIELD damage 117548.00 wickerbottom -59.05 1577.83 true 75.03
+[Champion] FIELD damage 117548.00 wickerbottom -59.05 1518.78 true 75.57
+[Champion] FIELD damage 117548.00 wickerbottom -59.05 1459.73 true 76.03
+[Champion] FIELD damage 117548.00 wickerbottom -59.05 1400.68 true 78.10
+[Champion] FIELD damage 117548.00 wickerbottom -59.05 1341.63 true 78.63
+[Champion] FIELD damage 117548.00 wickerbottom -59.05 1282.58 true 79.10
+[Champion] FIELD damage 117548.00 wickerbottom -59.05 1223.52 true 81.20
+[Champion] FIELD damage 117548.00 wickerbottom -59.05 1164.47 true 81.73
+[Champion] FIELD damage 117548.00 wickerbottom -59.05 1105.42 true 82.20
+[Champion] HONK 0.00 hambat true 82.73
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=151 action=DUEL_UNEQUIP run=4 target=hambat day=1
+[Champion] HONK 14.00 empty true 83.20
+[Champion] FIELD damage 117548.00 wickerbottom -58.99 1046.44 true 83.60
+[Champion] FIELD damage 117548.00 wickerbottom -58.99 987.45 true 84.07
+[Champion] NEST calls 117549.00 2.00 85.10
+[Champion] FIELD damage 117548.00 wickerbottom -58.99 928.46 true 85.90
+[Champion] FIELD damage 117548.00 wickerbottom -58.99 869.47 true 86.47
+[Champion] FIELD damage 117548.00 wickerbottom -58.99 810.49 true 86.93
+[Champion] FIELD damage 117548.00 wickerbottom -58.99 751.50 true 88.90
+[Champion] FIELD damage 117548.00 wickerbottom -58.99 692.51 true 89.43
+[Champion] FIELD damage 117548.00 wickerbottom -58.99 633.52 true 89.90
+[Champion] FIELD damage 117548.00 wickerbottom -58.99 574.54 true 92.03
+[Champion] FIELD damage 117548.00 wickerbottom -58.99 515.55 true 92.60
+[Champion] FIELD damage 117548.00 wickerbottom -58.99 456.56 true 93.07
+[Champion] FIELD damage 117548.00 wickerbottom -58.92 397.64 true 95.17
+[Champion] FIELD damage 117548.00 wickerbottom -58.92 338.71 true 95.67
+[Champion] FIELD damage 117548.00 wickerbottom -58.92 279.79 true 96.13
+[Champion] HONK 0.00 hambat true 96.63
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=179 action=DUEL_UNEQUIP run=4 target=hambat day=1
+[Champion] HONK 14.00 empty true 97.10
+[Champion] FIELD damage 117548.00 wickerbottom -58.92 220.87 true 97.53
+[Champion] FIELD damage 117548.00 wickerbottom -58.92 161.94 true 98.00
+[Champion] FIELD damage 117548.00 wickerbottom -58.92 103.02 true 99.73
+[Champion] FIELD damage 117548.00 wickerbottom -58.92 44.10 true 100.20
+[Champion] FIELD death 117548.00 true 100.67
+[Champion] FIELD damage 117548.00 wickerbottom -58.92 0.00 true 100.67
+[Champion] NEST pursuit 117557.00 true false 57.55
+[Champion] NEST pursuit 117554.00 true false 57.22
+[Champion] NEST pursuit 117558.00 true false 60.06
+[Champion] NEST pursuit 117556.00 true false 55.43
+[Champion] NEST pursuit 117555.00 true false 55.52
+[Champion] NEST guardian 117549.00 117548.00 true 5.00 100.87
+[Champion] NEST calls 117549.00 1.00 105.10
+[Champion] NEST spin_pre 117555.00 true 112.53
+[Champion] NEST spin_pre 117554.00 true 112.53
+[Champion] NEST spin_pre 117557.00 true 112.67
+[Champion] NEST spin_pre 117556.00 true 112.73
+[Champion] SPIN miss 117554.00 3.55 3.52 43.62 113.07
+[Champion] SPIN miss 117555.00 2.69 2.63 42.66 113.07
+[Champion] NEST spin_pre 117558.00 true 113.10
+[Champion] SPIN miss 117557.00 4.52 3.82 43.45 113.20
+[Champion] SPIN miss 117556.00 4.09 3.85 42.31 113.27
+[Champion] NEST damage 117558.00 false true spin_pre 515.00 113.33
+[Champion] NEST damage 117558.00 true true electrocute 456.20 114.07
+[Champion] SPIN miss 117555.00 11.64 3.06 48.38 114.20
+[Champion] SPIN miss 117554.00 12.81 4.44 48.19 114.20
+[Champion] SPIN miss 117557.00 9.72 4.56 43.26 114.33
+[Champion] SPIN miss 117556.00 10.17 3.39 45.25 114.40
+[Champion] NEST damage 117558.00 true true walk_start 397.41 114.53
+[Champion] NEST spin_pre 117558.00 true 114.53
+[Champion] SPIN miss 117558.00 3.99 3.56 40.34 115.07
+[Champion] SPIN miss 117555.00 30.18 4.94 58.59 115.37
+[Champion] SPIN miss 117554.00 30.86 7.46 56.54 115.37
+[Champion] SPIN miss 117557.00 26.05 9.82 46.19 115.50
+[Champion] SPIN miss 117556.00 27.96 7.52 52.14 115.57
+[Champion] NEST spin_pst_loop 117555.00 true 115.57
+[Champion] NEST spin_pst_loop 117554.00 true 115.57
+[Champion] NEST spin_pst_loop 117557.00 true 115.70
+[Champion] NEST spin_pst_loop 117556.00 true 115.77
+[Champion] SPIN miss 117558.00 7.61 4.73 31.60 116.20
+[Champion] SPIN miss 117558.00 12.81 3.48 22.73 117.37
+[Champion] NEST spin_pst_loop 117558.00 true 117.57
+[Champion] NEST damage 117558.00 true true spin_pst_loop 338.61 119.07
+[Champion] NEST damage 117558.00 true true spin_pst_loop 279.81 119.53
+[Champion] NEST damage 117558.00 true true spin_pst_loop 221.02 120.00
+[Champion] NEST damage 117558.00 true true spin_pst_loop 162.22 120.47
+[Champion] NEST damage 117558.00 true true spin_pst_loop 103.42 120.93
+[Champion] NEST damage 117558.00 true true spin_pst_loop 44.63 121.40
+[Champion] NEST death 117558.00 true 121.87
+[Champion] NEST damage 117558.00 true true spin_pst_loop 0.00 121.87
+[Champion] NEST spin_pre 117557.00 true 122.97
+[Champion] NEST spin_pre 117554.00 true 123.20
+[Champion] NEST spin_pre 117556.00 true 123.40
+[Champion] SPIN miss 117557.00 2.79 2.65 24.76 123.50
+[Champion] NEST lightning 117550.00 123.63
+[Champion] SPIN miss 117554.00 5.39 3.53 25.57 123.73
+[Champion] SPIN miss 117556.00 4.14 2.07 25.59 123.93
+[Champion] NEST spin_pre 117555.00 true 124.10
+[Champion] SPIN miss 117557.00 13.25 7.58 11.20 124.63
+[Champion] SPIN miss 117555.00 5.26 0.11 24.70 124.63
+[Champion] NEST lightning 117550.00 124.77
+[Champion] SPIN miss 117554.00 7.15 4.80 13.81 124.87
+[Champion] SPIN miss 117556.00 5.01 1.64 15.27 125.07
+[Champion] NEST calls 117549.00 0.00 125.10
+[Champion] SPIN miss 117555.00 8.05 6.39 20.46 125.77
+[Champion] SPIN miss 117557.00 19.11 6.89 4.25 125.80
+[Champion] NEST spin_pst_loop 117557.00 true 126.00
+[Champion] SPIN miss 117554.00 15.02 3.02 10.59 126.03
+[Champion] SPIN miss 117556.00 14.81 0.31 14.58 126.23
+[Champion] NEST spin_pst_loop 117554.00 true 126.23
+[Champion] NEST spin_pst_loop 117556.00 true 126.43
+[Champion] SPIN miss 117555.00 17.26 8.73 25.00 126.93
+[Champion] NEST spin_pst_loop 117555.00 true 127.13
+[Champion] NEST damage 117554.00 true true spin_pst_loop 466.27 128.50
+[Champion] NEST damage 117554.00 true true spin_pst_loop 407.53 128.97
+[Champion] NEST damage 117554.00 true true spin_pst_loop 348.80 129.43
+[Champion] NEST damage 117554.00 true true spin_pst_loop 290.07 129.90
+[Champion] NEST damage 117554.00 true true spin_pst_loop 231.33 130.37
+[Champion] NEST damage 117554.00 true true spin_pst_loop 172.60 130.83
+[Champion] NEST damage 117554.00 true true spin_pst_loop_pst 113.87 131.30
+[Champion] NEST spin_pre 117554.00 true 131.57
+[Champion] SPIN miss 117554.00 2.95 2.92 10.79 132.10
+[Champion] NEST spin_pre 117556.00 true 132.37
+[Champion] NEST spin_pre 117557.00 true 132.57
+[Champion] HIT t=132.90 mossling spin_loop d=1.0  her=run act=GROUP_DODGE weapon=nil hp=113
+[Champion] SPIN hit 117556.00 1.02 0.77 9.73 132.90
+[Champion] HIT t=133.10 mossling spin_loop d=2.1  her=hit act=GROUP_DODGE weapon=nil hp=110
+[Champion] SPIN hit 117557.00 2.13 0.76 8.30 133.10
+[Champion] SPIN miss 117554.00 14.57 1.66 11.92 133.23
+[Champion] SPIN miss 117556.00 5.03 4.94 7.71 134.03
+[Champion] SPIN miss 117557.00 3.68 3.59 12.21 134.23
+[Champion] NEST spin_pre 117555.00 true 134.33
+[Champion] SPIN miss 117554.00 34.71 2.12 24.26 134.40
+[Champion] NEST spin_pst_loop 117554.00 true 134.60
+[Champion] SPIN miss 117555.00 3.91 3.68 12.91 134.87
+[Champion] NEST lightning 117550.00 135.00
+[Champion] SPIN miss 117556.00 20.94 7.80 14.14 135.20
+[Champion] SPIN miss 117557.00 12.14 3.38 26.47 135.40
+[Champion] NEST spin_pst_loop 117556.00 true 135.40
+[Champion] NEST spin_pst_loop 117557.00 true 135.60
+[Champion] SPIN miss 117555.00 7.86 4.14 18.44 136.00
+[Champion] SPIN miss 117555.00 17.66 15.59 17.77 137.17
+[Champion] NEST spin_pst_loop 117555.00 true 137.37
+[Champion] NEST damage 117557.00 true true spin_pst_loop 466.33 137.80
+[Champion] NEST damage 117557.00 true true spin_pst_loop 407.66 138.27
+[Champion] NEST damage 117557.00 true true spin_pst_loop 348.99 138.73
+[Champion] NEST damage 117557.00 true true spin_pst_loop 290.32 139.20
+[Champion] NEST damage 117557.00 true true spin_pst_loop 231.65 139.67
+[Champion] NEST damage 117557.00 true true spin_pst_loop 172.98 140.13
+[Champion] NEST damage 117557.00 true true spin_pst_loop 114.31 140.60
+[Champion] NEST damage 117557.00 true true spin_pst_loop 55.64 141.07
+[Champion] NEST spin_pre 117557.00 true 141.47
+[Champion] NEST death 117557.00 true 141.53
+[Champion] NEST damage 117557.00 true true spin_pre 0.00 141.53
+[Champion] NEST spin_pre 117554.00 true 142.50
+[Champion] NEST spin_pre 117556.00 true 142.97
+[Champion] HIT t=143.03 mossling spin_loop d=2.5  her=run act=GROUP_DODGE weapon=nil hp=108
+[Champion] SPIN hit 117554.00 2.46 2.17 19.01 143.03
+[Champion] HIT t=143.50 mossling spin_loop d=2.2  her=run act=GROUP_DODGE weapon=nil hp=106
+[Champion] SPIN hit 117556.00 2.16 1.89 17.44 143.50
+[Champion] SPIN miss 117554.00 12.07 4.51 27.29 144.17
+[Champion] NEST spin_pre 117555.00 true 144.27
+[Champion] SPIN miss 117556.00 16.08 4.05 27.88 144.63
+[Champion] SPIN miss 117555.00 3.71 3.53 15.47 144.80
+[Champion] SPIN miss 117554.00 21.12 12.65 32.48 145.33
+[Champion] NEST spin_pst_loop 117554.00 true 145.53
+[Champion] SPIN miss 117556.00 29.31 3.51 40.86 145.80
+[Champion] SPIN miss 117555.00 12.20 0.57 22.23 145.93
+[Champion] NEST spin_pst_loop 117556.00 true 146.00
+[Champion] SPIN miss 117555.00 26.75 0.94 34.04 147.10
+[Champion] NEST spin_pst_loop 117555.00 true 147.30
+[Champion] NEST spin_pre 117554.00 true 152.93
+[Champion] SPIN miss 117554.00 3.29 3.10 13.66 153.47
+[Champion] NEST spin_pre 117556.00 true 153.53
+[Champion] NEST lightning 117550.00 153.60
+[Champion] HIT t=154.07 mossling spin_loop d=2.2  her=run act=GROUP_DODGE weapon=nil hp=103
+[Champion] SPIN hit 117556.00 2.24 2.07 15.64 154.07
+[Champion] SPIN miss 117554.00 13.80 1.48 2.42 154.60
+[Champion] NEST spin_pre 117555.00 true 154.77
+[Champion] NEST damage 117555.00 true true spin_pre 466.39 155.00
+[Champion] SPIN miss 117556.00 11.77 1.10 3.63 155.20
+[Champion] HIT t=155.30 mossling spin_loop d=2.3  her=run act=GROUP_DODGE weapon=nil hp=100
+[Champion] SPIN hit 117555.00 2.32 1.84 14.91 155.30
+[Champion] SPIN miss 117554.00 25.37 3.32 15.05 155.77
+[Champion] NEST spin_pst_loop 117554.00 true 155.97
+[Champion] SPIN miss 117556.00 22.50 0.88 13.72 156.37
+[Champion] SPIN miss 117555.00 10.27 5.96 12.99 156.43
+[Champion] NEST spin_pst_loop 117556.00 true 156.57
+[Champion] SPIN miss 117555.00 22.46 12.45 17.51 157.60
+[Champion] NEST spin_pst_loop 117555.00 true 157.80
+[Champion] NEST damage 117554.00 true true spin_pst_loop 55.32 159.93
+[Champion] NEST death 117554.00 true 160.40
+[Champion] NEST damage 117554.00 true true spin_pst_loop 0.00 160.40
+[Champion] NEST spin_pre 117556.00 true 162.33
+[Champion] SPIN miss 117556.00 2.88 2.69 15.89 162.87
+[Champion] SPIN miss 117556.00 13.36 3.96 24.71 164.00
+[Champion] SPIN miss 117556.00 31.75 0.28 37.12 165.17
+[Champion] NEST spin_pre 117555.00 true 165.30
+[Champion] NEST spin_pst_loop 117556.00 true 165.37
+[Champion] SPIN miss 117555.00 3.87 3.71 12.91 165.83
+[Champion] SPIN miss 117555.00 10.14 2.32 25.05 166.97
+[Champion] SPIN miss 117555.00 15.83 1.00 38.55 168.13
+[Champion] NEST spin_pst_loop 117555.00 true 168.33
+[Champion] NEST spin_pre 117556.00 true 172.87
+[Champion] SPIN miss 117556.00 3.16 2.79 15.22 173.40
+[Champion] SPIN miss 117556.00 9.34 2.20 5.02 174.53
+[Champion] SPIN miss 117556.00 28.81 1.98 14.90 175.70
+[Champion] NEST spin_pre 117555.00 true 175.73
+[Champion] NEST spin_pst_loop 117556.00 true 175.90
+[Champion] SPIN miss 117555.00 4.09 3.73 18.18 176.27
+[Champion] SPIN miss 117555.00 10.49 2.30 4.43 177.40
+[Champion] SPIN miss 117555.00 16.19 0.64 10.10 178.57
+[Champion] NEST spin_pst_loop 117555.00 true 178.77
+[Champion] NEST damage 117555.00 true true spin_pst_loop 407.98 181.00
+[Champion] NEST damage 117555.00 true true spin_pst_loop 349.56 181.47
+[Champion] NEST damage 117555.00 true true spin_pst_loop 291.15 181.93
+[Champion] NEST spin_pre 117556.00 true 182.07
+[Champion] SPIN miss 117556.00 3.83 3.61 8.72 182.60
+[Champion] NEST damage 117555.00 true true spin_pst_loop_pst 232.73 183.63
+[Champion] SPIN miss 117556.00 13.49 0.05 15.61 183.73
+[Champion] NEST spin_pre 117555.00 true 183.97
+[Champion] NEST damage 117555.00 true true spin_pre 174.31 184.10
+[Champion] SPIN miss 117555.00 2.97 2.62 10.50 184.50
+[Champion] SPIN miss 117556.00 23.75 0.35 28.91 184.90
+[Champion] NEST spin_pst_loop 117556.00 true 185.10
+[Champion] SPIN miss 117555.00 9.83 2.54 3.46 185.63
+[Champion] SPIN miss 117555.00 15.56 1.03 18.06 186.80
+[Champion] NEST spin_pst_loop 117555.00 true 187.00
+[Champion] NEST damage 117555.00 true true spin_pst_loop 115.96 189.10
+[Champion] NEST damage 117555.00 true true spin_pst_loop 57.61 189.57
+[Champion] NEST death 117555.00 true 190.03
+[Champion] NEST damage 117555.00 true true spin_pst_loop 0.00 190.03
+[Champion] NEST spin_pre 117556.00 true 193.53
+[Champion] SPIN miss 117556.00 3.23 2.85 15.28 194.07
+[Champion] SPIN miss 117556.00 10.42 1.87 26.45 195.20
+[Champion] SPIN miss 117556.00 16.21 0.80 40.09 196.37
+[Champion] NEST spin_pst_loop 117556.00 true 196.57
+[Champion] NEST damage 117556.00 true true spin_pst_loop 466.71 198.73
+[Champion] NEST damage 117556.00 true true spin_pst_loop 408.42 199.20
+[Champion] NEST damage 117556.00 true true spin_pst_loop 350.13 199.67
+[Champion] NEST damage 117556.00 true true spin_pst_loop 291.84 200.13
+[Champion] NEST damage 117556.00 true true spin_pst_loop 233.56 200.60
+[Champion] NEST damage 117556.00 true true spin_pst_loop 175.27 201.07
+[Champion] NEST damage 117556.00 true true spin_pst_loop 116.98 201.53
+[Champion] NEST damage 117556.00 true true spin_pst_loop 58.69 202.00
+[Champion] NEST spin_pre 117556.00 true 202.43
+[Champion] SPIN miss 117556.00 3.26 2.83 40.55 202.97
+[Champion] SPIN miss 117556.00 10.70 2.12 27.32 204.10
+[Champion] SPIN miss 117556.00 15.55 0.83 14.75 205.27
+[Champion] NEST spin_pst_loop 117556.00 true 205.47
+[Champion] NEST damage 117556.00 true true spin_pst_loop 0.46 207.57
+[Champion] NEST death 117556.00 true 208.03
+[Champion] NEST damage 117556.00 true true spin_pst_loop 0.00 208.03
+[Champion] WEAPONS hambat:136,nightsword:13
+[Champion] TRIAL 1.00 boss=moose arena=surface scene=mixed surface_full=true surface_fatal=true surface_hits=100 surface_other=0 nest_bound=true nest_kills=5 spin_miss=75 spin_hit=6 hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=100.7 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=spring phase_start=dusk phase_end=day precipitation=true defeated=1 required=1 resets=0 adds=true temp_min=16 temp_max=34 outcome=unverified_nest phase=1 time=208 hp_lost=24 lowest=100 temp_meals=0 food_used=0 food_delta=0 healed=0 book_uses_delta=0 dark=false guard_own=true  worn= kit=hambat,nightsword,armorruins,ruinshat,armorruins,ruinshat,cane,minerhat books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=208s/hp24/hits8/given100 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=hound/attack:2,moose/attack:8,mossling/spin_loop:15 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:89/5267,nightsword:11/748 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,GROUP_STRIKE,GROUP_STRIKE,GROUP_STRIKE,GROUP_STRIKE,GROUP_STRIKE,GROUP_STRIKE,GROUP_STRIKE,GROUP_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=0
+[Champion] DONE
+Source f858ffbbbe6e9eb0209a2fa6552e201c979469e875dc81a5868f85d42bc8d7f5
+Audit unverified_nest
+
+## moose_1140408201
+World generated on build 768513 with save version: 5.27, using seed: 1140408201
+[Champion] ARENA moose rocks surface spring day 23.00 -108.00
+[Champion] NEST rod 119808.00 44.00 8.00
+[Champion] FIELD target 119806.00 moose 6000.00 true
+[Champion] PHASE 1.00 1.00 moose 0 hp=125
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 5932.00 true 0.93
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 5864.00 true 2.47
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 5796.00 true 2.97
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 5728.00 true 3.43
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 5660.00 true 3.90
+[Champion] NEST hatch 119807.00 119810.00 525.00
+[Champion] NEST hatch 119807.00 119811.00 525.00
+[Champion] NEST hatch 119807.00 119812.00 525.00
+[Champion] NEST hatch 119807.00 119813.00 525.00
+[Champion] HIT t=4.77 moose attack d=4.7 tis=0.67 her=run act=DUEL_DODGE weapon=nil hp=118
+[Champion] NEST hatch 119807.00 119814.00 525.00
+[Champion] NEST calls 119807.00 1.00 5.07
+[Champion] NEST bound 119807.00 119806.00 5.00 5.07
+[Champion] NEST calls 119807.00 6.00 5.10
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 5592.00 true 5.70
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 5524.00 true 6.17
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 5456.00 true 6.63
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 5388.00 true 8.67
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 5320.00 true 9.17
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 5252.00 true 9.63
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 5184.00 true 10.10
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 5116.00 true 11.77
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 5048.00 true 12.23
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 4980.00 true 12.70
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 4912.00 true 13.17
+[Champion] HONK 0.00 nightsword true 13.40
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=30 action=DUEL_UNEQUIP run=2 target=nightsword day=1
+[Champion] HONK 14.00 empty true 13.87
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 4844.00 true 14.30
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 4776.00 true 14.77
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 4708.00 true 16.37
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 4640.00 true 16.83
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 4572.00 true 17.33
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 4504.00 true 17.80
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 4436.00 true 19.43
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 4368.00 true 19.93
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 4300.00 true 20.43
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 4232.00 true 20.90
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 4164.00 true 22.57
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 4096.00 true 23.10
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 4028.00 true 23.57
+[Champion] NEST calls 119807.00 5.00 25.10
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 3960.00 true 25.70
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 3892.00 true 26.23
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 3824.00 true 26.70
+[Champion] HONK 0.00 nightsword true 27.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=62 action=DUEL_UNEQUIP run=2 target=nightsword day=1
+[Champion] HONK 14.00 empty true 27.67
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 3756.00 true 28.10
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 3688.00 true 28.57
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 3620.00 true 30.30
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 3552.00 true 30.83
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 3484.00 true 31.30
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 3416.00 true 33.40
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 3348.00 true 33.93
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 3280.00 true 34.40
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 3212.00 true 36.50
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 3144.00 true 37.03
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 3076.00 true 37.50
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 3008.00 true 39.57
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 2940.00 true 40.10
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 2872.00 true 40.57
+[Champion] HONK 0.00 nightsword true 41.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=90 action=DUEL_UNEQUIP run=2 target=nightsword day=1
+[Champion] HONK 14.00 empty true 41.47
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 2804.00 true 41.90
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 2736.00 true 42.37
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 2668.00 true 44.07
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 2600.00 true 44.60
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 2532.00 true 45.07
+[Champion] NEST calls 119807.00 4.00 45.10
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 2464.00 true 47.20
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 2396.00 true 47.73
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 2328.00 true 48.20
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 2260.00 true 50.30
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 2192.00 true 50.83
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 2124.00 true 51.30
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 2056.00 true 53.40
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 1988.00 true 53.93
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 1920.00 true 54.40
+[Champion] HONK 0.00 nightsword true 54.90
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=118 action=DUEL_UNEQUIP run=2 target=nightsword day=1
+[Champion] HONK 14.00 empty true 55.37
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 1852.00 true 55.80
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 1784.00 true 56.27
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 1716.00 true 58.00
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 1648.00 true 58.57
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 1580.00 true 59.03
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 1512.00 true 61.10
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 1444.00 true 61.63
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 1376.00 true 62.10
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 1308.00 true 64.17
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 1240.00 true 64.70
+[Champion] NEST calls 119807.00 3.00 65.10
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 1172.00 true 65.17
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 1104.00 true 67.30
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 1036.00 true 67.87
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 968.00 true 68.33
+[Champion] HONK 0.00 nightsword true 68.80
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=146 action=DUEL_UNEQUIP run=2 target=nightsword day=1
+[Champion] HONK 14.00 empty true 69.27
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 900.00 true 69.70
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 832.00 true 70.17
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 764.00 true 71.87
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 696.00 true 72.40
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 628.00 true 72.87
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 560.00 true 75.00
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 492.00 true 75.53
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 424.00 true 76.00
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 356.00 true 78.13
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 288.00 true 78.70
+[Champion] FIELD damage 119806.00 wickerbottom -68.00 220.00 true 79.17
+[Champion] FIELD damage 119806.00 wickerbottom -59.05 160.95 true 81.23
+[Champion] FIELD damage 119806.00 wickerbottom -59.05 101.91 true 81.77
+[Champion] FIELD damage 119806.00 wickerbottom -59.05 42.86 true 82.23
+[Champion] HONK 0.00 cane true 82.70
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=175 action=DUEL_UNEQUIP run=2 target=cane day=1
+[Champion] HONK 14.00 empty true 83.17
+[Champion] FIELD death 119806.00 true 83.90
+[Champion] FIELD damage 119806.00 wickerbottom -59.05 0.00 true 83.90
+[Champion] NEST pursuit 119811.00 true false 10.75
+[Champion] NEST pursuit 119810.00 true false 8.86
+[Champion] NEST pursuit 119813.00 true false 8.66
+[Champion] NEST pursuit 119812.00 true false 12.01
+[Champion] NEST pursuit 119814.00 true false 11.78
+[Champion] NEST guardian 119807.00 119806.00 true 5.00 84.07
+[Champion] NEST calls 119807.00 2.00 85.10
+[Champion] NEST spin_pre 119813.00 true 85.13
+[Champion] NEST damage 119813.00 true true spin_pre 457.00 85.40
+[Champion] NEST spin_pre 119810.00 true 85.40
+[Champion] NEST spin_pre 119814.00 true 85.50
+[Champion] NEST spin_pre 119811.00 true 85.50
+[Champion] HIT t=85.67 mossling spin_loop d=1.8  her=run act=GROUP_DODGE weapon=nil hp=115
+[Champion] SPIN hit 119813.00 1.81 1.50 17.61 85.67
+[Champion] NEST spin_pre 119812.00 true 85.83
+[Champion] SPIN miss 119814.00 3.49 2.50 18.71 86.03
+[Champion] SPIN miss 119811.00 3.00 2.06 16.83 86.03
+[Champion] SPIN miss 119812.00 5.12 2.94 17.98 86.37
+[Champion] SPIN miss 119813.00 11.90 5.99 24.84 86.80
+[Champion] SPIN miss 119810.00 11.42 4.00 24.05 87.07
+[Champion] SPIN miss 119814.00 9.71 7.85 21.78 87.17
+[Champion] SPIN miss 119811.00 9.95 5.73 22.46 87.17
+[Champion] SPIN miss 119812.00 6.56 4.13 17.11 87.50
+[Champion] SPIN miss 119813.00 24.90 6.42 36.59 87.97
+[Champion] NEST spin_pst_loop 119813.00 true 88.17
+[Champion] SPIN miss 119810.00 25.96 4.16 37.25 88.23
+[Champion] SPIN miss 119814.00 22.17 9.61 29.59 88.33
+[Champion] SPIN miss 119811.00 24.23 6.85 33.84 88.33
+[Champion] NEST spin_pst_loop 119810.00 true 88.43
+[Champion] NEST spin_pst_loop 119814.00 true 88.53
+[Champion] NEST spin_pst_loop 119811.00 true 88.53
+[Champion] SPIN miss 119812.00 20.82 8.16 24.19 88.67
+[Champion] NEST spin_pst_loop 119812.00 true 88.87
+[Champion] NEST spin_pre 119812.00 true 96.77
+[Champion] NEST spin_pre 119814.00 true 96.87
+[Champion] NEST spin_pre 119811.00 true 97.03
+[Champion] NEST spin_pre 119813.00 true 97.23
+[Champion] SPIN miss 119812.00 2.65 2.65 7.19 97.30
+[Champion] SPIN miss 119814.00 3.21 3.07 6.33 97.40
+[Champion] NEST lightning 119808.00 97.53
+[Champion] SPIN miss 119811.00 3.76 3.60 6.24 97.57
+[Champion] NEST spin_pre 119810.00 true 97.67
+[Champion] SPIN miss 119813.00 4.39 3.40 5.69 97.77
+[Champion] SPIN miss 119810.00 3.76 3.60 8.37 98.20
+[Champion] SPIN miss 119812.00 17.72 7.11 20.72 98.43
+[Champion] SPIN miss 119814.00 17.14 6.56 19.75 98.53
+[Champion] SPIN miss 119811.00 17.39 5.37 19.61 98.70
+[Champion] SPIN miss 119813.00 15.05 5.20 19.07 98.90
+[Champion] SPIN miss 119810.00 13.36 3.48 22.33 99.33
+[Champion] SPIN miss 119812.00 28.93 8.20 35.19 99.60
+[Champion] SPIN miss 119814.00 28.04 8.25 34.19 99.70
+[Champion] NEST spin_pst_loop 119812.00 true 99.80
+[Champion] SPIN miss 119811.00 27.99 8.24 33.97 99.87
+[Champion] NEST spin_pst_loop 119814.00 true 99.90
+[Champion] SPIN miss 119813.00 23.80 7.64 33.66 100.07
+[Champion] NEST spin_pst_loop 119811.00 true 100.07
+[Champion] NEST spin_pst_loop 119813.00 true 100.27
+[Champion] SPIN miss 119810.00 19.50 0.82 36.73 100.50
+[Champion] NEST spin_pst_loop 119810.00 true 100.70
+[Champion] NEST calls 119807.00 1.00 105.10
+[Champion] NEST spin_pre 119812.00 true 106.63
+[Champion] NEST spin_pre 119813.00 true 106.73
+[Champion] NEST spin_pre 119814.00 true 106.87
+[Champion] SPIN miss 119812.00 4.45 4.13 19.27 107.17
+[Champion] SPIN miss 119813.00 4.65 3.91 20.21 107.27
+[Champion] NEST spin_pre 119810.00 true 107.37
+[Champion] SPIN miss 119814.00 6.53 2.43 20.86 107.40
+[Champion] NEST spin_pre 119811.00 true 107.53
+[Champion] HIT t=107.90 mossling spin_loop d=1.3  her=run act=GROUP_DODGE weapon=nil hp=112
+[Champion] SPIN hit 119810.00 1.27 1.00 22.27 107.90
+[Champion] NEST lightning 119808.00 108.03
+[Champion] SPIN miss 119812.00 14.92 4.83 10.11 108.30
+[Champion] SPIN miss 119813.00 15.18 3.80 9.95 108.40
+[Champion] SPIN miss 119814.00 12.70 3.70 18.86 108.53
+[Champion] SPIN miss 119810.00 6.83 4.35 16.23 109.03
+[Champion] SPIN miss 119811.00 9.47 0.13 23.71 109.20
+[Champion] SPIN miss 119812.00 25.81 0.81 15.26 109.47
+[Champion] SPIN miss 119813.00 24.51 0.43 13.86 109.57
+[Champion] NEST spin_pst_loop 119812.00 true 109.67
+[Champion] SPIN miss 119814.00 24.46 4.18 26.18 109.70
+[Champion] NEST spin_pst_loop 119813.00 true 109.77
+[Champion] NEST spin_pst_loop 119814.00 true 109.90
+[Champion] SPIN miss 119810.00 10.67 2.37 4.30 110.20
+[Champion] SPIN miss 119811.00 25.58 9.51 34.38 110.37
+[Champion] NEST spin_pst_loop 119810.00 true 110.40
+[Champion] NEST spin_pst_loop 119811.00 true 110.57
+[Champion] NEST damage 119810.00 true true spin_pst_loop 457.00 111.80
+[Champion] NEST damage 119810.00 true true spin_pst_loop 389.00 112.27
+[Champion] NEST damage 119810.00 true true spin_pst_loop 321.00 112.73
+[Champion] NEST damage 119810.00 true true spin_pst_loop 253.00 113.20
+[Champion] NEST damage 119810.00 true true spin_pst_loop 185.00 113.67
+[Champion] NEST damage 119810.00 true true spin_pst_loop 117.00 114.13
+[Champion] NEST damage 119810.00 true true spin_pst_loop 49.00 114.60
+[Champion] NEST death 119810.00 true 115.07
+[Champion] NEST damage 119810.00 true true spin_pst_loop 0.00 115.07
+[Champion] NEST spin_pre 119812.00 true 115.70
+[Champion] NEST spin_pre 119813.00 true 115.93
+[Champion] SPIN miss 119812.00 3.60 3.60 7.97 116.23
+[Champion] SPIN miss 119813.00 3.21 3.19 9.89 116.47
+[Champion] NEST spin_pre 119814.00 true 116.87
+[Champion] SPIN miss 119812.00 18.93 3.68 6.30 117.37
+[Champion] SPIN miss 119814.00 3.00 2.79 9.93 117.40
+[Champion] SPIN miss 119813.00 17.76 0.78 4.35 117.60
+[Champion] NEST spin_pre 119811.00 true 118.30
+[Champion] SPIN miss 119812.00 34.33 2.65 20.48 118.53
+[Champion] SPIN miss 119814.00 18.94 4.00 17.92 118.53
+[Champion] NEST spin_pst_loop 119812.00 true 118.73
+[Champion] SPIN miss 119813.00 29.78 4.45 18.49 118.77
+[Champion] SPIN miss 119811.00 3.15 2.61 15.04 118.83
+[Champion] NEST spin_pst_loop 119813.00 true 118.97
+[Champion] SPIN miss 119814.00 32.58 1.16 31.19 119.70
+[Champion] NEST spin_pst_loop 119814.00 true 119.90
+[Champion] SPIN miss 119811.00 10.03 2.30 15.43 119.97
+[Champion] SPIN miss 119811.00 15.74 0.95 25.81 121.13
+[Champion] NEST spin_pst_loop 119811.00 true 121.33
+[Champion] NEST damage 119811.00 true true spin_pst_loop 466.21 123.43
+[Champion] NEST damage 119811.00 true true spin_pst_loop 407.41 123.90
+[Champion] NEST damage 119811.00 true true spin_pst_loop 339.41 124.33
+[Champion] NEST damage 119811.00 true true spin_pst_loop 271.41 124.80
+[Champion] NEST calls 119807.00 0.00 125.10
+[Champion] NEST damage 119811.00 true true spin_pst_loop 203.41 125.27
+[Champion] NEST spin_pre 119814.00 true 125.67
+[Champion] NEST damage 119811.00 true true spin_pst_loop 135.41 125.73
+[Champion] SPIN miss 119814.00 3.59 3.16 26.24 126.20
+[Champion] NEST spin_pre 119812.00 true 126.57
+[Champion] NEST damage 119812.00 true true spin_pre 466.27 126.80
+[Champion] NEST spin_pre 119813.00 true 126.87
+[Champion] HIT t=127.10 mossling spin_loop d=2.1  her=run act=GROUP_DODGE weapon=nil hp=110
+[Champion] SPIN hit 119812.00 2.08 1.91 20.57 127.10
+[Champion] NEST spin_pre 119811.00 true 127.27
+[Champion] SPIN miss 119814.00 9.63 3.81 17.62 127.33
+[Champion] SPIN miss 119813.00 2.55 2.23 19.57 127.40
+[Champion] SPIN miss 119811.00 4.15 3.56 21.69 127.80
+[Champion] SPIN miss 119812.00 11.93 7.28 28.64 128.23
+[Champion] SPIN miss 119814.00 17.73 3.28 17.83 128.50
+[Champion] SPIN miss 119813.00 16.01 6.47 31.90 128.53
+[Champion] NEST spin_pst_loop 119814.00 true 128.70
+[Champion] SPIN miss 119811.00 9.09 5.95 8.09 128.93
+[Champion] SPIN miss 119812.00 28.43 13.51 41.93 129.40
+[Champion] NEST spin_pst_loop 119812.00 true 129.60
+[Champion] SPIN miss 119813.00 35.06 13.72 46.07 129.70
+[Champion] NEST spin_pst_loop 119813.00 true 129.90
+[Champion] SPIN miss 119811.00 20.55 12.88 6.64 130.10
+[Champion] NEST spin_pst_loop 119811.00 true 130.30
+[Champion] NEST damage 119814.00 true true spin_pst_loop 466.27 131.17
+[Champion] NEST damage 119814.00 true true spin_pst_loop 407.54 131.63
+[Champion] NEST damage 119814.00 true true spin_pst_loop 348.81 132.10
+[Champion] NEST damage 119814.00 true true spin_pst_loop 290.08 132.57
+[Champion] NEST damage 119814.00 true true spin_pst_loop 231.35 133.03
+[Champion] NEST damage 119814.00 true true spin_pst_loop 172.62 133.50
+[Champion] NEST damage 119814.00 true true spin_pst_loop 113.89 133.97
+[Champion] NEST spin_pre 119814.00 true 134.37
+[Champion] HIT t=134.90 mossling spin_loop d=2.4  her=run act=GROUP_DODGE weapon=nil hp=108
+[Champion] SPIN hit 119814.00 2.41 2.30 18.46 134.90
+[Champion] SPIN miss 119814.00 13.75 8.44 14.88 136.03
+[Champion] NEST spin_pre 119811.00 true 136.60
+[Champion] HIT t=137.13 mossling spin_loop d=2.3  her=run act=GROUP_DODGE weapon=nil hp=105
+[Champion] SPIN hit 119811.00 2.32 1.96 6.12 137.13
+[Champion] SPIN miss 119814.00 25.20 12.52 22.59 137.20
+[Champion] NEST lightning 119808.00 137.27
+[Champion] NEST spin_pst_loop 119814.00 true 137.40
+[Champion] NEST spin_pre 119812.00 true 138.10
+[Champion] SPIN miss 119811.00 9.42 6.67 12.45 138.27
+[Champion] SPIN miss 119812.00 3.78 3.78 5.59 138.63
+[Champion] NEST spin_pre 119813.00 true 138.83
+[Champion] SPIN miss 119813.00 3.48 3.44 7.61 139.37
+[Champion] SPIN miss 119811.00 23.56 13.97 26.21 139.43
+[Champion] NEST spin_pst_loop 119811.00 true 139.63
+[Champion] SPIN miss 119812.00 20.50 8.92 8.80 139.77
+[Champion] SPIN miss 119813.00 18.97 10.79 8.53 140.50
+[Champion] SPIN miss 119812.00 40.80 16.20 23.09 140.93
+[Champion] NEST spin_pst_loop 119812.00 true 141.13
+[Champion] NEST damage 119814.00 true true spin_pst_loop 55.22 141.37
+[Champion] SPIN miss 119813.00 34.22 14.64 22.27 141.67
+[Champion] NEST death 119814.00 true 141.83
+[Champion] NEST damage 119814.00 true true spin_pst_loop 0.00 141.83
+[Champion] NEST spin_pst_loop 119813.00 true 141.87
+[Champion] NEST spin_pre 119811.00 true 147.63
+[Champion] SPIN miss 119811.00 2.98 2.75 20.38 148.17
+[Champion] SPIN miss 119811.00 14.91 10.01 29.42 149.30
+[Champion] NEST spin_pre 119813.00 true 149.30
+[Champion] NEST spin_pre 119812.00 true 149.50
+[Champion] SPIN miss 119813.00 2.97 2.89 13.80 149.83
+[Champion] SPIN miss 119812.00 4.94 2.85 13.33 150.03
+[Champion] SPIN miss 119811.00 27.13 13.98 41.79 150.47
+[Champion] NEST spin_pst_loop 119811.00 true 150.67
+[Champion] SPIN miss 119813.00 16.08 2.31 22.88 150.97
+[Champion] SPIN miss 119812.00 10.17 2.67 27.22 151.17
+[Champion] SPIN miss 119813.00 29.13 4.55 35.64 152.13
+[Champion] SPIN miss 119812.00 21.71 1.99 41.51 152.33
+[Champion] NEST spin_pst_loop 119813.00 true 152.33
+[Champion] NEST spin_pst_loop 119812.00 true 152.53
+[Champion] NEST spin_pre 119811.00 true 157.93
+[Champion] SPIN miss 119811.00 4.33 3.05 20.38 158.47
+[Champion] NEST lightning 119808.00 158.60
+[Champion] NEST spin_pre 119813.00 true 159.27
+[Champion] SPIN miss 119811.00 14.87 8.82 9.40 159.60
+[Champion] SPIN miss 119813.00 3.73 3.44 19.00 159.80
+[Champion] NEST spin_pre 119812.00 true 160.43
+[Champion] SPIN miss 119811.00 26.27 7.60 12.49 160.77
+[Champion] SPIN miss 119813.00 10.27 2.86 16.51 160.93
+[Champion] SPIN miss 119812.00 4.02 3.47 18.25 160.97
+[Champion] NEST spin_pst_loop 119811.00 true 160.97
+[Champion] SPIN miss 119812.00 9.46 2.45 12.15 162.10
+[Champion] SPIN miss 119813.00 26.57 5.50 24.41 162.10
+[Champion] NEST spin_pst_loop 119813.00 true 162.30
+[Champion] SPIN miss 119812.00 15.03 0.98 18.93 163.27
+[Champion] NEST spin_pst_loop 119812.00 true 163.47
+[Champion] NEST damage 119812.00 true true spin_pst_loop 407.73 165.47
+[Champion] NEST damage 119812.00 true true spin_pst_loop 349.19 165.93
+[Champion] NEST damage 119812.00 true true spin_pst_loop 290.71 166.40
+[Champion] NEST damage 119812.00 true true spin_pst_loop 232.23 166.87
+[Champion] NEST damage 119812.00 true true spin_pst_loop 173.76 167.33
+[Champion] NEST damage 119812.00 true true spin_pst_loop 115.28 167.80
+[Champion] NEST damage 119812.00 true true spin_pst_loop_pst 56.80 168.27
+[Champion] NEST spin_pre 119812.00 true 168.50
+[Champion] NEST spin_pre 119811.00 true 168.70
+[Champion] NEST death 119812.00 true 168.73
+[Champion] NEST damage 119812.00 true true spin_pre 0.00 168.73
+[Champion] SPIN miss 119811.00 2.99 2.74 16.75 169.23
+[Champion] SPIN miss 119811.00 20.07 5.86 30.05 170.37
+[Champion] NEST spin_pre 119813.00 true 170.47
+[Champion] SPIN miss 119813.00 2.92 2.74 8.12 171.00
+[Champion] SPIN miss 119811.00 34.88 9.96 44.25 171.53
+[Champion] NEST spin_pst_loop 119811.00 true 171.73
+[Champion] SPIN miss 119813.00 9.56 2.32 21.41 172.13
+[Champion] SPIN miss 119813.00 15.39 0.94 35.78 173.30
+[Champion] NEST spin_pst_loop 119813.00 true 173.50
+[Champion] NEST spin_pre 119811.00 true 178.83
+[Champion] SPIN miss 119811.00 3.59 3.12 21.26 179.37
+[Champion] NEST spin_pre 119813.00 true 179.90
+[Champion] SPIN miss 119813.00 3.30 2.98 20.51 180.43
+[Champion] SPIN miss 119811.00 10.39 0.20 7.29 180.50
+[Champion] SPIN miss 119813.00 9.37 2.51 11.36 181.57
+[Champion] SPIN miss 119811.00 22.37 2.83 7.37 181.67
+[Champion] NEST spin_pst_loop 119811.00 true 181.87
+[Champion] SPIN miss 119813.00 17.00 5.32 14.66 182.73
+[Champion] NEST spin_pst_loop 119813.00 true 182.93
+[Champion] NEST damage 119811.00 true true spin_pst_loop 67.41 184.87
+[Champion] NEST death 119811.00 true 185.33
+[Champion] NEST damage 119811.00 true true spin_pst_loop 0.00 185.33
+[Champion] NEST damage 119813.00 true true spin_pst_loop 398.65 187.50
+[Champion] NEST damage 119813.00 true true spin_pst_loop 340.30 187.97
+[Champion] NEST damage 119813.00 true true walk_start 281.95 188.43
+[Champion] NEST spin_pre 119813.00 true 188.47
+[Champion] SPIN miss 119813.00 3.69 2.97 15.34 189.00
+[Champion] SPIN miss 119813.00 10.14 2.03 3.99 190.13
+[Champion] SPIN miss 119813.00 15.93 0.85 14.32 191.30
+[Champion] NEST spin_pst_loop 119813.00 true 191.50
+[Champion] NEST damage 119813.00 true true spin_pst_loop 223.60 193.63
+[Champion] NEST damage 119813.00 true true spin_pst_loop 165.25 194.10
+[Champion] NEST damage 119813.00 true true spin_pst_loop 106.90 194.57
+[Champion] NEST damage 119813.00 true true spin_pst_loop 48.54 195.03
+[Champion] NEST death 119813.00 true 195.50
+[Champion] NEST damage 119813.00 true true spin_pst_loop 0.00 195.50
+[Champion] WEAPONS hambat:32,nightsword:100
+[Champion] TRIAL 1.00 boss=moose arena=surface scene=rocks surface_full=true surface_fatal=true surface_hits=89 surface_other=0 nest_bound=true nest_kills=5 spin_miss=107 spin_hit=5 hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=83.9 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=spring phase_start=day phase_end=day precipitation=true defeated=1 required=1 resets=0 adds=false temp_min=25 temp_max=36 outcome=win phase=1 time=196 hp_lost=20 lowest=105 temp_meals=0 food_used=0 food_delta=0 healed=0 book_uses_delta=0 dark=false   worn= kit=hambat,nightsword,armorruins,ruinshat,armorruins,ruinshat,cane,minerhat books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=196s/hp20/hits6/given89 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=moose/attack:8,mossling/spin_loop:12 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:4/236,nightsword:85/5780 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,GROUP_STRIKE,GROUP_STRIKE,GROUP_STRIKE,GROUP_STRIKE,GROUP_STRIKE,GROUP_STRIKE,DUEL_STRIKE,DUEL_STRIKE,GROUP_STRIKE,GROUP_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source f858ffbbbe6e9eb0209a2fa6552e201c979469e875dc81a5868f85d42bc8d7f5
+Audit win

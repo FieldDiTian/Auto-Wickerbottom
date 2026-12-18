@@ -60,9 +60,10 @@ function Feed.CloseGate(house)
     end
     return house:action(gate, ACTIONS.ACTIVATE, nil, function() return gate._isopen:value() end,
         function()
+            if gate:IsValid() and gate._isopen:value() then return false end
             house.openGate, house.exitPoint = nil, nil
             TheWorld.components.wicker_hearth:SetPen(nil,nil)
-            return not gate._isopen:value()
+            return true
         end)
 end
 
@@ -76,12 +77,53 @@ function Feed.Work(house,chosen)
     house.needsFodder = cow ~= nil
     if not cow then return false end
     local inv = house.actor.components.inventory
+    local step
+    if house.context and house.context.world then
+        local options,sources={},{}
+        local boiling=false
+        for _,v in ipairs(pots) do
+            local stew,c=v.components.stewer,v.components.container
+            if stew.product==MEAL then
+                boiling=true
+                options[#options+1]={entity=v,pending=true,ready=stew:IsDone(),wait=math.max(1,stew:GetTimeToCook() or 0)}
+            elseif c:IsEmpty() and not c:IsOpenedByOthers(house.actor) and not stew:IsCooking()
+                and not stew:IsDone() and house:available(v) then
+                local outcomes=Kitchen.outcomes(v.prefab,batch)
+                if feedOnly(outcomes) then
+                    options[#options+1]={entity=v,wait=(outcomes[1].cooktime or 1)*(TUNING.BASE_COOK_TIME or 20)}
+                end
+            end
+        end
+        if spare(house,MEAL)<=0 and not boiling and spare(house,INGREDIENT)<PORTIONS then
+            if not options[1] then return false end
+            house:materialSources(INGREDIENT,sources)
+        end
+        local status
+        step,status=require("robot/husbandry").Feed(house,house.context,cow,options,
+            function(name) return spare(house,name) end,sources)
+        if not step then
+            if status=="budget" then return "continue" end
+            return false,"等候饲料、树枝或可用锅 / Waiting for feed, twigs or a free pot",2,"cow_pot"
+        end
+        if step.kind=="material" then
+            return Materials.Take(house,step.source,function()
+                return hungry(cow,house) and spare(house,MEAL)<=0 and spare(house,INGREDIENT)<PORTIONS
+            end)
+        end
+        if step.kind=="twigs" then
+            return house:fetch(INGREDIENT,PORTIONS,function()
+                return hungry(cow,house) and spare(house,MEAL)<=0 and spare(house,INGREDIENT)>=PORTIONS
+            end)
+        end
+        if step.kind=="cook" or step.kind=="harvest" or step.kind=="wait" then pots={step.entity} end
+    end
     local meal = inv:FindItem(function(item) return item.prefab == MEAL end)
     if meal and spare(house,MEAL)>0 then return give(house, cow, meal) end
     if spare(house,MEAL)>0 and house:fetch(MEAL, 1, function()
         return hungry(cow,house) and spare(house,MEAL)>0
     end) then return true end
 
+    if step and (step.kind=="give" or step.kind=="meal") then return false end
     local empty, cookingFeed = nil, nil
     for _, pot in ipairs(pots) do
         local stew, container = pot.components.stewer, pot.components.container
@@ -115,6 +157,7 @@ function Feed.Work(house,chosen)
             return needsBatch() and canSpendTwigs() and inv:Has(INGREDIENT, PORTIONS) and empty.components.container:IsEmpty()
         end,"COOK")
     end
+    if step then return false end
     if canSpendTwigs() and house:fetch(INGREDIENT, PORTIONS,function() return needsBatch() and canSpendTwigs() end) then return true end
     if house.materialSources then
         local source=house:materialSources(INGREDIENT)

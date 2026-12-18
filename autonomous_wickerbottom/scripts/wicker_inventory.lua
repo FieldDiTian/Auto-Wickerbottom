@@ -307,11 +307,12 @@ end
 
 local function saltbox(store) return store.prefab=="saltbox" or store:HasTag("saltbox") end
 
-local function destination(h,item,count,filter)
+local function destination(h,item,count,filter,options)
     if not filter and item.prefab=="ice" and h.crystalIce then filter="icebox" end
     local food,isSeed=preservedFood(item),seed(item)
     local category=Storage.Category(item)
     local best,quantity,rank,total=nil,0,-1,0
+    local rows=options or {}
     local bestCost,bestStack,bestTotal,bestKin=math.huge,0,0,0
     for _,store in ipairs(h.stores or {}) do
         local c=usable(h,store)
@@ -319,6 +320,13 @@ local function destination(h,item,count,filter)
             or filter=="salt" and saltbox(store) or filter=="ordinary" and not saltbox(store)
             or filter=="icebox" and store.prefab=="icebox"
         local n=c and allowed and room(c,item,count) or 0
+        -- Discard unlit routes before ranking storage classes. An already
+        -- owned lamp remains a valid prerequisite for atContainer.
+        local state=TheWorld and TheWorld.state
+        if n>0 and h.context and h.context.world and state and (state.isnight or state.isdusk) then
+            local access,lamp=require("wicker_dark").WorkAccess(h.actor,store)
+            if not access and not lamp then n=0 end
+        end
         if n>0 and item.prefab=="rock_avocado_fruit_ripe" and saltbox(store) then
             local _,space=require("wicker_saltbox").Slot(c,item)
             n=math.min(n,space)
@@ -331,7 +339,10 @@ local function destination(h,item,count,filter)
                 elseif store.prefab=="icebox" or store:HasTag("fridge") then priority=1 end
             end
             total=total+n
-            -- Keep the existing cold-storage rules for perishables.
+            local stack,same,kin=grouping(c,item,category)
+            rows[#rows+1]={entity=store,count=n,rank=priority,stack=stack,same=same,kin=kin,
+                handling=accessCost(h,store)}
+            -- Preview only. Live allocation below uses all matching stores.
             if priority>=rank then
                 local largest,same,kin=grouping(c,item,category)
                 local cost=accessCost(h,store)
@@ -348,6 +359,11 @@ local function destination(h,item,count,filter)
                 end
             end
         end
+    end
+    if not options and #rows>1 and h.context and h.context.world then
+        local pick=require("robot/haul").Destination(h,h.context,item,rows)
+        if not pick then return nil,0,total,rank end
+        return pick.entity,pick.count,total,pick.rank
     end
     return best,quantity,total,rank
 end

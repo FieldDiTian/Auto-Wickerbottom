@@ -363,7 +363,7 @@ local function losesProtection(a,request,worn)
     return unsafe(projected(a,GetTemperatureAtXZ(p.x,p.z),hot,localHorizon,nil,worn))
 end
 
-local function stock(h,request,home,carriedOnly)
+local function stock(h,request,home,carriedOnly,options)
     local a=h.actor
     local inv=a.components.inventory
     local hot=request.direction=="hot"
@@ -425,13 +425,20 @@ local function stock(h,request,home,carriedOnly)
         if carriedOnly and not held or Climate.UnneededWinterHat(a,v) then return end
         local rating,stone=benefit(v,held,loose)
         local source=held and 1 or loose and 2 or 3
+        if rating and options then
+            options[#options+1]={kind=held and "equip" or loose and "pickup" or "fetch",item=v,
+                stone=stone,source=source,rating=rating}
+        end
         if rating and (not best or source<best.source or source==best.source and
             (rating>score or rating==score and v.GUID<best.item.GUID)) then
             best,score={kind=held and "equip" or loose and "pickup" or "fetch",item=v,stone=stone,source=source},rating
         end
     end
     h:eachStock(consider)
-    if not carriedOnly and (not best or best.source>1) then
+    if options and not carriedOnly then
+        Spare.Each(h,function(v) return benefit(v,false,true) end,function(v) consider(v,false,true) end,
+            hot and summerGearSight or nil)
+    elseif not carriedOnly and (not best or best.source>1) then
         local loose=Spare.Find(h,function(v) return benefit(v,false,true) end,hot and summerGearSight or nil)
         if loose then consider(loose,false,true) end
     end
@@ -613,7 +620,7 @@ function Climate.ReturnToColdPit(h,inspect)
     end)
 end
 
-function Climate.SeekSource(h,home,direction,active,refuel,inspect)
+function Climate.SeekSource(h,home,direction,active,refuel,inspect,options,selected)
     local a=h.actor
     local hot=direction=="hot"
     local p=a:GetPosition()
@@ -636,7 +643,7 @@ function Climate.SeekSource(h,home,direction,active,refuel,inspect)
         -- Vanilla pits hold fuel on the structure and heat on the fire FX.
         -- At zero fuel there is no heater entity to discover or query.
         local pit=v:IsValid() and heaters[direction][v.prefab] and v.components.fueled
-        if (heater or pit) and h:available(v) then
+        if (heater or pit) and h:available(v) and (not selected or selected==v) then
             local radius=math.min(2.2,(heater and heater:GetHeatRadiusCutoff() or 5)*.7)
             local point=fireApproach(a,v,radius,hot)
             local function useful()
@@ -664,15 +671,23 @@ function Climate.SeekSource(h,home,direction,active,refuel,inspect)
                 fuelNeeded=math.max(fuelNeeded,f.maxfuel*fraction)
             end
             if point and useful() and (not f or f.currentfuel>=fuelNeeded) then
+                if options then
+                    options[#options+1]={kind="heat",entity=v,action="WALKTO",resting=p:DistSq(point)<=.25}
+                else
                 if hot and require("wicker_flingomatic").PauseForPit(h,v,inspect) then return true end
                 if inspect then return true end
                 if p:DistSq(point)>.25 then
                     return h:walkOut(v,point,function()return active() and useful() and safeLeg(a,point) end)
                 end
                 return false,true
+                end
             elseif (point or p:DistSq(v:GetPosition())<=2.2^2) and f and heaters[direction][v.prefab]
                 and (f.currentfuel<fuelNeeded or f:IsEmpty()) and not coldPit then
-                coldPit={entity=v,radius=radius,fuel=f,needed=fuelNeeded,point=point}
+                if options then
+                    if refuel(h,v,home~=nil,true,function() return fuelNeeded-f.currentfuel end,true) then
+                        options[#options+1]={kind="heat",entity=v,action="ADDFUEL",penalty=2}
+                    end
+                else coldPit={entity=v,radius=radius,fuel=f,needed=fuelNeeded,point=point} end
             end
         end
     end
@@ -915,6 +930,20 @@ function Climate.WearSummerCover(h,home,gear,request,walkingToCool)
     end)
 end
 
+local function gearOptions(h,request,home)
+    local options,items={},{}
+    stock(h,request,home,false,items)
+    for _,g in ipairs(items) do
+        local item=g.item
+        options[#options+1]={id=g.kind.."/"..item.GUID,kind="gear",gear=g,
+            action=g.kind=="equip" and "EQUIP" or g.kind=="fetch" and "FETCH" or "PICKUP",
+            entity=g.kind=="fetch" and item.components.inventoryitem.owner or g.kind=="pickup" and item or nil,
+            name=item.prefab,seconds=g.kind=="equip" and .5 or g.kind=="pickup" and 1 or 3.5,
+            penalty=3/(1+g.rating)}
+    end
+    return options
+end
+
 function Climate.Work(h,home,request,refuel,fallback,summer)
     local a=h.actor
     local function active()
@@ -931,29 +960,20 @@ function Climate.Work(h,home,request,refuel,fallback,summer)
         return true
     end
     if not active() then return false end
-    local nextGear=stock(h,request,home)
-    if nextGear then
-        return useGear(h,request,nextGear,function()
-            if not active() then return false end
-            local chosen=stock(h,request,home)
-            return chosen and chosen.item==nextGear.item and chosen.kind==nextGear.kind
-        end)
-    end
     local hot=request.direction=="hot"
-    local acted,resting=Climate.SeekSource(h,home,request.direction,active,refuel)
-    if acted then return true end
-    if resting and not hot and not h.winterCharge and not TheWorld.state.issummer then
-        h.winterCharge={spot=a:GetPosition(),start=GetTime(),expires=GetTime()+150}
-    end
+    local options=gearOptions(h,request,home)
+    Climate.SeekSource(h,home,request.direction,active,refuel,true,options)
+    local resting
+    for _,r in ipairs(options) do if r.resting then resting=true end end
     if hot and home and summer then
         local ice=summer.Plan(h,home,request)
         if ice and (ice.kind=="chill" or ice.kind=="eat" or ice.kind=="take" or ice.kind=="stage") then
-            return summer.Work(h,home,ice,request,active)
+            options[#options+1]={kind="ice",plan=ice,action=ice.kind=="eat" and "EAT" or "RUMMAGE",
+                entity=ice.box,name=ice.item.prefab}
         end
     end
-    if not hot and TheWorld.state.issummer then return false end
     local pattern=hot and "strawhat" or "winterhat"
-    if home then
+    if home and (hot or not TheWorld.state.issummer) then
         local counts=h:counts()
         local recipes=hot and {"eyebrellahat","umbrella",pattern} or {pattern}
         if not hot then recipes[#recipes+1]="earmuffshat" end
@@ -978,10 +998,30 @@ function Climate.Work(h,home,request,refuel,fallback,summer)
         end
         for _,name in ipairs(recipes) do
             if usefulRecipe(name,counts) and Knowledge.Plan(h,name,false,true) then
-                return Knowledge.Craft(h,name,false,function()
-                    return active() and not stock(h,request,home) and usefulRecipe(name,h:counts())
-                end,true)
+                options[#options+1]={kind="craft",action="BUILD",name=name,penalty=6,valid=usefulRecipe}
             end
+        end
+    end
+    if #options>0 then
+        local r,status=require("robot/methods").Select(h,h.context,"climate",options)
+        if status=="budget" then return "continue" end
+        if not r then return false,"rechecking climate options",1,"temperature" end
+        if r.kind=="gear" then
+            return useGear(h,request,r.gear,function()
+                if not active() then return false end
+                local fresh=gearOptions(h,request,home)
+                local selected=require("robot/methods").Select(h,h.context,"climate_gear",fresh,nil,false)
+                return selected and selected.gear.item==r.gear.item and selected.gear.kind==r.gear.kind
+            end)
+        elseif r.kind=="ice" then return summer.Work(h,home,r.plan,request,active)
+        elseif r.kind=="craft" then
+            return Knowledge.Craft(h,r.name,false,function() return active() and r.valid(r.name,h:counts()) end,true)
+        end
+        local acted,at=Climate.SeekSource(h,home,request.direction,active,refuel,false,nil,r.entity)
+        if acted then return acted end
+        resting=at
+        if resting and not hot and not h.winterCharge and not TheWorld.state.issummer then
+            h.winterCharge={spot=a:GetPosition(),start=GetTime(),expires=GetTime()+150}
         end
     end
     -- While charging toward the warm target, hold the task: a "waiting"
