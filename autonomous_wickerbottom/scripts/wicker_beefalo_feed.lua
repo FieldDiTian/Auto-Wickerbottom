@@ -1,3 +1,4 @@
+local Reasons=require("robot/reasons")
 local Spend=require("robot/resource_spend")
 local Kitchen = require("wicker_kitchen")
 local Pen = require("wicker_beefalo_pen")
@@ -96,7 +97,7 @@ function Feed.Work(house,chosen)
             end
         end
         if spare(house,MEAL)<=0 and not boiling and spare(house,INGREDIENT)<PORTIONS then
-            if not options[1] then return false end
+            if not options[1] then Reasons.Block("no_free_pot","cookpot",{pots=#pots}); return false end
             house:materialSources(INGREDIENT,sources)
         end
         local status
@@ -104,6 +105,8 @@ function Feed.Work(house,chosen)
             function(name) return spare(house,name) end,sources)
         if not step then
             if status=="budget" then return "continue" end
+            Reasons.Lead("feed_short",MEAL,{twigs=spare(house,INGREDIENT),need=PORTIONS,meals=spare(house,MEAL),
+                pots=#pots,usable_pots=#options,status=status})
             return false,"等候饲料、树枝或可用锅 / Waiting for feed, twigs or a free pot",2,"cow_pot"
         end
         if step.kind=="material" then
@@ -142,7 +145,7 @@ function Feed.Work(house,chosen)
         end
     end
     if cookingFeed then return false,"steamed twigs cooking",cookingFeed,"cow_pot" end
-    if not empty then return false end
+    if not empty then Reasons.Block("no_free_pot","cookpot",{pots=#pots}); return false end
     local function needsBatch()
         if not hungry(cow,house) or spare(house,MEAL)>0 then return false end
         for _,pot in ipairs(pots) do

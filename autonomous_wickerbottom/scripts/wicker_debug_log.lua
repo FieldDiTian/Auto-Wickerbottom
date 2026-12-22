@@ -67,8 +67,8 @@ function Log.Snapshot()
     local st=survivor:GetStatus()
     local function pct(comp,fn) return comp and math.floor(comp[fn](comp)*100+.5) or -1 end
     local home=w.components.wicker_hearth and w.components.wicker_hearth:GetHome()
-    local wait=st.waiting
-    if type(wait)=="table" then wait=wait.signal or wait.reason or "yes" end
+    local on=survivor.robotBrain and survivor.robotBrain.waitingOn -- kept by wicker_stuck
+    local wait=on and on.task..": "..on.reason or nil
     return string.format("SNAPSHOT task=%s phase=%s action=%s waiting=%s hp=%d hunger=%d sanity=%d temp=%.0f pos=%.0f,%.0f home=%s season=%s %s",
         tostring(st.task),tostring(st.phase),tostring(st.action),tostring(wait),
         pct(c.health,"GetPercent"),pct(c.hunger,"GetPercent"),pct(c.sanity,"GetPercent"),

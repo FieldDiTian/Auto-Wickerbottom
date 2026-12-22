@@ -160,4 +160,20 @@ assert(base.history[#base.history].reason=="hazard on approach")
 t=t+21;s,p=observe();walk(s,p)
 reload();finishReturn("failed")
 assert(owner.kingSurvey.bases["0,0"].history[#base.history].reason=="world_reload")
+-- What a look found lacking goes with the event that ends the look, not with
+-- the line that merely takes the task up again.
+do
+    local lines,say={},print
+    local machine=owner.machine
+    owner.machine={detail={run=7,text="torch: no_light_supplies twigs=0"}}
+    print=function(x) lines[#lines+1]=tostring(x) end
+    owner:Record("resumed",{id="prepare_survival",run=7,confirmed=0},"awaiting torch supplies",{})
+    owner:Record("waiting",{id="prepare_survival",run=7,confirmed=0},"awaiting torch supplies",{})
+    owner:Record("waiting",{id="prepare_survival",run=7,confirmed=0},"awaiting torch supplies",{})
+    print,owner.machine=say,machine
+    local tasks={}
+    for _,x in ipairs(lines) do if x:find("] TASK ",1,true) then tasks[#tasks+1]=x end end
+    assert(#tasks==3 and not tasks[1]:find("why=",1,true) and tasks[2]:find("why=torch: no_light_supplies twigs=0",1,true)
+        and not tasks[3]:find("why=",1,true),table.concat(tasks,"\n"))
+end
 print("PASS provisioned daylight scouting, native local walks, multi-trip discovery and trade, interrupted route and restart")

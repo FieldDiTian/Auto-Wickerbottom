@@ -182,6 +182,7 @@ end
 -- picked field by field so a brief stays small whatever the watcher holds.
 Brief.ATTEMPTS=10
 Brief.OPTIONS=12
+Brief.WAITS=8
 Brief.NEARBY=8
 local function pick(row,names)
     local out={}
@@ -268,8 +269,9 @@ function Brief.Attention(b,handled)
     end
     local a=b.activity or {}
     if a.waiting and a.waiting~="" then
-        add("waiting/"..tostring(a.task).."/"..tostring(a.waiting),"waiting",
-            "Task "..tostring(a.task).." is waiting: "..tostring(a.waiting)..".",{task=a.task})
+        local task=a.waitingTask or a.task
+        add("waiting/"..tostring(task).."/"..tostring(a.waiting),"waiting",
+            "Task "..tostring(task).." is waiting: "..tostring(a.waiting)..".",{task=task})
     end
     -- One prompt per case and day: the same case reported again is not news.
     local k=b.stuck
@@ -308,13 +310,18 @@ function Brief.Build(src)
     local status=src.status or {}
     local wait=status.waiting
     local watch=src.watch or {}
+    -- The machine keeps one reason per paused task; the watcher knows which
+    -- of them is the present one.
+    local on=watch.waiting
     if type(wait)=="table" then wait=wait.reason or wait.signal end
+    if not wait and on then wait=on.reason end
     local b={
         schema=Brief.SCHEMA,version=src.version,shard=src.shard,clock=src.clock,
         self={present=src.vitals~=nil,position=src.position,home=src.home,vitals=vitals(src.vitals),
             drives=drives(src.drives),equipment=src.equipment},
         activity={state=status.state,phase=status.phase,task=status.task,goal=status.goal,reason=status.reason,
-            confirmed=status.confirmed,lastStep=status.lastStep,action=status.action,waiting=wait or nil},
+            confirmed=status.confirmed,lastStep=status.lastStep,action=status.action,waiting=wait or nil,
+            waitingTask=on and on.task or nil,waits=rows(watch.waits,Brief.WAITS,"task reason signal retry lacks")},
         orders=orders(src),
         mission=mission(src.mission,src.missionStep),
         strategy=strategy(src),

@@ -162,7 +162,7 @@ function Explore.Work(h,t)
     Explore.Forget(h)
     local grid=Explore.Grid()
     local function open() return grid and not grid.cells[Explored.Key(t.cx,t.cz)] end
-    if not open() then return false end
+    if not open() then require("robot/reasons").Block("area_already_seen",nil,{x=t.x,z=t.z}); return false end
     local act=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,t.point)
     act.wickerStep,act.validfn="EXPLORE",open
     act.wickerFrontierObserved=function() return not open() end

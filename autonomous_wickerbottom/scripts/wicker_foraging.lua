@@ -1,3 +1,4 @@
+local Reasons=require("robot/reasons")
 local Spend=require("robot/resource_spend")
 local Nav=require("wicker_land_navigation")
 local Hunger=require("robot/homeostasis").Hunger
@@ -646,20 +647,29 @@ function Forage.Work(h,s,plan)
         return true
     end
     local v=plan.entity
+    local function no(check,values)
+        values=values or {}
+        values.target,values.wanted=v,plan.product
+        return Reasons.Say(check,values)
+    end
     local function valid()
-        if not v:IsValid() or isSource(v,plan.pantryShort and h.actor or nil)~=plan.product or not harmless(h.actor,plan.pickSide or v:GetPosition()) then return false end
-        if plan.pickSide and h.actor:GetPosition():DistSq(v:GetPosition())<2^2 and not harmless(h.actor,h.actor:GetPosition()) then return false end
-        if plan.torchRefuge and not torchTrip(h,v,plan.torchRefuge) then return false end
-        if plan.raid and not require("wicker_raid").AllowsApproach(plan.raid,h.actor:GetPosition(),v:GetPosition()) then return false end
-        if plan.home then
-            if not homeHungry(h,plan.home) and not (plan.reserveFish and reserveAtPond(h)) then return false end
-            local gain=homeYield(h.actor,v,plan.product,plan.kind)
-            if gain<=0 and not (plan.forEgg and require("wicker_trade").FoodInput(h,plan.home,v)) and (plan.kind~="pickup" or not v.components.cookable or not require("wicker_roasting").CanGather(h,v)) then return false end
-            if plan.kind~="pickup" and not h:canReceive(plan.product) then return false end
-            if plan.nativeHarvest then return urgentHarvest(h,v,plan.product,plan.pickSide)~=nil end
-            return homeTrip(h,plan.home,v:GetPosition(),plan.product,gain,nil,plan.range)~=nil
+        if not v:IsValid() or isSource(v,plan.pantryShort and h.actor or nil)~=plan.product then return no("source_gone") end
+        if not harmless(h.actor,plan.pickSide or v:GetPosition()) then return no("danger_at_source") end
+        if plan.pickSide and h.actor:GetPosition():DistSq(v:GetPosition())<2^2 and not harmless(h.actor,h.actor:GetPosition()) then
+            return no("danger_at_source")
         end
-        return plan.material and lacks(h.actor,plan.product) or plan.food and needFood(h.actor)
+        if plan.torchRefuge and not torchTrip(h,v,plan.torchRefuge) then return no("too_late_to_get_back_to_light") end
+        if plan.raid and not require("wicker_raid").AllowsApproach(plan.raid,h.actor:GetPosition(),v:GetPosition()) then return no("raid_area") end
+        if plan.home then
+            if not homeHungry(h,plan.home) and not (plan.reserveFish and reserveAtPond(h)) then return no("pantry_no_longer_short") end
+            local gain=homeYield(h.actor,v,plan.product,plan.kind)
+            if gain<=0 and not (plan.forEgg and require("wicker_trade").FoodInput(h,plan.home,v)) and (plan.kind~="pickup" or not v.components.cookable or not require("wicker_roasting").CanGather(h,v)) then return no("no_food_value") end
+            if plan.kind~="pickup" and not h:canReceive(plan.product) then return no("pack_full") end
+            if plan.nativeHarvest then return urgentHarvest(h,v,plan.product,plan.pickSide)~=nil or no("harvest_not_possible_now") end
+            return homeTrip(h,plan.home,v:GetPosition(),plan.product,gain,nil,plan.range)~=nil
+                or no("trip_not_possible",{distance=h.actor:GetPosition():Dist(v:GetPosition())})
+        end
+        return plan.material and lacks(h.actor,plan.product) or plan.food and needFood(h.actor) or no("supply_no_longer_needed")
     end
     if plan.pickSide then
         local actor=h.actor

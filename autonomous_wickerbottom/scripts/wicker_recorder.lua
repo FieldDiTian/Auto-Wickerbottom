@@ -259,10 +259,10 @@ local function sample()
     local p=a:GetPosition()
     local eq={}
     for slot,item in pairs(c.inventory.equipslots or {}) do eq[tostring(slot)]=item.prefab end
-    local wait=owner:GetStatus().waiting
+    local wait=owner.robotBrain and owner.robotBrain.waitingOn -- kept by wicker_stuck
     event("state",{x=p.x,z=p.z,hp=c.health.currenthealth,hunger=c.hunger.current,sanity=c.sanity.current,
         temperature=c.temperature:GetCurrent(),equipment=eq,bag=state.bag,
-        wait=type(wait)=="table" and scalar(wait.reason or wait.signal) or scalar(wait)})
+        wait=wait and scalar(wait.task..": "..wait.reason) or nil})
 end
 
 function Recorder.Flush()

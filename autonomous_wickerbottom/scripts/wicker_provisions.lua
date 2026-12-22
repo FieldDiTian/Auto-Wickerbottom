@@ -1,5 +1,6 @@
 -- Camp provisioning and proactive weather preparation. The public survival
 -- API passes its native light, shelter and fuel operations explicitly.
+local Reasons=require("robot/reasons")
 local Summer=require("wicker_summer")
 local Supplies={}
 
@@ -110,6 +111,8 @@ function Supplies.Work(api,h,home,requiredLight,requiredClimate)
         if not row then return false,"waiting for preparation options",2,"provision" end
         local acted,reason,delay,signal=submit(api,h,home,row)
         if acted or signal then return acted,reason,delay,signal end
+        Reasons.Block("option_declined",row.kind,{said=type(reason)=="string" and reason or nil,
+            item=type(row.name)=="string" and row.name or nil})
         for i,v in ipairs(rows) do if v==row then table.remove(rows,i);break end end
         h.proposal=nil
     end
@@ -118,6 +121,10 @@ function Supplies.Work(api,h,home,requiredLight,requiredClimate)
         local hp=h.actor.components.hunger:GetPercent()
         if hp<.26 and meals.CampRation(h) then return true end
         if TheWorld.state.isday and meals.PackCampRation(h) then return true end
+    end
+    if needs then
+        local held=h.counts and h:counts()
+        Reasons.Lead("no_light_supplies","torch",held and {grass=held.cutgrass or 0,twigs=held.twigs or 0,torches=held.torch or 0})
     end
     if needs then return false,"awaiting torch supplies or safe fuel",3,"dark_light" end
     return false

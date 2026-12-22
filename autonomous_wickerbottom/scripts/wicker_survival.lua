@@ -1183,7 +1183,8 @@ function Survival.PrepareOptions(h,home,requiredLight,requiredClimate,rows)
                 end
             end)
         end
-        local step=Knowledge.Plan(h,"torch")
+        local step,why=Knowledge.Plan(h,"torch")
+        if not step then require("robot/reasons").Block("cannot_craft","torch",{said=type(why)=="string" and why or nil}) end
         if step then add("torch","BUILD","torch",nil,3,function() return Knowledge.Craft(h,"torch",false,shortage) end) end
         if Survival.HoldNightLight(a) then
             local near=closest(a,3.5,function(v) return (WARMTH[v.prefab] or COOLING[v.prefab])

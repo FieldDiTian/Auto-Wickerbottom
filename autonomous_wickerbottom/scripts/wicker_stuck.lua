@@ -13,7 +13,7 @@ local Watch={
     LOOK=2,           -- seconds between looks
     RADIUS=20,SCAN=300,
     OBJECTS=16,CREATURES=10,LIGHTS=6,
-    OPTIONS=12,CHAIN=6,LINE=380,
+    OPTIONS=12,CHAIN=6,WAITS=8,LINE=380,
 }
 
 local warned
@@ -124,6 +124,7 @@ end
 local function dispatched(brain,o,acted,reason,signal,blocked)
     local m,notes=brain.machine,brain.dispatchNotes or {}
     brain.dispatchNotes=notes
+    if m.detail and m.detail.blocked then m.detail=nil end -- of an earlier look
     if brain.flight or acted and acted~="failed" then notes[o.id]=nil
     else
         notes[o.id]={at=GetTime(),reason=type(reason)=="string" and reason or nil,blocked=blocked}
@@ -331,10 +332,42 @@ local function attempts(brain)
     return out
 end
 
+-- Tasks set aside until something changes: the last chosen one first.
+local function waits(brain)
+    local m,now,out=brain.machine,GetTime(),{}
+    for id,record in pairs(m.paused) do
+        local w,b=record.wait,m.blocked[id]
+        if w and w.reason then
+            local said=(brain.dispatchNotes or {})[id]
+            local lead=said and said.blocked and said.blocked[1]
+            out[#out+1]={task=id,reason=tostring(w.reason),signal=w.signal,
+                retry=b and b.untilTime and math.max(0,round(b.untilTime-now)) or nil,
+                lacks=lead and ((lead.target and lead.target..": " or "")..tostring(Reasons.Text(lead))) or nil}
+        end
+    end
+    local first=brain.lastDecided
+    table.sort(out,function(a,b)
+        if (a.task==first)~=(b.task==first) then return a.task==first end
+        return a.task<b.task
+    end)
+    for i=#out,Watch.WAITS+1,-1 do out[i]=nil end
+    return out
+end
+
+-- What she waits for right now: nothing while a step or task is running.
+function Watch.Waiting(brain)
+    return safe(function()
+        if brain.flight or brain.machine.current then return end
+        local w=waits(brain)[1]
+        return w and w.task==brain.lastDecided and w or nil
+    end)
+end
+
 -- For the brief: what is known without a look around.
 function Watch.View(brain)
     return safe(function()
-        return {attempts=attempts(brain),options=options(brain),chain=chain(brain),stuck=brain.stuckReport}
+        return {attempts=attempts(brain),options=options(brain),chain=chain(brain),
+            waits=waits(brain),waiting=Watch.Waiting(brain),stuck=brain.stuckReport}
     end)
 end
 
@@ -373,6 +406,7 @@ local function tick(brain)
     local now=GetTime()
     if brain.stuckLook and now>=brain.stuckLook and now-brain.stuckLook<Watch.LOOK then return end
     brain.stuckLook=now
+    brain.waitingOn=Watch.Waiting(brain)
     local kind=state(brain)
     local found=rules(brain):Look(now,kind)
     if found then report(brain,found,kind) end

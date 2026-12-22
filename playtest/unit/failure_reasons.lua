@@ -170,6 +170,33 @@ position=Vector3(0,0,0)
 begin();a,text=expect(drop(walk(20,function() return false,"not now" end,"ODD")),NATIVE,"worker_check")
 assert(text:find("said=not now",1,true) and text:find("step=ODD",1,true))
 
+-- A fight step ends on a compound test: the facts of the foe go with it.
+begin();do
+    local step=walk(20,function() return false end,"DUEL_STRIKE")
+    local foe=entity("deerclops",6);foe.sg={currentstate={name="attack_pre"},HasStateTag=function(_,t) return t=="attack" end}
+    step.wickerDuelTarget=foe
+    a,text=expect(drop(step),NATIVE,"worker_check")
+    assert(text:find("foe=deerclops",1,true) and text:find("foe_state=attacking",1,true)
+        and text:find("foe_distance=6",1,true) and text:find("age=",1,true),text)
+    begin();step=walk(20,function() return false end,"DUEL_STRIKE")
+    foe.IsValid=function() return false end;step.wickerDuelTarget=foe
+    a,text=expect(drop(step),NATIVE,"worker_check")
+    assert(text:find("foe_state=gone",1,true),text)
+end
+
+-- A worker that listed nothing: its last refused check speaks; what the
+-- whole task lacks comes first, and the list stays bounded.
+Reasons.Open();Reasons.Say("nothing_to_grow_here",{book="book_silviculture"})
+local rows1=Reasons.Close()
+assert(#rows1==1 and rows1[1].check=="nothing_to_grow_here" and rows1[1].values.book=="book_silviculture")
+Reasons.Open();assert(Reasons.Close()==nil and Reasons.Hear()==nil)
+Reasons.Open()
+for i=1,20 do Reasons.Block("option_declined","o"..i) end
+Reasons.Lead("no_light_supplies","torch",{twigs=0,grass=2})
+rows1=Reasons.Close()
+assert(#rows1==Reasons.LIMIT and rows1[1].check=="no_light_supplies" and rows1[1].values.grass==2 and rows1[2].target=="o1")
+Reasons.Lead("late","torch");assert(Reasons.Close()==nil,"nothing is kept outside a dispatch")
+
 -- A refused route is told apart from a check and from a silent stop.
 begin();refusal="no walkable land route"
 local rock=entity("rock1",30)

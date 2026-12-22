@@ -590,7 +590,10 @@ function Knowledge.Place(house,recipe,point,needed,opening)
         if not a or a.action~=ACTIONS.BUILD or a.recipe~=r.name then return false end
         if opening then a.wickerExpectedProduct,a.wickerPlacement=r.product,true end
         local native=a.validfn
-        a.validfn=function(action) return (not native or native(action)) and valid() end
+        a.validfn=function(action)
+            if native and not native(action) then return Reasons.Else("game_check",{recipe=r.name}) end
+            return valid() or Reasons.Else("building_spot_unusable",{recipe=r.name,x=point.x,z=point.z})
+        end
         house.submit(a,nil,true)
         return true
     end,nil,recipe.name)

@@ -156,6 +156,28 @@ local function stateName(actor)
     local sg=actor.sg
     return sg and sg.currentstate and sg.currentstate.name or nil
 end
+-- Many fight steps end on one compound test (foe gone, foe swinging, window
+-- over). Which part failed is not known here, so the facts are recorded.
+local function workerFacts(actor,a,since,said)
+    local c=a.wickerCombat
+    local foe=a.wickerDuelTarget or c and c.target or a.action==ACTIONS.ATTACK and a.target or nil
+    local item=a.invobject
+    local out={step=a.wickerStep or a.action.id,said=said,age=since and GetTime()-since or nil}
+    if type(foe)=="table" and foe.IsValid then
+        local live=foe:IsValid()
+        local health=live and foe.components and foe.components.health
+        out.foe=foe.prefab
+        out.foe_state=not live and "gone" or health and health.IsDead and health:IsDead() and "dead"
+            or foe.sg and foe.sg.HasStateTag and foe.sg:HasStateTag("attack") and "attacking" or stateName(foe) or "alive"
+        out.foe_distance=live and actor:GetPosition():Dist(foe:GetPosition()) or nil
+    end
+    if item then
+        local held=item:IsValid() and item.components and item.components.inventoryitem
+        out.item=item.prefab
+        out.item_held=held and held.GetGrandOwner and held:GetGrandOwner()==actor or false
+    end
+    return out
+end
 local function explain(self,flight,why)
     local a,actor,p=flight.action,self.actor,self.machine.pending or {}
     if flight.refused then return flight.refused end
@@ -411,7 +433,7 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
             actor:RemoveEventCallback("picksomething",received)
         end
     end
-    local nativeValid=action.validfn
+    local nativeValid,issuedAt=action.validfn,GetTime()
     if direct then
         local originalValid=nativeValid
         nativeValid=function(a)
@@ -520,8 +542,8 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
                 if action.wickerDuelTarget then action.wickerReaim=true end
                 action.wickerDenied=Reasons.Hear()
                 if action.wickerDenied then return false end
-                return Reasons.Deny(action,"worker_check",{step=action.wickerStep or action.action.id,
-                    said=type(why)=="string" and why or action.wickerSpendDenied})
+                return Reasons.Deny(action,"worker_check",workerFacts(actor,action,issuedAt,
+                    type(why)=="string" and why or action.wickerSpendDenied))
             end
         end
         action.wickerDenied=nil

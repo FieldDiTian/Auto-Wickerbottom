@@ -1,5 +1,6 @@
 -- Knowledge derived from the installed Survival prefabs/books.lua. Book:OnRead,
 -- its reader callback and the native SG remain responsible for every effect.
+local Reasons=require("robot/reasons")
 local Books = {}
 local Shelf=require("wicker_book_shelf")
 local Growth=require("wicker_book_growth")
@@ -599,7 +600,7 @@ function Books.Work(house,s,plan)
     if plan.phase=="shelve_book" then return Shelf.Work(house,s,plan) end
     if plan.phase=="confirm_spell" then
         local job=Books.Resume(house)
-        if not job then return false end
+        if not job then return Reasons.Say("no_reading_to_confirm") end
         if job.phase~="observed" then
             return false,"waiting for "..job.name.." to affect targets",math.max(.25,job.due-now()),"book_effect"
         end
@@ -620,7 +621,15 @@ function Books.Work(house,s,plan)
         return "failed",job.name.." spent a use; target effect unconfirmed"
     end
     local actor,item=house.actor,plan.entity
-    if not Books.CanRead(item,actor,plan.order) or not bookSurplus(house,item) then return false end
+    local function readable()
+        if not Books.CanRead(item,actor,plan.order) then
+            local sanity=actor.components.sanity
+            return Reasons.Say("book_not_readable_now",{book=item,sanity=sanity and sanity.current,
+                uses=item:IsValid() and item.components.finiteuses and item.components.finiteuses:GetUses() or nil})
+        end
+        return bookSurplus(house,item) or Reasons.Say("book_kept_in_reserve",{book=item})
+    end
+    if not readable() then return false end
     local refreshAt=0
     local lastGrowthPoint,growthOK,growthContext
     -- Native locomotion stops within half a movement step of a point. Only
@@ -632,7 +641,7 @@ function Books.Work(house,s,plan)
     end
     local live=shallowcopy(s)
     local function validAt(p)
-        if not Books.CanRead(item,actor,plan.order) or not bookSurplus(house,item) then return false end
+        if not readable() then return false end
         if GetTime()>=refreshAt then
             live.counts=house:counts()
             live.hounds=TheWorld.components.hounded and TheWorld.components.hounded:GetWarning()
@@ -642,21 +651,27 @@ function Books.Work(house,s,plan)
         if plan.order then
             -- The player's mark is the casting site. Stock deficits and the
             -- autonomous choice of a better site do not move an explicit read.
-            return atMark(p) and not plan.order.cast and not plan.order.rejected
+            local ok=atMark(p) and not plan.order.cast and not plan.order.rejected
                 and not (item.prefab=="book_birds" and TheWorld.state.islunarhailing)
                 and require("wicker_field_safety").SafeAt(actor,p)
+            return ok or Reasons.Say("reading_mark_unusable",{book=item,off_mark=math.sqrt(p:DistSq(plan.point)),
+                cast=plan.order.cast~=nil,rejected=plan.order.rejected,hail=TheWorld.state.islunarhailing or nil})
         elseif plan.growth then
-            if lastGrowthPoint and lastGrowthPoint:DistSq(p)<.01 then return growthOK end
+            if lastGrowthPoint and lastGrowthPoint:DistSq(p)<.01 then
+                return growthOK or Reasons.Say("growth_spot_not_good",{book=item,x=p.x,z=p.z})
+            end
             local r=rules[item.prefab]
             lastGrowthPoint=p
             growthContext=growthContext or Growth.Context(house,live,r)
             local forecast=Growth.CanStand(actor,p) and Growth.Plan(growthContext,r,p)
             growthOK=forecast and (not live.provenance or require("robot/goals").Growth(live,forecast))
                 and (not forecast.coverage or Growth.CoversBest(growthContext,r,forecast)) or false
-            return growthOK
+            return growthOK or Reasons.Say("growth_spot_not_good",{book=item,x=p.x,z=p.z,no_growth=not forecast})
         end
         local value,_,_,followup=evaluate(house,live,item.prefab,p)
-        return value~=nil and (not plan.followup or followup==plan.followup)
+        if value==nil then return Reasons.Say("book_no_longer_useful",{book=item,x=p.x,z=p.z}) end
+        return not plan.followup or followup==plan.followup
+            or Reasons.Say("followup_changed",{book=item,planned=plan.followup,now=followup})
     end
     if plan.owner==item then
         return house:pickup(item,function() return Shelf.Unclaimed(house,item) and validAt(plan.point) end,
@@ -666,12 +681,16 @@ function Books.Work(house,s,plan)
     end
     if plan.owner then
         local source=plan.owner
-        if not source:IsValid() or not source.components.container then return false end
+        if not source:IsValid() or not source.components.container then return Reasons.Say("container_gone",{container=source,book=item}) end
         local c=source.components.container
         local function canFetch()
-            return item:IsValid() and item.components.inventoryitem.owner==source and Shelf.Unclaimed(house,item,source)
-                and (source.prefab~="bookstation" or Shelf.IsHome(house,source,s.home))
-                and validAt(plan.point) and actor.components.inventory:CanAcceptCount(item,1)>0
+            if not item:IsValid() or item.components.inventoryitem.owner~=source then return Reasons.Say("book_moved",{book=item}) end
+            if not Shelf.Unclaimed(house,item,source) then return Reasons.Say("book_claimed_by_other",{book=item}) end
+            if source.prefab=="bookstation" and not Shelf.IsHome(house,source,s.home) then
+                return Reasons.Say("container_not_at_home",{container=source})
+            end
+            if not validAt(plan.point) then return false end
+            return actor.components.inventory:CanAcceptCount(item,1)>0 or Reasons.Say("pack_full",{book=item})
         end
         return house:atContainer(source,function()
             local slot=c:GetItemSlot(item)
@@ -682,7 +701,7 @@ function Books.Work(house,s,plan)
             return true
         end,canFetch,"WITHDRAW_"..item.prefab)
     end
-    if item.components.inventoryitem:GetGrandOwner()~=actor then return false end
+    if item.components.inventoryitem:GetGrandOwner()~=actor then return Reasons.Say("book_not_held",{book=item}) end
     local family=rules[item.prefab].family
     if family=="fish" and not plan.order then
         local prep=Fishing.EquipForRead(house,live,plan.point)
@@ -694,13 +713,13 @@ function Books.Work(house,s,plan)
     local go=distance>2.25 or (family=="fish" or family=="birds") and distance>.09 and not validAt(here)
     if forestry then go=not validAt(here) end
     if plan.order then go=not atMark(here) end
+    Reasons.Hear() -- standing elsewhere is no refusal
     if go then
         local move=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,plan.point)
         if forestry or plan.order then move.arrivedist=.04 end
         move.validfn=function()
-            local Reasons=require("robot/reasons")
             if not item:IsValid() or item.components.inventoryitem:GetGrandOwner()~=actor then return Reasons.Say("book_not_held",{book=item}) end
-            if not validAt(plan.point) then return Reasons.Say("reading_spot_no_longer_good",{book=item,x=plan.point.x,z=plan.point.z}) end
+            if not validAt(plan.point) then return Reasons.Else("reading_spot_no_longer_good",{book=item,x=plan.point.x,z=plan.point.z}) end
             local lit,lamp=require("wicker_dark").WorkAccess(actor,nil,plan.point)
             if not lit then
                 local here=actor:GetPosition()
@@ -718,16 +737,23 @@ function Books.Work(house,s,plan)
     local picker=actor.components.playeractionpicker
     local act=house.findAction(picker:GetInventoryActions(item,false),ACTIONS.READ)
         or house.findAction(picker:GetInventoryActions(item,true),ACTIONS.READ)
-    if not act then return false end
+    if not act then return Reasons.Say("game_offers_no_action",{action="READ",book=item}) end
     local name,uses,sanity=item.prefab,item.components.finiteuses:GetUses(),actor.components.sanity.current
     local r=rules[name]
     local prior,castGrowth
+    local function tooDark(q)
+        return Reasons.Say("dark_route",{book=item,
+            light_here=TheSim.GetLightAtPoint and TheSim:GetLightAtPoint(q.x,0,q.z) or nil})
+    end
     local nativeValid=act.validfn
     act.validfn=function(a)
-        if nativeValid and not nativeValid(a) or not Shelf.Unclaimed(house,item) or not Books.CanRead(item,actor,plan.order) or not bookSurplus(house,item) then return false end
+        if nativeValid and not nativeValid(a) then return Reasons.Else("game_check",{book=item}) end
+        if not Shelf.Unclaimed(house,item) then return Reasons.Say("book_claimed_by_other",{book=item}) end
+        if not readable() then return false end
         p=actor:GetPosition()
         if plan.order then
-            if not validAt(p) or not require("wicker_dark").WorkAccess(actor,nil,p) then return false end
+            if not validAt(p) then return false end
+            if not require("wicker_dark").WorkAccess(actor,nil,p) then return tooDark(p) end
             if r.family=="trees" then
                 castGrowth={coverage=0,targets={}}
                 prior=Growth.Capture(r,p,castGrowth)
@@ -736,15 +762,24 @@ function Books.Work(house,s,plan)
                 prior=capture(house,r,p)
             end
         elseif plan.growth then
-            if not Growth.CanStand(actor,p) or forestry and not require("wicker_dark").WorkAccess(actor,nil,p) then return false end
+            if not Growth.CanStand(actor,p) then return Reasons.Say("cannot_stand_here",{book=item,x=p.x,z=p.z}) end
+            if forestry and not require("wicker_dark").WorkAccess(actor,nil,p) then return tooDark(p) end
             live.counts=house:counts()
             local ctx=Growth.Context(house,live,r)
             castGrowth=Growth.Plan(ctx,r,p)
-            if not castGrowth or live.provenance and not require("robot/goals").Growth(live,castGrowth)
-                or castGrowth.coverage and not Growth.CoversBest(ctx,r,castGrowth) then return false end
+            if not castGrowth then return Reasons.Say("nothing_to_grow_here",{book=item,x=p.x,z=p.z}) end
+            if live.provenance and not require("robot/goals").Growth(live,castGrowth) then
+                return Reasons.Say("growth_not_needed",{book=item,coverage=castGrowth.coverage})
+            end
+            if castGrowth.coverage and not Growth.CoversBest(ctx,r,castGrowth) then
+                return Reasons.Say("better_spot_nearby",{book=item,coverage=castGrowth.coverage,x=p.x,z=p.z})
+            end
             prior=Growth.Capture(r,p,castGrowth)
         else
-            if not validAt(p) or r.family=="fish" and not Fishing.CanRead(house,live,p,true) then return false end
+            if not validAt(p) then return false end
+            if r.family=="fish" and not Fishing.CanRead(house,live,p,true) then
+                return Reasons.Say("fishing_spot_not_ready",{book=item,x=p.x,z=p.z})
+            end
             prior=capture(house,r,p)
         end
         uses,sanity=item.components.finiteuses:GetUses(),actor.components.sanity.current

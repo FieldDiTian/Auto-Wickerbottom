@@ -1,3 +1,4 @@
+local Reasons=require("robot/reasons")
 local Spend=require("robot/resource_spend")
 local cooking = require("cooking")
 local Kitchen = require("wicker_kitchen")
@@ -134,7 +135,11 @@ local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOn
     local native=a.validfn
     local before,units
     a.validfn=function(act)
-        if native and not native(act) or not allowed() then return false end
+        if native and not native(act) then return Reasons.Else("game_check",{food=best}) end
+        if not allowed() then
+            return Reasons.Say("meal_choice_changed",{food=best,wanted=stat,need_now=needs(actor,house) or "none",
+                held=best:IsValid() and best.components.inventoryitem:GetGrandOwner()==actor or false})
+        end
         if stat=="sanity" or stat=="health" then
             before=stat=="health" and actor.components.health.currenthealth or actor.components.sanity.current
             units=select(2,actor.components.inventory:Has(best.prefab,1))
@@ -371,6 +376,7 @@ function Meals.Work(house)
         local reclaim=partial.Observe(house,house.materialHome)
         if reclaim and partial.Work(house,reclaim) then return true end
         if hunger:GetPercent()<Hunger.CRITICAL and campServing(house) then return true end
+        Reasons.Lead("no_usable_food",stat,{lacking=deficit,choices=#alternatives,pot=type(reason)=="string" and reason or nil})
         return false,reason or "no meal available",15,stat=="hunger" and "meal_shortage" or "meal_pot"
     end
     local menu=personalMenu()
@@ -387,6 +393,7 @@ function Meals.Work(house)
     local reclaim=partial.Observe(house,house.materialHome)
     if reclaim and partial.Work(house,reclaim) then return true end
     if stat=="hunger" and hunger:GetPercent()<Hunger.CRITICAL and (direct(house,stat,deficit,false,nil,true) or campServing(house)) then return true end
+    Reasons.Lead("no_usable_food",stat,{lacking=deficit,pot=type(blocked)=="string" and blocked or nil})
     return false,blocked or "no meal available",15,stat=="hunger" and "meal_shortage" or "meal_pot"
 end
 
@@ -437,8 +444,10 @@ function Meals.EatWithoutHome(house)
     local stat,target=needs(house.actor,house)
     local menu=personalMenu()
     if stat and menu and canWaitForPreference(house.actor) and direct(house,stat,target,true,menuSet(menu)) then return true end
-    return stat and (direct(house,stat,target,true) or require("wicker_roasting").Work(house,stat,target)
+    local result=stat and (direct(house,stat,target,true) or require("wicker_roasting").Work(house,stat,target)
         or direct(house,stat,target,false))
+    if not result then Reasons.Lead(stat and "no_usable_food" or "no_meal_needed",stat or nil,{lacking=stat and target or nil,away_from_home=true}) end
+    return result
 end
 
 return Meals

@@ -287,7 +287,7 @@ end
 -- A queued walk may span several ticks, so re-read the inventory when it opens.
 function Actions:atContainer(target, operate, valid, label)
     local actor, container = self.actor, target:IsValid() and target.components.container
-    if not container then return false end
+    if not container then Reasons.Block("container_gone",target,{step=label}); return false end
     -- The emergency lamp fetch has its own shorter Grue deadline and route.
     local function safeAccess()
         if label=="WITHDRAW_LIGHT" then return true end
@@ -351,6 +351,9 @@ function Actions:atContainer(target, operate, valid, label)
         local done=transfer()
         if done then
             self.transferReceipt={name=target.prefab,point=target:GetPosition(),label=label}
+        else
+            local d=Reasons.Hear()
+            Reasons.Block(d and d.check or "transfer_moved_nothing",target,d and d.values or {step=label})
         end
         return done
     end

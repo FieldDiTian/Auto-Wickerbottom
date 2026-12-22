@@ -1,3 +1,4 @@
+local Reasons=require("robot/reasons")
 local Forage=require("wicker_field_safety")
 local Stock=require("wicker_camp_stock")
 local Hunger=require("robot/homeostasis").Hunger
@@ -144,10 +145,17 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
         end,{"_inventoryitem"})
         if drop and (inspect or house:pickup(drop,function() return demand() and spare(drop) and target.components.fueled:GetPercent()<.4 end)) then return true end
     end
-    if not item then return false end
+    if not item then
+        if not inspect then Reasons.Block("no_spare_fuel",target) end
+        return false
+    end
     if inspect then return true end
     local before=target.components.fueled.currentfuel
-    local function valid() return demand() and spare(item) and item.components.inventoryitem:GetGrandOwner()==actor end
+    local function valid()
+        if not demand() then return Reasons.Say("fire_needs_no_fuel",{fire=target,fuel=item}) end
+        if not spare(item) then return Reasons.Say("fuel_kept_in_reserve",{fuel=item}) end
+        return item.components.inventoryitem:GetGrandOwner()==actor or Reasons.Say("fuel_not_held",{fuel=item})
+    end
     local function settled()
         if target:IsValid() and target.components.fueled.currentfuel>before then
             if onAdded then onAdded() end

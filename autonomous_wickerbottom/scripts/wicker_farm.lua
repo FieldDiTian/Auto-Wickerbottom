@@ -1,3 +1,4 @@
+local Reasons=require("robot/reasons")
 local Spend=require("robot/resource_spend")
 local Cultivation=require("robot/cultivation")
 local Knowledge = require("wicker_knowledge")
@@ -769,7 +770,11 @@ local function sow(house,batch,scene,stock)
     if #sites>0 then
         for name in pairs(wanted) do wanted[name]=math.max(wanted[name],seedDemand(name)) end
         local step,status=require("robot/field").Plant(house,house.context,nil,sites,wanted)
-        if not step then return status=="budget" and "continue" or false end
+        if not step then
+            if status=="budget" then return "continue" end
+            Reasons.Block("no_plantable_site",nil,{sites=#sites,status=status})
+            return false
+        end
         slots={step.site.slot}
         names=step.kind=="fetch" and {step.name} or {}
     end
@@ -832,6 +837,15 @@ local function sow(house,batch,scene,stock)
             end
         end
     end
+    local reached,short=0,nil
+    for _,slot in ipairs(batch.slots) do
+        if reachableSlot(slot) then
+            reached=reached+1
+            if slot.seed and (stock[slot.seed] or 0)<=Spend.Hold(house,slot.seed) then short=short or slot.seed end
+        end
+    end
+    Reasons.Block("nothing_to_sow",nil,{slots=#batch.slots,reachable=reached,missing_seed=short,
+        kept=short and Spend.Hold(house,short) or nil})
     finish(batch)
     return false
 end
@@ -1367,7 +1381,7 @@ function Farm.Work(house,home,plan)
         end)
     end
     local tile=plan.tile
-    if TheWorld.Map:GetTileAtPoint(tile:Get())~=WORLD_TILES.FARMING_SOIL then return false end
+    if TheWorld.Map:GetTileAtPoint(tile:Get())~=WORLD_TILES.FARMING_SOIL then return Reasons.Say("field_gone",{x=tile.x,z=tile.z}) end
     local scene=inspect(tile)
     local batch=ledger().active[tileKey(tile)]
     if plan.action=="unload" then return house:deposit() end
@@ -1380,7 +1394,7 @@ function Farm.Work(house,home,plan)
             return pick and pick.caninteractwith and not pick.stuck and pick:CanBePicked() and access(house,plant) and
                 (plant.is_oversized or house:canReceive(plant.plant_def.product))
         end
-        if not ready() then return false end
+        if not ready() then return Reasons.Say("crop_not_pickable",{crop=plant}) end
         local def=plant.plant_def
         watchHarvest(house)
         return house:action(plant,ACTIONS.PICK,nil,ready,function(a)
@@ -1391,13 +1405,16 @@ function Farm.Work(house,home,plan)
     elseif plan.action=="tend" then
         local plant=plan.entity
         local function needed()
-            return plant:IsValid() and plant:HasTag("tendable_farmplant") and not plant:HasTag("weed")
-                and tileKey(plant:GetPosition())==tileKey(tile) and TheWorld.Map:GetTileAtPoint(tile:Get())==WORLD_TILES.FARMING_SOIL
-                and access(house,plant)
+            if not (plant:IsValid() and plant:HasTag("tendable_farmplant") and not plant:HasTag("weed")
+                and tileKey(plant:GetPosition())==tileKey(tile) and TheWorld.Map:GetTileAtPoint(tile:Get())==WORLD_TILES.FARMING_SOIL) then
+                return Reasons.Say("crop_needs_no_tending",{crop=plant})
+            end
+            return access(house,plant) or Reasons.Say("dark_route",{crop=plant})
         end
         return needed() and house:action(plant,ACTIONS.INTERACT_WITH,nil,needed,function() return Farm.Tended(house,plant) end)
     elseif plan.action=="clean" then
         for _,v in ipairs(scene.debris) do if house:work(v,ACTIONS.DIG,"shovel") then return true end end
+        Reasons.Block("cannot_clear_debris",nil,{debris=#scene.debris})
         return false
     elseif plan.action=="water" then
         return irrigate(house,tile,batch,scene.plants,plan.orderNeeded)
@@ -1423,6 +1440,9 @@ function Farm.Work(house,home,plan)
     if not batch then
         batch=nextBatch(house,tile,scene,choices,remaining,stock)
         if batch then planEmptyBeds(house,stock) end
+    end
+    if not batch then
+        Reasons.Block("no_crop_layout",nil,{seeds=#choices,plants=#scene.plants,debris=#scene.debris})
     end
     return batch and sow(house,batch,scene,stock) or false
 end

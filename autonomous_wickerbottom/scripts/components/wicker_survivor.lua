@@ -82,8 +82,11 @@ function Survivor:Record(event,task,reason,observation)
     if m and event=="interrupted" then m.interruptedBy=reason end
     -- What the actuator or the worker's checks added about this event. Kept
     -- out of the saved history and of the reason other modules compare.
-    local detail=m and m.detail
-    if m then m.detail=nil end
+    -- Taking a task up again says nothing about why it stops: the note stays
+    -- for the event that ends this look at it.
+    local taking=event=="resumed" or event=="selected"
+    local detail=m and not taking and m.detail or nil
+    if m and not taking then m.detail=nil end
     if detail and detail.run~=task.run then detail=nil end
     local step=event=="step" and task.last or task.inProgress
     if step then

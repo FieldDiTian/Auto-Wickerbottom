@@ -1,4 +1,5 @@
 -- The original bookstation repairs the actual item in its container over time.
+local Reasons=require("robot/reasons")
 local Storage=require("wicker_inventory")
 local Dark=require("wicker_dark")
 local Shelf={}
@@ -159,9 +160,12 @@ function Shelf.Work(h,s,plan)
     end
     local book,station=plan.book,plan.entity
     local function carried()
-        if s.danger or s.hounds or not accepts(h,s,station,book) then return end
-        if plan.tidy and not spare(h,book) then return end
-        return heldSlot(h.actor,book)
+        if s.danger or s.hounds then Reasons.Say("danger_near",{book=book}) return end
+        if not accepts(h,s,station,book) then Reasons.Say("shelf_does_not_take_book",{book=book,container=station}) return end
+        if plan.tidy and not spare(h,book) then Reasons.Say("book_kept_at_hand",{book=book}) return end
+        local src,slot=heldSlot(h.actor,book)
+        if not src then Reasons.Say("book_not_held",{book=book}) end
+        return src,slot
     end
     return h:atContainer(station,function()
         local src,slot=carried()

@@ -81,9 +81,19 @@ function Reasons.Block(check,target,values)
     open[#open+1]={check=scalar(check) or "unknown",target=name,values=Reasons.Values(values)}
 end
 
+-- What the whole task lacks comes before the single refusals.
+function Reasons.Lead(check,target,values)
+    if not open then return end
+    if #open>=Reasons.LIMIT then open[#open]=nil end
+    table.insert(open,1,{check=scalar(check) or "unknown",target=scalar(target),values=Reasons.Values(values)})
+end
+
+-- A worker that listed nothing: the last check that refused it, if any.
 function Reasons.Close()
     local rows=open
     open=nil
+    if rows and #rows==0 and note then rows[1]={check=note.check,values=note.values} end
+    note=nil
     return rows and #rows>0 and rows or nil
 end
 

@@ -199,10 +199,15 @@ assert(b.stuck.rule=="no_progress" and b.stuck.ago>=30 and #b.stuck.nearby.objec
 local prompt
 for _,x in ipairs(b.attention) do if x.kind=="stuck" then prompt=x end end
 assert(prompt and prompt.data.task=="farm")
+local function asks(x)
+    local n=0
+    for _,row in ipairs(Brief.Build(x).attention) do if row.kind=="stuck" then n=n+1 end end
+    return n
+end
 src.handled={[prompt.id]=1}
-assert(#Brief.Build(src).attention==0)
+assert(asks(src)==0)
 src.handled,src.now=nil,now+Brief.STUCK_FRESH+60
-assert(#Brief.Build(src).attention==0,"an old report is history, not a question")
+assert(asks(src)==0,"an old report is history, not a question")
 assert(Brief.Build({}).stuck==nil and #Brief.Build({}).attempts==0)
 
 -- What the live classification treats as a legitimate wait.
@@ -253,6 +258,34 @@ end
 now=now+61;Watch.Tick(brain)
 assert(printed[#printed]:find("rule=alternating",1,true) and printed[#printed]:find("reason=craft_not_allowed:torch",1,true),printed[#printed])
 before=#printed
+-- What she waits for: a reason per paused task, the last chosen one first.
+do
+    local was={m.paused,m.blocked,m.current,brain.flight,brain.lastDecided,brain.dispatchNotes}
+    m.paused={farm={wait={reason="field approach is no longer safe or lit"}},
+        prepare={wait={reason="awaiting torch supplies or safe fuel",signal="dark_light"}},done={}}
+    m.blocked={prepare={signal="dark_light",untilTime=now+3}}
+    m.current,brain.flight,brain.lastDecided=nil,nil,"prepare"
+    brain.dispatchNotes={prepare={blocked={{check="no_light_supplies",target="torch",values={twigs=0}}}}}
+    local v=Watch.View(brain)
+    assert(#v.waits==2 and v.waits[1].task=="prepare" and v.waits[1].retry==3)
+    assert(v.waits[1].lacks=="torch: no_light_supplies twigs=0",v.waits[1].lacks)
+    -- The machine reports a map of reasons, one per paused task.
+    local status={waiting={prepare="awaiting torch supplies or safe fuel",farm="x"}}
+    local b=Brief.Build({status=status,watch=v,now=now})
+    assert(b.activity.waiting=="awaiting torch supplies or safe fuel" and b.activity.waitingTask=="prepare" and #b.activity.waits==2)
+    local asked=0
+    for _,x in ipairs(b.attention) do if x.kind=="waiting" then asked=asked+1;assert(x.data.task=="prepare") end end
+    assert(asked==1)
+    -- Busy with something: the others are listed, she is not waiting.
+    m.current={id="housework"}
+    v=Watch.View(brain);b=Brief.Build({status=status,watch=v,now=now})
+    assert(#v.waits==2 and v.waiting==nil and b.activity.waiting==nil)
+    for _,x in ipairs(b.attention) do assert(x.kind~="waiting") end
+    m.current=nil
+    for i=1,30 do m.paused["t"..i]={wait={reason="r"}} end
+    assert(#Watch.View(brain).waits==Watch.WAITS and Watch.View(brain).waits[1].task=="prepare")
+    m.paused,m.blocked,m.current,brain.flight,brain.lastDecided,brain.dispatchNotes=was[1],was[2],was[3],was[4],was[5],was[6]
+end
 -- A broken world is one log line, never an error for the brain.
 TheSim=nil;brain.house=nil;brain.stuckLook=nil
 Watch.Tick(brain);Watch.Tick(brain);brain.stuckLook=nil;Watch.Tick(brain)

@@ -214,8 +214,10 @@ function Medicine.Work(h,s,plan,goal)
     local tally={name=plan.name,gain=0}
     a.wickerStep="TREAT_INJURY"
     a.validfn=function(act)
-        if not item:IsValid() or item.components.inventoryitem:GetGrandOwner()~=actor
-            or original and not original(act) or not stillNeeded() then return false end
+        local Reasons=require("robot/reasons")
+        if not item:IsValid() or item.components.inventoryitem:GetGrandOwner()~=actor then return Reasons.Say("item_not_held",{item=plan.name}) end
+        if original and not original(act) then return Reasons.Else("game_check",{item=item}) end
+        if not stillNeeded() then return Reasons.Else("treatment_not_needed",{item=item,health=actor.components.health.currenthealth}) end
         tally.before=stack(item)
         tally.hp=actor.components.health.currenthealth
         tally.gain=0
