@@ -10,6 +10,11 @@ local function signature(option,s,signal,house)
     local own=Tasks.Inputs(option,s,signal)
     if own~=nil then return own end
     local state=TheWorld.components.wicker_survivor
+    if signal=="resource_pickup" then
+        local v=type(option.target)=="table" and option.target.entity
+        return table.concat({v and v.GUID or 0,s.stockVersion or 0,s.packSlots or 0,
+            TheWorld.state.phase or "",s.resourcePlanFacts and s.resourcePlanFacts.signature or ""},"/")
+    end
     if signal=="book_stock" then return s.stockVersion end
     if signal=="dragonpie_pot" then return s.potAccess end
     if signal=="farm_inputs" then
@@ -44,8 +49,11 @@ local function signature(option,s,signal,house)
         s.mealInputs=s.mealInputs or Meals.Inputs(house)
         return table.concat({s.potAccess or "",s.need or "-",s.mealInputs,house.actor.components.hunger:GetPercent()<Hunger.CRITICAL and "critical" or "normal",s.full and "full" or "space"},"/")
     elseif signal=="rations" then
-        local p=option.target
-        return table.concat({p.kind,p.prefab or "",p.quantity or 0,s.potAccess or "",s.stockVersion or "",s.storageVersion or ""},"/")
+        -- A cave trip started by a mission travel step waits for rations
+        -- with a trip target that has no ration kind (server crash in the
+        -- wild trials of 2026-12-19).
+        local p=option.target or {}
+        return table.concat({p.kind or p.stage or "trip",p.prefab or "",p.quantity or 0,s.potAccess or "",s.stockVersion or "",s.storageVersion or ""},"/")
     elseif signal=="exchange_reward" then
         return table.concat({s.exchange and s.exchange.signal or "absent",s.packSlots or 0,s.storageVersion or ""},"/")
     end

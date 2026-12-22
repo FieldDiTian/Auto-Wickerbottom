@@ -54,33 +54,34 @@ local function destination(h,row)
     row.phase="lost"
 end
 
-local function deliver(h,o,rows)
+local function sortCarried(rows)
     table.sort(rows,function(a,b)
         if a.dish~=b.dish then return a.dish<b.dish end
         return a.keep>b.keep
     end)
-    for _,row in ipairs(rows) do
-        local dest=destination(h,row)
-        if dest then
-            local function valid()
-                return active(o) and dest:IsValid() and Storage.Usable(h,dest)
-            end
-            return h:atContainer(dest,function()
-                local moved=false
-                for _,r in ipairs(rows) do
-                    while r.phase=="carried" and valid() do
-                        local store,src,slot,item,n=destination(h,r)
-                        if store~=dest then break end
-                        local put=Storage.Put(h,src,slot,item,dest,n)
-                        if put<=0 then break end
-                        moved=true
-                        r.due,r.delivered=r.due-put,(r.delivered or 0)+put
-                        if r.due==0 then r.phase="stored" end
-                    end
-                end
-                return moved
-            end,valid,"CHILL_ORDERED_DISH")
+end
+
+local function deliver(h,o,rows,step)
+    local dest=destination(h,step.row)
+    if dest==step.entity then
+        local function valid()
+            return active(o) and dest:IsValid() and Storage.Usable(h,dest)
         end
+        return h:atContainer(dest,function()
+            local moved=false
+            for _,r in ipairs(rows) do
+                while r.phase=="carried" and valid() do
+                    local store,src,slot,item,n=destination(h,r)
+                    if store~=dest then break end
+                    local put=Storage.Put(h,src,slot,item,dest,n)
+                    if put<=0 then break end
+                    moved=true
+                    r.due,r.delivered=r.due-put,(r.delivered or 0)+put
+                    if r.due==0 then r.phase="stored" end
+                end
+            end
+            return moved
+        end,valid,"CHILL_ORDERED_DISH")
     end
 end
 
@@ -89,10 +90,11 @@ end
 local function plan(h,o,stoves)
     local rows,left=Solver.Pantry(h)
     local keep,state=Cooking.SelfReserve(h,rows,left,stoves)
-    if state=="pending" then return nil,true end
+    if state then return nil,state end
     for name,n in pairs(keep) do left[name]=math.max(0,(left[name] or 0)-n) end
-    local round,pending=Solver.Round(rows,left,stoves,Cooking.OrderRequests(o.dishes,o.pins))
-    if pending then return nil,true end
+    local round,pending=Solver.Round(rows,left,stoves,Cooking.OrderRequests(o.dishes,o.pins),h,
+        {source="guide",reason="cook",order=o.id,quantity=#stoves,exit="ordered pots reconciled"})
+    if pending then return nil,pending end
     return #round.pots>0 and round or nil,false,rows,left
 end
 
@@ -138,6 +140,9 @@ function Cook.Work(h,s,o)
     local stoves=Cooking.FreePots(h)
     if #stoves>0 and #carried==0 then
         local round,searching=plan(h,o,stoves)
+        if searching and searching~="pending" then
+            return false,"检查食材与锅位 / Rechecking the pantry and stoves",2,"meal_pot"
+        end
         if searching then
             -- The solver's budget resets next frame. Walking away or waiting
             -- three seconds for every slice leaves the entire kitchen idle.
@@ -155,18 +160,16 @@ function Cook.Work(h,s,o)
             if #ready==0 then return false,"检查可用食材和背包空间 / Checking ingredients and pack space" end
         end
     end
-    table.sort(ready,function(a,b)
-        if a.distance~=b.distance then return a.distance<b.distance end
-        return a.pot.GUID<b.pot.GUID
-    end)
-    for _,r in ipairs(ready) do
+    sortCarried(carried)
+    local step,status=require("robot/kitchen").Settle(h,s,o,ready,carried,soon,destination)
+    if status=="budget" then return "continue" end
+    if step and step.kind=="harvest" then
+        local r=step.entry
         if collect(h,o,r.row,r.receipt,r.pot) then return true end
+        return false,"重新检查锅和收菜回执 / Rechecking pot and receipt"
     end
-    -- Lids open a few seconds apart, so dishes finish a few seconds apart.
-    -- Keep the load together while another accessible pot is nearly ready.
-    -- Deliver now if the pack is full or a ready pot cannot be collected.
+    if step and step.kind=="deliver" and deliver(h,o,carried,step) then return true end
     if #carried>0 and not (soon and #ready==0 and not s.full) then
-        if deliver(h,o,carried) then return true end
         return false,"检查剩余菜品和存放空间 / Checking remaining dishes and storage"
     end
     if #ready>0 and s.full and h:deposit() then return true end

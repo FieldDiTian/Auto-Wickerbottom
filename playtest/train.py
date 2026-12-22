@@ -38,10 +38,28 @@ if private_worlds.is_file():
     if set(WORLDS).intersection(local_specs):
         raise ValueError("A local save name conflicts with a public training world")
     WORLDS.update(local_specs)
+SETS = json.loads((ASSETS / "world_sets.json").read_text())
 SHARDS = ("Master", "Caves")
 CLUSTER = Path("state/DoNotStarveTogether/WickerTraining")
 SAMPLE = re.compile(r"^\[[\d:]+\]: \[Training\] SAMPLE (\{.*\})\s*$", re.M)
 TRACE = re.compile(r"^\[[\d:]+\]: \[WickerTrace\] (\{.*\})[ \t]*$", re.M)
+
+
+def mod_tree_hash(root=None):
+    """One digest over every file the mod ships, to prove an acceptance run's code."""
+    root = root or PROJECT / "autonomous_wickerbottom"
+    h = hashlib.sha256()
+    for path in sorted(p for p in root.rglob("*") if p.is_file() and p.name != ".DS_Store"):
+        h.update(str(path.relative_to(root)).encode() + b"\0" + path.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def expand_sets(names):
+    """@development and @acceptance name the E05 world sets."""
+    out = []
+    for n in names:
+        out.extend(SETS[n[1:]] if n.startswith("@") and n[1:] in SETS else [n])
+    return out
 
 
 def replicas(names, copies, faults):
@@ -249,9 +267,14 @@ def episode(run, name, binary, opts, stopping, startup):
                 wait_for(proc, logs[shard], r"^\[[\d:]+\]: \[Training\] RESET_DISABLED\s*$", 20)
             command(proc, f"SetDefaultTimeScale({opts.speed!r}); TheSim:SetTimeScale({opts.speed!r})")
             command(proc, "WICKER_TRAINING_ORDERS = " + str(opts.orders).lower())
+            if opts.solo:
+                command(proc, "WICKER_TRAINING_SOLO = true")
             if fresh:
                 send_script(proc, (ASSETS / "resident.lua").read_text())
             send_script(proc, (ASSETS / "observe.lua").read_text())
+            if opts.approve:
+                send_script(proc, (ASSETS / "holder.lua").read_text())
+                wait_for(proc, logs[shard], r"^\[[\d:]+\]: \[Training\] HOLDER ", 20)
             wait_for(proc, logs[shard], SAMPLE.pattern, 35)
             if fault and shard == "Master":
                 command(proc, "WICKER_TRAINING_FAULT = " + json.dumps(fault))
@@ -262,6 +285,7 @@ def episode(run, name, binary, opts, stopping, startup):
         # requested training interval once either shard reports the resident.
         started = None
         start_sim = None
+        solo_start = solo_last = None
         resident_last_seen = None
         spawn_deadline = time.monotonic() + 45
         death_seen = False
@@ -290,6 +314,15 @@ def episode(run, name, binary, opts, stopping, startup):
                         row = json.loads(raw)
                         if row["clients"] or not row["learning"]:
                             raise RuntimeError(f"Expected offline training with zero clients in {shard}")
+                        if opts.solo and row["resident"]:
+                            if (not row.get("solo") or not row.get("player") or row.get("prefab")!="wickerbottom"
+                                    or row.get("invincible") or row.get("directed")) and not row.get("ghost"):
+                                raise RuntimeError(f"Solo player invariant failed in {shard}: {row}")
+                            if solo_start is None:
+                                if shard!="Master" or row["cycle"]!=0:
+                                    raise RuntimeError("Solo run did not start on surface cycle zero")
+                                solo_start = row["dayFraction"]
+                            solo_last = row["cycle"] + row["dayFraction"]
                         row["observed_monotonic"] = time.monotonic()
                         first.setdefault(shard, row)
                         latest[shard] = row
@@ -313,6 +346,8 @@ def episode(run, name, binary, opts, stopping, startup):
                     master_row = latest["Master"]
                     done = (master_row["sim"] - start_sim >= opts.days * master_row["daySeconds"]
                             if opts.days else now - started >= opts.minutes * 60)
+                if done and opts.solo and opts.days:
+                    done = solo_start is not None and solo_last - solo_start >= opts.days
                 if opts.until_death and (death_seen or any(r.get("ghost") or r.get("resident") and r.get("hp",1)<=0 for r in latest.values())):
                     break
                 if stopping() or done:
@@ -385,6 +420,11 @@ def worker(run, names, opts):
             if any(mode for _, mode in getattr(opts, "instances", {}).values()):
                 shutil.copyfile((opts.repeat or ASSETS) / "fault.lua", run / "fault.lua")
             (app / "Contents/mods/autonomous_wickerbottom").symlink_to((run / "mod").resolve())
+            # The servers load this frozen copy; acceptance.py rehashes it.
+            write_json(run / "code.json", dict(mod_tree_sha256=mod_tree_hash(run / "mod"),
+                                               acceptance=sorted(set(names) & set(SETS["acceptance"])),
+                                               approve=bool(opts.approve), solo=bool(getattr(opts, "solo", False)),
+                                               started=datetime.now().isoformat(timespec="seconds")))
             binary = app / "Contents/MacOS" / DEDICATED
             pending = iter(names)
             startup = threading.BoundedSemaphore(1)
@@ -443,11 +483,22 @@ def main():
     parser.add_argument("--repeat", type=Path, help="repeat a recorded run from the same mod and initial saves, as a trial")
     parser.add_argument("--fresh", action="store_true", help="start from the original world save, not the last checkpoint (implies --trial)")
     parser.add_argument("--orders", action="store_true", help="have a scripted Guide holder issue a queue of orders")
+    parser.add_argument("--solo", action="store_true", help="cycle zero at the portal, autonomous crafting, no Guide or assistance")
+    parser.add_argument("--approve", action="store_true", help="have a scripted Guide holder answer every crafting question with 1 (always allow)")
     parser.add_argument("--run", type=Path, help=argparse.SUPPRESS)
     opts = parser.parse_args()
+    opts.worlds = expand_sets(opts.worlds)
     names = opts.worlds or list(WORLDS)
     if len(set(names)) != len(names) or any(n not in WORLDS for n in names):
         parser.error("Choose distinct catalog worlds")
+    if opts.solo and (not opts.fresh or not opts.until_death or opts.orders or opts.approve or opts.repeat
+                      or opts.keep_world or opts.fault or any(not n.startswith("wild-") for n in names)):
+        parser.error("--solo requires wild worlds, --fresh --until-death and no interventions")
+    if opts.action == "start" and set(names) & set(SETS["acceptance"]):
+        if not opts.solo or set(names) != set(SETS["acceptance"]) or opts.copies != 1 or (opts.days or 0)<100:
+            parser.error("Use @acceptance --solo --fresh --until-death --days 100 with one copy per world")
+        if not (opts.fresh and opts.until_death) or opts.repeat or opts.fault or set(names) - set(SETS["acceptance"]):
+            parser.error("Acceptance worlds run alone, from their original save, with --fresh --until-death")
     if opts.copies < 1 or len(opts.fault) > opts.copies or (opts.fault and opts.orders):
         parser.error("Choose positive --copies, at most one --fault per copy, and no --orders with faults")
     if opts.fault:
@@ -562,6 +613,7 @@ def main():
             parser.error("A training run is already active. Use status or stop.")
         run = Path(tempfile.mkdtemp(prefix=datetime.now().strftime("%Y%m%d-%H%M%S-"), dir=runs))
         write_json(run / "status.json", dict(state="starting", replicas=opts.instances))
+
         with (run / "worker.log").open("w") as out:
             subprocess.Popen([sys.executable, "-u", __file__, "_worker", *opts.worlds, "--run", str(run),
                               "--copies", str(opts.copies), *[v for f in opts.fault for v in ("--fault", f)],
@@ -573,6 +625,8 @@ def main():
                               *(["--keep-world"] if opts.keep_world else []),
                               *(["--fresh"] if opts.fresh else []),
                               *(["--orders"] if opts.orders else []),
+                              *(["--solo"] if opts.solo else []),
+                              *(["--approve"] if opts.approve else []),
                               *(["--until-death"] if opts.until_death else [])], stdin=subprocess.DEVNULL, stdout=out, stderr=out,
                              start_new_session=True, pass_fds=(lock.fileno(),))
         write_json(active, run.name)

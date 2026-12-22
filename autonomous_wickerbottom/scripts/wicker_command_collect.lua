@@ -132,9 +132,8 @@ function Collect.Work(h,s,o)
         if #options>0 then
             local choice,status=require("robot/schedule").Site(h,s,o,"PICKUP",options)
             if status=="budget" then return "continue" end
-            for i,row in ipairs(rows) do
-                if row==choice then table.remove(rows,i);table.insert(rows,1,row);break end
-            end
+            if not choice then return false,"rechecking remaining marked items" end
+            rows={choice}
         end
     end
     local full

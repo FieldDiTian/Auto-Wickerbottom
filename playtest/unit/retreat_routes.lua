@@ -166,6 +166,33 @@ assert(K.Work(h,plan()) and action.wickerStep=="RETREAT_RETURN" and action.valid
 actor._wickerLastAttacker,actor._wickerHitTime=assets[1],tick
 advance(1)
 assert(not action.validfn(),"a fresh hit stops the return immediately")
+-- The return has no long route. When it stops closing on home the episode
+-- ends, so the ordinary trip home can take over (fresh trial 2026-12-18).
+here=Vector3(90,0,0)
+assets={}
+TheWorld.components.wicker_survivor.retreat={lastDanger=0}
+local function watch(seconds)
+    local p
+    for _=1,seconds/2 do advance(2);p=plan() end
+    return p
+end
+advance(9)
+local back=plan()
+assert(back and back.id=="retreat_recover" and not back.hold,"the return is offered while it may progress")
+assert(watch(K.RETURN_STALL-2),"a short pause keeps the return")
+here=Vector3(90-K.RETURN_GAIN-1,0,0)
+assert(watch(K.RETURN_STALL),"closing on home keeps the return")
+assert(watch(K.RETURN_STALL)==nil and TheWorld.components.wicker_survivor.retreat==nil,"a stalled return lets go")
+-- A gap in the observations (an order, an urgent meal) is not a stall.
+TheWorld.components.wicker_survivor.retreat={lastDanger=0}
+advance(9)
+assert(plan())
+advance(3*K.RETURN_STALL)
+assert(plan(),"time away from the return does not count")
+-- A fresh escape restarts the measure.
+local st=TheWorld.components.wicker_survivor.retreat
+st.lastDanger=(TheWorld.state.cycles+TheWorld.state.time)*TUNING.TOTAL_DAY_TIME
+assert(plan().hold and st.returnBest==nil)
 here=home
 assets={}
 TheWorld.components.wicker_survivor.retreat=nil

@@ -56,7 +56,7 @@ package.loaded.wicker_resources={Observe=noop,Withdrawal=noop,Remember=noop}
 package.loaded.wicker_rations={Plan=function()return {kind="ready"} end}
 package.loaded.wicker_retreat={Observe=noop,Result=noop}
 package.loaded.wicker_survival={Danger=function()return danger end,LightSupply=zero,NightWindow=function()return 200,20 end,
-    PreparationReason=noop,TripClimate=noop,HoldShelter=no,HoldNightLight=no,ObserveSanity=noop,FieldWarmth=no,Emergency=no}
+    PreparationReason=noop,TripClimate=noop,HoldShelter=no,HoldNightLight=no,KeepDuskLight=no,ObserveSanity=noop,FieldWarmth=no,Emergency=no}
 package.loaded.wicker_housework={}
 package.loaded.wicker_emergency_observation={Signal=function()return "cold" end}
 package.loaded.wicker_beefalo_feed={}

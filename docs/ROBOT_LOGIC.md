@@ -15,23 +15,24 @@ Start with the loop in 01. See 02 and 12 for dismissal and reload, 03–06 for a
 flowchart TD
   H["持书人 · Guide holder<br/>标记、菜单、撤回"] --> R["服务端校验 · RPC<br/>Orders.Issue"]
   R --> O["订单与驻点 · Intent<br/>move / queue / standby"]
-  W["原版世界 · DST<br/>地形、天气、实体、库存"] --> V["每秒或事件唤醒 · Brain.Tick<br/>Danger + Kernel.Sense"]
+  W["原版世界 · DST<br/>地形、天气、实体、库存"] --> V["每秒或事件唤醒 · Brain.Tick<br/>Danger + Encounter + Kernel.Sense"]
   O --> V
   V --> U["整轮仲裁 · Arbitration.Resolve<br/>移动、否决、紧急补救"]
   U --> G{"沿用当前动作？<br/>Continue step?"}
   G -->|继续 Yes| P["轮询与确认 · Poll"]
   G -->|重新判断 No| D["Observation.Build<br/>紧急快照或常规家务"]
   D --> F["世界快照和来源 · World + Goals<br/>去重、锁定、预留和时效"]
-  F --> S["提出候选 · Decision.Rank<br/>需求、家务、路程、风险"]
+  F --> N["领域候选 · Planning.Rank<br/>HTN + GOAP 比较真实地点和前提"]
+  N --> S["提出候选 · Decision.Rank<br/>需求、家务、路程、风险"]
   S --> C["结算上一步 · UpdateStep<br/>核对目标 · Reconcile"]
   C --> Q["排序与准入 · Sequence<br/>MayStart / Available / Preempt"]
-  Q --> N["方案分解与搜索 · HTN + GOAP<br/>预算不足时保留进度"]
-  Q -->|即时控制或紧急反射 Direct| T
-  N --> T["选择任务 · Machine.Consider<br/>Worker dispatch"]
+  Q --> T["复核与选择 · Schedule.Next<br/>Machine.Consider + Dispatch.Run"]
   T --> J["指令执行器 · Guide worker"]
   T --> A["自主技能 · Survival / home"]
-  J --> B["动作与路线 · Actuator.Submit<br/>寻路、校验、登记 token"]
-  A --> B
+  J --> K["具体方法 · Proposal.Solve<br/>只提交当前可执行的一步"]
+  A --> K
+  T -->|即时控制或紧急反射 Direct| B
+  K --> B["动作与路线 · Actuator.Submit<br/>寻路、校验、登记 token"]
   B --> X["原版执行 · Controller<br/>Locomotor + SGwilson"]
   J -.-> I["即时转移、已排队建造、开锅<br/>Transfer / BUILD / COOK"]
   A -.-> I
@@ -51,6 +52,14 @@ One resident has one pending step. The brain orchestrates observation, policy, t
 [Brain](../autonomous_wickerbottom/scripts/wicker_brain.lua) · [Decision](../autonomous_wickerbottom/scripts/wicker_decision.lua) · [Machine](../autonomous_wickerbottom/scripts/wicker_task_state.lua) · [House](../autonomous_wickerbottom/scripts/wicker_housework.lua) · [Observation](../autonomous_wickerbottom/scripts/robot/observation.lua) · [Planning](../autonomous_wickerbottom/scripts/robot/planning.lua)
 
 <a id="lifecycle"></a>
+### 谁改变方案 / Decision ownership
+
+调度器保留任务、权限、优先级与恢复点。执行器重新采集实际可用的物品、设施和地点。领域模块以库存、权限和时窗筛出可行方法，`robot/htn` 展开前置与消耗，`robot/proposal` 计入路线、威胁与经验，`robot/goap` 搜索可验证的动作序列。互斥且只有一个后继的路线可以提前算出剩余成本。每个动作仍接受库存、容量、过期和时窗检查。
+
+核对时固定任务名，比较 `search` 事件的 `method`、`path`、`first`、`selected` 和 `cost`，再按搜索编号和动作编号关联回执。终点数量不能代表前置选项数量。不同实体需要沿完整路径核对。详见[同任务改选](reports/methods_040.md)。
+
+Keep the task fixed and compare the eligible methods, the selected path and the actual action receipt. A changed set of feasible methods points to the domain model. A different winner among unchanged alternatives points to cost estimation and search.
+
 ## 02　出生、身份和分片 / Resident lifecycle
 
 ```mermaid
@@ -154,8 +163,8 @@ The first named danger wins. Raids, lingering pursuit and rewarming add context.
 |---|---|
 | 起火、全黑危险、亮茄 / Fire, unsafe darkness, brightshade | 无条件请求暂停。Always requests a safety interruption. |
 | 冻或热 / Freezing or overheating | 生命低于 80% 或预计 60 秒内归零。已接管时有 5 度缓冲。79% 被打断，稳定的 80% 继续。Thermal hold prevents rapid switching. |
-| 追击或池边动物 / Pursuit or pond threat | 生命低于 35% 时接管。追兵锁定她且距离不超过 8 个世界单位，或池边动物触发 [Pressed](../autonomous_wickerbottom/scripts/wicker_pond_threat.lua)，血量高也会先避险。讨伐指令例外：追击危险不被压下，由危险任务的战斗逻辑打。Low health or a close threat triggers retreat. Under a hunt order the pursuit stays with the danger task. |
-| 变异鸟 / Mutant bird | [BirdTarget](../autonomous_wickerbottom/scripts/wicker_combat.lua) 确认距离、光照和冷却允许时，普通指令可以暂停。An eligible nearby bird can interrupt an ordinary order. |
+| 追击或池边动物 / Pursuit or pond threat | 普通远处追兵计入路线成本。按敌方当前攻击范围、角色半径和接近余量判断接触，近期受击、攻击前摇、池边动物逼近或交战时重查。生命低于 35% 的实际追击请求接管。讨伐由战斗控制器承接。Contact uses observed reach, recent hits and windup signals. |
+| 变异鸟 / Mutant bird | 执行指令时，路过的鸟只影响路线成本。实际攻击仍按接触判定。A passing bird alone cannot pause the order. |
 | 预计不足 20 秒死亡 / Death estimate below 20 s | 队列保留，本轮指令和待机均不可执行。Even without a named danger, the veto applies through admission and interrupts an active walk. |
 | 最高驱动为饥饿、健康、冷或热且至少 0.75 / Drive at least 0.75 | 允许对应生存工作参与。饥饿低于 12% 或生命低于 40% 时，匹配的可行补救动作升至 P7.5。Admission alone keeps P7 ahead. Critical remedies can take precedence. |
 | 移动中起火 / Fire during forced movement | 活人继续 `force_move`。变鬼则转 `survive_ghost`。The arbitration layer applies this exception. |

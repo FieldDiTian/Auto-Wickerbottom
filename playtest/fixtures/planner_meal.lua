@@ -15,15 +15,18 @@ local C=require("wicker_cooking")
 local function check(ice,meat,egg,want,feeds)
     local left={monstermeat=meat,carrot=1,ice=ice,bird_egg=egg}
     local rows={}
-    for k,v in pairs(left) do if v>0 then rows[k]={fresh=1,worth=10,count=v,name=k} end end
+    for k,v in pairs(left) do if v>0 then rows[k]={fresh=1,worth=10,count=v,carried=v,name=k} end end
     local h={actor=actor}
-    local s={world={shard="1",actor={season="autumn"},bag=left,reserved={},expiry={}},speed=6,
+    local w=require("robot/world").New("1",GetTime(),{season="autumn"})
+    w.bag,w.closed.bag,w.closed.store=left,true,true
+    local s={world=w,speed=6,
         mealExchange={item={prefab="monstermeat"},entity=cage}}
     local req=C.OrderRequests({"perogies"})
-    local b,t,status=N.Plan(h,s,"health",rows,left,pot,req,200,function(r) return r end,function() return 20 end)
+    local b,t,status=N.Plan(h,s,"health",rows,left,{pot},req,200,function(r) return r end,function() return 20 end)
     print("[Meal040]",ice,meat,egg,status,h.proposal and h.proposal.path)
     assert(status==want,status)
-    assert(select(2,h.proposal.path:gsub("feed/",""))==feeds)
+    assert(select(2,h.lastMealSearch.path:gsub("feed/",""))==feeds)
+    if status=="unavailable" then assert(not h.proposal) end
     if b then assert(K.Cook(pot.prefab,b.batch)[1].product=="perogies") end
 end
 check(1,3,0,"exchange",1)

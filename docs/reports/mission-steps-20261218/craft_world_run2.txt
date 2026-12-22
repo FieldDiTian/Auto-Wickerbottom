@@ -1,0 +1,65 @@
+/var/folders/w5/kt6hmxcj2mv8n8_mjht6n19h0000gn/T/wicker-steps-4y2picw8
+[Steps] SETUP home -229,258 TEST step on celestial_C003: craft goldenaxe beside researchlab known=false gold=0 twigs=0
+[Wickerbot] MISSION celestial celestial_C001 active focus=celestial_C003 skill=mission_step
+[Wickerbot] STEP celestial_C003#1 craft need: needs goldnugget x2, twigs x4 to make goldenaxe
+[Wickerbot] DECIDE take resources from=- reason=harvest twigs | resources(t2 p0) harvest(t2 p0) explore_frontier(t2 p0)
+[Wickerbot] TASK resources selected cause=harvest twigs confirmed=0 action=- run=1 target=- day=1
+[Steps] t=1 phase=need stage=celestial_C001 focus=celestial_C003 step=1:need task=resources/FOLLOW_COAST want=scouting for a base site lab_d=- gold=0 twigs=0 axe=0 | needs goldnugget x2, twigs x4 to make goldenaxe
+[Steps] PASS without the materials the craft step acts on nothing and says what is short | step=need reason=needs goldnugget x2, twigs x4 to make goldenaxe
+[Steps] PASS the recipe's raw materials are published as mission targets | goldnugget=2 twigs=4
+[Steps] GIVEN gold=2 twigs=4
+[Steps] t=2 phase=seek stage=celestial_C001 focus=celestial_C003 step=1:need task=resources/FOLLOW_COAST want=scouting for a base site lab_d=- gold=2 twigs=4 axe=0 | needs goldnugget x2, twigs x4 to make goldenaxe
+[Steps] t=3 phase=seek stage=celestial_C001 focus=celestial_C003 step=1:need task=resources/FOLLOW_COAST want=scouting for a base site lab_d=- gold=2 twigs=4 axe=0 | needs goldnugget x2, twigs x4 to make goldenaxe
+[Steps] t=4 phase=seek stage=celestial_C001 focus=celestial_C003 step=1:need task=resources/FOLLOW_COAST want=scouting for a base site lab_d=- gold=2 twigs=4 axe=0 | needs goldnugget x2, twigs x4 to make goldenaxe
+[Steps] t=5 phase=seek stage=celestial_C001 focus=celestial_C003 step=1:need task=resources/FOLLOW_COAST want=scouting for a base site lab_d=- gold=2 twigs=4 axe=0 | needs goldnugget x2, twigs x4 to make goldenaxe
+[Wickerbot] STEP celestial_C003#1 craft explore: find researchlab
+[Wickerbot] TASK resources step cause=native action completed confirmed=1 action=FOLLOW_COAST run=1 target=sapling day=1
+[Wickerbot] TASK resources retired cause=goal no longer observed confirmed=1 action=- run=1 target=- day=1
+[Wickerbot] DECIDE take harvest from=resources reason=ripe harvest | harvest(t2 p0) explore_frontier(t2 p0)
+[Wickerbot] TASK harvest selected cause=ripe harvest confirmed=0 action=- run=2 target=- day=1
+[Steps] t=6 phase=seek stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=- gold=2 twigs=4 axe=0 | find researchlab
+[Steps] PASS materials in hand and no station known: an exploration request stands | step=explore want=scouting for a base site reason=find researchlab
+[Steps] NOTE own_request=false
+[Steps] LAB placed from_home=60 home_scene=28 her_d=24 sight=30
+[Steps] t=7 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=24 gold=2 twigs=4 axe=0 | find researchlab
+[Steps] t=8 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=24 gold=2 twigs=4 axe=0 | find researchlab
+[Steps] t=9 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=24 gold=2 twigs=4 axe=0 | find researchlab
+[Steps] t=10 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=24 gold=2 twigs=4 axe=0 | find researchlab
+[Steps] t=11 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=24 gold=2 twigs=4 axe=0 | find researchlab
+[Steps] t=12 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=24 gold=2 twigs=4 axe=0 | find researchlab
+[Steps] t=13 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=24 gold=2 twigs=4 axe=0 | find researchlab
+[Steps] t=14 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=24 gold=2 twigs=4 axe=0 | find researchlab
+[Steps] t=15 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=24 gold=2 twigs=4 axe=0 | find researchlab
+[Steps] t=16 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=24 gold=2 twigs=4 axe=0 | find researchlab
+[Steps] t=17 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=24 gold=2 twigs=4 axe=0 | find researchlab
+[Wickerbot] STEP celestial_C003#1 craft approach: stand beside the researchlab to make goldenaxe
+[Wickerbot] MISSION fact seen researchlab shard=surface
+[Wickerbot] TASK harvest failed cause=timeout confirmed=0 action=PICK run=2 target=sapling day=1
+[Wickerbot] DECIDE take mission_step from=harvest reason=stand beside the researchlab to make goldenaxe | harvest(t2 p0 cont) mission_step(t2 p0) settle_base(t2 p0) explore_frontier(t2 p0)
+[Wickerbot] TASK mission_step selected cause=stand beside the researchlab to make goldenaxe confirmed=0 action=- run=3 target=- day=1
+[Steps] t=18 phase=make stage=celestial_C001 focus=celestial_C003 step=1:approach task=mission_step/STEP_WALK want=scouting for a base site lab_d=22 gold=2 twigs=4 axe=0 | stand beside the researchlab to make goldenaxe
+[Steps] t=19 phase=make stage=celestial_C001 focus=celestial_C003 step=1:approach task=mission_step/STEP_WALK want=scouting for a base site lab_d=16 gold=2 twigs=4 axe=0 | stand beside the researchlab to make goldenaxe
+[Steps] t=20 phase=make stage=celestial_C001 focus=celestial_C003 step=1:approach task=mission_step/STEP_WALK want=scouting for a base site lab_d=10 gold=2 twigs=4 axe=0 | stand beside the researchlab to make goldenaxe
+[Steps] t=21 phase=make stage=celestial_C001 focus=celestial_C003 step=1:approach task=mission_step/STEP_WALK want=scouting for a base site lab_d=4 gold=2 twigs=4 axe=0 | stand beside the researchlab to make goldenaxe
+[Wickerbot] STEP celestial_C003#1 craft craft: make goldenaxe
+[Wickerbot] TASK mission_step step cause=native action completed confirmed=1 action=STEP_WALK run=3 target=- day=1
+[Steps] t=22 phase=make stage=celestial_C001 focus=celestial_C003 step=1:craft task=mission_step/craft_goldenaxe want=scouting for a base site lab_d=2 gold=2 twigs=4 axe=0 | make goldenaxe
+[Wickerbot] TASK mission_step step cause=native action completed confirmed=2 action=craft_goldenaxe run=3 target=goldenaxe day=1
+[Wickerbot] TASK mission_step completed cause=mission step settled or waiting confirmed=2 action=- run=3 target=- day=1
+[Wickerbot] DECIDE take harvest from=mission_step reason=ripe harvest | harvest(t2 p0 cont) resources(t2 p0 no) settle_base(t2 p0 no) explore_frontier(t2 p0 no)
+[Wickerbot] TASK harvest resumed cause=ripe harvest confirmed=0 action=- run=2 target=- day=1
+[Steps] t=23 phase=make stage=celestial_C001 focus=celestial_C003 step=nil:complete task=harvest/PICK want=scouting for a base site lab_d=1 gold=0 twigs=0 axe=1 | every step is met; the node's own criterion decides
+[Steps] PASS the vanilla craft made the Luxury Axe | axe=1
+[Steps] PASS the vanilla builder reported the axe and its ingredients were consumed | builditem=goldenaxe, gold 2 -> 0, twigs 4 -> 0 (given 4)
+[Steps] PASS she walked up to the station from outside its range | set down at d=24, range=4, walk=true beside=true
+[Steps] PASS the vanilla builder took the station as its prototyper
+[Steps] PASS the recipe was prototyped at the station, as vanilla does
+[Steps] PASS the work ran as the mission_step task
+[Steps] PASS the step's own rule ended the step | step=complete reason=every step is met; the node's own criterion decides
+[Steps] RESULT pass checks=10
+[Steps] DONE
+LOG PASS MISSION fact seen researchlab shard=surface
+LOG PASS STEP celestial_C003#1 craft approach: stand beside the researchlab to make goldenaxe
+LOG PASS STEP celestial_C003#1 craft craft: make goldenaxe
+/var/folders/w5/kt6hmxcj2mv8n8_mjht6n19h0000gn/T/wicker-steps-4y2picw8/summary.txt
+PASS

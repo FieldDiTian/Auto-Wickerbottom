@@ -34,9 +34,15 @@ end
 
 -- Matches the native cook button. Keep the actual slot entities so a rejected
 -- batch can release its own ingredients even if another mod changes the pot.
-function Kitchen.cook(actor, pot, batch, accept, keepOneItem, eligible)
+function Kitchen.cook(actor, pot, batch, accept, keepOneItem, eligible,h,job)
+    local Spend=require("robot/resource_spend")
+    local function allowed(placed)
+        local ordered=Spend.Order(h,job)
+        if job and job.intent=="order" and not ordered then return false end
+        return Spend.Batch(h,batch,placed,ordered)
+    end
     local container, inventory = pot.components.container, actor.components.inventory
-    if #batch ~= 4 or not container:IsEmpty() or not container:IsOpenedBy(actor)
+    if #batch ~= 4 or not allowed(false) or not container:IsEmpty() or not container:IsOpenedBy(actor)
         or container:IsOpenedByOthers(actor) then return false end
     local bag = inventory:GetOverflowContainer()
     local placed,receipt = {}
@@ -82,7 +88,7 @@ function Kitchen.cook(actor, pot, batch, accept, keepOneItem, eligible)
     local outcomes=#actual==4 and Kitchen.outcomes(pot.prefab,actual)
     if outcomes and #outcomes>0 and ownsPot() and accept(outcomes,items)
         and ownsPot() and (not tracked or Partial.Matches(actor,pot,receipt,4))
-        and BufferedAction(actor,pot,ACTIONS.COOK):Do()
+        and allowed(true) and BufferedAction(actor,pot,ACTIONS.COOK):Do()
         and (not tracked or pot:IsValid() and (pot.components.stewer:IsCooking() or pot.components.stewer:IsDone())) then
         if tracked then Partial.Finished(actor,pot) end
         print("[Wickerbot] HOUSEWORK COOK " .. tostring(pot.components.stewer.product))

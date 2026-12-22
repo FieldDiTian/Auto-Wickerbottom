@@ -67,7 +67,7 @@ function Recovery.Take(h,item,needed,label)
     return h:pickup(item,valid,nil,label or "RECOVER_EXISTING_GEAR")
 end
 local Gear=require("wicker_light_gear")
-function Recovery.Lamp(h,home)
+function Recovery.Lamp(h,home,rows)
     if not home or not TheWorld.state.season then return end
     local a=h.actor
     local inv=a.components.inventory
@@ -84,6 +84,7 @@ function Recovery.Lamp(h,home)
             local box=item.components.inventoryitem and item.components.inventoryitem.owner
             if box and (not h:available(box) or not box.components.container or box.components.container:IsOpenedByOthers(a)) then return end
         elseif not Range.Contains(home,item:GetPosition(),Range.StorageRadius) or not require("wicker_dark").WorkAccess(a,item) then return end
+        if rows then rows[#rows+1]={item=item,kind=kind} end
         if not best or Gear.Prefer(item,best.item) then best={item=item,kind=kind} end
     end
     h:eachStock(function(item,held) if not held then consider(item,"fetch") end end)

@@ -1,0 +1,139 @@
+/var/folders/w5/kt6hmxcj2mv8n8_mjht6n19h0000gn/T/wicker-mission-trip-3wz9u3ku
+chosen exit 7: nearest light flower plain flower 277 units away, 0 hostile nearby; sinkhole cave_entrance
+PASS the ordinary bulb trip has no reason to leave | ordinary bulb trip goal=0
+PASS seeing the sinkhole meets C003 and the cave node becomes the active stage by its travel step | stage=celestial_C004 status=active travel=cave step=1:trip want=celestial_C004
+PASS the cave expedition took the request as a trip flagged with the node | stage=celestial_C004 status=active travel=cave step=1:trip want=celestial_C004 trip=outbound mission=celestial_C004
+PASS she went down by the vanilla MIGRATE on the open sinkhole | MIGRATE target=cave_entrance_open range=1.5
+PASS she arrived on the cave shard | cave arrival epoch=1
+cave leg: 13 flowers picked, 19 bulbs carried, stood in a light flower plain: False
+PASS she came back to the surface alive | back epoch=2 bulbs=19 alive=true
+PASS the trip is over and she is alive at home | stage=celestial_C004 status=active focus=celestial_C004 step=1:backoff want=nil trip=false wait=240 field=false alive=true
+PASS the facts she recorded underground are readable on the surface | stage=celestial_C004 status=active focus=celestial_C004 step=1:backoff want=nil trip=false wait=240 field=false alive=true
+ENDING not met: no light flower plain within the expedition's reach
+PASS the step reported the trip came back without it | failed: the cave trip came back without it (no safe unexplored passage) (retry in 240s, failures=1)
+PASS the step is held with the journey backoff and the request is withdrawn | stage=celestial_C004 status=active focus=celestial_C004 step=1:backoff want=nil trip=false wait=240 field=false alive=true
+PASS after the wait the journey is requested again | stage=celestial_C004 status=active travel=nil step=1:trip want=celestial_C004
+/var/folders/w5/kt6hmxcj2mv8n8_mjht6n19h0000gn/T/wicker-mission-trip-3wz9u3ku/summary.txt
+PASS
+--- summary.txt
+Master [TripQA] portal=7 exit=7 prefab=cave_entrance
+Master [TripQA] surface fixture home=-149.7,168.5 entrance=cave_entrance distance=15.5
+Master [TripQA] state stage=nil status=nil travel=nil step=nil:nil want=nil trip=nil mission=nil task=nil actor=true epoch=0 | nil
+Master [TripQA] ordinary bulb trip goal=0 pack=320 cold=0
+Master [Wickerbot] MISSION celestial celestial_C001 active focus=celestial_C003 skill=mission_step
+Master [Wickerbot] STEP celestial_C003#1 find watch: cave_entrance/cave_entrance_open in sight
+Master [Wickerbot] MISSION fact seen cave_entrance shard=surface
+Master [TripQA] state stage=celestial_C001 status=active travel=nil step=1:watch want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=0 | cave_entrance/cave_entrance_open in sight
+Master [TripQA] state stage=celestial_C001 status=active travel=nil step=nil:complete want=nil trip=nil mission=nil task=nil actor=true epoch=0 | every step is met; the node's own criterion decides
+Master [Wickerbot] MISSION celestial celestial_C004 active skill=mission_step
+Master [Wickerbot] RELAY celestial celestial_C001 day=0 version=0.4.0
+Master [TripQA] state stage=celestial_C004 status=active travel=cave step=nil:complete want=nil trip=nil mission=nil task=nil actor=true epoch=0 | every step is met; the node's own criterion decides
+Master [Wickerbot] STEP celestial_C004#1 travel trip: go to the cave shard
+Master [TripQA] state stage=celestial_C004 status=active travel=cave step=1:trip want=celestial_C004 trip=nil mission=nil task=explore_frontier actor=true epoch=0 | go to the cave shard
+Master [TripQA] state stage=celestial_C004 status=active travel=cave step=1:trip want=celestial_C004 trip=outbound mission=celestial_C004 task=bulb_expedition actor=true epoch=0 | go to the cave shard
+Master [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=1 action=BULB_TOWARD run=3 target=- day=1
+Master [TripQA] MINE target=cave_entrance range=1.5
+Master [TripQA] MINE target=cave_entrance range=1.5
+Master [TripQA] MINE target=cave_entrance range=1.5
+Master [TripQA] MINE target=cave_entrance range=1.5
+Master [TripQA] MINE target=cave_entrance range=1.5
+Master [TripQA] MINE target=cave_entrance range=1.5
+Master [Wickerbot] MISSION fact seen cave_entrance_open shard=surface
+Master [TripQA] MIGRATE target=cave_entrance_open range=1.5
+Master [TripQA] state stage=celestial_C004 status=active travel=cave step=1:trip want=celestial_C004 trip=nil mission=nil task=nil actor=false epoch=1 | go to the cave shard
+Master [TripQA] state stage=celestial_C004 status=active travel=cave step=1:trip want=celestial_C004 trip=returning mission=celestial_C004 task=nil actor=true epoch=2 | go to the cave shard
+Master [TripQA] back epoch=2 bulbs=19 alive=true
+Master [Wickerbot] STEP celestial_C004#1 travel trip: go to the cave shard
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:trip want=celestial_C004 trip=returning mission=celestial_C004 task=explore_frontier actor=true epoch=2 | go to the cave shard
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:trip want=celestial_C004 trip=returning mission=celestial_C004 task=bulb_expedition actor=true epoch=2 | go to the cave shard
+Master [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=1 action=BULB_HOME run=4 target=- day=1
+Master [Wickerbot] STEP celestial_C004#1 travel failed: the cave trip came back without it (no safe unexplored passage) (retry in 240s, failures=1)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:trip want=celestial_C004 trip=nil mission=nil task=nil actor=true epoch=2 | go to the cave shard
+Master [Wickerbot] STEP celestial_C004#1 travel held: the cave trip came back without it (no safe unexplored passage) (failures=1)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=settle_base actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] settled stage=celestial_C004 status=active focus=celestial_C004 step=1:backoff want=nil trip=false wait=240 field=false alive=true
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=self_meal actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=explore_frontier actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:backoff want=nil trip=nil mission=nil task=nil actor=true epoch=2 | the cave trip came back without it (no safe unexplored passage)
+Master [Wickerbot] STEP celestial_C004#1 travel trip: go to the cave shard
+Master [TripQA] state stage=celestial_C004 status=active travel=nil step=1:trip want=celestial_C004 trip=nil mission=nil task=explore_frontier actor=true epoch=2 | go to the cave shard
+Caves [TripQA] field_flowers=267 exits=7:277:0,8:324:0,6:361:0,2:386:0,9:408:0,3:425:0,5:428:0,4:461:0,1:468:0,10:508:0
+Caves [TripQA] cave probe ready
+Caves [TripQA] cave arrival epoch=1 from_exit=2
+Caves [TripQA] cave room=CaveExitTask3:0:CaveExitRoom from_exit=2
+Caves [Wickerbot] MISSION celestial celestial_C004 active skill=mission_step
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=7 action=BULB_SURVEY run=2 target=- day=1
+Caves [TripQA] cave room=CaveExitTask3:BG_90:BGSinkhole from_exit=24
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=16 action=BULB_SURVEY run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=17 action=BULB_SURVEY run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=18 action=BULB_SURVEY run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=19 action=BULB_SURVEY run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=20 action=BULB_SURVEY run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=21 action=BULB_SURVEY run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=22 action=BULB_SURVEY run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=23 action=BULB_SURVEY run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=24 action=BULB_SURVEY run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=25 action=BULB_RETURN_PATH run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=26 action=BULB_RETURN_PATH run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=27 action=BULB_RETURN_PATH run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=28 action=BULB_RETURN_PATH run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=29 action=BULB_RETURN_PATH run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=30 action=BULB_RETURN_PATH run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=31 action=BULB_RETURN_PATH run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=32 action=BULB_RETURN_PATH run=2 target=- day=1
+Caves [TripQA] cave room=CaveExitTask3:0:CaveExitRoom from_exit=20
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=33 action=BULB_RETURN_PATH run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=34 action=BULB_RETURN_PATH run=2 target=- day=1
+Caves [Wickerbot] TASK bulb_expedition step cause=native action completed confirmed=35 action=BULB_RETURN_PATH run=2 target=- day=1
+Caves [TripQA] cave MIGRATE target=cave_exit picks=13 bulbs=19 field=false rooms=cave:CaveExitTask3:0:CaveExitRoom,cave:CaveExitTask3:BG_90:BGSinkhole
+PASS the ordinary bulb trip has no reason to leave | ordinary bulb trip goal=0
+PASS seeing the sinkhole meets C003 and the cave node becomes the active stage by its travel step | stage=celestial_C004 status=active travel=cave step=1:trip want=celestial_C004
+PASS the cave expedition took the request as a trip flagged with the node | stage=celestial_C004 status=active travel=cave step=1:trip want=celestial_C004 trip=outbound mission=celestial_C004
+PASS she went down by the vanilla MIGRATE on the open sinkhole | MIGRATE target=cave_entrance_open range=1.5
+PASS she arrived on the cave shard | cave arrival epoch=1
+PASS she came back to the surface alive | back epoch=2 bulbs=19 alive=true
+PASS the trip is over and she is alive at home | stage=celestial_C004 status=active focus=celestial_C004 step=1:backoff want=nil trip=false wait=240 field=false alive=true
+PASS the facts she recorded underground are readable on the surface | stage=celestial_C004 status=active focus=celestial_C004 step=1:backoff want=nil trip=false wait=240 field=false alive=true
+PASS the step reported the trip came back without it | failed: the cave trip came back without it (no safe unexplored passage) (retry in 240s, failures=1)
+PASS the step is held with the journey backoff and the request is withdrawn | stage=celestial_C004 status=active focus=celestial_C004 step=1:backoff want=nil trip=false wait=240 field=false alive=true
+PASS after the wait the journey is requested again | stage=celestial_C004 status=active travel=nil step=1:trip want=celestial_C004

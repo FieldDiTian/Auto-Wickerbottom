@@ -15,7 +15,7 @@ local function keepStockValidity(action,valid)
     action.validfn=function(a) return (not native or native(a)) and valid(a) end
 end
 
-function Actions:action(target, wanted, item, valid, settled, label,bank)
+function Actions:action(target, wanted, item, valid, settled, label,bank,onDispatch)
     -- The Guide worker supplies its marked-area maturity and loot checks.
     -- Autonomous picking uses the connected planting around the crop.
     if wanted==ACTIONS.PICK and target.plant_def and label~="HARVEST_MARKED_CROP" then
@@ -33,13 +33,21 @@ function Actions:action(target, wanted, item, valid, settled, label,bank)
         action = self.findAction(candidates, wanted)
         if action then break end
     end
-    if not action then return false end
+    if not action then
+        if wanted==ACTIONS.PICKUP or wanted==ACTIONS.PICK or wanted==ACTIONS.HARVEST then
+            local why="native picker has no "..tostring(wanted.id or wanted)
+            require("robot/resource_outcome").Note(self,self.resourceWorker or "resources","select",why,target,target.prefab)
+            return false,why
+        end
+        return false
+    end
     keepStockValidity(action,valid)
     action.wickerStep = label
+    action.wickerOnDispatch=onDispatch
     if label=="FILL_WATERING_CAN" then action.wickerSpringBank=bank end
     local name = target.prefab
     action:AddFailAction(function()
-        if action.wickerCancelled then return end
+        if action.wickerCancelled or wanted==ACTIONS.RUMMAGE and valid and not valid() then return end
         if wanted==ACTIONS.INTERACT_WITH and target:IsValid() and target.components.farmplanttendable
             and not target:HasTag("tendable_farmplant") then return end
         self:failed(target)
@@ -58,7 +66,9 @@ function Actions:action(target, wanted, item, valid, settled, label,bank)
     else
         action:AddSuccessAction(confirm)
     end
-    self.submit(action, function() self:failed(target) end)
+    self.submit(action, function()
+        if wanted~=ACTIONS.RUMMAGE or not valid or valid() then self:failed(target) end
+    end)
     return true
 end
 
@@ -133,8 +143,8 @@ function Actions:work(target, wanted, toolname, valid, lootOrder)
     local hand=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
     local tool,held,ground,blocked=Knowledge.FindTool(self,wanted,target)
     if not tool then
-        if blocked then self:needRoom(blocked); return false end
-        if target.components.workable.tough and not self.actor:HasTag("toughworker") then return false end
+        if blocked then self:needRoom(blocked); return false,"no capacity for tool" end
+        if target.components.workable.tough and not self.actor:HasTag("toughworker") then return false,"requires stronger tool" end
         return self:craft(toolname,function()
             if not allowed() then return false end
             local ready,_,_,needsSpace=Knowledge.FindTool(self,wanted,target)
@@ -155,7 +165,11 @@ function Actions:work(target, wanted, toolname, valid, lootOrder)
     local picker = self.actor.components.playeractionpicker
     local action = self.findAction(picker:GetEquippedItemActions(target, hand, false), wanted)
         or self.findAction(picker:GetEquippedItemActions(target, hand, true), wanted)
-    if not action then return false end
+    if not action then
+        local why="native picker has no "..tostring(wanted.id or wanted)
+        require("robot/resource_outcome").Note(self,self.resourceWorker or "resources","select",why,target,target.prefab)
+        return false,why
+    end
     local work=target.components.workable
     local iceStage=target.prefab=="rock_ice_temperature" and target.stage
     local before=work:GetWorkLeft()
@@ -173,6 +187,13 @@ function Actions:work(target, wanted, toolname, valid, lootOrder)
         -- The crystalizer boulder resets work left when it loses a stage.
         action.wickerEffect=action.wickerWorkFinished or work.lastworker==self.actor
             and (work:GetWorkLeft()<before or iceStage and target.stage~=iceStage or false)
+        if action.wickerWorkFinished then
+            -- A newly spawned drop can be absent from both the outer
+            -- observer and the inner scene cache. Refresh before more work.
+            self.resourceScan=nil
+            require("wicker_observe_spread").Forget(self,"resources")
+            self.settleCache=nil
+        end
         if woodSite and action.wickerWorkFinished then require("wicker_timber").Note(woodSite,6) end
         if not action.wickerEffect and workable() then self:failed(target) end
     end)
@@ -251,12 +272,14 @@ function Actions:atContainer(target, operate, valid, label)
     local function allowed() return stillNeeded() and safeAccess() end
     local function transfer(action)
         if target:IsValid() and container:IsOpenedBy(actor) then
-            local moved = allowed() and actor:IsNear(target, 4) and operate(action)
-            if not moved then
-                print(string.format("[Wickerbot] CONTAINER_IDLE %s step=%s allowed=%s near=%s",target.prefab,tostring(label),
-                    tostring(allowed()),tostring(actor:IsNear(target,4))))
-                -- What she counted did not hold at the chest: re-read it.
-                Stock.StockChanged(target)
+            local ready=allowed() and actor:IsNear(target,4)
+            local moved=ready and operate(action)
+            Stock.StockChanged(target)
+            Stock.StockChanged(actor)
+            require("robot/perception").Bump()
+            -- A cancelled order or changed demand says nothing about the chest.
+            if ready and not moved and stillNeeded() then
+                print(string.format("[Wickerbot] CONTAINER_IDLE %s step=%s",target.prefab,tostring(label)))
                 self:failed(target)
             end
             container:Close(actor)
@@ -265,35 +288,52 @@ function Actions:atContainer(target, operate, valid, label)
         return false
     end
     if container:IsOpenedBy(actor) then
-        return transfer()
+        local done=transfer()
+        if done then
+            self.transferReceipt={name=target.prefab,point=target:GetPosition(),label=label}
+        end
+        return done
     end
     return self:action(target, ACTIONS.RUMMAGE, nil, allowed, transfer, label)
 end
 
 function Actions:pickup(item, needed, collected, label)
-    if not item:IsValid() or Storage.IsPlayerSupply(item.prefab) or not item.components.inventoryitem then return false end
-    if item==self.chillingAtPit and TheWorld.state.issummer and label~="RECOVER_CHILLED_STONE" then return false end
+    if not item:IsValid() or not item.components.inventoryitem then return false,"pickup target gone" end
+    if Storage.IsPlayerSupply(item.prefab) then return false,"player supply" end
+    if item==self.chillingAtPit and TheWorld.state.issummer and label~="RECOVER_CHILLED_STONE" then
+        return false,"stone still cooling"
+    end
     local fieldPickup=label=="COLLECT_VILLAGE_MANURE" or label=="RECOVER_VILLAGE_BAIT" or label=="COLLECT_WEREPIG_LOOT"
     local inventory, prefab = self.actor.components.inventory, item.prefab
     local function collectable()
-        return item:IsValid() and not (item.prefab=="pondfish" and not item.persists) and (fieldPickup or not require("wicker_pig_claims").IsFieldStock(item))
-            and not Giants.LeaveMixed(TheWorld.components.wicker_hearth,item) and not item.components.inventoryitem.owner
-            and not item:IsInLimbo() and TheWorld.Map:IsAboveGroundAtPoint(item.Transform:GetWorldPosition())
-            and inventory:CanAcceptCount(item, 1) > 0 and (not needed or needed())
+        if not item:IsValid() or not item.components.inventoryitem then return false,"target gone" end
+        if item.prefab=="pondfish" and not item.persists then return false,"temporary fish" end
+        if not fieldPickup and require("wicker_pig_claims").IsFieldStock(item) then return false,"field stock" end
+        if Giants.LeaveMixed(TheWorld.components.wicker_hearth,item) then return false,"protected harvest" end
+        if item.components.inventoryitem.owner or item:IsInLimbo() then return false,"already taken" end
+        if not TheWorld.Map:IsAboveGroundAtPoint(item.Transform:GetWorldPosition()) then return false,"not on land" end
+        if needed then
+            local ok,why=needed()
+            if not ok then return false,why or "demand changed" end
+        end
+        if inventory:CanAcceptCount(item,1)<=0 then return false,"no capacity" end
+        return true
     end
-    if not collectable() then
-        if not item.components.inventoryitem.owner and inventory:CanAcceptCount(item,1)<=0
-            and (fieldPickup or not require("wicker_pig_claims").IsFieldStock(item)) and (not needed or needed()) then self:needRoom(item) end
-        return false
+    local ok,why=collectable()
+    if not ok then
+        if why=="no capacity" then self:needRoom(item) end
+        return false,"pickup: "..tostring(why)
     end
     local _, before = inventory:Has(prefab, 1)
-    return self:action(item, ACTIONS.PICKUP, nil, collectable, function()
+    return self:action(item, ACTIONS.PICKUP, nil, collectable, function(action)
         local gained=Storage.PickupGain(inventory,item,before)
         if gained<=0 then
+            if action then action.wickerMissingEffect="no inventory gain" end
             self:failed(item)
             print("[Wickerbot] PICKUP no inventory gain: " .. prefab)
             return false
         end
+        if action then action.wickerPickupGain=gained end
         if collected then collected(gained) end
         print(string.format("[Wickerbot] PICKUP %s +%d",prefab,gained))
     end,label)
@@ -301,7 +341,7 @@ end
 
 -- also: optional {{prefab=,total=},...} taken from the same store while it
 -- is open (the other ingredients of one recipe), so one opening is enough.
-function Actions:fetch(prefab, desiredTotal, valid, eligible, also)
+function Actions:fetch(prefab, desiredTotal, valid, eligible, also, allowExtra)
     if Storage.IsPlayerSupply(prefab) then return false end
     local actor = self.actor
     local inventory = actor.components.inventory
@@ -311,14 +351,63 @@ function Actions:fetch(prefab, desiredTotal, valid, eligible, also)
     end
     local function needed() return shortfall() > 0 and (not valid or valid()) end
     if not needed() then return false end
-    for _, target in ipairs(self.stores) do
+    local function usable(item)
+        local ii=item and item.components.inventoryitem
+        return item and item:IsValid() and self:available(item) and not (ii and ii.islockedinslot)
+            and (not eligible or eligible(item))
+    end
+    local selected
+    if self.context and self.context.world then
+        local rows={}
+        local function offer(item,box)
+            if not item or item.prefab~=prefab or not usable(item) or inventory:CanAcceptCount(item,1)<1 then return end
+            local fresh=item.components.perishable and item.components.perishable:GetPercent() or 1
+            local units=item.components.stackable and item.components.stackable:StackSize() or 1
+            local n=math.min(shortfall(),units)
+            local stock="source:lot/"..item.GUID
+            rows[#rows+1]={id=tostring(item.GUID),kind="withdraw",entity=box or item,item=item,box=box,
+                name=prefab,action=box and "FETCH" or "PICKUP",facts={[stock]=units},consume={[stock]=n},
+                penalty=fresh*3+math.max(0,shortfall()-n)*.25,verify="inventory gain from selected source"}
+        end
+        for _,box in ipairs(self.stores) do
+            local c=Storage.Usable(self,box)
+            if c then
+                for i=1,c:GetNumSlots() do offer(c:GetItemInSlot(i),box) end
+            end
+        end
+        for _,v in ipairs(self.nearby) do
+            if v.prefab==prefab and Materials.LocalDrop(actor,self.materialHome,v) then offer(v) end
+        end
+        local status
+        selected,status=require("robot/methods").Select(self,self.context,"fetch_"..prefab,rows)
+        if status=="budget" then return "continue" end
+        if not selected then
+            for _,box in ipairs(self.stores) do
+                local c=Storage.Usable(self,box)
+                if c then
+                    for i=1,c:GetNumSlots() do
+                        local v=c:GetItemInSlot(i)
+                        if v and v.prefab==prefab and usable(v) and self:needRoom(v) then return false end
+                    end
+                end
+            end
+            return false
+        end
+        if not selected.box then
+            return self:pickup(selected.item,function()
+                return needed() and Materials.LocalDrop(actor,self.materialHome,selected.item)
+                    and (not eligible or eligible(selected.item))
+            end)
+        end
+    end
+    for _, target in ipairs(selected and {selected.box} or self.stores) do
         local container = target:IsValid() and target.components.container
         local function source()
-            if not target:IsValid() or not container or container:IsOpenedByOthers(actor) then return end
+            if not container or Storage.Usable(self,target)~=container then return end
             local chosen, found, freshness
             for slot = 1, container:GetNumSlots() do
                 local item = container:GetItemInSlot(slot)
-                if item and item.prefab == prefab and (not eligible or eligible(item)) and not self:needRoom(item) then
+                if item and (not selected or item==selected.item) and item.prefab == prefab and usable(item) and not self:needRoom(item) then
                     local value = item.components.perishable and item.components.perishable:GetPercent() or 1
                     if not freshness or value < freshness then chosen, found, freshness = slot, item, value end
                 end
@@ -342,7 +431,8 @@ function Actions:fetch(prefab, desiredTotal, valid, eligible, also)
                         local want=extra.total-have
                         if want<=0 then break end
                         local v=container:GetItemInSlot(s2)
-                        if v and v.prefab==extra.prefab and (not eligible or eligible(v)) then
+                        if v and v.prefab==extra.prefab and usable(v) and not Storage.IsPlayerSupply(extra.prefab)
+                            and Storage.Usable(self,target)==container and (not allowExtra or allowExtra(extra.prefab,extra.total)) then
                             local n=inventory:CanAcceptCount(v,want)
                             if n>0 then
                                 container:MoveItemFromCountOfSlot(s2,actor,n,actor)
@@ -356,6 +446,7 @@ function Actions:fetch(prefab, desiredTotal, valid, eligible, also)
             return taken > 0
         end, canFetch,"WITHDRAW_"..prefab) then return true end
     end
+    if selected then return false end
     for _, item in ipairs(self.nearby) do
         if item.prefab == prefab and Materials.LocalDrop(actor,self.materialHome,item) and
             (not eligible or eligible(item)) and self:pickup(item, needed) then return true end

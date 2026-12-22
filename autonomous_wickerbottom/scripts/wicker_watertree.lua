@@ -1,3 +1,4 @@
+local Spend=require("robot/resource_spend")
 local Knowledge=require("wicker_knowledge")
 local WaterTree={}
 local solution="treegrowthsolution"
@@ -71,8 +72,8 @@ function WaterTree.Observe(h,s,area,offer)
             vines[#vines+1]=v
         elseif v:IsValid() and mature(v) and not v:IsInLimbo() and h:available(v) and inGarden(h,s,v)
                 and approach(h.actor,v,ACTIONS.ADVANCE_TREE_GROWTH) then
-            local free=(counts[solution] or 0)>h:reserved(solution)
-            local cost=h:reserved("fig")+figCost(h)
+            local free=(counts[solution] or 0)>Spend.Hold(h,solution)
+            local cost=Spend.Hold(h,"fig")+figCost(h)
             if not free and (counts.fig or 0)<cost then
                 treeNeedsFigs=v
             elseif free or Knowledge.Plan(h,solution) then
@@ -103,17 +104,17 @@ function WaterTree.Work(h,s,plan)
         local counts=h:counts()
         if (counts.fig or 0)<h:target("fig",4) then return true end
         local tree=plan.supplyTree
-        return tree and tree:IsValid() and mature(tree) and (counts[solution] or 0)<=h:reserved(solution)
-            and (counts.fig or 0)<h:reserved("fig")+figCost(h)
+        return tree and tree:IsValid() and mature(tree) and (counts[solution] or 0)<=Spend.Hold(h,solution)
+            and (counts.fig or 0)<Spend.Hold(h,"fig")+figCost(h)
     end
     if not wanted() then return false end
     local point=approach(actor,v,action)
     if not point then return false,"no reachable side of the home water tree",12 end
     local item
     if not picking then
-        local function spare() return (h:counts()[solution] or 0)>h:reserved(solution) end
+        local function spare() return (h:counts()[solution] or 0)>Spend.Hold(h,solution) end
         if not spare() then
-            if (h:counts().fig or 0)<h:reserved("fig")+figCost(h) then return false end
+            if (h:counts().fig or 0)<Spend.Hold(h,"fig")+figCost(h) then return false end
             return h:craft(solution)
         end
         item=actor.components.inventory:FindItem(function(v)
@@ -141,7 +142,7 @@ function WaterTree.Work(h,s,plan)
     local function valid()
         if not wanted() or actor:GetPosition():DistSq(v:GetPosition())>(reach(actor,v,action)+.18)^2 then return false end
         return not item or item:IsValid() and not item.components.inventoryitem.islockedinslot and item.components.inventoryitem:GetGrandOwner()==actor
-            and (h:counts()[solution] or 0)>h:reserved(solution)
+            and (h:counts()[solution] or 0)>Spend.Hold(h,solution)
     end
     return h:action(v,action,item,valid,function(a)
         local _,after=inv:Has(plan.item,1)

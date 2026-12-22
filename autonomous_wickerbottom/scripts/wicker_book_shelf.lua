@@ -113,6 +113,7 @@ end
 function Shelf.Observe(h,s,chosen,order)
     if not s.home or s.danger or s.hounds or h.actor:HasTag("playerghost") then return end
     local best,bestRank,distance
+    local options={}
     local loans=Shelf.Loans(h)
     local function inspect(book)
         local row=loans[book]
@@ -127,12 +128,11 @@ function Shelf.Observe(h,s,chosen,order)
                 local rank=row and (row.used and 4 or 2) or 0
                 if row and row.x and (p.x-row.x)^2+(p.z-row.z)^2<1 then rank=rank+1 end
                 local d=h.actor:GetDistanceSqToInst(station)
-                if not best or rank>bestRank or rank==bestRank and d<distance then
-                    bestRank,distance=rank,d
-                    best={phase="shelve_book",entity=station,book=book,tier=row and 2 or 1,urgency=row and 88 or 27,
-                        distance=math.sqrt(d),eta=2,cost="one bookcase slot",goal="return a book for native repair",
-                        reason="return "..book.prefab.." to the home bookcase"}
-                end
+                local option={phase="shelve_book",entity=station,book=book,tier=row and 2 or 1,urgency=row and 88 or 27,
+                    distance=math.sqrt(d),eta=2,rank=rank,cost="one bookcase slot",goal="return a book for native repair",
+                    reason="return "..book.prefab.." to the home bookcase"}
+                options[#options+1]=option
+                if not best or rank>bestRank or rank==bestRank and d<distance then best,bestRank,distance=option,rank,d end
             end
         end
     end
@@ -143,10 +143,20 @@ function Shelf.Observe(h,s,chosen,order)
             if v and v.components.book then inspect(v) end
         end
     end
-    return best
+    if best then
+        local result={}
+        for k,v in pairs(best) do result[k]=v end
+        result.options,result.orderId=options,order
+        return result
+    end
 end
 
 function Shelf.Work(h,s,plan)
+    if h.context and h.context.world and plan.options then
+        local selected,status=require("robot/reading").Return(h,h.context,plan.options,plan.orderId)
+        if not selected then return status=="budget" and "continue" or false end
+        plan=selected
+    end
     local book,station=plan.book,plan.entity
     local function carried()
         if s.danger or s.hounds or not accepts(h,s,station,book) then return end

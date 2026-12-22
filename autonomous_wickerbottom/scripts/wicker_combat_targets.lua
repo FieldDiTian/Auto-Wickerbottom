@@ -9,6 +9,16 @@ function Targets.AtFloor(hp)
     return hp:GetPercentWithPenalty()<=Targets.FLOOR
 end
 
+-- A committed boss's script may set its own retreat floor (E01).
+function Targets.FloorFor(v)
+    return require("wicker_commitment_live").Floor(v) or Targets.FLOOR
+end
+function Targets.FloorIn(list)
+    local floor=Targets.FLOOR
+    for _,e in ipairs(list) do floor=math.max(floor,Targets.FloorFor(e.v)) end
+    return floor
+end
+
 function Targets.Assist(v,seconds) assisted[v]=GetTime()+seconds end
 function Targets.Assisted(v) local t=v and assisted[v] return t~=nil and t>GetTime() end
 
@@ -24,10 +34,12 @@ end
 function Targets.Bind(o,v) bound[o]=v end
 function Targets.Current(o) return bound[o] end
 function Targets.HuntTarget() return bound[Targets.Active()] end
-function Targets.Hunted(v) return v~=nil and v==Targets.HuntTarget() end
+-- A committed boss counts as the one she was sent for.
+function Targets.Hunted(v)
+    return v~=nil and (v==Targets.HuntTarget() or require("wicker_commitment_live").Bound(v))
+end
 function Targets.HuntedIn(list)
-    local v=Targets.HuntTarget()
-    if v then for _,e in ipairs(list) do if e.v==v then return true end end end
+    for _,e in ipairs(list) do if Targets.Hunted(e.v) then return true end end
     return false
 end
 

@@ -54,7 +54,7 @@ def dispatch_ids(text):
     options.update(re.findall(r'\bid="(\w+)"', text["wicker_retreat"]))
     options.update(re.findall(r'^\s*(\w+)=\{target="', text["wicker_trade"], re.M))
     options.update(re.findall(r'local ID="(\w+)"', text["wicker_trade_search"]))
-    danger = text["wicker_survival"].split("local function immediateDanger(", 1)[1].split("local function portable(", 1)[0]
+    danger = text["wicker_survival"].split("function Survival.Exposure(", 1)[1].split("local function portable(", 1)[0]
     emergencies = {"survive_" + value for value in re.findall(r'return "(\w+)"', danger)}
     worker = text["wicker_worker_dispatch"]
     dispatched = set(re.findall(r'^def\("(\w+)"', worker, re.M))

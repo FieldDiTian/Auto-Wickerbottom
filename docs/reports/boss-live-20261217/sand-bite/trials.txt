@@ -1,0 +1,850 @@
+## antlion_832069907
+World generated on build 768513 with save version: 5.27, using seed: 832069907
+[Champion] ARENA antlion adds surface summer day 188.00 60.00
+[Champion] SAND trader 109223.00 118092.00 118111.00 118114.00 true true
+[Champion] HUNT antlion 118092.00 true 已接单 / Accepted · #1 讨伐 / Hunt · 已击败 0 / 0 defeated
+[Wickerbot] TASK player_order step cause=native action completed confirmed=1 action=ANTLION_ARMOR run=7 target=armorruins day=1
+[Champion] SAND accept 118092.00 true freeze
+[Champion] SAND give 118092.00 118114.00 true 1.00 1.00
+[Wickerbot] TASK player_order step cause=native action completed confirmed=2 action=ANTLION_TRIBUTE run=7 target=antlion day=1
+[Champion] SAND angry 118092.00 false true
+[Champion] FIELD target 118092.00 antlion 6000.00 true
+[Champion] PHASE 1.00 1.00 antlion 3 hp=125
+[Champion] GUARD target 12.00 wickerbottom
+[Champion] HIT t=13.47 hound attack d=2.0  her=talk act=nil weapon=nil hp=123
+[Champion] GUARD dropped 13.70 attack 82.00
+[Champion] SAND target 118092.00 wickerbottom 14.47
+[Champion] GUARD target 16.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 17.07
+[Champion] FIELD damage 118092.00 hound -20.00 5980.00 false 17.07
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 19.10
+[Champion] FIELD damage 118092.00 hound -20.00 5960.00 false 19.10
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 21.17
+[Champion] FIELD damage 118092.00 hound -20.00 5940.00 false 21.17
+[Champion] GUARD dropped 21.40 attack 82.00
+[Champion] GUARD target 22.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 23.27
+[Champion] FIELD damage 118092.00 hound -20.00 5920.00 false 23.27
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 25.30
+[Champion] FIELD damage 118092.00 hound -20.00 5900.00 false 25.30
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 27.33
+[Champion] FIELD damage 118092.00 hound -20.00 5880.00 false 27.33
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 29.40
+[Champion] FIELD damage 118092.00 hound -20.00 5860.00 false 29.40
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 31.43
+[Champion] FIELD damage 118092.00 hound -20.00 5840.00 false 31.43
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 34.90
+[Champion] FIELD damage 118092.00 hound -20.00 5820.00 false 34.90
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 36.93
+[Champion] FIELD damage 118092.00 hound -20.00 5800.00 false 36.93
+[Champion] GUARD dropped 37.17 attack 82.00
+[Champion] GUARD target 40.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 44.07
+[Champion] FIELD damage 118092.00 hound -20.00 5780.00 false 44.07
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 46.10
+[Champion] FIELD damage 118092.00 hound -20.00 5760.00 false 46.10
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 48.23
+[Champion] FIELD damage 118092.00 hound -20.00 5740.00 false 48.23
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 50.27
+[Champion] FIELD damage 118092.00 hound -20.00 5720.00 false 50.27
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 52.33
+[Champion] FIELD damage 118092.00 hound -20.00 5700.00 false 52.33
+[Champion] GUARD dropped 52.57 attack 82.00
+[Champion] GUARD target 55.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 57.13
+[Champion] FIELD damage 118092.00 hound -20.00 5680.00 false 57.13
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 59.23
+[Champion] FIELD damage 118092.00 hound -20.00 5660.00 false 59.23
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 61.27
+[Champion] FIELD damage 118092.00 hound -20.00 5640.00 false 61.27
+[Champion] GUARD dropped 61.50 attack 82.00
+[Champion] GUARD target 64.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 66.07
+[Champion] FIELD damage 118092.00 hound -20.00 5620.00 false 66.07
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 68.17
+[Champion] FIELD damage 118092.00 hound -20.00 5600.00 false 68.17
+[Champion] GUARD dropped 68.40 attack 82.00
+[Champion] GUARD target 70.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 74.17
+[Champion] FIELD damage 118092.00 hound -20.00 5580.00 false 74.17
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 77.63
+[Champion] FIELD damage 118092.00 hound -20.00 5560.00 false 77.63
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 79.67
+[Champion] FIELD damage 118092.00 hound -20.00 5540.00 false 79.67
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 81.73
+[Champion] FIELD damage 118092.00 hound -20.00 5520.00 false 81.73
+[Champion] GUARD dropped 81.97 attack 82.00
+[Champion] GUARD target 82.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 85.17
+[Champion] FIELD damage 118092.00 hound -20.00 5500.00 false 85.17
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 87.20
+[Champion] FIELD damage 118092.00 hound -20.00 5480.00 false 87.20
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 89.23
+[Champion] FIELD damage 118092.00 hound -20.00 5460.00 false 89.23
+[Champion] GUARD dropped 89.47 attack 82.00
+[Champion] GUARD target 91.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 93.20
+[Champion] FIELD damage 118092.00 hound -20.00 5440.00 false 93.20
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 95.30
+[Champion] FIELD damage 118092.00 hound -20.00 5420.00 false 95.30
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 97.33
+[Champion] FIELD damage 118092.00 hound -20.00 5400.00 false 97.33
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 99.47
+[Champion] FIELD damage 118092.00 hound -20.00 5380.00 false 99.47
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 101.50
+[Champion] FIELD damage 118092.00 hound -20.00 5360.00 false 101.50
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 103.57
+[Champion] FIELD damage 118092.00 hound -20.00 5340.00 false 103.57
+[Champion] GUARD dropped 103.80 attack 82.00
+[Champion] GUARD target 106.13 antlion
+[Champion] BOSS_HEAL antlion 111.90 200.00
+[Champion] BOSS_HEAL antlion 112.60 200.00
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 113.30
+[Champion] FIELD damage 118092.00 hound -20.00 5720.00 false 113.30
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 115.43
+[Champion] FIELD damage 118092.00 hound -20.00 5700.00 false 115.43
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 117.47
+[Champion] FIELD damage 118092.00 hound -20.00 5680.00 false 117.47
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 119.53
+[Champion] FIELD damage 118092.00 hound -20.00 5660.00 false 119.53
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 121.57
+[Champion] FIELD damage 118092.00 hound -20.00 5640.00 false 121.57
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 123.70
+[Champion] FIELD damage 118092.00 hound -20.00 5620.00 false 123.70
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 125.73
+[Champion] FIELD damage 118092.00 hound -20.00 5600.00 false 125.73
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 127.80
+[Champion] FIELD damage 118092.00 hound -20.00 5580.00 false 127.80
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 129.93
+[Champion] FIELD damage 118092.00 hound -20.00 5560.00 false 129.93
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 131.97
+[Champion] FIELD damage 118092.00 hound -20.00 5540.00 false 131.97
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 134.00
+[Champion] FIELD damage 118092.00 hound -20.00 5520.00 false 134.00
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 136.07
+[Champion] FIELD damage 118092.00 hound -20.00 5500.00 false 136.07
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 139.53
+[Champion] FIELD damage 118092.00 hound -20.00 5480.00 false 139.53
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 141.57
+[Champion] FIELD damage 118092.00 hound -20.00 5460.00 false 141.57
+[Champion] GUARD dropped 141.80 attack 82.00
+[Champion] GUARD target 142.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 143.67
+[Champion] FIELD damage 118092.00 hound -20.00 5440.00 false 143.67
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 145.80
+[Champion] FIELD damage 118092.00 hound -20.00 5420.00 false 145.80
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 147.83
+[Champion] FIELD damage 118092.00 hound -20.00 5400.00 false 147.83
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 149.87
+[Champion] FIELD damage 118092.00 hound -20.00 5380.00 false 149.87
+[Champion] GUARD dropped 150.10 attack 82.00
+[Champion] GUARD target 151.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 151.97
+[Champion] FIELD damage 118092.00 hound -20.00 5360.00 false 151.97
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 154.07
+[Champion] FIELD damage 118092.00 hound -20.00 5340.00 false 154.07
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 156.10
+[Champion] FIELD damage 118092.00 hound -20.00 5320.00 false 156.10
+[Champion] GUARD dropped 156.33 attack 82.00
+[Champion] GUARD target 157.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 158.20
+[Champion] FIELD damage 118092.00 hound -20.00 5300.00 false 158.20
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 160.23
+[Champion] FIELD damage 118092.00 hound -20.00 5280.00 false 160.23
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 162.27
+[Champion] FIELD damage 118092.00 hound -20.00 5260.00 false 162.27
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 164.33
+[Champion] FIELD damage 118092.00 hound -20.00 5240.00 false 164.33
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 167.80
+[Champion] FIELD damage 118092.00 hound -20.00 5220.00 false 167.80
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 169.83
+[Champion] FIELD damage 118092.00 hound -20.00 5200.00 false 169.83
+[Champion] GUARD dropped 170.07 attack 82.00
+[Champion] GUARD target 172.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 174.10
+[Champion] FIELD damage 118092.00 hound -20.00 5180.00 false 174.10
+[Champion] GUARD dropped 174.33 attack 82.00
+[Champion] GUARD target 175.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 176.20
+[Champion] FIELD damage 118092.00 hound -20.00 5160.00 false 176.20
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 178.23
+[Champion] FIELD damage 118092.00 hound -20.00 5140.00 false 178.23
+[Champion] GUARD dropped 178.47 attack 82.00
+[Champion] GUARD target 181.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 183.60
+[Champion] FIELD damage 118092.00 hound -20.00 5120.00 false 183.60
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 185.67
+[Champion] FIELD damage 118092.00 hound -20.00 5100.00 false 185.67
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 187.70
+[Champion] FIELD damage 118092.00 hound -20.00 5080.00 false 187.70
+[Champion] GUARD dropped 187.93 attack 82.00
+[Champion] GUARD target 190.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 193.07
+[Champion] FIELD damage 118092.00 hound -20.00 5060.00 false 193.07
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 195.13
+[Champion] FIELD damage 118092.00 hound -20.00 5040.00 false 195.13
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 197.17
+[Champion] FIELD damage 118092.00 hound -20.00 5020.00 false 197.17
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 199.30
+[Champion] FIELD damage 118092.00 hound -20.00 5000.00 false 199.30
+[Champion] GUARD dropped 199.53 attack 82.00
+[Champion] GUARD target 202.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 202.80
+[Champion] FIELD damage 118092.00 hound -20.00 4980.00 false 202.80
+[Champion] GUARD dropped 203.03 attack 82.00
+[Champion] GUARD target 205.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 207.53
+[Champion] FIELD damage 118092.00 hound -20.00 4960.00 false 207.53
+[Champion] GUARD dropped 207.77 attack 82.00
+[Champion] GUARD target 208.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 209.63
+[Champion] FIELD damage 118092.00 hound -20.00 4940.00 false 209.63
+[Champion] GUARD dropped 209.87 attack 82.00
+[Champion] GUARD target 211.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 213.07
+[Champion] FIELD damage 118092.00 hound -20.00 4920.00 false 213.07
+[Champion] GUARD dropped 213.30 attack 82.00
+[Champion] GUARD target 214.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 216.50
+[Champion] FIELD damage 118092.00 hound -20.00 4900.00 false 216.50
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 218.63
+[Champion] FIELD damage 118092.00 hound -20.00 4880.00 false 218.63
+[Champion] GUARD dropped 218.87 attack 82.00
+[Champion] GUARD target 220.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 222.07
+[Champion] FIELD damage 118092.00 hound -20.00 4860.00 false 222.07
+[Champion] GUARD dropped 222.30 attack 82.00
+[Champion] GUARD target 223.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 225.50
+[Champion] FIELD damage 118092.00 hound -20.00 4840.00 false 225.50
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 227.53
+[Champion] FIELD damage 118092.00 hound -20.00 4820.00 false 227.53
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 229.57
+[Champion] FIELD damage 118092.00 hound -20.00 4800.00 false 229.57
+[Champion] GUARD dropped 229.80 attack 82.00
+[Champion] GUARD target 232.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 234.30
+[Champion] FIELD damage 118092.00 hound -20.00 4780.00 false 234.30
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 236.33
+[Champion] FIELD damage 118092.00 hound -20.00 4760.00 false 236.33
+[Champion] GUARD dropped 236.57 attack 82.00
+[Champion] GUARD target 238.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 240.07
+[Champion] FIELD damage 118092.00 hound -20.00 4740.00 false 240.07
+[Champion] GUARD dropped 240.30 attack 82.00
+[Champion] GUARD target 241.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 243.50
+[Champion] FIELD damage 118092.00 hound -20.00 4720.00 false 243.50
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 245.63
+[Champion] FIELD damage 118092.00 hound -20.00 4700.00 false 245.63
+[Champion] GUARD dropped 245.87 attack 82.00
+[Champion] GUARD target 247.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 247.80
+[Champion] FIELD damage 118092.00 hound -20.00 4680.00 false 247.80
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 249.87
+[Champion] FIELD damage 118092.00 hound -20.00 4660.00 false 249.87
+[Champion] GUARD dropped 250.10 attack 82.00
+[Champion] GUARD target 250.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 251.97
+[Champion] FIELD damage 118092.00 hound -20.00 4640.00 false 251.97
+[Champion] GUARD dropped 252.20 attack 82.00
+[Champion] GUARD target 253.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 254.07
+[Champion] FIELD damage 118092.00 hound -20.00 4620.00 false 254.07
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 256.10
+[Champion] FIELD damage 118092.00 hound -20.00 4600.00 false 256.10
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 258.13
+[Champion] FIELD damage 118092.00 hound -20.00 4580.00 false 258.13
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 260.23
+[Champion] FIELD damage 118092.00 hound -20.00 4560.00 false 260.23
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 262.33
+[Champion] FIELD damage 118092.00 hound -20.00 4540.00 false 262.33
+[Champion] GUARD dropped 262.57 attack 82.00
+[Champion] GUARD target 265.13 antlion
+[Champion] BOSS_HEAL antlion 270.30 200.00
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 270.83
+[Champion] FIELD damage 118092.00 hound -20.00 4720.00 false 270.83
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 272.87
+[Champion] FIELD damage 118092.00 hound -20.00 4700.00 false 272.87
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 277.57
+[Champion] FIELD damage 118092.00 hound -20.00 4680.00 false 277.57
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 279.63
+[Champion] FIELD damage 118092.00 hound -20.00 4660.00 false 279.63
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 283.10
+[Champion] FIELD damage 118092.00 hound -20.00 4640.00 false 283.10
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 285.13
+[Champion] FIELD damage 118092.00 hound -20.00 4620.00 false 285.13
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 287.17
+[Champion] FIELD damage 118092.00 hound -20.00 4600.00 false 287.17
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 289.27
+[Champion] FIELD damage 118092.00 hound -20.00 4580.00 false 289.27
+[Champion] TEMP_MEAL frozenbananadaiquiri 290.83 25.94 0.00
+[Champion] COOLING 290.87 true 25.94
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 291.37
+[Champion] FIELD damage 118092.00 hound -20.00 4560.00 false 291.37
+[Champion] GUARD dropped 291.60 attack 82.00
+[Champion] GUARD target 292.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 293.47
+[Champion] FIELD damage 118092.00 hound -20.00 4540.00 false 293.47
+[Champion] GUARD dropped 293.70 attack 82.00
+[Champion] GUARD target 295.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 298.23
+[Champion] FIELD damage 118092.00 hound -20.00 4520.00 false 298.23
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 300.27
+[Champion] FIELD damage 118092.00 hound -20.00 4500.00 false 300.27
+[Champion] GUARD dropped 300.50 attack 82.00
+[Champion] GUARD target 301.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 303.70
+[Champion] FIELD damage 118092.00 hound -20.00 4480.00 false 303.70
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 305.83
+[Champion] FIELD damage 118092.00 hound -20.00 4460.00 false 305.83
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 307.87
+[Champion] FIELD damage 118092.00 hound -20.00 4440.00 false 307.87
+[Champion] GUARD dropped 308.10 attack 82.00
+[Champion] GUARD target 310.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 310.83
+[Champion] FIELD damage 118092.00 hound -20.00 4420.00 false 310.83
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 312.90
+[Champion] FIELD damage 118092.00 hound -20.00 4400.00 false 312.90
+[Champion] GUARD dropped 313.13 attack 82.00
+[Champion] GUARD target 316.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 318.23
+[Champion] FIELD damage 118092.00 hound -20.00 4380.00 false 318.23
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 320.33
+[Champion] FIELD damage 118092.00 hound -20.00 4360.00 false 320.33
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 322.37
+[Champion] FIELD damage 118092.00 hound -20.00 4340.00 false 322.37
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 324.40
+[Champion] FIELD damage 118092.00 hound -20.00 4320.00 false 324.40
+[Champion] GUARD dropped 324.63 attack 82.00
+[Champion] GUARD target 325.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 326.50
+[Champion] FIELD damage 118092.00 hound -20.00 4300.00 false 326.50
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 328.60
+[Champion] FIELD damage 118092.00 hound -20.00 4280.00 false 328.60
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 330.63
+[Champion] FIELD damage 118092.00 hound -20.00 4260.00 false 330.63
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 332.67
+[Champion] FIELD damage 118092.00 hound -20.00 4240.00 false 332.67
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 334.77
+[Champion] FIELD damage 118092.00 hound -20.00 4220.00 false 334.77
+[Champion] GUARD dropped 335.00 attack 82.00
+[Champion] GUARD target 337.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 337.73
+[Champion] FIELD damage 118092.00 hound -20.00 4200.00 false 337.73
+[Champion] GUARD dropped 337.97 attack 82.00
+[Champion] GUARD target 340.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 341.13
+[Champion] FIELD damage 118092.00 hound -20.00 4180.00 false 341.13
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 343.17
+[Champion] FIELD damage 118092.00 hound -20.00 4160.00 false 343.17
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 345.20
+[Champion] FIELD damage 118092.00 hound -20.00 4140.00 false 345.20
+[Champion] GUARD dropped 345.43 attack 82.00
+[Champion] GUARD target 346.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 347.30
+[Champion] FIELD damage 118092.00 hound -20.00 4120.00 false 347.30
+[Champion] GUARD dropped 347.53 attack 82.00
+[Champion] GUARD target 349.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 352.33
+[Champion] FIELD damage 118092.00 hound -20.00 4100.00 false 352.33
+[Champion] GUARD dropped 352.57 attack 82.00
+[Champion] GUARD target 355.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 355.83
+[Champion] FIELD damage 118092.00 hound -20.00 4080.00 false 355.83
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 357.93
+[Champion] FIELD damage 118092.00 hound -20.00 4060.00 false 357.93
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 360.03
+[Champion] FIELD damage 118092.00 hound -20.00 4040.00 false 360.03
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 362.07
+[Champion] FIELD damage 118092.00 hound -20.00 4020.00 false 362.07
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 364.20
+[Champion] FIELD damage 118092.00 hound -20.00 4000.00 false 364.20
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 366.23
+[Champion] FIELD damage 118092.00 hound -20.00 3980.00 false 366.23
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 368.30
+[Champion] FIELD damage 118092.00 hound -20.00 3960.00 false 368.30
+[Champion] GUARD dropped 368.53 attack 82.00
+[Champion] GUARD target 370.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 372.03
+[Champion] FIELD damage 118092.00 hound -20.00 3940.00 false 372.03
+[Champion] GUARD dropped 372.27 attack 82.00
+[Champion] GUARD target 373.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 374.13
+[Champion] FIELD damage 118092.00 hound -20.00 3920.00 false 374.13
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 376.17
+[Champion] FIELD damage 118092.00 hound -20.00 3900.00 false 376.17
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 378.20
+[Champion] FIELD damage 118092.00 hound -20.00 3880.00 false 378.20
+[Champion] GUARD dropped 378.43 attack 82.00
+[Champion] GUARD target 379.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 380.30
+[Champion] FIELD damage 118092.00 hound -20.00 3860.00 false 380.30
+[Champion] GUARD dropped 380.53 attack 82.00
+[Champion] GUARD target 382.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 382.73
+[Champion] FIELD damage 118092.00 hound -20.00 3840.00 false 382.73
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 384.80
+[Champion] FIELD damage 118092.00 hound -20.00 3820.00 false 384.80
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 386.83
+[Champion] FIELD damage 118092.00 hound -20.00 3800.00 false 386.83
+[Champion] GUARD dropped 387.07 attack 82.00
+[Champion] GUARD target 388.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 390.27
+[Champion] FIELD damage 118092.00 hound -20.00 3780.00 false 390.27
+[Champion] GUARD dropped 390.50 attack 82.00
+[Champion] GUARD target 391.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 393.70
+[Champion] FIELD damage 118092.00 hound -20.00 3760.00 false 393.70
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 395.73
+[Champion] FIELD damage 118092.00 hound -20.00 3740.00 false 395.73
+[Champion] GUARD dropped 395.97 attack 82.00
+[Champion] GUARD target 397.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 399.17
+[Champion] FIELD damage 118092.00 hound -20.00 3720.00 false 399.17
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 401.20
+[Champion] FIELD damage 118092.00 hound -20.00 3700.00 false 401.20
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 403.23
+[Champion] FIELD damage 118092.00 hound -20.00 3680.00 false 403.23
+[Champion] GUARD dropped 403.47 attack 82.00
+[Champion] GUARD target 406.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 408.00
+[Champion] FIELD damage 118092.00 hound -20.00 3660.00 false 408.00
+[Champion] GUARD dropped 408.23 attack 82.00
+[Champion] GUARD target 409.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 410.10
+[Champion] FIELD damage 118092.00 hound -20.00 3640.00 false 410.10
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 412.13
+[Champion] FIELD damage 118092.00 hound -20.00 3620.00 false 412.13
+[Champion] GUARD dropped 412.37 attack 82.00
+[Champion] GUARD target 415.13 antlion
+[Champion] TEMP_MEAL frozenbananadaiquiri 415.83 34.40 0.00
+[Champion] COOLING 415.87 true 34.40
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 417.87
+[Champion] FIELD damage 118092.00 hound -20.00 3600.00 false 417.87
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 419.90
+[Champion] FIELD damage 118092.00 hound -20.00 3580.00 false 419.90
+[Champion] GUARD dropped 420.13 attack 82.00
+[Champion] GUARD target 421.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 422.00
+[Champion] FIELD damage 118092.00 hound -20.00 3560.00 false 422.00
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 424.10
+[Champion] FIELD damage 118092.00 hound -20.00 3540.00 false 424.10
+[Champion] GUARD dropped 424.33 attack 82.00
+[Champion] GUARD target 427.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 429.17
+[Champion] FIELD damage 118092.00 hound -20.00 3520.00 false 429.17
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 431.27
+[Champion] FIELD damage 118092.00 hound -20.00 3500.00 false 431.27
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 433.30
+[Champion] FIELD damage 118092.00 hound -20.00 3480.00 false 433.30
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 435.33
+[Champion] FIELD damage 118092.00 hound -20.00 3460.00 false 435.33
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 440.07
+[Champion] FIELD damage 118092.00 hound -20.00 3440.00 false 440.07
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 442.10
+[Champion] FIELD damage 118092.00 hound -20.00 3420.00 false 442.10
+[Champion] GUARD dropped 442.33 attack 82.00
+[Champion] GUARD target 445.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 448.47
+[Champion] FIELD damage 118092.00 hound -20.00 3400.00 false 448.47
+[Champion] GUARD dropped 448.70 attack 82.00
+[Champion] GUARD target 451.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 451.90
+[Champion] FIELD damage 118092.00 hound -20.00 3380.00 false 451.90
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 453.93
+[Champion] FIELD damage 118092.00 hound -20.00 3360.00 false 453.93
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 455.97
+[Champion] FIELD damage 118092.00 hound -20.00 3340.00 false 455.97
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 458.03
+[Champion] FIELD damage 118092.00 hound -20.00 3320.00 false 458.03
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 460.17
+[Champion] FIELD damage 118092.00 hound -20.00 3300.00 false 460.17
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 462.20
+[Champion] FIELD damage 118092.00 hound -20.00 3280.00 false 462.20
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 464.23
+[Champion] FIELD damage 118092.00 hound -20.00 3260.00 false 464.23
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 466.30
+[Champion] FIELD damage 118092.00 hound -20.00 3240.00 false 466.30
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 468.43
+[Champion] FIELD damage 118092.00 hound -20.00 3220.00 false 468.43
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 470.47
+[Champion] FIELD damage 118092.00 hound -20.00 3200.00 false 470.47
+[Champion] GUARD dropped 470.70 attack 82.00
+[Champion] GUARD target 472.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 475.23
+[Champion] FIELD damage 118092.00 hound -20.00 3180.00 false 475.23
+[Champion] GUARD dropped 475.47 attack 82.00
+[Champion] GUARD target 478.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 480.83
+[Champion] FIELD damage 118092.00 hound -20.00 3160.00 false 480.83
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 482.93
+[Champion] FIELD damage 118092.00 hound -20.00 3140.00 false 482.93
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 484.97
+[Champion] FIELD damage 118092.00 hound -20.00 3120.00 false 484.97
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 487.00
+[Champion] FIELD damage 118092.00 hound -20.00 3100.00 false 487.00
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 490.40
+[Champion] FIELD damage 118092.00 hound -20.00 3080.00 false 490.40
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 492.43
+[Champion] FIELD damage 118092.00 hound -20.00 3060.00 false 492.43
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 494.47
+[Champion] FIELD damage 118092.00 hound -20.00 3040.00 false 494.47
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 496.57
+[Champion] FIELD damage 118092.00 hound -20.00 3020.00 false 496.57
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 498.67
+[Champion] FIELD damage 118092.00 hound -20.00 3000.00 false 498.67
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 500.70
+[Champion] FIELD damage 118092.00 hound -20.00 2980.00 false 500.70
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 502.73
+[Champion] FIELD damage 118092.00 hound -20.00 2960.00 false 502.73
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 504.83
+[Champion] FIELD damage 118092.00 hound -20.00 2940.00 false 504.83
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 506.93
+[Champion] FIELD damage 118092.00 hound -20.00 2920.00 false 506.93
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 508.97
+[Champion] FIELD damage 118092.00 hound -20.00 2900.00 false 508.97
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 511.00
+[Champion] FIELD damage 118092.00 hound -20.00 2880.00 false 511.00
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 513.10
+[Champion] FIELD damage 118092.00 hound -20.00 2860.00 false 513.10
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 515.20
+[Champion] FIELD damage 118092.00 hound -20.00 2840.00 false 515.20
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 517.23
+[Champion] FIELD damage 118092.00 hound -20.00 2820.00 false 517.23
+[Champion] GUARD dropped 517.47 attack 82.00
+[Champion] GUARD target 520.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 522.03
+[Champion] FIELD damage 118092.00 hound -20.00 2800.00 false 522.03
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 524.13
+[Champion] FIELD damage 118092.00 hound -20.00 2780.00 false 524.13
+[Champion] GUARD dropped 524.37 attack 82.00
+[Champion] GUARD target 526.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 530.77
+[Champion] FIELD damage 118092.00 hound -20.00 2760.00 false 530.77
+[Champion] TEMP_MEAL frozenbananadaiquiri 530.83 39.44 0.00
+[Champion] COOLING 530.87 true 39.44
+[Champion] GUARD dropped 531.00 attack 82.00
+[Champion] GUARD target 532.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 532.93
+[Champion] FIELD damage 118092.00 hound -20.00 2740.00 false 532.93
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 535.00
+[Champion] FIELD damage 118092.00 hound -20.00 2720.00 false 535.00
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 538.47
+[Champion] FIELD damage 118092.00 hound -20.00 2700.00 false 538.47
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 540.50
+[Champion] FIELD damage 118092.00 hound -20.00 2680.00 false 540.50
+[Champion] GUARD dropped 540.73 attack 82.00
+[Champion] GUARD target 541.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 542.60
+[Champion] FIELD damage 118092.00 hound -20.00 2660.00 false 542.60
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 544.73
+[Champion] FIELD damage 118092.00 hound -20.00 2640.00 false 544.73
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 546.77
+[Champion] FIELD damage 118092.00 hound -20.00 2620.00 false 546.77
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 548.80
+[Champion] FIELD damage 118092.00 hound -20.00 2600.00 false 548.80
+[Champion] GUARD dropped 549.03 attack 82.00
+[Champion] GUARD target 550.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 552.20
+[Champion] FIELD damage 118092.00 hound -20.00 2580.00 false 552.20
+[Champion] GUARD dropped 552.43 attack 82.00
+[Champion] GUARD target 553.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 554.30
+[Champion] FIELD damage 118092.00 hound -20.00 2560.00 false 554.30
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 556.33
+[Champion] FIELD damage 118092.00 hound -20.00 2540.00 false 556.33
+[Champion] GUARD dropped 556.57 attack 82.00
+[Champion] GUARD target 559.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 561.10
+[Champion] FIELD damage 118092.00 hound -20.00 2520.00 false 561.10
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 563.13
+[Champion] FIELD damage 118092.00 hound -20.00 2500.00 false 563.13
+[Champion] GUARD dropped 563.37 attack 82.00
+[Champion] GUARD target 565.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 569.13
+[Champion] FIELD damage 118092.00 hound -20.00 2480.00 false 569.13
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 571.27
+[Champion] FIELD damage 118092.00 hound -20.00 2460.00 false 571.27
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 573.30
+[Champion] FIELD damage 118092.00 hound -20.00 2440.00 false 573.30
+[Champion] GUARD dropped 573.53 attack 82.00
+[Champion] GUARD target 574.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 580.60
+[Champion] FIELD damage 118092.00 hound -20.00 2420.00 false 580.60
+[Champion] GUARD dropped 580.83 attack 82.00
+[Champion] GUARD target 583.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 585.13
+[Champion] FIELD damage 118092.00 hound -20.00 2400.00 false 585.13
+[Champion] GUARD dropped 585.37 attack 82.00
+[Champion] GUARD target 586.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 587.23
+[Champion] FIELD damage 118092.00 hound -20.00 2380.00 false 587.23
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 589.27
+[Champion] FIELD damage 118092.00 hound -20.00 2360.00 false 589.27
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 591.30
+[Champion] FIELD damage 118092.00 hound -20.00 2340.00 false 591.30
+[Champion] GUARD dropped 591.53 attack 82.00
+[Champion] GUARD target 592.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 594.70
+[Champion] FIELD damage 118092.00 hound -20.00 2320.00 false 594.70
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 596.73
+[Champion] FIELD damage 118092.00 hound -20.00 2300.00 false 596.73
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 598.77
+[Champion] FIELD damage 118092.00 hound -20.00 2280.00 false 598.77
+[Champion] GUARD dropped 599.00 attack 82.00
+[Champion] GUARD target 601.13 antlion
+[Champion] BOSS_HEAL antlion 607.40 200.00
+[Champion] BOSS_HEAL antlion 608.10 200.00
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 608.20
+[Champion] FIELD damage 118092.00 hound -20.00 2660.00 false 608.20
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 610.33
+[Champion] FIELD damage 118092.00 hound -20.00 2640.00 false 610.33
+[Champion] GUARD dropped 610.57 attack 82.00
+[Champion] GUARD target 613.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 614.87
+[Champion] FIELD damage 118092.00 hound -20.00 2620.00 false 614.87
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 616.97
+[Champion] FIELD damage 118092.00 hound -20.00 2600.00 false 616.97
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 623.00
+[Champion] FIELD damage 118092.00 hound -20.00 2580.00 false 623.00
+[Champion] GUARD dropped 623.23 attack 82.00
+[Champion] GUARD target 625.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 627.00
+[Champion] FIELD damage 118092.00 hound -20.00 2560.00 false 627.00
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 629.10
+[Champion] FIELD damage 118092.00 hound -20.00 2540.00 false 629.10
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 631.13
+[Champion] FIELD damage 118092.00 hound -20.00 2520.00 false 631.13
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 633.17
+[Champion] FIELD damage 118092.00 hound -20.00 2500.00 false 633.17
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 635.27
+[Champion] FIELD damage 118092.00 hound -20.00 2480.00 false 635.27
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 637.37
+[Champion] FIELD damage 118092.00 hound -20.00 2460.00 false 637.37
+[Champion] GUARD dropped 637.60 attack 82.00
+[Champion] GUARD target 640.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 642.17
+[Champion] FIELD damage 118092.00 hound -20.00 2440.00 false 642.17
+[Champion] GUARD dropped 642.40 attack 82.00
+[Champion] GUARD target 643.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 644.27
+[Champion] FIELD damage 118092.00 hound -20.00 2420.00 false 644.27
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 646.30
+[Champion] FIELD damage 118092.00 hound -20.00 2400.00 false 646.30
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 652.30
+[Champion] FIELD damage 118092.00 hound -20.00 2380.00 false 652.30
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 654.40
+[Champion] FIELD damage 118092.00 hound -20.00 2360.00 false 654.40
+[Champion] TEMP_MEAL frozenbananadaiquiri 657.83 53.80 0.00
+[Champion] COOLING 657.87 true 53.80
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 657.87
+[Champion] FIELD damage 118092.00 hound -20.00 2340.00 false 657.87
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 659.90
+[Champion] FIELD damage 118092.00 hound -20.00 2320.00 false 659.90
+[Champion] GUARD dropped 660.13 attack 82.00
+[Champion] GUARD target 661.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 662.00
+[Champion] FIELD damage 118092.00 hound -20.00 2300.00 false 662.00
+[Champion] GUARD dropped 662.23 attack 82.00
+[Champion] GUARD target 664.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 664.70
+[Champion] FIELD damage 118092.00 hound -20.00 2280.00 false 664.70
+[Champion] GUARD dropped 664.93 attack 82.00
+[Champion] GUARD target 667.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 668.10
+[Champion] FIELD damage 118092.00 hound -20.00 2260.00 false 668.10
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 670.13
+[Champion] FIELD damage 118092.00 hound -20.00 2240.00 false 670.13
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 672.17
+[Champion] FIELD damage 118092.00 hound -20.00 2220.00 false 672.17
+[Champion] GUARD dropped 672.40 attack 82.00
+[Champion] GUARD target 673.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 676.90
+[Champion] FIELD damage 118092.00 hound -20.00 2200.00 false 676.90
+[Champion] GUARD dropped 677.13 attack 82.00
+[Champion] GUARD target 679.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 680.33
+[Champion] FIELD damage 118092.00 hound -20.00 2180.00 false 680.33
+[Champion] GUARD dropped 680.57 attack 82.00
+[Champion] GUARD target 682.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 682.77
+[Champion] FIELD damage 118092.00 hound -20.00 2160.00 false 682.77
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 684.83
+[Champion] FIELD damage 118092.00 hound -20.00 2140.00 false 684.83
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 686.97
+[Champion] FIELD damage 118092.00 hound -20.00 2120.00 false 686.97
+[Champion] GUARD dropped 687.20 attack 82.00
+[Champion] GUARD target 688.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 692.97
+[Champion] FIELD damage 118092.00 hound -20.00 2100.00 false 692.97
+[Champion] GUARD dropped 693.20 attack 82.00
+[Champion] GUARD target 694.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 696.40
+[Champion] FIELD damage 118092.00 hound -20.00 2080.00 false 696.40
+[Champion] GUARD dropped 696.63 attack 82.00
+[Champion] GUARD target 697.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 698.50
+[Champion] FIELD damage 118092.00 hound -20.00 2060.00 false 698.50
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 700.53
+[Champion] FIELD damage 118092.00 hound -20.00 2040.00 false 700.53
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 702.67
+[Champion] FIELD damage 118092.00 hound -20.00 2020.00 false 702.67
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 704.70
+[Champion] FIELD damage 118092.00 hound -20.00 2000.00 false 704.70
+[Champion] GUARD dropped 704.93 attack 82.00
+[Champion] GUARD target 706.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 708.10
+[Champion] FIELD damage 118092.00 hound -20.00 1980.00 false 708.10
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 711.57
+[Champion] FIELD damage 118092.00 hound -20.00 1960.00 false 711.57
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 713.60
+[Champion] FIELD damage 118092.00 hound -20.00 1940.00 false 713.60
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 715.63
+[Champion] FIELD damage 118092.00 hound -20.00 1920.00 false 715.63
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 717.73
+[Champion] FIELD damage 118092.00 hound -20.00 1900.00 false 717.73
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 719.83
+[Champion] FIELD damage 118092.00 hound -20.00 1880.00 false 719.83
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 721.87
+[Champion] FIELD damage 118092.00 hound -20.00 1860.00 false 721.87
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 724.00
+[Champion] FIELD damage 118092.00 hound -20.00 1840.00 false 724.00
+[Champion] GUARD dropped 724.23 attack 82.00
+[Champion] GUARD target 727.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 727.77
+[Champion] FIELD damage 118092.00 hound -20.00 1820.00 false 727.77
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 729.83
+[Champion] FIELD damage 118092.00 hound -20.00 1800.00 false 729.83
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 731.97
+[Champion] FIELD damage 118092.00 hound -20.00 1780.00 false 731.97
+[Champion] GUARD dropped 732.20 attack 82.00
+[Champion] GUARD target 733.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 734.07
+[Champion] FIELD damage 118092.00 hound -20.00 1760.00 false 734.07
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 736.10
+[Champion] FIELD damage 118092.00 hound -20.00 1740.00 false 736.10
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 738.13
+[Champion] FIELD damage 118092.00 hound -20.00 1720.00 false 738.13
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 740.23
+[Champion] FIELD damage 118092.00 hound -20.00 1700.00 false 740.23
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 742.33
+[Champion] FIELD damage 118092.00 hound -20.00 1680.00 false 742.33
+[Champion] GUARD dropped 742.57 attack 82.00
+[Champion] GUARD target 745.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 747.97
+[Champion] FIELD damage 118092.00 hound -20.00 1660.00 false 747.97
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 750.03
+[Champion] FIELD damage 118092.00 hound -20.00 1640.00 false 750.03
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 752.07
+[Champion] FIELD damage 118092.00 hound -20.00 1620.00 false 752.07
+[Champion] GUARD dropped 752.30 attack 82.00
+[Champion] GUARD target 754.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 756.07
+[Champion] FIELD damage 118092.00 hound -20.00 1600.00 false 756.07
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 758.17
+[Champion] FIELD damage 118092.00 hound -20.00 1580.00 false 758.17
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 760.20
+[Champion] FIELD damage 118092.00 hound -20.00 1560.00 false 760.20
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 762.23
+[Champion] FIELD damage 118092.00 hound -20.00 1540.00 false 762.23
+[Champion] GUARD dropped 762.47 attack 82.00
+[Champion] GUARD target 763.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 765.63
+[Champion] FIELD damage 118092.00 hound -20.00 1520.00 false 765.63
+[Champion] GUARD dropped 765.87 attack 82.00
+[Champion] GUARD target 766.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 767.73
+[Champion] FIELD damage 118092.00 hound -20.00 1500.00 false 767.73
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 769.77
+[Champion] FIELD damage 118092.00 hound -20.00 1480.00 false 769.77
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 771.90
+[Champion] FIELD damage 118092.00 hound -20.00 1460.00 false 771.90
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 773.93
+[Champion] FIELD damage 118092.00 hound -20.00 1440.00 false 773.93
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 776.00
+[Champion] FIELD damage 118092.00 hound -20.00 1420.00 false 776.00
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 778.13
+[Champion] FIELD damage 118092.00 hound -20.00 1400.00 false 778.13
+[Champion] GUARD dropped 778.37 attack 82.00
+[Champion] GUARD target 781.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 782.27
+[Champion] FIELD damage 118092.00 hound -20.00 1380.00 false 782.27
+[Champion] GUARD dropped 782.50 attack 82.00
+[Champion] GUARD target 784.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 786.00
+[Champion] FIELD damage 118092.00 hound -20.00 1360.00 false 786.00
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 788.10
+[Champion] FIELD damage 118092.00 hound -20.00 1340.00 false 788.10
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 790.13
+[Champion] FIELD damage 118092.00 hound -20.00 1320.00 false 790.13
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 792.17
+[Champion] FIELD damage 118092.00 hound -20.00 1300.00 false 792.17
+[Champion] GUARD dropped 792.40 attack 82.00
+[Champion] GUARD target 793.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 795.57
+[Champion] FIELD damage 118092.00 hound -20.00 1280.00 false 795.57
+[Champion] GUARD dropped 795.80 attack 82.00
+[Champion] GUARD target 796.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 797.67
+[Champion] FIELD damage 118092.00 hound -20.00 1260.00 false 797.67
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 799.70
+[Champion] FIELD damage 118092.00 hound -20.00 1240.00 false 799.70
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 801.83
+[Champion] FIELD damage 118092.00 hound -20.00 1220.00 false 801.83
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 803.87
+[Champion] FIELD damage 118092.00 hound -20.00 1200.00 false 803.87
+[Champion] GUARD dropped 804.10 attack 82.00
+[Champion] GUARD target 805.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 805.97
+[Champion] FIELD damage 118092.00 hound -20.00 1180.00 false 805.97
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 808.07
+[Champion] FIELD damage 118092.00 hound -20.00 1160.00 false 808.07
+[Champion] GUARD dropped 808.30 attack 82.00
+[Champion] GUARD target 811.13 antlion
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 813.80
+[Champion] FIELD damage 118092.00 hound -20.00 1140.00 false 813.80
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 815.83
+[Champion] FIELD damage 118092.00 hound -20.00 1120.00 false 815.83
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 817.90
+[Champion] FIELD damage 118092.00 hound -20.00 1100.00 false 817.90
+[Champion] SIGHT 818.20 deserthat false true 7.50 true
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 821.37
+[Champion] FIELD damage 118092.00 hound -20.00 1080.00 false 821.37
+[Champion] SIGHT 822.20 deserthat false true 7.50 true
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 823.40
+[Champion] FIELD damage 118092.00 hound -20.00 1060.00 false 823.40
+[Champion] GUARD dropped 823.63 attack 82.00
+[Champion] GUARD target 826.13 antlion
+[Champion] SIGHT 826.20 minerhat false false 3.00 true
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 829.50
+[Champion] FIELD damage 118092.00 hound -20.00 1040.00 false 829.50
+[Champion] SIGHT 830.20 minerhat false true 3.00 true
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 831.53
+[Champion] FIELD damage 118092.00 hound -20.00 1020.00 false 831.53
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 833.57
+[Champion] FIELD damage 118092.00 hound -20.00 1000.00 false 833.57
+[Champion] SIGHT 834.20 minerhat false true 3.00 true
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 835.63
+[Champion] FIELD damage 118092.00 hound -20.00 980.00 false 835.63
+[Champion] GUARD dropped 835.87 attack 82.00
+[Champion] GUARD target 838.13 antlion
+[Champion] SIGHT 838.20 minerhat false true 3.00 true
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 840.17
+[Champion] FIELD damage 118092.00 hound -20.00 960.00 false 840.17
+[Champion] GUARD dropped 840.40 attack 82.00
+[Champion] GUARD target 841.13 antlion
+[Champion] SIGHT 842.20 minerhat false true 3.00 true
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 843.60
+[Champion] FIELD damage 118092.00 hound -20.00 940.00 false 843.60
+[Champion] SIGHT 846.20 minerhat false true 3.00 true
+[Champion] FIELD_CAUSE 118092.00 hound -20.00 848.30
+[Champion] FIELD damage 118092.00 hound -20.00 920.00 false 848.30
+[Champion] GUARD dropped 848.53 attack 82.00
+[Champion] SAND end 109223.00 118092.00 false
+[Champion] WEAPONS nightsword:1
+[Champion] TRIAL 1.00 boss=antlion arena=surface scene=adds surface_full=true surface_fatal=false surface_hits=0 surface_other=304 ant_tribute=false hunt_marked=true hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=- shore_sample=- dark_without_helm=true helm_protection=false native_atrium=false season=summer phase_start=day phase_end=night precipitation=false defeated=0 required=1 resets=0 adds=true temp_min=10 temp_max=64 outcome=timeout phase=1 time=850 hp_lost=2 lowest=123 temp_meals=4 food_used=5 food_delta=5 healed=2 book_uses_delta=0 dark=true guard_own=false  worn=deserthat kit=hambat,nightsword,armorruins,ruinshat,armorruins,ruinshat,cane,minerhat,heatrock,heatrock books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=1000 boss_hp=920 phases=p1=847s/hp2/hits1/given0 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=hound/attack:2 commit=nil commit_end=nil insert=nil stomps=0 dealt= steps=ANTLION_TRIBUTE,DUEL_STRIKE,EAT
+[Champion] SUMMARY trials=1 wins=0
+[Champion] DONE
+Source 50ff38c28a348f12070f5139af22f8aa4220f5dca4183125a41971039f0bcdca
+Audit timeout

@@ -24,7 +24,8 @@ SOURCE_PATTERNS = (
     ".gitignore", "README.md", *NOTICES, DESCRIPTION, PREVIEW,
     "DEVELOPMENT_PLAN.md", "tools/index_handbook.py",
     "docs/reports/guide_index.md", "docs/reports/planning_boundary.md", "docs/reports/requirements_matrix.md",
-    "docs/reports/knowledge_coverage.md", "docs/reports/migration_040.md",
+    "docs/reports/knowledge_coverage.md", "docs/reports/migration_040.md", "docs/reports/acceptance_040.md",
+    "docs/reports/decision_ownership_040.md", "docs/reports/ownership_results_040.md", "docs/reports/methods_040.md",
     "tools/prepare_release.py", "tools/build_guide_ground_anim.py", "run-isolated.sh", "test-worldgen.lua",
     "启动测试.command", "playtest/*.lua", "playtest/unit/*.lua", "playtest/*.py", "playtest/fixtures/*.lua",
     "playtest/training/worlds.json", "playtest/training/observe.lua", "playtest/training/resident.lua",
@@ -103,6 +104,15 @@ def vdf_quote(value):
     return '"' + str(value).replace('\\', '\\\\').replace('"', '\\"') + '"'
 
 
+def verify_zip(path, files, prefix):
+    with ZipFile(path) as archive:
+        if sorted(archive.namelist()) != sorted(f"{prefix}/{name}" for name in files):
+            raise ValueError(f"{path.name} file list differs from the release inputs")
+        for name, source in files.items():
+            if archive.read(f"{prefix}/{name}") != source.read_bytes():
+                raise ValueError(f"{path.name} differs from source: {name}")
+
+
 def verify_workshop(directory, archive_path, runtime):
     expected = set(runtime)
     actual = set()
@@ -115,13 +125,10 @@ def verify_workshop(directory, archive_path, runtime):
         extra, missing = sorted(actual - expected), sorted(expected - actual)
         raise ValueError(f"Workshop folder differs from release inputs. Extra: {extra[:5]}; missing: {missing[:5]}. "
                          "Rebuild with --output-dir outside your cloud-sync folders.")
-    with ZipFile(archive_path) as archive:
-        if sorted(archive.namelist()) != sorted(f"{MOD}/{name}" for name in expected):
-            raise ValueError("Install ZIP file list differs from the Workshop inputs")
-        for name in expected:
-            data = archive.read(f"{MOD}/{name}")
-            if data != runtime[name].read_bytes() or data != (directory / name).read_bytes():
-                raise ValueError(f"Workshop folder, install ZIP and source disagree: {name}")
+    verify_zip(archive_path, runtime, MOD)
+    for name, source in runtime.items():
+        if (directory / name).read_bytes() != source.read_bytes():
+            raise ValueError(f"Workshop folder differs from source: {name}")
 
 
 def build(published_id, dist, verify_only):
@@ -142,6 +149,24 @@ def build(published_id, dist, verify_only):
     if not version:
         raise ValueError("Expected a three-part version in modinfo.lua")
     stem = f"{MOD}-{version[1]}"
+    # Workshop stays on 0.3.28. Keep its staging tree and manifest intact.
+    if version[1].startswith("0.4."):
+        if published_id is not None:
+            raise ValueError("0.4.x Workshop releases are on hold. Omit --published-file-id for local ZIPs.")
+        archives = [(f"{stem}.zip", runtime, MOD), (f"{stem}-source.zip", source, stem)]
+        if verify_only:
+            for name, files, prefix in archives:
+                verify_zip(dist / name, files, prefix)
+        else:
+            dist.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix=".prepare-", dir=dist) as temp:
+                for name, files, prefix in archives:
+                    write_zip(Path(temp) / name, files, prefix)
+                    verify_zip(Path(temp) / name, files, prefix)
+                for name, _, _ in archives:
+                    (Path(temp) / name).replace(dist / name)
+        print(f"Verified local ZIPs for {stem} in {dist}. Workshop staging unchanged.")
+        return
     if verify_only:
         verify_workshop(dist / "workshop", dist / f"{stem}.zip", runtime)
         print(f"Verified {len(runtime)} files against the install ZIP and source: {dist / 'workshop'}")
@@ -193,7 +218,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--published-file-id", type=int, help="Steam item ID when rebuilding an existing item in a fresh checkout")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "dist", help="Local build directory (default: dist)")
-    parser.add_argument("--verify-only", action="store_true", help="Compare the existing Workshop tree with the install ZIP and runtime sources")
+    parser.add_argument("--verify-only", action="store_true", help="Verify local ZIPs for 0.4.x, or the Workshop tree and install ZIP for other releases")
     args = parser.parse_args()
     try:
         build(args.published_file_id, args.output_dir, args.verify_only)

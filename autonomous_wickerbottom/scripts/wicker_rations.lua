@@ -98,7 +98,7 @@ local function pantry(house,seconds,trip,usePigFeed)
     return rows,spare,math.max(0,ready-house:reserved("preparedfood")),blockedSpace
 end
 
-function Rations.Plan(house, seconds, trip)
+function Rations.Plan(house, seconds, trip, options)
     local actor=house.actor
     local h=actor.components.hunger
     -- Finish above the existing critical-hunger threshold even after the walk home.
@@ -120,18 +120,25 @@ function Rations.Plan(house, seconds, trip)
         local count=math.min(r.units,spare[name],r.prepared and teamFoods or math.huge,math.ceil(need/r.gain))
         if count>0 then
             if not r.carried then
-                plan.kind,plan.prefab,plan.quantity="fetch",name,count
-                plan.item,plan.source,plan.missing=r.item,r.source,need
-                return plan
+                if plan.kind~="fetch" then
+                    plan.kind,plan.prefab,plan.quantity="fetch",name,count
+                    plan.item,plan.source,plan.missing=r.item,r.source,need
+                end
+                if not options then return plan end
+                options[#options+1]={kind="fetch",prefab=name,quantity=count,item=r.item,source=r.source,
+                    missing=need,carried=plan.carried,trip=trip,seconds=seconds,stock=spare[name],
+                    gain=r.gain,fresh=r.fresh,team=r.prepared and teamFoods or nil,entity=r.source}
+            else
+                plan.carried=plan.carried or {}
+                plan.carried[name]=(plan.carried[name] or 0)+count
+                spare[name]=spare[name]-count
+                if r.prepared then teamFoods=teamFoods-count end
+                need=need-r.gain*count
+                if need<=0 then plan.missing=0; return plan end
             end
-            plan.carried=plan.carried or {}
-            plan.carried[name]=(plan.carried[name] or 0)+count
-            spare[name]=spare[name]-count
-            if r.prepared then teamFoods=teamFoods-count end
-            need=need-r.gain*count
-            if need<=0 then plan.missing=0; return plan end
         end
     end
+    if plan.kind=="fetch" then return plan end
     plan.missing=need
     if blockedSpace then plan.kind,plan.reason="wait","backpack full"; return plan end
     for _,pot in ipairs(house.nearby or {}) do
@@ -193,14 +200,33 @@ end
 
 function Rations.Work(house,plan)
     if not plan then return false end
-    plan=updated(house,plan)
+    local s=house.context
+    local options=s and s.world and {}
+    plan=Rations.Plan(house,plan.seconds,plan.trip,options)
+    if plan.kind=="fetch" and options then
+        local cook,why=require("wicker_cooking").Ration(house,{preview=true,missing=plan.missing,
+            seconds=plan.seconds,cargo=cargoReserve(house,plan.trip),perishRate=Rations.PerishRate(house.actor,nil)})
+        if why=="pending" then return "continue" end
+        local nextPlan,status
+        if cook and cook.active then nextPlan=plan;nextPlan.kind="cook"
+        else
+            nextPlan,status=require("robot/provisions").Pack(house,s,options,plan.missing,cook)
+            if nextPlan and nextPlan.kind=="cook" then nextPlan.trip,nextPlan.seconds,nextPlan.missing=plan.trip,plan.seconds,plan.missing end
+        end
+        if not nextPlan then
+            if status=="budget" then return "continue" end
+            return false,"等待可用的口粮或背包空间 / Waiting for rations or space",2,"rations"
+        end
+        plan=nextPlan
+    end
     if plan.kind=="ready" then return "completed","enough food for the trip and return" end
     if plan.kind=="cook" then
         local protected=cargoReserve(house,plan.trip)
         local function stillNeeded()
             local fresh=cargoReserve(house,plan.trip)
             if protected and (not fresh or fresh.prefab~=protected.prefab or fresh.keep~=protected.keep) then return false end
-            return updated(house,plan).kind=="cook"
+            local current=updated(house,plan)
+            return current.kind=="cook" or current.kind=="fetch" and current.missing>0
         end
         return Rations.CookRation(house,plan.missing,plan.seconds,stillNeeded,protected)
     end
@@ -208,8 +234,21 @@ function Rations.Work(house,plan)
     local source,inv=plan.source,house.actor.components.inventory
     local function nextStack()
         if not source:IsValid() then return end
-        local fresh=updated(house,plan)
-        if fresh.kind~="fetch" or fresh.source~=source then return end
+        local rows={}
+        local fresh=Rations.Plan(house,plan.seconds,plan.trip,rows)
+        if fresh.kind~="fetch" then return end
+        local match
+        -- Stacking mods may replace the entity or move it to a different
+        -- slot. Rebind only within this box and product after recomputing
+        -- expiry, team claims, the current deficit and available units.
+        for _,r in ipairs(rows) do
+            if r.source==source and r.prefab==plan.prefab then
+                if r.item==plan.item then match=r;break end
+                match=match or r
+            end
+        end
+        if not match then return end
+        fresh=match
         local box=source.components.container
         return fresh,box:GetItemSlot(fresh.item)
     end
@@ -224,7 +263,7 @@ function Rations.Work(house,plan)
             house.homeRations[fresh.prefab]=(house.homeRations[fresh.prefab] or 0)+after-before
         end
         return after>before
-    end,function() return nextStack()~=nil end,"PACK_RATIONS")
+    end,function() return nextStack()~=nil end,"WITHDRAW_"..plan.prefab)
 end
 
 -- In the field, eat from the pack and keep both team and exchange reserves.

@@ -1,3 +1,4 @@
+local Spend=require("robot/resource_spend")
 -- Recheck quantities, source slots and the recipient at the transfer boundary.
 local Kitchen=require("wicker_kitchen")
 local function size(item) return item.components.stackable and item.components.stackable:StackSize() or 1 end
@@ -9,8 +10,8 @@ local function availableUnits(house,name)
     local count=0
     house:eachStock(function(item)
         if item.prefab==name and unlocked(item) then count=count+size(item) end
-    end)
-    return count-house:reserved(name)
+    end,true)
+    return count-Spend.Hold(house,name)
 end
 
 -- Resolve the actual chest slot again after walking. Auto Stack may have merged

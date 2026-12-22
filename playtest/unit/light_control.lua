@@ -110,6 +110,9 @@ assert(settle(lantern))
 Control.Hold(actor)
 world.fixed=false;world.daylight=true
 TheWorld={state={isday=true},HasTag=function() return false end}
+TheWorld.components={wicker_survivor={actor=actor,machine={pending={native="LIGHT"}}}}
+assert(not Control.Idle(actor,torch),"finish the pending ignition in daylight")
+TheWorld.components.wicker_survivor.machine.pending=nil
 assert(Control.Idle(actor,torch),"real daylight releases a lit torch on the first check")
 TheWorld.state.isday=false
 assert(settle(lantern),"daylight needs no guard")

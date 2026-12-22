@@ -1,0 +1,70 @@
+-- E05. A giant can stay at the hearth for days: once it falls asleep with
+-- no player near, it neither wrecks the base nor leaves. While she waits it
+-- out at the retreat she lives off the land there: pick nearby food or take
+-- food lying on the ground, by the same safe-route rules as raid supplies.
+-- Eating it is Meals.EatCarriedInDanger's job on the next tick.
+local Hunger=require("robot/homeostasis").Hunger
+local Field=require("wicker_field_safety")
+local Food={}
+
+-- Pickable products she eats raw or roasts; cactus and other harmful
+-- products stay out, as do seeds kept for planting (wicker_ingredients).
+Food.PICKED={berries=true,berries_juicy=true,carrot=true,red_cap=true,green_cap=true,blue_cap=true,
+    cave_banana=true,rock_avocado_fruit=true,kelp=true,succulent_picked=false,wormlight_lesser=true,
+    lightbulb=true,cutlichen=true,foliage=true,petals=false}
+local RADIUS=30
+local exclude={"INLIMBO","FX","NOCLICK","fire","burnt","smolder"}
+
+local function carriesFood(h)
+    local inv=h.actor.components.inventory
+    return #inv:FindItems(function(v)
+        local e=v.components.edible
+        return e and e:GetHunger(h.actor)>0 and require("wicker_meals").EmergencyFood(h.actor,v,false)
+    end)>0
+end
+
+function Food.Wanted(h)
+    local a=h.actor
+    return a.components.hunger:GetPercent()<Hunger.LOW and not carriesFood(h)
+end
+
+function Food.Candidate(h,raid,v)
+    local a=h.actor
+    if not v:IsValid() or v:IsInLimbo() or not h:available(v) then return end
+    local c=v.components
+    local kind
+    if c.pickable and c.pickable.caninteractwith and c.pickable:CanBePicked() and Food.PICKED[c.pickable.product] then
+        kind="pick"
+    elseif c.inventoryitem and not c.inventoryitem.owner and c.edible and c.edible:GetHunger(a)>0
+        and require("wicker_meals").EmergencyFood(a,v,false) and h:canReceive(v.prefab) then
+        kind="pickup"
+    else return end
+    local from,to=a:GetPosition(),v:GetPosition()
+    if from:DistSq(to)>RADIUS^2 then return end
+    local route=require("wicker_raid")
+    if raid and not route.AllowsApproach(raid,from,to) then return end
+    if TheWorld.state.isnight then return end
+    local steps=math.max(1,math.ceil(from:Dist(to)/3))
+    for i=1,steps do if not Field.SafePoint(a,from+(to-from)*(i/steps)) then return end end
+    return kind
+end
+
+function Food.Work(h,raid)
+    if not Food.Wanted(h) then return false end
+    local a=h.actor
+    local p=a:GetPosition()
+    local best,kind,score
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,RADIUS,nil,exclude,{"pickable","_inventoryitem"})) do
+        local k=Food.Candidate(h,raid,v)
+        if k then
+            local d=p:DistSq(v:GetPosition())
+            if not score or d<score then best,kind,score=v,k,d end
+        end
+    end
+    if not best then return false end
+    local function needed() return Food.Wanted(h) and Food.Candidate(h,raid,best)==kind end
+    if kind=="pickup" then return h:pickup(best,needed,nil,"GATHER_RAID_FOOD") end
+    return h:action(best,ACTIONS.PICK,nil,needed,nil,"PICK_RAID_FOOD")
+end
+
+return Food

@@ -1,0 +1,221 @@
+## antlion_65964070
+World generated on build 768513 with save version: 5.27, using seed: 65964070
+[Champion] ARENA antlion night surface summer night 232.00 -484.00
+[Champion] SAND trader 100046.00 117494.00 117513.00 117516.00 true true
+[Champion] HUNT antlion 117494.00 true 已接单 / Accepted · #1 讨伐 / Hunt · 已击败 0 / 0 defeated
+[Wickerbot] TASK player_order step cause=native action completed confirmed=1 action=ANTLION_ARMOR run=4 target=armorruins day=1
+[Champion] SAND accept 117494.00 true freeze
+[Champion] SAND give 117494.00 117516.00 true 1.00 1.00
+[Wickerbot] TASK player_order step cause=native action completed confirmed=2 action=ANTLION_TRIBUTE run=4 target=antlion day=1
+[Champion] SAND angry 117494.00 false true
+[Champion] FIELD target 117494.00 antlion 6000.00 true
+[Champion] PHASE 1.00 1.00 antlion 7 hp=125
+[Champion] SAND target 117494.00 wickerbottom 17.93
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5932.00 true 20.43
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5864.00 true 20.90
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5796.00 true 24.47
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5728.00 true 28.53
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5660.00 true 29.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5592.00 true 36.07
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5524.00 true 36.53
+[Champion] BOSS_HEAL antlion 45.07 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5656.00 true 45.53
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5588.00 true 46.00
+[Champion] BOSS_HEAL antlion 55.07 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5720.00 true 55.63
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5652.00 true 56.10
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5584.00 true 64.57
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5516.00 true 65.03
+[Champion] BOSS_HEAL antlion 72.93 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5648.00 true 73.33
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5580.00 true 73.80
+[Champion] BOSS_HEAL antlion 83.43 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5712.00 true 83.87
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5644.00 true 84.33
+[Champion] BOSS_HEAL antlion 92.07 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5776.00 true 92.47
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5708.00 true 92.93
+[Champion] BOSS_HEAL antlion 100.57 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5840.00 true 100.87
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5772.00 true 101.33
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5704.00 true 108.23
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5636.00 true 108.70
+[Champion] BOSS_HEAL antlion 116.07 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5768.00 true 116.47
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5700.00 true 116.93
+[Champion] BOSS_HEAL antlion 124.57 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5832.00 true 124.83
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5764.00 true 125.30
+[Champion] BOSS_HEAL antlion 133.07 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5896.00 true 133.53
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5828.00 true 134.00
+[Champion] BOSS_HEAL antlion 141.57 172.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5932.00 true 141.97
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5864.00 true 142.43
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5796.00 true 151.30
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5728.00 true 151.77
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5660.00 true 152.23
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5592.00 true 152.70
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5524.00 true 153.17
+[Champion] BOSS_HEAL antlion 160.57 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5656.00 true 160.90
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5588.00 true 161.37
+[Champion] BOSS_HEAL antlion 170.93 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5720.00 true 171.43
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5652.00 true 171.90
+[Champion] BOSS_HEAL antlion 179.57 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5784.00 true 180.10
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5716.00 true 180.57
+[Champion] BOSS_HEAL antlion 188.07 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5848.00 true 188.47
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5780.00 true 188.93
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5712.00 true 195.80
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5644.00 true 196.27
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5576.00 true 196.73
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5508.00 true 197.20
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5440.00 true 197.67
+[Champion] BOSS_HEAL antlion 205.07 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5572.00 true 205.37
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5504.00 true 205.83
+[Champion] BOSS_HEAL antlion 215.43 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5636.00 true 215.90
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5568.00 true 216.37
+[Champion] BOSS_HEAL antlion 224.07 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5700.00 true 224.57
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5632.00 true 225.03
+[Champion] BOSS_HEAL antlion 232.57 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5764.00 true 232.97
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5696.00 true 233.43
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5628.00 true 240.23
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5560.00 true 240.70
+[Champion] BOSS_HEAL antlion 248.07 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5692.00 true 248.47
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5624.00 true 248.93
+[Champion] BOSS_HEAL antlion 256.57 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5756.00 true 256.93
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5688.00 true 257.40
+[Champion] BOSS_HEAL antlion 265.07 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5820.00 true 265.67
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5752.00 true 266.13
+[Champion] BOSS_HEAL antlion 273.57 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5884.00 true 274.17
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5816.00 true 274.63
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5748.00 true 283.57
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5680.00 true 284.03
+[Champion] BOSS_HEAL antlion 293.43 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5812.00 true 293.93
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5744.00 true 294.40
+[Champion] BOSS_HEAL antlion 302.07 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5876.00 true 302.40
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5808.00 true 302.87
+[Champion] BOSS_HEAL antlion 310.57 192.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5932.00 true 311.03
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5864.00 true 311.50
+[Champion] BOSS_HEAL antlion 319.07 136.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5932.00 true 319.43
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5864.00 true 319.90
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5796.00 true 326.77
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5728.00 true 327.23
+[Champion] BOSS_HEAL antlion 334.57 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5860.00 true 334.90
+[Champion] FIELD damage 117494.00 wickerbottom -68.00 5792.00 true 335.37
+[Champion] BOSS_HEAL antlion 344.93 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -57.41 5934.59 true 345.40
+[Champion] FIELD damage 117494.00 wickerbottom -57.41 5877.18 true 345.87
+[Champion] BOSS_HEAL antlion 353.57 122.82
+[Champion] FIELD damage 117494.00 wickerbottom -57.35 5942.65 true 354.03
+[Champion] FIELD damage 117494.00 wickerbottom -57.35 5885.31 true 354.50
+[Champion] BOSS_HEAL antlion 362.07 114.69
+[Champion] FIELD damage 117494.00 wickerbottom -57.28 5942.72 true 362.43
+[Champion] FIELD damage 117494.00 wickerbottom -57.28 5885.43 true 362.90
+[Champion] FIELD damage 117494.00 wickerbottom -57.22 5828.21 true 369.73
+[Champion] FIELD damage 117494.00 wickerbottom -57.22 5770.99 true 370.20
+[Champion] BOSS_HEAL antlion 377.57 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -57.22 5913.77 true 377.93
+[Champion] FIELD damage 117494.00 wickerbottom -57.22 5856.55 true 378.40
+[Champion] BOSS_HEAL antlion 386.07 143.45
+[Champion] FIELD damage 117494.00 wickerbottom -57.16 5942.84 true 386.37
+[Champion] FIELD damage 117494.00 wickerbottom -57.16 5885.68 true 386.83
+[Champion] BOSS_HEAL antlion 394.57 114.32
+[Champion] FIELD damage 117494.00 wickerbottom -57.09 5942.91 true 395.03
+[Champion] FIELD damage 117494.00 wickerbottom -57.09 5885.81 true 395.50
+[Champion] BOSS_HEAL antlion 403.07 114.19
+[Champion] FIELD damage 117494.00 wickerbottom -57.03 5942.97 true 403.40
+[Champion] FIELD damage 117494.00 wickerbottom -57.03 5885.94 true 403.87
+[Champion] FIELD damage 117494.00 wickerbottom -56.97 5828.97 true 412.73
+[Champion] FIELD damage 117494.00 wickerbottom -56.97 5772.00 true 413.20
+[Champion] BOSS_HEAL antlion 420.57 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -56.91 5915.09 true 420.93
+[Champion] FIELD damage 117494.00 wickerbottom -56.91 5858.19 true 421.40
+[Champion] BOSS_HEAL antlion 429.07 141.81
+[Champion] FIELD damage 117494.00 wickerbottom -56.91 5943.09 true 429.37
+[Champion] FIELD damage 117494.00 wickerbottom -56.84 5886.25 true 429.83
+[Champion] BOSS_HEAL antlion 437.57 113.75
+[Champion] FIELD damage 117494.00 wickerbottom -56.84 5943.16 true 438.00
+[Champion] FIELD damage 117494.00 wickerbottom -56.84 5886.32 true 438.47
+[Champion] BOSS_HEAL antlion 446.07 113.68
+[Champion] FIELD damage 117494.00 wickerbottom -56.78 5943.22 true 446.37
+[Champion] FIELD damage 117494.00 wickerbottom -56.78 5886.44 true 446.83
+[Champion] FIELD damage 117494.00 wickerbottom -56.72 5829.73 true 455.77
+[Champion] FIELD damage 117494.00 wickerbottom -56.72 5773.01 true 456.23
+[Champion] BOSS_HEAL antlion 463.57 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -56.65 5916.36 true 463.87
+[Champion] FIELD damage 117494.00 wickerbottom -56.65 5859.70 true 464.33
+[Champion] BOSS_HEAL antlion 473.93 140.30
+[Champion] FIELD damage 117494.00 wickerbottom -56.59 5943.41 true 474.37
+[Champion] FIELD damage 117494.00 wickerbottom -56.59 5886.82 true 474.83
+[Champion] BOSS_HEAL antlion 482.57 113.18
+[Champion] FIELD damage 117494.00 wickerbottom -56.53 5943.47 true 482.97
+[Champion] FIELD damage 117494.00 wickerbottom -56.53 5886.95 true 483.43
+[Champion] BOSS_HEAL antlion 491.07 113.05
+[Champion] FIELD damage 117494.00 wickerbottom -56.46 5943.54 true 491.40
+[Champion] FIELD damage 117494.00 wickerbottom -56.46 5887.07 true 491.87
+[Champion] FIELD damage 117494.00 wickerbottom -56.46 5830.61 true 498.63
+[Champion] FIELD damage 117494.00 wickerbottom -56.46 5774.15 true 499.10
+[Champion] BOSS_HEAL antlion 506.57 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -56.40 5917.75 true 506.90
+[Champion] FIELD damage 117494.00 wickerbottom -56.40 5861.35 true 507.37
+[Champion] BOSS_HEAL antlion 516.93 138.65
+[Champion] FIELD damage 117494.00 wickerbottom -56.34 5943.66 true 517.37
+[Champion] FIELD damage 117494.00 wickerbottom -56.34 5887.33 true 517.83
+[Champion] BOSS_HEAL antlion 525.57 112.67
+[Champion] FIELD damage 117494.00 wickerbottom -56.27 5943.73 true 526.00
+[Champion] FIELD damage 117494.00 wickerbottom -56.27 5887.45 true 526.47
+[Champion] BOSS_HEAL antlion 534.07 112.55
+[Champion] FIELD damage 117494.00 wickerbottom -56.21 5943.79 true 534.37
+[Champion] FIELD damage 117494.00 wickerbottom -56.21 5887.58 true 534.83
+[Champion] FIELD damage 117494.00 wickerbottom -56.21 5831.37 true 541.70
+[Champion] FIELD damage 117494.00 wickerbottom -56.13 5775.24 true 542.17
+[Champion] BOSS_HEAL antlion 549.57 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -56.13 5919.10 true 549.83
+[Champion] FIELD damage 117494.00 wickerbottom -56.13 5862.97 true 550.30
+[Champion] BOSS_HEAL antlion 559.93 137.03
+[Champion] FIELD damage 117494.00 wickerbottom -56.05 5943.95 true 560.37
+[Champion] FIELD damage 117494.00 wickerbottom -56.05 5887.89 true 560.83
+[Champion] BOSS_HEAL antlion 568.57 112.11
+[Champion] FIELD damage 117494.00 wickerbottom -55.99 5944.01 true 569.03
+[Champion] FIELD damage 117494.00 wickerbottom -55.99 5888.02 true 569.50
+[Champion] BOSS_HEAL antlion 577.07 111.98
+[Champion] FIELD damage 117494.00 wickerbottom -55.93 5944.07 true 577.37
+[Champion] FIELD damage 117494.00 wickerbottom -55.93 5888.15 true 577.83
+[Champion] FIELD damage 117494.00 wickerbottom -55.86 5832.28 true 584.63
+[Champion] FIELD damage 117494.00 wickerbottom -55.86 5776.42 true 585.10
+[Champion] BOSS_HEAL antlion 592.57 200.00
+[Champion] FIELD damage 117494.00 wickerbottom -55.86 5920.56 true 592.90
+[Champion] FIELD damage 117494.00 wickerbottom -55.80 5864.76 true 593.37
+[Champion] BOSS_HEAL antlion 602.93 135.24
+[Champion] FIELD damage 117494.00 wickerbottom -55.80 5944.20 true 603.37
+[Champion] FIELD damage 117494.00 wickerbottom -55.74 5888.46 true 603.83
+[Champion] BOSS_HEAL antlion 611.57 111.54
+[Champion] FIELD damage 117494.00 wickerbottom -55.74 5944.26 true 611.97
+[Champion] FIELD damage 117494.00 wickerbottom -55.74 5888.53 true 612.43
+[Champion] BOSS_HEAL antlion 620.07 111.47
+[Champion] HIT t=836.03 ? -   her=run act=DUEL_DODGE weapon=nil hp=87
+[Champion] HIT t=845.90 ? -   her=run act=DUEL_DODGE weapon=nil hp=77
+[Champion] SAND end 100046.00 117494.00 false
+[Champion] WEAPONS hambat:64,nightsword:81
+[Champion] TRIAL 1.00 boss=antlion arena=surface scene=night surface_full=true surface_fatal=false surface_hits=145 surface_other=0 ant_tribute=false hunt_marked=true hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=- shore_sample=- dark_without_helm=true helm_protection=false native_atrium=false season=summer phase_start=night phase_end=night precipitation=false defeated=0 required=1 resets=0 adds=false temp_min=8 temp_max=72 outcome=timeout phase=1 time=850 hp_lost=48 lowest=77 temp_meals=0 food_used=0 food_delta=0 healed=0 book_uses_delta=0 dark=true   worn=deserthat kit=hambat,nightsword,armorruins,ruinshat,armorruins,ruinshat,cane,minerhat,heatrock,heatrock books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=9128 boss_hp=6000 phases=p1=843s/hp48/hits2/given145 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=NIL:20,hot:28 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:64/3620,nightsword:81/5508 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=0
+[Champion] DONE
+Source 31e46ff1d834d33535e7d520e934107c0454c6fe9d584d04ced51a6ab9de592d
+Audit timeout

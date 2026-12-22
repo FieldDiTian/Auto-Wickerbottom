@@ -1,3 +1,4 @@
+local Spend=require("robot/resource_spend")
 -- One real player travels through a paired sinkhole, follows short observed
 -- stretches of walkable ground and returns to the same surface pantry.
 local Fuel=require("wicker_light_fuel")
@@ -6,8 +7,16 @@ local Rations=require("wicker_rations")
 local Storage=require("wicker_inventory")
 local Equipped=require("wicker_equipped_light")
 local Hunger=require("robot/homeostasis").Hunger
+local Trip=require("robot/expedition")
 local Exp={}
+local Budget=require("robot/resource_trip")
 local STEP,SIGHT=11,21
+-- E11: a mission travel step can ask for this round trip when no bulbs are
+-- wanted. The trip is an ordinary one with at least this load; what she
+-- sees underground is recorded by wicker_mission_facts and comes home in
+-- the atlas. The request ({line,node,index}) rides on the trip record.
+Exp.MISSION_LOAD=40
+local function missionTrip() return require("wicker_mission_steps").TripWanted("cave") end
 local NEXT_BEARING=4*(3-math.sqrt(5)) -- golden angle in eighths of a turn
 local OMIT={"INLIMBO","NOCLICK","FX","burnt","outofreach"}
 local LIGHT=setmetatable({},{__index=function(_,prefab) return require("wicker_light_gear").IsPrefab(prefab) end})
@@ -56,11 +65,15 @@ local function surfacePortals(h)
         if v.prefab=="cave_entrance" or v.prefab=="cave_entrance_open" then
             local pos=v:GetPosition()
             local k=key(pos)
-            mem.bulbPortals[k]=xy(pos);seen[k]=true;out[k]=v
+            mem.bulbPortals[k]={x=pos.x,z=pos.z,plugged=v.prefab=="cave_entrance"};seen[k]=true;out[k]=v
         end
     end
     for k,row in pairs(mem.bulbPortals) do
-        if not seen[k] and at:DistSq(vec(row))<(SIGHT-3)^2 then mem.bulbPortals[k]=nil end
+        if not seen[k] and at:DistSq(vec(row))<(SIGHT-3)^2 then
+            mem.bulbPortals[k]=nil
+            local atlas=require("robot/atlas")
+            atlas.Forget(atlas.Local(TheWorld),"portal",row)
+        end
     end
     local order=h.playerOrder
     if order and order.kind=="bulbs" then
@@ -72,7 +85,7 @@ local function surfacePortals(h)
                     if v.prefab=="cave_entrance" or v.prefab=="cave_entrance_open" then
                         local pos=v:GetPosition()
                         if at:DistSq(pos)>SIGHT^2 and player:CanSeePointOnMiniMap(pos:Get()) then
-                            mem.bulbPortals[key(pos)]=xy(pos)
+                            mem.bulbPortals[key(pos)]={x=pos.x,z=pos.z,plugged=v.prefab=="cave_entrance"}
                         end
                     end
                 end
@@ -199,7 +212,7 @@ local function plan(stage,reason,target,point,t)
     return {stage=stage,reason=reason,entity=target,point=point,seconds=stage=="pick" and 3 or 4,
         urgency=t and 74 or 48,tripActive=t~=nil,returning=t and (t.stop~=nil or t.phase=="returning") or false}
 end
-local function supplies(h,t,seconds,equipForDescent)
+local function supplies(h,t,seconds,equipForDescent,rows)
     local arg={id="bulb_expedition",home=vec(t.home)}
     local r=Rations.Plan(h,seconds,arg)
     if r.kind~="ready" then return "rations",r end
@@ -219,37 +232,81 @@ local function supplies(h,t,seconds,equipForDescent)
         end
         local stored
         h:eachStock(function(v,own)
-            if not own and lampTime(v)>=15 and (h:counts()[v.prefab] or 0)>h:reserved(v.prefab)
-                and (not stored or lampTime(v)>lampTime(stored)) then stored=v end
+            if not own and lampTime(v)>=15 and (h:counts()[v.prefab] or 0)>Spend.Hold(h,v.prefab)
+                then
+                if rows then
+                    local box=v.components.inventoryitem.owner
+                    if box and box:IsValid() then rows[#rows+1]={item=v,point=box:GetPosition(),life=lampTime(v),stage="fetch_lamp",action="FETCH"} end
+                end
+                if not stored or lampTime(v)>lampTime(stored) then stored=v end
+            end
         end)
-        local loose=require("wicker_spare_gear").Find(h,function(v)
-            if lampTime(v)>=15 and h:reserved(v.prefab)==0 then
+        local function rank(v)
+            if lampTime(v)>=15 and Spend.Hold(h,v.prefab)==0 then
                 return lampTime(v)+(gear.Refillable(v) and seconds or 0)
             end
-        end,24)
+        end
+        local spare=require("wicker_spare_gear")
+        local loose
+        if rows then
+            spare.Each(h,rank,function(v)
+                rows[#rows+1]={item=v,point=v:GetPosition(),life=lampTime(v),stage="pick_lamp",action="PICKUP"}
+                loose=v
+            end,24)
+        else loose=spare.Find(h,rank,24) end
         if loose and (not stored or lampTime(loose)>=lampTime(stored)) then return "pick_lamp",loose end
         return stored and "fetch_lamp" or "craft_lamp",stored
     end
     if equipForDescent and (not active or life<15) then return "equip_lamp",best end
 end
-local function atSurfacePortal(h)
+local function atSurfacePortal(h,s,home,daylight)
     local options=h.bulbPortalView and h.bulbPortalView.list or {}
-    local nearest,entity,d
+    local rows={}
     local travel=state()
+    local atlas=require("robot/atlas")
+    local view=atlas.RouteMap(TheWorld)
+    local known={}
+    for _,p in ipairs(view and view.portal or {}) do known[key(p)]=p.confidence end
     for k,c in pairs(localState().bulbPortals or {}) do
         local v=options[k]
         if not v or v:IsValid() and (travel:CanEnter(v) or v.prefab=="cave_entrance" and travel:CanOpen(v)) then
             local pt=vec(c)
             local dist=distance(h,pt)
-            if (not v and dist>SIGHT-3 or v) and (not d or dist<d) then nearest,entity,d=pt,v,dist end
+            local confidence=v and 1 or known[k] or 0
+            if v or dist>SIGHT-3 then
+                rows[#rows+1]={id=k,point=pt,entity=v,distance=dist,confidence=confidence}
+            end
         end
     end
-    return nearest,entity
+    if #rows==0 then return end
+    local p,status=Trip.Portal(h,s,rows,home,daylight,view)
+    return p and p.point,p and p.entity,status
 end
+local function plugged(point,gate)
+    if gate then return gate.prefab=="cave_entrance" end
+    local row=point and (localState().bulbPortals or {})[key(point)]
+    return row and row.plugged
+end
+
+local function prepareGate(h,gate,valid)
+    local Kit=require("robot/resource_kit")
+    local function planKit()
+        if valid() then return Kit.Plan(h,ACTIONS.MINE,"pickaxe",gate,TUNING.ROCKS_MINE) end
+    end
+    local step,why=planKit()
+    if not step then
+        require("robot/resource_outcome").Note(h,h.resourceWorker or "bulbs","prepare",why,gate,"pickaxe")
+        return false,why or "gate changed",2,"expedition_route"
+    end
+    if step.kind=="ready" then return nil end
+    return Kit.Work(h,step,planKit)
+end
+
 local function cacheKey(t) return (t.surfacePortal and key(t.surfacePortal) or "survey") end
 local function finish(h,t,reason)
     local mem,tick=localState(),dayTime()
     reason=t.stop or t.returnReason or reason
+    if t.mission then require("wicker_mission_steps").TripEnded(h,t.mission,reason) end
     mem.lastBulbTrip={home=t.home,entrance=t.surfacePortal,goal=t.goal,picked=t.picked or 0,chilled=t.chilled or 0,
         reason=reason,time=tick,heading=t.heading,surfaceRadius=t.surfaceRadius,
         untilTime=tick+((t.picked or 0)>0 and TUNING.SEG_TIME or TUNING.TOTAL_DAY_TIME/4),key=cacheKey(t)}
@@ -283,7 +340,7 @@ local function returnFuel(h,t,anchor)
     local surfaceLength=t.surfacePortal and retraceDistance(vec(t.surfacePortal),t.surfacePath,vec(t.home)) or 0
     return 16+1.6*(caveLength+surfaceLength)/math.max(1,h.actor.components.locomotor:GetRunSpeed())
 end
-local function nextSurvey(h,t,anchor)
+local function nextSurvey(h,t,anchor,options)
     local k=key(h.actor:GetPosition())
     local visited=t.visited or {}
     local pos=h.actor:GetPosition()
@@ -296,12 +353,13 @@ local function nextSurvey(h,t,anchor)
         local limit=cave() and (60+t.goal) or t.surfaceRadius or 65
         if cell~=k and not visited[cell] and q:DistSq(anchor)<=limit^2 and Routes.LocalRoute(h,q) then
             local rank=q:DistSq(anchor)-i*.1
+            if options then options[#options+1]={point=q,penalty=(limit-math.sqrt(q:DistSq(anchor)))/4+i*.1} end
             if not score or rank>score then best,score=q,rank end
         end
     end
     return best
 end
-local function chooseFlower(h,t)
+local function chooseFlower(h,t,options)
     local best,rank,tooLarge
     local room=Fuel.BulbPackRoom(h)
     for _,v in ipairs(Fuel.Remember(h)) do
@@ -312,7 +370,10 @@ local function chooseFlower(h,t)
             else
                 local value=yield*3-distance(h,v:GetPosition())
                 if t.picked+yield>t.goal then value=value-100 end
-                if (not rank or value>rank) and Routes.LocalRoute(h,v:GetPosition()) then best,rank=v,value end
+                if Routes.LocalRoute(h,v:GetPosition()) then
+                    options[#options+1]={entity=v,point=v:GetPosition(),count=yield}
+                    if not rank or value>rank then best,rank=v,value end
+                end
             end
         end
     end
@@ -347,7 +408,7 @@ local function daylight(s)
     local clock=TheWorld.net and TheWorld.net.components.clock
     return clock and clock:GetTimeUntilPhase("dusk") or s.untilDark or TUNING.TOTAL_DAY_TIME
 end
-local function readyAtHome(h,s)
+local function readyAtHome(h,s,mission)
     local function waiting(reason) return nil,reason end
     if not s.home then return waiting("等候家园火堆 / Waiting for a home hearth") end
     if not state():HasCave() then
@@ -355,6 +416,16 @@ local function readyAtHome(h,s)
     end
     if s.hounds or hazard(h) or s.retreat then return waiting("威胁解除后再出发 / Waiting for the danger to pass") end
     local commanded=h.playerOrder and h.playerOrder.kind=="bulbs"
+    -- Optional travel competes with the first settlement for food and
+    -- replacement tools. This gate applies only before a new journey.
+    if mission and not commanded then
+        if s.playerOrder or s.moveOrder or require("wicker_settle").Pioneering(s.home) then
+            return waiting("安顿后再远行 / Waiting for a permanent home before optional travel")
+        end
+        if s.foodUrgent or s.hearthDeadline or s.thermalDeadline or require("wicker_sanity_need").Deficit(h.actor,h)>0 then
+            return waiting("先恢复生存状态 / Recovering before optional travel")
+        end
+    end
     -- A cold or hot resident may need the very gear checked below.
     -- Let the Guide worker prepare it before applying the departure veto.
     if s.commandVeto or s.commandSurvival and (not commanded or s.urgentRemedies)
@@ -363,16 +434,23 @@ local function readyAtHome(h,s)
         return waiting("需先补足自身状态 / Recovering before the cave trip")
     end
     local goal,pack,cold=Fuel.ExpeditionBatch(h,s.counts)
-    if cold==0 then return waiting("家中冰箱缺少可用空间 / No available home fridge space") end
-    if pack==0 or not h:canReceive("lightbulb") then return waiting("背包没有荧光果的位置 / No pack space for bulbs") end
-    if goal==0 then return end
-    if s.resources and s.resources.kind=="light_fuel" and s.resources.item=="lightbulb" or Fuel.NearbyBulbs(h,s) then return end
+    if mission then
+        -- The journey is the point: go without a bulb shortage or a fridge.
+        if not h:canReceive("lightbulb") then return waiting("背包没有荧光果的位置 / No pack space for bulbs") end
+        goal=math.max(goal,Exp.MISSION_LOAD)
+    else
+        if cold==0 then return waiting("家中冰箱缺少可用空间 / No available home fridge space") end
+        if pack==0 or not h:canReceive("lightbulb") then return waiting("背包没有荧光果的位置 / No pack space for bulbs") end
+        if goal==0 then return end
+        if s.resources and s.resources.kind=="light_fuel" and s.resources.item=="lightbulb" or Fuel.NearbyBulbs(h,s) then return end
+    end
     local last=localState().lastBulbTrip
     if last and last.home and vec(last.home):DistSq(s.home)<1 and dayTime()<last.untilTime then
         return waiting("上一趟已返家，稍后重试 / Retrying after the last return: "..tostring(last.reason))
     end
     if not TheWorld.state.isday then return waiting("等到白天再走地表路段 / Waiting for daylight on the surface") end
-    local pt,entrance=atSurfacePortal(h)
+    local pt,entrance,status=atSurfacePortal(h,s,s.home,daylight(s))
+    if status=="budget" then return waiting("正在计算洞口路线 / Comparing gate routes") end
     local previous=last and last.home and vec(last.home):DistSq(s.home)<1 and not last.entrance and last.surfaceRadius
     local radius
     if commanded then
@@ -386,7 +464,9 @@ local function readyAtHome(h,s)
     local seconds=pt and estimate(h,pt,s.home,goal) or harvestTime(goal)+40+radius/3
     -- The surface worker turns back at dusk even if the remaining twilight
     -- is long. Budget the same boundary before committing to a known gate.
-    if pt and daylight(s)<1.6*(distance(h,pt)+pt:Dist(s.home))/math.max(1,h.actor.components.locomotor:GetRunSpeed())+12 then
+    if status and not pt or pt and not Budget.Check({source=true,room=true,outward=1.6*distance(h,pt),
+        back=1.6*pt:Dist(s.home),speed=math.max(1,h.actor.components.locomotor:GetRunSpeed()),
+        daylight=daylight(s),margin=12,work=plugged(pt,entrance) and TUNING.ROCKS_MINE or 0}) then
         return waiting("白天剩余时间不够走完地表路段，等天亮再去洞口 / Waiting for enough daylight to reach the sinkhole and return")
     end
     local risk,why=surfaceRisk(h,s,s.home,pt,entrance)
@@ -402,6 +482,12 @@ local function readyAtHome(h,s)
             goal,seconds=40,oneStack
         end
     end
+    if mission and not commanded then
+        local r=Rations.Plan(h,seconds,{id="bulb_expedition",home=s.home})
+        if r.kind=="wait" or r.kind=="cook" and h.strategyAgenda and h.strategyAgenda.foodAlert then
+            return waiting("先补充往返口粮 / Waiting for a viable round-trip food supply")
+        end
+    end
     return goal,seconds,radius,pt,entrance
 end
 function Exp.Observe(h,s)
@@ -413,7 +499,9 @@ function Exp.Observe(h,s)
     if t and t.kind~="bulbs" then return end
     if not t then
         if cave() then return end
-        local goal,seconds,radius,pt,v=readyAtHome(h,s)
+        local mission=missionTrip()
+        local goal,seconds,radius,pt,v=readyAtHome(h,s,mission)
+        h.missionTripWait=mission and not goal and seconds or nil
         if not goal then s.bulbWait=seconds;return end
         h.bulbNeedsPick=not v or v.prefab=="cave_entrance"
         local home=s.home
@@ -423,6 +511,7 @@ function Exp.Observe(h,s)
             batchVersion=1,goal=goal,baseBulbs=held(h,"lightbulb"),picked=0,chilled=0,
             heading=last and ((last.heading or 0)+NEXT_BEARING)%8 or 0,visited={},path={},surfacePath={xy(h.actor:GetPosition())}}
         draft.surfaceRadius=radius
+        if mission then draft.mission={line=mission.line,node=mission.node,index=mission.index} end
         local prep,item=supplies(h,draft,seconds)
         local p=plan(prep or "start",prep and "pack food and light for a cave round trip" or "seek lightbulbs in the connected caves",v,pt)
         p.draft,p.item,p.budget=draft,item,seconds
@@ -432,7 +521,7 @@ function Exp.Observe(h,s)
         p.distance=pt and distance(h,pt) or 0
         return p
     end
-    local step,reason,ent,pt
+    local step,reason,ent,pt,options
     local pos=h.actor:GetPosition()
     if not t.batchVersion then
         if not t.stop and t.phase~="returning" then
@@ -475,7 +564,8 @@ function Exp.Observe(h,s)
             reason=leave or "return to the surface"
         elseif not active or life<12 and lamp~=active then step,ent,reason="equip_lamp",lamp,"keep a working native light underground"
         else
-            local flower,tooLarge=chooseFlower(h,t)
+            options={}
+            local flower,tooLarge=chooseFlower(h,t,options)
             if flower then step,ent,reason="pick",flower,"pick ripe lightbulbs on the way back to the hearth"
             elseif tooLarge and t.picked>=40 then
                 step,reason="turn_back","return with a full stack before the next plant exceeds the load"
@@ -486,7 +576,8 @@ function Exp.Observe(h,s)
                     if r.ready<=dayTime() and q:DistSq(anchor)<(60+t.goal)^2 and distance(h,q)>SIGHT-3
                         and (not nearest or pos:DistSq(q)<pos:DistSq(nearest)) then nearest=q end
                 end
-                pt=nearest and leg(h,nearest) or nextSurvey(h,t,anchor)
+                pt=nearest and leg(h,nearest)
+                if pt then options[1]={point=pt} else pt=nextSurvey(h,t,anchor,options) end
                 step,reason=pt and "survey" or "turn_back",pt and "look for cave light flowers along a safe short leg" or "no safe unexplored passage"
             end
         end
@@ -501,11 +592,11 @@ function Exp.Observe(h,s)
             else step,reason="finish","back at home; remaining bulbs are carried reserves or await an available icebox" end
         else step,reason="finish",t.stop or "returned to the hearth" end
     else
-        local ptSeen,v=atSurfacePortal(h)
+        local ptSeen,v,status=atSurfacePortal(h,s,vec(t.home),daylight(s))
         h.bulbNeedsPick=not v or v.prefab=="cave_entrance"
         local total=lamps(h)
         local currentBatch=Fuel.ExpeditionBatch(h,s.counts)
-        t.goal=math.min(t.goal,currentBatch)
+        if not t.mission then t.goal=math.min(t.goal,currentBatch) end
         local homeETA=distance(h,vec(t.home))/math.max(1,h.actor.components.locomotor:GetRunSpeed())*1.6
         local surveySteps=t.orderId and math.ceil((t.surfaceRadius or 96)/STEP)+8 or 15
         if hazard(h) then step,reason="turn_back","猎犬来袭，先返家 / Hound alert on the surface"
@@ -513,6 +604,8 @@ function Exp.Observe(h,s)
         elseif total<60+homeETA then step,reason="turn_back","照明只够返程 / Saving remaining light for the trip home"
         elseif not TheWorld.state.isday or daylight(s)<homeETA+12 then
             step,reason="turn_back","黄昏前时间不足，先返家 / Too little daylight left before dusk"
+        elseif status=="budget" then step,reason="wait","comparing gate routes"
+        elseif status and not ptSeen then step,reason="turn_back","no gate within the daylight budget"
         elseif not ptSeen and (t.surfaceSteps or 0)>=surveySteps then
             step,reason="turn_back","搜索范围内没有可用洞口 / No usable sinkhole in the search area"
         elseif t.goal<=0 then step,reason="turn_back","不再需要采集或储物空间不足 / No remaining demand or storage space"
@@ -533,6 +626,7 @@ function Exp.Observe(h,s)
         end
     end
     local p=plan(step,reason,ent,pt,t)
+    p.options=options
     p.item=step=="equip_lamp" and ent or nil
     p.distance=pt and distance(h,pt) or ent and distance(h,ent:GetPosition()) or 0
     return p
@@ -634,7 +728,7 @@ local function portal(h,t,v,descending,stillNeeded)
             or stillNeeded and not stillNeeded() then return false end
         if not descending then return travel:Portal()==v end
         local goal=Fuel.ExpeditionBatch(h)
-        if goal<t.goal or t.goal<(t.orderId and 1 or 40) then return false end
+        if not t.mission and goal<t.goal or t.goal<(t.orderId and 1 or 40) then return false end
         local reason=supplies(h,t,estimate(h,v:GetPosition(),vec(t.home),t.goal),true)
         return not reason and not t.stop and not hazard(h)
     end
@@ -689,10 +783,21 @@ function Exp.Work(h,s,p)
         and Rations.EatCarried(h,{id="bulb_expedition"}) then return true end
     if p.draft then
         if t then return false end
-        local goal,budget=readyAtHome(h,s)
+        local goal,budget,radius,gate,entrance=readyAtHome(h,s,p.draft.mission and missionTrip())
         if not goal then return false end
         p.draft.goal,p.budget=goal,budget
-        local prep,item=supplies(h,p.draft,p.budget)
+        p.draft.surfacePortal,p.draft.surfaceRadius=gate and xy(gate),radius
+        local rows=s.world and {}
+        local prep,item=supplies(h,p.draft,p.budget,false,rows)
+        if rows and (prep=="pick_lamp" or prep=="fetch_lamp") then
+            local r,status=Trip.Lamps(h,s,p.draft,rows,p.budget,lamps(h))
+            if not r then
+                if status=="budget" then return "continue" end
+                if item then h:needRoom(item) end
+                return false,"等待照明装备位置 / Waiting for pack space",2,"storage"
+            end
+            prep,item=r.stage,r.item
+        end
         if prep=="rations" then return Rations.Work(h,item) end
         if prep=="pick_lamp" then
             return require("wicker_spare_gear").Work(h,item,function()
@@ -706,11 +811,23 @@ function Exp.Work(h,s,p)
             end)
         end
         if prep=="fetch_lamp" then
-            local function needed() local kind,source=supplies(h,p.draft,p.budget);return kind=="fetch_lamp" and source==item end
+            local function needed()
+                local fresh={}
+                supplies(h,p.draft,p.budget,false,fresh)
+                for _,r in ipairs(fresh) do if r.stage=="fetch_lamp" and r.item==item then return not travel.trip end end
+                return false
+            end
             return h:fetch(item.prefab,held(h,item.prefab)+1,needed,function(v) return v==item end)
         end
         if prep=="craft_lamp" then return h:craft("torch",function() return readyAtHome(h,s) and supplies(h,p.draft,p.budget)=="craft_lamp" end) end
         if prep=="equip_lamp" then return h:inventoryAction(item,ACTIONS.EQUIP) end
+        if plugged(gate,entrance) then
+            local acted,why,delay,signal=prepareGate(h,entrance,function()
+                return not travel.trip and not hazard(h) and plugged(gate,entrance)
+                    and (not entrance or entrance:IsValid() and travel:CanOpen(entrance))
+            end)
+            if acted~=nil then return acted,why,delay,signal end
+        end
         t=p.draft;travel.trip=t
         t.visited[key(h.actor:GetPosition())]=true
         p=Exp.Observe(h,s)
@@ -722,6 +839,16 @@ function Exp.Work(h,s,p)
         t.phase="collect";t.path={xy(p.entity:GetPosition())};t.visited={};t.steps=0;t.caveSince=dayTime()
         t.visited[key(p.entity:GetPosition())]=true
         p=Exp.Observe(h,s);stage=p.stage
+    end
+    if s.world and p.options and (stage=="pick" or stage=="survey") then
+        local exit=travel:Portal()
+        if not exit or not exit:IsValid() then return false,"waiting for the paired cave exit",2,"expedition_portal" end
+        local reserve=returnFuel(h,t,exit:GetPosition())
+        local remaining=harvestTime(t.goal)-(dayTime()-(t.caveSince or dayTime()))
+        local r,status=Trip.Leg(h,s,t,exit,p.options,lamps(h),reserve,remaining,math.min(80-t.picked,Fuel.BulbPackRoom(h)))
+        if r then p.entity,p.point=r.entity,r.point
+        elseif status=="budget" then return "continue"
+        else stage,p.reason="turn_back","保留照明返程 / No safe leg within the return budget" end
     end
     if stage=="turn_back" then
         t.stop=t.stop or p.reason
@@ -759,26 +886,16 @@ function Exp.Work(h,s,p)
         h.submit(a,failed)
         return true
     end
-    -- Fetch a mining tool while the home tool pile is still within reach.
-    -- Walking to the rock first can put that pile beyond the pickup scan.
-    if stage=="toward" or stage=="survey" then
+    -- A survey for an unknown gate can discover an open entrance.
+    -- Recheck a known obstruction and its remaining work on arrival.
+    if (stage=="toward" or stage=="open") and plugged(p.point,p.entity) then
         local gate=p.entity
-        if h.bulbNeedsPick and ACTIONS.MINE then
-            local knowledge=require("wicker_knowledge")
-            local tool,carried,ground,blocked=knowledge.FindTool(h,ACTIONS.MINE,gate)
-            if not carried and (tool or blocked) then
-                if blocked then h:needRoom(blocked);return false,"making room for the mining tool",2,"storage" end
-                local function needed()
-                    return state().trip==t and not t.stop and (not gate or gate:IsValid() and travel:CanOpen(gate))
-                        and knowledge.FindTool(h,ACTIONS.MINE,gate)==tool
-                end
-                if ground then return h:pickup(tool,needed,nil,"GET_TOOL") end
-                return h:fetch(tool.prefab,held(h,tool.prefab)+1,needed,function(v) return v==tool end)
-            elseif not carried and gate then
-                -- Only a confirmed plugged entrance justifies a crafting request.
-                stage="open"
-            end
-        end
+        local acted,why,delay,signal=prepareGate(h,gate,function()
+            return state().trip==t and not t.stop and not hazard(h)
+                and (not gate or gate:IsValid() and travel:CanOpen(gate))
+        end)
+        if acted==false and not t.orderId then t.stop=why or "mining kit unavailable" end
+        if acted~=nil then return acted,why,delay,signal end
     end
     if stage=="open" then
         local entrance=p.entity
@@ -805,7 +922,7 @@ function Exp.Work(h,s,p)
             local total=lamps(h)
             return state().trip==t and not t.stop and t.picked<t.goal and not hazard(h) and h:canReceive("lightbulb")
                 and beforePlant<=Fuel.BulbPackRoom(h) and t.picked+beforePlant<=80
-                and exit and total>returnFuel(h,t,exit:GetPosition())+10
+                and exit and exit:IsValid() and total>returnFuel(h,t,exit:GetPosition())+10
                 and Equipped.Active(h.actor) and Fuel.IsBulbPlant(plant) and plant.components.pickable:CanBePicked()
                 and Routes.LocalRoute(h,plant:GetPosition())
         end

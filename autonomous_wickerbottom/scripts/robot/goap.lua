@@ -3,7 +3,8 @@ local T=require("robot/transition")
 local Estimates=require("robot/estimates")
 local Search={checks=192,expansions=32,limit=2048}
 local function less(a,b)
-    return a.cost<b.cost or a.cost==b.cost and a.serial<b.serial
+    local x,y=a.bound or a.cost,b.bound or b.cost
+    return x<y or x==y and a.serial<b.serial
 end
 local function push(heap,n)
     local i=#heap+1
@@ -37,7 +38,8 @@ local function dump(map)
     return table.concat(parts,",")
 end
 local function identity(s)
-    return table.concat({dump(s.q),dump(s.expires),dump(s.busy),s.phase or "",tostring(s.free)},"|")
+    return table.concat({dump(s.q),dump(s.expires),dump(s.busy),s.phase or "",tostring(s.free),
+        dump(s.room),dump(s.occupied)},"|")
 end
 -- Under time windows a later arrival may be necessary, even for equal stock.
 local function admit(search,n)
@@ -58,14 +60,68 @@ local function admit(search,n)
     return true
 end
 
+-- A domain may compare alternative sites before expanding their identical
+-- delivery suffix. Keep every trade-off. Only compare sites with the same
+-- bill, output, slot requirement and tool source.
+function Search.Frontier(rows)
+    local kept={}
+    local function dominates(a,b)
+        return a.cost<=b.cost and a.seconds<=b.seconds and (a.hits or 0)<=(b.hits or 0)
+            and (a.cost<b.cost or a.seconds<b.seconds or (a.hits or 0)<(b.hits or 0) or a.id<=b.id)
+    end
+    for _,v in ipairs(rows) do
+        local discard=false
+        for i=#kept,1,-1 do
+            local u=kept[i]
+            if v.group==u.group then
+                if dominates(u,v) then discard=true;break end
+                if dominates(v,u) then table.remove(kept,i) end
+            end
+        end
+        if not discard then kept[#kept+1]=v end
+    end
+    table.sort(kept,function(a,b)return a.id<b.id end)
+    return kept
+end
+
 function Search.New(tree,model)
     local rules=tree:Expand()
     local search={open={},seen={},serial=1,expanded=0,goal=tree.goal,rules=rules,
         costs={},unknown=tree.observe}
+    -- A route consumes an exclusive token. Check only the successors
+    -- reachable from that token when no other method can produce one.
+    local branches={}
     for i,r in ipairs(rules) do
+        if branches and r.routeFrom then
+            local list=branches[r.routeFrom] or {}
+            list[#list+1]=i
+            branches[r.routeFrom]=list
+        else branches=nil end
         if r.daylight then search.window=true end
         local cost=r.estimate and Estimates.Cost(model,r.estimate,r.seconds,r.point) or r.seconds
-        search.costs[i]=math.max(0,cost)+math.max(0,r.penalty or 0)
+        search.costs[i]=math.max(0,cost)+math.max(0,r.penalty or 0)+(r.routeCost or 0)
+    end
+    search.branches=branches
+    if branches then
+        -- Exclusive HTN routes have a fixed suffix. Its exact remaining
+        -- cost is an admissible bound. Still apply every transition in
+        -- order, including slots, expiration, deadlines and reservations.
+        local tails={}
+        for _,first in ipairs(branches["actor:route"] or {}) do
+            local chain,index={},first
+            while index do
+                chain[#chain+1]=index
+                local group=branches[rules[index].routeTo]
+                if group and #group~=1 then chain={};break end
+                index=group and group[1]
+            end
+            local cost=0
+            for j=#chain,1,-1 do
+                tails[chain[j]]=cost
+                cost=cost+search.costs[chain[j]]
+            end
+        end
+        search.tails=tails
     end
     admit(search,{state=tree.state,cost=0,serial=1})
     return search
@@ -86,23 +142,33 @@ function Search.Resume(search,checks,expansions)
         if not n then
             n=pop(search.open)
             while n and n.stale do n=pop(search.open) end
+            if search.best and (not n or not less(n,search.best)) then return result(search,"found",search.best) end
             if not n then return result(search,search.unknown and "unknown" or "unavailable") end
             if T.Meets(n.state,search.goal) then return result(search,n.parent and "found" or "achieved",n) end
             search.node,search.index=n,1
             search.expanded=search.expanded+1
         end
-        local r=search.rules[search.index]
+        local i=search.index
+        if search.branches then
+            local nextRules=search.branches[n.rule and n.rule.routeTo or "actor:route"]
+            i=nextRules and nextRules[i]
+        end
+        local r=search.rules[i]
         if not r then
             search.node=nil
             expansions=expansions-1
         else
-            local i=search.index
-            search.index=i+1
+            search.index=search.index+1
             checks=checks-1
-            local child=T.Apply(n.state,r)
+            local candidate=n.cost+search.costs[i]
+            local child=(not search.best or candidate<search.best.cost) and T.Apply(n.state,r)
             if child then
                 local nextNode={state=child,cost=n.cost+search.costs[i],parent=n,rule=r,serial=search.serial+1}
-                if admit(search,nextNode) then
+                if search.tails and search.tails[i] then nextNode.bound=candidate+search.tails[i] end
+                if T.Meets(child,search.goal) then
+                    search.best=nextNode
+                    search.serial=search.serial+1
+                elseif admit(search,nextNode) then
                     search.serial=search.serial+1
                     if search.serial>=Search.limit then
                         local capped=result(search,"budget")
@@ -118,23 +184,59 @@ end
 -- A resumed search never supplies live subjects. Bind the winning ID against
 -- this frame's method set, and invalidate on relevant observation changes.
 function Search.Signature(tree)
-    local parts={tree.origin.source,tostring(tree.origin.reason or ""),tostring(tree.origin.order),identity(tree.state),
-        dump(tree.goal),tostring(tree.observe),tostring(tree.state.untilDark),tostring(tree.state.night)}
+    local state=tree.state
+    -- Deadlines and vitals drift each frame. Bucket only the cache key.
+    -- A resumed result must replay against the exact current snapshot.
+    local timed=state.exposed
+    for _,r in ipairs(tree.rules) do if r.daylight then timed=true;break end end
+    local function window(t) return t and math.floor(t/5+.0001) or "-" end
+    local q,expiry={},{}
+    for k,v in pairs(state.q) do q[k]=k:match("^actor:") and math.floor(v) or v end
+    for k,v in pairs(state.expires) do expiry[k]=window(v) end
+    local parts={tree.origin.source,tostring(tree.origin.reason or ""),tostring(tree.origin.order),
+        tostring(tree.origin.quantity),dump(q),dump(expiry),dump(state.busy),state.phase or "",tostring(state.free),
+        dump(state.room),dump(state.capacity),dump(state.occupied),dump(state.unknown),dump(tree.claims),
+        dump(tree.goal),tostring(tree.observe),window(timed and state.untilDark),window(timed and state.night),window(state.exposed and state.light),
+        tostring(state.day),tostring(state.exposed),tostring(state.burn and math.floor(state.burn*1000))}
     local ids={}
     for _,r in ipairs(tree.rules) do
-        ids[#ids+1]=table.concat({r.id,dump(r.consume),dump(r.produce),dump(r.requires),dump(r.reuse),
-            r.certainty,r.seconds,r.penalty or 0,r.estimate or "",r.action,r.slots or 0,r.release or 0,r.busy or 0,r.life or 0,r.once or ""},":")
+        ids[#ids+1]=table.concat({r.id,dump(r.origin),dump(r.consume),dump(r.produce),dump(r.requires),dump(r.reuse),
+            r.certainty,r.seconds,r.routeCost or 0,r.penalty or 0,r.estimate or "",r.action,r.slots or 0,r.release or 0,r.busy or 0,r.life or 0,r.once or "",r.moveFrom or "",dump(r.transfers),tostring(r.daylight)},":")
     end
     table.sort(ids)
     return table.concat(parts,";").."#"..table.concat(ids,";")
 end
 function Search.Plan(cache,key,tree,model)
     local signature=Search.Signature(tree).."@"..tostring(model and model.enabled)
+    -- A changed learned failure rate can change the optimum even when all
+    -- physical facts, rule identifiers and the task name are unchanged.
+    if model and model.enabled then
+        local costs={}
+        for _,r in ipairs(tree.rules) do
+            if r.estimate then
+                -- Only the continuous decay of the hazard map is rounded.
+                -- A new duration or failure sample invalidates immediately.
+                local seconds,risk,hazard=Estimates.Predict(model,r.estimate,r.seconds,r.point)
+                costs[r.id]=table.concat({seconds,risk,math.floor(hazard*100+.5)},"/")
+            end
+        end
+        signature=signature.."@"..dump(costs)
+    end
     local pending=cache[key]
     if not pending or pending.signature~=signature then
         pending={signature=signature,search=Search.New(tree,model)}
     end
     local plan=Search.Resume(pending.search)
+    if plan.status=="found" and cache[key]==pending then
+        local state=tree.state
+        for _,id in ipairs(plan.path) do
+            state=T.Apply(state,tree.byID[id])
+            if not state then
+                cache[key]=nil
+                return {status="budget",path={},expanded=plan.expanded,recheck=true}
+            end
+        end
+    end
     cache[key]=plan.status=="budget" and not plan.capped and pending or nil
     return plan,tree.steps[plan.path[1]],tree.byID[plan.path[1]]
 end

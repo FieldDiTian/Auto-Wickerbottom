@@ -208,3 +208,47 @@ assert(Meals.EatCarriedInDanger(h) and pending.item==raw and pending.validfn(),
     "eat a carried green cap when starvation is imminent during a retreat")
 reserves.green_cap=1
 assert(not pending.validfn(),"honor a newly reserved serving before the native bite")
+-- E05: raw monster meat is cooked at a fire in reach before she is hungry
+-- enough to eat it raw: 3 health instead of 20 for the same hunger.
+reset()
+local function monster(health)
+    local v=food("monstermeat","cookedmonstermeat",18.75,-15,1)
+    v.components.edible.GetHealth=function() return health end
+    return v
+end
+local meat=monster(-20)
+inv.items={meat}
+assert(Roast.Lessen(h) and pending.item==meat and pending.step=="ROAST_HARSH_FOOD","raw monster meat goes to the fire first")
+assert(pending.valid(),"the fire and the meat are rechecked at the fire")
+local cooked=food("cookedmonstermeat",nil,18.75,-10,1)
+assert(not pending.confirm(),"no receipt until the pack shows the cooked meat")
+meat.gone=true;inv.items={cooked}
+assert(pending.confirm(),"the receipt is the cooked meat in the pack")
+pending=nil
+assert(not Roast.Lessen(h) and not pending,"cooked meat is not cooked again")
+inv.items={food("berries","berries_cooked",9,0,.9)}
+assert(not Roast.Lessen(h),"harmless food is left to the ordinary roast")
+inv.items={monster(-20)}
+lit=false
+assert(not Roast.Lessen(h),"no lit fire: nothing to do")
+lit=true
+actor.components.hunger.current=.5
+assert(not Roast.Lessen(h),"starving within the walk to the fire: eat now, not later")
+-- The meal worker tries it ahead of the emergency bite.
+actor.components.hunger.current=20
+pending=nil
+assert(Meals.Work(h)==true and pending and pending.step=="ROAST_HARSH_FOOD","the meal worker cooks it before the emergency bite")
+inv.items={monster(-20),food("berries","berries_cooked",9,0,.9)}
+pending=nil
+Meals.Work(h)
+assert(not pending or pending.step~="ROAST_HARSH_FOOD","starving with harmless food in the pack, she eats first")
+-- Not starving: the fire burns at night, so that is when it is cooked.
+actor.components.hunger.current=.6*actor.components.hunger.max
+pending=nil
+assert(Meals.Work(h)==true and pending and pending.step=="ROAST_HARSH_FOOD",
+    "by a burning fire the meat is cooked long before she must eat it")
+lit=false;pending=nil
+Meals.Work(h)
+assert(not pending or pending.step~="ROAST_HARSH_FOOD","no fire, no cooking")
+lit=true
+print("PASS raw monster meat is cooked before it is eaten")

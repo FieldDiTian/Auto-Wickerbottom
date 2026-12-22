@@ -93,6 +93,81 @@ local function reset()
     if h.group then h.group.close() end
 end
 local function engaged() return (Group.Engaged(actor)) end
+do
+    creature("shadow_knight",3,0)
+    creature("shadow_rook",0,5)
+    creature("shadow_bishop",0,-5)
+    local group,unknown=Group.Engaged(actor)
+    assert(#group==3 and not unknown)
+    creature("hound",4,4)
+    assert(select(2,Group.Engaged(actor)),"an unrelated pack changes the fight")
+    reset()
+    creature("twinofterror1",3,0)
+    creature("twinofterror2",4,0)
+    assert(#engaged()==2)
+    creature("eyeofterror",4,1)
+    assert(select(2,Group.Engaged(actor)),"sharing a profile does not confer membership")
+    reset()
+end
+
+-- Even through armor, move across a spin. With one chick still
+-- spinning outside reach, close on the dizzy one instead.
+do
+    reset()
+    local a=creature("mossling",2,0,8)
+    local b=creature("mossling",2.4,0,8)
+    a.enter("spin_loop",{busy=true,spinning=true})
+    b.enter("spin_pre",{busy=true})
+    local kit=kitFor({hit=5,cane=cane})()
+    local plan=Group.Assess(h,engaged(),kit)
+    assert(plan.stage=="dodge" and math.abs(plan.point.z)>math.abs(plan.point.x))
+    a.enter("spin_pst_loop",{busy=true})
+    b.pos=Vector3(12,0,0)
+    plan=Group.Assess(h,engaged(),kit)
+    assert(plan.stage=="attack" and plan.target==a)
+    b.enter("spin_pst_loop",{busy=true})
+    b.pos=Vector3(-2,0,0)
+    assert(Group.Assess(h,engaged(),kit).stage=="attack")
+    reset()
+end
+
+-- Known, hostile birds can finish their spin together outside
+-- normal pursuit. No stale targets after disengagement or timeout.
+do
+    reset()
+    local a,b=creature("mossling",2,0,8),creature("mossling",3,0,8)
+    a.mother_dead,b.mother_dead=true,true
+    a.enter("spin_pre",{busy=true})
+    b.enter("spin_pre",{busy=true})
+    assert(Group.Work(h,engaged(),kitFor({cane=cane})))
+    local opening=require("wicker_combat_duel").Opening
+    a.pos=Vector3(26,0,0)
+    b.pos=Vector3(27,0,0)
+    assert(not opening(h))
+    a.enter("spin_pst_loop",{busy=true})
+    b.enter("spin_pst_loop",{busy=true})
+    assert(opening(h)==a)
+    a.components.combat.target=nil
+    assert(opening(h)==b)
+    b.pos=Vector3(31,0,0)
+    assert(not opening(h))
+    b.pos=Vector3(25,0,0)
+    now=now+7
+    assert(not opening(h))
+    now=now-7
+    reset()
+    a,b=creature("mossling",8,0,8),creature("mossling",9,0,8)
+    a.mother_dead,b.mother_dead=true,true
+    a.enter("spin_loop",{busy=true})
+    b.enter("spin_pre",{busy=true})
+    local list=engaged()
+    world={entity("lightning_rod",-29,0)}
+    local plan=Group.Assess(h,list,kitFor({cane=cane})())
+    assert(plan.stage=="space" and plan.point.x<0 and plan.cane==cane)
+    world={}
+    assert(Group.Assess(h,list,kitFor()()).stage=="wait")
+    reset()
+end
 
 -- Two hounds on either side winding up together: no single step at her own
 -- speed clears both 4.1 radii in 16 frames; the cane makes it.
@@ -268,6 +343,21 @@ assert(plan.stage~="read","a fight she is winning keeps the book")
 for k=1,2 do local c=creature("hound",19+k,k) c.recharge(0) c.components.sleeper={IsAsleep=no} end
 plan=Group.Assess(h,engaged(),kitFor({sleep=book})())
 assert(plan.stage=="read","four hounds arriving: read before they land")
+
+do
+    reset()
+    for i=1,4 do
+        local c=creature("mossling",12+i,i,8)
+        c.components.sleeper={IsAsleep=no}
+        c.mother_dead=true
+        c.recharge(2)
+    end
+    hp.currenthealth=83
+    local safe=Group.Assess(h,engaged(),kitFor({sleep=book,hit=3})())
+    assert(safe and safe.stage~="read","keep the brood engaged at 83 hp with armor")
+    local risky=Group.Assess(h,engaged(),kitFor({sleep=book,hit=30})())
+    assert(risky and risky.stage=="read","keep the escape if expected losses cross the floor")
+end
 
 -- Ice hounds: no killing blow while her coldness would add up to a freeze;
 -- a full-health one is still hit, and so is any once the cold wears off.

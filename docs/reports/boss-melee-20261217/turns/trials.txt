@@ -1,0 +1,2370 @@
+## mutatedwarg_1086016159
+World generated on build 768513 with save version: 5.27, using seed: 1086016159
+[Champion] ARENA mutatedwarg mixed surface spring dusk 176.00 -288.00
+[Champion] MUTANT target 118327.00 mutatedwarg 3000.00 true
+[Champion] PHASE 1.00 1.00 mutatedwarg 0 hp=125
+[Champion] PACK focus 118327.00 118124.00 wickerbottom 0.03
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2943.21 true attack 1.57
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2886.42 true hit 2.03
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2829.64 true run_stop 3.07
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2772.85 true attack 4.77
+[Champion] PACK state 118327.00 howl 5.07
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2716.06 true howl 5.23
+[Champion] PACK born 118335.00 hound nil nil nil nil 150.00 5.40
+[Champion] PACK born 118336.00 hound nil nil nil nil 150.00 5.40
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=19 action=DUEL_VARG_SPACE run=2 target=orangestaff day=1
+[Champion] PACK sleep 118336.00 hound 118327.00 nil nil nil 150.00 8.23
+[Champion] PACK sleep 118335.00 hound 118327.00 nil nil nil 150.00 8.23
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=20 action=DUEL_VARG_READ run=2 target=book_sleep day=1
+[Champion] PACK state 118327.00 flamethrower_pre 8.83
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=25 action=DUEL_VARG_BLINK run=2 target=orangestaff day=1
+[Champion] PACK state 118327.00 flamethrower_loop 9.83
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2659.27 true flamethrower_loop 10.00
+[Champion] PACK wake 118335.00 hound 118327.00 nil nil nil 150.00 10.00
+[Champion] PACK target 118335.00 hound 118327.00 118124.00 wickerbottom nil 150.00 10.00
+[Champion] PACK wake 118336.00 hound 118327.00 nil nil nil 150.00 10.00
+[Champion] PACK target 118336.00 hound 118327.00 118124.00 wickerbottom nil 150.00 10.00
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2602.49 true flamethrower_loop 10.47
+[Champion] PACK target 118335.00 hound 118327.00 118124.00 wickerbottom nil 150.00 10.47
+[Champion] PACK target 118336.00 hound 118327.00 118124.00 wickerbottom nil 150.00 10.47
+[Champion] PACK state 118327.00 stagger_pre 10.77
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2545.70 true stagger_pre 10.93
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2488.91 true stagger_pre 11.40
+[Champion] PACK born 118415.00 hound nil nil nil nil 150.00 12.00
+[Champion] PACK target 118415.00 hound nil 118124.00 wickerbottom nil 150.00 12.00
+[Champion] GUARD target 12.00 wickerbottom
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2432.12 true stagger_pre 12.13
+[Champion] PACK target 118335.00 hound 118327.00 118124.00 wickerbottom nil 150.00 12.13
+[Champion] PACK target 118336.00 hound 118327.00 118124.00 wickerbottom nil 150.00 12.13
+[Champion] PACK hit 118336.00 hound 118327.00 118124.00 wickerbottom -68.00 82.00 12.73
+[Champion] HIT t=13.03 hound attack d=2.0  her=attack act=DUEL_MINION weapon=nil hp=121
+[Champion] PACK target 118336.00 hound 118327.00 118124.00 wickerbottom nil 82.00 13.30
+[Champion] PACK hit 118336.00 hound 118327.00 118124.00 wickerbottom -68.00 14.00 13.53
+[Champion] HIT t=13.73 hound attack d=2.6  her=attack act=DUEL_MINION weapon=nil hp=117
+[Champion] HIT t=14.17 hound attack d=2.9  her=attack act=DUEL_MINION weapon=nil hp=113
+[Champion] GUARD dropped 14.40 attack 150.00
+[Champion] PACK hit 118335.00 hound 118327.00 118124.00 wickerbottom -68.00 82.00 14.67
+[Champion] PACK target 118415.00 hound nil 118124.00 wickerbottom nil 150.00 14.67
+[Champion] GUARD target 14.67 wickerbottom
+[Champion] PACK hit 118335.00 hound 118327.00 118124.00 wickerbottom -68.00 14.00 15.13
+[Champion] HIT t=15.13 hound attack d=2.0  her=attack act=nil weapon=nil hp=109
+[Champion] PACK death 118335.00 hound 118327.00 118124.00 wickerbottom nil 0.00 15.63
+[Champion] PACK hit 118335.00 hound nil 118124.00 wickerbottom -68.00 0.00 15.63
+[Champion] PACK death 118336.00 hound 118327.00 118124.00 wickerbottom nil 0.00 16.07
+[Champion] PACK hit 118336.00 hound nil 118124.00 wickerbottom -68.00 0.00 16.07
+[Champion] PACK hit 118415.00 hound nil 118124.00 wickerbottom -68.00 82.00 16.57
+[Champion] PACK hit 118415.00 hound nil 118124.00 wickerbottom -68.00 14.00 17.03
+[Champion] HIT t=17.17 hound attack d=2.4  her=attack act=nil weapon=nil hp=105
+[Champion] GUARD dropped 17.40 attack 14.00
+[Champion] PACK death 118415.00 hound nil 118124.00 wickerbottom nil 0.00 17.67
+[Champion] GUARD hound 118415.00 true 17.67 wickerbottom
+[Champion] PACK hit 118415.00 hound nil 118124.00 wickerbottom -68.00 0.00 17.67
+[Champion] PACK target 118415.00 hound nil 118124.00 wickerbottom nil 0.00 17.67
+[Champion] GUARD target 17.67 wickerbottom
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2375.33 true stagger_pst 18.10
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2318.55 true stagger_pst 18.57
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2261.76 true stagger_pst 19.03
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2204.97 true attack 20.40
+[Champion] PACK state 118327.00 howl 20.70
+[Champion] PACK born 118444.00 mutatedhound nil nil nil nil 100.00 20.83
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2148.18 true howl 20.87
+[Champion] PACK target 118444.00 mutatedhound nil 118124.00 wickerbottom nil 100.00 20.87
+[Champion] PACK born 118446.00 hound nil nil nil nil 150.00 21.03
+[Champion] PACK born 118447.00 hound nil nil nil nil 150.00 21.03
+[Champion] PACK born 118448.00 mutatedhound nil nil nil nil 100.00 21.50
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=49 action=DUEL_VARG_TURN run=2 target=- day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=50 action=DUEL_VARG_TURN run=2 target=- day=1
+[Champion] PACK state 118327.00 flamethrower_pre 22.80
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=51 action=DUEL_VARG_BLINK run=2 target=orangestaff day=1
+[Champion] PACK target 118448.00 mutatedhound nil 118124.00 wickerbottom nil 100.00 23.53
+[Champion] PACK state 118327.00 flamethrower_loop 23.80
+[Champion] PACK hit 118444.00 mutatedhound nil 118124.00 wickerbottom -68.00 32.00 23.87
+[Champion] PACK target 118446.00 hound 118327.00 118124.00 wickerbottom nil 150.00 23.87
+[Champion] PACK target 118447.00 hound 118327.00 118124.00 wickerbottom nil 150.00 23.87
+[Champion] PACK death 118444.00 mutatedhound nil 118124.00 wickerbottom nil 0.00 24.33
+[Champion] PACK hit 118444.00 mutatedhound nil 118124.00 wickerbottom -68.00 0.00 24.33
+[Champion] PACK target 118446.00 hound 118327.00 118124.00 wickerbottom nil 150.00 24.33
+[Champion] PACK target 118447.00 hound 118327.00 118124.00 wickerbottom nil 150.00 24.33
+[Champion] HIT t=24.70 mutatedhound attack d=2.4  her=attack act=DUEL_MINION weapon=nil hp=100
+[Champion] PACK hit 118448.00 mutatedhound nil 118124.00 wickerbottom -68.00 32.00 25.20
+[Champion] PACK death 118448.00 mutatedhound nil 118124.00 wickerbottom nil 0.00 25.67
+[Champion] PACK hit 118448.00 mutatedhound nil 118124.00 wickerbottom -68.00 0.00 25.67
+[Champion] PACK target 118447.00 hound 118327.00 118124.00 wickerbottom nil 150.00 25.67
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2091.40 true attack 26.97
+[Champion] PACK target 118447.00 hound 118327.00 118124.00 wickerbottom nil 150.00 26.97
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 2034.61 true hit 27.43
+[Champion] PACK hit 118446.00 hound 118327.00 118124.00 wickerbottom -68.00 82.00 28.00
+[Champion] HIT t=28.07 hound attack d=2.1  her=run_start act=DUEL_SPACE weapon=nil hp=96
+[Champion] HIT t=28.30 hound attack d=2.8  her=attack act=DUEL_MINION weapon=nil hp=92
+[Champion] PACK hit 118446.00 hound 118327.00 118124.00 wickerbottom -68.00 14.00 28.80
+[Champion] PACK target 118447.00 hound 118327.00 118124.00 wickerbottom nil 150.00 28.80
+[Champion] HIT t=29.30 mutatedwarg attack d=4.1 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=72
+[Champion] HIT t=30.10 hound attack d=1.0  her=eat act=DUEL_HEAL weapon=nil hp=68
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=62 action=DUEL_HEAL run=2 target=perogies day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=63 action=DUEL_HEAL run=2 target=perogies day=1
+[Champion] PACK death 118446.00 hound 118327.00 118124.00 wickerbottom nil 0.00 32.97
+[Champion] PACK hit 118446.00 hound nil 118124.00 wickerbottom -68.00 0.00 32.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=66 action=DUEL_VARG_TURN run=2 target=- day=1
+[Champion] PACK state 118327.00 flamethrower_pre 35.07
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=69 action=DUEL_VARG_BLINK run=2 target=orangestaff day=1
+[Champion] PACK state 118327.00 flamethrower_loop 36.07
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1977.82 true flamethrower_loop 36.27
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1921.03 true flamethrower_loop 36.70
+[Champion] PACK state 118327.00 stagger_pre 37.00
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1864.24 true stagger_pre 37.17
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1807.46 true stagger_pre 37.63
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1750.67 true stagger_pre 38.37
+[Champion] PACK born 118577.00 mutatedhound nil nil nil nil 100.00 38.77
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1693.88 true stagger_hit 38.83
+[Champion] PACK target 118577.00 mutatedhound nil 118124.00 wickerbottom nil 100.00 38.83
+[Champion] PACK hit 118577.00 mutatedhound nil 118124.00 wickerbottom -68.00 32.00 39.63
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1637.09 true stagger_idle 40.30
+[Champion] PACK hit 118447.00 hound 118327.00 118124.00 wickerbottom -68.00 82.00 40.90
+[Champion] HIT t=41.17 hound attack d=2.5  her=attack act=DUEL_MINION weapon=nil hp=104
+[Champion] PACK target 118447.00 hound 118327.00 118124.00 wickerbottom nil 82.00 41.57
+[Champion] PACK death 118577.00 mutatedhound nil 118124.00 wickerbottom nil 0.00 41.67
+[Champion] PACK hit 118577.00 mutatedhound nil 118124.00 wickerbottom -68.00 0.00 41.67
+[Champion] PACK hit 118447.00 hound 118327.00 118124.00 wickerbottom -68.00 14.00 42.10
+[Champion] PACK death 118447.00 hound 118327.00 118124.00 wickerbottom nil 0.00 42.57
+[Champion] PACK hit 118447.00 hound nil 118124.00 wickerbottom -68.00 0.00 42.57
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1580.31 true stagger_pst 43.07
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1523.52 true stagger_hit 43.53
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1466.73 true stagger_pst 44.00
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1409.94 true stagger_pst 44.47
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1353.16 true stagger_pst 44.93
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1296.37 true stagger_pst 45.40
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1239.58 true stagger_pst 45.87
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1182.79 true attack 47.30
+[Champion] PACK born 118608.00 mutatedhound nil nil nil nil 100.00 47.97
+[Champion] PACK state 118327.00 flamethrower_pre 49.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=100 action=DUEL_VARG_BLINK run=2 target=orangestaff day=1
+[Champion] PACK state 118327.00 flamethrower_loop 50.20
+[Champion] PACK target 118608.00 mutatedhound nil 118124.00 wickerbottom nil 100.00 50.73
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1126.00 true flamethrower_loop 50.90
+[Champion] PACK state 118327.00 stagger_pre 51.30
+[Champion] PACK hit 118608.00 mutatedhound nil 118124.00 wickerbottom -68.00 32.00 51.47
+[Champion] PACK death 118608.00 mutatedhound nil 118124.00 wickerbottom nil 0.00 51.93
+[Champion] PACK hit 118608.00 mutatedhound nil 118124.00 wickerbottom -68.00 0.00 51.93
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1069.22 true stagger_pre 52.57
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 1012.43 true stagger_hit 53.03
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 955.64 true stagger_hit 53.50
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 898.85 true stagger_hit 53.97
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 842.07 true stagger_hit 54.43
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 785.28 true stagger_hit 54.90
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 728.49 true stagger_hit 55.37
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 671.70 true stagger_hit 55.83
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 614.91 true stagger_hit 56.30
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 558.13 true stagger_hit 56.77
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 501.34 true stagger_hit 57.23
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 444.55 true stagger_hit 57.70
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 387.76 true stagger_pst 58.17
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 330.98 true stagger_pst 58.63
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 274.19 true stagger_pst 59.10
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 217.40 true stagger_pst 59.57
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 160.61 true stagger_pst 60.03
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 103.82 true attack 61.43
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 47.04 true hit 61.90
+[Champion] MUTANT death 118327.00 true 63.10
+[Champion] MUTANT damage 118327.00 wickerbottom wickerbottom -56.79 0.00 true run_stop 63.10
+[Champion] TRIAL 1.00 boss=mutatedwarg arena=surface scene=mixed mutant_full=true mutant_fatal=true mutant_hits=53 mutant_other=0 mutant_burn=0 mutant_glands=0 hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=63.1 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=spring phase_start=dusk phase_end=night precipitation=true defeated=1 required=1 resets=0 adds=true temp_min=23 temp_max=34 outcome=win phase=1 time=63 hp_lost=61 lowest=68 temp_meals=0 food_used=1 food_delta=1 healed=40 book_uses_delta=1 dark=false guard_own=true  worn= kit=sword_lunarplant,sword_lunarplant,voidclothhat,armor_voidcloth,voidclothhat,armor_voidcloth,cane,minerhat,orangestaff books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=63s/hp61/hits11/given53 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=hound/attack:36,mutatedhound/attack:5,mutatedwarg/attack:20 commit=nil commit_end=nil insert=nil stomps=0 dealt=sword_lunarplant:53/3010 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_VARG_SPACE,DUEL_VARG_READ,DUEL_VARG_BLINK,DUEL_STRIKE,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_VARG_BLINK,DUEL_MINION,DUEL_STRIKE,DUEL_MINION,DUEL_HEAL,DUEL_MINION,DUEL_VARG_BLINK,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_STRIKE,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_VARG_BLINK,DUEL_STRIKE,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source f2fddf9ac10fd11f4a6e59c9f9f195bc00034b8577497a976c8122d3a66acbdd
+Audit win
+
+## mutatedwarg_1125580729
+World generated on build 768513 with save version: 5.27, using seed: 1125580729
+[Champion] ARENA mutatedwarg adds surface autumn day -31.00 346.00
+[Champion] MUTANT target 116637.00 mutatedwarg 3000.00 true
+[Champion] PHASE 1.00 1.00 mutatedwarg 0 hp=125
+[Champion] PACK focus 116637.00 116443.00 wickerbottom 0.03
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2943.21 true attack 1.57
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2886.42 true hit 2.03
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2829.64 true attack 4.63
+[Champion] PACK state 116637.00 howl 5.07
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2772.85 true howl 5.10
+[Champion] PACK born 116644.00 hound nil nil nil nil 150.00 5.40
+[Champion] PACK born 116645.00 hound nil nil nil nil 150.00 5.40
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=21 action=DUEL_VARG_SPACE run=2 target=orangestaff day=1
+[Champion] PACK sleep 116645.00 hound 116637.00 nil nil nil 150.00 8.23
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=22 action=DUEL_VARG_READ run=2 target=book_sleep day=1
+[Champion] PACK state 116637.00 flamethrower_pre 9.03
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=30 action=DUEL_VARG_BLINK run=2 target=orangestaff day=1
+[Champion] PACK state 116637.00 flamethrower_loop 10.03
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2716.06 true flamethrower_loop 10.23
+[Champion] PACK target 116644.00 hound 116637.00 116443.00 wickerbottom nil 150.00 10.23
+[Champion] PACK wake 116645.00 hound 116637.00 nil nil nil 150.00 10.23
+[Champion] PACK target 116645.00 hound 116637.00 116443.00 wickerbottom nil 150.00 10.23
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2659.27 true flamethrower_loop 10.70
+[Champion] PACK target 116644.00 hound 116637.00 116443.00 wickerbottom nil 150.00 10.70
+[Champion] PACK target 116645.00 hound 116637.00 116443.00 wickerbottom nil 150.00 10.70
+[Champion] PACK state 116637.00 stagger_pre 11.00
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2602.49 true stagger_pre 11.17
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2545.70 true stagger_pre 11.63
+[Champion] PACK born 116717.00 hound nil nil nil nil 150.00 12.00
+[Champion] PACK target 116717.00 hound nil 116443.00 wickerbottom nil 150.00 12.00
+[Champion] GUARD target 12.00 wickerbottom
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2488.91 true stagger_pre 12.33
+[Champion] PACK target 116644.00 hound 116637.00 116443.00 wickerbottom nil 150.00 12.33
+[Champion] PACK target 116645.00 hound 116637.00 116443.00 wickerbottom nil 150.00 12.33
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2432.12 true stagger_hit 12.80
+[Champion] PACK hit 116644.00 hound 116637.00 116443.00 wickerbottom -68.00 82.00 13.27
+[Champion] HIT t=13.30 hound attack d=2.9  her=attack act=nil weapon=nil hp=121
+[Champion] HIT t=13.50 hound attack d=2.5  her=idle act=nil weapon=nil hp=117
+[Champion] PACK hit 116645.00 hound 116637.00 116443.00 wickerbottom -68.00 82.00 14.00
+[Champion] PACK hit 116645.00 hound 116637.00 116443.00 wickerbottom -68.00 14.00 14.47
+[Champion] PACK death 116645.00 hound 116637.00 116443.00 wickerbottom nil 0.00 14.93
+[Champion] PACK hit 116645.00 hound nil 116443.00 wickerbottom -68.00 0.00 14.93
+[Champion] PACK hit 116644.00 hound 116637.00 116443.00 wickerbottom -68.00 14.00 15.37
+[Champion] HIT t=15.53 hound attack d=1.0  her=attack act=nil weapon=nil hp=113
+[Champion] PACK death 116644.00 hound 116637.00 116443.00 wickerbottom nil 0.00 16.03
+[Champion] PACK hit 116644.00 hound nil 116443.00 wickerbottom -68.00 0.00 16.03
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2375.33 true stagger_idle 16.53
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2318.55 true stagger_hit 17.00
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2261.76 true stagger_hit 17.47
+[Champion] PACK hit 116717.00 hound nil 116443.00 wickerbottom -68.00 82.00 18.00
+[Champion] PACK hit 116717.00 hound nil 116443.00 wickerbottom -68.00 14.00 18.43
+[Champion] PACK death 116717.00 hound nil 116443.00 wickerbottom nil 0.00 18.90
+[Champion] GUARD hound 116717.00 true 18.90 wickerbottom
+[Champion] PACK hit 116717.00 hound nil 116443.00 wickerbottom -68.00 0.00 18.90
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2204.97 true stagger_pst 19.33
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2148.18 true stagger_pst 19.80
+[Champion] PACK born 116740.00 mutatedhound nil nil nil nil 100.00 20.07
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2091.40 true attack 21.17
+[Champion] PACK target 116740.00 mutatedhound nil 116443.00 wickerbottom nil 100.00 21.17
+[Champion] PACK state 116637.00 howl 21.47
+[Champion] PACK born 116742.00 mutatedhound nil nil nil nil 100.00 21.63
+[Champion] PACK born 116743.00 hound nil nil nil nil 150.00 21.80
+[Champion] PACK born 116744.00 hound nil nil nil nil 150.00 21.80
+[Champion] PACK target 116742.00 mutatedhound nil 116443.00 wickerbottom nil 100.00 22.90
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 2034.61 true attack 24.57
+[Champion] PACK target 116743.00 hound 116637.00 116443.00 wickerbottom nil 150.00 24.57
+[Champion] PACK target 116744.00 hound 116637.00 116443.00 wickerbottom nil 150.00 24.57
+[Champion] PACK state 116637.00 flamethrower_pre 26.53
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=65 action=DUEL_VARG_BLINK run=2 target=orangestaff day=1
+[Champion] PACK state 116637.00 flamethrower_loop 27.53
+[Champion] PACK target 116743.00 hound 116637.00 116443.00 wickerbottom nil 150.00 27.70
+[Champion] PACK target 116744.00 hound 116637.00 116443.00 wickerbottom nil 150.00 27.70
+[Champion] PACK focus 116637.00 116443.00 wickerbottom 27.70
+[Champion] PACK target 116742.00 mutatedhound nil 116443.00 wickerbottom nil 100.00 27.77
+[Champion] HIT t=27.77 mutatedhound attack d=2.9  her=idle act=DUEL_MINION weapon=nil hp=108
+[Champion] PACK hit 116740.00 mutatedhound nil 116443.00 wickerbottom -68.00 32.00 28.37
+[Champion] PACK death 116740.00 mutatedhound nil 116443.00 wickerbottom nil 0.00 28.83
+[Champion] PACK hit 116740.00 mutatedhound nil 116443.00 wickerbottom -68.00 0.00 28.83
+[Champion] PACK target 116744.00 hound 116637.00 116443.00 wickerbottom nil 150.00 28.83
+[Champion] HIT t=29.47 mutatedhound attack d=2.4  her=attack act=DUEL_MINION weapon=nil hp=103
+[Champion] HIT t=29.93 mutatedwarg attack d=4.2 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=83
+[Champion] PACK hit 116742.00 mutatedhound nil 116443.00 wickerbottom -68.00 32.00 30.43
+[Champion] PACK target 116744.00 hound 116637.00 116443.00 wickerbottom nil 150.00 30.43
+[Champion] PACK death 116742.00 mutatedhound nil 116443.00 wickerbottom nil 0.00 30.90
+[Champion] PACK hit 116742.00 mutatedhound nil 116443.00 wickerbottom -68.00 0.00 30.90
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1977.82 true idle 31.57
+[Champion] PACK hit 116744.00 hound 116637.00 116443.00 wickerbottom -68.00 82.00 32.07
+[Champion] HIT t=32.27 hound attack d=2.3  her=attack act=DUEL_MINION weapon=nil hp=79
+[Champion] HIT t=32.53 hound attack d=2.6  her=attack act=DUEL_MINION weapon=nil hp=75
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=73 action=DUEL_HEAL run=2 target=perogies day=1
+[Champion] HIT t=34.37 hound attack d=1.7  her=run_start act=DUEL_VARG_TURN weapon=nil hp=111
+[Champion] HIT t=34.57 hound attack d=1.0  her=idle act=nil weapon=nil hp=107
+[Champion] PACK target 116743.00 hound 116637.00 116443.00 wickerbottom nil 150.00 35.43
+[Champion] PACK state 116637.00 howl 35.43
+[Champion] PACK born 116829.00 hound nil nil nil nil 150.00 35.77
+[Champion] PACK born 116830.00 hound nil nil nil nil 150.00 35.77
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=75 action=DUEL_VARG_TURN run=2 target=- day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=76 action=DUEL_VARG_TURN run=2 target=- day=1
+[Champion] PACK state 116637.00 flamethrower_pre 37.00
+[Champion] PACK hit 116743.00 hound 116637.00 116637.00 mutatedwarg -50.00 100.00 37.67
+[Champion] PACK target 116743.00 hound 116637.00 116637.00 mutatedwarg nil 100.00 37.67
+[Champion] PACK hit 116744.00 hound 116637.00 116637.00 mutatedwarg -50.00 32.00 37.67
+[Champion] PACK target 116744.00 hound 116637.00 116637.00 mutatedwarg nil 32.00 37.67
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=77 action=DUEL_VARG_BLINK run=2 target=orangestaff day=1
+[Champion] PACK state 116637.00 flamethrower_loop 38.00
+[Champion] PACK hit 116743.00 hound 116637.00 116637.00 mutatedwarg -50.00 50.00 38.03
+[Champion] PACK death 116744.00 hound 116637.00 116637.00 mutatedwarg nil 0.00 38.03
+[Champion] PACK hit 116744.00 hound nil 116637.00 mutatedwarg -50.00 0.00 38.03
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1921.03 true flamethrower_loop 38.20
+[Champion] PACK target 116830.00 hound 116637.00 116443.00 wickerbottom nil 150.00 38.20
+[Champion] PACK target 116829.00 hound 116637.00 116443.00 wickerbottom nil 150.00 38.20
+[Champion] PACK death 116743.00 hound 116637.00 116637.00 mutatedwarg nil 0.00 38.40
+[Champion] PACK hit 116743.00 hound nil 116637.00 mutatedwarg -50.00 0.00 38.40
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1864.24 true flamethrower_loop 38.67
+[Champion] PACK target 116830.00 hound 116637.00 116443.00 wickerbottom nil 150.00 38.67
+[Champion] PACK target 116829.00 hound 116637.00 116443.00 wickerbottom nil 150.00 38.67
+[Champion] PACK state 116637.00 stagger_pre 38.97
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1807.46 true stagger_pre 39.13
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1750.67 true stagger_pre 39.60
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1693.88 true stagger_pre 40.30
+[Champion] PACK target 116830.00 hound 116637.00 116443.00 wickerbottom nil 150.00 40.30
+[Champion] PACK target 116829.00 hound 116637.00 116443.00 wickerbottom nil 150.00 40.30
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1637.09 true stagger_hit 40.77
+[Champion] PACK hit 116830.00 hound 116637.00 116443.00 wickerbottom -68.00 82.00 41.50
+[Champion] PACK target 116829.00 hound 116637.00 116443.00 wickerbottom nil 150.00 41.50
+[Champion] PACK hit 116830.00 hound 116637.00 116443.00 wickerbottom -68.00 14.00 41.97
+[Champion] PACK death 116830.00 hound 116637.00 116443.00 wickerbottom nil 0.00 42.43
+[Champion] PACK hit 116830.00 hound nil 116443.00 wickerbottom -68.00 0.00 42.43
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1580.31 true stagger_idle 42.87
+[Champion] PACK born 116882.00 mutatedhound nil nil nil nil 100.00 42.97
+[Champion] PACK target 116882.00 mutatedhound nil 116443.00 wickerbottom nil 100.00 43.13
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1523.52 true stagger_hit 43.33
+[Champion] PACK born 116885.00 mutatedhound nil nil nil nil 100.00 43.60
+[Champion] PACK hit 116882.00 mutatedhound nil 116443.00 wickerbottom -68.00 32.00 43.90
+[Champion] PACK target 116885.00 mutatedhound nil 116443.00 wickerbottom nil 100.00 43.90
+[Champion] PACK death 116882.00 mutatedhound nil 116443.00 wickerbottom nil 0.00 44.37
+[Champion] PACK hit 116882.00 mutatedhound nil 116443.00 wickerbottom -68.00 0.00 44.37
+[Champion] PACK hit 116885.00 mutatedhound nil 116443.00 wickerbottom -68.00 32.00 44.97
+[Champion] PACK target 116829.00 hound 116637.00 116443.00 wickerbottom nil 150.00 44.97
+[Champion] PACK death 116885.00 mutatedhound nil 116443.00 wickerbottom nil 0.00 45.43
+[Champion] PACK hit 116885.00 mutatedhound nil 116443.00 wickerbottom -68.00 0.00 45.43
+[Champion] PACK hit 116829.00 hound 116637.00 116443.00 wickerbottom -68.00 82.00 46.13
+[Champion] PACK hit 116829.00 hound 116637.00 116443.00 wickerbottom -68.00 14.00 46.57
+[Champion] HIT t=46.73 hound attack d=1.9  her=attack act=nil weapon=nil hp=103
+[Champion] PACK death 116829.00 hound 116637.00 116443.00 wickerbottom nil 0.00 47.23
+[Champion] PACK hit 116829.00 hound nil 116443.00 wickerbottom -68.00 0.00 47.23
+[Champion] PACK born 116910.00 mutatedhound nil nil nil nil 100.00 47.37
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1466.73 true stagger_pst 47.67
+[Champion] PACK target 116910.00 mutatedhound nil 116443.00 wickerbottom nil 100.00 47.67
+[Champion] PACK hit 116910.00 mutatedhound nil 116443.00 wickerbottom -68.00 32.00 48.83
+[Champion] HIT t=49.23 mutatedhound attack d=2.4  her=attack act=DUEL_MINION weapon=nil hp=98
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=101 action=DUEL_VARG_TURN run=2 target=- day=1
+[Champion] PACK state 116637.00 howl 50.63
+[Champion] PACK born 116917.00 hound nil nil nil nil 150.00 50.97
+[Champion] PACK born 116918.00 hound nil nil nil nil 150.00 50.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=103 action=DUEL_VARG_TURN run=2 target=- day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=104 action=DUEL_VARG_TURN run=2 target=- day=1
+[Champion] PACK state 116637.00 flamethrower_pre 52.20
+[Champion] PACK born 116925.00 mutatedhound nil nil nil nil 100.00 52.67
+[Champion] PACK target 116910.00 mutatedhound nil 116443.00 wickerbottom nil 32.00 52.83
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=105 action=DUEL_VARG_BLINK run=2 target=orangestaff day=1
+[Champion] PACK state 116637.00 flamethrower_loop 53.20
+[Champion] PACK target 116918.00 hound 116637.00 116443.00 wickerbottom nil 150.00 53.70
+[Champion] PACK target 116917.00 hound 116637.00 116443.00 wickerbottom nil 150.00 53.70
+[Champion] PACK focus 116637.00 116443.00 wickerbottom 53.70
+[Champion] PACK target 116925.00 mutatedhound nil 116443.00 wickerbottom nil 100.00 53.83
+[Champion] PACK death 116910.00 mutatedhound nil 116443.00 wickerbottom nil 0.00 54.03
+[Champion] PACK hit 116910.00 mutatedhound nil 116443.00 wickerbottom -68.00 0.00 54.03
+[Champion] PACK target 116918.00 hound 116637.00 116443.00 wickerbottom nil 150.00 54.03
+[Champion] PACK target 116917.00 hound 116637.00 116443.00 wickerbottom nil 150.00 54.03
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1409.94 true idle 55.13
+[Champion] PACK target 116918.00 hound 116637.00 116443.00 wickerbottom nil 150.00 55.13
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1353.16 true attack 56.57
+[Champion] PACK target 116918.00 hound 116637.00 116443.00 wickerbottom nil 150.00 56.57
+[Champion] PACK hit 116917.00 hound 116637.00 116443.00 wickerbottom -68.00 82.00 57.00
+[Champion] HIT t=57.07 hound attack d=2.2  her=attack act=nil weapon=nil hp=94
+[Champion] PACK hit 116917.00 hound 116637.00 116443.00 wickerbottom -68.00 14.00 57.57
+[Champion] PACK death 116917.00 hound 116637.00 116443.00 wickerbottom nil 0.00 58.10
+[Champion] PACK hit 116917.00 hound nil 116443.00 wickerbottom -68.00 0.00 58.10
+[Champion] HIT t=58.13 hound attack d=2.2  her=attack act=nil weapon=nil hp=90
+[Champion] PACK hit 116918.00 hound 116637.00 116443.00 wickerbottom -68.00 82.00 59.23
+[Champion] PACK hit 116918.00 hound 116637.00 116443.00 wickerbottom -68.00 14.00 59.70
+[Champion] HIT t=60.17 hound attack d=3.4  her=run act=DUEL_VARG_LEAD weapon=nil hp=86
+[Champion] PACK target 116918.00 hound 116637.00 116443.00 wickerbottom nil 14.00 60.90
+[Champion] PACK death 116918.00 hound 116637.00 116443.00 wickerbottom nil 0.00 61.13
+[Champion] PACK hit 116918.00 hound nil 116443.00 wickerbottom -68.00 0.00 61.13
+[Champion] PACK hit 116925.00 mutatedhound nil 116443.00 wickerbottom -68.00 32.00 62.23
+[Champion] PACK death 116925.00 mutatedhound nil 116443.00 wickerbottom nil 0.00 62.70
+[Champion] PACK hit 116925.00 mutatedhound nil 116443.00 wickerbottom -68.00 0.00 62.70
+[Champion] PACK born 116990.00 mutatedhound nil nil nil nil 100.00 63.93
+[Champion] PACK state 116637.00 flamethrower_pre 64.60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=126 action=DUEL_VARG_BLINK run=2 target=orangestaff day=1
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1296.37 true flamethrower_pre 65.60
+[Champion] PACK state 116637.00 flamethrower_loop 65.60
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1239.58 true flamethrower_loop 66.07
+[Champion] PACK target 116990.00 mutatedhound nil 116443.00 wickerbottom nil 100.00 66.23
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1182.79 true flamethrower_loop 66.53
+[Champion] PACK born 117029.00 mutatedhound nil nil nil nil 100.00 66.80
+[Champion] PACK state 116637.00 stagger_pre 66.83
+[Champion] PACK target 117029.00 mutatedhound nil 116443.00 wickerbottom nil 100.00 66.87
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1126.00 true stagger_pre 67.00
+[Champion] PACK hit 116990.00 mutatedhound nil 116443.00 wickerbottom -68.00 32.00 67.50
+[Champion] HIT t=67.80 mutatedhound attack d=1.0  her=attack act=DUEL_MINION weapon=nil hp=81
+[Champion] PACK death 116990.00 mutatedhound nil 116443.00 wickerbottom nil 0.00 68.30
+[Champion] PACK hit 116990.00 mutatedhound nil 116443.00 wickerbottom -68.00 0.00 68.30
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1069.22 true stagger_idle 69.07
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 1012.43 true stagger_hit 69.53
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 955.64 true stagger_hit 70.00
+[Champion] PACK hit 117029.00 mutatedhound nil 116443.00 wickerbottom -68.00 32.00 70.43
+[Champion] HIT t=70.50 mutatedhound attack d=2.4  her=attack act=nil weapon=nil hp=76
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=139 action=DUEL_HEAL run=2 target=perogies day=1
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 898.85 true stagger_idle 72.57
+[Champion] PACK target 117029.00 mutatedhound nil 116443.00 wickerbottom nil 32.00 72.57
+[Champion] PACK death 117029.00 mutatedhound nil 116443.00 wickerbottom nil 0.00 72.97
+[Champion] PACK hit 117029.00 mutatedhound nil 116443.00 wickerbottom -68.00 0.00 72.97
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 842.07 true stagger_pst 73.40
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 785.28 true stagger_pst 73.87
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 728.49 true stagger_pst 74.33
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 671.70 true stagger_pst 74.80
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 614.91 true stagger_pst 75.27
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 558.13 true stagger_pst 75.73
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 501.34 true attack 77.17
+[Champion] PACK state 116637.00 flamethrower_pre 79.10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=159 action=DUEL_VARG_BLINK run=2 target=orangestaff day=1
+[Champion] PACK state 116637.00 flamethrower_loop 80.10
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 444.55 true flamethrower_loop 80.30
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 387.76 true flamethrower_loop 80.77
+[Champion] PACK state 116637.00 stagger_pre 81.07
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 330.98 true stagger_pre 81.23
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 274.19 true stagger_pre 81.70
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 217.40 true stagger_pre 82.40
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 160.61 true stagger_hit 82.87
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 103.82 true stagger_hit 83.33
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 47.04 true stagger_hit 83.80
+[Champion] MUTANT death 116637.00 true 84.27
+[Champion] MUTANT damage 116637.00 wickerbottom wickerbottom -56.79 0.00 true stagger_hit 84.27
+[Champion] TRIAL 1.00 boss=mutatedwarg arena=surface scene=adds mutant_full=true mutant_fatal=true mutant_hits=53 mutant_other=0 mutant_burn=0 mutant_glands=0 hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=84.3 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=autumn phase_start=day phase_end=day precipitation=false defeated=1 required=1 resets=0 adds=true temp_min=25 temp_max=35 outcome=win phase=1 time=84 hp_lost=89 lowest=75 temp_meals=0 food_used=2 food_delta=2 healed=80 book_uses_delta=1 dark=false guard_own=true  worn= kit=sword_lunarplant,sword_lunarplant,voidclothhat,armor_voidcloth,voidclothhat,armor_voidcloth,cane,minerhat,orangestaff books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=84s/hp89/hits17/given53 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=hound/attack:44,mutatedhound/attack:25,mutatedwarg/attack:20 commit=nil commit_end=nil insert=nil stomps=0 dealt=sword_lunarplant:53/3010 steps=DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_VARG_BLINK,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_MINION,DUEL_HEAL,DUEL_VARG_BLINK,DUEL_STRIKE,DUEL_MINION,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_MINION,DUEL_VARG_BLINK,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_VARG_BLINK,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_MINION,DUEL_HEAL,DUEL_STRIKE,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_VARG_BLINK,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source f2fddf9ac10fd11f4a6e59c9f9f195bc00034b8577497a976c8122d3a66acbdd
+Audit win
+
+## mutatedwarg_1167626201
+World generated on build 768513 with save version: 5.27, using seed: 1167626201
+[Champion] ARENA mutatedwarg rocks surface autumn day 226.00 212.00
+[Champion] MUTANT target 117956.00 mutatedwarg 3000.00 true
+[Champion] PHASE 1.00 1.00 mutatedwarg 0 hp=125
+[Champion] PACK focus 117956.00 117709.00 wickerbottom 0.03
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2943.21 true attack 1.60
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2886.42 true hit 2.07
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2829.64 true run_stop 3.10
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2772.85 true attack 4.83
+[Champion] PACK state 117956.00 howl 5.13
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2716.06 true howl 5.30
+[Champion] PACK born 117966.00 hound nil nil nil nil 150.00 5.47
+[Champion] PACK born 117967.00 hound nil nil nil nil 150.00 5.47
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=19 action=DUEL_VARG_SPACE run=2 target=orangestaff day=1
+[Champion] PACK sleep 117967.00 hound 117956.00 nil nil nil 150.00 8.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=20 action=DUEL_VARG_READ run=2 target=book_sleep day=1
+[Champion] PACK state 117956.00 flamethrower_pre 9.73
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=30 action=DUEL_VARG_BLINK run=2 target=orangestaff day=1
+[Champion] PACK state 117956.00 flamethrower_loop 10.73
+[Champion] PACK target 117966.00 hound 117956.00 117709.00 wickerbottom nil 150.00 10.97
+[Champion] PACK wake 117967.00 hound 117956.00 nil nil nil 150.00 10.97
+[Champion] PACK target 117967.00 hound 117956.00 117709.00 wickerbottom nil 150.00 10.97
+[Champion] PACK focus 117956.00 117709.00 wickerbottom 10.97
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2659.27 true flamethrower_loop 11.40
+[Champion] PACK target 117966.00 hound 117956.00 117709.00 wickerbottom nil 150.00 11.40
+[Champion] PACK target 117967.00 hound 117956.00 117709.00 wickerbottom nil 150.00 11.40
+[Champion] PACK state 117956.00 stagger_pre 11.83
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2602.49 true stagger_pre 12.33
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2545.70 true stagger_pre 13.03
+[Champion] PACK target 117966.00 hound 117956.00 117709.00 wickerbottom nil 150.00 13.03
+[Champion] PACK target 117967.00 hound 117956.00 117709.00 wickerbottom nil 150.00 13.03
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2488.91 true stagger_hit 13.50
+[Champion] PACK hit 117966.00 hound 117956.00 117709.00 wickerbottom -68.00 82.00 14.03
+[Champion] HIT t=14.27 hound attack d=2.4  her=attack act=DUEL_MINION weapon=nil hp=121
+[Champion] PACK target 117966.00 hound 117956.00 117709.00 wickerbottom nil 82.00 14.67
+[Champion] PACK hit 117966.00 hound 117956.00 117709.00 wickerbottom -68.00 14.00 14.77
+[Champion] HIT t=15.07 hound attack d=2.3  her=attack act=DUEL_MINION weapon=nil hp=117
+[Champion] PACK hit 117967.00 hound 117956.00 117709.00 wickerbottom -68.00 82.00 15.57
+[Champion] PACK target 117967.00 hound 117956.00 117709.00 wickerbottom nil 82.00 15.57
+[Champion] PACK hit 117967.00 hound 117956.00 117709.00 wickerbottom -68.00 14.00 16.03
+[Champion] HIT t=16.37 hound attack d=2.4  her=attack act=DUEL_MINION weapon=nil hp=113
+[Champion] PACK death 117967.00 hound 117956.00 117709.00 wickerbottom nil 0.00 16.87
+[Champion] PACK hit 117967.00 hound nil 117709.00 wickerbottom -68.00 0.00 16.87
+[Champion] PACK death 117966.00 hound 117956.00 117709.00 wickerbottom nil 0.00 17.30
+[Champion] PACK hit 117966.00 hound nil 117709.00 wickerbottom -68.00 0.00 17.30
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2432.12 true stagger_idle 17.80
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2375.33 true stagger_hit 18.27
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2318.55 true stagger_pst 18.73
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2261.76 true stagger_pst 19.20
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2204.97 true stagger_pst 19.67
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2148.18 true stagger_pst 20.13
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2091.40 true stagger_pst 20.60
+[Champion] PACK state 117956.00 howl 20.90
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 2034.61 true howl 21.07
+[Champion] PACK born 118078.00 hound nil nil nil nil 150.00 21.23
+[Champion] PACK born 118079.00 hound nil nil nil nil 150.00 21.23
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 1977.82 true howl 21.53
+[Champion] PACK target 118078.00 hound 117956.00 117709.00 wickerbottom nil 150.00 21.53
+[Champion] PACK target 118079.00 hound 117956.00 117709.00 wickerbottom nil 150.00 21.53
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 1921.03 true howl 22.00
+[Champion] PACK target 118078.00 hound 117956.00 117709.00 wickerbottom nil 150.00 22.00
+[Champion] PACK target 118079.00 hound 117956.00 117709.00 wickerbottom nil 150.00 22.00
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 1864.24 true howl 22.47
+[Champion] PACK born 118083.00 mutatedhound nil nil nil nil 100.00 22.63
+[Champion] PACK born 118084.00 mutatedhound nil nil nil nil 100.00 23.03
+[Champion] PACK target 118083.00 mutatedhound nil 117709.00 wickerbottom nil 100.00 23.17
+[Champion] PACK hit 118083.00 mutatedhound nil 117709.00 wickerbottom -68.00 32.00 23.47
+[Champion] PACK target 118084.00 mutatedhound nil 117709.00 wickerbottom nil 100.00 23.47
+[Champion] PACK target 118079.00 hound 117956.00 117709.00 wickerbottom nil 150.00 23.47
+[Champion] PACK target 118078.00 hound 117956.00 117709.00 wickerbottom nil 150.00 23.47
+[Champion] HIT t=24.10 mutatedhound attack d=2.4  her=attack act=DUEL_MINION weapon=nil hp=108
+[Champion] PACK hit 118084.00 mutatedhound nil 117709.00 wickerbottom -68.00 32.00 25.30
+[Champion] PACK target 118078.00 hound 117956.00 117709.00 wickerbottom nil 150.00 25.30
+[Champion] PACK state 117956.00 flamethrower_pre 25.80
+[Champion] HIT t=25.93 mutatedhound attack d=1.1  her=quicktele act=DUEL_VARG_BLINK weapon=nil hp=103
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=57 action=DUEL_VARG_BLINK run=2 target=orangestaff day=1
+[Champion] HIT t=26.47 mutatedwarg flamethrower_pre d=1.5 tis=0.67 her=run act=DUEL_DODGE weapon=nil hp=89
+[Champion] PACK target 118084.00 mutatedhound nil 117709.00 wickerbottom nil 32.00 26.53
+[Champion] HIT t=26.53 hound attack d=2.5  her=hit act=DUEL_DODGE weapon=nil hp=85
+[Champion] HIT t=26.63 mutatedhound attack d=2.3  her=hit act=DUEL_DODGE weapon=nil hp=80
+[Champion] PACK state 117956.00 flamethrower_loop 26.80
+[Champion] HIT t=26.83 mutatedwarg flamethrower_loop d=1.5 tis=0.03 her=hit act=DUEL_DODGE weapon=nil hp=66
+[Champion] PACK hit 118079.00 hound 117956.00 117956.00 mutatedwarg -50.00 100.00 26.87
+[Champion] PACK target 118079.00 hound 117956.00 117956.00 mutatedwarg nil 100.00 26.87
+[Champion] PACK hit 118079.00 hound 117956.00 117956.00 mutatedwarg -50.00 50.00 27.23
+[Champion] PACK target 118083.00 mutatedhound nil 117956.00 mutatedwarg nil 32.00 27.23
+[Champion] PACK foreign 117956.00 118079.00 -16.00 27.47
+[Champion] MUTANT damage 117956.00 hound hound -16.00 1848.24 false flamethrower_loop 27.47
+[Champion] PACK focus 117956.00 118079.00 hound 27.47
+[Champion] PACK death 118079.00 hound 117956.00 117956.00 mutatedwarg nil 0.00 27.60
+[Champion] PACK hit 118079.00 hound nil 117956.00 mutatedwarg -50.00 0.00 27.60
+[Champion] PACK focus 117956.00 117709.00 wickerbottom 27.97
+[Champion] PACK death 118083.00 mutatedhound nil 117709.00 wickerbottom nil 0.00 28.27
+[Champion] PACK hit 118083.00 mutatedhound nil 117709.00 wickerbottom -68.00 0.00 28.27
+[Champion] PACK target 118083.00 mutatedhound nil 117709.00 wickerbottom nil 0.00 28.27
+[Champion] HIT t=28.57 mutatedhound attack d=3.0  her=attack act=DUEL_MINION weapon=nil hp=60
+[Champion] HIT t=28.67 hound attack d=2.4  her=hit act=nil weapon=nil hp=56
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=61 action=DUEL_HEAL run=2 target=perogies day=1
+[Champion] PACK target 118084.00 mutatedhound nil 117709.00 wickerbottom nil 32.00 31.20
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 1791.46 true idle 31.77
+[Champion] PACK born 118137.00 mutatedhound nil nil nil nil 100.00 32.57
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 1734.67 true attack 33.17
+[Champion] PACK target 118137.00 mutatedhound nil 117709.00 wickerbottom nil 100.00 33.17
+[Champion] HIT t=33.60 mutatedhound attack d=2.3  her=attack act=DUEL_MINION weapon=nil hp=91
+[Champion] PACK target 118084.00 mutatedhound nil 117709.00 wickerbottom nil 32.00 34.20
+[Champion] PACK hit 118078.00 hound 117956.00 117709.00 wickerbottom -68.00 82.00 34.57
+[Champion] PACK hit 118078.00 hound 117956.00 117709.00 wickerbottom -68.00 14.00 35.10
+[Champion] HIT t=35.13 hound attack d=1.8  her=attack act=DUEL_DODGE weapon=nil hp=87
+[Champion] HIT t=35.47 mutatedwarg attack d=3.1 tis=0.37 her=run_start act=DUEL_DODGE weapon=nil hp=67
+[Champion] PACK state 117956.00 howl 36.23
+[Champion] PACK target 118078.00 hound 117956.00 117709.00 wickerbottom nil 14.00 36.43
+[Champion] PACK born 118144.00 hound nil nil nil nil 150.00 36.57
+[Champion] PACK born 118145.00 hound nil nil nil nil 150.00 36.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=72 action=DUEL_HEAL run=2 target=perogies day=1
+[Champion] PACK target 118145.00 hound 117956.00 117709.00 wickerbottom nil 150.00 37.23
+[Champion] HIT t=37.23 hound attack d=3.0  her=run act=DUEL_VARG_TURN weapon=nil hp=103
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=73 action=DUEL_VARG_TURN run=2 target=- day=1
+[Champion] PACK state 117956.00 flamethrower_pre 38.20
+[Champion] PACK death 118078.00 hound 117956.00 117956.00 mutatedwarg nil 0.00 38.87
+[Champion] PACK hit 118078.00 hound nil 117956.00 mutatedwarg -50.00 0.00 38.87
+[Champion] PACK target 118078.00 hound nil 117956.00 mutatedwarg nil 0.00 38.87
+[Champion] PACK target 118084.00 mutatedhound nil 117956.00 mutatedwarg nil 32.00 38.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=74 action=DUEL_VARG_BLINK run=2 target=orangestaff day=1
+[Champion] PACK death 118084.00 mutatedhound nil 117709.00 wickerbottom nil 0.00 39.20
+[Champion] PACK hit 118084.00 mutatedhound nil 117709.00 wickerbottom -68.00 0.00 39.20
+[Champion] PACK target 118084.00 mutatedhound nil 117709.00 wickerbottom nil 0.00 39.20
+[Champion] PACK target 118144.00 hound 117956.00 117709.00 wickerbottom nil 150.00 39.20
+[Champion] PACK target 118145.00 hound 117956.00 117709.00 wickerbottom nil 150.00 39.20
+[Champion] PACK state 117956.00 flamethrower_loop 39.20
+[Champion] PACK hit 118137.00 mutatedhound nil 117709.00 wickerbottom -68.00 32.00 39.60
+[Champion] PACK target 118144.00 hound 117956.00 117709.00 wickerbottom nil 150.00 39.60
+[Champion] HIT t=40.03 mutatedhound attack d=1.0  her=attack act=DUEL_MINION weapon=nil hp=98
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 1677.88 true idle 41.13
+[Champion] PACK target 118145.00 hound 117956.00 117709.00 wickerbottom nil 150.00 41.13
+[Champion] PACK target 118137.00 mutatedhound nil 117709.00 wickerbottom nil 32.00 41.13
+[Champion] PACK death 118137.00 mutatedhound nil 117709.00 wickerbottom nil 0.00 42.27
+[Champion] PACK hit 118137.00 mutatedhound nil 117709.00 wickerbottom -68.00 0.00 42.27
+[Champion] PACK target 118145.00 hound 117956.00 117709.00 wickerbottom nil 150.00 42.27
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 1621.09 true run 42.90
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 1564.31 true idle 43.43
+[Champion] PACK hit 118145.00 hound 117956.00 117709.00 wickerbottom -68.00 82.00 43.97
+[Champion] PACK hit 118145.00 hound 117956.00 117709.00 wickerbottom -68.00 14.00 44.43
+[Champion] HIT t=44.57 hound attack d=1.0  her=run_start act=DUEL_DODGE weapon=nil hp=94
+[Champion] PACK born 118215.00 mutatedhound nil nil nil nil 100.00 44.60
+[Champion] HIT t=44.83 mutatedwarg attack d=3.7 tis=0.37 her=run_start act=DUEL_DODGE weapon=nil hp=74
+[Champion] PACK target 118145.00 hound 117956.00 117709.00 wickerbottom nil 14.00 45.20
+[Champion] PACK target 118215.00 mutatedhound nil 117709.00 wickerbottom nil 100.00 45.53
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=85 action=DUEL_HEAL run=2 target=perogies day=1
+[Champion] PACK death 118145.00 hound 117956.00 117709.00 wickerbottom nil 0.00 46.40
+[Champion] PACK hit 118145.00 hound nil 117709.00 wickerbottom -68.00 0.00 46.40
+[Champion] HIT t=47.90 mutatedwarg attack d=3.9 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=94
+[Champion] PACK target 118215.00 mutatedhound nil 117709.00 wickerbottom nil 100.00 48.53
+[Champion] PACK hit 118144.00 hound 117956.00 117709.00 wickerbottom -68.00 82.00 48.70
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=88 action=DUEL_VARG_TURN run=2 target=- day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=89 action=DUEL_VARG_TURN run=2 target=- day=1
+[Champion] PACK state 117956.00 flamethrower_pre 50.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=90 action=DUEL_VARG_BLINK run=2 target=orangestaff day=1
+[Champion] PACK state 117956.00 flamethrower_loop 51.57
+[Champion] PACK focus 117956.00 117709.00 wickerbottom 51.97
+[Champion] PACK born 118252.00 mutatedhound nil nil nil nil 100.00 52.17
+[Champion] PACK hit 118144.00 hound 117956.00 117709.00 wickerbottom -68.00 14.00 52.27
+[Champion] PACK target 118252.00 mutatedhound nil 117709.00 wickerbottom nil 100.00 52.27
+[Champion] PACK death 118144.00 hound 117956.00 117709.00 wickerbottom nil 0.00 52.73
+[Champion] PACK hit 118144.00 hound nil 117709.00 wickerbottom -68.00 0.00 52.73
+[Champion] PACK state 117956.00 howl 53.10
+[Champion] PACK hit 118252.00 mutatedhound nil 117709.00 wickerbottom -68.00 32.00 53.17
+[Champion] HIT t=53.23 mutatedhound attack d=2.8  her=attack act=nil weapon=nil hp=89
+[Champion] PACK born 118273.00 hound nil nil nil nil 150.00 53.43
+[Champion] PACK born 118274.00 hound nil nil nil nil 150.00 53.43
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=94 action=DUEL_VARG_SPACE run=2 target=orangestaff day=1
+[Champion] PACK target 118215.00 mutatedhound nil 117709.00 wickerbottom nil 100.00 54.53
+[Champion] PACK sleep 118252.00 mutatedhound nil nil nil nil 32.00 56.20
+[Champion] PACK sleep 118215.00 mutatedhound nil nil nil nil 100.00 56.20
+[Champion] PACK sleep 118274.00 hound 117956.00 nil nil nil 150.00 56.20
+[Champion] PACK sleep 118273.00 hound 117956.00 nil nil nil 150.00 56.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=95 action=DUEL_VARG_READ run=2 target=book_sleep day=1
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 1507.52 true attack 57.53
+[Champion] PACK wake 118273.00 hound 117956.00 nil nil nil 150.00 57.53
+[Champion] PACK target 118273.00 hound 117956.00 117709.00 wickerbottom nil 150.00 57.53
+[Champion] PACK wake 118274.00 hound 117956.00 nil nil nil 150.00 57.53
+[Champion] PACK target 118274.00 hound 117956.00 117709.00 wickerbottom nil 150.00 57.53
+[Champion] PACK wake 118252.00 mutatedhound nil nil nil nil 32.00 57.53
+[Champion] PACK target 118252.00 mutatedhound nil 117709.00 wickerbottom nil 32.00 57.53
+[Champion] PACK wake 118215.00 mutatedhound nil nil nil nil 100.00 57.53
+[Champion] PACK target 118215.00 mutatedhound nil 117709.00 wickerbottom nil 100.00 57.53
+[Champion] MUTANT damage 117956.00 wickerbottom wickerbottom -56.79 1450.73 true hit 58.00
+[Champion] PACK target 118273.00 hound 117956.00 117709.00 wickerbottom nil 150.00 58.00
+[Champion] PACK target 118274.00 hound 117956.00 117709.00 wickerbottom nil 150.00 58.00
+[Champion] PACK born 118282.00 mutatedhound nil nil nil nil 100.00 58.47
+[Champion] PACK target 118282.00 mutatedhound nil 117709.00 wickerbottom nil 100.00 59.13
+[Champion] PACK target 118274.00 hound 117956.00 117709.00 wickerbottom nil 150.00 59.53
+[Champion] PACK target 118273.00 hound 117956.00 117709.00 wickerbottom nil 150.00 59.53
+[Champion] HIT t=59.53 mutatedhound attack d=3.0  her=run act=DUEL_MINION weapon=nil hp=84
+[Champion] HIT t=59.67 mutatedhound attack d=2.8  her=hit act=nil weapon=nil hp=79
+[Champion] HIT t=59.90 mutatedwarg attack d=1.5 tis=0.37 her=idle act=DUEL_DODGE weapon=nil hp=59
+[Champion] PACK target 118273.00 hound 117956.00 117709.00 wickerbottom nil 150.00 60.93
+[Champion] HIT t=60.93 hound attack d=3.0  her=eat act=DUEL_HEAL weapon=nil hp=55
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=104 action=DUEL_HEAL run=2 target=perogies day=1
+[Champion] PACK target 118274.00 hound 117956.00 117709.00 wickerbottom nil 150.00 62.17
+[Champion] HIT t=62.20 mutatedhound attack d=2.5  her=run act=DUEL_VARG_TURN weapon=nil hp=50
+[Champion] PACK state 117956.00 flamethrower_pre 62.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=106 action=DUEL_VARG_BLINK run=2 target=orangestaff day=1
+[Champion] PACK state 117956.00 flamethrower_loop 63.57
+[Champion] PACK target 118273.00 hound 117956.00 117709.00 wickerbottom nil 150.00 63.83
+[Champion] HIT t=63.83 hound attack d=3.0  her=eat act=DUEL_HEAL weapon=nil hp=46
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=106 action=DUEL_HEAL run=2 target=perogies day=1
+[Champion] HIT t=64.73 mutatedhound attack d=1.7  her=eat act=DUEL_HEAL weapon=nil hp=41
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=106 action=DUEL_HEAL run=2 target=perogies day=1
+[Champion] HIT t=64.97 mutatedhound attack d=1.0  her=attack act=DUEL_MINION weapon=nil hp=36
+[Champion] PACK target 118215.00 mutatedhound nil 117709.00 wickerbottom nil 100.00 65.00
+[Champion] HIT t=65.00 mutatedhound attack d=1.0  her=hit act=nil weapon=nil hp=31
+[Champion] PACK target 118282.00 mutatedhound nil 117709.00 wickerbottom nil 100.00 65.33
+[Champion] PACK target 118252.00 mutatedhound nil 117709.00 wickerbottom nil 32.00 65.33
+[Champion] HIT t=65.33 hound attack d=1.1  her=eat act=DUEL_HEAL weapon=nil hp=27
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=106 action=DUEL_HEAL run=2 target=perogies day=1
+[Champion] PACK target 118273.00 hound 117956.00 117709.00 wickerbottom nil 150.00 65.87
+[Champion] HIT t=65.87 hound attack d=1.1  her=eat act=DUEL_HEAL weapon=nil hp=23
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=106 action=DUEL_HEAL run=2 target=perogies day=1
+[Champion] HIT t=66.03 mutatedwarg attack d=3.3 tis=0.37 her=hit act=nil weapon=nil hp=3
+[Champion] PACK state 117956.00 howl 66.80
+[Champion] PACK born 118327.00 hound nil nil nil nil 150.00 67.13
+[Champion] PACK born 118328.00 hound nil nil nil nil 150.00 67.13
+[Champion] PACK target 118215.00 mutatedhound nil 117709.00 wickerbottom nil 100.00 75.53
+[Champion] PACK target 118282.00 mutatedhound nil 107963.00 beehive nil 100.00 80.13
+[Champion] PACK target 118274.00 hound 117956.00 107963.00 beehive nil 150.00 83.23
+[Champion] PACK target 118273.00 hound 117956.00 107963.00 beehive nil 150.00 83.23
+[Champion] PACK target 118328.00 hound 117956.00 107963.00 beehive nil 150.00 83.23
+[Champion] PACK target 118327.00 hound 117956.00 107963.00 beehive nil 150.00 83.23
+[Champion] PACK target 118273.00 hound 117956.00 107963.00 beehive nil 150.00 85.77
+[Champion] PACK target 118327.00 hound 117956.00 107963.00 beehive nil 150.00 85.77
+[Champion] PACK target 118274.00 hound 117956.00 107963.00 beehive nil 150.00 85.77
+[Champion] PACK target 118328.00 hound 117956.00 107963.00 beehive nil 150.00 85.77
+[Champion] PACK target 118282.00 mutatedhound nil 107963.00 beehive nil 100.00 86.13
+[Champion] PACK target 118273.00 hound 117956.00 107963.00 beehive nil 150.00 88.30
+[Champion] PACK target 118327.00 hound 117956.00 107963.00 beehive nil 150.00 88.30
+[Champion] PACK target 118274.00 hound 117956.00 107963.00 beehive nil 150.00 88.30
+[Champion] PACK target 118328.00 hound 117956.00 107963.00 beehive nil 150.00 88.30
+[Champion] PACK target 118252.00 mutatedhound nil 117709.00 wickerbottom nil 32.00 89.67
+[Champion] PACK target 118274.00 hound 117956.00 107963.00 beehive nil 150.00 90.83
+[Champion] PACK target 118273.00 hound 117956.00 107963.00 beehive nil 150.00 90.83
+[Champion] PACK target 118327.00 hound 117956.00 107963.00 beehive nil 150.00 90.83
+[Champion] PACK target 118328.00 hound 117956.00 107963.00 beehive nil 150.00 90.83
+[Champion] PACK target 118273.00 hound 117956.00 107963.00 beehive nil 150.00 93.37
+[Champion] PACK target 118274.00 hound 117956.00 107963.00 beehive nil 150.00 93.37
+[Champion] PACK target 118215.00 mutatedhound nil 117709.00 wickerbottom nil 100.00 93.53
+[Champion] HIT t=96.60 mutatedhound attack d=2.9  her=run_stop act=nil weapon=nil hp=0
+[Champion] TRIAL 1.00 boss=mutatedwarg arena=surface scene=rocks mutant_full=true mutant_fatal=false mutant_hits=27 mutant_other=1 mutant_burn=0 mutant_glands=0 hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=- shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=autumn phase_start=day phase_end=day precipitation=false defeated=0 required=1 resets=0 adds=false temp_min=-2 temp_max=35 outcome=dead phase=1 time=97 hp_lost=245 lowest=0 temp_meals=0 food_used=3 food_delta=3 healed=120 book_uses_delta=2 dark=false   worn= kit=sword_lunarplant,sword_lunarplant,voidclothhat,armor_voidcloth,voidclothhat,armor_voidcloth,cane,minerhat,orangestaff books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=1451 phases=p1=97s/hp245/hits33/given27 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=cold:1,hound/attack:48,mutatedhound/attack:68,mutatedwarg/attack:100,mutatedwarg/flamethrower_loop:14,mutatedwarg/flamethrower_pre:14 commit=nil commit_end=nil insert=nil stomps=0 dealt=sword_lunarplant:27/1533 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_VARG_SPACE,DUEL_VARG_READ,DUEL_VARG_BLINK,DUEL_STRIKE,DUEL_MINION,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_HEAL,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_HEAL,DUEL_VARG_BLINK,DUEL_MINION,DUEL_STRIKE,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_HEAL,DUEL_MINION,DUEL_MINION,DUEL_VARG_BLINK,DUEL_MINION,DUEL_VARG_SPACE,DUEL_VARG_READ,DUEL_STRIKE,DUEL_VARG_BLINK
+[Champion] SUMMARY trials=1 wins=0
+[Champion] DONE
+Source f2fddf9ac10fd11f4a6e59c9f9f195bc00034b8577497a976c8122d3a66acbdd
+Audit dead
+
+## wagboss_robot_1086090524
+World generated on build 768513 with save version: 5.27, using seed: 1086090524
+[Champion] WAR relocated 105523.00 1490.50
+[Champion] WAR site CONSTRUCT 115206.00 115207.00 115326.00 0.00 false
+[Champion] ARENA wagboss_robot autumn wag_arena autumn day 761.05 63.93
+[Wickerbot] COMMIT route	wagboss_robot	direct	771.58821508371	58.185146801733
+[Champion] WAR mission celestial_C101 wagboss_robot 0.07
+[Champion] WAR trade 115552.00 115538.00 gestalt_cage_filled1 1.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1 action=WAG_GIVE run=2 target=wagstaff_npc_wagpunk_arena day=1
+[Champion] WAR placed 1.00 1.00 false
+[Champion] INSERT 1.00 true/committed/head_kept=true/candidates=1 Boss 战中，已进候补 / Boss fight in progress; candidate (1) · #1 砍树 / Chop trees
+[Champion] WAR trade 115559.00 115540.00 gestalt_cage_filled2 2.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2 action=WAG_GIVE run=2 target=wagstaff_npc_wagpunk_arena day=1
+[Champion] WAR placed 2.00 2.00 false
+[Champion] WAR trade 115568.00 115550.00 gestalt_cage_filled3 3.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=3 action=WAG_GIVE run=2 target=wagstaff_npc_wagpunk_arena day=1
+[Champion] WAR placed 3.00 2.00 true
+[Wickerbot] TASK survive_pursuit failed cause=target removed confirmed=3 action=WAG_GIVE run=2 target=wagstaff_npc_wagpunk_arena day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=4 action=WAG_SITE run=2 target=- day=1
+[Champion] WAR trade 115591.00 115542.00 gestalt_cage_filled2 4.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=5 action=WAG_GIVE run=2 target=wagstaff_npc_wagpunk_arena day=1
+[Champion] WAR placed 4.00 3.00 true
+[Champion] WAR trade 115605.00 115544.00 gestalt_cage_filled2 5.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=6 action=WAG_GIVE run=2 target=wagstaff_npc_wagpunk_arena day=1
+[Champion] WAR placed 5.00 4.00 true
+[Champion] WAR trade 115617.00 115546.00 gestalt_cage_filled2 6.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=7 action=WAG_GIVE run=2 target=wagstaff_npc_wagpunk_arena day=1
+[Champion] WAR placed 6.00 5.00 true
+[Champion] WAR trade 115635.00 115548.00 gestalt_cage_filled2 7.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=8 action=WAG_GIVE run=2 target=wagstaff_npc_wagpunk_arena day=1
+[Champion] WAR placed 7.00 6.00 true
+[Champion] WAR ready armor_lunarplant lunarplanthat 0.00
+[Champion] WAR lever 115206.00 115099.00 1.00 5.00 true true
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=9 action=WAG_START run=2 target=wagpunk_lever day=1
+[Champion] WAR target 115326.00 wagboss_robot 22500.00 losecontrol
+[Champion] PHASE 1.00 1.00 wagboss_robot 127 hp=125
+[Champion] WAR state 115326.00 walk_start 1.00 128.50
+[Champion] WAR state 115326.00 stomp 1.00 129.33
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=10 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 walk_start 1.00 132.33
+[Champion] WAR damage 115326.00 wickerbottom -63.82 22436.18
+[Champion] WAR blade 115336.00 115326.00 132.43
+[Champion] WAR state 115326.00 walk_start 1.00 133.07
+[Champion] WAR damage 115326.00 wickerbottom -63.82 22372.36
+[Champion] WAR state 115326.00 stomp 1.00 133.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=13 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 22308.54
+[Champion] WAR damage 115326.00 wickerbottom -63.82 22244.72
+[Champion] WAR state 115326.00 walk_start 1.00 137.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 22180.89
+[Champion] WAR state 115326.00 walk_start 1.00 138.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 22117.07
+[Champion] WAR state 115326.00 stomp 1.00 138.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=18 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 22053.25
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21989.43
+[Champion] WAR state 115326.00 walk_start 1.00 142.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21925.61
+[Champion] WAR state 115326.00 walk_start 1.00 143.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21861.79
+[Champion] WAR state 115326.00 stomp 1.00 143.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=23 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21797.97
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21734.15
+[Champion] WAR state 115326.00 walk_start 1.00 147.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21670.33
+[Champion] WAR state 115326.00 walk_start 1.00 148.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21606.51
+[Champion] WAR state 115326.00 stomp 1.00 148.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=28 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21542.68
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21478.86
+[Champion] WAR state 115326.00 walk_start 1.00 152.27
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21415.04
+[Champion] WAR state 115326.00 walk_start 1.00 153.13
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21351.22
+[Champion] WAR state 115326.00 tantrum_pre 1.00 154.00
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21287.40
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21223.58
+[Champion] WAR state 115326.00 tantrum_loop 1.00 155.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=35 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 tantrum_loop 1.00 156.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=36 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 tantrum_pst 1.00 157.27
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21159.76
+[Champion] WAR state 115326.00 walk_start 1.00 158.77
+[Champion] WAR state 115326.00 leap_pre 1.00 158.80
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21095.94
+[Champion] WAR damage 115326.00 wickerbottom -63.82 21032.12
+[Champion] WAR state 115326.00 leap 1.00 160.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=40 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 161.40
+[Champion] WAR state 115326.00 walk_start 1.00 163.40
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20968.29
+[Champion] WAR state 115326.00 walk_start 1.00 164.43
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20904.47
+[Champion] WAR state 115326.00 stomp 1.00 165.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=43 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20840.65
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20776.83
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20713.01
+[Champion] WAR state 115326.00 walk_start 1.00 169.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20649.19
+[Champion] WAR state 115326.00 leap_pre 1.00 170.07
+[Champion] WAR state 115326.00 leap 1.00 172.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=48 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 172.67
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20585.37
+[Champion] WAR state 115326.00 walk_start 1.00 174.67
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20521.55
+[Champion] WAR state 115326.00 walk_stop 1.00 175.43
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20457.73
+[Champion] WAR state 115326.00 tantrum_pre 1.00 176.93
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20393.91
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20330.08
+[Champion] WAR state 115326.00 tantrum_loop 1.00 178.07
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=54 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 tantrum_loop 1.00 179.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=55 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 tantrum_pst 1.00 180.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20266.26
+[Champion] WAR state 115326.00 walk_start 1.00 181.70
+[Champion] WAR state 115326.00 leap_pre 1.00 181.73
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20202.44
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20138.62
+[Champion] WAR state 115326.00 leap 1.00 183.80
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=59 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 184.33
+[Champion] WAR state 115326.00 walk_start 1.00 186.33
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20074.80
+[Champion] WAR state 115326.00 walk_start 1.00 187.47
+[Champion] WAR damage 115326.00 wickerbottom -63.82 20010.98
+[Champion] WAR state 115326.00 stomp 1.00 188.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=62 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 19947.16
+[Champion] WAR damage 115326.00 wickerbottom -63.82 19883.34
+[Champion] WAR state 115326.00 walk_start 1.00 191.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 19819.52
+[Champion] WAR state 115326.00 walk_start 1.00 192.13
+[Champion] WAR damage 115326.00 wickerbottom -63.82 19755.69
+[Champion] WAR state 115326.00 leap_pre 1.00 193.00
+[Champion] WAR state 115326.00 leap 1.00 195.07
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=67 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 195.60
+[Champion] WAR damage 115326.00 wickerbottom -63.82 19691.87
+[Champion] WAR state 115326.00 walk_start 1.00 197.60
+[Champion] WAR damage 115326.00 wickerbottom -63.82 19628.05
+[Champion] WAR state 115326.00 walk_stop 1.00 198.37
+[Champion] WAR damage 115326.00 wickerbottom -63.82 19564.23
+[Champion] WAR state 115326.00 tantrum_pre 1.00 199.87
+[Champion] WAR damage 115326.00 wickerbottom -63.82 19500.41
+[Champion] WAR damage 115326.00 wickerbottom -63.82 19436.59
+[Champion] WAR state 115326.00 tantrum_loop 1.00 201.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=73 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 tantrum_loop 1.00 202.07
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=74 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 tantrum_loop 1.00 203.13
+[Champion] WAR state 115326.00 tantrum_pst 1.00 204.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 19372.77
+[Champion] WAR state 115326.00 walk_start 1.00 205.70
+[Champion] WAR state 115326.00 leap_pre 1.00 205.73
+[Champion] WAR damage 115326.00 wickerbottom -63.82 19308.95
+[Champion] WAR damage 115326.00 wickerbottom -63.82 19245.13
+[Champion] WAR state 115326.00 leap 1.00 207.80
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=78 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 208.33
+[Champion] WAR state 115326.00 walk_start 1.00 210.33
+[Champion] WAR damage 115326.00 wickerbottom -63.82 19181.31
+[Champion] WAR state 115326.00 walk_start 1.00 211.47
+[Champion] WAR damage 115326.00 wickerbottom -63.82 19117.48
+[Champion] WAR state 115326.00 stomp 1.00 212.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=81 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 19053.66
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18989.84
+[Champion] WAR state 115326.00 walk_start 1.00 215.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18926.02
+[Champion] WAR state 115326.00 walk_start 1.00 216.13
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18862.20
+[Champion] WAR state 115326.00 leap_pre 1.00 217.00
+[Champion] WAR state 115326.00 leap 1.00 219.07
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=86 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 219.60
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18798.38
+[Champion] WAR state 115326.00 walk_start 1.00 221.60
+[Champion] WAR state 115326.00 walk_stop 1.00 222.33
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18734.56
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18670.74
+[Champion] WAR state 115326.00 stomp 1.00 223.27
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=90 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18606.92
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18543.09
+[Champion] WAR state 115326.00 walk_start 1.00 226.27
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18479.27
+[Champion] WAR state 115326.00 walk_start 1.00 227.07
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18415.45
+[Champion] WAR state 115326.00 leap_pre 1.00 227.93
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18351.63
+[Champion] WAR state 115326.00 leap 1.00 230.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=96 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 230.53
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18287.81
+[Champion] WAR state 115326.00 walk_start 1.00 232.53
+[Champion] WAR state 115326.00 walk_stop 1.00 233.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18223.99
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18160.17
+[Champion] WAR state 115326.00 tantrum_pre 1.00 234.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18096.35
+[Champion] WAR state 115326.00 tantrum_loop 1.00 235.33
+[Champion] HIT t=236.13 wagboss_robot tantrum_loop d=0.8 tis=0.80 her=attack act=nil weapon=nil hp=119
+[Champion] WAR damage 115326.00 wickerbottom -10.00 18086.35
+[Champion] WAR state 115326.00 tantrum_loop 1.00 236.40
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=101 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 tantrum_pst 1.00 237.47
+[Champion] WAR damage 115326.00 wickerbottom -63.82 18022.53
+[Champion] WAR state 115326.00 walk_start 1.00 238.97
+[Champion] WAR state 115326.00 leap_pre 1.00 239.00
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17958.71
+[Champion] WAR state 115326.00 leap 1.00 241.07
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=104 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 241.60
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17894.88
+[Champion] WAR state 115326.00 walk_start 1.00 243.60
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17831.06
+[Champion] WAR state 115326.00 walk_stop 1.00 244.37
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17767.24
+[Champion] WAR state 115326.00 stomp 1.00 245.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=108 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17703.42
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17639.60
+[Champion] WAR state 115326.00 walk_start 1.00 249.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17575.78
+[Champion] WAR state 115326.00 walk_start 1.00 250.07
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17511.96
+[Champion] WAR state 115326.00 stomp 1.00 250.30
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=113 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17448.14
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17384.32
+[Champion] WAR state 115326.00 walk_start 1.00 254.27
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17320.50
+[Champion] WAR state 115326.00 leap_pre 1.00 255.13
+[Champion] WAR state 115326.00 leap 1.00 257.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=117 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 257.73
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17256.67
+[Champion] WAR state 115326.00 walk_start 1.00 259.73
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17192.85
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17129.03
+[Champion] WAR state 115326.00 tantrum_pre 1.00 262.00
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17065.21
+[Champion] WAR damage 115326.00 wickerbottom -63.82 17001.39
+[Champion] WAR state 115326.00 tantrum_loop 1.00 263.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=123 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 tantrum_loop 1.00 264.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=124 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 tantrum_loop 1.00 265.27
+[Champion] WAR state 115326.00 tantrum_pst 1.00 266.33
+[Champion] WAR damage 115326.00 wickerbottom -63.82 16937.57
+[Champion] WAR state 115326.00 walk_start 1.00 267.83
+[Champion] WAR state 115326.00 leap_pre 1.00 267.87
+[Champion] WAR damage 115326.00 wickerbottom -63.82 16873.75
+[Champion] WAR damage 115326.00 wickerbottom -63.82 16809.93
+[Champion] WAR state 115326.00 leap 1.00 269.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=128 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 270.47
+[Champion] WAR state 115326.00 walk_start 1.00 272.47
+[Champion] WAR damage 115326.00 wickerbottom -63.82 16746.11
+[Champion] WAR state 115326.00 walk_start 1.00 273.50
+[Champion] WAR damage 115326.00 wickerbottom -63.82 16682.28
+[Champion] WAR state 115326.00 missiles_pre 1.00 274.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 16618.46
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=132 action=WAG_BREAK_LOCK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 missiles_pre2 1.00 275.60
+[Champion] WAR launch 115326.00 21.50 true
+[Champion] WAR state 115326.00 missiles 1.00 276.40
+[Champion] WAR state 115326.00 missiles_idle 1.00 277.10
+[Champion] WAR state 115326.00 missiles_pst 1.00 278.60
+[Champion] WAR state 115326.00 walk_start 1.00 279.67
+[Champion] WAR state 115326.00 signal_pre 1.00 279.70
+[Champion] WAR state 115326.00 signal_loop 1.00 281.83
+[Champion] WAR state 115326.00 signal_pst 1.00 283.03
+[Champion] WAR state 115326.00 walk_start 1.00 284.20
+[Champion] WAR state 115326.00 stomp 1.00 284.30
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=133 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 walk_start 1.00 287.30
+[Champion] WAR damage 115326.00 wickerbottom -63.82 16554.64
+[Champion] WAR state 115326.00 walk_start 1.00 288.07
+[Champion] WAR damage 115326.00 wickerbottom -63.82 16490.82
+[Champion] WAR state 115326.00 stomp 1.00 288.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=136 action=WAG_DODGE run=2 target=- day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=137 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 16427.00
+[Champion] WAR state 115326.00 walk_start 1.00 291.93
+[Champion] WAR damage 115326.00 wickerbottom -63.82 16363.18
+[Champion] WAR state 115326.00 walk_start 1.00 292.83
+[Champion] WAR damage 115326.00 wickerbottom -63.82 16299.36
+[Champion] WAR damage 115326.00 wickerbottom -63.82 16235.54
+[Champion] WAR state 115326.00 stomp 1.00 293.70
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=142 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 16171.72
+[Champion] WAR damage 115326.00 wickerbottom -63.82 16107.90
+[Champion] WAR state 115326.00 walk_start 1.00 297.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 16044.07
+[Champion] WAR state 115326.00 walk_start 1.00 298.10
+[Champion] WAR state 115326.00 stomp 1.00 298.13
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15980.25
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15916.43
+[Champion] WAR state 115326.00 walk_start 1.00 301.13
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15852.61
+[Champion] WAR state 115326.00 walk_start 1.00 302.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15788.79
+[Champion] WAR state 115326.00 stomp 1.00 302.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=150 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15724.97
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15661.15
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=153 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 walk_start 1.00 306.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15597.33
+[Champion] WAR state 115326.00 walk_start 1.00 307.37
+[Champion] WAR state 115326.00 stomp 1.00 307.40
+[Champion] HIT t=309.23 wagdrone_projectile_fx - d=1.1  her=attack act=DUEL_STRIKE weapon=nil hp=110
+[Champion] WAR state 115326.00 walk_start 1.00 310.40
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15533.51
+[Champion] WAR state 115326.00 walk_start 1.00 311.13
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15469.68
+[Champion] WAR state 115326.00 stomp 1.00 312.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=157 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15405.86
+[Champion] HIT t=314.60 wagdrone_projectile_fx - d=1.1  her=attack act=DUEL_STRIKE weapon=nil hp=101
+[Champion] WAR state 115326.00 walk_start 1.00 315.00
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15342.04
+[Champion] WAR state 115326.00 walk_start 1.00 316.20
+[Champion] WAR state 115326.00 walk_stop 1.00 316.33
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15278.22
+[Champion] WAR state 115326.00 stomp 1.00 316.43
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=161 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15214.40
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15150.58
+[Champion] WAR state 115326.00 walk_start 1.00 320.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15086.76
+[Champion] WAR state 115326.00 stomp 1.00 321.07
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=165 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 15022.94
+[Champion] WAR state 115326.00 walk_start 1.00 324.07
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14959.12
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14895.30
+[Champion] WAR state 115326.00 walk_start 1.00 325.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14831.47
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=170 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 walk_start 1.00 326.07
+[Champion] WAR state 115326.00 stomp 1.00 326.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=171 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14767.65
+[Champion] WAR state 115326.00 walk_start 1.00 329.13
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14703.83
+[Champion] HIT t=330.00 wagdrone_projectile_fx - d=1.7  her=attack act=DUEL_STRIKE weapon=nil hp=92
+[Champion] HIT t=330.00 wagdrone_projectile_fx - d=1.3  her=electrocute act=nil weapon=nil hp=83
+[Champion] WAR state 115326.00 walk_start 1.00 330.00
+[Champion] WAR state 115326.00 walk_stop 1.00 330.43
+[Champion] WAR state 115326.00 stomp 1.00 330.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=174 action=WAG_DODGE run=2 target=- day=1
+[Champion] TEMP_MEAL dragonpie 332.00 31.97 0.85
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=175 action=WAG_HEAL run=2 target=dragonpie day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14640.01
+[Champion] WAR state 115326.00 walk_start 1.00 333.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=177 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14576.19
+[Champion] WAR state 115326.00 stomp 1.00 335.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=179 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14512.37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=181 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 walk_start 1.00 338.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=182 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14448.55
+[Champion] WAR state 115326.00 stomp 1.00 340.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=184 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14384.73
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14320.91
+[Champion] WAR state 115326.00 walk_start 1.00 343.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14257.08
+[Champion] WAR state 115326.00 walk_start 1.00 344.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14193.26
+[Champion] WAR state 115326.00 stomp 1.00 344.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=189 action=WAG_DODGE run=2 target=- day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=190 action=WAG_DODGE run=2 target=- day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=191 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 walk_start 1.00 347.97
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14129.44
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14065.62
+[Champion] WAR state 115326.00 walk_start 1.00 349.20
+[Champion] WAR state 115326.00 stomp 1.00 349.40
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=194 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 14001.80
+[Champion] WAR damage 115326.00 wickerbottom -63.82 13937.98
+[Champion] WAR state 115326.00 walk_start 1.00 353.27
+[Champion] WAR damage 115326.00 wickerbottom -63.82 13874.16
+[Champion] WAR state 115326.00 stomp 1.00 354.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=198 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 13810.34
+[Champion] WAR damage 115326.00 wickerbottom -63.82 13746.52
+[Champion] WAR state 115326.00 walk_start 1.00 357.70
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=201 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 13682.70
+[Champion] WAR state 115326.00 stomp 1.00 358.90
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=203 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 13618.87
+[Champion] WAR state 115326.00 walk_start 1.00 361.90
+[Champion] WAR damage 115326.00 wickerbottom -63.82 13555.05
+[Champion] WAR damage 115326.00 wickerbottom -63.82 13491.23
+[Champion] WAR state 115326.00 walk_start 1.00 363.20
+[Champion] WAR state 115326.00 tantrum_pre 1.00 363.33
+[Champion] WAR damage 115326.00 wickerbottom -63.82 13427.41
+[Champion] WAR damage 115326.00 wickerbottom -63.82 13363.59
+[Champion] WAR state 115326.00 tantrum_loop 1.00 364.47
+[Champion] HIT t=365.27 wagboss_robot tantrum_loop d=1.5 tis=0.80 her=attack act=nil weapon=nil hp=118
+[Champion] WAR damage 115326.00 wickerbottom -10.00 13353.59
+[Champion] WAR state 115326.00 tantrum_loop 1.00 365.53
+[Champion] HIT t=365.60 wagdrone_projectile_fx - d=1.7  her=knockbacklanded act=nil weapon=nil hp=109
+[Champion] WAR state 115326.00 tantrum_pst 1.00 366.60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=209 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 13289.77
+[Champion] WAR damage 115326.00 wickerbottom -63.82 13225.95
+[Champion] WAR state 115326.00 leap_pre 1.00 368.67
+[Champion] WAR state 115326.00 leap 1.00 370.73
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=212 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 371.27
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=213 action=WAG_MIND run=2 target=vegstinger day=1
+[Champion] WAR state 115326.00 walk_start 1.00 373.27
+[Champion] WAR damage 115326.00 wickerbottom -63.82 13162.13
+[Champion] WAR state 115326.00 walk_start 1.00 374.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 13098.31
+[Champion] WAR state 115326.00 stomp 1.00 375.10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=216 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 13034.48
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12970.66
+[Champion] WAR state 115326.00 walk_start 1.00 378.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12906.84
+[Champion] WAR state 115326.00 walk_start 1.00 379.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12843.02
+[Champion] WAR state 115326.00 stomp 1.00 379.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=221 action=WAG_DODGE run=2 target=- day=1
+[Champion] HIT t=381.00 wagdrone_rolling run d=1.5  her=run_start act=WAG_DODGE weapon=nil hp=104
+[Champion] HIT t=381.50 wagdrone_projectile_fx - d=1.9  her=run act=DUEL_STRIKE weapon=nil hp=95
+[Champion] HIT t=381.80 wagdrone_rolling run_start d=1.4  her=electrocute act=nil weapon=nil hp=88
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=222 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 walk_start 1.00 382.97
+[Champion] TEMP_MEAL dragonpie 383.30 34.36 0.98
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=223 action=WAG_HEAL run=2 target=dragonpie day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12779.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12715.38
+[Champion] WAR state 115326.00 tantrum_pre 1.00 384.73
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12651.56
+[Champion] WAR state 115326.00 tantrum_loop 1.00 385.87
+[Champion] HIT t=386.67 wagboss_robot tantrum_loop d=3.8 tis=0.80 her=run act=WAG_DODGE weapon=nil hp=119
+[Champion] WAR damage 115326.00 wickerbottom -10.00 12641.56
+[Champion] HIT t=386.77 wagdrone_projectile_fx - d=1.9  her=knockbacklanded act=WAG_DODGE weapon=nil hp=110
+[Champion] WAR state 115326.00 tantrum_loop 1.00 386.93
+[Champion] WAR state 115326.00 tantrum_loop 1.00 388.00
+[Champion] WAR state 115326.00 tantrum_pst 1.00 389.07
+[Champion] HIT t=390.10 wagdrone_rolling run d=1.4  her=attack act=DUEL_STRIKE weapon=nil hp=103
+[Champion] WAR state 115326.00 walk_start 1.00 390.57
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12577.74
+[Champion] WAR state 115326.00 leap_pre 1.00 390.60
+[Champion] HIT t=390.83 wagdrone_rolling run_start d=1.2  her=item_out act=nil weapon=nil hp=95
+[Champion] HIT t=391.57 wagdrone_rolling run_start d=1.2  her=idle act=nil weapon=nil hp=88
+[Champion] HIT t=392.30 wagdrone_rolling run_start d=1.4  her=idle act=nil weapon=nil hp=80
+[Champion] WAR state 115326.00 leap 1.00 392.67
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=228 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 393.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=229 action=WAG_HEAL run=2 target=dragonpie day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12513.92
+[Champion] WAR state 115326.00 walk_start 1.00 395.20
+[Champion] WAR state 115326.00 walk_start 1.00 395.83
+[Champion] HIT t=396.03 wagdrone_projectile_fx - d=1.6  her=attack act=DUEL_STRIKE weapon=nil hp=111
+[Champion] HIT t=396.03 wagdrone_projectile_fx - d=1.4  her=electrocute act=nil weapon=nil hp=102
+[Champion] WAR state 115326.00 walk_stop 1.00 396.60
+[Champion] WAR state 115326.00 stomp 1.00 396.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=231 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12450.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12386.27
+[Champion] WAR state 115326.00 walk_start 1.00 400.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12322.45
+[Champion] WAR state 115326.00 walk_start 1.00 401.07
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12258.63
+[Champion] WAR state 115326.00 leap_pre 1.00 401.30
+[Champion] WAR state 115326.00 leap 1.00 403.37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=236 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 403.90
+[Champion] HIT t=405.53 wagdrone_projectile_fx - d=1.6  her=run act=DUEL_STRIKE weapon=nil hp=93
+[Champion] WAR state 115326.00 walk_start 1.00 405.90
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=237 action=WAG_HEAL run=2 target=dragonpie day=1
+[Champion] WAR state 115326.00 walk_stop 1.00 406.87
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12194.81
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12130.99
+[Champion] WAR state 115326.00 stomp 1.00 407.63
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=240 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12067.17
+[Champion] WAR damage 115326.00 wickerbottom -63.82 12003.35
+[Champion] WAR state 115326.00 walk_start 1.00 411.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 11939.53
+[Champion] HIT t=411.47 wagdrone_projectile_fx - d=1.5  her=attack act=nil weapon=nil hp=116
+[Champion] HIT t=411.47 wagdrone_projectile_fx - d=1.7  her=electrocute act=nil weapon=nil hp=107
+[Champion] WAR state 115326.00 stomp 1.00 412.07
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=244 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 11875.71
+[Champion] WAR damage 115326.00 wickerbottom -63.82 11811.88
+[Champion] WAR state 115326.00 walk_start 1.00 415.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 11748.06
+[Champion] WAR state 115326.00 walk_start 1.00 416.07
+[Champion] WAR damage 115326.00 wickerbottom -63.82 11684.24
+[Champion] WAR state 115326.00 leap_pre 1.00 416.93
+[Champion] WAR state 115326.00 leap 1.00 419.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=249 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 419.53
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=250 action=WAG_MIND run=2 target=vegstinger day=1
+[Champion] HIT t=421.07 wagdrone_projectile_fx - d=1.9  her=run act=DUEL_STRIKE weapon=nil hp=101
+[Champion] WAR state 115326.00 walk_start 1.00 421.53
+[Champion] WAR damage 115326.00 wickerbottom -63.82 11620.42
+[Champion] WAR state 115326.00 walk_start 1.00 423.17
+[Champion] WAR state 115326.00 tantrum_pre 1.00 423.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 11556.60
+[Champion] WAR damage 115326.00 wickerbottom -63.82 11492.78
+[Champion] WAR state 115326.00 tantrum_loop 1.00 424.33
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=254 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 tantrum_loop 1.00 425.40
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=255 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 tantrum_pst 1.00 426.47
+[Champion] HIT t=426.63 wagdrone_projectile_fx - d=1.8  her=run act=DUEL_STRIKE weapon=nil hp=92
+[Champion] HIT t=426.83 wagdrone_rolling run d=1.3  her=electrocute act=nil weapon=nil hp=84
+[Champion] HIT t=427.57 wagdrone_rolling run_start d=1.0  her=electrocute act=nil weapon=nil hp=77
+[Champion] WAR state 115326.00 walk_start 1.00 427.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=256 action=WAG_HEAL run=2 target=dragonpie day=1
+[Champion] WAR state 115326.00 leap_pre 1.00 428.00
+[Champion] HIT t=428.30 wagdrone_rolling run_start d=0.9  her=quickeat act=nil weapon=nil hp=110
+[Champion] HIT t=429.03 wagdrone_rolling run_start d=0.9  her=idle act=nil weapon=nil hp=102
+[Champion] HIT t=429.77 wagdrone_rolling run_start d=0.9  her=idle act=nil weapon=nil hp=94
+[Champion] WAR state 115326.00 leap 1.00 430.07
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=257 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 430.60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=258 action=WAG_HEAL run=2 target=dragonpie day=1
+[Wickerbot] DUEL patch wagboss_robot lunarplanthat 368->830 kits=10->9
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=259 action=DUEL_REPAIR run=2 target=lunarplanthat day=1
+[Champion] WAR state 115326.00 walk_start 1.00 432.60
+[Wickerbot] DUEL patch wagboss_robot armor_lunarplant 368->830 kits=9->8
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=260 action=DUEL_REPAIR run=2 target=armor_lunarplant day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 11428.96
+[Champion] WAR state 115326.00 stomp 1.00 434.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=262 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 11365.14
+[Champion] WAR state 115326.00 walk_start 1.00 437.87
+[Champion] WAR damage 115326.00 wickerbottom -63.82 11301.32
+[Champion] WAR damage 115326.00 wickerbottom -63.82 11237.50
+[Champion] WAR state 115326.00 walk_start 1.00 439.20
+[Champion] WAR state 115326.00 leap_pre 1.00 439.30
+[Champion] WAR state 115326.00 leap 1.00 441.37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=266 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 441.90
+[Champion] WAR damage 115326.00 wickerbottom -63.82 11173.67
+[Champion] WAR state 115326.00 walk_start 1.00 443.90
+[Champion] WAR damage 115326.00 wickerbottom -63.82 11109.85
+[Champion] WAR state 115326.00 walk_start 1.00 445.20
+[Champion] WAR state 115326.00 walk_stop 1.00 445.33
+[Champion] WAR damage 115326.00 wickerbottom -63.82 11046.03
+[Champion] WAR state 115326.00 stomp 1.00 446.07
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=270 action=WAG_DODGE run=2 target=- day=1
+[Champion] HIT t=447.47 wagdrone_projectile_fx - d=1.9  her=run act=DUEL_STRIKE weapon=nil hp=116
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10982.21
+[Champion] WAR state 115326.00 walk_start 1.00 449.53
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10918.39
+[Champion] WAR state 115326.00 walk_start 1.00 450.20
+[Champion] WAR state 115326.00 leap_pre 1.00 450.50
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=273 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 leap 1.00 452.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=274 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 453.10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=275 action=WAG_MIND run=2 target=vegstinger day=1
+[Champion] WAR state 115326.00 walk_start 1.00 455.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10854.57
+[Champion] WAR state 115326.00 walk_start 1.00 455.97
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10790.75
+[Champion] WAR state 115326.00 stomp 1.00 456.83
+[Champion] HIT t=457.20 wagdrone_projectile_fx - d=1.1  her=run act=WAG_DODGE weapon=nil hp=110
+[Champion] HIT t=457.73 wagboss_robot stomp d=3.5 tis=0.90 her=electrocute act=nil weapon=nil hp=85
+[Champion] WAR damage 115326.00 wickerbottom -10.00 10780.75
+[Champion] WAR state 115326.00 walk_start 1.00 459.83
+[Champion] WAR state 115326.00 taunt 1.00 459.83
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=278 action=WAG_HEAL run=2 target=dragonpie day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10716.93
+[Champion] HIT t=462.43 wagdrone_projectile_fx - d=1.4  her=attack act=nil weapon=nil hp=116
+[Champion] WAR state 115326.00 leap_pre 1.00 462.93
+[Champion] WAR state 115326.00 leap 1.00 465.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=280 action=WAG_BLINK run=2 target=orangestaff day=1
+[Champion] WAR state 115326.00 leap_pst 1.00 465.53
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10653.11
+[Champion] WAR state 115326.00 walk_start 1.00 467.53
+[Champion] WAR state 115326.00 walk_stop 1.00 468.27
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10589.28
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10525.46
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10461.64
+[Champion] WAR state 115326.00 stomp 1.00 469.80
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=285 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10397.82
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10334.00
+[Champion] WAR state 115326.00 walk_start 1.00 473.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10270.18
+[Champion] WAR state 115326.00 walk_start 1.00 474.07
+[Champion] WAR state 115326.00 tantrum_pre 1.00 474.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10206.36
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10142.54
+[Champion] WAR state 115326.00 tantrum_loop 1.00 475.37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=291 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 tantrum_loop 1.00 476.43
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=292 action=WAG_DODGE run=2 target=- day=1
+[Champion] WAR state 115326.00 tantrum_pst 1.00 477.50
+[Champion] WAR state 115326.00 walk_start 1.00 479.00
+[Champion] WAR state 115326.00 leap_pre 1.00 479.03
+[Champion] WAR state 115326.00 leap 1.00 481.10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=293 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 481.63
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=294 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] WAR state 115326.00 walk_start 1.00 483.63
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10078.72
+[Champion] WAR damage 115326.00 wickerbottom -63.82 10014.90
+[Champion] WAR state 115326.00 walk_start 1.00 485.20
+[Champion] WAR state 115326.00 stomp 1.00 485.30
+[Champion] WAR damage 115326.00 wickerbottom -63.82 9951.07
+[Champion] WAR damage 115326.00 wickerbottom -63.82 9887.25
+[Champion] WAR state 115326.00 walk_start 1.00 489.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 9823.43
+[Champion] WAR state 115326.00 stomp 1.00 490.07
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=300 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 9759.61
+[Champion] WAR state 115326.00 walk_start 1.00 493.07
+[Champion] WAR damage 115326.00 wickerbottom -63.82 9695.79
+[Champion] WAR damage 115326.00 wickerbottom -63.82 9631.97
+[Champion] WAR blade 115342.00 115326.00 493.57
+[Champion] WAR state 115326.00 walk_start 1.00 494.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 9568.15
+[Champion] WAR state 115326.00 tantrum_pre 1.00 495.07
+[Champion] WAR damage 115326.00 wickerbottom -63.82 9504.33
+[Champion] WAR damage 115326.00 wickerbottom -63.82 9440.51
+[Champion] WAR state 115326.00 tantrum_loop 1.00 496.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=307 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_loop 1.00 497.27
+[Champion] WAR state 115326.00 tantrum_loop 1.00 498.33
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=308 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_pst 1.00 499.40
+[Champion] WAR damage 115326.00 wickerbottom -63.82 9376.68
+[Champion] WAR state 115326.00 walk_start 1.00 500.90
+[Champion] WAR state 115326.00 leap_pre 1.00 500.93
+[Champion] WAR damage 115326.00 wickerbottom -63.82 9312.86
+[Champion] WAR state 115326.00 leap 1.00 503.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=311 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 503.53
+[Champion] HIT t=505.20 wagdrone_rolling run d=1.4  her=run act=DUEL_STRIKE weapon=nil hp=112
+[Champion] WAR state 115326.00 walk_start 1.00 505.53
+[Champion] HIT t=505.93 wagdrone_rolling run_start d=1.3  her=attack act=DUEL_STRIKE weapon=nil hp=104
+[Champion] WAR damage 115326.00 wickerbottom -63.82 9249.04
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=313 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 walk_start 1.00 507.07
+[Champion] WAR state 115326.00 stomp 1.00 507.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=314 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 9185.22
+[Champion] WAR state 115326.00 walk_start 1.00 510.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 9121.40
+[Champion] WAR state 115326.00 walk_start 1.00 510.93
+[Champion] WAR damage 115326.00 wickerbottom -63.82 9057.58
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8993.76
+[Champion] WAR state 115326.00 signal_pre 1.00 511.80
+[Champion] WAR state 115326.00 signal_loop 1.00 513.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=319 action=WAG_BEAM run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 signal_pst 1.00 515.13
+[Champion] WAR state 115326.00 walk_start 1.00 516.30
+[Champion] WAR state 115326.00 missiles_pre 1.00 516.33
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8929.94
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=321 action=WAG_BREAK_LOCK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 missiles_pre2 1.00 517.73
+[Champion] WAR launch 115326.00 21.50 true
+[Champion] WAR state 115326.00 missiles 1.00 518.53
+[Champion] WAR state 115326.00 missiles_idle 1.00 519.23
+[Champion] WAR state 115326.00 missiles_pst 1.00 520.73
+[Champion] WAR state 115326.00 walk_start 1.00 521.80
+[Champion] WAR state 115326.00 leap_pre 1.00 521.83
+[Champion] WAR state 115326.00 leap 1.00 523.90
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=322 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 524.43
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=323 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8866.12
+[Champion] WAR state 115326.00 walk_start 1.00 526.43
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8802.30
+[Champion] WAR state 115326.00 walk_start 1.00 527.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8738.47
+[Champion] WAR state 115326.00 tantrum_pre 1.00 528.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8674.65
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8610.83
+[Champion] WAR state 115326.00 tantrum_loop 1.00 529.23
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=329 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_loop 1.00 530.30
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=330 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_loop 1.00 531.37
+[Champion] WAR state 115326.00 tantrum_pst 1.00 532.43
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8547.01
+[Champion] WAR state 115326.00 walk_start 1.00 533.93
+[Champion] WAR state 115326.00 leap_pre 1.00 533.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=332 action=WAG_DODGE run=2 target=- day=2
+[Champion] HIT t=536.03 wagdrone_projectile_fx - d=0.7  her=idle act=nil weapon=nil hp=98
+[Champion] WAR state 115326.00 leap 1.00 536.03
+[Champion] WAR state 115326.00 leap_pst 1.00 536.57
+[Champion] HIT t=536.70 wagboss_robot leap_pst d=0.0 tis=0.13 her=electrocute act=nil weapon=nil hp=73
+[Champion] WAR damage 115326.00 wickerbottom -10.00 8537.01
+[Champion] HIT t=538.13 wagdrone_rolling run d=1.4  her=knockback_pst act=nil weapon=nil hp=66
+[Champion] WAR state 115326.00 walk_start 1.00 538.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=333 action=WAG_HEAL run=2 target=dragonpie day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=334 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 signal_pre 1.00 540.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8473.19
+[Champion] WAR state 115326.00 signal_loop 1.00 542.37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=336 action=WAG_BEAM run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 signal_pst 1.00 543.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=337 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] WAR state 115326.00 walk_start 1.00 544.73
+[Champion] WAR state 115326.00 leap_pre 1.00 544.77
+[Champion] HIT t=545.33 wagdrone_rolling run d=1.5  her=item_out act=nil weapon=nil hp=101
+[Champion] HIT t=546.07 wagdrone_rolling run_start d=1.3  her=idle act=nil weapon=nil hp=94
+[Champion] HIT t=546.80 wagdrone_rolling run_start d=1.2  her=idle act=nil weapon=nil hp=86
+[Champion] WAR state 115326.00 leap 1.00 546.83
+[Champion] WAR state 115326.00 leap_pst 1.00 547.37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=338 action=WAG_BLINK run=2 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=339 action=WAG_HEAL run=2 target=dragonpie day=2
+[Champion] WAR state 115326.00 walk_start 1.00 549.37
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8409.37
+[Champion] WAR state 115326.00 walk_start 1.00 550.50
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8345.55
+[Champion] WAR state 115326.00 stomp 1.00 551.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=342 action=WAG_DODGE run=2 target=- day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=343 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8281.73
+[Champion] WAR state 115326.00 walk_start 1.00 554.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8217.91
+[Champion] WAR state 115326.00 walk_start 1.00 555.13
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8154.09
+[Champion] WAR state 115326.00 tantrum_pre 1.00 556.00
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8090.26
+[Champion] WAR damage 115326.00 wickerbottom -63.82 8026.44
+[Champion] WAR state 115326.00 tantrum_loop 1.00 557.13
+[Champion] HIT t=557.67 wagdrone_projectile_fx - d=2.0  her=run act=WAG_DODGE weapon=nil hp=116
+[Champion] WAR state 115326.00 tantrum_loop 1.00 558.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=349 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_pst 1.00 559.27
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7962.62
+[Champion] WAR state 115326.00 walk_start 1.00 560.77
+[Champion] WAR state 115326.00 leap_pre 1.00 560.80
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7898.80
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7834.98
+[Champion] WAR state 115326.00 leap 1.00 562.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=353 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 563.40
+[Champion] WAR state 115326.00 walk_start 1.00 565.40
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7771.16
+[Champion] WAR state 115326.00 walk_start 1.00 566.47
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7707.34
+[Champion] HIT t=566.70 wagdrone_projectile_fx - d=0.2  her=attack act=nil weapon=nil hp=107
+[Champion] WAR state 115326.00 stomp 1.00 567.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=356 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7643.52
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7579.70
+[Champion] WAR state 115326.00 walk_start 1.00 570.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7515.87
+[Champion] WAR state 115326.00 walk_start 1.00 571.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7452.05
+[Champion] WAR state 115326.00 signal_pre 1.00 571.97
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7388.23
+[Champion] WAR state 115326.00 signal_loop 1.00 574.10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=362 action=WAG_BEAM run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 signal_pst 1.00 575.30
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=363 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] WAR state 115326.00 walk_start 1.00 576.47
+[Champion] WAR state 115326.00 leap_pre 1.00 576.50
+[Champion] WAR state 115326.00 leap 1.00 578.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=364 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 579.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7324.41
+[Champion] WAR state 115326.00 walk_start 1.00 581.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7260.59
+[Champion] WAR state 115326.00 walk_start 1.00 582.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7196.77
+[Champion] WAR state 115326.00 stomp 1.00 583.07
+[Champion] HIT t=583.43 wagdrone_rolling run d=1.2  her=run act=WAG_DODGE weapon=nil hp=102
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=368 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7132.95
+[Champion] WAR state 115326.00 walk_start 1.00 586.07
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7069.13
+[Champion] WAR state 115326.00 walk_start 1.00 586.93
+[Champion] WAR damage 115326.00 wickerbottom -63.82 7005.31
+[Champion] WAR damage 115326.00 wickerbottom -63.82 6941.49
+[Champion] WAR state 115326.00 tantrum_pre 1.00 587.80
+[Champion] WAR damage 115326.00 wickerbottom -63.82 6877.66
+[Champion] HIT t=588.93 wagdrone_projectile_fx - d=2.0  her=attack act=nil weapon=nil hp=94
+[Champion] WAR state 115326.00 tantrum_loop 1.00 588.93
+[Champion] HIT t=589.73 wagboss_robot tantrum_loop d=1.3 tis=0.80 her=electrocute act=nil weapon=nil hp=88
+[Champion] WAR damage 115326.00 wickerbottom -10.00 6867.66
+[Champion] WAR state 115326.00 tantrum_loop 1.00 590.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=374 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_loop 1.00 591.07
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=375 action=WAG_HEAL run=2 target=dragonpie day=2
+[Champion] WAR state 115326.00 tantrum_pst 1.00 592.13
+[Champion] WAR damage 115326.00 wickerbottom -63.82 6803.84
+[Champion] WAR state 115326.00 walk_start 1.00 593.63
+[Champion] WAR state 115326.00 leap_pre 1.00 593.67
+[Champion] WAR damage 115326.00 wickerbottom -63.82 6740.02
+[Champion] WAR damage 115326.00 wickerbottom -63.82 6676.20
+[Champion] WAR state 115326.00 leap 1.00 595.73
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=379 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 596.27
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=380 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] WAR state 115326.00 walk_start 1.00 598.27
+[Champion] WAR damage 115326.00 wickerbottom -63.82 6612.38
+[Champion] WAR state 115326.00 walk_start 1.00 599.27
+[Champion] WAR damage 115326.00 wickerbottom -63.82 6548.56
+[Champion] WAR state 115326.00 signal_pre 1.00 600.13
+[Champion] WAR damage 115326.00 wickerbottom -63.82 6484.74
+[Champion] WAR state 115326.00 signal_loop 1.00 602.27
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=384 action=WAG_BEAM run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 signal_pst 1.00 603.47
+[Champion] WAR state 115326.00 walk_start 1.00 604.63
+[Champion] WAR state 115326.00 leap_pre 1.00 604.67
+[Champion] WAR damage 115326.00 wickerbottom -63.82 6420.92
+[Champion] WAR damage 115326.00 wickerbottom -63.82 6357.10
+[Champion] WAR state 115326.00 leap 1.00 606.73
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=387 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 607.27
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=388 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] WAR state 115326.00 walk_start 1.00 609.27
+[Champion] WAR damage 115326.00 wickerbottom -63.82 6293.27
+[Champion] WAR state 115326.00 walk_start 1.00 610.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 6229.45
+[Champion] WAR state 115326.00 tantrum_pre 1.00 611.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 6165.63
+[Champion] HIT t=611.70 wagdrone_projectile_fx - d=1.7  her=attack act=nil weapon=nil hp=116
+[Champion] WAR state 115326.00 tantrum_loop 1.00 612.23
+[Champion] HIT t=613.03 wagboss_robot tantrum_loop d=3.6 tis=0.80 her=run act=WAG_DODGE weapon=nil hp=110
+[Champion] WAR damage 115326.00 wickerbottom -10.00 6155.63
+[Champion] WAR state 115326.00 tantrum_loop 1.00 613.30
+[Champion] WAR state 115326.00 tantrum_pst 1.00 614.37
+[Champion] WAR damage 115326.00 wickerbottom -63.82 6091.81
+[Champion] WAR damage 115326.00 wickerbottom -63.82 6027.99
+[Champion] WAR state 115326.00 walk_start 1.00 615.87
+[Champion] WAR state 115326.00 leap_pre 1.00 615.90
+[Champion] WAR damage 115326.00 wickerbottom -63.82 5964.17
+[Champion] WAR damage 115326.00 wickerbottom -63.82 5900.35
+[Champion] WAR state 115326.00 leap 1.00 617.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=396 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 618.50
+[Champion] WAR state 115326.00 walk_start 1.00 620.50
+[Champion] WAR damage 115326.00 wickerbottom -63.82 5836.53
+[Champion] WAR state 115326.00 walk_start 1.00 621.50
+[Champion] WAR damage 115326.00 wickerbottom -63.82 5772.71
+[Champion] WAR state 115326.00 stomp 1.00 622.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=399 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 5708.89
+[Champion] WAR damage 115326.00 wickerbottom -63.82 5645.06
+[Champion] WAR state 115326.00 walk_start 1.00 625.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 5581.24
+[Champion] WAR state 115326.00 walk_start 1.00 626.13
+[Champion] HIT t=626.37 wagdrone_projectile_fx - d=1.4  her=attack act=DUEL_STRIKE weapon=nil hp=101
+[Champion] WAR state 115326.00 walk_stop 1.00 626.53
+[Champion] WAR state 115326.00 missiles_pre 1.00 626.63
+[Champion] WAR state 115326.00 missiles_pre2 1.00 628.03
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=403 action=WAG_BREAK_LOCK run=2 target=orangestaff day=2
+[Champion] WAR launch 115326.00 21.50 true
+[Champion] WAR state 115326.00 missiles 1.00 628.83
+[Champion] WAR state 115326.00 missiles_pst 1.00 629.70
+[Champion] WAR state 115326.00 walk_start 1.00 630.77
+[Champion] WAR state 115326.00 signal_pre 1.00 630.80
+[Champion] WAR state 115326.00 signal_loop 1.00 632.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=404 action=WAG_BEAM run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 signal_pst 1.00 634.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=405 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] WAR state 115326.00 walk_start 1.00 635.30
+[Champion] WAR state 115326.00 leap_pre 1.00 635.33
+[Champion] WAR state 115326.00 leap 1.00 637.40
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=406 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 637.93
+[Champion] WAR damage 115326.00 wickerbottom -63.82 5517.42
+[Champion] WAR state 115326.00 walk_start 1.00 639.93
+[Champion] WAR damage 115326.00 wickerbottom -63.82 5453.60
+[Champion] WAR state 115326.00 walk_start 1.00 641.20
+[Champion] WAR state 115326.00 walk_stop 1.00 641.23
+[Champion] WAR state 115326.00 stomp 1.00 641.60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=409 action=WAG_DODGE run=2 target=- day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=410 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 5389.78
+[Champion] WAR damage 115326.00 wickerbottom -63.82 5325.96
+[Champion] WAR state 115326.00 walk_start 1.00 645.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 5262.14
+[Champion] WAR state 115326.00 leap_pre 1.00 646.07
+[Champion] HIT t=647.73 wagdrone_projectile_fx - d=1.7  her=item_out act=nil weapon=nil hp=95
+[Champion] HIT t=647.73 wagdrone_projectile_fx - d=1.5  her=electrocute act=nil weapon=nil hp=86
+[Champion] WAR state 115326.00 leap 1.00 648.13
+[Champion] WAR state 115326.00 leap_pst 1.00 648.67
+[Champion] HIT t=648.80 wagboss_robot leap_pst d=0.0 tis=0.13 her=quickeat act=WAG_HEAL weapon=nil hp=61
+[Champion] WAR damage 115326.00 wickerbottom -10.00 5252.14
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=413 action=WAG_HEAL run=2 target=dragonpie day=2
+[Champion] WAR state 115326.00 walk_start 1.00 650.67
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=414 action=WAG_HEAL run=2 target=dragonpie day=2
+[Wickerbot] DUEL patch wagboss_robot lunarplanthat 332->830 kits=8->7
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=415 action=DUEL_REPAIR run=2 target=lunarplanthat day=2
+[Champion] WAR state 115326.00 missiles_pre 1.00 652.33
+[Wickerbot] DUEL patch wagboss_robot armor_lunarplant 332->830 kits=7->6
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=416 action=DUEL_REPAIR run=2 target=armor_lunarplant day=2
+[Champion] WAR state 115326.00 missiles_pre2 1.00 653.73
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=417 action=WAG_BREAK_LOCK run=2 target=orangestaff day=2
+[Champion] WAR launch 115326.00 21.50 true
+[Champion] WAR state 115326.00 missiles 1.00 654.53
+[Champion] WAR state 115326.00 missiles_pst 1.00 655.40
+[Champion] WAR state 115326.00 walk_start 1.00 656.47
+[Champion] WAR state 115326.00 leap_pre 1.00 656.50
+[Champion] WAR state 115326.00 leap 1.00 658.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=418 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 659.10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=419 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 5188.32
+[Champion] WAR state 115326.00 walk_start 1.00 661.10
+[Champion] HIT t=661.27 wagdrone_rolling run d=1.5  her=attack act=nil weapon=nil hp=97
+[Champion] WAR state 115326.00 walk_stop 1.00 661.83
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=421 action=WAG_HEAL run=2 target=dragonpie day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=422 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 signal_pre 1.00 662.77
+[Champion] WAR damage 115326.00 wickerbottom -63.82 5124.50
+[Champion] WAR state 115326.00 signal_loop 1.00 664.90
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=424 action=WAG_BEAM run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 signal_pst 1.00 666.10
+[Champion] WAR state 115326.00 walk_start 1.00 667.27
+[Champion] WAR state 115326.00 tantrum_pre 1.00 667.30
+[Champion] WAR damage 115326.00 wickerbottom -63.82 5060.67
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4996.85
+[Champion] WAR state 115326.00 tantrum_loop 1.00 668.43
+[Champion] HIT t=669.23 wagboss_robot tantrum_loop d=2.2 tis=0.80 her=attack act=nil weapon=nil hp=119
+[Champion] WAR damage 115326.00 wickerbottom -10.00 4986.85
+[Champion] WAR state 115326.00 tantrum_loop 1.00 669.50
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=427 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_loop 1.00 670.57
+[Champion] WAR state 115326.00 tantrum_pst 1.00 671.63
+[Champion] WAR state 115326.00 walk_start 1.00 673.13
+[Champion] WAR state 115326.00 missiles_pre 1.00 673.17
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4923.03
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=429 action=WAG_BREAK_LOCK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 missiles_pre2 1.00 674.57
+[Champion] WAR launch 115326.00 21.50 true
+[Champion] WAR state 115326.00 missiles 1.00 675.37
+[Champion] WAR state 115326.00 missiles_pst 1.00 676.23
+[Champion] WAR state 115326.00 walk_start 1.00 677.30
+[Champion] WAR state 115326.00 leap_pre 1.00 677.33
+[Champion] WAR state 115326.00 leap 1.00 679.40
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=430 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 679.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=431 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4859.21
+[Champion] WAR state 115326.00 walk_start 1.00 681.93
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4795.39
+[Champion] WAR state 115326.00 walk_start 1.00 683.10
+[Champion] WAR state 115326.00 walk_stop 1.00 683.30
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4731.57
+[Champion] WAR state 115326.00 stomp 1.00 683.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=435 action=WAG_DODGE run=2 target=- day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=436 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4667.75
+[Champion] WAR state 115326.00 walk_start 1.00 687.30
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4603.93
+[Champion] WAR state 115326.00 walk_start 1.00 688.17
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4540.11
+[Champion] WAR state 115326.00 tantrum_pre 1.00 688.40
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4476.29
+[Champion] WAR state 115326.00 tantrum_loop 1.00 689.53
+[Champion] HIT t=690.33 wagboss_robot tantrum_loop d=1.0 tis=0.80 her=run_start act=WAG_DODGE weapon=nil hp=117
+[Champion] WAR damage 115326.00 wickerbottom -10.00 4466.29
+[Champion] HIT t=690.40 wagdrone_projectile_fx - d=1.8  her=knockbacklanded act=WAG_DODGE weapon=nil hp=108
+[Champion] WAR state 115326.00 tantrum_loop 1.00 690.60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=441 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_loop 1.00 691.67
+[Champion] WAR state 115326.00 tantrum_pst 1.00 692.73
+[Champion] WAR state 115326.00 walk_start 1.00 694.23
+[Champion] WAR state 115326.00 missiles_pre 1.00 694.27
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4402.46
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=443 action=WAG_BREAK_LOCK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 missiles_pre2 1.00 695.67
+[Champion] WAR launch 115326.00 21.50 true
+[Champion] WAR state 115326.00 missiles 1.00 696.47
+[Champion] WAR state 115326.00 missiles_pst 1.00 697.33
+[Champion] WAR state 115326.00 walk_start 1.00 698.40
+[Champion] WAR state 115326.00 signal_pre 1.00 698.43
+[Champion] WAR state 115326.00 signal_loop 1.00 700.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=444 action=WAG_BEAM run=2 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=445 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] WAR state 115326.00 signal_pst 1.00 701.77
+[Champion] WAR state 115326.00 walk_start 1.00 702.93
+[Champion] WAR state 115326.00 leap_pre 1.00 702.97
+[Champion] WAR state 115326.00 leap 1.00 705.03
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=446 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 705.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=447 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] WAR state 115326.00 walk_start 1.00 707.57
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4338.64
+[Champion] WAR state 115326.00 walk_start 1.00 708.53
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4274.82
+[Champion] WAR state 115326.00 walk_start 1.00 709.20
+[Champion] WAR state 115326.00 tantrum_pre 1.00 709.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4211.00
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4147.18
+[Champion] WAR state 115326.00 tantrum_loop 1.00 710.37
+[Champion] HIT t=711.17 wagboss_robot tantrum_loop d=3.5 tis=0.80 her=run act=WAG_DODGE weapon=nil hp=108
+[Champion] WAR damage 115326.00 wickerbottom -10.00 4137.18
+[Champion] HIT t=711.43 wagdrone_projectile_fx - d=0.3  her=knockbacklanded act=WAG_DODGE weapon=nil hp=99
+[Champion] WAR state 115326.00 tantrum_loop 1.00 711.43
+[Champion] WAR state 115326.00 tantrum_loop 1.00 712.50
+[Champion] WAR state 115326.00 tantrum_pst 1.00 713.57
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4073.36
+[Champion] WAR state 115326.00 walk_start 1.00 715.07
+[Champion] WAR damage 115326.00 wickerbottom -63.82 4009.54
+[Champion] WAR state 115326.00 missiles_pre 1.00 715.70
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=454 action=WAG_BREAK_LOCK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 missiles_pre2 1.00 717.10
+[Champion] WAR launch 115326.00 21.50 true
+[Champion] WAR state 115326.00 missiles 1.00 717.90
+[Champion] WAR state 115326.00 missiles_pst 1.00 718.77
+[Champion] WAR state 115326.00 walk_start 1.00 719.83
+[Champion] WAR state 115326.00 leap_pre 1.00 719.87
+[Champion] WAR state 115326.00 leap 1.00 721.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=455 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 722.47
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=456 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3945.72
+[Champion] WAR state 115326.00 walk_start 1.00 724.47
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3881.90
+[Champion] WAR state 115326.00 walk_start 1.00 725.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3818.07
+[Champion] WAR state 115326.00 walk_start 1.00 726.10
+[Champion] WAR state 115326.00 stomp 1.00 726.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=460 action=WAG_DODGE run=2 target=- day=2
+[Champion] HIT t=727.43 wagdrone_projectile_fx - d=1.9  her=run_start act=DUEL_STRIKE weapon=nil hp=93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=461 action=WAG_HEAL run=2 target=dragonpie day=2
+[Champion] WAR state 115326.00 walk_start 1.00 729.13
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3754.25
+[Champion] WAR state 115326.00 walk_start 1.00 730.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3690.43
+[Champion] WAR state 115326.00 signal_pre 1.00 730.97
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3626.61
+[Champion] WAR state 115326.00 signal_loop 1.00 733.10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=465 action=WAG_BEAM run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 signal_pst 1.00 734.30
+[Champion] WAR state 115326.00 walk_start 1.00 735.47
+[Champion] WAR state 115326.00 leap_pre 1.00 735.50
+[Champion] WAR state 115326.00 leap 1.00 737.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=466 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 738.10
+[Champion] BOSS_HEAL wagboss_robot 738.13 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.17 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.20 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.23 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.27 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.30 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.33 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.37 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.40 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.43 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.47 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.50 5.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=467 action=WAG_HEAL run=2 target=dragonpie day=2
+[Champion] BOSS_HEAL wagboss_robot 738.53 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.57 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.60 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.63 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.67 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.70 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.73 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.77 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.80 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.83 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.87 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.90 5.00
+[Champion] BOSS_HEAL wagboss_robot 738.93 5.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=468 action=WAG_HEAL run=2 target=dragonpie day=2
+[Champion] BOSS_HEAL wagboss_robot 738.97 5.00
+[Champion] BOSS_HEAL wagboss_robot 739.00 5.00
+[Champion] BOSS_HEAL wagboss_robot 739.03 5.00
+[Champion] BOSS_HEAL wagboss_robot 739.07 5.00
+[Champion] WAR state 115326.00 walk_start 1.00 740.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3707.79
+[Champion] WAR state 115326.00 missiles_pre 1.00 742.00
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3643.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=471 action=WAG_BREAK_LOCK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 missiles_pre2 1.00 743.40
+[Champion] WAR launch 115326.00 21.50 true
+[Champion] WAR state 115326.00 missiles 1.00 744.20
+[Champion] WAR state 115326.00 missiles_pst 1.00 745.07
+[Champion] WAR state 115326.00 walk_start 1.00 746.13
+[Champion] WAR state 115326.00 leap_pre 1.00 746.17
+[Champion] WAR state 115326.00 leap 1.00 748.23
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=472 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 748.77
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=473 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3580.15
+[Champion] WAR state 115326.00 walk_start 1.00 750.77
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3516.33
+[Champion] WAR state 115326.00 walk_start 1.00 751.87
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3452.51
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3388.69
+[Champion] WAR state 115326.00 stomp 1.00 752.73
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=478 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3324.86
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3261.04
+[Champion] WAR state 115326.00 walk_start 1.00 756.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3197.22
+[Champion] WAR state 115326.00 walk_start 1.00 757.07
+[Champion] WAR state 115326.00 tantrum_pre 1.00 757.17
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3133.40
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3069.58
+[Champion] WAR state 115326.00 tantrum_loop 1.00 758.30
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=484 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_loop 1.00 759.37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=485 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_pst 1.00 760.43
+[Champion] WAR damage 115326.00 wickerbottom -63.82 3005.76
+[Champion] WAR state 115326.00 walk_start 1.00 761.93
+[Champion] WAR state 115326.00 signal_pre 1.00 761.97
+[Champion] WAR state 115326.00 signal_loop 1.00 764.10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=487 action=WAG_BEAM run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 signal_pst 1.00 765.30
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=488 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] WAR state 115326.00 walk_start 1.00 766.47
+[Champion] WAR state 115326.00 missiles_pre 1.00 766.50
+[Champion] WAR state 115326.00 missiles_pre2 1.00 767.90
+[Champion] WAR damage 115326.00 wickerbottom -63.82 2941.94
+[Champion] WAR launch 115326.00 2.08 true
+[Champion] WAR state 115326.00 missiles 1.00 768.70
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=490 action=WAG_BREAK_LOCK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 missiles_pst 1.00 769.57
+[Champion] WAR state 115326.00 walk_start 1.00 770.63
+[Champion] WAR state 115326.00 leap_pre 1.00 770.67
+[Champion] WAR state 115326.00 leap 1.00 772.73
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=491 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 773.27
+[Champion] WAR state 115326.00 walk_start 1.00 775.27
+[Champion] WAR damage 115326.00 wickerbottom -63.82 2878.12
+[Champion] WAR state 115326.00 walk_start 1.00 776.17
+[Champion] WAR damage 115326.00 wickerbottom -63.82 2814.30
+[Champion] WAR state 115326.00 tantrum_pre 1.00 777.03
+[Champion] WAR damage 115326.00 wickerbottom -63.82 2750.47
+[Champion] WAR damage 115326.00 wickerbottom -63.82 2686.65
+[Champion] WAR state 115326.00 tantrum_loop 1.00 778.17
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=496 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_loop 1.00 779.23
+[Champion] HIT t=779.43 wagdrone_projectile_fx - d=1.4  her=run act=WAG_DODGE weapon=nil hp=116
+[Champion] WAR state 115326.00 tantrum_pst 1.00 780.30
+[Champion] WAR damage 115326.00 wickerbottom -63.82 2622.83
+[Champion] WAR damage 115326.00 wickerbottom -63.82 2559.01
+[Champion] WAR state 115326.00 walk_start 1.00 781.80
+[Champion] WAR state 115326.00 leap_pre 1.00 781.83
+[Champion] WAR damage 115326.00 wickerbottom -63.82 2495.19
+[Champion] WAR damage 115326.00 wickerbottom -63.82 2431.37
+[Champion] WAR state 115326.00 leap 1.00 783.90
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=501 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 784.43
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=502 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] HIT t=785.90 wagdrone_projectile_fx - d=1.9  her=run act=DUEL_STRIKE weapon=nil hp=110
+[Champion] WAR state 115326.00 walk_start 1.00 786.43
+[Champion] WAR damage 115326.00 wickerbottom -63.82 2367.55
+[Champion] WAR state 115326.00 walk_start 1.00 787.90
+[Champion] WAR state 115326.00 missiles_pre 1.00 788.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 2303.73
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=505 action=WAG_BREAK_LOCK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 missiles_pre2 1.00 789.50
+[Champion] WAR launch 115326.00 21.50 true
+[Champion] WAR state 115326.00 missiles 1.00 790.30
+[Champion] WAR state 115326.00 missiles_pst 1.00 791.17
+[Champion] WAR state 115326.00 walk_start 1.00 792.23
+[Champion] WAR state 115326.00 signal_pre 1.00 792.27
+[Champion] WAR state 115326.00 signal_loop 1.00 794.40
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=506 action=WAG_BEAM run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 signal_pst 1.00 795.60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=507 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] HIT t=796.43 wagdrone_projectile_fx - d=1.7  her=run act=DUEL_STRIKE weapon=nil hp=104
+[Champion] HIT t=796.47 wagdrone_rolling run d=1.5  her=electrocute act=nil weapon=nil hp=96
+[Champion] WAR state 115326.00 walk_start 1.00 796.77
+[Champion] WAR state 115326.00 leap_pre 1.00 796.80
+[Champion] HIT t=797.20 wagdrone_rolling run_start d=1.4  her=electrocute act=nil weapon=nil hp=89
+[Champion] HIT t=797.93 wagdrone_rolling run_start d=1.3  her=idle act=nil weapon=nil hp=82
+[Champion] HIT t=798.67 wagdrone_rolling run_start d=1.3  her=idle act=nil weapon=nil hp=74
+[Champion] WAR state 115326.00 leap 1.00 798.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=508 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 799.40
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=509 action=WAG_HEAL run=2 target=dragonpie day=2
+[Champion] WAR state 115326.00 walk_start 1.00 801.40
+[Champion] WAR damage 115326.00 wickerbottom -63.82 2239.91
+[Champion] WAR state 115326.00 walk_start 1.00 802.37
+[Champion] WAR damage 115326.00 wickerbottom -63.82 2176.09
+[Champion] WAR state 115326.00 stomp 1.00 803.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=512 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 2112.26
+[Champion] WAR damage 115326.00 wickerbottom -63.82 2048.44
+[Champion] WAR state 115326.00 walk_start 1.00 806.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1984.62
+[Champion] WAR state 115326.00 walk_start 1.00 807.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1920.80
+[Champion] HIT t=807.40 wagdrone_projectile_fx - d=1.2  her=attack act=nil weapon=nil hp=105
+[Champion] WAR state 115326.00 tantrum_pre 1.00 807.97
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1856.98
+[Champion] WAR state 115326.00 tantrum_loop 1.00 809.10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=518 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_loop 1.00 810.17
+[Champion] HIT t=811.17 wagdrone_rolling run d=1.5  her=idle act=nil weapon=nil hp=98
+[Champion] WAR state 115326.00 tantrum_pst 1.00 811.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1793.16
+[Champion] WAR state 115326.00 walk_start 1.00 812.73
+[Champion] WAR state 115326.00 missiles_pre 1.00 812.77
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=520 action=WAG_BREAK_LOCK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 missiles_pre2 1.00 814.17
+[Champion] WAR launch 115326.00 21.50 true
+[Champion] WAR state 115326.00 missiles 1.00 814.97
+[Champion] WAR state 115326.00 missiles_pst 1.00 815.83
+[Champion] WAR state 115326.00 walk_start 1.00 816.90
+[Champion] WAR state 115326.00 leap_pre 1.00 816.93
+[Champion] WAR state 115326.00 leap 1.00 819.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=521 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 819.53
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=522 action=WAG_MIND run=2 target=vegstinger day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1729.34
+[Champion] WAR state 115326.00 walk_start 1.00 821.53
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1665.52
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1601.70
+[Champion] WAR state 115326.00 signal_pre 1.00 823.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1537.87
+[Champion] WAR state 115326.00 signal_loop 1.00 825.33
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=527 action=WAG_BEAM run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 signal_pst 1.00 826.53
+[Champion] WAR state 115326.00 walk_start 1.00 827.70
+[Champion] WAR state 115326.00 stomp 1.00 827.73
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1474.05
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1410.23
+[Champion] WAR state 115326.00 walk_start 1.00 831.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=530 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 missiles_pre 1.00 832.17
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1346.41
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=532 action=WAG_BREAK_LOCK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 missiles_pre2 1.00 833.57
+[Champion] WAR launch 115326.00 21.50 true
+[Champion] WAR state 115326.00 missiles 1.00 834.37
+[Champion] WAR state 115326.00 missiles_pst 1.00 835.23
+[Champion] WAR state 115326.00 walk_start 1.00 836.30
+[Champion] WAR state 115326.00 leap_pre 1.00 836.33
+[Champion] WAR state 115326.00 leap 1.00 838.40
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=533 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 838.93
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1282.59
+[Champion] WAR state 115326.00 walk_start 1.00 840.93
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1218.77
+[Champion] WAR state 115326.00 walk_start 1.00 842.13
+[Champion] WAR state 115326.00 walk_stop 1.00 842.23
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1154.95
+[Champion] WAR state 115326.00 tantrum_pre 1.00 843.00
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1091.13
+[Champion] WAR damage 115326.00 wickerbottom -63.82 1027.31
+[Champion] WAR state 115326.00 tantrum_loop 1.00 844.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=539 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_loop 1.00 845.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=540 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_loop 1.00 846.27
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=541 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_pst 1.00 847.33
+[Champion] WAR damage 115326.00 wickerbottom -63.82 963.49
+[Champion] WAR state 115326.00 walk_start 1.00 848.83
+[Champion] WAR state 115326.00 leap_pre 1.00 848.87
+[Champion] WAR damage 115326.00 wickerbottom -63.82 899.66
+[Champion] HIT t=849.50 wagdrone_projectile_fx - d=1.9  her=attack act=DUEL_STRIKE weapon=nil hp=92
+[Champion] HIT t=849.50 wagdrone_projectile_fx - d=1.3  her=electrocute act=nil weapon=nil hp=82
+[Champion] WAR state 115326.00 leap 1.00 850.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=544 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 851.47
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=545 action=WAG_HEAL run=2 target=dragonpie day=2
+[Champion] WAR damage 115326.00 wickerbottom -63.82 835.84
+[Champion] WAR state 115326.00 walk_start 1.00 853.47
+[Champion] WAR state 115326.00 walk_start 1.00 854.10
+[Champion] WAR damage 115326.00 wickerbottom -63.82 772.02
+[Champion] WAR state 115326.00 walk_start 1.00 854.97
+[Champion] WAR state 115326.00 signal_pre 1.00 855.13
+[Champion] WAR damage 115326.00 wickerbottom -63.82 708.20
+[Champion] HIT t=855.97 wagdrone_rolling run d=1.4  her=run act=WAG_DODGE weapon=nil hp=115
+[Champion] WAR state 115326.00 signal_loop 1.00 857.27
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=549 action=WAG_BEAM run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 signal_pst 1.00 858.47
+[Champion] WAR state 115326.00 walk_start 1.00 859.63
+[Champion] WAR state 115326.00 missiles_pre 1.00 859.67
+[Champion] WAR damage 115326.00 wickerbottom -63.82 644.38
+[Champion] WAR damage 115326.00 wickerbottom -63.82 580.56
+[Champion] WAR state 115326.00 missiles_pre2 1.00 861.07
+[Champion] WAR damage 115326.00 wickerbottom -63.82 516.74
+[Champion] WAR launch 115326.00 2.23 false
+[Champion] WAR state 115326.00 missiles 1.00 861.87
+[Champion] WAR damage 115326.00 wickerbottom -63.82 452.92
+[Champion] WAR damage 115326.00 wickerbottom -63.82 389.10
+[Champion] WAR state 115326.00 missiles_pst 1.00 862.73
+[Champion] WAR damage 115326.00 wickerbottom -63.82 325.27
+[Champion] WAR state 115326.00 walk_start 1.00 863.83
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=556 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 leap_pre 1.00 863.87
+[Champion] HIT t=865.70 wagboss_missile - d=0.9  her=run act=WAG_DODGE weapon=nil hp=100
+[Champion] HIT t=865.80 wagboss_missile - d=0.4  her=hit act=WAG_DODGE weapon=nil hp=85
+[Champion] WAR state 115326.00 leap 1.00 865.93
+[Champion] HIT t=866.07 wagboss_missile - d=0.1  her=run_start act=WAG_DODGE weapon=nil hp=70
+[Champion] WAR state 115326.00 leap_pst 1.00 866.47
+[Champion] HIT t=866.60 wagboss_robot leap_pst d=2.1 tis=0.13 her=run act=WAG_DODGE weapon=nil hp=45
+[Champion] WAR damage 115326.00 wickerbottom -10.00 315.27
+[Champion] WAR state 115326.00 walk_start 1.00 868.47
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=557 action=WAG_HEAL run=2 target=dragonpie day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=558 action=WAG_HEAL run=2 target=dragonpie day=2
+[Champion] WAR state 115326.00 tantrum_pre 1.00 870.13
+[Wickerbot] DUEL patch wagboss_robot lunarplanthat 358->830 kits=6->5
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=559 action=DUEL_REPAIR run=2 target=lunarplanthat day=2
+[Wickerbot] DUEL patch wagboss_robot armor_lunarplant 358->830 kits=5->4
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=560 action=DUEL_REPAIR run=2 target=armor_lunarplant day=2
+[Champion] WAR state 115326.00 tantrum_loop 1.00 871.27
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=561 action=WAG_DODGE run=2 target=- day=2
+[Champion] WAR state 115326.00 tantrum_loop 1.00 872.33
+[Champion] WAR state 115326.00 tantrum_loop 1.00 873.40
+[Champion] HIT t=874.47 wagdrone_projectile_fx - d=0.7  her=run act=DUEL_STRIKE weapon=nil hp=116
+[Champion] WAR state 115326.00 tantrum_pst 1.00 874.47
+[Champion] HIT t=875.07 wagdrone_rolling run d=1.4  her=electrocute act=nil weapon=nil hp=108
+[Champion] WAR damage 115326.00 wickerbottom -63.82 251.45
+[Champion] WAR state 115326.00 leap_pre 1.00 876.47
+[Champion] WAR state 115326.00 leap 1.00 878.53
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=563 action=WAG_BLINK run=2 target=orangestaff day=2
+[Champion] WAR state 115326.00 leap_pst 1.00 879.07
+[Champion] WAR damage 115326.00 wickerbottom -63.82 187.63
+[Champion] WAR state 115326.00 walk_start 1.00 881.07
+[Champion] WAR damage 115326.00 wickerbottom -63.82 123.81
+[Champion] WAR state 115326.00 walk_start 1.00 882.20
+[Champion] WAR damage 115326.00 wickerbottom -63.82 59.99
+[Champion] WAR state 115326.00 walk_stop 1.00 882.43
+[Champion] WAR state 115326.00 missiles_pre 1.00 883.07
+[Champion] WAR death 115326.00 true 883.30
+[Champion] WAR damage 115326.00 wickerbottom -63.82 0.00
+[Champion] WAR state 115326.00 death 1.00 883.30
+[Champion] WAR drop 115326.00 117067.00 gears
+[Champion] DROP wagboss_robot gears 888.60
+[Champion] WAR drop 115326.00 117069.00 transistor
+[Champion] DROP wagboss_robot transistor 888.60
+[Champion] WAR drop 115326.00 117071.00 wagpunk_bits
+[Champion] DROP wagboss_robot wagpunk_bits 888.60
+[Champion] WAR drop 115326.00 117073.00 wagpunk_bits
+[Champion] DROP wagboss_robot wagpunk_bits 888.60
+[Champion] WAR drop 115326.00 117075.00 chesspiece_wagboss_robot_sketch
+[Champion] DROP wagboss_robot chesspiece_wagboss_robot_sketch 888.60
+[Champion] WAR drop 115326.00 117077.00 winter_ornament_plain8
+[Champion] DROP wagboss_robot winter_ornament_plain8 888.60
+[Champion] WAR drop 115326.00 117079.00 winter_ornament_plain10
+[Champion] DROP wagboss_robot winter_ornament_plain10 888.60
+[Champion] WAR drop 115326.00 117081.00 winter_ornament_boss_warbot
+[Champion] DROP wagboss_robot winter_ornament_boss_warbot 888.60
+[Champion] WAR leg 117083.00 117060.00 1.00
+[Champion] WAR leg 117085.00 117060.00 2.00
+[Champion] WAR leg 117084.00 117060.00 3.00
+[Champion] WAR reserve bomb_lunarplant 0.00
+[Champion] WAR reserve vegstinger 0.00
+[Champion] WAR reserve dragonpie 21.00
+[Champion] WAR reserve voidcloth_kit 0.00
+[Champion] WAR reserve orangestaff 15.00
+[Champion] WAR reserve sword_lunarplant 447.00
+[Champion] WAR reserve ruinshat 0.00
+[Champion] WAR reserve armor_voidcloth 0.00
+[Champion] WAR reserve voidclothhat 0.00
+[Champion] WAR reserve lunarplant_kit 4.00
+[Champion] WAR reserve armor_lunarplant 797.00
+[Champion] WAR reserve lunarplanthat 797.00
+[Champion] WAR reserve wormlight 8.00
+[Champion] WAR transition 115326.00 117060.00 16000.00 108.50 888.87
+[Champion] WAR target 117060.00 alterguardian_phase4_lunarrift 16000.00 spawn
+[Champion] PHASE 1.00 2.00 alterguardian_phase4_lunarrift 889 hp=108
+[Champion] WAR state 117060.00 taunt 1.00 891.77
+[Champion] WAR state 117060.00 dash_pre 1.00 894.47
+[Champion] WAR state 117060.00 dash_loop 1.00 896.57
+[Champion] WAR state 117060.00 dash_loop 1.00 897.23
+[Champion] WAR state 117060.00 dash_pst 1.00 897.90
+[Champion] WAR damage 117060.00 wickerbottom -63.82 15936.18
+[Champion] WAR damage 117060.00 wickerbottom -63.82 15872.36
+[Champion] LIGHT wormlight_light 0.93 true 1.63
+[Champion] WAR state 117060.00 walk_start 1.00 900.53
+[Champion] WAR state 117060.00 dash_pre 1.00 900.93
+[Champion] WAR state 117060.00 dash_loop 1.00 903.03
+[Champion] WAR state 117060.00 dash_loop 1.00 903.70
+[Champion] WAR state 117060.00 dash_pst 1.00 904.37
+[Champion] WAR damage 117060.00 wickerbottom -63.82 15808.54
+[Champion] WAR damage 117060.00 wickerbottom -63.82 15744.72
+[Champion] WAR state 117060.00 walk_start 1.00 907.03
+[Champion] WAR state 117060.00 dash_pre 1.00 907.40
+[Champion] WAR state 117060.00 dash_loop 1.00 909.50
+[Champion] WAR state 117060.00 dash_loop 1.00 910.17
+[Champion] WAR state 117060.00 dash_pst 1.00 910.83
+[Champion] WAR damage 117060.00 wickerbottom -63.82 15680.89
+[Champion] WAR damage 117060.00 wickerbottom -63.82 15617.07
+[Champion] WAR state 117060.00 walk_start 1.00 913.53
+[Champion] WAR state 117060.00 dash_pre 1.00 913.87
+[Champion] WAR state 117060.00 dash_loop 1.00 915.97
+[Champion] WAR state 117060.00 dash_loop 1.00 916.63
+[Champion] WAR state 117060.00 dash_pst 1.00 917.30
+[Champion] WAR damage 117060.00 wickerbottom -63.82 15553.25
+[Champion] WAR damage 117060.00 wickerbottom -63.82 15489.43
+[Champion] WAR state 117060.00 walk_start 1.00 920.03
+[Champion] WAR state 117060.00 dash_pre 1.00 920.33
+[Champion] WAR state 117060.00 dash_loop 1.00 922.43
+[Champion] WAR state 117060.00 dash_loop 1.00 923.10
+[Champion] WAR state 117060.00 dash_pst 1.00 923.77
+[Champion] WAR damage 117060.00 wickerbottom -63.82 15425.61
+[Champion] WAR damage 117060.00 wickerbottom -63.82 15361.79
+[Champion] WAR state 117060.00 walk_start 1.00 926.47
+[Champion] WAR state 117060.00 dash_pre 1.00 926.80
+[Champion] WAR state 117060.00 dash_loop 1.00 928.90
+[Champion] WAR state 117060.00 dash_loop 1.00 929.57
+[Champion] WAR state 117060.00 dash_pst 1.00 930.23
+[Champion] WAR damage 117060.00 wickerbottom -63.82 15297.97
+[Champion] WAR damage 117060.00 wickerbottom -63.82 15234.15
+[Champion] WAR state 117060.00 walk_start 1.00 932.93
+[Champion] WAR state 117060.00 dash_pre 1.00 933.27
+[Champion] WAR state 117060.00 dash_loop 1.00 935.37
+[Champion] WAR state 117060.00 dash_loop 1.00 936.03
+[Champion] WAR state 117060.00 dash_pst 1.00 936.70
+[Champion] WAR damage 117060.00 wickerbottom -63.82 15170.33
+[Champion] WAR damage 117060.00 wickerbottom -63.82 15106.51
+[Champion] WAR state 117060.00 walk_start 1.00 939.27
+[Champion] WAR state 117060.00 dash_pre 1.00 939.73
+[Champion] WAR state 117060.00 dash_loop 1.00 941.83
+[Champion] WAR state 117060.00 dash_loop 1.00 942.50
+[Champion] WAR state 117060.00 dash_pst 1.00 943.17
+[Champion] WAR damage 117060.00 wickerbottom -63.82 15042.68
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14978.86
+[Champion] WAR state 117060.00 walk_start 1.00 945.87
+[Champion] WAR state 117060.00 taunt 1.00 946.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=831 action=WAG_LURE run=2 target=orangestaff day=2
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14915.04
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14851.22
+[Champion] WAR state 117060.00 slam 1.00 948.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=835 action=WAG_FLANK run=2 target=orangestaff day=2
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14787.40
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14723.58
+[Champion] WAR state 117060.00 walk_start 1.00 953.07
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14659.76
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14595.94
+[Champion] WAR state 117060.00 walk_start 1.00 953.70
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14532.12
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14468.29
+[Champion] WAR state 117060.00 walk_start 1.00 954.80
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14404.47
+[Champion] WAR state 117060.00 walk_start 1.00 955.30
+[Champion] WAR state 117060.00 dash_pre 1.00 955.80
+[Champion] WAR state 117060.00 dash_loop 1.00 957.90
+[Champion] WAR state 117060.00 dash_loop 1.00 958.57
+[Champion] WAR state 117060.00 dash_pst 1.00 959.23
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14340.65
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14276.83
+[Champion] WAR state 117060.00 walk_start 1.00 961.93
+[Champion] WAR state 117060.00 dash_pre 1.00 962.27
+[Champion] WAR state 117060.00 dash_loop 1.00 964.37
+[Champion] WAR state 117060.00 dash_loop 1.00 965.03
+[Champion] WAR state 117060.00 dash_pst 1.00 965.70
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14213.01
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14149.19
+[Champion] WAR blade 115346.00 117060.00 967.93
+[Champion] WAR state 117060.00 walk_start 1.00 968.37
+[Champion] WAR state 117060.00 taunt 1.00 968.73
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=898 action=WAG_LURE run=2 target=orangestaff day=3
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14085.37
+[Champion] WAR damage 117060.00 wickerbottom -63.82 14021.55
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13957.73
+[Champion] WAR state 117060.00 slam 1.00 971.40
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=903 action=WAG_FLANK run=2 target=orangestaff day=3
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13893.91
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13830.08
+[Champion] WAR state 117060.00 walk_start 1.00 975.60
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13766.26
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13702.44
+[Champion] WAR state 117060.00 walk_start 1.00 976.23
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13638.62
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13574.80
+[Champion] WAR state 117060.00 walk_start 1.00 977.67
+[Champion] WAR state 117060.00 walk_start 1.00 978.17
+[Champion] WAR state 117060.00 dash_pre 1.00 978.33
+[Champion] WAR state 117060.00 dash_loop 1.00 980.43
+[Champion] WAR state 117060.00 dash_loop 1.00 981.10
+[Champion] WAR state 117060.00 dash_pst 1.00 981.77
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13510.98
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13447.16
+[Champion] WAR state 117060.00 walk_start 1.00 984.47
+[Champion] WAR state 117060.00 dash_pre 1.00 984.80
+[Champion] WAR state 117060.00 dash_loop 1.00 986.90
+[Champion] WAR state 117060.00 dash_loop 1.00 987.57
+[Champion] WAR state 117060.00 dash_pst 1.00 988.23
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13383.34
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13319.52
+[Champion] WAR state 117060.00 walk_start 1.00 990.93
+[Champion] WAR state 117060.00 taunt 1.00 991.27
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=972 action=WAG_LURE run=2 target=orangestaff day=3
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13255.69
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13191.87
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13128.05
+[Champion] WAR state 117060.00 slam 1.00 993.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=977 action=WAG_FLANK run=2 target=orangestaff day=3
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13064.23
+[Champion] WAR damage 117060.00 wickerbottom -63.82 13000.41
+[Champion] WAR state 117060.00 walk_start 1.00 998.13
+[Champion] WAR damage 117060.00 wickerbottom -63.82 12936.59
+[Champion] WAR damage 117060.00 wickerbottom -63.82 12872.77
+[Champion] WAR state 117060.00 walk_start 1.00 998.77
+[Champion] WAR damage 117060.00 wickerbottom -63.82 12808.95
+[Champion] WAR damage 117060.00 wickerbottom -63.82 12745.13
+[Champion] WAR state 117060.00 walk_start 1.00 1000.53
+[Champion] WAR state 117060.00 dash_pre 1.00 1000.87
+[Champion] WAR state 117060.00 dash_loop 1.00 1002.97
+[Champion] WAR state 117060.00 dash_loop 1.00 1003.63
+[Champion] WAR state 117060.00 dash_pst 1.00 1004.30
+[Champion] WAR damage 117060.00 wickerbottom -63.82 12681.31
+[Champion] WAR damage 117060.00 wickerbottom -63.82 12617.48
+[Champion] WAR state 117060.00 walk_start 1.00 1006.97
+[Champion] WAR state 117060.00 dash_pre 1.00 1007.33
+[Champion] WAR state 117060.00 dash_loop 1.00 1009.43
+[Champion] WAR state 117060.00 dash_loop 1.00 1010.10
+[Champion] WAR state 117060.00 dash_pst 1.00 1010.77
+[Champion] WAR damage 117060.00 wickerbottom -63.82 12553.66
+[Champion] WAR damage 117060.00 wickerbottom -63.82 12489.84
+[Champion] WAR state 117060.00 walk_start 1.00 1013.50
+[Champion] WAR state 117060.00 taunt 1.00 1013.80
+[Champion] WAR damage 117060.00 wickerbottom -63.82 12426.02
+[Champion] WAR damage 117060.00 wickerbottom -63.82 12362.20
+[Champion] WAR damage 117060.00 wickerbottom -63.82 12298.38
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1055 action=WAG_LURE run=2 target=orangestaff day=3
+[Champion] WAR state 117060.00 slam 1.00 1016.47
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1056 action=WAG_FLANK run=2 target=orangestaff day=3
+[Champion] WAR state 117060.00 walk_start 1.00 1020.67
+[Champion] WAR state 117060.00 dash_pre 1.00 1023.40
+[Champion] WAR state 117060.00 dash_loop 1.00 1025.50
+[Champion] WAR state 117060.00 dash_loop 1.00 1026.17
+[Champion] WAR state 117060.00 dash_pst 1.00 1026.83
+[Champion] WAR damage 117060.00 wickerbottom -63.82 12234.56
+[Champion] WAR damage 117060.00 wickerbottom -63.82 12170.74
+[Champion] WAR damage 117060.00 wickerbottom -63.82 12106.92
+[Champion] WAR state 117060.00 walk_start 1.00 1029.40
+[Champion] WAR state 117060.00 dash_pre 1.00 1029.87
+[Champion] WAR state 117060.00 dash_loop 1.00 1031.97
+[Champion] WAR state 117060.00 dash_loop 1.00 1032.63
+[Champion] WAR state 117060.00 dash_pst 1.00 1033.30
+[Champion] WAR damage 117060.00 wickerbottom -63.82 12043.09
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11979.27
+[Champion] WAR state 117060.00 walk_start 1.00 1036.03
+[Champion] WAR state 117060.00 taunt 1.00 1036.33
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11915.45
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11851.63
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11787.81
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1151 action=WAG_LURE run=2 target=orangestaff day=3
+[Champion] WAR state 117060.00 slam 1.00 1039.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1152 action=WAG_FLANK run=2 target=orangestaff day=3
+[Champion] WAR state 117060.00 walk_start 1.00 1043.20
+[Champion] WAR state 117060.00 dash_pre 1.00 1045.93
+[Champion] WAR state 117060.00 dash_loop 1.00 1048.03
+[Champion] WAR state 117060.00 dash_loop 1.00 1048.70
+[Champion] WAR state 117060.00 dash_pst 1.00 1049.37
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11723.99
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11660.17
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11596.35
+[Champion] WAR state 117060.00 walk_start 1.00 1051.90
+[Champion] WAR state 117060.00 taunt 1.00 1052.40
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1216 action=WAG_LURE run=2 target=orangestaff day=3
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11532.53
+[Champion] WAR state 117060.00 slam 1.00 1055.07
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1219 action=WAG_FLANK run=2 target=orangestaff day=3
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11468.71
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11404.88
+[Champion] WAR state 117060.00 walk_start 1.00 1059.27
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11341.06
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11277.24
+[Champion] WAR state 117060.00 walk_start 1.00 1059.87
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11213.42
+[Champion] WAR state 117060.00 walk_start 1.00 1061.30
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11149.60
+[Champion] WAR state 117060.00 walk_start 1.00 1061.83
+[Champion] WAR state 117060.00 dash_pre 1.00 1062.00
+[Champion] WAR state 117060.00 dash_loop 1.00 1064.10
+[Champion] WAR state 117060.00 dash_loop 1.00 1064.77
+[Champion] WAR state 117060.00 dash_pst 1.00 1065.43
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11085.78
+[Champion] WAR damage 117060.00 wickerbottom -63.82 11021.96
+[Champion] WAR state 117060.00 walk_start 1.00 1068.17
+[Champion] WAR state 117060.00 dash_pre 1.00 1068.47
+[Champion] WAR state 117060.00 dash_loop 1.00 1070.57
+[Champion] WAR state 117060.00 dash_loop 1.00 1071.23
+[Champion] WAR state 117060.00 dash_pst 1.00 1071.90
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10958.14
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10894.32
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10830.50
+[Champion] WAR state 117060.00 walk_start 1.00 1074.73
+[Champion] WAR state 117060.00 taunt 1.00 1074.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1287 action=WAG_LURE run=2 target=orangestaff day=3
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10766.67
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10702.85
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10639.03
+[Champion] WAR state 117060.00 slam 1.00 1077.60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1292 action=WAG_FLANK run=2 target=orangestaff day=3
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10575.21
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10511.39
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10447.57
+[Champion] WAR state 117060.00 walk_start 1.00 1082.27
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10383.75
+[Champion] WAR state 117060.00 walk_start 1.00 1083.60
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10319.93
+[Champion] WAR state 117060.00 walk_start 1.00 1084.13
+[Champion] WAR state 117060.00 supernova 1.00 1084.53
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1306 action=WAG_SHELTER run=2 target=orangestaff day=3
+[Champion] WAR state 117060.00 supernova_charging 1.00 1086.47
+[Champion] WAR state 117060.00 supernova_charging 1.00 1087.13
+[Champion] WAR state 117060.00 supernova_charging 1.00 1087.80
+[Champion] WAR state 117060.00 supernova_charging 1.00 1088.47
+[Champion] WAR state 117060.00 supernova_burst_pre 1.00 1089.13
+[Champion] WAR state 117060.00 supernova_burst_loop 1.00 1089.40
+[Champion] WAR state 117060.00 supernova_burst_loop 1.00 1090.73
+[Champion] WAR state 117060.00 supernova_burst_loop 1.00 1092.07
+[Champion] WAR state 117060.00 supernova_burst_loop 1.00 1093.40
+[Champion] WAR state 117060.00 supernova_burst_pst 1.00 1094.73
+[Champion] WAR state 117060.00 idle_nofaced 1.00 1097.60
+[Champion] WAR state 117060.00 walk_start 1.00 1097.60
+[Champion] WAR state 117060.00 dash_pre 1.00 1097.77
+[Champion] WAR state 117060.00 dash_loop 1.00 1099.87
+[Champion] WAR state 117060.00 dash_loop 1.00 1100.53
+[Champion] WAR state 117060.00 dash_pst 1.00 1101.20
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10256.11
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10192.28
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10128.46
+[Champion] WAR state 117060.00 walk_start 1.00 1103.93
+[Champion] WAR state 117060.00 taunt 1.00 1104.23
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10064.64
+[Champion] WAR damage 117060.00 wickerbottom -63.82 10000.82
+[Champion] WAR damage 117060.00 wickerbottom -63.82 9937.00
+[Champion] WAR damage 117060.00 wickerbottom -63.82 9873.18
+[Champion] WAR damage 117060.00 wickerbottom -63.82 9809.36
+[Champion] WAR state 117060.00 slam 1.00 1106.90
+[Champion] WAR state 117060.00 walk_start 1.00 1111.10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1376 action=WAG_HEAL run=2 target=dragonpie day=3
+[Champion] WAR state 117060.00 taunt 1.00 1113.83
+[Champion] WAR state 117060.00 slam 1.00 1116.50
+[Champion] HIT t=1117.93 alterguardian_phase4_lunarrift slam d=6.4 tis=1.43 her=run act=DUEL_DODGE weapon=nil hp=66
+[Champion] WAR damage 117060.00 wickerbottom -10.00 9799.36
+[Champion] WAR state 117060.00 walk_start 1.00 1120.70
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1377 action=WAG_HEAL run=2 target=dragonpie day=3
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1378 action=WAG_HEAL run=2 target=dragonpie day=3
+[Champion] WAR state 117060.00 walk_stop 1.00 1122.77
+[Champion] WAR state 117060.00 dash_pre 1.00 1123.43
+[Champion] WAR state 117060.00 dash_loop 1.00 1125.53
+[Champion] HIT t=1125.57 alterguardian_phase4_lunarrift dash_loop d=3.9 tis=0.03 her=run act=DUEL_DODGE weapon=nil hp=64
+[Champion] WAR damage 117060.00 wickerbottom -10.00 9789.36
+[Champion] WAR state 117060.00 dash_pst 1.00 1126.20
+[Champion] WAR state 117060.00 taunt 1.00 1129.50
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1436 action=WAG_HEAL run=2 target=dragonpie day=3
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1437 action=WAG_HEAL run=2 target=dragonpie day=3
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1438 action=WAG_HEAL run=2 target=dragonpie day=3
+[Champion] WAR state 117060.00 slam 1.00 1132.17
+[Champion] WAR state 117060.00 walk_start 1.00 1136.37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1439 action=DUEL_HEAL run=2 target=dragonpie day=3
+[Champion] WAR state 117060.00 supernova 1.00 1139.10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1440 action=WAG_HEAL run=2 target=dragonpie day=3
+[Champion] WAR state 117060.00 supernova_charging 1.00 1141.03
+[Champion] WAR state 117060.00 supernova_charging 1.00 1141.70
+[Champion] WAR state 117060.00 supernova_charging 1.00 1142.37
+[Champion] WAR state 117060.00 supernova_charging 1.00 1143.03
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1441 action=WAG_HEAL run=2 target=dragonpie day=3
+[Champion] WAR state 117060.00 supernova_burst_pre 1.00 1143.70
+[Champion] WAR state 117060.00 supernova_burst_loop 1.00 1143.97
+[Champion] WAR state 117060.00 supernova_burst_loop 1.00 1145.30
+[Champion] WAR state 117060.00 supernova_burst_loop 1.00 1146.63
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1442 action=WAG_HEAL run=2 target=dragonpie day=3
+[Champion] WAR state 117060.00 supernova_burst_loop 1.00 1147.97
+[Champion] WAR state 117060.00 supernova_burst_pst 1.00 1149.30
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1443 action=WAG_HEAL run=2 target=dragonpie day=3
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1444 action=DUEL_HEAL run=2 target=dragonpie day=3
+[Champion] WAR state 117060.00 idle_nofaced 1.00 1152.17
+[Champion] WAR state 117060.00 walk_start 1.00 1152.17
+[Champion] WAR state 117060.00 dash_pre 1.00 1152.33
+[Champion] WAR state 117060.00 dash_loop 1.00 1154.43
+[Champion] HIT t=1154.63 alterguardian_phase4_lunarrift dash_loop d=4.1 tis=0.20 her=idle act=nil weapon=nil hp=49
+[Champion] WAR damage 117060.00 wickerbottom -10.00 9779.36
+[Champion] WAR state 117060.00 dash_loop 1.00 1155.10
+[Champion] WAR state 117060.00 dash_pst 1.00 1155.77
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1501 action=WAG_HEAL run=2 target=dragonpie day=3
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1502 action=WAG_HEAL run=2 target=dragonpie day=3
+[Champion] WAR state 117060.00 dash_pre 1.00 1158.90
+[Champion] WAR state 117060.00 dash_loop 1.00 1161.00
+[Champion] HIT t=1161.33 alterguardian_phase4_lunarrift dash_loop d=3.8 tis=0.33 her=talk act=nil weapon=nil hp=5
+[Champion] WAR damage 117060.00 wickerbottom -10.00 9769.36
+[Champion] WAR state 117060.00 dash_loop 1.00 1161.67
+[Wickerbot] COMMIT end alterguardian_phase4_lunarrift stage=2/2 reason=death candidates=1
+[Champion] TRIAL 1.00 boss=wagboss_robot arena=wag_arena scene=autumn hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=true kill_time=- shore_sample=- dark_without_helm=false helm_protection=true native_atrium=false season=autumn phase_start=day phase_end=day precipitation=false defeated=1 required=2 resets=0 adds=false temp_min=22 temp_max=39 outcome=dead phase=2 time=1162 hp_lost=1451 lowest=0 temp_meals=2 food_used=54 food_delta=54 healed=1326 book_uses_delta=0 dark=false   worn=krampus_sack,lunarplanthat,sword_lunarplant kit=gestalt_cage_filled1,gestalt_cage_filled2,gestalt_cage_filled2,gestalt_cage_filled2,gestalt_cage_filled2,gestalt_cage_filled2,gestalt_cage_filled3,armor_lunarplant,sword_lunarplant,sword_lunarplant,sword_lunarplant,orangestaff,orangestaff,orangestaff,orangestaff books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=145 boss_hp=9769 phases=p1=762s/hp772/hits76/given365;p2=273s/hp679/hits4/given101 war_mission=celestial_C101 war_trades=7 war_placed=7 war_core=true war_perimeter=true war_lever=true war_full=true war_inside=true war_kill=true war_successor=true war_rewards=false war_world=false war_legs=3 war_unlock=false war_scion=false lost_by=alterguardian_phase4_lunarrift/dash_loop:95,alterguardian_phase4_lunarrift/slam:32,alterguardian_phase4_lunarrift:553,wagboss_beam_fx:72,wagboss_missile:45,wagboss_robot/leap_pst:75,wagboss_robot/stomp:25,wagboss_robot/tantrum_loop:45,wagdrone_projectile_fx:315,wagdrone_rolling/run:90,wagdrone_rolling/run_start:105 commit=wagboss_robot commit_end=death insert=true/committed/head_kept=true/candidates=1 stomps=0 dealt=hand:16/160,sword_lunarplant:450/28719 steps=WAG_LURE,DUEL_STRIKE,WAG_FLANK,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,WAG_LURE,WAG_FLANK,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,WAG_LURE,WAG_FLANK,DUEL_STRIKE,WAG_LURE,DUEL_STRIKE,WAG_FLANK,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,WAG_LURE,DUEL_STRIKE,WAG_FLANK,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,WAG_SHELTER,DUEL_STRIKE,DUEL_STRIKE,WAG_HEAL,WAG_HEAL,DUEL_HEAL,WAG_HEAL,DUEL_HEAL,WAG_HEAL
+[Champion] SUMMARY trials=1 wins=0
+[Champion] DONE
+[Champion] WAR state 117060.00 dash_pst 1.00 1162.33
+Source f2fddf9ac10fd11f4a6e59c9f9f195bc00034b8577497a976c8122d3a66acbdd
+Audit dead

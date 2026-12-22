@@ -241,7 +241,7 @@ local function linePlan(h,s,rod,committing)
     result.fishingHere,result.targetFish=true,t
     return result
 end
-function Fish.Observe(h,s)
+function Fish.Observe(h,s,choices)
     for v,kind in pairs(Claims.Items()) do
         if kind=="fish" and v:IsValid() and v.fish_def then
             local dest=product(h,s,v.fish_def,v)
@@ -281,15 +281,20 @@ function Fish.Observe(h,s)
             local pt=fish:GetPosition()
             for _,p in ipairs(shore(h,s)) do
                 local d=h.actor:GetPosition():DistSq(p)
-                if (not bestDistance or d<bestDistance) and castable(h,p,pt,range) and safe(h,s,p) then
-                    best=plan(rod,"cast",62,"catch an accessible school for kitchen supplies")
-                    best.point,best.targetFish,bestDistance,best.item=p,fish,d,dest
+                if (choices or not bestDistance or d<bestDistance) and castable(h,p,pt,range) and safe(h,s,p) then
+                    local option=plan(rod,"cast",62,"catch an accessible school for kitchen supplies")
+                    option.point,option.targetFish,option.item=p,fish,dest
+                    if choices then choices[#choices+1]=option end
+                    if not bestDistance or d<bestDistance then best,bestDistance=option,d end
                 end
             end
         end
     end
     local equipped=h.actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
-    if best and equipped~=rod then best.stage="equip" end
+    if best and equipped~=rod then
+        best.stage="equip"
+        for _,p in ipairs(choices or {}) do p.stage="equip" end
+    end
     return best
 end
 function Fish.Work(h,s,chosen)

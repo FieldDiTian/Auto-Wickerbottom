@@ -77,12 +77,26 @@ local function plant(h,s,order,center)
     local safe=function(p) return canStand(h,p) end
     local kinds,carried,stock=seedKinds(h)
     local site,name,waiting,full
-    for _,kind in ipairs(kinds) do
-        local hasWork,isFull
-        site,hasWork,isFull=Farm.OrderSlot(h,s.home,center,radius,kind,safe)
-        if site then name=kind;break end
+    local options,wanted=s.world and {},{}
+    for rank,kind in ipairs(kinds) do
+        local first=options and #options+1
+        local candidate,hasWork,isFull=Farm.OrderSlot(h,s.home,center,radius,kind,safe,options)
+        if options then
+            wanted[kind]=math.min(9,(stock[kind] or 0)-h:reserved(kind))
+            for i=first,#options do
+                options[i].preference=(carried[kind] and 0 or 60)+rank-1
+            end
+        elseif candidate then site,name=candidate,kind;break end
         waiting=waiting or hasWork
         full=full or isFull
+    end
+    if options and #options>0 then
+        local step,status=require("robot/field").Plant(h,s,order,options,wanted)
+        if not step then return status=="budget" and "continue" or false,"rechecking seed and plot" end
+        site,name=step.site,step.site.name
+        if step.kind=="fetch" then
+            return h:fetch(name,step.total,function() return Farm.OrderSlotReady(site,name) end)
+        end
     end
     if not site then
         if waiting then return false,"waiting for safe access to the remaining planting sites","home_access" end
@@ -210,7 +224,13 @@ local function workArea(h,s,order,center)
         local hearth=TheWorld.components.wicker_hearth
         giants.ClaimMarked(hearth,order.id,center,radius)
         if giants.Pending(hearth,order.id) then
-            local plan=giants.Observe(h,center,s.counts,nil,function(_,item) h:needRoom(item) end,nil,nil,order.id)
+            local rows=s.world and {}
+            local plan=giants.Observe(h,center,s.counts,nil,function(_,item) h:needRoom(item) end,nil,nil,order.id,rows)
+            if plan and rows then
+                local status
+                plan,status=require("robot/field").Select(h,s,rows,order)
+                if status=="budget" then return "continue" end
+            end
             if plan then
                 local lighting,why=light(h,plan.tile)
                 if lighting~=nil then return lighting,why end
@@ -254,6 +274,7 @@ local function workArea(h,s,order,center)
         return sample[1],sample[2]
     end
     local v,dist,hasWork,full,waitingForRain
+    local choices={}
     local sampledTiles=kind=="water" and {}
     for _,candidate in ipairs(TheSim:FindEntities(center.x,0,center.z,radius,nil,exclude,
         kind=="harvest" and harvestTags or farmTags)) do
@@ -264,9 +285,17 @@ local function workArea(h,s,order,center)
             local room=kind~="harvest" or candidate.is_oversized or h:canReceive(needed)
             full=full or not room
             local d=h.actor:GetDistanceSqToInst(candidate)
-            if room and (not v or d<dist or d==dist and candidate.GUID<v.GUID)
-                and h:available(candidate) and canStand(h,candidate:GetPosition()) then v,dist=candidate,d end
+            if room and h:available(candidate) and canStand(h,candidate:GetPosition()) then
+                local native=kind=="harvest" and select(2,harvestable(candidate))
+                choices[#choices+1]={entity=candidate,distance=math.sqrt(d),action=kind,native=native and native.id}
+                if not v or d<dist or d==dist and candidate.GUID<v.GUID then v,dist=candidate,d end
+            end
         end
+    end
+    if v and s.world then
+        local chosen,status=require("robot/field").Select(h,s,choices,order)
+        if not chosen then return status=="budget" and "continue" or false,"rechecking marked crops" end
+        v,dist=chosen.entity,chosen.distance^2
     end
     if kind=="harvest" then
         local handled,reason=looseHarvest(h,s,order,center,dist)

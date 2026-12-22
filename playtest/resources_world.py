@@ -44,7 +44,9 @@ WRT.h:SetTarget("dug_grass",1)
 print("[ResourceTest] WILD_GRASS")
 TheSim:SetTimeScale(4)
 """.replace("\n", " "))
-        wait_for(server, log, r"action=STORE_dug_grass", 65)
+        # A single native chest visit can include other stacks. The task
+        # label names only the first one. Verify the actual contents below.
+        wait_for(server, log, r"action=STORE_dug_grass|HOUSEWORK STORE dug_grass x[1-9]", 65)
         command(server, """
 local c=WRT.chest.components.container
 assert(c:Has("dug_grass",1),"the dug tuft never entered home storage")
@@ -53,7 +55,12 @@ WRT.h:SetTarget("charcoal",1)
 print("[ResourceTest] RETURNED_GRASS")
 """.replace("\n", " "))
         wait_for(server, log, r"PICKUP charcoal \+", 55)
+        # The offline fixture has no player to answer a crafting question.
+        # Set up a prior approval only for the recipe exercised below.
         command(server, """
+local resident=TheWorld.components.wicker_survivor
+resident.craftPermissions=resident.craftPermissions or {}
+resident.craftPermissions.treegrowthsolution=1
 WRT.tree=WRT.spawn("oceantree_tall",WRT.p+Vector3(6,0,2))
 WRT.lab=WRT.spawn("researchlab2",WRT.p+Vector3(4,0,-2))
 WRT.give("fig",2,WRT.chest.components.container)

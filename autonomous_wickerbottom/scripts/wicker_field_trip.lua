@@ -20,7 +20,7 @@ local function tripDistance(actor,from,to,night)
     return total
 end
 
-local function homeTrip(h,home,q,product,gain,s)
+local function homeTrip(h,home,q,product,gain,s,range)
     local actor=h.actor
     local p=actor:GetPosition()
     local outward,back=p:Dist(q),home:Dist(q)
@@ -33,13 +33,15 @@ local function homeTrip(h,home,q,product,gain,s)
         and actor.components.hunger:GetPercent()<Hunger.CRITICAL and outward<=96 and
         (p:DistSq(home)>60^2 or lamp>0 or actor.components.hunger:GetPercent()<.18 and outward<=48)
     local knownPond=h.fishedPond
-    local limit=h.foodSearchRange or 48
+    local limit=math.max(h.foodSearchRange or 48,range or 0)
     if knownPond and knownPond:IsValid() and knownPond:GetPosition():DistSq(q)<=9^2 then
         limit=math.max(limit,home:Dist(knownPond:GetPosition())+10)
     end
-    if (not fieldMeal and back>limit) or houndWarning() then return end
+    -- The second result names the refusal for the plan trace.
+    if houndWarning() then return nil,"hound warning" end
+    if not fieldMeal and back>limit then return nil,"beyond the search range" end
     local speed=math.max(.1,actor.components.locomotor:GetRunSpeed())
-    if not harmless(actor,q) then return end
+    if not harmless(actor,q) then return nil,"threat near the point" end
     local reach=product and (product=="green_cap" or product=="blue_cap") and 2 or 1
     local approach=not product and q or outward>reach and q+(p-q)*(reach/outward) or p
     local refuge=h.nightHearth
@@ -51,7 +53,7 @@ local function homeTrip(h,home,q,product,gain,s)
     local needsLitGround=night and lamp<=0
     local outLength=tripDistance(actor,p,approach,needsLitGround)
     local backLength=outLength and tripDistance(actor,approach,edge,needsLitGround)
-    if not backLength then return end
+    if not backLength then return nil,"no clear way there and back" end
     outward,back=math.max(outward,outLength),math.max(back,backLength)
     local arrival=outward/speed+3
     local roundTrip=arrival+back/speed+(refuge and 14 or 4)
@@ -63,7 +65,7 @@ local function homeTrip(h,home,q,product,gain,s)
         end
     else
         local untilDark=s and s.untilDark or require("wicker_light_budget").NightWindow()
-        if roundTrip+3>untilDark then return end
+        if roundTrip+3>untilDark then return nil,"not enough daylight" end
         local temp=actor.components.temperature
         if refuge and TheWorld.state.issummer and temp and temp.rate>0 and temp.delta>0
             and temp:GetCurrent()>=52 and temp:GetCurrent()+temp.delta>=temp.overheattemp then
@@ -77,7 +79,7 @@ local function homeTrip(h,home,q,product,gain,s)
     if foodSeconds<roundTrip then
         -- Only a visible, immediately edible serving may pay for the return.
         -- Blind searching must leave enough hunger to make it home unaided.
-        if not gain or gain<=0 or foodSeconds+gain/rate<roundTrip then return end
+        if not gain or gain<=0 or foodSeconds+gain/rate<roundTrip then return nil,"hunger will not last the trip" end
         local keep=h:reserved(product)
         if keep>0 and (h:counts()[product] or 0)<keep then return end
         if foodSeconds+actor.components.health.currenthealth/math.max(.001,hunger.hurtrate)<=arrival+1 then return end

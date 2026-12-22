@@ -1,5 +1,7 @@
 # 战斗系统方案 / Combat system design
 
+> 旧设计稿中的远程配装已停用。当前以[战斗手册](BOSS_COMBAT.md)和[近战实测](reports/boss-melee-20261217/index.md)为准。Only the Umbral Abomination itself may be targeted with a Hound’s Tooth Blowpipe.
+>
 > 状态：方案稿，尚未实现。分支 `claude/dont-starve-combat-system-cb50c9`。
 > 数据来源：原版脚本（`~/.local/share/dst-scripts/scripts`），每个数字都注明出处。
 

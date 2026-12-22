@@ -1,0 +1,162 @@
+/var/folders/w5/kt6hmxcj2mv8n8_mjht6n19h0000gn/T/wicker-steps-jtwlkw44
+[Steps] SETUP home 147,-162 TEST step on celestial_C003: craft goldenaxe beside researchlab known=false gold=0 twigs=0
+[Wickerbot] MISSION celestial celestial_C001 active focus=celestial_C003 skill=mission_step
+[Wickerbot] STEP celestial_C003#1 craft need: needs goldnugget x2, twigs x4 to make goldenaxe
+[Wickerbot] DECIDE take resources from=- reason=harvest twigs | resources(t2 p0) harvest(t2 p0) explore_frontier(t2 p0)
+[Wickerbot] TASK resources selected cause=harvest twigs confirmed=0 action=- run=1 target=- day=1
+[Steps] t=1 phase=need stage=celestial_C001 focus=celestial_C003 step=1:need task=resources/PICK want=scouting for a base site lab_d=- gold=0 twigs=0 axe=0 | needs goldnugget x2, twigs x4 to make goldenaxe
+[Steps] PASS without the materials the craft step acts on nothing and says what is short | step=need reason=needs goldnugget x2, twigs x4 to make goldenaxe
+[Steps] PASS the recipe's raw materials are published as mission targets | goldnugget=2 twigs=4
+[Steps] GIVEN gold=2 twigs=4
+[Steps] t=2 phase=seek stage=celestial_C001 focus=celestial_C003 step=1:need task=resources/PICK want=scouting for a base site lab_d=- gold=2 twigs=4 axe=0 | needs goldnugget x2, twigs x4 to make goldenaxe
+[Steps] t=3 phase=seek stage=celestial_C001 focus=celestial_C003 step=1:need task=resources/PICK want=scouting for a base site lab_d=- gold=2 twigs=4 axe=0 | needs goldnugget x2, twigs x4 to make goldenaxe
+[Steps] t=4 phase=seek stage=celestial_C001 focus=celestial_C003 step=1:need task=resources/PICK want=scouting for a base site lab_d=- gold=2 twigs=4 axe=0 | needs goldnugget x2, twigs x4 to make goldenaxe
+[Steps] t=5 phase=seek stage=celestial_C001 focus=celestial_C003 step=1:need task=resources/PICK want=scouting for a base site lab_d=- gold=2 twigs=4 axe=0 | needs goldnugget x2, twigs x4 to make goldenaxe
+[Steps] t=6 phase=seek stage=celestial_C001 focus=celestial_C003 step=1:need task=resources/PICK want=scouting for a base site lab_d=- gold=2 twigs=4 axe=0 | needs goldnugget x2, twigs x4 to make goldenaxe
+[Steps] t=7 phase=seek stage=celestial_C001 focus=celestial_C003 step=1:need task=resources/PICK want=scouting for a base site lab_d=- gold=2 twigs=4 axe=0 | needs goldnugget x2, twigs x4 to make goldenaxe
+[Wickerbot] STEP celestial_C003#1 craft explore: find researchlab
+[Wickerbot] TASK resources step cause=native action completed confirmed=1 action=PICK run=1 target=sapling day=1
+[Wickerbot] TASK resources completed cause=goal observed confirmed=1 action=- run=1 target=- day=1
+[Wickerbot] DECIDE take harvest from=resources reason=ripe harvest | harvest(t2 p0) explore_frontier(t2 p0) resources(t1 p0)
+[Wickerbot] TASK harvest selected cause=ripe harvest confirmed=0 action=- run=2 target=- day=1
+[Steps] t=8 phase=seek stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=- gold=2 twigs=5 axe=0 | find researchlab
+[Steps] PASS materials in hand and no station known: an exploration request stands | step=explore want=scouting for a base site reason=find researchlab
+[Steps] NOTE own_request=false
+[Steps] LAB placed from_home=60 home_scene=28 her_d=24 sight=30
+[Steps] t=9 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=23 gold=2 twigs=5 axe=0 | find researchlab
+[Steps] t=10 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=23 gold=2 twigs=5 axe=0 | find researchlab
+[Steps] t=11 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=26 gold=2 twigs=5 axe=0 | find researchlab
+[Steps] t=12 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=29 gold=2 twigs=5 axe=0 | find researchlab
+[Steps] t=13 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=33 gold=2 twigs=5 axe=0 | find researchlab
+[Steps] t=14 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=38 gold=2 twigs=5 axe=0 | find researchlab
+[Steps] t=15 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=43 gold=2 twigs=5 axe=0 | find researchlab
+[Steps] t=16 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=48 gold=2 twigs=5 axe=0 | find researchlab
+[Steps] t=17 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=49 gold=2 twigs=5 axe=0 | find researchlab
+[Wickerbot] TASK harvest step cause=native action completed confirmed=1 action=PICK run=2 target=sapling day=1
+[Wickerbot] TASK harvest completed cause=goal observed confirmed=1 action=- run=2 target=- day=1
+[Wickerbot] TASK harvest selected cause=ripe harvest confirmed=0 action=- run=3 target=- day=1
+[Steps] t=18 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=48 gold=2 twigs=6 axe=0 | find researchlab
+[Steps] t=19 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=48 gold=2 twigs=6 axe=0 | find researchlab
+[Wickerbot] TASK harvest step cause=native action completed confirmed=1 action=PICK run=3 target=sapling day=1
+[Wickerbot] TASK harvest completed cause=goal observed confirmed=1 action=- run=3 target=- day=1
+[Wickerbot] TASK harvest selected cause=ripe harvest confirmed=0 action=- run=4 target=- day=1
+[Steps] t=20 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=45 gold=2 twigs=7 axe=0 | find researchlab
+[Steps] t=21 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=43 gold=2 twigs=7 axe=0 | find researchlab
+[Wickerbot] TASK harvest step cause=native action completed confirmed=1 action=PICK run=4 target=sapling day=1
+[Wickerbot] TASK harvest completed cause=goal observed confirmed=1 action=- run=4 target=- day=1
+[Wickerbot] TASK harvest selected cause=ripe harvest confirmed=0 action=- run=5 target=- day=1
+[Steps] t=22 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=41 gold=2 twigs=8 axe=0 | find researchlab
+[Steps] t=23 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=40 gold=2 twigs=8 axe=0 | find researchlab
+[Wickerbot] TASK harvest step cause=native action completed confirmed=1 action=PICK run=5 target=sapling day=1
+[Wickerbot] TASK harvest completed cause=goal observed confirmed=1 action=- run=5 target=- day=1
+[Wickerbot] TASK harvest selected cause=ripe harvest confirmed=0 action=- run=6 target=- day=1
+[Steps] t=24 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=41 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=25 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=44 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=26 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=48 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=27 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=53 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=28 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=58 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=29 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Wickerbot] TASK harvest step cause=native action completed confirmed=1 action=PICK run=6 target=grass day=1
+[Wickerbot] TASK harvest completed cause=goal observed confirmed=1 action=- run=6 target=- day=1
+[Wickerbot] DECIDE take read_book from=harvest reason=accelerate cutgrass +1 | read_book(t2 p0) harvest(t2 p0) explore_frontier(t2 p0) resources(t1 p0)
+[Wickerbot] TASK read_book selected cause=accelerate cutgrass +1 confirmed=0 action=- run=7 target=- day=1
+[Steps] t=30 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=read_book/READ want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=31 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=read_book/READ want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Wickerbot] TASK read_book step cause=native action completed confirmed=1 action=READ run=7 target=book_gardening day=1
+[Wickerbot] TASK read_book waiting cause=waiting for book_gardening to affect targets confirmed=1 action=- run=7 target=- day=1
+[Steps] t=32 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=33 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=34 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=35 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=36 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=37 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=38 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=39 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=40 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=41 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=42 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=43 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Wickerbot] TASK read_book book_result cause=book_gardening observed=1 uses=4.00->3.00 sanity=217.0->184.0 confirmed=1 action=- run=- target=- day=1
+[Wickerbot] TASK read_book completed cause=book_gardening affected 1 observed targets or world conditions confirmed=1 action=- run=7 target=- day=1
+[Steps] t=44 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=45 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=46 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=47 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=48 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=49 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=50 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=51 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=nil/nil want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Wickerbot] DECIDE take harvest_book from=read_book reason=harvest cutgrass for home stock | harvest_book(t2 p0) harvest(t2 p0) settle_base(t2 p0) explore_frontier(t2 p0) resources(t1 p0)
+[Wickerbot] TASK harvest_book selected cause=harvest cutgrass for home stock confirmed=0 action=- run=8 target=- day=1
+[Steps] t=52 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest_book/PICK_GROWN want=scouting for a base site lab_d=59 gold=2 twigs=9 axe=0 | find researchlab
+[Wickerbot] TASK harvest_book book_harvest_result cause=no matching ripe plants or loose supplies remain confirmed=1 action=- run=- target=- day=1
+[Wickerbot] TASK harvest_book step cause=native action completed confirmed=1 action=PICK_GROWN run=8 target=grass day=1
+[Wickerbot] TASK harvest_book completed cause=book harvest rechecked against stock and ripe targets confirmed=1 action=- run=8 target=- day=1
+[Wickerbot] DECIDE take harvest from=harvest_book reason=ripe harvest | harvest(t2 p0) settle_base(t2 p0) explore_frontier(t2 p0) resources(t1 p0)
+[Wickerbot] TASK harvest selected cause=ripe harvest confirmed=0 action=- run=9 target=- day=1
+[Steps] t=53 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=60 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=54 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=64 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=55 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=69 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=56 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=74 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=57 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=79 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=58 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=80 gold=2 twigs=9 axe=0 | find researchlab
+[Wickerbot] TASK harvest step cause=native action completed confirmed=1 action=PICK run=9 target=grass day=1
+[Wickerbot] TASK harvest completed cause=goal observed confirmed=1 action=- run=9 target=- day=1
+[Wickerbot] TASK harvest selected cause=ripe harvest confirmed=0 action=- run=10 target=- day=1
+[Steps] t=59 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=84 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=60 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=84 gold=2 twigs=9 axe=0 | find researchlab
+[Wickerbot] TASK harvest step cause=native action completed confirmed=1 action=PICK run=10 target=grass day=1
+[Wickerbot] TASK harvest completed cause=goal observed confirmed=1 action=- run=10 target=- day=1
+[Wickerbot] TASK harvest selected cause=ripe harvest confirmed=0 action=- run=11 target=- day=1
+[Steps] t=61 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=84 gold=2 twigs=9 axe=0 | find researchlab
+[Wickerbot] TASK harvest step cause=native action completed confirmed=1 action=PICK run=11 target=grass day=1
+[Wickerbot] TASK harvest completed cause=goal observed confirmed=1 action=- run=11 target=- day=1
+[Wickerbot] TASK harvest selected cause=ripe harvest confirmed=0 action=- run=12 target=- day=1
+[Steps] t=62 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=81 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=63 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=75 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=64 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=69 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=65 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=63 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=66 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=57 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=67 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=50 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=68 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=44 gold=2 twigs=9 axe=0 | find researchlab
+[Steps] t=69 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=harvest/PICK want=scouting for a base site lab_d=40 gold=2 twigs=9 axe=0 | find researchlab
+[Wickerbot] TASK harvest step cause=native action completed confirmed=1 action=PICK run=12 target=sapling day=1
+[Wickerbot] TASK harvest completed cause=goal observed confirmed=1 action=- run=12 target=- day=1
+[Wickerbot] DECIDE take explore_frontier from=harvest reason=scouting for a base site | explore_frontier(t2 p0) resources(t1 p0)
+[Wickerbot] TASK explore_frontier selected cause=scouting for a base site confirmed=0 action=- run=13 target=- day=1
+[Steps] t=70 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=explore_frontier/EXPLORE want=scouting for a base site lab_d=39 gold=2 twigs=10 axe=0 | find researchlab
+[Steps] t=71 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=explore_frontier/EXPLORE want=scouting for a base site lab_d=33 gold=2 twigs=10 axe=0 | find researchlab
+[Steps] t=72 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=explore_frontier/EXPLORE want=scouting for a base site lab_d=27 gold=2 twigs=10 axe=0 | find researchlab
+[Steps] t=73 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=explore_frontier/EXPLORE want=scouting for a base site lab_d=21 gold=2 twigs=10 axe=0 | find researchlab
+[Steps] t=74 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=explore_frontier/EXPLORE want=scouting for a base site lab_d=16 gold=2 twigs=10 axe=0 | find researchlab
+[Steps] t=75 phase=make stage=celestial_C001 focus=celestial_C003 step=1:explore task=explore_frontier/EXPLORE want=scouting for a base site lab_d=12 gold=2 twigs=10 axe=0 | find researchlab
+[Wickerbot] STEP celestial_C003#1 craft approach: stand beside the researchlab to make goldenaxe
+[Wickerbot] MISSION fact seen researchlab shard=surface
+[Wickerbot] TASK explore_frontier step cause=native action completed confirmed=1 action=EXPLORE run=13 target=- day=1
+[Wickerbot] TASK explore_frontier unavailable cause=no executable action confirmed=1 action=- run=13 target=- day=1
+[Wickerbot] DECIDE take mission_step from=explore_frontier reason=stand beside the researchlab to make goldenaxe | explore_frontier(t2 p0 cont) mission_step(t2 p0) settle_base(t2 p0) resources(t1 p0)
+[Wickerbot] TASK mission_step selected cause=stand beside the researchlab to make goldenaxe confirmed=0 action=- run=14 target=- day=1
+[Steps] t=76 phase=make stage=celestial_C001 focus=celestial_C003 step=1:approach task=mission_step/STEP_WALK want=scouting for a base site lab_d=11 gold=2 twigs=10 axe=0 | stand beside the researchlab to make goldenaxe
+[Steps] t=77 phase=make stage=celestial_C001 focus=celestial_C003 step=1:approach task=mission_step/STEP_WALK want=scouting for a base site lab_d=5 gold=2 twigs=10 axe=0 | stand beside the researchlab to make goldenaxe
+[Wickerbot] STEP celestial_C003#1 craft craft: make goldenaxe
+[Wickerbot] TASK mission_step step cause=native action completed confirmed=1 action=STEP_WALK run=14 target=- day=1
+[Steps] t=78 phase=make stage=celestial_C001 focus=celestial_C003 step=1:craft task=mission_step/craft_goldenaxe want=scouting for a base site lab_d=1 gold=2 twigs=10 axe=0 | make goldenaxe
+[Wickerbot] TASK mission_step step cause=native action completed confirmed=2 action=craft_goldenaxe run=14 target=goldenaxe day=1
+[Wickerbot] TASK mission_step completed cause=mission step settled or waiting confirmed=2 action=- run=14 target=- day=1
+[Wickerbot] DECIDE take explore_frontier from=mission_step reason=scouting for a base site | explore_frontier(t2 p0 cont) settle_base(t2 p0 no) resources(t1 p0 no)
+[Wickerbot] TASK explore_frontier resumed cause=no executable action confirmed=1 action=- run=13 target=- day=1
+[Steps] t=79 phase=make stage=celestial_C001 focus=celestial_C003 step=nil:complete task=explore_frontier/EXPLORE want=scouting for a base site lab_d=2 gold=0 twigs=6 axe=1 | every step is met; the node's own criterion decides
+[Steps] PASS the vanilla craft made the Luxury Axe | axe=1
+[Steps] FAIL the recipe's ingredients were consumed | gold 2 -> 0, twigs 4 -> 6
+[Steps] PASS she walked up to the station from outside its range | set down at d=24, range=4, walk=true beside=true
+[Steps] PASS the vanilla builder took the station as its prototyper
+[Steps] PASS the recipe was prototyped at the station, as vanilla does
+[Steps] PASS the work ran as the mission_step task
+[Steps] PASS the step's own rule ended the step | step=complete reason=every step is met; the node's own criterion decides
+[Steps] RESULT fail checks=10
+[Steps] DONE
+LOG PASS MISSION fact seen researchlab shard=surface
+LOG PASS STEP celestial_C003#1 craft approach: stand beside the researchlab to make goldenaxe
+LOG PASS STEP celestial_C003#1 craft craft: make goldenaxe
+/var/folders/w5/kt6hmxcj2mv8n8_mjht6n19h0000gn/T/wicker-steps-jtwlkw44/summary.txt
+FAIL

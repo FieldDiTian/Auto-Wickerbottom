@@ -82,7 +82,7 @@ local function eligible(h,s,seconds,mayPack)
     if provision and (provision.kind=="ready" or mayPack and provision.kind=="fetch") then return true end
     return false,"insufficient carried food"
 end
-local function frontier(h,base,only,s)
+local function frontier(h,base,only,s,choices)
     local best,score
     local affordable={}
     for id,n in pairs(only and {[only]=base.nodes[only]} or base.nodes) do
@@ -98,6 +98,9 @@ local function frontier(h,base,only,s)
                 local reserve=only and n.depth+2 or 2*(n.depth+1)
                 if affordable[reserve]==nil then affordable[reserve]=eligible(h,s,budget(s,reserve),not only) end
                 local value=e.hint*10+(dir==base.heading and 5 or 0)+math.min(n.depth,100)*.02
+                if choices and affordable[reserve] then
+                    choices[#choices+1]={from=id,dir=dir,i=e.i,j=e.j,hint=value}
+                end
                 if affordable[reserve] and (not best or value>score or value==score and (id.."/"..dir)<(best.from.."/"..best.dir)) then
                     best,score={from=id,dir=dir,i=e.i,j=e.j},value
                 end
@@ -212,16 +215,24 @@ function Search.Observe(h,s,needsGold)
     end
     if base.retry and clock()<base.retry then return end
     inspect(h,base,base.nodes["0,0"])
-    local target=frontier(h,base,nil,s)
-    if not target then return end
-    local route=path(base,target)
-    if at:DistSq(position(base,0,0))>4 then table.insert(route,1,"0,0") end
-    local seconds=budget(s,2*#route)
-    if not eligible(h,s,seconds,true) then return end
-    local first=base.nodes[route[1]] or target
-    local out=plan("start",position(base,first.i,first.j),at,seconds)
-    out.target,out.base,out.goalID,out.route=target,homeID,route[1],route
-    return out
+    local choices={}
+    if not frontier(h,base,nil,s,choices) then return end
+    s.scoutOptions={}
+    local best
+    for _,target in ipairs(choices) do
+        local route=path(base,target)
+        if at:DistSq(position(base,0,0))>4 then table.insert(route,1,"0,0") end
+        local seconds=budget(s,2*#route)
+        if eligible(h,s,seconds,true) then
+            local first=base.nodes[route[1]] or target
+            local out=plan("start",position(base,first.i,first.j),at,seconds)
+            out.target,out.base,out.goalID,out.route=target,homeID,route[1],route
+            out.frontier=position(base,target.i,target.j)
+            s.scoutOptions[#s.scoutOptions+1]=out
+            if not best or target.hint>best.target.hint then best=out end
+        end
+    end
+    return best
 end
 
 function Search.Work(h,s,p)

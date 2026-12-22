@@ -1,0 +1,1504 @@
+## twins_1934690794
+World generated on build 768513 with save version: 5.27, using seed: 1934690794
+[Champion] ARENA twins night surface autumn night -146.00 284.00
+[Champion] BOX order 117178.00 116970.00 summon_twins 1.00 false
+[Champion] BOX trade 117178.00 116970.00 nightmarefuel true
+[Wickerbot] TASK player_order step cause=native action completed confirmed=1 action=TERRARIUM_FUEL run=2 target=terrarium day=1
+[Champion] BOX on 117178.00 116970.00 1.00 true
+[Wickerbot] TASK player_order step cause=native action completed confirmed=2 action=TERRARIUM_ON run=2 target=terrarium day=1
+[Wickerbot] COMMIT route	twinofterror1	direct	-136.00081990817	277.36551452702
+[Wickerbot] COMMIT bind twinofterror1 stage=1/1
+[Champion] BOX target 117183.00 twinofterror1 10000.00 10000.00
+[Champion] PHASE 1.00 1.00 twinofterror1 17 hp=125
+[Champion] BOX target 117185.00 twinofterror2 10000.00 10000.00
+[Champion] PHASE 1.00 1.00 twinofterror2 17 hp=125
+[Champion] TERRARIUM 117178.00 twins 117182.00 117183.00 117185.00 16.87
+[Champion] SWARM t=16.9 awake=0 asleep=0 close=0 helm=830
+[Champion] EYE 117185.00 arrive 16.93 10000.00
+[Champion] SWARM t=19.0 awake=0 asleep=0 close=0 helm=830
+[Champion] SWARM t=21.1 awake=0 asleep=0 close=0 helm=830
+[Champion] EYE 117183.00 taunt 21.60 10000.00
+[Champion] EYE 117185.00 taunt 21.93 10000.00
+[Champion] BOX hit 117183.00 wickerbottom 9940.63
+[Champion] BOX hit 117183.00 wickerbottom 9881.25
+[Champion] SWARM t=23.3 awake=0 asleep=0 close=0 helm=830
+[Champion] BOX hit 117183.00 wickerbottom 9821.88
+[Champion] EYE 117183.00 idle 23.60 9821.88
+[Champion] EYE 117183.00 charge_pre 23.63 9821.88
+[Champion] EYE 117185.00 idle 23.93 10000.00
+[Champion] EYE 117185.00 walk_start 24.17 10000.00
+[Champion] EYE 117185.00 walk 24.50 10000.00
+[Champion] EYE 117185.00 charge_pre 24.63 10000.00
+[Champion] EYE 117183.00 charge_loop 24.73 9821.88
+[Champion] SWARM t=25.4 awake=0 asleep=0 close=0 helm=830
+[Champion] EYE 117183.00 charge_pst 25.73 9821.88
+[Champion] EYE 117185.00 charge_loop 25.73 10000.00
+[Champion] EYE 117185.00 charge_pst 26.13 10000.00
+[Champion] EYE 117183.00 taunt 26.57 9821.88
+[Champion] EYE 117185.00 taunt 26.97 10000.00
+[Champion] SWARM t=27.5 awake=0 asleep=0 close=0 helm=830
+[Champion] BOX hit 117183.00 wickerbottom 9762.50
+[Champion] BOX hit 117183.00 wickerbottom 9703.13
+[Champion] EYE 117183.00 idle 28.57 9703.13
+[Champion] EYE 117183.00 spawnminieyes 28.63 9703.13
+[Champion] EYE 117185.00 spawnminieyes 28.97 10000.00
+[Champion] EYE 117185.00 idle 28.97 10000.00
+[Champion] BOX hit 117183.00 wickerbottom 9643.76
+[Champion] SWARM t=29.7 awake=0 asleep=0 close=0 helm=830
+[Champion] EYE 117183.00 charge_pre 30.13 9643.76
+[Champion] EYE 117185.00 idle 30.50 10000.00
+[Champion] EYE 117183.00 charge_loop 31.23 9643.76
+[Champion] EYE 117185.00 charge_pre 31.63 10000.00
+[Champion] SWARM t=31.8 awake=0 asleep=0 close=0 helm=830
+[Champion] EYE 117183.00 charge_pst 32.23 9643.76
+[Champion] EYE 117185.00 charge_loop 32.73 10000.00
+[Champion] EYE 117183.00 taunt 33.07 9643.76
+[Champion] EYE 117185.00 charge_pst 33.13 10000.00
+[Champion] SWARM t=33.9 awake=0 asleep=0 close=0 helm=830
+[Champion] EYE 117185.00 taunt 33.97 10000.00
+[Champion] EYE 117183.00 spawnminieyes 35.07 9643.76
+[Champion] EYE 117183.00 idle 35.07 9643.76
+[Champion] BOX hit 117183.00 wickerbottom 9584.45
+[Champion] BOX hit 117183.00 wickerbottom 9525.13
+[Champion] EYE 117185.00 idle 35.97 10000.00
+[Champion] SWARM t=36.1 awake=0 asleep=0 close=0 helm=830
+[Champion] EYE 117183.00 charge_pre 36.13 9525.13
+[Champion] EYE 117185.00 charge_pre 36.13 10000.00
+[Champion] EYE 117183.00 charge_loop 37.23 9525.13
+[Champion] EYE 117185.00 charge_loop 37.23 10000.00
+[Champion] EYE 117185.00 charge_pst 37.63 10000.00
+[Champion] SWARM t=38.2 awake=0 asleep=0 close=0 helm=830
+[Champion] EYE 117183.00 charge_pst 38.23 9525.13
+[Champion] BOX hit 117185.00 wickerbottom 9940.69
+[Champion] EYE 117185.00 idle 38.47 9940.69
+[Champion] EYE 117185.00 charge_pre 38.63 9940.69
+[Champion] EYE 117183.00 taunt 39.07 9525.13
+[Champion] EYE 117185.00 charge_loop 39.73 9940.69
+[Champion] EYE 117185.00 charge_pst 40.13 9940.69
+[Champion] SWARM t=40.3 awake=0 asleep=0 close=0 helm=830
+[Champion] EYE 117185.00 taunt 40.97 9940.69
+[Champion] EYE 117183.00 spawnminieyes 41.07 9525.13
+[Champion] EYE 117183.00 idle 41.07 9525.13
+[Champion] BOX hit 117183.00 wickerbottom 9465.89
+[Champion] BOX hit 117183.00 wickerbottom 9406.64
+[Champion] EYE 117183.00 charge_pre 42.13 9406.64
+[Champion] SWARM t=42.5 awake=0 asleep=0 close=0 helm=830
+[Champion] EYE 117185.00 spawnminieyes 42.97 9940.69
+[Champion] EYE 117185.00 idle 42.97 9940.69
+[Champion] EYE 117183.00 charge_loop 43.23 9406.64
+[Champion] EYE 117185.00 charge_pre 44.13 9940.69
+[Champion] EYE 117183.00 charge_pst 44.23 9406.64
+[Champion] SWARM t=44.6 awake=0 asleep=0 close=0 helm=830
+[Champion] EYE 117183.00 taunt 45.07 9406.64
+[Champion] EYE 117185.00 charge_loop 45.23 9940.69
+[Champion] EYE 117185.00 charge_pst 45.63 9940.69
+[Champion] EYE 117185.00 idle 46.47 9940.69
+[Champion] EYE 117185.00 focustarget 46.63 9940.69
+[Champion] SWARM t=46.7 awake=1 asleep=0 close=0 helm=830
+[Champion] EYE 117183.00 idle 47.07 9406.64
+[Champion] EYE 117183.00 charge_pre 47.13 9406.64
+[Champion] EYE 117183.00 charge_loop 48.23 9406.64
+[Champion] EYE 117185.00 idle 48.63 9940.69
+[Champion] EYE 117185.00 walk_start 48.63 9940.69
+[Champion] SWARM t=48.9 awake=1 asleep=0 close=1 helm=830
+[Champion] EYE 117185.00 walk 48.97 9940.69
+[Champion] EYE 117183.00 charge_pst 49.23 9406.64
+[Champion] EYE 117185.00 charge_pre 49.63 9940.69
+[Champion] EYE 117183.00 idle 50.07 9406.64
+[Champion] EYE 117183.00 spawnminieyes 50.13 9406.64
+[Champion] EYE 117185.00 charge_loop 50.73 9940.69
+[Champion] SWARM t=51.0 awake=3 asleep=0 close=1 helm=830
+[Champion] EYE 117185.00 charge_pst 51.13 9940.69
+[Champion] HIT t=51.53 eyeofterror_mini attack d=1.9  her=run act=TWIN_APPROACH weapon=nil hp=123
+[Champion] EYE 117183.00 focustarget 51.63 9406.64
+[Champion] EYE 117185.00 taunt 51.97 9940.69
+[Champion] BOX hit 117183.00 wickerbottom 9347.45
+[Champion] SWARM t=53.1 awake=3 asleep=0 close=0 helm=822
+[Champion] BOX hit 117183.00 wickerbottom 9288.27
+[Champion] EYE 117183.00 idle 53.63 9288.27
+[Champion] EYE 117185.00 idle 53.97 9940.69
+[Champion] EYE 117183.00 charge_pre 54.13 9288.27
+[Champion] EYE 117185.00 charge_pre 54.13 9940.69
+[Champion] EYE 117183.00 charge_loop 55.23 9288.27
+[Champion] EYE 117185.00 charge_loop 55.23 9940.69
+[Champion] SWARM t=55.3 awake=3 asleep=0 close=0 helm=822
+[Champion] EYE 117185.00 charge_pst 55.63 9940.69
+[Champion] EYE 117183.00 charge_pst 56.23 9288.27
+[Champion] EYE 117185.00 taunt 56.47 9940.69
+[Champion] HIT t=56.73 eyeofterror_mini attack d=2.2  her=play_flute act=DUEL_CALM weapon=nil hp=121
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=25 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] HIT t=57.07 eyeofterror_mini attack d=2.0  her=run_start act=TWIN_APPROACH weapon=nil hp=119
+[Champion] EYE 117183.00 idle 57.07 9288.27
+[Champion] EYE 117183.00 charge_pre 57.13 9288.27
+[Champion] SWARM t=57.4 awake=4 asleep=0 close=2 helm=805
+[Champion] EYE 117183.00 charge_loop 58.23 9288.27
+[Champion] EYE 117185.00 idle 58.47 9940.69
+[Champion] EYE 117185.00 charge_pre 58.63 9940.69
+[Champion] EYE 117183.00 charge_pst 59.23 9288.27
+[Champion] SWARM t=59.5 awake=5 asleep=0 close=0 helm=805
+[Champion] EYE 117185.00 charge_loop 59.73 9940.69
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=26 action=DUEL_REGEN run=3 target=jellybean day=1
+[Champion] BOX regen 59.97 true
+[Champion] EYE 117183.00 idle 60.07 9288.27
+[Champion] EYE 117185.00 charge_pst 60.13 9940.69
+[Champion] EYE 117183.00 walk_start 60.17 9288.27
+[Champion] HIT t=60.30 eyeofterror_mini attack d=2.0  her=play_flute act=DUEL_CALM weapon=nil hp=119
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=26 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117183.00 walk 60.50 9288.27
+[Champion] EYE 117183.00 charge_pre 60.63 9288.27
+[Champion] EYE 117185.00 idle 60.97 9940.69
+[Champion] EYE 117185.00 focustarget 61.13 9940.69
+[Champion] HIT t=61.50 eyeofterror_mini attack d=1.7  her=run act=TWIN_APPROACH weapon=nil hp=117
+[Champion] SWARM t=61.7 awake=5 asleep=0 close=2 helm=788
+[Champion] EYE 117183.00 charge_loop 61.73 9288.27
+[Champion] HIT t=61.87 eyeofterror_mini attack d=0.9  her=run_start act=TWIN_APPROACH weapon=nil hp=115
+[Champion] HIT t=62.57 eyeofterror_mini attack d=1.9  her=play_flute act=DUEL_CALM weapon=nil hp=115
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=26 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117183.00 charge_pst 62.73 9288.27
+[Champion] EYE 117185.00 idle 63.13 9940.69
+[Champion] EYE 117183.00 taunt 63.57 9288.27
+[Champion] EYE 117185.00 charge_pre 63.63 9940.69
+[Champion] SWARM t=63.8 awake=5 asleep=0 close=2 helm=771
+[Champion] HIT t=63.80 eyeofterror_mini attack d=1.9  her=run act=TWIN_DODGE weapon=nil hp=113
+[Champion] HIT t=64.53 eyeofterror_mini attack d=2.6  her=run act=TWIN_DODGE weapon=nil hp=113
+[Champion] EYE 117185.00 charge_loop 64.73 9940.69
+[Champion] EYE 117185.00 charge_pst 65.13 9940.69
+[Champion] HIT t=65.47 eyeofterror_mini attack d=0.4  her=play_flute act=DUEL_CALM weapon=nil hp=111
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=26 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117183.00 idle 65.57 9288.27
+[Champion] HIT t=65.60 eyeofterror_mini attack d=0.2  her=hit act=nil weapon=nil hp=109
+[Champion] EYE 117183.00 charge_pre 65.63 9288.27
+[Champion] SWARM t=65.9 awake=6 asleep=0 close=3 helm=737
+[Champion] EYE 117185.00 idle 65.97 9940.69
+[Champion] EYE 117185.00 charge_pre 66.13 9940.69
+[Champion] EYE 117183.00 charge_loop 66.73 9288.27
+[Champion] EYE 117185.00 charge_loop 67.23 9940.69
+[Champion] EYE 117185.00 charge_pst 67.63 9940.69
+[Champion] EYE 117183.00 charge_pst 67.73 9288.27
+[Champion] SWARM t=68.1 awake=6 asleep=0 close=0 helm=737
+[Champion] EYE 117185.00 idle 68.47 9940.69
+[Champion] EYE 117183.00 taunt 68.57 9288.27
+[Champion] EYE 117185.00 charge_pre 68.63 9940.69
+[Champion] HIT t=68.80 eyeofterror_mini attack d=2.1  her=play_flute act=DUEL_CALM weapon=nil hp=111
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=26 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] HIT t=69.50 eyeofterror_mini attack d=1.7  her=run act=TWIN_DODGE weapon=nil hp=109
+[Champion] HIT t=69.70 eyeofterror_mini attack d=1.0  her=hit act=TWIN_DODGE weapon=nil hp=107
+[Champion] HIT t=69.73 eyeofterror_mini attack d=2.0  her=hit act=nil weapon=nil hp=105
+[Champion] EYE 117185.00 charge_loop 69.73 9940.69
+[Champion] HIT t=69.90 eyeofterror_mini attack d=1.5  her=hit act=nil weapon=nil hp=103
+[Champion] EYE 117185.00 charge_pst 70.13 9940.69
+[Champion] SWARM t=70.2 awake=6 asleep=0 close=4 helm=694
+[Champion] EYE 117183.00 focustarget 70.57 9288.27
+[Champion] EYE 117183.00 idle 70.57 9288.27
+[Champion] EYE 117185.00 taunt 70.97 9940.69
+[Champion] HIT t=71.23 eyeofterror_mini attack d=2.2  her=play_flute act=DUEL_CALM weapon=nil hp=103
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=27 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] BOX hit 117183.00 wickerbottom 9229.21
+[Champion] HIT t=72.30 eyeofterror_mini attack d=2.3  her=attack act=DUEL_STRIKE weapon=nil hp=103
+[Champion] SWARM t=72.3 awake=6 asleep=0 close=4 helm=678
+[Champion] HIT t=72.53 eyeofterror_mini attack d=1.0  her=attack act=DUEL_STRIKE weapon=nil hp=101
+[Champion] EYE 117183.00 idle 72.57 9229.21
+[Champion] EYE 117183.00 charge_pre 72.63 9229.21
+[Champion] HIT t=72.77 eyeofterror_mini attack d=2.1  her=idle act=TWIN_DODGE weapon=nil hp=99
+[Champion] HIT t=72.93 eyeofterror_mini attack d=2.7  her=hit act=TWIN_DODGE weapon=nil hp=97
+[Champion] EYE 117185.00 idle 72.97 9940.69
+[Champion] HIT t=73.13 eyeofterror_mini attack d=1.0  her=hit act=TWIN_DODGE weapon=nil hp=95
+[Champion] EYE 117185.00 charge_pre 73.13 9940.69
+[Champion] EYE 117183.00 charge_loop 73.73 9229.21
+[Champion] EYE 117185.00 charge_loop 74.23 9940.69
+[Champion] SWARM t=74.5 awake=6 asleep=0 close=1 helm=644
+[Champion] EYE 117185.00 charge_pst 74.63 9940.69
+[Champion] EYE 117183.00 charge_pst 74.73 9229.21
+[Champion] HIT t=74.80 eyeofterror_mini attack d=2.7  her=play_flute act=DUEL_CALM weapon=nil hp=95
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=28 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] HIT t=75.33 eyeofterror_mini attack d=2.2  her=run act=TWIN_APPROACH weapon=nil hp=93
+[Champion] EYE 117185.00 idle 75.47 9940.69
+[Champion] EYE 117183.00 idle 75.57 9229.21
+[Champion] EYE 117185.00 focustarget 75.63 9940.69
+[Champion] EYE 117183.00 walk_start 75.67 9229.21
+[Champion] EYE 117183.00 walk 76.00 9229.21
+[Champion] SWARM t=76.6 awake=6 asleep=0 close=0 helm=627
+[Champion] BOX hit 117183.00 wickerbottom 9170.15
+[Champion] EYE 117183.00 hit 77.07 9170.15
+[Champion] EYE 117183.00 idle 77.47 9170.15
+[Champion] EYE 117183.00 walk_start 77.47 9170.15
+[Champion] BOX hit 117183.00 wickerbottom 9111.09
+[Champion] EYE 117183.00 charge_pre 77.63 9111.09
+[Champion] EYE 117185.00 idle 77.63 9940.69
+[Champion] HIT t=78.07 eyeofterror_mini attack d=1.6  her=play_flute act=DUEL_CALM weapon=nil hp=95
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=32 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117185.00 charge_pre 78.13 9940.69
+[Champion] HIT t=78.43 eyeofterror_mini attack d=2.0  her=run_start act=TWIN_DODGE weapon=nil hp=93
+[Champion] HIT t=78.47 eyeofterror_mini attack d=2.6  her=hit act=TWIN_DODGE weapon=nil hp=91
+[Champion] SWARM t=78.7 awake=6 asleep=0 close=3 helm=601
+[Champion] EYE 117183.00 charge_loop 78.73 9111.09
+[Champion] EYE 117185.00 charge_loop 79.23 9940.69
+[Champion] EYE 117185.00 charge_pst 79.63 9940.69
+[Champion] EYE 117183.00 charge_pst 79.73 9111.09
+[Champion] HIT t=80.13 eyeofterror_mini attack d=2.2  her=run act=TWIN_SPACE weapon=nil hp=91
+[Champion] HIT t=80.23 eyeofterror_mini attack d=2.5  her=hit act=TWIN_SPACE weapon=nil hp=89
+[Champion] HIT t=80.27 eyeofterror_mini attack d=1.4  her=hit act=TWIN_SPACE weapon=nil hp=87
+[Champion] EYE 117185.00 taunt 80.47 9940.69
+[Champion] EYE 117183.00 taunt 80.57 9111.09
+[Champion] SWARM t=80.9 awake=6 asleep=0 close=3 helm=576
+[Champion] EYE 117183.00 sleep 81.50 9111.09
+[Champion] EYE 117185.00 sleep 81.50 9940.69
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=33 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] SWARM t=83.0 awake=0 asleep=6 close=0 helm=576
+[Champion] EYE 117183.00 sleeping 83.83 9111.09
+[Champion] EYE 117185.00 sleeping 83.83 9940.69
+[Champion] BOX hit 117183.00 wickerbottom 9052.09
+[Champion] EYE 117183.00 wake 84.27 9052.09
+[Champion] BOX hit 117183.00 wickerbottom 8993.09
+[Champion] SWARM t=85.1 awake=0 asleep=3 close=0 helm=576
+[Champion] EYE 117185.00 sleeping 85.43 9940.69
+[Champion] BOX hit 117183.00 wickerbottom 8934.10
+[Champion] EYE 117183.00 focustarget 85.80 8934.10
+[Champion] EYE 117183.00 idle 85.80 8934.10
+[Champion] BOX hit 117183.00 wickerbottom 8875.10
+[Champion] EYE 117185.00 sleeping 87.03 9940.69
+[Champion] SWARM t=87.3 awake=2 asleep=1 close=0 helm=576
+[Champion] BOX hit 117183.00 wickerbottom 8816.10
+[Champion] EYE 117183.00 idle 87.80 8816.10
+[Champion] BOX hit 117183.00 wickerbottom 8757.11
+[Champion] EYE 117183.00 hit 88.20 8757.11
+[Champion] EYE 117183.00 idle 88.60 8757.11
+[Champion] EYE 117185.00 sleeping 88.63 9940.69
+[Champion] BOX hit 117183.00 wickerbottom 8698.11
+[Champion] EYE 117183.00 charge_pre 88.80 8698.11
+[Champion] SWARM t=89.4 awake=4 asleep=2 close=0 helm=576
+[Champion] EYE 117183.00 charge_loop 89.90 8698.11
+[Champion] EYE 117185.00 sleeping 90.23 9940.69
+[Champion] EYE 117183.00 charge_pst 90.90 8698.11
+[Champion] HIT t=91.00 eyeofterror_mini attack d=2.0  her=play_flute act=DUEL_CALM weapon=nil hp=95
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=42 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] HIT t=91.43 eyeofterror_mini attack d=0.8  her=run act=TWIN_APPROACH weapon=nil hp=93
+[Champion] HIT t=91.50 eyeofterror_mini attack d=1.5  her=hit act=TWIN_APPROACH weapon=nil hp=91
+[Champion] SWARM t=91.5 awake=4 asleep=2 close=4 helm=550
+[Champion] EYE 117183.00 idle 91.73 8698.11
+[Champion] HIT t=91.83 eyeofterror_mini attack d=1.6  her=run_start act=TWIN_SPACE weapon=nil hp=89
+[Champion] EYE 117183.00 walk_start 91.83 8698.11
+[Champion] EYE 117185.00 sleeping 91.83 9940.69
+[Champion] EYE 117183.00 walk 92.17 8698.11
+[Champion] EYE 117183.00 charge_pre 92.30 8698.11
+[Champion] EYE 117183.00 charge_loop 93.40 8698.11
+[Champion] EYE 117185.00 sleeping 93.43 9940.69
+[Champion] SWARM t=93.7 awake=4 asleep=2 close=0 helm=542
+[Champion] EYE 117183.00 charge_pst 94.40 8698.11
+[Champion] EYE 117185.00 sleeping 95.03 9940.69
+[Champion] EYE 117183.00 idle 95.23 8698.11
+[Champion] EYE 117183.00 walk_start 95.33 8698.11
+[Champion] EYE 117183.00 walk 95.67 8698.11
+[Champion] SWARM t=95.8 awake=4 asleep=2 close=0 helm=542
+[Champion] EYE 117183.00 charge_pre 96.30 8698.11
+[Champion] EYE 117185.00 sleeping 96.63 9940.69
+[Champion] EYE 117183.00 charge_loop 97.40 8698.11
+[Champion] HIT t=97.73 eyeofterror_mini attack d=1.7  her=run act=TWIN_DODGE weapon=nil hp=93
+[Champion] SWARM t=97.9 awake=4 asleep=2 close=3 helm=534
+[Champion] HIT t=98.00 eyeofterror_mini attack d=1.7  her=play_flute act=DUEL_CALM weapon=nil hp=93
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=43 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117185.00 sleeping 98.23 9940.69
+[Champion] EYE 117183.00 charge_pst 98.40 8698.11
+[Champion] EYE 117183.00 taunt 99.23 8698.11
+[Champion] EYE 117185.00 sleeping 99.83 9940.69
+[Champion] SWARM t=100.1 awake=4 asleep=2 close=2 helm=525
+[Champion] HIT t=100.57 eyeofterror_mini attack d=2.2  her=play_flute act=DUEL_CALM weapon=nil hp=93
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=43 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] HIT t=100.77 eyeofterror_mini attack d=0.6  her=hit act=nil weapon=nil hp=91
+[Champion] HIT t=101.03 eyeofterror_mini attack d=0.2  her=run_start act=TWIN_SPACE weapon=nil hp=89
+[Champion] EYE 117183.00 focustarget 101.23 8698.11
+[Champion] EYE 117183.00 idle 101.23 8698.11
+[Champion] EYE 117185.00 sleeping 101.43 9940.69
+[Champion] EYE 117185.00 wake 101.50 9940.69
+[Champion] SWARM t=102.2 awake=4 asleep=2 close=0 helm=500
+[Champion] BOX hit 117183.00 wickerbottom 8639.24
+[Champion] EYE 117185.00 focustarget 103.03 9940.69
+[Champion] EYE 117185.00 idle 103.03 9940.69
+[Champion] EYE 117183.00 idle 103.23 8639.24
+[Champion] EYE 117183.00 charge_pre 103.30 8639.24
+[Champion] SWARM t=104.3 awake=6 asleep=0 close=1 helm=500
+[Champion] EYE 117183.00 charge_loop 104.40 8639.24
+[Champion] HIT t=104.87 eyeofterror_mini attack d=0.6  her=play_flute act=DUEL_CALM weapon=nil hp=91
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=45 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117185.00 idle 105.03 9940.69
+[Champion] EYE 117183.00 charge_pst 105.40 8639.24
+[Champion] EYE 117185.00 charge_pre 105.53 9940.69
+[Champion] EYE 117183.00 idle 106.23 8639.24
+[Champion] EYE 117183.00 walk_start 106.33 8639.24
+[Champion] SWARM t=106.5 awake=6 asleep=0 close=4 helm=491
+[Champion] HIT t=106.60 eyeofterror_mini attack d=2.4  her=run act=TWIN_DODGE weapon=nil hp=91
+[Champion] EYE 117185.00 charge_loop 106.63 9940.69
+[Champion] HIT t=106.67 eyeofterror_mini attack d=1.9  her=hit act=TWIN_DODGE weapon=nil hp=89
+[Champion] HIT t=106.67 eyeofterror_mini attack d=0.9  her=hit act=TWIN_DODGE weapon=nil hp=87
+[Champion] EYE 117183.00 walk 106.67 8639.24
+[Champion] EYE 117183.00 charge_pre 106.80 8639.24
+[Champion] EYE 117185.00 charge_pst 107.03 9940.69
+[Champion] EYE 117185.00 idle 107.87 9940.69
+[Champion] EYE 117183.00 charge_loop 107.90 8639.24
+[Champion] EYE 117185.00 charge_pre 108.03 9940.69
+[Champion] SWARM t=108.6 awake=6 asleep=0 close=0 helm=466
+[Champion] EYE 117183.00 charge_pst 108.90 8639.24
+[Champion] EYE 117185.00 charge_loop 109.13 9940.69
+[Champion] EYE 117185.00 charge_pst 109.53 9940.69
+[Champion] EYE 117183.00 idle 109.73 8639.24
+[Champion] EYE 117183.00 walk_start 109.83 8639.24
+[Champion] EYE 117183.00 walk 110.17 8639.24
+[Champion] EYE 117183.00 walk_stop 110.27 8639.24
+[Champion] EYE 117185.00 idle 110.37 9940.69
+[Champion] EYE 117185.00 charge_pre 110.53 9940.69
+[Champion] EYE 117183.00 idle 110.63 8639.24
+[Champion] SWARM t=110.7 awake=6 asleep=0 close=0 helm=466
+[Champion] EYE 117183.00 charge_pre 111.27 8639.24
+[Champion] EYE 117185.00 charge_loop 111.63 9940.69
+[Champion] EYE 117185.00 charge_pst 112.03 9940.69
+[Champion] EYE 117183.00 charge_loop 112.37 8639.24
+[Champion] SWARM t=112.9 awake=6 asleep=0 close=1 helm=466
+[Champion] EYE 117185.00 idle 112.87 9940.69
+[Champion] EYE 117185.00 charge_pre 113.03 9940.69
+[Champion] HIT t=113.07 eyeofterror_mini attack d=2.5  her=run act=TWIN_DODGE weapon=nil hp=91
+[Champion] EYE 117183.00 charge_pst 113.37 8639.24
+[Champion] EYE 117185.00 charge_loop 114.13 9940.69
+[Champion] EYE 117183.00 idle 114.20 8639.24
+[Champion] EYE 117183.00 walk_start 114.30 8639.24
+[Champion] EYE 117185.00 charge_pst 114.53 9940.69
+[Champion] EYE 117183.00 walk 114.63 8639.24
+[Champion] SWARM t=115.0 awake=6 asleep=0 close=3 helm=457
+[Champion] EYE 117183.00 focustarget 115.27 8639.24
+[Champion] EYE 117185.00 idle 115.37 9940.69
+[Champion] HIT t=115.40 eyeofterror_mini attack d=2.1  her=run act=TWIN_APPROACH weapon=nil hp=91
+[Champion] EYE 117185.00 charge_pre 115.53 9940.69
+[Champion] EYE 117185.00 charge_loop 116.63 9940.69
+[Champion] EYE 117185.00 charge_pst 117.03 9940.69
+[Champion] SWARM t=117.1 awake=6 asleep=0 close=0 helm=449
+[Champion] EYE 117183.00 idle 117.27 8639.24
+[Champion] EYE 117183.00 walk_start 117.80 8639.24
+[Champion] EYE 117185.00 idle 117.87 9940.69
+[Champion] EYE 117185.00 focustarget 118.03 9940.69
+[Champion] EYE 117183.00 walk 118.13 8639.24
+[Champion] HIT t=118.23 eyeofterror_mini attack d=2.3  her=run act=TWIN_APPROACH weapon=nil hp=93
+[Champion] SWARM t=119.3 awake=6 asleep=0 close=0 helm=440
+[Champion] EYE 117183.00 walk_stop 119.40 8639.24
+[Champion] EYE 117183.00 idle 119.77 8639.24
+[Champion] EYE 117185.00 idle 120.03 9940.69
+[Champion] EYE 117183.00 charge_pre 120.40 8639.24
+[Champion] HIT t=120.53 eyeofterror_mini attack d=0.4  her=run_start act=TWIN_DODGE weapon=nil hp=93
+[Champion] EYE 117185.00 charge_pre 120.53 9940.69
+[Champion] HIT t=120.63 eyeofterror_mini attack d=1.8  her=hit act=TWIN_DODGE weapon=nil hp=91
+[Champion] SWARM t=121.4 awake=6 asleep=0 close=0 helm=423
+[Champion] EYE 117183.00 charge_loop 121.50 8639.24
+[Champion] EYE 117185.00 charge_loop 121.63 9940.69
+[Champion] EYE 117185.00 charge_pst 122.03 9940.69
+[Champion] HIT t=122.07 eyeofterror_mini attack d=2.3  her=run act=TWIN_APPROACH weapon=nil hp=91
+[Champion] HIT t=122.20 eyeofterror_mini attack d=0.7  her=hit act=TWIN_APPROACH weapon=nil hp=89
+[Champion] HIT t=122.27 eyeofterror_mini attack d=1.4  her=hit act=nil weapon=nil hp=87
+[Champion] EYE 117183.00 charge_pst 122.50 8639.24
+[Champion] EYE 117185.00 taunt 122.87 9940.69
+[Champion] EYE 117183.00 idle 123.33 8639.24
+[Champion] EYE 117183.00 walk_start 123.43 8639.24
+[Champion] SWARM t=123.5 awake=6 asleep=0 close=0 helm=398
+[Champion] EYE 117183.00 walk 123.77 8639.24
+[Champion] EYE 117183.00 charge_pre 124.40 8639.24
+[Wickerbot] TASK survive_pursuit failed cause=target changed confirmed=49 action=DUEL_REPAIR run=3 target=lunarplanthat day=1
+[Champion] EYE 117185.00 idle 124.87 9940.69
+[Champion] EYE 117185.00 charge_pre 125.03 9940.69
+[Champion] EYE 117183.00 charge_loop 125.50 8639.24
+[Champion] SWARM t=125.7 awake=6 asleep=0 close=1 helm=398
+[Champion] HIT t=126.00 eyeofterror_mini attack d=1.6  her=run act=TWIN_DODGE weapon=nil hp=89
+[Champion] EYE 117185.00 charge_loop 126.13 9940.69
+[Champion] HIT t=126.20 eyeofterror_mini attack d=1.8  her=idle act=nil weapon=nil hp=87
+[Champion] HIT t=126.30 eyeofterror_mini attack d=0.9  her=hit act=nil weapon=nil hp=85
+[Champion] HIT t=126.37 eyeofterror_mini attack d=2.7  her=hit act=nil weapon=nil hp=83
+[Champion] HIT t=126.43 eyeofterror_mini attack d=2.2  her=hit act=nil weapon=nil hp=81
+[Champion] EYE 117183.00 charge_pst 126.50 8639.24
+[Champion] EYE 117185.00 charge_pst 126.53 9940.69
+[Champion] EYE 117183.00 taunt 127.33 8639.24
+[Champion] EYE 117185.00 idle 127.37 9940.69
+[Champion] EYE 117185.00 charge_pre 127.53 9940.69
+[Champion] SWARM t=127.8 awake=6 asleep=0 close=0 helm=356
+[Champion] EYE 117185.00 charge_loop 128.63 9940.69
+[Champion] EYE 117185.00 charge_pst 129.03 9940.69
+[Champion] TEMP_MEAL dragonpie 129.17 26.59 0.33
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=50 action=DUEL_HEAL run=3 target=dragonpie day=1
+[Champion] EYE 117183.00 idle 129.33 8639.24
+[Champion] EYE 117185.00 idle 129.87 9940.69
+[Champion] SWARM t=129.9 awake=6 asleep=0 close=0 helm=356
+[Champion] EYE 117185.00 focustarget 130.03 9940.69
+[Champion] HIT t=130.10 eyeofterror_mini attack d=2.6  her=play_flute act=DUEL_CALM weapon=nil hp=123
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=50 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] HIT t=130.33 eyeofterror_mini attack d=2.1  her=idle act=TWIN_APPROACH weapon=nil hp=121
+[Champion] HIT t=130.43 eyeofterror_mini attack d=2.0  her=hit act=TWIN_APPROACH weapon=nil hp=119
+[Champion] EYE 117183.00 walk_start 130.43 8639.24
+[Champion] HIT t=130.73 eyeofterror_mini attack d=1.8  her=run_start act=TWIN_APPROACH weapon=nil hp=117
+[Champion] EYE 117183.00 walk 130.77 8639.24
+[Champion] EYE 117183.00 charge_pre 130.90 8639.24
+[Champion] HIT t=131.13 eyeofterror_mini attack d=1.2  her=run act=TWIN_DODGE weapon=nil hp=115
+[Champion] HIT t=131.40 eyeofterror_mini attack d=1.0  her=run_start act=TWIN_DODGE weapon=nil hp=113
+[Champion] EYE 117183.00 charge_loop 132.00 8639.24
+[Champion] EYE 117185.00 idle 132.03 9940.69
+[Champion] SWARM t=132.1 awake=6 asleep=0 close=2 helm=305
+[Champion] EYE 117185.00 charge_pre 132.53 9940.69
+[Champion] EYE 117183.00 charge_pst 133.00 8639.24
+[Champion] EYE 117183.00 sleep 133.23 8639.24
+[Champion] EYE 117185.00 sleep 133.23 9940.69
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=51 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] SWARM t=134.2 awake=0 asleep=6 close=0 helm=305
+[Wickerbot] DUEL patch twinofterror1 lunarplanthat 305->830 kits=4->3
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=52 action=DUEL_REPAIR run=3 target=lunarplanthat day=1
+[Champion] EYE 117183.00 sleeping 135.57 8639.24
+[Champion] EYE 117185.00 sleeping 135.57 9940.69
+[Champion] SWARM t=136.3 awake=0 asleep=6 close=0 helm=830
+[Champion] BOX hit 117183.00 wickerbottom 8580.55
+[Champion] EYE 117183.00 wake 136.60 8580.55
+[Champion] EYE 117185.00 sleeping 137.17 9940.69
+[Champion] BOX hit 117183.00 wickerbottom 8521.87
+[Champion] EYE 117183.00 focustarget 138.13 8521.87
+[Champion] EYE 117183.00 idle 138.13 8521.87
+[Champion] BOX hit 117183.00 wickerbottom 8463.19
+[Champion] SWARM t=138.5 awake=4 asleep=2 close=0 helm=830
+[Champion] EYE 117185.00 sleeping 138.77 9940.69
+[Champion] BOX hit 117183.00 wickerbottom 8404.51
+[Champion] BOX hit 117183.00 wickerbottom 8345.82
+[Champion] EYE 117183.00 idle 140.13 8345.82
+[Champion] HIT t=140.33 eyeofterror_mini attack d=1.9  her=play_flute act=DUEL_CALM weapon=nil hp=121
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=58 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117185.00 sleeping 140.37 9940.69
+[Champion] SWARM t=140.6 awake=4 asleep=2 close=2 helm=822
+[Champion] EYE 117183.00 charge_pre 140.63 8345.82
+[Champion] HIT t=140.77 eyeofterror_mini attack d=2.2  her=run_start act=TWIN_DODGE weapon=nil hp=119
+[Champion] EYE 117183.00 charge_loop 141.73 8345.82
+[Champion] EYE 117185.00 sleeping 141.97 9940.69
+[Champion] SWARM t=142.7 awake=4 asleep=2 close=2 helm=813
+[Champion] EYE 117183.00 charge_pst 142.73 8345.82
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=60 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117183.00 taunt 143.57 8345.82
+[Champion] EYE 117185.00 sleeping 143.57 9940.69
+[Champion] SWARM t=144.9 awake=4 asleep=2 close=3 helm=813
+[Champion] EYE 117185.00 sleeping 145.17 9940.69
+[Champion] EYE 117183.00 idle 145.57 8345.82
+[Champion] EYE 117183.00 charge_pre 145.63 8345.82
+[Champion] EYE 117183.00 charge_loop 146.73 8345.82
+[Champion] EYE 117185.00 sleeping 146.77 9940.69
+[Champion] SWARM t=147.0 awake=4 asleep=2 close=0 helm=813
+[Champion] EYE 117183.00 charge_pst 147.73 8345.82
+[Champion] HIT t=148.37 eyeofterror_mini attack d=1.3  her=play_flute act=DUEL_CALM weapon=nil hp=123
+[Champion] EYE 117185.00 sleeping 148.37 9940.69
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=60 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117183.00 taunt 148.57 8345.82
+[Champion] HIT t=148.63 eyeofterror_mini attack d=0.9  her=run_start act=TWIN_APPROACH weapon=nil hp=121
+[Champion] SWARM t=149.1 awake=4 asleep=2 close=2 helm=796
+[Champion] BOX hit 117183.00 wickerbottom 8287.20
+[Champion] EYE 117185.00 sleeping 149.97 9940.69
+[Champion] EYE 117183.00 idle 150.57 8287.20
+[Champion] EYE 117183.00 charge_pre 150.63 8287.20
+[Champion] SWARM t=151.3 awake=4 asleep=2 close=2 helm=796
+[Champion] EYE 117183.00 sleep 151.40 8287.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=62 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117185.00 sleeping 151.57 9940.69
+[Champion] BOX hit 117183.00 wickerbottom 8228.58
+[Champion] BOX hit 117183.00 wickerbottom 8170.02
+[Champion] EYE 117185.00 sleeping 153.17 9940.69
+[Champion] SWARM t=153.4 awake=0 asleep=6 close=0 helm=796
+[Champion] BOX hit 117183.00 wickerbottom 8111.47
+[Champion] EYE 117183.00 wake 153.73 8111.47
+[Champion] BOX hit 117183.00 wickerbottom 8052.91
+[Champion] EYE 117185.00 sleeping 154.77 9940.69
+[Champion] EYE 117183.00 focustarget 155.27 8052.91
+[Champion] EYE 117183.00 idle 155.27 8052.91
+[Champion] BOX hit 117183.00 wickerbottom 7994.35
+[Champion] SWARM t=155.5 awake=4 asleep=2 close=2 helm=796
+[Champion] EYE 117185.00 sleeping 156.37 9940.69
+[Champion] EYE 117183.00 sleep 157.00 7994.35
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=68 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] SWARM t=157.7 awake=0 asleep=6 close=0 helm=796
+[Champion] EYE 117185.00 sleeping 157.97 9940.69
+[Champion] BOX hit 117183.00 wickerbottom 7935.80
+[Champion] BOX hit 117183.00 wickerbottom 7877.24
+[Champion] EYE 117183.00 wake 159.33 7877.24
+[Champion] EYE 117185.00 sleeping 159.57 9940.69
+[Champion] BOX hit 117183.00 wickerbottom 7818.68
+[Champion] SWARM t=159.8 awake=0 asleep=6 close=0 helm=796
+[Champion] BOX hit 117183.00 wickerbottom 7760.12
+[Champion] EYE 117183.00 idle 160.87 7760.12
+[Champion] EYE 117185.00 sleeping 161.17 9940.69
+[Champion] EYE 117183.00 charge_pre 161.20 7760.12
+[Champion] SWARM t=161.9 awake=0 asleep=6 close=0 helm=796
+[Champion] EYE 117183.00 charge_loop 162.30 7760.12
+[Champion] EYE 117185.00 sleeping 162.77 9940.69
+[Champion] EYE 117183.00 charge_pst 163.30 7760.12
+[Champion] SWARM t=164.1 awake=4 asleep=2 close=0 helm=796
+[Champion] EYE 117183.00 idle 164.13 7760.12
+[Champion] EYE 117185.00 sleeping 164.37 9940.69
+[Champion] EYE 117183.00 charge_pre 165.20 7760.12
+[Champion] EYE 117185.00 sleeping 165.97 9940.69
+[Champion] SWARM t=166.2 awake=4 asleep=2 close=0 helm=796
+[Champion] EYE 117183.00 charge_loop 166.30 7760.12
+[Champion] HIT t=167.17 eyeofterror_mini attack d=1.8  her=run act=TWIN_APPROACH weapon=nil hp=123
+[Champion] HIT t=167.27 eyeofterror_mini attack d=1.1  her=hit act=TWIN_APPROACH weapon=nil hp=121
+[Champion] HIT t=167.27 eyeofterror_mini attack d=1.4  her=hit act=TWIN_APPROACH weapon=nil hp=119
+[Champion] EYE 117183.00 charge_pst 167.30 7760.12
+[Champion] EYE 117185.00 sleeping 167.57 9940.69
+[Champion] EYE 117183.00 idle 168.13 7760.12
+[Champion] EYE 117183.00 walk_start 168.23 7760.12
+[Champion] SWARM t=168.3 awake=4 asleep=2 close=0 helm=771
+[Champion] EYE 117183.00 charge_pre 168.47 7760.12
+[Champion] EYE 117185.00 sleeping 169.17 9940.69
+[Champion] EYE 117183.00 charge_loop 169.57 7760.12
+[Champion] SWARM t=170.5 awake=4 asleep=2 close=2 helm=771
+[Champion] EYE 117183.00 charge_pst 170.57 7760.12
+[Champion] HIT t=170.73 eyeofterror_mini attack d=1.9  her=run act=TWIN_APPROACH weapon=nil hp=121
+[Champion] EYE 117185.00 sleeping 170.77 9940.69
+[Champion] HIT t=170.90 eyeofterror_mini attack d=0.9  her=hit act=TWIN_APPROACH weapon=nil hp=119
+[Champion] EYE 117183.00 taunt 171.40 7760.12
+[Champion] HIT t=171.80 eyeofterror_mini attack d=2.0  her=run act=TWIN_APPROACH weapon=nil hp=117
+[Champion] HIT t=171.90 eyeofterror_mini attack d=2.4  her=hit act=nil weapon=nil hp=115
+[Champion] EYE 117185.00 sleeping 172.37 9940.69
+[Champion] SWARM t=172.6 awake=4 asleep=2 close=2 helm=737
+[Champion] EYE 117183.00 sleep 173.13 7760.12
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=75 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117185.00 sleeping 173.97 9940.69
+[Champion] SWARM t=174.7 awake=0 asleep=6 close=0 helm=737
+[Champion] EYE 117183.00 sleeping 175.47 7760.12
+[Champion] EYE 117185.00 sleeping 175.57 9940.69
+[Champion] SWARM t=176.9 awake=0 asleep=6 close=0 helm=737
+[Champion] EYE 117183.00 sleeping 177.07 7760.12
+[Champion] EYE 117185.00 sleeping 177.17 9940.69
+[Champion] EYE 117183.00 sleeping 178.67 7760.12
+[Champion] EYE 117185.00 sleeping 178.77 9940.69
+[Champion] SWARM t=179.0 awake=0 asleep=6 close=0 helm=737
+[Champion] EYE 117183.00 sleeping 180.27 7760.12
+[Champion] EYE 117185.00 sleeping 180.37 9940.69
+[Champion] SWARM t=181.1 awake=0 asleep=6 close=0 helm=737
+[Champion] EYE 117183.00 sleeping 181.87 7760.12
+[Champion] EYE 117185.00 sleeping 181.97 9940.69
+[Champion] SWARM t=183.3 awake=0 asleep=6 close=0 helm=737
+[Champion] EYE 117183.00 sleeping 183.47 7760.12
+[Champion] EYE 117185.00 sleeping 183.57 9940.69
+[Champion] EYE 117183.00 sleeping 185.07 7760.12
+[Champion] EYE 117185.00 sleeping 185.17 9940.69
+[Champion] SWARM t=185.4 awake=0 asleep=6 close=0 helm=737
+[Champion] EYE 117183.00 sleeping 186.67 7760.12
+[Champion] EYE 117185.00 sleeping 186.77 9940.69
+[Champion] SWARM t=187.5 awake=0 asleep=6 close=0 helm=737
+[Champion] EYE 117183.00 sleeping 188.27 7760.12
+[Champion] EYE 117185.00 sleeping 188.37 9940.69
+[Champion] SWARM t=189.7 awake=0 asleep=6 close=0 helm=737
+[Champion] EYE 117183.00 sleeping 189.87 7760.12
+[Champion] EYE 117185.00 sleeping 189.97 9940.69
+[Champion] EYE 117183.00 sleeping 191.47 7760.12
+[Champion] EYE 117185.00 sleeping 191.57 9940.69
+[Champion] SWARM t=191.8 awake=0 asleep=6 close=0 helm=737
+[Champion] EYE 117183.00 sleeping 193.07 7760.12
+[Champion] EYE 117185.00 wake 193.13 9940.69
+[Champion] EYE 117183.00 wake 193.13 7760.12
+[Champion] SWARM t=193.9 awake=0 asleep=6 close=0 helm=737
+[Champion] EYE 117185.00 focustarget 194.67 9940.69
+[Champion] EYE 117185.00 idle 194.67 9940.69
+[Champion] EYE 117183.00 focustarget 194.67 7760.12
+[Champion] EYE 117183.00 idle 194.67 7760.12
+[Champion] BOX hit 117185.00 wickerbottom 9882.38
+[Champion] SWARM t=196.1 awake=6 asleep=0 close=1 helm=737
+[Champion] BOX hit 117185.00 wickerbottom 9824.08
+[Champion] HIT t=196.50 eyeofterror_mini attack d=1.6  her=attack act=DUEL_STRIKE weapon=nil hp=121
+[Champion] EYE 117183.00 idle 196.67 7760.12
+[Champion] EYE 117185.00 idle 196.67 9824.08
+[Champion] HIT t=196.70 eyeofterror_mini attack d=1.9  her=idle act=nil weapon=nil hp=119
+[Champion] HIT t=196.70 eyeofterror_mini attack d=2.2  her=idle act=nil weapon=nil hp=117
+[Champion] HIT t=196.90 eyeofterror_mini attack d=2.1  her=hit act=nil weapon=nil hp=115
+[Champion] EYE 117183.00 charge_pre 197.17 7760.12
+[Champion] EYE 117185.00 charge_pre 197.17 9824.08
+[Champion] HIT t=197.30 eyeofterror_mini attack d=2.0  her=run_start act=TWIN_DODGE weapon=nil hp=113
+[Champion] HIT t=197.37 eyeofterror_mini attack d=1.5  her=hit act=TWIN_DODGE weapon=nil hp=111
+[Champion] SWARM t=198.2 awake=6 asleep=0 close=0 helm=686
+[Champion] EYE 117183.00 charge_loop 198.27 7760.12
+[Champion] EYE 117185.00 charge_loop 198.27 9824.08
+[Champion] EYE 117185.00 charge_pst 198.67 9824.08
+[Champion] EYE 117183.00 charge_pst 199.27 7760.12
+[Champion] EYE 117185.00 idle 199.50 9824.08
+[Champion] HIT t=199.60 eyeofterror_mini attack d=1.5  her=run act=TWIN_APPROACH weapon=nil hp=109
+[Champion] EYE 117185.00 charge_pre 199.67 9824.08
+[Champion] HIT t=199.73 eyeofterror_mini attack d=2.7  her=hit act=nil weapon=nil hp=107
+[Champion] HIT t=199.73 eyeofterror_mini attack d=0.6  her=hit act=nil weapon=nil hp=105
+[Champion] EYE 117183.00 taunt 200.10 7760.12
+[Champion] SWARM t=200.3 awake=6 asleep=0 close=2 helm=661
+[Champion] HIT t=200.53 eyeofterror_mini attack d=2.4  her=run act=TWIN_APPROACH weapon=nil hp=103
+[Champion] EYE 117185.00 charge_loop 200.77 9824.08
+[Champion] EYE 117185.00 charge_pst 201.17 9824.08
+[Champion] EYE 117183.00 sleep 201.77 7760.12
+[Champion] EYE 117185.00 sleep 201.77 9824.08
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=93 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] SWARM t=202.5 awake=0 asleep=6 close=0 helm=652
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=94 action=DUEL_REGEN run=3 target=jellybean day=1
+[Champion] BOX regen 203.83 true
+[Champion] EYE 117183.00 sleeping 204.10 7760.12
+[Champion] EYE 117185.00 sleeping 204.10 9824.08
+[Champion] BOX hit 117183.00 wickerbottom 7701.88
+[Champion] EYE 117183.00 wake 204.37 7701.88
+[Champion] SWARM t=204.6 awake=0 asleep=6 close=0 helm=652
+[Champion] BOX hit 117183.00 wickerbottom 7643.64
+[Champion] BOX hit 117183.00 wickerbottom 7585.39
+[Champion] EYE 117185.00 sleeping 205.70 9824.08
+[Champion] EYE 117183.00 idle 205.90 7585.39
+[Champion] EYE 117183.00 charge_pre 206.40 7585.39
+[Champion] SWARM t=206.7 awake=0 asleep=6 close=0 helm=652
+[Champion] EYE 117185.00 sleeping 207.30 9824.08
+[Champion] EYE 117183.00 charge_loop 207.50 7585.39
+[Champion] EYE 117183.00 charge_pst 208.50 7585.39
+[Champion] SWARM t=208.9 awake=4 asleep=2 close=0 helm=652
+[Champion] EYE 117185.00 sleeping 208.90 9824.08
+[Champion] EYE 117183.00 taunt 209.33 7585.39
+[Champion] EYE 117183.00 sleep 209.87 7585.39
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=100 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117185.00 sleeping 210.50 9824.08
+[Champion] SWARM t=211.0 awake=0 asleep=6 close=0 helm=652
+[Champion] EYE 117185.00 sleeping 212.10 9824.08
+[Champion] EYE 117183.00 sleeping 212.20 7585.39
+[Champion] SWARM t=213.1 awake=0 asleep=6 close=0 helm=652
+[Champion] EYE 117185.00 sleeping 213.70 9824.08
+[Champion] EYE 117183.00 sleeping 213.80 7585.39
+[Champion] SWARM t=215.3 awake=0 asleep=6 close=0 helm=652
+[Champion] EYE 117185.00 sleeping 215.30 9824.08
+[Champion] EYE 117183.00 sleeping 215.40 7585.39
+[Champion] EYE 117185.00 sleeping 216.90 9824.08
+[Champion] EYE 117183.00 sleeping 217.00 7585.39
+[Champion] SWARM t=217.4 awake=0 asleep=6 close=0 helm=652
+[Champion] EYE 117185.00 sleeping 218.50 9824.08
+[Champion] EYE 117183.00 sleeping 218.60 7585.39
+[Champion] SWARM t=219.5 awake=0 asleep=6 close=0 helm=652
+[Champion] EYE 117185.00 sleeping 220.10 9824.08
+[Champion] EYE 117183.00 sleeping 220.20 7585.39
+[Champion] SWARM t=221.7 awake=0 asleep=6 close=0 helm=652
+[Champion] EYE 117185.00 sleeping 221.70 9824.08
+[Champion] EYE 117183.00 sleeping 221.80 7585.39
+[Champion] EYE 117185.00 sleeping 223.30 9824.08
+[Champion] EYE 117183.00 sleeping 223.40 7585.39
+[Champion] SWARM t=223.8 awake=0 asleep=6 close=0 helm=652
+[Champion] EYE 117185.00 sleeping 224.90 9824.08
+[Champion] EYE 117183.00 sleeping 225.00 7585.39
+[Champion] SWARM t=225.9 awake=0 asleep=6 close=0 helm=652
+[Champion] EYE 117185.00 sleeping 226.50 9824.08
+[Champion] EYE 117183.00 sleeping 226.60 7585.39
+[Champion] SWARM t=228.1 awake=0 asleep=6 close=0 helm=652
+[Champion] EYE 117185.00 sleeping 228.10 9824.08
+[Champion] EYE 117183.00 sleeping 228.20 7585.39
+[Champion] EYE 117185.00 sleeping 229.70 9824.08
+[Champion] EYE 117183.00 sleeping 229.80 7585.39
+[Champion] EYE 117185.00 wake 229.87 9824.08
+[Champion] EYE 117183.00 wake 229.87 7585.39
+[Champion] SWARM t=230.2 awake=0 asleep=6 close=0 helm=652
+[Champion] EYE 117185.00 focustarget 231.40 9824.08
+[Champion] EYE 117185.00 idle 231.40 9824.08
+[Champion] EYE 117183.00 focustarget 231.40 7585.39
+[Champion] EYE 117183.00 idle 231.40 7585.39
+[Champion] SWARM t=232.3 awake=6 asleep=0 close=0 helm=652
+[Champion] EYE 117185.00 idle 233.40 9824.08
+[Champion] EYE 117183.00 idle 233.40 7585.39
+[Champion] HIT t=233.60 eyeofterror_mini attack d=2.7  her=run act=TWIN_APPROACH weapon=nil hp=123
+[Champion] EYE 117183.00 charge_pre 233.90 7585.39
+[Champion] EYE 117185.00 charge_pre 233.90 9824.08
+[Champion] SWARM t=234.5 awake=6 asleep=0 close=0 helm=644
+[Champion] EYE 117185.00 charge_loop 235.00 9824.08
+[Champion] EYE 117183.00 charge_loop 235.00 7585.39
+[Champion] EYE 117185.00 charge_pst 235.40 9824.08
+[Champion] HIT t=235.93 eyeofterror_mini attack d=2.6  her=attack act=DUEL_STRIKE weapon=nil hp=123
+[Champion] EYE 117183.00 charge_pst 236.00 7585.39
+[Champion] EYE 117185.00 idle 236.23 9824.08
+[Champion] EYE 117185.00 charge_pre 236.40 9824.08
+[Champion] SWARM t=236.6 awake=6 asleep=0 close=2 helm=635
+[Champion] HIT t=236.63 eyeofterror_mini attack d=1.2  her=run act=TWIN_DODGE weapon=nil hp=121
+[Champion] EYE 117183.00 taunt 236.83 7585.39
+[Champion] HIT t=236.97 eyeofterror_mini attack d=1.8  her=run_start act=TWIN_DODGE weapon=nil hp=119
+[Champion] EYE 117185.00 charge_loop 237.50 9824.08
+[Champion] EYE 117185.00 charge_pst 237.90 9824.08
+[Champion] HIT t=238.07 eyeofterror_mini attack d=2.0  her=run act=TWIN_APPROACH weapon=nil hp=119
+[Champion] SWARM t=238.7 awake=6 asleep=0 close=0 helm=610
+[Champion] EYE 117185.00 idle 238.73 9824.08
+[Champion] EYE 117183.00 idle 238.83 7585.39
+[Champion] EYE 117185.00 charge_pre 238.90 9824.08
+[Champion] EYE 117183.00 charge_pre 238.90 7585.39
+[Champion] EYE 117183.00 charge_loop 240.00 7585.39
+[Champion] EYE 117185.00 charge_loop 240.00 9824.08
+[Champion] EYE 117185.00 charge_pst 240.40 9824.08
+[Champion] SWARM t=240.9 awake=6 asleep=0 close=0 helm=610
+[Champion] EYE 117183.00 charge_pst 241.00 7585.39
+[Champion] EYE 117185.00 idle 241.23 9824.08
+[Champion] EYE 117185.00 charge_pre 241.40 9824.08
+[Champion] HIT t=241.60 eyeofterror_mini attack d=1.5  her=play_flute act=DUEL_CALM weapon=nil hp=119
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=111 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117183.00 idle 241.83 7585.39
+[Champion] EYE 117183.00 walk_start 241.93 7585.39
+[Champion] HIT t=241.97 eyeofterror_mini attack d=1.5  her=run_start act=TWIN_DODGE weapon=nil hp=119
+[Champion] HIT t=242.17 eyeofterror_mini attack d=1.6  her=hit act=TWIN_DODGE weapon=nil hp=117
+[Champion] EYE 117183.00 walk 242.27 7585.39
+[Champion] EYE 117183.00 focustarget 242.40 7585.39
+[Champion] EYE 117185.00 charge_loop 242.50 9824.08
+[Champion] HIT t=242.53 twinofterror2 charge_loop d=2.9 tis=0.03 her=run_start act=TWIN_DODGE weapon=nil hp=104
+[Champion] HIT t=242.57 eyeofterror_mini attack d=2.1  her=hit act=TWIN_DODGE weapon=nil hp=102
+[Champion] HIT t=242.67 eyeofterror_mini attack d=2.7  her=hit act=TWIN_DODGE weapon=nil hp=100
+[Champion] HIT t=242.87 eyeofterror_mini attack d=2.2  her=hit act=TWIN_DODGE weapon=nil hp=98
+[Champion] EYE 117185.00 charge_pst 242.90 9824.08
+[Champion] SWARM t=243.0 awake=6 asleep=0 close=6 helm=506
+[Champion] EYE 117185.00 taunt 243.73 9824.08
+[Champion] EYE 117183.00 idle 244.40 7585.39
+[Champion] EYE 117183.00 walk_start 244.40 7585.39
+[Champion] EYE 117183.00 walk 244.73 7585.39
+[Champion] EYE 117183.00 walk_stop 244.83 7585.39
+[Champion] EYE 117183.00 sleep 244.83 7585.39
+[Champion] EYE 117185.00 sleep 244.83 9824.08
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=112 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] SWARM t=245.1 awake=0 asleep=6 close=0 helm=506
+[Champion] BOX hit 117183.00 wickerbottom 7527.40
+[Champion] EYE 117183.00 wake 247.17 7527.40
+[Champion] EYE 117185.00 sleeping 247.17 9824.08
+[Champion] SWARM t=247.3 awake=0 asleep=6 close=0 helm=506
+[Champion] BOX hit 117183.00 wickerbottom 7469.41
+[Champion] BOX hit 117183.00 wickerbottom 7411.42
+[Champion] EYE 117183.00 idle 248.70 7411.42
+[Champion] EYE 117185.00 sleeping 248.77 9824.08
+[Champion] EYE 117183.00 charge_pre 249.07 7411.42
+[Champion] SWARM t=249.4 awake=0 asleep=6 close=0 helm=506
+[Champion] EYE 117183.00 charge_loop 250.17 7411.42
+[Champion] EYE 117185.00 sleeping 250.37 9824.08
+[Champion] EYE 117183.00 charge_pst 251.17 7411.42
+[Champion] SWARM t=251.5 awake=4 asleep=2 close=0 helm=506
+[Champion] EYE 117185.00 sleeping 251.97 9824.08
+[Champion] EYE 117183.00 taunt 252.00 7411.42
+[Champion] BOX hit 117183.00 wickerbottom 7353.42
+[Champion] EYE 117185.00 sleeping 253.57 9824.08
+[Champion] SWARM t=253.7 awake=4 asleep=2 close=0 helm=506
+[Champion] BOX hit 117183.00 wickerbottom 7295.43
+[Champion] EYE 117183.00 focustarget 254.00 7295.43
+[Champion] EYE 117183.00 idle 254.00 7295.43
+[Champion] HIT t=254.30 eyeofterror_mini attack d=1.9  her=play_flute act=DUEL_CALM weapon=nil hp=108
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=120 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] HIT t=254.57 eyeofterror_mini attack d=2.3  her=attack act=DUEL_STRIKE weapon=nil hp=106
+[Champion] BOX hit 117183.00 wickerbottom 7237.44
+[Champion] HIT t=255.10 eyeofterror_mini attack d=2.3  her=attack act=nil weapon=nil hp=104
+[Champion] EYE 117185.00 sleeping 255.17 9824.08
+[Champion] HIT t=255.33 eyeofterror_mini attack d=2.1  her=attack act=DUEL_STRIKE weapon=nil hp=102
+[Champion] SWARM t=255.8 awake=4 asleep=2 close=4 helm=472
+[Champion] BOX hit 117183.00 wickerbottom 7179.51
+[Champion] EYE 117183.00 idle 256.00 7179.51
+[Champion] EYE 117183.00 charge_pre 256.07 7179.51
+[Champion] EYE 117185.00 sleeping 256.77 9824.08
+[Champion] EYE 117183.00 sleep 256.87 7179.51
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=123 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] BOX hit 117183.00 wickerbottom 7121.58
+[Champion] SWARM t=257.9 awake=0 asleep=6 close=0 helm=472
+[Champion] BOX hit 117183.00 wickerbottom 7063.65
+[Champion] EYE 117185.00 sleeping 258.37 9824.08
+[Champion] BOX hit 117183.00 wickerbottom 7005.72
+[Champion] EYE 117183.00 wake 259.20 7005.72
+[Champion] BOX hit 117183.00 wickerbottom 6947.79
+[Champion] EYE 117185.00 sleeping 259.97 9824.08
+[Champion] SWARM t=260.1 awake=0 asleep=6 close=0 helm=472
+[Champion] BOX hit 117183.00 wickerbottom 6889.86
+[Champion] EYE 117183.00 idle 260.73 6889.86
+[Champion] EYE 117183.00 walk_start 260.73 6889.86
+[Champion] EYE 117183.00 charge_pre 261.03 6889.86
+[Champion] EYE 117185.00 sleeping 261.57 9824.08
+[Champion] EYE 117183.00 charge_loop 262.13 6889.86
+[Champion] SWARM t=262.2 awake=4 asleep=2 close=0 helm=472
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=129 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117183.00 charge_pst 263.13 6889.86
+[Champion] EYE 117185.00 sleeping 263.17 9824.08
+[Champion] EYE 117183.00 taunt 263.97 6889.86
+[Champion] SWARM t=264.3 awake=0 asleep=6 close=0 helm=472
+[Champion] EYE 117185.00 sleeping 264.77 9824.08
+[Champion] EYE 117183.00 idle 265.97 6889.86
+[Champion] EYE 117185.00 sleeping 266.37 9824.08
+[Champion] SWARM t=266.5 awake=4 asleep=2 close=1 helm=472
+[Champion] HIT t=266.67 eyeofterror_mini attack d=1.9  her=run act=TWIN_APPROACH weapon=nil hp=112
+[Champion] HIT t=266.97 eyeofterror_mini attack d=1.4  her=run_start act=TWIN_APPROACH weapon=nil hp=110
+[Champion] HIT t=267.03 eyeofterror_mini attack d=1.3  her=hit act=TWIN_APPROACH weapon=nil hp=108
+[Champion] HIT t=267.07 eyeofterror_mini attack d=0.9  her=hit act=TWIN_APPROACH weapon=nil hp=106
+[Champion] EYE 117183.00 walk_start 267.07 6889.86
+[Champion] EYE 117183.00 walk 267.40 6889.86
+[Champion] EYE 117185.00 sleeping 267.97 9824.08
+[Champion] EYE 117183.00 charge_pre 268.03 6889.86
+[Champion] SWARM t=268.6 awake=4 asleep=0 close=0 helm=438
+[Champion] EYE 117183.00 charge_loop 269.13 6889.86
+[Champion] EYE 117185.00 sleeping 269.57 9824.08
+[Champion] EYE 117183.00 charge_pst 270.13 6889.86
+[Champion] SWARM t=270.7 awake=4 asleep=2 close=0 helm=438
+[Champion] EYE 117183.00 taunt 270.97 6889.86
+[Champion] EYE 117185.00 sleeping 271.17 9824.08
+[Champion] HIT t=271.60 eyeofterror_mini attack d=2.0  her=attack act=DUEL_STRIKE weapon=nil hp=108
+[Champion] HIT t=271.67 eyeofterror_mini attack d=1.8  her=hit act=nil weapon=nil hp=106
+[Champion] HIT t=271.70 eyeofterror_mini attack d=2.7  her=hit act=nil weapon=nil hp=104
+[Champion] BOX hit 117183.00 wickerbottom 6832.00
+[Champion] BOX hit 117183.00 wickerbottom 6774.13
+[Champion] EYE 117185.00 sleeping 272.77 9824.08
+[Champion] SWARM t=272.9 awake=4 asleep=2 close=4 helm=413
+[Champion] HIT t=272.97 eyeofterror_mini attack d=1.8  her=attack act=nil weapon=nil hp=104
+[Champion] EYE 117183.00 focustarget 272.97 6774.13
+[Champion] EYE 117183.00 idle 272.97 6774.13
+[Champion] BOX hit 117183.00 wickerbottom 6716.27
+[Champion] BOX hit 117183.00 wickerbottom 6658.40
+[Champion] EYE 117185.00 sleeping 274.37 9824.08
+[Champion] HIT t=274.70 eyeofterror_mini attack d=0.6  her=attack act=DUEL_STRIKE weapon=nil hp=104
+[Champion] HIT t=274.77 eyeofterror_mini attack d=1.3  her=hit act=nil weapon=nil hp=102
+[Champion] EYE 117183.00 idle 274.97 6658.40
+[Champion] SWARM t=275.0 awake=4 asleep=2 close=4 helm=387
+[Champion] EYE 117183.00 charge_pre 275.03 6658.40
+[Champion] HIT t=275.10 eyeofterror_mini attack d=1.9  her=run_start act=TWIN_DODGE weapon=nil hp=100
+[Champion] EYE 117185.00 sleeping 275.97 9824.08
+[Champion] EYE 117183.00 charge_loop 276.13 6658.40
+[Champion] SWARM t=277.1 awake=4 asleep=2 close=2 helm=379
+[Champion] EYE 117183.00 charge_pst 277.13 6658.40
+[Champion] EYE 117185.00 sleeping 277.57 9824.08
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=138 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117183.00 idle 277.97 6658.40
+[Champion] EYE 117183.00 walk_start 278.07 6658.40
+[Champion] EYE 117183.00 walk 278.40 6658.40
+[Champion] EYE 117185.00 sleeping 279.17 9824.08
+[Champion] SWARM t=279.3 awake=0 asleep=6 close=0 helm=379
+[Wickerbot] DUEL patch twinofterror1 lunarplanthat 379->830 kits=3->2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=139 action=DUEL_REPAIR run=3 target=lunarplanthat day=1
+[Champion] EYE 117183.00 charge_pre 279.53 6658.40
+[Champion] EYE 117183.00 charge_loop 280.63 6658.40
+[Champion] EYE 117185.00 sleeping 280.77 9824.08
+[Champion] SWARM t=281.4 awake=0 asleep=6 close=0 helm=830
+[Champion] EYE 117183.00 charge_pst 281.63 6658.40
+[Champion] EYE 117185.00 sleeping 282.37 9824.08
+[Champion] EYE 117183.00 idle 282.47 6658.40
+[Champion] BOX hit 117183.00 wickerbottom 6600.60
+[Champion] EYE 117183.00 hit 283.37 6600.60
+[Champion] SWARM t=283.5 awake=0 asleep=6 close=0 helm=830
+[Champion] EYE 117183.00 idle 283.77 6600.60
+[Champion] EYE 117185.00 sleeping 283.97 9824.08
+[Champion] EYE 117183.00 charge_pre 284.03 6600.60
+[Champion] EYE 117183.00 charge_loop 285.13 6600.60
+[Champion] EYE 117185.00 sleeping 285.57 9824.08
+[Champion] SWARM t=285.7 awake=0 asleep=6 close=0 helm=830
+[Champion] EYE 117183.00 charge_pst 286.13 6600.60
+[Champion] EYE 117183.00 idle 286.97 6600.60
+[Champion] EYE 117183.00 walk_start 287.07 6600.60
+[Champion] EYE 117185.00 sleeping 287.17 9824.08
+[Champion] EYE 117183.00 charge_pre 287.23 6600.60
+[Champion] SWARM t=287.8 awake=0 asleep=6 close=0 helm=830
+[Champion] EYE 117183.00 charge_loop 288.33 6600.60
+[Champion] EYE 117185.00 sleeping 288.77 9824.08
+[Champion] EYE 117183.00 charge_pst 289.33 6600.60
+[Champion] SWARM t=289.9 awake=0 asleep=6 close=0 helm=830
+[Champion] EYE 117183.00 idle 290.17 6600.60
+[Champion] EYE 117183.00 focustarget 290.23 6600.60
+[Champion] EYE 117185.00 sleeping 290.37 9824.08
+[Champion] BOX hit 117183.00 wickerbottom 6542.85
+[Champion] EYE 117185.00 sleeping 291.97 9824.08
+[Champion] SWARM t=292.1 awake=4 asleep=2 close=0 helm=830
+[Champion] BOX hit 117183.00 wickerbottom 6485.11
+[Champion] EYE 117183.00 idle 292.23 6485.11
+[Champion] EYE 117183.00 walk_start 292.23 6485.11
+[Champion] EYE 117183.00 walk 292.57 6485.11
+[Champion] EYE 117183.00 walk_stop 292.63 6485.11
+[Champion] EYE 117183.00 charge_pre 292.73 6485.11
+[Champion] HIT t=292.87 eyeofterror_mini attack d=1.9  her=play_flute act=DUEL_CALM weapon=nil hp=116
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=145 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] HIT t=293.07 eyeofterror_mini attack d=1.9  her=hit act=nil weapon=nil hp=114
+[Champion] HIT t=293.27 eyeofterror_mini attack d=1.9  her=hit act=nil weapon=nil hp=112
+[Champion] HIT t=293.47 eyeofterror_mini attack d=2.2  her=hit act=nil weapon=nil hp=110
+[Champion] EYE 117185.00 sleeping 293.57 9824.08
+[Champion] EYE 117183.00 charge_loop 293.83 6485.11
+[Champion] SWARM t=294.2 awake=4 asleep=2 close=0 helm=796
+[Champion] EYE 117183.00 charge_pst 294.83 6485.11
+[Champion] EYE 117185.00 sleeping 295.17 9824.08
+[Champion] EYE 117183.00 idle 295.67 6485.11
+[Champion] EYE 117183.00 sleep 295.70 6485.11
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=147 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] SWARM t=296.3 awake=0 asleep=6 close=0 helm=796
+[Champion] EYE 117185.00 sleeping 296.77 9824.08
+[Champion] EYE 117183.00 sleeping 298.03 6485.11
+[Champion] EYE 117185.00 sleeping 298.37 9824.08
+[Champion] SWARM t=298.5 awake=0 asleep=6 close=0 helm=796
+[Champion] BOX hit 117183.00 wickerbottom 6427.44
+[Champion] EYE 117183.00 wake 299.10 6427.44
+[Champion] BOX hit 117183.00 wickerbottom 6369.76
+[Champion] EYE 117185.00 sleeping 299.97 9824.08
+[Champion] BOX hit 117183.00 wickerbottom 6312.08
+[Champion] SWARM t=300.6 awake=0 asleep=6 close=0 helm=796
+[Champion] EYE 117183.00 idle 300.63 6312.08
+[Champion] EYE 117183.00 charge_pre 301.13 6312.08
+[Champion] EYE 117185.00 sleeping 301.57 9824.08
+[Champion] EYE 117183.00 charge_loop 302.23 6312.08
+[Champion] SWARM t=302.7 awake=1 asleep=5 close=0 helm=796
+[Champion] EYE 117185.00 sleeping 303.17 9824.08
+[Champion] EYE 117183.00 charge_pst 303.23 6312.08
+[Champion] EYE 117183.00 taunt 304.07 6312.08
+[Champion] EYE 117185.00 sleeping 304.77 9824.08
+[Champion] SWARM t=304.9 awake=4 asleep=2 close=0 helm=796
+[Champion] BOX hit 117183.00 wickerbottom 6254.40
+[Champion] BOX hit 117183.00 wickerbottom 6196.72
+[Champion] EYE 117183.00 focustarget 306.07 6196.72
+[Champion] EYE 117183.00 idle 306.07 6196.72
+[Champion] BOX hit 117183.00 wickerbottom 6139.11
+[Champion] EYE 117185.00 sleeping 306.37 9824.08
+[Champion] HIT t=306.57 eyeofterror_mini attack d=1.8  her=play_flute act=DUEL_CALM weapon=nil hp=122
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=156 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] HIT t=306.80 eyeofterror_mini attack d=1.9  her=attack act=DUEL_STRIKE weapon=nil hp=120
+[Champion] HIT t=306.93 eyeofterror_mini attack d=1.9  her=hit act=nil weapon=nil hp=118
+[Champion] SWARM t=307.0 awake=4 asleep=2 close=4 helm=771
+[Champion] HIT t=307.00 eyeofterror_mini attack d=2.2  her=hit act=nil weapon=nil hp=116
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=157 action=BOSS_ARMOR run=3 target=armorruins day=1
+[Champion] BOX hit 117183.00 wickerbottom 6081.49
+[Champion] EYE 117185.00 sleeping 307.97 9824.08
+[Champion] EYE 117183.00 idle 308.07 6081.49
+[Champion] EYE 117183.00 charge_pre 308.13 6081.49
+[Champion] SWARM t=309.1 awake=4 asleep=2 close=0 helm=762
+[Champion] EYE 117183.00 charge_loop 309.23 6081.49
+[Champion] EYE 117185.00 sleeping 309.57 9824.08
+[Champion] HIT t=310.07 eyeofterror_mini attack d=1.0  her=play_flute act=DUEL_CALM weapon=nil hp=118
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=159 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] HIT t=310.10 eyeofterror_mini attack d=1.4  her=hit act=nil weapon=nil hp=116
+[Champion] EYE 117183.00 charge_pst 310.23 6081.49
+[Champion] HIT t=310.23 eyeofterror_mini attack d=0.7  her=hit act=nil weapon=nil hp=114
+[Champion] HIT t=310.40 eyeofterror_mini attack d=1.5  her=hit act=nil weapon=nil hp=112
+[Champion] EYE 117183.00 idle 311.07 6081.49
+[Champion] EYE 117185.00 sleeping 311.17 9824.08
+[Champion] EYE 117183.00 walk_start 311.17 6081.49
+[Champion] SWARM t=311.3 awake=4 asleep=2 close=0 helm=728
+[Champion] EYE 117183.00 walk 311.50 6081.49
+[Champion] EYE 117183.00 charge_pre 311.63 6081.49
+[Champion] EYE 117183.00 charge_loop 312.73 6081.49
+[Champion] EYE 117185.00 sleeping 312.77 9824.08
+[Champion] SWARM t=313.4 awake=4 asleep=2 close=0 helm=728
+[Champion] EYE 117183.00 charge_pst 313.73 6081.49
+[Champion] HIT t=314.10 eyeofterror_mini attack d=1.7  her=play_flute act=DUEL_CALM weapon=nil hp=114
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=159 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117185.00 sleeping 314.37 9824.08
+[Champion] HIT t=314.53 eyeofterror_mini attack d=0.8  her=run act=TWIN_APPROACH weapon=nil hp=112
+[Champion] EYE 117183.00 taunt 314.57 6081.49
+[Champion] HIT t=314.77 eyeofterror_mini attack d=1.0  her=idle act=TWIN_APPROACH weapon=nil hp=110
+[Champion] HIT t=314.83 eyeofterror_mini attack d=0.9  her=hit act=TWIN_APPROACH weapon=nil hp=108
+[Champion] SWARM t=315.5 awake=4 asleep=2 close=0 helm=694
+[Champion] EYE 117185.00 wake 315.70 9824.08
+[Champion] BOX hit 117185.00 wickerbottom 9766.52
+[Champion] BOX hit 117185.00 wickerbottom 9708.97
+[Champion] EYE 117183.00 idle 316.57 6081.49
+[Champion] EYE 117183.00 charge_pre 316.63 6081.49
+[Champion] EYE 117185.00 focustarget 317.23 9708.97
+[Champion] EYE 117185.00 idle 317.23 9708.97
+[Champion] EYE 117183.00 sleep 317.57 6081.49
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=162 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] SWARM t=317.7 awake=0 asleep=6 close=0 helm=694
+[Champion] EYE 117185.00 sleep 318.93 9708.97
+[Champion] BOX hit 117183.00 wickerbottom 6023.94
+[Champion] BOX hit 117183.00 wickerbottom 5966.39
+[Champion] SWARM t=319.8 awake=0 asleep=6 close=0 helm=694
+[Champion] EYE 117183.00 wake 319.90 5966.39
+[Champion] BOX hit 117183.00 wickerbottom 5908.84
+[Champion] BOX hit 117183.00 wickerbottom 5851.28
+[Champion] EYE 117185.00 sleeping 321.27 9708.97
+[Champion] EYE 117183.00 focustarget 321.43 5851.28
+[Champion] EYE 117183.00 idle 321.43 5851.28
+[Champion] BOX hit 117183.00 wickerbottom 5793.73
+[Champion] SWARM t=321.9 awake=4 asleep=2 close=2 helm=694
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=169 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117185.00 sleeping 322.87 9708.97
+[Champion] EYE 117183.00 sleep 323.13 5793.73
+[Champion] SWARM t=324.1 awake=0 asleep=6 close=0 helm=694
+[Champion] EYE 117185.00 sleeping 324.47 9708.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=170 action=DUEL_REGEN run=3 target=jellybean day=1
+[Champion] BOX regen 324.83 true
+[Champion] BOX hit 117183.00 wickerbottom 5736.18
+[Champion] EYE 117183.00 wake 325.47 5736.18
+[Champion] BOX hit 117183.00 wickerbottom 5678.63
+[Champion] EYE 117185.00 sleeping 326.07 9708.97
+[Champion] SWARM t=326.2 awake=0 asleep=6 close=0 helm=694
+[Champion] BOX hit 117183.00 wickerbottom 5621.14
+[Champion] EYE 117183.00 idle 327.00 5621.14
+[Champion] EYE 117183.00 walk_start 327.00 5621.14
+[Champion] EYE 117183.00 charge_pre 327.13 5621.14
+[Champion] EYE 117185.00 sleeping 327.67 9708.97
+[Champion] EYE 117183.00 charge_loop 328.23 5621.14
+[Champion] SWARM t=328.3 awake=0 asleep=6 close=0 helm=694
+[Champion] EYE 117183.00 charge_pst 329.23 5621.14
+[Champion] EYE 117185.00 sleeping 329.27 9708.97
+[Champion] EYE 117183.00 taunt 330.07 5621.14
+[Champion] SWARM t=330.5 awake=4 asleep=2 close=2 helm=694
+[Champion] HIT t=330.70 eyeofterror_mini attack d=2.2  her=run act=TWIN_APPROACH weapon=nil hp=122
+[Champion] HIT t=330.87 eyeofterror_mini attack d=2.2  her=hit act=TWIN_APPROACH weapon=nil hp=122
+[Champion] EYE 117185.00 sleeping 330.87 9708.97
+[Champion] HIT t=330.90 eyeofterror_mini attack d=1.3  her=hit act=TWIN_APPROACH weapon=nil hp=120
+[Champion] EYE 117183.00 idle 332.07 5621.14
+[Champion] EYE 117185.00 sleeping 332.47 9708.97
+[Champion] SWARM t=332.6 awake=4 asleep=2 close=3 helm=669
+[Champion] HIT t=333.17 eyeofterror_mini attack d=1.3  her=run act=TWIN_APPROACH weapon=nil hp=120
+[Champion] EYE 117185.00 sleeping 334.07 9708.97
+[Champion] HIT t=334.13 eyeofterror_mini attack d=2.1  her=run act=TWIN_APPROACH weapon=nil hp=118
+[Champion] HIT t=334.30 eyeofterror_mini attack d=2.1  her=hit act=TWIN_APPROACH weapon=nil hp=116
+[Champion] EYE 117183.00 idle 334.33 5621.14
+[Champion] HIT t=334.50 eyeofterror_mini attack d=2.5  her=hit act=TWIN_APPROACH weapon=nil hp=114
+[Champion] SWARM t=334.7 awake=4 asleep=2 close=4 helm=635
+[Champion] EYE 117183.00 focustarget 335.63 5621.14
+[Champion] EYE 117185.00 sleeping 335.67 9708.97
+[Champion] SWARM t=336.9 awake=4 asleep=2 close=1 helm=635
+[Champion] EYE 117185.00 sleeping 337.27 9708.97
+[Champion] HIT t=337.63 eyeofterror_mini attack d=2.5  her=run act=TWIN_APPROACH weapon=nil hp=116
+[Champion] EYE 117183.00 idle 337.63 5621.14
+[Champion] EYE 117183.00 walk_start 337.63 5621.14
+[Champion] HIT t=337.83 eyeofterror_mini attack d=1.6  her=hit act=TWIN_APPROACH weapon=nil hp=114
+[Champion] EYE 117183.00 walk 337.97 5621.14
+[Champion] EYE 117183.00 charge_pre 338.63 5621.14
+[Champion] EYE 117185.00 sleeping 338.87 9708.97
+[Champion] SWARM t=339.0 awake=4 asleep=2 close=0 helm=618
+[Champion] EYE 117183.00 charge_loop 339.73 5621.14
+[Champion] EYE 117185.00 sleeping 340.47 9708.97
+[Champion] EYE 117183.00 charge_pst 340.73 5621.14
+[Champion] SWARM t=341.1 awake=4 asleep=2 close=0 helm=618
+[Champion] EYE 117183.00 taunt 341.57 5621.14
+[Champion] EYE 117185.00 sleeping 342.07 9708.97
+[Champion] HIT t=342.70 eyeofterror_mini attack d=2.4  her=run act=TWIN_APPROACH weapon=nil hp=116
+[Champion] EYE 117185.00 wake 342.70 9708.97
+[Champion] BOX hit 117183.00 wickerbottom 5563.71
+[Champion] SWARM t=343.3 awake=4 asleep=2 close=0 helm=610
+[Champion] EYE 117183.00 idle 343.57 5563.71
+[Champion] EYE 117183.00 charge_pre 343.63 5563.71
+[Champion] EYE 117185.00 focustarget 344.23 9708.97
+[Champion] EYE 117185.00 idle 344.23 9708.97
+[Champion] EYE 117183.00 charge_loop 344.73 5563.71
+[Champion] SWARM t=345.4 awake=6 asleep=0 close=0 helm=610
+[Champion] BOX hit 117185.00 wickerbottom 9651.55
+[Champion] EYE 117183.00 charge_pst 345.73 5563.71
+[Champion] HIT t=345.93 eyeofterror_mini attack d=2.0  her=attack act=DUEL_STRIKE weapon=nil hp=118
+[Champion] EYE 117185.00 idle 346.23 9651.55
+[Champion] BOX hit 117185.00 wickerbottom 9594.12
+[Champion] HIT t=346.43 eyeofterror_mini attack d=2.0  her=attack act=nil weapon=nil hp=116
+[Champion] EYE 117185.00 hit 346.43 9594.12
+[Champion] EYE 117183.00 idle 346.57 5563.71
+[Champion] EYE 117183.00 walk_start 346.67 5563.71
+[Champion] HIT t=346.77 eyeofterror_mini attack d=2.1  her=attack act=DUEL_STRIKE weapon=nil hp=114
+[Champion] EYE 117185.00 idle 346.83 9594.12
+[Champion] HIT t=346.93 eyeofterror_mini attack d=2.0  her=hit act=nil weapon=nil hp=114
+[Champion] EYE 117183.00 walk 347.00 5563.71
+[Champion] EYE 117185.00 charge_pre 347.23 9594.12
+[Champion] SWARM t=347.5 awake=6 asleep=0 close=4 helm=576
+[Champion] HIT t=348.07 eyeofterror_mini attack d=2.0  her=play_flute act=DUEL_CALM weapon=nil hp=112
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=185 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] EYE 117185.00 charge_loop 348.33 9594.12
+[Champion] HIT t=348.37 twinofterror2 charge_loop d=0.6 tis=0.03 her=run_start act=TWIN_DODGE weapon=nil hp=100
+[Champion] EYE 117183.00 charge_pre 348.63 5563.71
+[Champion] EYE 117185.00 charge_pst 348.73 9594.12
+[Champion] EYE 117185.00 taunt 349.57 9594.12
+[Champion] SWARM t=349.7 awake=6 asleep=0 close=2 helm=514
+[Champion] EYE 117183.00 charge_loop 349.73 5563.71
+[Champion] HIT t=349.87 eyeofterror_mini attack d=2.1  her=play_flute act=DUEL_CALM weapon=nil hp=100
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=185 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] BOX hit 117185.00 wickerbottom 9536.75
+[Champion] HIT t=350.47 eyeofterror_mini attack d=2.1  her=attack act=nil weapon=nil hp=98
+[Champion] EYE 117183.00 charge_pst 350.73 5563.71
+[Champion] BOX hit 117185.00 wickerbottom 9479.39
+[Champion] HIT t=351.07 eyeofterror_mini attack d=2.6  her=attack act=nil weapon=nil hp=98
+[Champion] HIT t=351.13 eyeofterror_mini attack d=1.7  her=hit act=nil weapon=nil hp=96
+[Champion] EYE 117183.00 taunt 351.57 5563.71
+[Champion] EYE 117185.00 idle 351.57 9479.39
+[Champion] EYE 117185.00 charge_pre 351.73 9479.39
+[Champion] SWARM t=351.8 awake=6 asleep=0 close=5 helm=481
+[Champion] EYE 117183.00 sleep 352.37 5563.71
+[Champion] EYE 117185.00 sleep 352.37 9479.39
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=188 action=DUEL_CALM run=3 target=panflute day=1
+[Champion] SWARM t=353.9 awake=0 asleep=6 close=0 helm=481
+[Champion] EYE 117183.00 sleeping 354.70 5563.71
+[Champion] EYE 117185.00 sleeping 354.70 9479.39
+[Champion] SWARM t=356.1 awake=0 asleep=6 close=0 helm=481
+[Champion] EYE 117183.00 sleeping 356.30 5563.71
+[Champion] EYE 117185.00 sleeping 356.30 9479.39
+[Champion] EYE 117183.00 sleeping 357.90 5563.71
+[Champion] EYE 117185.00 sleeping 357.90 9479.39
+[Champion] SWARM t=358.2 awake=0 asleep=6 close=0 helm=481
+[Wickerbot] COMMIT end twinofterror1 stage=1/1 reason=withdraw: departure candidates=0
+[Champion] EYE 117183.00 sleeping 359.50 5563.71
+[Champion] EYE 117185.00 sleeping 359.50 9479.39
+[Champion] SWARM t=360.3 awake=0 asleep=6 close=0 helm=481
+[Champion] EYE 117183.00 sleeping 361.10 5563.71
+[Champion] EYE 117185.00 sleeping 361.10 9479.39
+[Champion] SWARM t=362.5 awake=0 asleep=0 close=0 helm=481
+[Champion] EYE 117183.00 sleeping 362.70 5563.71
+[Champion] EYE 117185.00 sleeping 362.70 9479.39
+[Champion] EYE 117183.00 sleeping 364.30 5563.71
+[Champion] EYE 117185.00 sleeping 364.30 9479.39
+[Champion] SWARM t=364.6 awake=0 asleep=0 close=0 helm=481
+[Champion] EYE 117183.00 sleeping 365.90 5563.71
+[Champion] EYE 117185.00 sleeping 365.90 9479.39
+[Champion] SWARM t=366.7 awake=0 asleep=0 close=0 helm=481
+[Champion] EYE 117183.00 sleeping 367.50 5563.71
+[Champion] EYE 117185.00 sleeping 367.50 9479.39
+[Champion] SWARM t=368.9 awake=0 asleep=0 close=0 helm=481
+[Champion] EYE 117183.00 sleeping 369.10 5563.71
+[Champion] EYE 117185.00 sleeping 369.10 9479.39
+[Champion] EYE 117183.00 sleeping 370.70 5563.71
+[Champion] EYE 117185.00 sleeping 370.70 9479.39
+[Champion] SWARM t=371.0 awake=0 asleep=0 close=0 helm=481
+[Champion] EYE 117183.00 sleeping 372.30 5563.71
+[Champion] EYE 117185.00 sleeping 372.30 9479.39
+[Champion] EYE 117185.00 wake 372.37 9479.39
+[Champion] EYE 117183.00 wake 372.37 5563.71
+[Champion] SWARM t=373.1 awake=0 asleep=0 close=0 helm=481
+[Champion] EYE 117185.00 flyaway 373.90 9479.39
+[Champion] EYE 117185.00 idle 373.90 9479.39
+[Champion] EYE 117183.00 flyaway 373.90 5563.71
+[Champion] EYE 117183.00 idle 373.90 5563.71
+[Champion] EYE 117183.00 standby 375.23 5563.71
+[Champion] EYE 117185.00 standby 375.23 9479.39
+[Champion] SWARM t=375.3 awake=0 asleep=0 close=0 helm=481
+[Champion] TERRARIUM 117178.00 departed 117182.00 375.27 15043.10
+[Champion] HIT t=438.33 eyeofterror_mini attack d=1.8  her=attack act=DUEL_STRIKE weapon=nil hp=123
+[Champion] HIT t=438.67 eyeofterror_mini attack d=2.3  her=attack act=DUEL_STRIKE weapon=nil hp=121
+[Champion] BOX order 117178.00 116970.00 summon_twins 2.00 true
+[Champion] BOX on 117178.00 116970.00 2.00 true
+[Champion] TERRARIUM 117178.00 reactivated 812.87
+[Wickerbot] TASK player_order step cause=native action completed confirmed=2 action=TERRARIUM_ON run=16 target=terrarium day=2
+[Champion] HIT t=823.80 eyeofterror_mini attack d=2.2  her=idle act=nil weapon=nil hp=123
+[Champion] HIT t=827.40 eyeofterror_mini attack d=0.0  her=idle act=RETREAT_ESCAPE weapon=nil hp=121
+[Champion] EYE 117183.00 flyback 827.60 5563.71
+[Champion] EYE 117185.00 flyback_delay 827.60 9479.39
+[Wickerbot] COMMIT refused twinofterror1 retreat route
+[Champion] TERRARIUM 117178.00 returned 117182.00 827.80 15043.10
+[Champion] EYE 117185.00 flyback 827.93 9479.39
+[Champion] EYE 117183.00 taunt 829.17 5563.71
+[Champion] EYE 117185.00 taunt 829.50 9479.39
+[Champion] SWARM t=829.7 awake=1 asleep=0 close=1 helm=447
+[Champion] HIT t=830.43 eyeofterror_mini attack d=0.0  her=idle act=nil weapon=nil hp=119
+[Champion] EYE 117183.00 spawnminieyes 831.17 5563.71
+[Champion] EYE 117183.00 idle 831.17 5563.71
+[Champion] EYE 117185.00 spawnminieyes 831.50 9479.39
+[Champion] EYE 117185.00 idle 831.50 9479.39
+[Champion] SWARM t=831.8 awake=1 asleep=0 close=1 helm=438
+[Champion] EYE 117185.00 charge_pre 832.63 9479.39
+[Champion] EYE 117183.00 focustarget 832.63 5563.71
+[Wickerbot] COMMIT refused twinofterror1 retreat route
+[Champion] EYE 117185.00 charge_loop 833.73 9479.39
+[Champion] HIT t=833.87 eyeofterror_mini attack d=0.2  her=idle act=nil weapon=nil hp=117
+[Champion] SWARM t=833.9 awake=1 asleep=0 close=1 helm=430
+[Champion] EYE 117185.00 charge_pst 834.13 9479.39
+[Champion] EYE 117183.00 idle 834.63 5563.71
+[Champion] EYE 117185.00 idle 834.97 9479.39
+[Champion] EYE 117183.00 charge_pre 835.13 5563.71
+[Champion] EYE 117185.00 charge_pre 835.13 9479.39
+[Champion] SWARM t=836.1 awake=1 asleep=0 close=1 helm=430
+[Champion] EYE 117183.00 charge_loop 836.23 5563.71
+[Champion] EYE 117185.00 charge_loop 836.23 9479.39
+[Champion] HIT t=836.27 twinofterror2 charge_loop d=2.8 tis=0.03 her=idle act=nil weapon=nil hp=104
+[Wickerbot] COMMIT route	twinofterror2	direct	-149.27754379807	278.31312286957
+[Wickerbot] COMMIT bind twinofterror1 stage=1/1
+[Champion] HIT t=836.57 twinofterror1 charge_loop d=2.3 tis=0.33 her=run_start act=TWIN_DODGE weapon=nil hp=92
+[Champion] EYE 117185.00 charge_pst 836.63 9479.39
+[Champion] HIT t=836.90 eyeofterror_mini attack d=0.4  her=attack act=DUEL_STRIKE weapon=nil hp=90
+[Champion] EYE 117183.00 charge_pst 837.23 5563.71
+[Champion] EYE 117185.00 idle 837.47 9479.39
+[Champion] EYE 117185.00 charge_pre 837.63 9479.39
+[Champion] EYE 117183.00 idle 838.07 5563.71
+[Champion] EYE 117183.00 spawnminieyes 838.13 5563.71
+[Champion] SWARM t=838.2 awake=1 asleep=0 close=0 helm=315
+[Champion] EYE 117185.00 charge_loop 838.73 9479.39
+[Wickerbot] COMMIT end twinofterror1 stage=1/1 reason=withdraw: departure candidates=0
+[Wickerbot] TASK survive_pursuit failed cause=target changed confirmed=1 action=DUEL_REGEN run=19 target=jellybean day=3
+[Champion] EYE 117185.00 charge_pst 839.13 9479.39
+[Champion] EYE 117183.00 flyaway 839.67 5563.71
+[Champion] EYE 117183.00 idle 839.67 5563.71
+[Champion] EYE 117185.00 taunt 839.97 9479.39
+[Champion] SWARM t=840.3 awake=1 asleep=0 close=0 helm=315
+[Champion] EYE 117183.00 standby 841.00 5563.71
+[Champion] EYE 117185.00 flyaway 841.97 9479.39
+[Champion] EYE 117185.00 idle 841.97 9479.39
+[Champion] SWARM t=842.5 awake=1 asleep=0 close=0 helm=315
+[Champion] EYE 117185.00 standby 843.30 9479.39
+[Champion] TERRARIUM 117178.00 departed 117182.00 843.53 15043.10
+[Champion] HIT t=908.53 eyeofterror_mini attack d=2.2  her=attack act=DUEL_STRIKE weapon=nil hp=88
+[Champion] BOX order 117178.00 116970.00 summon_twins 3.00 true
+[Champion] BOX on 117178.00 116970.00 3.00 true
+[Champion] TERRARIUM 117178.00 reactivated 1270.73
+[Wickerbot] TASK player_order step cause=native action completed confirmed=2 action=TERRARIUM_ON run=30 target=terrarium day=3
+[Champion] EYE 117183.00 flyback 1285.60 5563.71
+[Champion] EYE 117185.00 flyback_delay 1285.60 9479.39
+[Champion] TERRARIUM 117178.00 returned 117182.00 1285.67 15043.10
+[Wickerbot] COMMIT route	twinofterror1	direct	-155.34935480045	277.81191288227
+[Wickerbot] COMMIT bind twinofterror1 stage=1/1
+[Champion] EYE 117185.00 flyback 1285.93 9479.39
+[Champion] SWARM t=1286.5 awake=0 asleep=1 close=0 helm=307
+[Wickerbot] DUEL patch twinofterror1 lunarplanthat 307->830 kits=2->1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1 action=DUEL_REPAIR run=31 target=lunarplanthat day=3
+[Champion] EYE 117183.00 taunt 1287.17 5563.71
+[Champion] EYE 117185.00 taunt 1287.50 9479.39
+[Champion] BOX hit 117183.00 wickerbottom 5512.12
+[Champion] SWARM t=1288.6 awake=0 asleep=0 close=0 helm=830
+[Champion] EYE 117183.00 spawnminieyes 1289.17 5512.12
+[Champion] EYE 117183.00 idle 1289.17 5512.12
+[Champion] BOX hit 117183.00 wickerbottom 5460.54
+[Champion] EYE 117185.00 spawnminieyes 1289.50 9479.39
+[Champion] EYE 117185.00 idle 1289.50 9479.39
+[Champion] BOX hit 117183.00 wickerbottom 5408.95
+[Champion] BOX hit 117183.00 wickerbottom 5357.37
+[Champion] EYE 117183.00 hit 1290.57 5357.37
+[Champion] EYE 117185.00 charge_pre 1290.63 9479.39
+[Champion] SWARM t=1290.7 awake=0 asleep=0 close=0 helm=830
+[Champion] EYE 117183.00 focustarget 1290.97 5357.37
+[Champion] EYE 117183.00 idle 1290.97 5357.37
+[Champion] EYE 117185.00 charge_loop 1291.73 9479.39
+[Champion] EYE 117185.00 charge_pst 1292.13 9479.39
+[Champion] SWARM t=1292.9 awake=0 asleep=0 close=0 helm=830
+[Champion] BOX hit 117185.00 wickerbottom 9427.87
+[Champion] EYE 117185.00 idle 1292.97 9427.87
+[Champion] EYE 117183.00 idle 1292.97 5357.37
+[Champion] EYE 117185.00 charge_pre 1293.13 9427.87
+[Champion] EYE 117183.00 charge_pre 1293.13 5357.37
+[Champion] EYE 117185.00 charge_loop 1294.23 9427.87
+[Champion] EYE 117183.00 charge_loop 1294.23 5357.37
+[Champion] EYE 117185.00 charge_pst 1294.63 9427.87
+[Champion] SWARM t=1295.0 awake=0 asleep=0 close=0 helm=830
+[Champion] EYE 117183.00 charge_pst 1295.23 5357.37
+[Champion] EYE 117185.00 idle 1295.47 9427.87
+[Champion] EYE 117185.00 charge_pre 1295.63 9427.87
+[Champion] EYE 117183.00 taunt 1296.07 5357.37
+[Champion] EYE 117185.00 charge_loop 1296.73 9427.87
+[Champion] SWARM t=1297.1 awake=1 asleep=1 close=0 helm=830
+[Champion] EYE 117185.00 charge_pst 1297.13 9427.87
+[Champion] EYE 117185.00 idle 1297.97 9427.87
+[Champion] EYE 117183.00 spawnminieyes 1298.07 5357.37
+[Champion] EYE 117183.00 idle 1298.07 5357.37
+[Champion] EYE 117185.00 charge_pre 1298.13 9427.87
+[Champion] HIT t=1298.17 eyeofterror_mini attack d=2.5  her=attack act=TWIN_DODGE weapon=nil hp=123
+[Champion] EYE 117183.00 charge_pre 1299.13 5357.37
+[Champion] EYE 117185.00 charge_loop 1299.23 9427.87
+[Champion] SWARM t=1299.3 awake=1 asleep=1 close=1 helm=822
+[Champion] HIT t=1299.57 twinofterror2 charge_loop d=2.0 tis=0.33 her=run act=TWIN_DODGE weapon=nil hp=110
+[Champion] EYE 117185.00 charge_pst 1299.63 9427.87
+[Champion] EYE 117183.00 charge_loop 1300.23 5357.37
+[Champion] EYE 117185.00 idle 1300.47 9427.87
+[Champion] EYE 117185.00 charge_pre 1300.63 9427.87
+[Wickerbot] TASK survive_pursuit failed cause=target changed confirmed=8 action=DUEL_REGEN run=31 target=jellybean day=3
+[Champion] EYE 117183.00 charge_pst 1301.23 5357.37
+[Champion] SWARM t=1301.4 awake=1 asleep=0 close=0 helm=769
+[Champion] EYE 117185.00 charge_loop 1301.73 9427.87
+[Champion] EYE 117183.00 taunt 1302.07 5357.37
+[Champion] EYE 117185.00 charge_pst 1302.13 9427.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=9 action=DUEL_REGEN run=31 target=jellybean day=3
+[Champion] BOX regen 1302.27 true
+[Champion] EYE 117185.00 idle 1302.97 9427.87
+[Champion] EYE 117185.00 charge_pre 1303.13 9427.87
+[Champion] SWARM t=1303.5 awake=1 asleep=0 close=0 helm=769
+[Champion] EYE 117183.00 spawnminieyes 1304.07 5357.37
+[Champion] EYE 117183.00 idle 1304.07 5357.37
+[Champion] EYE 117185.00 charge_loop 1304.23 9427.87
+[Champion] EYE 117185.00 charge_pst 1304.63 9427.87
+[Champion] EYE 117183.00 focustarget 1305.13 5357.37
+[Champion] BOX hit 117185.00 wickerbottom 9376.41
+[Champion] EYE 117185.00 idle 1305.47 9376.41
+[Champion] EYE 117185.00 spawnminieyes 1305.63 9376.41
+[Champion] SWARM t=1305.7 awake=3 asleep=0 close=1 helm=769
+[Champion] HIT t=1305.73 eyeofterror_mini attack d=1.4  her=attack act=nil weapon=nil hp=112
+[Champion] BOX hit 117185.00 wickerbottom 9324.95
+[Champion] HIT t=1306.77 eyeofterror_mini attack d=2.0  her=play_flute act=DUEL_CALM weapon=nil hp=112
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=12 action=DUEL_CALM run=31 target=panflute day=3
+[Champion] EYE 117183.00 idle 1307.13 5357.37
+[Champion] EYE 117185.00 focustarget 1307.13 9324.95
+[Champion] BOX hit 117185.00 wickerbottom 9273.49
+[Champion] EYE 117183.00 charge_pre 1307.63 5357.37
+[Champion] SWARM t=1307.8 awake=4 asleep=0 close=2 helm=752
+[Champion] EYE 117183.00 charge_loop 1308.73 5357.37
+[Champion] EYE 117185.00 idle 1309.13 9273.49
+[Champion] EYE 117185.00 charge_pre 1309.63 9273.49
+[Champion] EYE 117183.00 charge_pst 1309.73 5357.37
+[Champion] HIT t=1309.80 eyeofterror_mini attack d=2.0  her=play_flute act=DUEL_CALM weapon=nil hp=112
+[Champion] HIT t=1309.80 eyeofterror_mini attack d=2.1  her=play_flute act=DUEL_CALM weapon=nil hp=110
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=13 action=DUEL_CALM run=31 target=panflute day=3
+[Champion] HIT t=1309.87 eyeofterror_mini attack d=1.4  her=hit act=nil weapon=nil hp=108
+[Champion] SWARM t=1309.9 awake=4 asleep=0 close=3 helm=726
+[Champion] EYE 117183.00 idle 1310.57 5357.37
+[Champion] EYE 117183.00 walk_start 1310.67 5357.37
+[Champion] EYE 117185.00 charge_loop 1310.73 9273.49
+[Champion] EYE 117183.00 walk 1311.00 5357.37
+[Champion] EYE 117185.00 charge_pst 1311.13 9273.49
+[Champion] EYE 117183.00 charge_pre 1311.63 5357.37
+[Champion] EYE 117185.00 idle 1311.97 9273.49
+[Champion] SWARM t=1312.1 awake=4 asleep=0 close=0 helm=726
+[Champion] EYE 117185.00 charge_pre 1312.13 9273.49
+[Champion] EYE 117183.00 charge_loop 1312.73 5357.37
+[Champion] HIT t=1312.90 eyeofterror_mini attack d=1.9  her=play_flute act=DUEL_CALM weapon=nil hp=110
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=13 action=DUEL_CALM run=31 target=panflute day=3
+[Champion] HIT t=1313.23 eyeofterror_mini attack d=1.3  her=run_start act=nil weapon=nil hp=108
+[Champion] EYE 117185.00 charge_loop 1313.23 9273.49
+[Champion] EYE 117185.00 charge_pst 1313.63 9273.49
+[Champion] EYE 117183.00 charge_pst 1313.73 5357.37
+[Champion] SWARM t=1314.2 awake=5 asleep=0 close=0 helm=709
+[Champion] EYE 117185.00 idle 1314.47 9273.49
+[Champion] EYE 117183.00 taunt 1314.57 5357.37
+[Champion] EYE 117185.00 charge_pre 1314.63 9273.49
+[Champion] HIT t=1314.70 eyeofterror_mini attack d=1.8  her=run act=TWIN_DODGE weapon=nil hp=108
+[Champion] HIT t=1315.07 eyeofterror_mini attack d=1.9  her=run_start act=TWIN_DODGE weapon=nil hp=106
+[Champion] EYE 117185.00 charge_loop 1315.73 9273.49
+[Champion] EYE 117185.00 charge_pst 1316.13 9273.49
+[Champion] SWARM t=1316.3 awake=5 asleep=0 close=3 helm=692
+[Champion] EYE 117183.00 focustarget 1316.57 5357.37
+[Champion] EYE 117183.00 idle 1316.57 5357.37
+[Champion] HIT t=1316.83 eyeofterror_mini attack d=0.9  her=play_flute act=DUEL_CALM weapon=nil hp=106
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=13 action=DUEL_CALM run=31 target=panflute day=3
+[Champion] EYE 117185.00 idle 1316.97 9273.49
+[Champion] EYE 117185.00 charge_pre 1317.13 9273.49
+[Champion] EYE 117185.00 charge_loop 1318.23 9273.49
+[Champion] SWARM t=1318.5 awake=5 asleep=0 close=0 helm=684
+[Champion] EYE 117183.00 idle 1318.57 5357.37
+[Champion] EYE 117185.00 charge_pst 1318.63 9273.49
+[Champion] EYE 117183.00 charge_pre 1318.63 5357.37
+[Wickerbot] COMMIT end twinofterror1 stage=1/1 reason=withdraw: departure candidates=0
+[Champion] EYE 117185.00 flyaway 1319.47 9273.49
+[Champion] EYE 117185.00 idle 1319.47 9273.49
+[Champion] EYE 117183.00 charge_loop 1319.73 5357.37
+[Wickerbot] COMMIT refused twinofterror1 time
+[Champion] HIT t=1320.07 twinofterror1 charge_loop d=2.1 tis=0.33 her=run act=RETREAT_RAID weapon=nil hp=96
+[Champion] SWARM t=1320.6 awake=6 asleep=1 close=0 helm=631
+[Champion] EYE 117183.00 charge_pst 1320.73 5357.37
+[Champion] EYE 117185.00 standby 1320.80 9273.49
+[Champion] EYE 117183.00 taunt 1321.57 5357.37
+[Champion] SWARM t=1322.7 awake=1 asleep=1 close=0 helm=631
+[Champion] EYE 117183.00 flyaway 1323.57 5357.37
+[Champion] EYE 117183.00 idle 1323.57 5357.37
+[Champion] SWARM t=1324.9 awake=0 asleep=0 close=0 helm=631
+[Champion] EYE 117183.00 standby 1324.90 5357.37
+[Champion] TERRARIUM 117178.00 departed 117182.00 1325.13 14630.85
+[Champion] HIT t=1353.07 eyeofterror_mini attack d=1.8  her=idle act=nil weapon=nil hp=123
+[Champion] HIT t=1353.90 eyeofterror_mini attack d=1.9  her=attack act=DUEL_STRIKE weapon=nil hp=121
+[Champion] HIT t=1354.30 eyeofterror_mini attack d=2.3  her=attack act=DUEL_STRIKE weapon=nil hp=121
+[Champion] HIT t=1357.90 eyeofterror_mini attack d=1.5  her=attack act=nil weapon=nil hp=121
+[Champion] BOX order 117178.00 116970.00 summon_twins 4.00 true
+[Champion] BOX on 117178.00 116970.00 4.00 true
+[Champion] TERRARIUM 117178.00 reactivated 1756.87
+[Wickerbot] TASK player_order step cause=native action completed confirmed=2 action=TERRARIUM_ON run=41 target=terrarium day=4
+[Champion] HIT t=1761.13 eyeofterror_mini attack d=2.1  her=funnyidle act=nil weapon=nil hp=123
+[Champion] HIT t=1761.70 eyeofterror_mini attack d=2.2  her=idle act=nil weapon=nil hp=121
+[Champion] EYE 117183.00 flyback 1771.60 5357.37
+[Champion] EYE 117185.00 flyback_delay 1771.60 9273.49
+[Wickerbot] COMMIT route	twinofterror1	direct	-130.59006237418	286.15985121944
+[Wickerbot] COMMIT bind twinofterror1 stage=1/1
+[Champion] TERRARIUM 117178.00 returned 117182.00 1771.80 14630.85
+[Champion] EYE 117185.00 flyback 1771.93 9273.49
+[Champion] EYE 117183.00 taunt 1773.17 5357.37
+[Champion] SWARM t=1773.4 awake=3 asleep=0 close=0 helm=580
+[Champion] EYE 117185.00 taunt 1773.50 9273.49
+[Champion] BOX hit 117183.00 wickerbottom 5308.80
+[Champion] BOX hit 117183.00 wickerbottom 5260.23
+[Champion] EYE 117183.00 spawnminieyes 1775.17 5260.23
+[Champion] EYE 117183.00 idle 1775.17 5260.23
+[Champion] EYE 117185.00 spawnminieyes 1775.50 9273.49
+[Champion] EYE 117185.00 idle 1775.50 9273.49
+[Champion] SWARM t=1775.5 awake=4 asleep=0 close=0 helm=580
+[Champion] BOX hit 117183.00 wickerbottom 5211.65
+[Champion] HIT t=1776.43 eyeofterror_mini attack d=1.8  her=play_flute act=DUEL_CALM weapon=nil hp=119
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=17 action=DUEL_CALM run=42 target=panflute day=4
+[Champion] EYE 117183.00 charge_pre 1776.63 5211.65
+[Champion] EYE 117185.00 charge_pre 1776.63 9273.49
+[Champion] HIT t=1776.73 eyeofterror_mini attack d=1.9  her=run_start act=TWIN_DODGE weapon=nil hp=117
+[Champion] HIT t=1776.80 eyeofterror_mini attack d=1.9  her=hit act=TWIN_DODGE weapon=nil hp=115
+[Champion] SWARM t=1777.7 awake=5 asleep=0 close=1 helm=555
+[Champion] EYE 117185.00 charge_loop 1777.73 9273.49
+[Champion] EYE 117183.00 charge_loop 1777.73 5211.65
+[Champion] EYE 117185.00 charge_pst 1778.13 9273.49
+[Champion] EYE 117183.00 charge_pst 1778.73 5211.65
+[Champion] HIT t=1778.77 eyeofterror_mini attack d=1.6  her=play_flute act=DUEL_CALM weapon=nil hp=113
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=17 action=DUEL_CALM run=42 target=panflute day=4
+[Champion] EYE 117185.00 taunt 1778.97 9273.49
+[Champion] EYE 117183.00 taunt 1779.57 5211.65
+[Champion] SWARM t=1779.8 awake=5 asleep=0 close=0 helm=546
+[Champion] BOX regen 1780.17 true
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=18 action=DUEL_REGEN run=42 target=jellybean day=4
+[Champion] BOX hit 117183.00 wickerbottom 5163.15
+[Champion] EYE 117185.00 idle 1780.97 9273.49
+[Champion] EYE 117185.00 charge_pre 1781.13 9273.49
+[Champion] BOX hit 117183.00 wickerbottom 5114.64
+[Champion] EYE 117183.00 idle 1781.57 5114.64
+[Champion] EYE 117183.00 spawnminieyes 1781.63 5114.64
+[Champion] BOX hit 117183.00 wickerbottom 5066.13
+[Champion] SWARM t=1781.9 awake=5 asleep=0 close=0 helm=546
+[Champion] EYE 117185.00 charge_loop 1782.23 9273.49
+[Champion] HIT t=1782.53 eyeofterror_mini attack d=1.7  her=play_flute act=DUEL_CALM weapon=nil hp=115
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=22 action=DUEL_CALM run=42 target=panflute day=4
+[Champion] EYE 117185.00 charge_pst 1782.63 9273.49
+[Champion] HIT t=1782.80 eyeofterror_mini attack d=2.1  her=attack act=DUEL_STRIKE weapon=nil hp=113
+[Champion] HIT t=1782.97 eyeofterror_mini attack d=1.8  her=hit act=nil weapon=nil hp=111
+[Champion] EYE 117183.00 charge_pre 1783.13 5066.13
+[Champion] HIT t=1783.23 eyeofterror_mini attack d=2.0  her=run_start act=TWIN_DODGE weapon=nil hp=109
+[Champion] HIT t=1783.40 eyeofterror_mini attack d=2.3  her=hit act=TWIN_DODGE weapon=nil hp=107
+[Champion] EYE 117185.00 idle 1783.47 9273.49
+[Champion] EYE 117185.00 charge_pre 1783.63 9273.49
+[Champion] SWARM t=1784.1 awake=5 asleep=0 close=1 helm=504
+[Champion] EYE 117183.00 charge_loop 1784.23 5066.13
+[Champion] EYE 117185.00 charge_loop 1784.73 9273.49
+[Champion] EYE 117185.00 charge_pst 1785.13 9273.49
+[Champion] EYE 117183.00 charge_pst 1785.23 5066.13
+[Champion] EYE 117185.00 idle 1785.97 9273.49
+[Champion] EYE 117183.00 idle 1786.07 5066.13
+[Champion] EYE 117185.00 charge_pre 1786.13 9273.49
+[Champion] EYE 117183.00 walk_start 1786.17 5066.13
+[Champion] SWARM t=1786.2 awake=5 asleep=0 close=2 helm=504
+[Champion] HIT t=1786.43 eyeofterror_mini attack d=0.1  her=play_flute act=DUEL_CALM weapon=nil hp=109
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=22 action=DUEL_CALM run=42 target=panflute day=4
+[Champion] EYE 117183.00 walk 1786.50 5066.13
+[Champion] HIT t=1786.63 eyeofterror_mini attack d=2.2  her=hit act=nil weapon=nil hp=107
+[Champion] HIT t=1786.67 eyeofterror_mini attack d=2.3  her=hit act=nil weapon=nil hp=105
+[Champion] EYE 117183.00 charge_pre 1787.13 5066.13
+[Champion] HIT t=1787.17 eyeofterror_mini attack d=1.5  her=run act=TWIN_DODGE weapon=nil hp=103
+[Champion] EYE 117185.00 charge_loop 1787.23 9273.49
+[Champion] EYE 117185.00 charge_pst 1787.63 9273.49
+[Champion] EYE 117183.00 charge_loop 1788.23 5066.13
+[Champion] SWARM t=1788.3 awake=5 asleep=0 close=0 helm=470
+[Champion] EYE 117185.00 taunt 1788.47 9273.49
+[Champion] EYE 117183.00 charge_pst 1789.23 5066.13
+[Champion] HIT t=1789.70 eyeofterror_mini attack d=1.5  her=play_flute act=DUEL_CALM weapon=nil hp=103
+[Champion] HIT t=1789.70 eyeofterror_mini attack d=0.7  her=play_flute act=DUEL_CALM weapon=nil hp=101
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=23 action=DUEL_CALM run=42 target=panflute day=4
+[Champion] HIT t=1789.93 eyeofterror_mini attack d=1.1  her=attack act=DUEL_STRIKE weapon=nil hp=99
+[Champion] EYE 117183.00 idle 1790.07 5066.13
+[Champion] EYE 117183.00 spawnminieyes 1790.13 5066.13
+[Champion] HIT t=1790.23 eyeofterror_mini attack d=0.4  her=attack act=DUEL_STRIKE weapon=nil hp=99
+[Champion] HIT t=1790.23 eyeofterror_mini attack d=1.4  her=attack act=DUEL_STRIKE weapon=nil hp=97
+[Champion] SWARM t=1790.5 awake=5 asleep=0 close=5 helm=428
+[Champion] EYE 117185.00 idle 1790.47 9273.49
+[Champion] EYE 117185.00 charge_pre 1790.63 9273.49
+[Champion] EYE 117183.00 focustarget 1791.63 5066.13
+[Champion] EYE 117185.00 charge_loop 1791.73 9273.49
+[Champion] EYE 117185.00 charge_pst 1792.13 9273.49
+[Champion] SWARM t=1792.6 awake=5 asleep=0 close=0 helm=428
+[Champion] EYE 117185.00 idle 1792.97 9273.49
+[Champion] BOX hit 117183.00 wickerbottom 5017.69
+[Champion] EYE 117183.00 idle 1793.63 5017.69
+[Champion] EYE 117185.00 spawnminieyes 1793.63 9273.49
+[Champion] HIT t=1794.03 eyeofterror_mini attack d=1.5  her=play_flute act=DUEL_CALM weapon=nil hp=97
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=25 action=DUEL_CALM run=42 target=panflute day=4
+[Champion] EYE 117183.00 charge_pre 1794.13 5017.69
+[Champion] HIT t=1794.37 eyeofterror_mini attack d=1.2  her=run_start act=TWIN_DODGE weapon=nil hp=97
+[Champion] HIT t=1794.67 eyeofterror_mini attack d=1.7  her=run_start act=TWIN_DODGE weapon=nil hp=95
+[Champion] SWARM t=1794.7 awake=5 asleep=0 close=3 helm=402
+[Champion] EYE 117185.00 idle 1795.17 9273.49
+[Champion] HIT t=1795.23 eyeofterror_mini attack d=1.9  her=run act=TWIN_DODGE weapon=nil hp=93
+[Champion] EYE 117183.00 charge_loop 1795.23 5017.69
+[Champion] EYE 117185.00 focustarget 1795.63 9273.49
+[Champion] EYE 117183.00 charge_pst 1796.23 5017.69
+[Champion] SWARM t=1796.9 awake=7 asleep=0 close=0 helm=394
+[Champion] EYE 117183.00 taunt 1797.07 5017.69
+[Champion] HIT t=1797.40 eyeofterror_mini attack d=1.7  her=play_flute act=DUEL_CALM weapon=nil hp=93
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=25 action=DUEL_CALM run=42 target=panflute day=4
+[Champion] EYE 117185.00 idle 1797.63 9273.49
+[Champion] EYE 117185.00 walk_start 1797.63 9273.49
+[Champion] HIT t=1797.67 eyeofterror_mini attack d=1.5  her=run_start act=TWIN_APPROACH weapon=nil hp=91
+[Champion] EYE 117185.00 walk 1797.97 9273.49
+[Champion] EYE 117185.00 charge_pre 1798.13 9273.49
+[Champion] SWARM t=1799.0 awake=8 asleep=0 close=0 helm=377
+[Champion] EYE 117183.00 flyaway 1799.07 5017.69
+[Champion] EYE 117183.00 idle 1799.07 5017.69
+[Wickerbot] COMMIT end twinofterror1 stage=1/1 reason=withdraw: departure candidates=0
+[Champion] EYE 117185.00 charge_loop 1799.23 9273.49
+[Champion] EYE 117185.00 charge_pst 1799.63 9273.49
+[Champion] EYE 117183.00 standby 1800.40 5017.69
+[Champion] HIT t=1800.43 eyeofterror_mini attack d=2.4  her=run act=RETREAT_RAID weapon=nil hp=93
+[Champion] EYE 117185.00 flyaway 1800.47 9273.49
+[Champion] EYE 117185.00 idle 1800.47 9273.49
+[Champion] SWARM t=1801.1 awake=7 asleep=0 close=0 helm=368
+[Champion] EYE 117185.00 standby 1801.80 9273.49
+[Champion] TERRARIUM 117178.00 departed 117182.00 1801.93 14291.17
+[Champion] HIT t=1832.63 eyeofterror_mini attack d=2.5  her=attack act=nil weapon=nil hp=123
+[Champion] BOX end 117178.00 true false false false
+[Champion] WEAPONS hambat:142
+[Champion] TRIAL 1.00 boss=twins arena=surface scene=night hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=- shore_sample=14 dark_without_helm=false helm_protection=true native_atrium=false season=autumn phase_start=night phase_end=day precipitation=true defeated=0 required=2 resets=0 adds=false temp_min=18 temp_max=37 outcome=timeout phase=1 time=1900 hp_lost=465 lowest=81 temp_meals=1 food_used=11 food_delta=0 healed=465 book_uses_delta=0 dark=true   worn=lunarplanthat,armorruins,hambat kit=cane,lunarplanthat,panflute,panflute,panflute,nightmarefuel,armorruins,armorruins,lunarplant_kit,lunarplant_kit,lunarplant_kit,lunarplant_kit books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=5018 phases=p1=1883s/hp465/hits201/given100 crimson=true twin_manager=117182 twin1_hp=5018 twin2_hp=9274 twin1_hit=true twin2_hit=true first_down=- returns=3 returns_hit=2 eye_dark=true eye_depart_hp=14291.173441652 eye_return_hp=14630.854834429 eye_return=1771.8000924066 eye_return_hit=false guardian_awake=false guardian_fought=false pillar_stun=false pillar_hits=0 lava_ice=0 lava_frozen=0 ponds=0 lava_engaged=false lava_attack=false pillars_mined=0 chains_broken=false leeches=0 slams=0 shattered=0 stone=0 horrorfuel=0 scrap_falls=0 heap_cannon=false scrap_shots=0 heap_picks=0 uncovered=false scrap_counter=false scrap_owned=false scrap_bits=0 scrap_prize=- cap_store=false cap_balanced=false cap_visits=0 cap_fetched=0 cap_tree_stock=0 cap_flutes=0     cap_chopped=false cap_dark=false cave_phase=- bat_den=false bat_full=false  tower_blasts=0 tower_charges=0 tower_hits=0 tower_counter=false tower_owned=0 tower_fatal=false tower_sockets=0 vault_key=false bat_converted=false bat_hits=0 bat_counter=false bat_clones=0 bat_fatal=false bat_owned=false bat_attached=0 bat_removed=0 bat_stuns=0 bat_raised=false bat_led=false rock_led=false rock_assembled=false rock_herd=false rock_full=false rock_converted=false rock_mines=0 rock_open=0 rock_stuns=0 rock_dashes=0 rock_counter=false rock_hits=0 rock_fatal=false rock_owned=false worm_wave=false worm_full=false worm_converted=false worm_redirects=0 worm_fatal=false worm_owned=false cap_emerged=false cap_counter=false cap_kill=false cap_timer=false cap_owned=false cap_trees=0 cap_clear=0 cap_blasts=0 cap_burn=0 cap_powder_left=0 cap_bombs_left=0 cap_kits_left=0 cap_pies_left=0 cap_bandages_left=0 cap_light_left=0 cap_clouds=0 cap_skins=0 scrap_surrender=false prison_amulet=false surrender=false prison_owned=false hive_hammers=0 hive_summon=false guard_kills=0 swarm_clear=false guards=0 guard_sleeps=0 focuses=0 screeches=0 honey_trails=0 hive_jelly=0 hive_last_hit=false hive_owned=false lavae=0 lavae_ended=0 enrages=0 flute_plays=0 fly_sleeps=0 fly_last_hit=false fly_recovered=false  fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false cave_fossil=false stalker_attack=false stalker_last_hit=false night_kill=false fossil_drops=0 fossil_recovered=false sack_summon=false klaus_first=false klaus_second=false deer_safe=false fire_circles=0 ice_circles=0 krampus=0 sack_key=false sack_open=false bundles=0 garden_pillars=0 guardian_hit=false guardian_horn=false guardian_chest=false guardian_key=false guardian_rams=0 guardian_stuns=0 guardian_leaps=0 guardian_misses=0 new_moon=false hammered=false chess_order=- heart_picked=false guide_box=true box_done=true box_solo=false terrarium_spawn=16.866667546332 box_cooldown=false eye_transform=- mouth_charges=0 mini_hits=42 lost_by=eyeofterror_mini/attack:390,twinofterror1/charge_loop:25,twinofterror2/charge_loop:50 commit=twins commit_end=with
+[Champion] SUMMARY trials=1 wins=0
+[Champion] DONE
+Source d0981ae5cda93831f0eabdfd63b19170eab5b8cf91b3a6ce94a602b9b1c393fd
+Audit timeout

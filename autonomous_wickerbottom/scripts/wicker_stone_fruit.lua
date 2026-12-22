@@ -1,7 +1,9 @@
+local Spend=require("robot/resource_spend")
 -- Stone fruit has no spoil clock until mined. A native hit on a stack opens
 -- only as many units as its work amount (one for a plain pickaxe) and leaves
 -- the rest of the stack in place, and the result of each unit is random.
 -- She sets down a whole stack once and keeps hitting it where it lies.
+local Planner=require("robot/stone")
 local Knowledge=require("wicker_knowledge")
 local Pantry=require("wicker_stone_pantry")
 local Stone={Pantry=Pantry.Inspect,BaitAvailable=Pantry.BaitAvailable}
@@ -142,19 +144,17 @@ local Claims=require("wicker_pig_claims")
 
 -- Ripe home bushes feed an unfinished salt-box batch. A crumbled bush keeps
 -- its pickable flag without a product, so only a real stone-fruit yield counts.
-local function ripeBush(h,s,live,nearer)
+local function ripeBush(h,s,live,add)
     local area=live and TheSim:FindEntities(s.home.x,0,s.home.z,28,{"pickable"},excludes) or h.nearby or {}
-    local best
     for _,v in ipairs(area) do
         local pick=v.prefab=="rock_avocado_bush" and v:IsValid() and v.components.pickable
         if pick and pick:CanBePicked() and pick.product==shell and v:GetPosition():DistSq(s.home)<=28^2
-            and h:available(v) and safe(h,v) and nearer(v,best) then best=v end
+            and h:available(v) and safe(h,v) then add(v) end
     end
-    return best
 end
 
-local function observe(h,s,live,preview,pieGap,rolls,pot)
-    local candidate,raw,pile,single
+local function observe(h,s,live,preview,pieGap,rolls,pot,exact)
+    local raw,byproduct,pile,single={},{},nil,nil
     local shells={}
     local looseCount,looseFlesh=0,0
     local function nearer(v,previous)
@@ -167,124 +167,96 @@ local function observe(h,s,live,preview,pieGap,rolls,pot)
             and v:GetPosition():DistSq(s.home)<=28^2 and h:available(v) and not Claims.IsFieldStock(v) and safe(h,v) then
             if v.prefab==ripe and (not pieGap or require("wicker_pie_batch").LooseUsable(h,v,pot)) then
                 looseFlesh=looseFlesh+size(v)
-                if nearer(v,raw) then raw=v end
+                raw[#raw+1]={entity=v,units=size(v)}
             elseif v.prefab==shell then
                 looseCount=looseCount+size(v)
                 shells[#shells+1]=v
                 if size(v)==1 and nearer(v,single) then single=v
                 elseif size(v)>1 and nearer(v,pile) then pile=v end
-            elseif (v.prefab==sprout or stone) and nearer(v,candidate) then candidate=v end
+            elseif (v.prefab==sprout or stone) and h:canReceive(v.prefab) then
+                byproduct[#byproduct+1]={entity=v,units=size(v)}
+            end
         end
     end
     local function plan(stage,v,item,priority,reason)
         return {stage=stage,entity=v,item=item,urgency=priority,reason=reason,
             stockSite=string.format("food/%.1f/%.1f",s.home.x,s.home.z)}
     end
-    local collect
-    if raw and h:canReceive(ripe) then collect=plan("pickup",raw,ripe,78,"collect already opened stone fruit")
-    elseif not pieGap and candidate and h:canReceive(candidate.prefab) then
-        collect=plan("pickup",candidate,candidate.prefab,68,"store the stone-fruit byproduct")
+    local plans={}
+    local function add(p) plans[#plans+1]=p end
+    local function decide() return Planner.Strategy(h,s,plans,exact) end
+    if #raw>0 and h:canReceive(ripe) then
+        for _,r in ipairs(raw) do add(plan("pickup",r.entity,ripe,78,"collect opened stone fruit")) end
     end
-    local toSalt,pantry
+    local pantry
     if not pieGap then
+        for _,r in ipairs(byproduct) do add(plan("pickup",r.entity,r.entity.prefab,68,"store stone byproduct")) end
         pantry=Pantry.Inspect(h,s.home)
-        if collect and not pantry.active and not h.stonePile then return collect end
         local load=math.min(pantry.stack,pantry.room,math.max(0,pantry.target-pantry.usable))
         if pantry.row and pantry.usable<pantry.target then
-            local p=plan("salt",pantry.dest,ripe,71,"put fresh stone fruit in the salt box")
+            local ready=pantry.fullStack or pantry.carried>=load or not pantry.collect and pantry.outside<=0
+            local p=plan("salt",pantry.dest,ripe,ready and 78 or 50,"salt fresh stone fruit")
             p.row=pantry.row
             p.count=math.min(pantry.deposit,pantry.target-pantry.usable)
-            -- Finish a load across successive ground piles or source chests.
-            -- The deposit remains available if a safe next action cannot be found.
-            local moreStored=pantry.source and pantry.outside>0
-            if not pantry.collect and not moreStored or pantry.fullStack or pantry.carried>=load then return collect or p end
-            toSalt=p
+            if p.count>0 then add(p) end
         end
-        if not collect and pantry.source and pantry.outside>0 and pantry.carried<load then
-            local p=plan("move_raw",pantry.source,ripe,61,"preserve existing fruit before opening more shells")
+        if pantry.source and pantry.outside>0 and pantry.carried<load then
+            local p=plan("move_raw",pantry.source,ripe,71,"move usable raw fruit to cold storage")
             p.count=math.min(pantry.outside,pantry.sourceCount,load-pantry.carried)
-            return p
+            if p.count>0 then add(p) end
         end
     end
     local stock=s.counts[shell] or 0
-    -- Flesh already claimed by cooking or a werepig trade raises the batch cap.
+    local whole=math.max(0,stock+looseCount-Spend.Hold(h,shell))
     local extra=h:reserved(ripe)+(s.pigStoneBait or 0)
-    if not collect and not pieGap and pantry and pantry.active and pantry.missing>0 and stock+looseCount<=h:reserved(shell)
-        and h:canReceive(shell) then
-        local bush=ripeBush(h,s,live,nearer)
-        if bush then
-            local p=plan("pick",bush,shell,58,"pick ripe stone fruit to finish the salt-box batch")
-            p.batch,p.whole,p.extra=true,math.max(0,stock+looseCount-h:reserved(shell)),extra
-            return p
-        end
-    end
-    if stock+looseCount==0 then return collect or toSalt end
-    if pieGap and ((rolls or math.huge)<=0 or stock+looseCount-h:reserved(shell)<pieGap-looseFlesh) then return collect end
-    local gap,reason,batch
-    if pieGap then gap,reason=pieGap,"stone-fruit flesh for the next dragonpie"
-    else
-        gap,reason,batch=shortage(h,s,pantry)
-        -- A new batch opens half of the whole fruit; plan its first hit to fit.
-        if batch and not pantry.active then gap=math.min(gap,Pantry.Budget(stock+looseCount-h:reserved(shell),extra)) end
-    end
-    -- A pantry batch counts shells already opened. A recipe or direct
-    -- request counts usable flesh, including output still on the ground.
-    if not batch then gap=gap-looseFlesh end
-    local limit=math.min(pieGap and rolls or (batch and pantry.stack or gap),gap,stock+looseCount-h:reserved(shell))
-    local tool=limit>0 and Knowledge.FindTool(h,ACTIONS.MINE,single or pile)
-    if limit>0 and h:canReceive(ripe) and TUNING.ROCK_FRUIT_LOOT.RIPE_CHANCE>0 and
-        (tool or Knowledge.Plan(h,"pickaxe")) then
-        local function process(stage,v,count)
-            local p=plan(stage,v,ripe,batch and 58 or 74,reason)
-            p.batch,p.limit,p.count,p.whole,p.extra=batch,limit,count,math.max(0,stock+looseCount-h:reserved(shell)),extra
-            return p
-        end
-        local target
-        for _,v in ipairs(shells) do
-            if opens(h,v,tool)<=limit then
-                if v==h.stonePile then target=v;break end
-                if nearer(v,target) then target=v end
-            end
-        end
-        if collect and not (target and (target==h.stonePile or batch and pantry.active)) then return collect end
-        if target then return process("mine",target) end
-        if pile and h.actor.components.inventory:CanAcceptCount(pile,size(pile))>=size(pile) then
-            return process("take",pile)
-        end
-        local held,source
-        local takeCount=0
-        h:eachStock(function(v,carried)
-            if v.prefab~=shell or v.components.inventoryitem.islockedinslot or not h:available(v) then return end
-            if carried then
-                if not held or size(v)<=limit and (size(held)>limit or size(v)>size(held)) then held=v end
-            else
-                local owner=v.components.inventoryitem.owner
-                local c=owner and h:available(owner) and owner.components.container
-                if not c or c.readonlycontainer or c.canbeopened==false or c:IsOpenedByOthers(h.actor) then return end
-                local n=math.min(limit,size(v))
-                n=math.min(n,h.actor.components.inventory:CanAcceptCount(v,n))
-                if n>takeCount then source,takeCount=owner,n end
-            end
+    if pantry and pantry.active and pantry.missing>0 and whole==0 and h:canReceive(shell) then
+        ripeBush(h,s,live,function(v)
+            local p=plan("pick",v,shell,58,"harvest for the current batch")
+            p.batch,p.whole,p.extra=true,whole,extra
+            add(p)
         end)
-        if stock>h:reserved(shell) then
-            if held then
-                if pile then
-                    if not preview then h:needRoom(pile) end
-                    return toSalt
-                end
-                -- One drop of the whole stack, then hit after hit in place.
-                -- What is left over goes back to storage in one pickup.
-                local whole=size(held)<=limit or limit>1 and opens(h,held,tool)<=limit
-                return process("drop",held,whole and size(held) or 1)
-            end
-            if source then return process("fetch",source,takeCount) end
-        end
     end
-    if collect then return collect end
-    if pieGap then return end
-    if toSalt then return toSalt end
-    local whole=single or pile
-    if whole and h:canReceive(shell) then return plan("store",whole,shell,49,"store intact stone fruit for later use") end
+    if stock+looseCount==0 or pieGap and ((rolls or math.huge)<=0 or whole<pieGap-looseFlesh) then return decide() end
+    local gap,reason,batch
+    if pieGap then gap,reason=pieGap,"fresh flesh for dragonpie"
+    else gap,reason,batch=shortage(h,s,pantry) end
+    local limit=Planner.Limit(whole,extra,gap,looseFlesh,rolls,pantry,batch)
+    local tool=limit>0 and Knowledge.FindTool(h,ACTIONS.MINE,single or pile)
+    if limit>0 and h:canReceive(ripe) and TUNING.ROCK_FRUIT_LOOT.RIPE_CHANCE>0
+        and (tool or Knowledge.Plan(h,"pickaxe")) then
+        local function process(stage,v,count,hits,lot)
+            local p=plan(stage,v,ripe,batch and 58 or 74,reason)
+            p.lot=lot
+            p.batch,p.limit,p.count,p.whole,p.extra,p.hits=batch,limit,count,whole,extra,hits
+            add(p)
+        end
+        for _,v in ipairs(shells) do
+            local hit=opens(h,v,tool)
+            if hit<=limit then process("mine",v,nil,hit)
+            elseif h.actor.components.inventory:CanAcceptCount(v,size(v))>=size(v) then process("take",v) end
+        end
+        if stock>Spend.Hold(h,shell) then
+            h:eachStock(function(v,carried)
+                if v.prefab~=shell or v.components.inventoryitem.islockedinslot or not h:available(v) then return end
+                if carried then
+                    if not pile then
+                        local all=size(v)<=limit or limit>1 and opens(h,v,tool)<=limit
+                        process("drop",v,all and size(v) or 1)
+                    elseif not preview and #plans==0 then h:needRoom(pile) end
+                else
+                    local owner=v.components.inventoryitem.owner
+                    local c=owner and h:available(owner) and owner.components.container
+                    if not c or c.readonlycontainer or c.canbeopened==false or c:IsOpenedByOthers(h.actor) then return end
+                    local n=math.min(limit,size(v),stock-Spend.Hold(h,shell))
+                    n=math.min(n,h.actor.components.inventory:CanAcceptCount(v,n))
+                    if n>0 then process("fetch",owner,n,nil,v) end
+                end
+            end)
+        end
+    elseif not pieGap and h:canReceive(shell) then
+        for _,v in ipairs(shells) do add(plan("store",v,shell,49,"store intact stone fruit")) end
+    end
+    return decide()
 end
 
 -- A pack with every slot occupied can still receive additional flesh in a
@@ -331,8 +303,8 @@ function Stone.Work(h,s,plan)
         local new
         if plan.forPie then
             local gap,rolls,pot=require("wicker_pie_batch").Missing(h,fresh)
-            new=Stone.ForPie(h,fresh,gap,true,rolls,pot)
-        else new=observe(h,fresh,true) end
+            new=gap>0 and observe(h,fresh,true,true,gap,rolls,pot,plan)
+        else new=observe(h,fresh,true,true,nil,nil,nil,plan) end
         if not new or new.stage~=plan.stage or new.entity~=v or new.batch~=plan.batch then return end
         if plan.stage=="salt" then
             if new.row.item~=plan.row.item or new.row.src~=plan.row.src or new.row.slot~=plan.row.slot then return end
@@ -340,6 +312,7 @@ function Stone.Work(h,s,plan)
         return new
     end
     if not needed() then return false end
+    if plan.decision then h.proposal=plan.decision end
     local job
     if plan.batch then
         job=Pantry.Start(h,s.home,Pantry.Inspect(h,s.home),plan.whole,plan.extra)
@@ -377,7 +350,7 @@ function Stone.Work(h,s,plan)
         end,function() return before~=nil and (h:counts()[shell] or 0)>before end,"PICK_STONE_FRUIT_BUSH")
     elseif plan.stage=="fetch" then
         return h:fetch(shell,plan.count,needed,function(item)
-            return item.components.inventoryitem.owner==v and size(item)>=plan.count and not item.components.inventoryitem.islockedinslot
+            return item==plan.lot and item.components.inventoryitem.owner==v and size(item)>=plan.count and not item.components.inventoryitem.islockedinslot
         end)
     elseif plan.stage~="drop" then
         h.stonePile=nil

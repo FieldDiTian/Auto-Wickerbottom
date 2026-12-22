@@ -1,3 +1,5 @@
+local Spend=require("robot/resource_spend")
+local Cultivation=require("robot/cultivation")
 local Knowledge = require("wicker_knowledge")
 local Materials = require("wicker_materials")
 local Giants = require("wicker_giant_harvest")
@@ -105,13 +107,7 @@ local function point(slot) return Vector3(slot.x,0,slot.z) end
 
 -- The key is derived before planting. The same plot and mixture can be
 -- compared across restarts without combining samples from a moved base.
-function Farm.Fingerprint(context,mode,layout)
-    local counts,parts={},{}
-    for _,seed in ipairs(layout) do counts[seed]=(counts[seed] or 0)+1 end
-    for seed,count in pairs(counts) do parts[#parts+1]=seed.."="..count end
-    table.sort(parts)
-    return context.."/"..mode.."/"..table.concat(parts,",")
-end
+Farm.Fingerprint=Cultivation.Fingerprint
 
 local function recordYield(batch)
     local model=TheWorld.components.wicker_experience
@@ -258,7 +254,7 @@ local function seeds(house,stock)
     local season=TheWorld.state.season
     local remaining=math.max(0,TheWorld.state.remainingdaysinseason-TheWorld.state.time)*TUNING.TOTAL_DAY_TIME
     for seed,def in pairs(kinds) do
-        local count=(stock[seed] or 0)-house:reserved(seed)
+        local count=(stock[seed] or 0)-Spend.Hold(house,seed)
         if count>0 then
             local time=growSeconds(def,season)/math.max(.01,house.cropLitFraction or 1)
             local need=def.product and house:target(def.product,6)-(stock[def.product] or 0) or 0
@@ -366,109 +362,14 @@ local function positions(tile,scene,hoe,ordinary)
     return pts
 end
 
-local function familyFits(pts,start,count,def)
-    for i=start,start+count-1 do
-        local family=0
-        for j=start,start+count-1 do
-            if pts[i]:DistSq(pts[j])<=def.family_check_dist^2 then family=family+1 end
-        end
-        if family<def.family_min_count then return false end
-    end
-    return true
-end
-
-local function nutrientNet(def,i)
-    local used,restore=0,0
-    for k,n in ipairs(def.nutrient_consumption) do
-        used=used+n
-        if def.nutrient_restoration[k] then restore=restore+1 end
-    end
-    return (def.nutrient_restoration[i] and used/restore or 0)-def.nutrient_consumption[i]
-end
-
-local function expectedValue(profile,mode,layout,duration,fertilizer)
-    local model=TheWorld.components.wicker_experience
-    local function get(metric,default) return model and model:Predict(profile,metric,default) or default end
-    local giant=mode=="giant"
-    local yield=get("foodPerPlant",giant and 2.75 or 1)
-    local fraction=get("giantFraction",giant and 1 or 0)
-    local water=get("waterPerPlant",giant and 1 or .5)
-    local care=get("tendSecondsPerPlant",giant and 10 or 4)
-    local feed=get("fertilizerPerPlant",fertilizer)
-    local days=get("elapsedDays",duration/TUNING.TOTAL_DAY_TIME)
-    return #layout*(5*yield+fraction-.35*water-.8*feed-care/45)-days
-end
-
-local function availableCareTime(house)
-    local backlog,deadline=0,math.huge
-    local speed=math.max(1,house.actor.components.locomotor:GetRunSpeed())
-    local fly=house.flyTends
-    for _,v in ipairs(house.nearby) do
-        if not fly and v:HasTag("tendable_farmplant") and not v:HasTag("weed") then
-            backlog=backlog+2+math.sqrt(house.actor:GetDistanceSqToInst(v))/speed
-            local growth=v.components.growable
-            if growth and growth.targettime then deadline=math.min(deadline,growth.targettime-GetTime()) end
-        end
-    end
-    return backlog,deadline
-end
-
-local function giantPlan(choices,pts,remaining,nutrients,stock,context,house)
-    if not stock.can or not (stock.refill or stock.water>0) then return end
-    local options={}
-    for _,c in ipairs(choices) do
-        if not c.def.is_randomseed and c.count>=c.def.family_min_count and c.time<=remaining
-            and c.def.good_seasons[TheWorld.state.season] then table.insert(options,c) end
-    end
-    local best,bestScore
-    local bestN=0
-    local backlog,deadline=availableCareTime(house)
-    local function evaluate(a,na,b,nb)
-        local n=na+nb
-        if n<bestN then return end
-        local earliestGermination=math.min(a.def.grow_time.seed[1],b and b.def.grow_time.seed[1] or math.huge)*.5
-        -- Allow a trip to the field, then till, sow and visit every new seed.
-        if backlog>=deadline or backlog+n*5>=earliestGermination then return end
-        if not familyFits(pts,1,na,a.def) or b and not familyFits(pts,na+1,nb,b.def) then return end
-        local days=math.max(a.time,b and b.time or 0)
-        local drink=-a.def.moisture.drink_rate*na-(b and b.def.moisture.drink_rate*nb or 0)
-        if not stock.refill and stock.water<days*(drink+math.abs(TUNING.SOIL_MAX_TEMP_DRY_RATE))*TUNING.FARM_PLANT_DROUGHT_TOLERANCE then return end
-        local demand=0
-        for i=1,3 do
-            local net=na*nutrientNet(a.def,i)+(b and nb*nutrientNet(b.def,i) or 0)
-            local peak=na*a.def.nutrient_consumption[i]+(b and nb*b.def.nutrient_consumption[i] or 0)
-            local needed=math.max(0,peak+3*math.max(0,-net)-nutrients[i])
-            if needed>stock.fert[i] then return end
-            demand=demand+needed+math.abs(net)
-        end
-        -- Allow replenished monocultures, while preferring compatible families
-        -- when stocks support the same number of mature crops.
-        local layout={}
-        for i=1,n do layout[i]=i<=na and a.def.seed or b.def.seed end
-        local profile=Farm.Fingerprint(context,"giant",layout)
-        local score=expectedValue(profile,"giant",layout,days,demand/(8*n))
-            +(na*a.score+(b and nb*b.score or 0))/n-demand*.1
-        if not bestScore or n>bestN or score>bestScore then best,bestScore,bestN=layout,score,n end
-    end
-    for i,a in ipairs(options) do
-        for na=a.def.family_min_count,math.min(#pts,a.count) do
-            evaluate(a,na,nil,0)
-            for j=i+1,#options do
-                local b=options[j]
-                for nb=b.def.family_min_count,math.min(#pts-na,b.count) do evaluate(a,na,b,nb) end
-            end
-        end
-    end
-    return best,bestScore
-end
-
 local function findHoe(h)
     local inv=h.actor.components.inventory
     local function rating(v)
         local c=v.components
         if not c.farmtiller or not c.equippable or not c.inventoryitem or c.inventoryitem.islockedinslot
             or c.equippable:IsRestricted(h.actor) or not h:available(v) then return end
-        if h:reserved(v.prefab)>0 and (h:counts()[v.prefab] or 0)<=h:reserved(v.prefab) then return end
+        local keep=Spend.Hold(h,v.prefab)
+        if keep>0 and (h:counts()[v.prefab] or 0)<=keep then return end
         return not c.finiteuses and 1 or c.finiteuses:GetUses()>0 and 1+c.finiteuses:GetPercent() or nil
     end
     local hand=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
@@ -478,11 +379,20 @@ local function findHoe(h)
         if rating(item) then
             if carried then held=held or item else stored=stored or item end
         end
-    end)
+    end,true)
     if held then return held,"held" end
     local ground=Spare.Find(h,rating)
     if ground then return ground,"ground" end
     if stored then return stored,"store" end
+end
+
+-- A hoe has a farmtiller component, not necessarily a tool component.
+-- Keep the same restrictions and spare selection as the till worker.
+function Farm.TillCapacity(h)
+    local item,from=findHoe(h)
+    if not item then return 0 end
+    local uses=item.components.finiteuses
+    return uses and uses:GetUses() or math.huge,from
 end
 
 local hoeRecipes={"farm_hoe","golden_farm_hoe","fumarole_farm_hoe"}
@@ -491,6 +401,15 @@ local function canHoe(h)
     if findHoe(h) then return true end
     for _,name in ipairs(hoeRecipes) do if Knowledge.Plan(h,name) then return true end end
     return false
+end
+
+function Farm.Hoe(h)
+    local tool,from=findHoe(h)
+    if tool then return tool.prefab,from,h.actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)==tool end
+    for _,name in ipairs(hoeRecipes) do
+        local p=Knowledge.Plan(h,name)
+        if p then return name,"craft" end
+    end
 end
 
 function Farm.TillPoint(h,p,needed,label)
@@ -516,6 +435,10 @@ function Farm.TillPoint(h,p,needed,label)
         end,function()
             return at(inspect(p).holes,p)~=nil
         end,label)
+    end
+    if h.context and h.context.world then
+        local name,from=Farm.Hoe(h)
+        return from=="craft" and h:craft(name,stillNeeded) or false
     end
     for _,name in ipairs(hoeRecipes) do if h:craft(name,stillNeeded) then return true end end
     return false
@@ -550,64 +473,6 @@ local function fitsCrops(used,count,a,b)
     return true
 end
 
--- Random seeds have no family or partner, so they never choose the crop
--- mix. They take the positions a one- or two-crop layout leaves empty, and
--- any other seed in stock takes what is still open: a full plot comes first.
--- layout.filler marks those other seeds so they stay outside the mix.
-local function fill(layout,room,choices)
-    if #layout>=room then return layout end
-    local placed={}
-    for _,seed in ipairs(layout) do placed[seed]=(placed[seed] or 0)+1 end
-    local function add(c,filler)
-        for _=1,math.min(room-#layout,c.count-(placed[c.def.seed] or 0)) do
-            layout[#layout+1]=c.def.seed
-            placed[c.def.seed]=(placed[c.def.seed] or 0)+1
-            if filler then layout.filler=layout.filler or {};layout.filler[#layout]=true end
-        end
-    end
-    for _,c in ipairs(choices) do if c.def.is_randomseed then add(c,false) end end
-    for _,c in ipairs(choices) do if not c.def.is_randomseed then add(c,true) end end
-    return layout
-end
-
--- Compare every feasible monoculture and pair, including their seed ratios.
--- Rooted and previously harvested members of the batch still occupy a place
--- in its crop mix even though their seeds are no longer in inventory.
--- A plot is filled first: the layout planting the most positions wins and
--- the crop score only separates layouts of the same size.
-local function ordinaryLayout(context,choices,room,committed,kindsUsed,kindCount)
-    local best,bestScore,bestN={},-math.huge,0
-    if room<=0 then return best,bestScore end
-    if kindCount>2 then return fill(best,room,choices),bestScore end
-    local function evaluate(a,na,b,nb)
-        local n=na+nb
-        if n<bestN then return end
-        local layout={}
-        for i,seed in ipairs(committed) do layout[i]=seed end
-        for i=1,n do layout[#layout+1]=i<=na and a.def.seed or b.def.seed end
-        local profile=Farm.Fingerprint(context,"ordinary",layout)
-        local duration=math.max(a.time,b and b.time or 0)
-        local score=expectedValue(profile,"ordinary",layout,duration,0)+(na*a.score+(b and nb*b.score or 0))/n
-        if n>bestN or score>bestScore then
-            best,bestScore,bestN={},score,n
-            for i=#committed+1,#layout do best[#best+1]=layout[i] end
-        end
-    end
-    for _,a in ipairs(choices) do
-        if fitsCrops(kindsUsed,kindCount,a.def.seed) then evaluate(a,math.min(room,a.count),nil,0) end
-    end
-    for i,a in ipairs(choices) do
-        for j=i+1,#choices do
-            local b=choices[j]
-            if fitsCrops(kindsUsed,kindCount,a.def.seed,b.def.seed) then
-                local n=math.min(room,a.count+b.count)
-                for na=math.max(1,n-b.count),math.min(a.count,n-1) do evaluate(a,na,b,n-na) end
-            end
-        end
-    end
-    return fill(best,room,choices),bestScore
-end
-
 local function nextBatch(house,tile,scene,choices,remaining,stock)
     if #choices==0 or #scene.plants>=capacity then return end
     local hoe=canHoe(house)
@@ -615,14 +480,12 @@ local function nextBatch(house,tile,scene,choices,remaining,stock)
     local nutrients=soil(tile)
     local context=plantingContext(house,tile,nutrients,resources)
     local pts=positions(tile,scene,hoe,true)
-    local layout,ordinary=ordinaryLayout(context,choices,#pts,{},{},0)
-    local mode="ordinary"
+    local giant
     if #scene.plants==0 and not teamNeedsFood(house,stock) and #scene.debris==0 then
-        local giantPts=positions(tile,scene,hoe,false)
-        local giant,value=giantPlan(choices,giantPts,remaining,nutrients,resources,context,house)
-        -- Giants never cost a bed its full planting.
-        if giant and #giant>=#layout and value>ordinary then mode,pts,layout="giant",giantPts,giant end
+        giant={points=positions(tile,scene,hoe,false),remaining=remaining,soil=nutrients,stock=resources}
     end
+    local layout,mode,selected=Cultivation.Layout(house,tile,context,choices,#pts,{},{},0,fitsCrops,giant)
+    pts=selected or pts
     if #layout==0 then return end
     local log=ledger()
     log.serial=log.serial+1
@@ -663,7 +526,7 @@ local function refreshLayout(h,batch,scene,choices,remaining,stock)
     local season=TheWorld.state.season
     local reason=(batch.layoutSeason or batch.season)~=season and "season changed" or nil
     if (batch.missing or 0)>(batch.reviewedMissing or 0) then reason="crop removed or replaced" end
-    batch.reviewedMissing=batch.missing
+    local occupied={}
     local required,committed,kindsUsed,mixNames={},{},{},{}
     local kindCount=0
     for _,slot in ipairs(batch.slots) do
@@ -673,7 +536,7 @@ local function refreshLayout(h,batch,scene,choices,remaining,stock)
         elseif slot.status=="planned" then
             local plant=at(scene.plants,point(slot))
             if plant or at(scene.debris,point(slot)) then
-                slot.status="occupied"
+                occupied[#occupied+1]=slot
                 if not matching(slot,plant) then reason="planting site occupied" end
             else
                 pending[#pending+1]=slot
@@ -682,7 +545,11 @@ local function refreshLayout(h,batch,scene,choices,remaining,stock)
             end
         end
     end
-    if #pending==0 then finish(batch);return end
+    local function record()
+        batch.reviewedMissing=batch.missing
+        for _,slot in ipairs(occupied) do slot.status="occupied" end
+    end
+    if #pending==0 then record();finish(batch);return end
     if #scene.plants+#pending>capacity then reason="plot occupancy changed" end
     if batch.mode=="giant" and teamNeedsFood(h,stock) then reason="team needs ordinary food" end
     local plannedKinds=kindCount
@@ -696,14 +563,22 @@ local function refreshLayout(h,batch,scene,choices,remaining,stock)
         end
     end
     if plannedKinds>2 then reason="batch has more than two crops" end
-    if not reason then return end
+    if not reason then record();return end
     local room=math.min(#pending,math.max(0,capacity-#scene.plants))
-    local layout={}
+    local layout,mode,selected,status={}
     if room>0 and #choices>0 then
         local tile=Vector3(batch.x,0,batch.z)
         local context=plantingContext(h,tile,soil(tile),supplies(h))
-        layout=ordinaryLayout(context,choices,room,committed,kindsUsed,kindCount)
+        local giant
+        if #committed==0 and #scene.plants==0 and #scene.debris==0 and not teamNeedsFood(h,stock) then
+            local points={}
+            for i=1,room do points[i]=point(pending[i]) end
+            giant={points=points,remaining=remaining,soil=soil(tile),stock=supplies(h)}
+        end
+        layout,mode,selected,status=Cultivation.Layout(h,tile,context,choices,room,committed,kindsUsed,kindCount,fitsCrops,giant)
+        if status and status~="found" then return status end
     end
+    record()
     local changed=false
     for i,name in ipairs(layout) do
         if not kindsUsed[name] and not randomSeed(name) and not (layout.filler and layout.filler[i]) then kindsUsed[name]=true;kindCount=kindCount+1 end
@@ -727,9 +602,9 @@ local function refreshLayout(h,batch,scene,choices,remaining,stock)
             kindCount=kindCount+1
         end
     end
-    if batch.mode=="giant" then
-        batch.protectGiant=(batch.planted or 0)>0
-        batch.mode="ordinary"
+    if mode and batch.mode~=mode then
+        if batch.mode=="giant" then batch.protectGiant=(batch.planted or 0)>0 end
+        batch.mode=mode
         changed=true
     end
     batch.layoutSeason=season
@@ -789,7 +664,7 @@ local function topUp(house,batch,tile,scene,choices)
     if #open==0 then return 0 end
     local committed,kindsUsed,kindCount=batchMix(batch)
     local context=plantingContext(house,tile,soil(tile),supplies(house))
-    local layout=ordinaryLayout(context,choices,#open,committed,kindsUsed,kindCount)
+    local layout=Cultivation.Layout(house,tile,context,choices,#open,committed,kindsUsed,kindCount,fitsCrops)
     if #layout==0 then return 0 end
     local fresh=(batch.planted or 0)==0
     -- New positions are laid out for this season; rooted crops keep growing.
@@ -840,15 +715,7 @@ end
 
 -- Planned, unsown slots for one seed across every bed of this season.
 local function seedDemand(name)
-    local n=0
-    for _,b in pairs(ledger().active) do
-        if (b.layoutSeason or b.season)==TheWorld.state.season then
-            for _,slot in ipairs(b.slots) do
-                if slot.status=="planned" and slot.seed==name then n=n+1 end
-            end
-        end
-    end
-    return n
+    return require("robot/field").SeedDemand(ledger(),TheWorld.state.season)[name] or 0
 end
 
 -- Lay out every other empty bed as soon as one is planned, so the first trip
@@ -883,32 +750,46 @@ end
 local function sow(house,batch,scene,stock)
     -- Carry every crop's seed for this bed before the first mound, so a mixed
     -- layout costs one pantry visit instead of one per species.
-    local wanted,names={},{}
+    local wanted,names,sites={},{},{}
     for _,slot in ipairs(batch.slots) do
         local name=slot.seed
         if reachableSlot(slot) and name and not at(scene.plants,point(slot))
             and not at(scene.debris,point(slot)) then
             if not wanted[name] then names[#names+1]=name end
             wanted[name]=(wanted[name] or 0)+1
+            if house.context and house.context.world and (stock[name] or 0)>Spend.Hold(house,name) then
+                local pt=point(slot)
+                local hole=at(scene.holes,pt)
+                sites[#sites+1]={point=pt,slot=slot,hole=hole,name=name,
+                    clear=not hole and not TheWorld.Map:CanTillSoilAtPoint(pt:Get())}
+            end
         end
+    end
+    local slots=batch.slots
+    if #sites>0 then
+        for name in pairs(wanted) do wanted[name]=math.max(wanted[name],seedDemand(name)) end
+        local step,status=require("robot/field").Plant(house,house.context,nil,sites,wanted)
+        if not step then return status=="budget" and "continue" or false end
+        slots={step.site.slot}
+        names=step.kind=="fetch" and {step.name} or {}
     end
     table.sort(names)
     for _,name in ipairs(names) do
-        local quantity=math.min(math.max(wanted[name],seedDemand(name)),(stock[name] or 0)-house:reserved(name))
+        local quantity=math.min(math.max(wanted[name],seedDemand(name)),(stock[name] or 0)-Spend.Hold(house,name))
         if quantity>0 and house:fetch(name,quantity,function()
             if (batch.layoutSeason or batch.season)~=TheWorld.state.season then return false end
             local open=false
             for _,slot in ipairs(batch.slots) do
                 if reachableSlot(slot) and slot.seed==name then open=true break end
             end
-            return open and (house:reserved(name)==0 or (house:counts()[name] or 0)-house:reserved(name)>=quantity)
+            return open and (Spend.Hold(house,name)==0 or (house:counts()[name] or 0)-Spend.Hold(house,name)>=quantity)
         end) then return true end
     end
-    for _,slot in ipairs(batch.slots) do
+    for _,slot in ipairs(slots) do
         if reachableSlot(slot) then
             local pt=point(slot)
             if at(scene.plants,pt) or at(scene.debris,pt) then slot.status="occupied"
-            elseif (stock[slot.seed] or 0)>house:reserved(slot.seed) then
+            elseif (stock[slot.seed] or 0)>Spend.Hold(house,slot.seed) then
                 local hole=at(scene.holes,pt)
                 if hole then
                     local name=slot.seed
@@ -917,14 +798,14 @@ local function sow(house,batch,scene,stock)
                             or TheWorld.Map:GetTileAtPoint(pt:Get())~=WORLD_TILES.FARMING_SOIL or not hole:IsValid() or not usableHole(hole) then return false end
                         local actual=inspect(pt)
                         return #actual.plants<capacity and not at(actual.plants,pt) and not at(actual.debris,pt)
-                            and (house:reserved(name)==0 or (house:counts()[name] or 0)>house:reserved(name))
+                            and (Spend.Hold(house,name)==0 or (house:counts()[name] or 0)>Spend.Hold(house,name))
                     end
                     local item=house:held(name)
                     if not item then
-                        local quantity=math.min(math.max(1,seedDemand(name)),(stock[name] or 0)-house:reserved(name))
+                        local quantity=math.min(math.max(1,seedDemand(name)),(stock[name] or 0)-Spend.Hold(house,name))
                         return house:fetch(name,quantity,function()
-                            return needed() and (house:reserved(name)==0 or
-                                (house:counts()[name] or 0)-house:reserved(name)>=quantity)
+                            return needed() and (Spend.Hold(house,name)==0 or
+                                (house:counts()[name] or 0)-Spend.Hold(house,name)>=quantity)
                         end)
                     end
                     if house:action(hole,ACTIONS.PLANTSOIL,item,needed,function()
@@ -1010,22 +891,27 @@ end
 -- right now. A blocked site stays in the order while other sites are worked.
 local movableTillBlockers={"INLIMBO","FX","NOBLOCK","player","DECOR","walkableplatform","walkableperipheral",
     "isdead","soil","merm","_inventoryitem","locomotor"}
-local function nextTillSite(h,tiles,center,radius,safe)
+local function nextTillSite(h,tiles,center,radius,safe,options)
     local map=TheWorld.Map
     local origin=h.actor:GetPosition()
     local best,distance,pending
+    local function add(site,d)
+        if not safe(site.point) then return end
+        if options then options[#options+1]=site end
+        if not best or d<distance then best,distance=site,d end
+    end
     for _,tile in ipairs(tiles) do
         if orderRoom(tile,inspect(tile)) then
             for x=-1,1 do for z=-1,1 do
                 local p=tile+Vector3(x*TILE_SCALE/3,0,z*TILE_SCALE/3)
                 local d=origin:DistSq(p)
-                if (not best or d<distance) and (not center or center:DistSq(p)<=radius^2) and vacantForTill(p) then
+                if (options or not best or d<distance) and (not center or center:DistSq(p)<=radius^2) and vacantForTill(p) then
                     if map:CanTillSoilAtPoint(p:Get()) then
                         pending=true
-                        if safe(p) then best,distance={point=p},d end
+                        add({point=p},d)
                     elseif obstruction(p,center,radius) then
                         pending=true
-                        if safe(p) then best,distance={point=p,clear=true},d end
+                        add({point=p,clear=true},d)
                     elseif not pending and map:IsDeployPointClear(p,nil,GetFarmTillSpacing(),nil,nil,nil,movableTillBlockers) then
                         -- A loose item or a passing animal can expose this site
                         -- later. Buildings and other fixed obstacles occupy it.
@@ -1038,7 +924,7 @@ local function nextTillSite(h,tiles,center,radius,safe)
     return best,pending
 end
 
-function Farm.OrderSlot(h,home,center,radius,name,safe)
+function Farm.OrderSlot(h,home,center,radius,name,safe,options)
     local map,tiles=TheWorld.Map,{}
     if not center then
         if not home then return end
@@ -1052,7 +938,7 @@ function Farm.OrderSlot(h,home,center,radius,name,safe)
             end
         end end
     end
-    if not name then return nextTillSite(h,tiles,center,radius,safe) end
+    if not name then return nextTillSite(h,tiles,center,radius,safe,options) end
     local best,rank,hasWork
     for _,tile in ipairs(tiles) do
         local scene=inspect(tile)
@@ -1063,9 +949,12 @@ function Farm.OrderSlot(h,home,center,radius,name,safe)
                     local d=h.actor:GetPosition():DistSq(p)
                     hasWork=true
                     local clear=not hole and not map:CanTillSoilAtPoint(p:Get())
-                    if (not clear or obstruction(p,center,radius)) and (not hole or h:available(hole)) and (not best or hole and not best.hole or
-                        (hole~=nil)==(best.hole~=nil) and d<rank) and safe(p) then
-                        best,rank={point=p,hole=hole,clear=clear},d
+                    if (not clear or obstruction(p,center,radius)) and (not hole or h:available(hole)) and safe(p) then
+                        local site={point=p,hole=hole,clear=clear,name=name}
+                        if options then options[#options+1]=site end
+                        if not best or hole and not best.hole or (hole~=nil)==(best.hole~=nil) and d<rank then
+                            best,rank=site,d
+                        end
                     end
                 end
             end
@@ -1125,16 +1014,24 @@ local function seedSupply(house,stock,wanted)
     if not house.materialSources then return end
     local projected,steps=shallowcopy(stock),{}
     for name in pairs(wanted or kinds) do
-        local step,n=house:materialSources(name)
+        local all={}
+        local step,n=house:materialSources(name,all)
         if step and n>0 then
             projected[name]=(stock[name] or 0)+n
-            steps[name]=step
+            steps[name]=#all>0 and all or {step}
         end
     end
     if not next(steps) then return end
-    for _,choice in ipairs(seeds(house,projected)) do
-        if steps[choice.def.seed] then return steps[choice.def.seed] end
+    local options={}
+    for rank,choice in ipairs(seeds(house,projected)) do
+        for _,p in ipairs(steps[choice.def.seed] or {}) do
+            options[#options+1]={kind=p.kind,entity=p.entity,action=p.action or
+                (p.kind=="material_pickup" and "PICKUP" or "PICK"),name=p.prefab,penalty=rank-1,plan=p}
+        end
     end
+    if #options==0 then return end
+    local row=require("robot/methods").Select(house,house.context,"seed_supply",options,nil,false)
+    return row and row.plan
 end
 
 local function access(h,entity,pt)
@@ -1143,7 +1040,8 @@ local function access(h,entity,pt)
     return Dark.WorkAccess(h.actor,entity,pt)
 end
 
-function Farm.Observe(house,home,stock)
+function Farm.Observe(house,home,stock,options)
+    house.tillDemand=0
     Farm.Attach(house)
     local preferred=house.farmSubject
     house.farmStatus=preferred and "invalid" or nil
@@ -1174,7 +1072,7 @@ function Farm.Observe(house,home,stock)
         end
         Water.CancelSpring(house,"plot unavailable or unsafe")
     end
-    if #tiles==0 then return Giants.Observe(house,home,stock) end
+    if #tiles==0 then return Giants.Observe(house,home,stock,nil,nil,nil,nil,nil,options) end
     -- A round spans the currently connected soil. A status from a later
     -- clear tile must never erase a dry plot or one with rotten plants.
     if current[preferred] and current[focus] then house.farmStatus="clear" end
@@ -1201,7 +1099,7 @@ function Farm.Observe(house,home,stock)
     local best=Giants.Observe(house,home,stock,current,inventoryBlocked,function(v,loose)
         if not loose and not Knowledge.FindTool(house,ACTIONS.HAMMER,v) and not Knowledge.Plan(house,"hammer") then return false end
         return access(house,v)
-    end,blocked)
+    end,blocked,nil,options)
     if best and best.processing then return best end
     local processing=Giants.Pending(TheWorld.components.wicker_hearth)
     local flyTends=house.flyTends
@@ -1221,6 +1119,11 @@ function Farm.Observe(house,home,stock)
             return
         end
         if fertilizing then
+            if options then
+                options[#options+1]={tile=tile,plot=plot,action=action,entity=plant,supply=supply,lamp=lamp,
+                    distance=distance,reason=reason,urgency=1,eta=5}
+                return
+            end
             if not fallback or distance<fallback.distance then
                 fallback={tile=tile,plot=plot,action=action,entity=plant,supply=supply,lamp=lamp,
                     distance=distance,reason=reason,urgency=1,eta=5}
@@ -1240,6 +1143,13 @@ function Farm.Observe(house,home,stock)
         local fetching=action=="water" and house.waterGoal and house.waterGoal.tile:DistSq(tile)<.01
             and (house.waterOutbound or house.waterReturn)
         if fetching then priority=math.max(priority,96) end
+        if options then
+            options[#options+1]={tile=tile,plot=plot,round=current[plot] and current[focus] and preferred or plot,
+                action=action,entity=plant,reason=reason,distance=distance,urgent=priority>=78,urgency=priority,
+                eta=5,continuing=continuing,deadlineDue=due,waterTrip=fetching and true or nil,
+                stageLeft=stageLeft,supply=supply,lamp=lamp}
+            return
+        end
         local weight=priority-distance/10
         if action=="sow" or action=="seed_supply" then
             if not sowPick or weight>sowPick.weight then
@@ -1329,11 +1239,14 @@ function Farm.Observe(house,home,stock)
                 if slot.status=="planned" then
                     room=true
                     if not reachableSlot(slot) then blocked(plot)
-                    elseif (stock[slot.seed] or 0)<=house:reserved(slot.seed) then
+                    elseif (stock[slot.seed] or 0)<=Spend.Hold(house,slot.seed) then
                         missing=missing or {}
                         missing[slot.seed]=true
                     else
                         stockedSlot=true
+                        if not processing and not at(scene.holes,point(slot)) then
+                            house.tillDemand=house.tillDemand+1
+                        end
                     end
                 end
             end
@@ -1354,6 +1267,12 @@ function Farm.Observe(house,home,stock)
             if #scene.plants<capacity then
                 if hasHoe==nil then hasHoe=canHoe(house) end
                 room=#positions(tile,scene,hasHoe,true)>0
+                -- An unplanned bed needs only its first usable opening.
+                -- A ready hole permits planting by hand.
+                if not processing and #choices>0 and #scene.holes==0
+                    and (room or not hasHoe and #positions(tile,scene,true,true)>0) then
+                    house.tillDemand=house.tillDemand+1
+                end
             end
         end
         if room and not processing and not require("wicker_crop_group").NearRipe(tile) then
@@ -1372,6 +1291,15 @@ function Farm.Observe(house,home,stock)
                 break
             end
         end
+    end
+    if options then
+        if preferred and house.farmStatus=="blocked" then
+            for i=#options,1,-1 do
+                local candidate=options[i]
+                if not candidate.continuing and candidate.action~="harvest" then table.remove(options,i) end
+            end
+        end
+        return options[1]
     end
     -- Sow the open slots in one pass. Watering, tending and weeding that are
     -- not yet due wait until the seeds are in, instead of breaking off after
@@ -1424,7 +1352,7 @@ function Farm.Work(house,home,plan)
                 if batch then
                     local name=plan.supply.prefab
                     for _,slot in ipairs(batch.slots) do
-                        if reachableSlot(slot) and slot.seed==name and (counts[name] or 0)<=house:reserved(name)
+                        if reachableSlot(slot) and slot.seed==name and (counts[name] or 0)<=Spend.Hold(house,name)
                             and not at(scene.plants,point(slot)) and not at(scene.debris,point(slot)) then
                             source=seedSupply(house,counts,{[name]=true})
                             break
@@ -1480,7 +1408,9 @@ function Farm.Work(house,home,plan)
     end
     local choices,remaining=seeds(house,stock)
     if batch then
-        refreshLayout(house,batch,scene,choices,remaining,stock)
+        local status=refreshLayout(house,batch,scene,choices,remaining,stock)
+        if status=="budget" then return "continue" end
+        if status then return false,"waiting for a valid crop layout",1,"farm" end
         batch=ledger().active[tileKey(tile)]
     end
     if batch then

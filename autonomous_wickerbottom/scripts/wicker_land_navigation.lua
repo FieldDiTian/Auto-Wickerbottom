@@ -405,6 +405,11 @@ function Nav.Plan(actor,a,cache,shortOnly)
         if danger then return nil,"unsafe destination: "..danger,dest end
     end
     local reach=id=="WALKTO" and 0 or nativeReach(actor,a,target)
+    -- A spin can pin her on a tile where even a zero-length walk is
+    -- rejected. For a checked staff escape only the landing needs footing.
+    if id=="BLINK" and a.wickerStep=="DUEL_MOON_BLINK" and a.wickerDuelTarget
+        and a.wickerLanding and closeEnough(dest,a.wickerLanding,.01) and reach>0 and closeEnough(from,dest,reach)
+        and Nav.Leg(actor,dest,dest) and not map:IsGroundTargetBlocked(dest) then return end
     if reach>0 and closeEnough(from,dest,reach) and Nav.Leg(actor,from,from) then return end
     -- Standing just outside a solid target's reach, the native action takes
     -- the last half step itself; a waypoint there would only repeat.
@@ -456,19 +461,34 @@ function Nav.Plan(actor,a,cache,shortOnly)
     -- modelled on the Auto Walking mod). The search runs over a few frames;
     -- the caller waits in place meanwhile.
     if not long then long={task=key,dest=dest};cache.long=long end
-    local status=Route.Status(actor,long,goals[1])
+    local status=Route.Status(actor,long,goals[1],Nav.Leg)
     if status=="searching" then return nil,SEARCHING end
     if status=="found" then
         local p=Route.Next(actor,long,Nav.Leg)
-        if p then return p end
-        -- Pushed off the route: search again from here.
-        Route.Kill(long.longRoute);cache.long=nil
+        if p then long.misses=nil;return p end
+        -- No step can be walked from here. Off the route: search again. A
+        -- step in reach that her footing refuses: the same search would
+        -- return the same route (fresh trial 2026-12-18: a quarter day in
+        -- place), so the next one leaves that node out. After a few such
+        -- nodes the place counts as unreachable and the task backs off.
+        local blocked=Route.Blocked(actor,long)
+        Route.Kill(long.longRoute);long.longRoute=nil
+        if blocked then
+            long.avoid=long.avoid or {}
+            long.avoid[#long.avoid+1]={x=blocked.x,z=blocked.z}
+            long.misses=(long.misses or 0)+1
+            if long.misses>Nav.ROUTE_MISSES then
+                cache.long=nil
+                return fails(cache,from,dest,key)
+            end
+        end
         return nil,SEARCHING
     end
     cache.long=nil
     return fails(cache,from,dest,key)
 end
 
+Nav.ROUTE_MISSES=5
 Nav.NoRoute=NO_ROUTE
 Nav.Searching=SEARCHING
 return Nav

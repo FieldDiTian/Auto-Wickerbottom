@@ -77,6 +77,12 @@ local function bulbs(h,s,o)
             end
         end
     end
+    if step and s.world then
+        local status
+        step,status=require("robot/expedition").Surface(h,s,step,s.orderedLightOptions)
+        if status=="budget" then return "continue" end
+        if not step then return false,"重新核对地表荧光果 / Checking surface light flowers" end
+    end
     if step then return fuel.Work(h,s,step) end
     if p then
         local acted,reason=exp.Work(h,s,p)
@@ -145,6 +151,11 @@ local function beefalo(h,s)
     if not s.home then return false,"等候家园火堆 / Waiting for a home hearth" end
     local care=require("wicker_beefalo_care")
     local feed=require("wicker_beefalo_feed")
+    if s.world then
+        h.proposal=s.cow and s.feedPlan or s.carePlan
+        if not s.cow and s.feedPlan and s.feedPlan.status=="budget"
+            or not s.beefaloCare and s.carePlan and s.carePlan.status=="budget" then return "continue" end
+    end
     if s.beefaloCare and s.beefaloCare.mounted then return care.Work(h,s,s.beefaloCare) end
     if s.cow then return feed.Work(h,s.cow.entity) end
     if s.beefaloCare then return care.Work(h,s,s.beefaloCare) end

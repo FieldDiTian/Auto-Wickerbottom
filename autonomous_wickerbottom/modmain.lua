@@ -45,6 +45,7 @@ local learning = GetModConfigData("learning")
 local profileTest = GetModConfigData("perf_sampling")
 local testObserver = GetModConfigData("test_observer")
 local debugLog = GetModConfigData("debug_log")
+local agentMode = GetModConfigData("agent")
 require("wicker_raid").RegisterWarnings(AddPrefabPostInit)
 
 local function addWorldComponents(inst)
@@ -67,6 +68,8 @@ local function addWorldComponents(inst)
         inst:AddComponent("wicker_survivor")
         inst.components.wicker_survivor._craftChat=CraftPermission.Send
         require("wicker_debug_log").Install(inst,modinfo.version,debugLog~=false)
+        require("wicker_mission").VERSION=modinfo.version
+        require("wicker_agent").Install(inst,modinfo.version,agentMode)
         require("wicker_control_swap").Install(inst)
         require("wicker_book_lending").Install(inst)
         inst:AddComponent("wicker_experience")

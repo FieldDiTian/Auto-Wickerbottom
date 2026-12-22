@@ -72,6 +72,9 @@ function Routes.Options(h,home,king,trip,returning)
     local now=clock()
     local closed=owner.tradeRoads or {}
     local options={}
+    local atlas=require("robot/atlas")
+    local view=atlas.RouteMap(TheWorld)
+    local speed=h.actor.components.locomotor:GetRunSpeed()
     local direction=returning and "/back" or "/out"
     local function add(lane)
         if (closed[lane.key..direction] or 0)>now then return end
@@ -85,11 +88,19 @@ function Routes.Options(h,home,king,trip,returning)
         end
         local eta,total=Routes.Estimate(h,home,king,lane,returning)
         local risk=TheWorld.components.wicker_experience:Predict(lane.key,"blocked",0)
-        options[#options+1]={lane=lane,eta=eta,total=total,score=(total or eta)+risk*TUNING.TOTAL_DAY_TIME/4}
+        local prev,extra=h.actor:GetPosition(),0
+        local first=returning and (lane.back or 0) or lane.next
+        for i=first,returning and 1 or #lane.points,returning and -1 or 1 do
+            local to=lane.points[i]
+            extra=extra+atlas.Cost(view,prev,to,speed)
+            prev=to
+        end
+        extra=extra+atlas.Cost(view,prev,returning and home or king,speed)
+        options[#options+1]={lane=lane,eta=eta,total=total,score=(total or eta)+extra+risk*TUNING.TOTAL_DAY_TIME/4}
     end
     if current and current.base==base then
         add(current)
-        if returning and #options>0 then return options end
+        -- Retain the active lane as a candidate alongside other safe returns.
     end
     local paths=Routes.TradePaths(owner,home,king)
     paths[#paths+1]={name="direct",points={}}

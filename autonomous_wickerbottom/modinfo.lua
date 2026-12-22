@@ -54,6 +54,17 @@ configuration_options = {
         default=true,
     },
     {
+        name = "agent",
+        label = "Adviser bridge / 外部顾问接口",
+        hover = "Lets a program beside the game (for example a language model) read her situation and send bounded advice. Chat lines are included in what it reads. / 让游戏外的程序（如大模型）读取她的处境并给出有限建议；读取内容包含聊天。",
+        options = {
+            {description="Off / 关",data="off"},
+            {description="Read only / 只读",data="read"},
+            {description="Advise / 可建议",data="advise"},
+        },
+        default="off",
+    },
+    {
         name = "learning",
         label = "World experience",
         options = {

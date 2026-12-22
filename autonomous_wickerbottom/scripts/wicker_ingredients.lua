@@ -1,3 +1,4 @@
+local Spend=require("robot/resource_spend")
 -- Shared stock predicate, evaluated again at the chest and at the pot.
 local Oracle=require("wicker_recipe_oracle")
 local Hunger=require("robot/homeostasis").Hunger
@@ -5,10 +6,16 @@ local Ingredients={}
 
 -- Crop seed is the next harvest: a stressed crop drops none, so a bed that
 -- loses its seed to snacks stops replanting. While her home has farmland,
--- eat it only when starving. A home without beds treats seed as food.
+-- eat it only when starving. A home without beds treats seed as food,
+-- unless she is about to open one (E05, wicker_field_expand): the seed she
+-- holds now is what she will sow there.
+local function fieldPlanned()
+    local o=TheWorld and TheWorld.components and TheWorld.components.wicker_survivor
+    return o~=nil and o.fieldExpansion~=nil
+end
 local function plantingSeed(actor,item,packing)
     local p=item.prefab
-    return p~=nil and (p=="seeds" or p:sub(-6)=="_seeds") and actor._wickerHasFarmland~=false
+    return p~=nil and (p=="seeds" or p:sub(-6)=="_seeds") and (actor._wickerHasFarmland~=false or fieldPlanned())
         and (packing or actor.components.hunger:GetPercent()>=Hunger.EMPTY)
 end
 Ingredients.KeepsSeed=plantingSeed
@@ -27,15 +34,15 @@ function Ingredients.Eligible(h,item,carried,skip)
     return not p or not p.perishremainingtime or p.perishremainingtime>=60
 end
 
-function Ingredients.Available(h,id,skip)
+function Ingredients.Available(h,id,skip,job)
     local n=0
     h:eachStock(function(item,carried)
         if item.prefab==id and Ingredients.Eligible(h,item,carried,skip) then
             local stack=item.components.stackable
             n=n+(stack and stack:StackSize() or 1)
         end
-    end)
-    return math.max(0,n-h:reserved(id))
+    end,true)
+    return math.max(0,n-Spend.Hold(h,id,Spend.Order(h,job)))
 end
 
 return Ingredients

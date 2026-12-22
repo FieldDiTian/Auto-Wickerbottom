@@ -5,9 +5,15 @@ project=$(cd -- "$(dirname -- "$0")" && pwd)
 if [[ ${1:-} == --from-save ]]; then
     exec /usr/bin/python3 -u "$project/playtest/launch.py" "$@"
 fi
-source_app=${DST_APP:-"$HOME/Library/Application Support/Steam/steamapps/common/Don't Starve Together/dontstarve_steam.app"}
+sandbox="$HOME/Library/Application Support/DST-Test/DST-Test.app"
+source_app=${DST_APP:-"$sandbox"}
 test_root=${1:-$(mktemp -d /tmp/dst-wicker-test.XXXXXX)}
 test_root=$(cd -- "$test_root" && pwd)
+if [[ "$source_app" != "$sandbox" && "$source_app" != "$test_root/WickerDedicated.app" ]] ||
+   [[ "$(cd "$source_app/Contents/mods" && pwd -P)" != "$(cd "$source_app/.." && pwd -P)/$(basename "$source_app")/Contents/mods" ]]; then
+    echo "Refusing non-isolated DST app: $source_app" >&2
+    exit 1
+fi
 if [[ -e "$test_root/state" ]]; then
     echo "Use a fresh test directory." >&2
     exit 1
@@ -29,6 +35,9 @@ auto_summon=${DST_TEST_AUTO_SUMMON:-true}
 [[ "$auto_summon" == true || "$auto_summon" == false ]] || exit 1
 learning=${DST_TEST_LEARNING:-false}
 [[ "$learning" == true || "$learning" == false ]] || exit 1
+# Adviser bridge (docs/design/AGENT_INTERFACE.md): off, read or advise.
+agent=${DST_TEST_AGENT:-off}
+[[ "$agent" == off || "$agent" == read || "$agent" == advise ]] || exit 1
 cluster_name=${DST_TEST_CLUSTER_NAME:-Autonomous Wickerbottom Local Test}
 encode_users=${DST_TEST_ENCODE_USERS:-true}
 [[ "$encode_users" == true || "$encode_users" == false ]] || exit 1
@@ -40,8 +49,8 @@ case "$mode" in
     smoke|home|forage) ;;
     *) echo "Choose smoke, home, or forage for DST_TEST_MODE." >&2; exit 1 ;;
 esac
-if [[ ! "$port" =~ ^[0-9]{5}$ ]] || (( port < 10998 || port > 11018 )); then
-    echo "Choose a DST LAN port between 10998 and 11018." >&2
+if [[ ! "$port" =~ ^[0-9]{5}$ ]] || (( port < 11000 || port > 11018 )); then
+    echo "Choose a DST LAN port between 11000 and 11018." >&2
     exit 1
 fi
 
@@ -64,7 +73,7 @@ fi
 cp "$project/test-worldgen.lua" "$cluster/Master/worldgenoverride.lua"
 linked=false
 if [[ -n "${DST_TEST_CAVE_PORT:-}" ]]; then
-    [[ "$DST_TEST_CAVE_PORT" =~ ^[0-9]{5}$ ]] && (( DST_TEST_CAVE_PORT >= 10998 && DST_TEST_CAVE_PORT <= 11018 && (DST_TEST_CAVE_PORT-port >= 3 || port-DST_TEST_CAVE_PORT >= 3) )) || exit 1
+    [[ "$DST_TEST_CAVE_PORT" =~ ^[0-9]{5}$ ]] && (( DST_TEST_CAVE_PORT >= 11000 && DST_TEST_CAVE_PORT <= 11018 && (DST_TEST_CAVE_PORT-port >= 3 || port-DST_TEST_CAVE_PORT >= 3) )) || exit 1
     [[ "$DST_TEST_LINK_PORT" =~ ^[0-9]{1,5}$ && "$DST_TEST_LINK_KEY" =~ ^[a-f0-9]{48}$ && "$DST_TEST_CAVE_ID" =~ ^[0-9]+$ ]] || exit 1
     linked=true
 fi
@@ -109,8 +118,24 @@ encode_user_path = $encode_users
 master_server_port = $((port + 1))
 authentication_port = $((port + 2))
 CONFIG
+lava_fixture=""
+if [[ "${DST_TEST_LAVA_FIELD:-false}" == true ]]; then
+    [[ "$(cd "$source_app" && pwd -P)" == "$(cd "$test_root" && pwd -P)/WickerDedicated.app" ]] || exit 1
+    [[ -L "$source_app/Contents/mods/active_lava" && "$linked" == false ]] || exit 1
+    lava_fixture="active_lava={enabled=true}, "
+fi
+if [[ "${DST_TEST_SHOAL:-false}" == true ]]; then
+    [[ "$(cd "$source_app" && pwd -P)" == "$(cd "$test_root" && pwd -P)/WickerDedicated.app" ]] || exit 1
+    [[ -L "$source_app/Contents/mods/active_shoal" && "$linked" == false && -z "$lava_fixture" ]] || exit 1
+    lava_fixture="active_shoal={enabled=true}, "
+fi
+if [[ "${DST_TEST_REEF:-false}" == true ]]; then
+    [[ "$(cd "$source_app" && pwd -P)" == "$(cd "$test_root" && pwd -P)/WickerDedicated.app" ]] || exit 1
+    [[ -L "$source_app/Contents/mods/active_reef" && "$linked" == false && -z "$lava_fixture" ]] || exit 1
+    lava_fixture="active_reef={enabled=true}, "
+fi
 cat > "$cluster/Master/modoverrides.lua" <<CONFIG
-return { autonomous_wickerbottom = { enabled = true, configuration_options = { mode = "$mode", test_auto_summon = $auto_summon, learning = $learning, perf_sampling = true, test_observer = true } } }
+return { ${lava_fixture}autonomous_wickerbottom = { enabled = true, configuration_options = { mode = "$mode", test_auto_summon = $auto_summon, learning = $learning, agent = "$agent", perf_sampling = true, test_observer = true } } }
 CONFIG
 if [[ "$linked" == true ]]; then
     mkdir -p "$cluster/Caves" "$test_root/ugc-caves"

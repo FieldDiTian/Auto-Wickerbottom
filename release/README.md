@@ -2,11 +2,23 @@
 
 [文档目录 / Docs](../docs/README.md) · [打包脚本 / Builder](../tools/prepare_release.py) · [测试 / Tests](../playtest/README.md)
 
-## 更新已有条目 / Update the existing item
+## 0.4.x 本地打包 / Local 0.4.x builds
 
-从仓库根目录运行。先核对 [modinfo.lua](../autonomous_wickerbottom/modinfo.lua) 的版本和 [Steam 更新记录](https://steamcommunity.com/sharedfiles/filedetails/changelog/3850506692)。下面两条命令在本机生成并核对文件，上传另行执行。
+[创意工坊原条目](https://steamcommunity.com/sharedfiles/filedetails/?id=3850506692)保留 0.3.28（`2cea625`）。用户明确恢复发布前，所有 0.4.x 版本只生成本地安装包和源码包。打包脚本不更新工坊目录或上传清单。
 
-Run from the repository root. Check the version in `modinfo.lua` against the Workshop change history first. The commands build and verify files locally. Uploading is a separate step.
+Keep the Workshop item on 0.3.28 until the user explicitly resumes releases. The 0.4.x builder writes only the install and source ZIPs and leaves Workshop staging untouched.
+
+```sh
+out="$HOME/Library/Application Support/WickerbottomRelease/local"
+python3 tools/prepare_release.py --output-dir "$out"
+python3 tools/prepare_release.py --output-dir "$out" --verify-only
+```
+
+## 0.3.28 原条目打包 / Workshop staging for 0.3.28
+
+从 `2cea625` 的干净源码目录运行。先核对 [modinfo.lua](../autonomous_wickerbottom/modinfo.lua) 的版本和 [Steam 更新记录](https://steamcommunity.com/sharedfiles/filedetails/changelog/3850506692)。下面两条命令在本机生成并核对文件，上传另行执行。
+
+Run from a clean copy of `2cea625`. Check the version in `modinfo.lua` against the Workshop change history first. The commands build and verify files locally. Uploading is a separate step.
 
 ```sh
 out="$HOME/Library/Application Support/WickerbottomRelease"

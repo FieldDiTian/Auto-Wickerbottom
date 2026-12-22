@@ -8,7 +8,7 @@ end
 
 function Movement.HoldingCane(actor)
     local hand=actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
-    return hand~=nil and hand.prefab=="cane"
+    return hand~=nil and (hand.prefab=="cane" or hand.prefab=="orangestaff")
 end
 
 -- EQUIP is normally instant. The picker can decline, or the stategraph

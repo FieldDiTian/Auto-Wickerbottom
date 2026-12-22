@@ -6,7 +6,7 @@ function Recipes.IsCookingIngredient(id) return Recipes.ingredients[id]~=nil end
 function Recipes.GetRecipe(cooker,id) return Recipes.recipes[cooker][id] end
 package.loaded.cooking=Recipes
 FOODTYPE={GENERIC="generic"}
-TUNING={BASE_COOK_TIME=5,PERISH_FRESH=.5,PERISH_STALE=.2,STALE_FOOD_HEALTH=.33,STALE_FOOD_HUNGER=.67}
+TUNING={BASE_COOK_TIME=5,PERISH_GLOBAL_MULT=1,PERISH_FRIDGE_MULT=.5,PERISH_FRESH=.5,PERISH_STALE=.2,STALE_FOOD_HEALTH=.33,STALE_FOOD_HUNGER=.67}
 ACTIONS={COOK="COOK",HARVEST="HARVEST",EAT="EAT"}
 -- Game time; the recipe search spends a budget of new checks per frame.
 local clock=0
@@ -45,7 +45,8 @@ local function ingredient(id,count,fresh)
         return parent and parent:GetGrandOwner() or ii.owner
     end}
     item.components.stackable={StackSize=function() return item.count end,RoomLeft=function()return 40-item.count end}
-    item.components.perishable={perishremainingtime=400,GetPercent=function() return fresh end}
+    function item:GetIsWet() return false end
+    item.components.perishable={perishremainingtime=400,GetLocalMultiplier=function()return 1 end,GetPercent=function() return fresh end}
     return item
 end
 local function slots(owner,n)

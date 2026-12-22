@@ -1,0 +1,922 @@
+## warg_1547774876
+World generated on build 768513 with save version: 5.27, using seed: 1547774876
+[Champion] ARENA warg autumn surface autumn day -523.00 294.00
+[Champion] FIELD target 117885.00 warg 1800.00 true
+[Champion] PHASE 1.00 1.00 warg 0 hp=125
+[Champion] HUNT warg 117885.00 true 已接单 / Accepted · #1 讨伐 / Hunt · 已击败 0 / 0 defeated
+[Champion] FIELD damage 117885.00 wickerbottom -59.50 1740.50 true 1.97
+[Champion] FIELD damage 117885.00 wickerbottom -59.50 1681.01 true 2.43
+[Champion] FIELD damage 117885.00 wickerbottom -59.50 1621.51 true 4.93
+[Champion] FIELD damage 117885.00 wickerbottom -59.50 1562.01 true 5.40
+[Champion] BROOD spawn 117886.00 hound 5.60
+[Champion] BROOD spawn 117887.00 hound 5.60
+[Champion] FIELD damage 117885.00 wickerbottom -59.50 1502.52 true 5.87
+[Champion] FIELD damage 117885.00 wickerbottom -59.50 1443.02 true 6.33
+[Champion] FIELD damage 117885.00 wickerbottom -59.50 1383.53 true 6.80
+[Champion] FIELD damage 117885.00 wickerbottom -59.50 1324.03 true 8.20
+[Champion] FIELD damage 117885.00 wickerbottom -59.50 1264.53 true 8.67
+[Champion] HIT t=11.67 hound attack d=2.4  her=attack act=DUEL_MINION weapon=nil hp=121
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=34 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=36 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 117886.00 true 13.17
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=37 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 117885.00 wickerbottom -59.43 1205.10 true 14.30
+[Champion] FIELD damage 117885.00 wickerbottom -59.43 1145.67 true 14.77
+[Champion] HIT t=15.23 hound attack d=2.4  her=attack act=DUEL_MINION weapon=nil hp=117
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=43 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=17.27 hound attack d=1.0  her=run act=nil weapon=nil hp=113
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=48 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 117887.00 true 18.37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=50 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 117885.00 wickerbottom -59.43 1086.23 true 18.80
+[Champion] FIELD damage 117885.00 wickerbottom -59.43 1026.80 true 19.27
+[Champion] FIELD damage 117885.00 wickerbottom -59.43 967.37 true 20.57
+[Champion] BROOD spawn 117900.00 hound 20.93
+[Champion] BROOD spawn 117901.00 hound 20.93
+[Champion] FIELD damage 117885.00 wickerbottom -59.43 907.93 true 21.03
+[Champion] FIELD damage 117885.00 wickerbottom -59.43 848.50 true 21.50
+[Champion] FIELD damage 117885.00 wickerbottom -59.37 789.13 true 21.97
+[Champion] HIT t=22.90 warg attack d=4.2 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=103
+[Champion] FIELD damage 117885.00 wickerbottom -59.37 729.76 true 23.67
+[Champion] FIELD damage 117885.00 wickerbottom -59.37 670.39 true 24.13
+[Champion] HIT t=25.70 hound attack d=2.5  her=run_start act=DUEL_DODGE weapon=nil hp=99
+[Champion] HIT t=25.93 warg attack d=2.0 tis=0.37 her=idle act=DUEL_DODGE weapon=nil hp=89
+[Champion] HIT t=26.20 hound attack d=3.5  her=eat act=DUEL_HEAL weapon=nil hp=85
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=67 action=DUEL_HEAL run=3 target=perogies day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=68 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] HIT t=27.80 hound attack d=1.1  her=attack act=DUEL_MINION weapon=nil hp=121
+[Champion] HIT t=28.23 hound attack d=1.0  her=attack act=DUEL_MINION weapon=nil hp=117
+[Champion] HIT t=29.03 warg attack d=4.2 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=107
+[Champion] HIT t=29.83 hound attack d=2.2  her=attack act=DUEL_MINION weapon=nil hp=103
+[Champion] HIT t=30.27 hound attack d=3.1  her=attack act=DUEL_MINION weapon=nil hp=99
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=71 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=72 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 117901.00 true 31.70
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=73 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=77 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=33.67 hound attack d=2.3  her=attack act=DUEL_MINION weapon=nil hp=95
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=79 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 117900.00 true 34.60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=81 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=83 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] BROOD spawn 117916.00 hound 36.30
+[Champion] BROOD spawn 117917.00 hound 36.30
+[Champion] FIELD damage 117885.00 wickerbottom -59.31 611.09 true 38.90
+[Champion] FIELD damage 117885.00 wickerbottom -59.31 551.78 true 39.37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=98 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=42.70 hound attack d=1.6  her=run_start act=DUEL_SPACE weapon=nil hp=121
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=99 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 117917.00 true 43.63
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=101 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 117885.00 wickerbottom -59.24 492.54 true 45.07
+[Champion] FIELD damage 117885.00 wickerbottom -59.24 433.29 true 45.53
+[Champion] FIELD damage 117885.00 wickerbottom -59.24 374.05 true 48.30
+[Champion] FIELD damage 117885.00 wickerbottom -59.24 314.81 true 48.77
+[Champion] FIELD damage 117885.00 wickerbottom -59.24 255.56 true 51.50
+[Champion] BROOD spawn 117930.00 hound 51.87
+[Champion] BROOD spawn 117931.00 hound 51.87
+[Champion] FIELD damage 117885.00 wickerbottom -59.24 196.32 true 51.97
+[Champion] FIELD damage 117885.00 wickerbottom -59.18 137.14 true 52.43
+[Champion] FIELD damage 117885.00 wickerbottom -59.18 77.96 true 52.90
+[Champion] HIT t=53.83 warg attack d=4.3 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=111
+[Champion] FIELD damage 117885.00 wickerbottom -59.18 18.78 true 54.60
+[Champion] FIELD death 117885.00 true 55.07
+[Champion] FIELD damage 117885.00 wickerbottom -59.18 0.00 true 55.07
+[Champion] WEAPONS hambat:46
+[Champion] TRIAL 1.00 boss=warg arena=surface scene=autumn surface_full=true surface_fatal=true surface_hits=31 surface_other=0 hunt_marked=true hunt_kills=1 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=55.1 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=autumn phase_start=day phase_end=day precipitation=false defeated=1 required=1 resets=0 adds=false temp_min=25 temp_max=35 outcome=win phase=1 time=55 hp_lost=84 lowest=85 temp_meals=0 food_used=2 food_delta=2 healed=70 book_uses_delta=0 dark=false   worn=footballhat,armorwood,hambat kit=cane,armorwood,footballhat,minerhat books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=55s/hp84/hits15/given31 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=hound/attack:44,warg/attack:40 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:31/1840 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_HEAL,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_HEAL,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source 3494ff602342cfdeee5003c5ffa8d07e06cadffd8fdfe8ecfb1e89e799335d1b
+Audit win
+
+## warg_1580145326
+World generated on build 768513 with save version: 5.27, using seed: 1580145326
+[Champion] ARENA warg night surface autumn night -270.00 -257.00
+[Champion] FIELD target 119233.00 warg 1800.00 true
+[Champion] PHASE 1.00 1.00 warg 0 hp=125
+[Champion] HUNT warg 119233.00 true 已接单 / Accepted · #1 讨伐 / Hunt · 已击败 0 / 0 defeated
+[Champion] FIELD damage 119233.00 wickerbottom -59.49 1740.51 true 1.73
+[Champion] FIELD damage 119233.00 wickerbottom -59.49 1681.01 true 2.20
+[Champion] FIELD damage 119233.00 wickerbottom -59.49 1621.52 true 3.43
+[Champion] FIELD damage 119233.00 wickerbottom -59.49 1562.02 true 4.87
+[Champion] FIELD damage 119233.00 wickerbottom -59.49 1502.53 true 5.33
+[Champion] BROOD spawn 119234.00 hound 5.53
+[Champion] BROOD spawn 119235.00 hound 5.53
+[Champion] FIELD damage 119233.00 wickerbottom -59.49 1443.04 true 5.80
+[Champion] FIELD damage 119233.00 wickerbottom -59.49 1383.54 true 6.27
+[Champion] FIELD damage 119233.00 wickerbottom -59.49 1324.05 true 8.10
+[Champion] FIELD damage 119233.00 wickerbottom -59.49 1264.55 true 8.57
+[Champion] FIELD damage 119233.00 wickerbottom -59.49 1205.06 true 9.77
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=33 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=35 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=12.40 hound attack d=2.9  her=attack act=DUEL_MINION weapon=nil hp=121
+[Champion] HIT t=12.70 hound attack d=1.9  her=attack act=DUEL_MINION weapon=nil hp=117
+[Champion] HIT t=14.50 hound attack d=2.9  her=attack act=DUEL_MINION weapon=nil hp=113
+[Champion] HIT t=14.77 hound attack d=1.0  her=attack act=DUEL_MINION weapon=nil hp=109
+[Champion] BROOD death 119234.00 true 15.27
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=39 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=41 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=16.60 hound attack d=3.4  her=run_start act=DUEL_APPROACH weapon=nil hp=105
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=44 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 119235.00 true 18.43
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=46 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 119233.00 wickerbottom -59.43 1145.63 true 18.90
+[Champion] FIELD damage 119233.00 wickerbottom -59.43 1086.20 true 20.30
+[Champion] BROOD spawn 119241.00 hound 20.63
+[Champion] BROOD spawn 119242.00 hound 20.63
+[Champion] FIELD damage 119233.00 wickerbottom -59.43 1026.77 true 20.77
+[Champion] FIELD damage 119233.00 wickerbottom -59.43 967.33 true 21.23
+[Champion] FIELD damage 119233.00 wickerbottom -59.37 907.97 true 21.70
+[Champion] HIT t=22.63 warg attack d=4.4 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=95
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=56 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] FIELD damage 119233.00 wickerbottom -59.37 848.60 true 24.70
+[Champion] FIELD damage 119233.00 wickerbottom -59.37 789.23 true 25.17
+[Champion] HIT t=26.30 hound attack d=1.0  her=talk act=nil weapon=nil hp=121
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=64 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=26.83 hound attack d=2.7  her=attack act=DUEL_SPACE weapon=nil hp=117
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=65 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 119242.00 true 27.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=67 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=68 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=72 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 119241.00 true 30.47
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=74 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 119233.00 wickerbottom -59.37 729.86 true 30.87
+[Champion] FIELD damage 119233.00 wickerbottom -59.37 670.49 true 31.33
+[Champion] FIELD damage 119233.00 wickerbottom -59.31 611.19 true 32.57
+[Champion] FIELD damage 119233.00 wickerbottom -59.31 551.88 true 33.03
+[Champion] FIELD damage 119233.00 wickerbottom -59.31 492.57 true 34.27
+[Champion] FIELD damage 119233.00 wickerbottom -59.31 433.27 true 35.73
+[Champion] BROOD spawn 119251.00 hound 36.07
+[Champion] BROOD spawn 119252.00 hound 36.07
+[Champion] FIELD damage 119233.00 wickerbottom -59.31 373.96 true 36.20
+[Champion] FIELD damage 119233.00 wickerbottom -59.31 314.66 true 36.67
+[Champion] FIELD damage 119233.00 wickerbottom -59.31 255.35 true 37.13
+[Champion] FIELD damage 119233.00 wickerbottom -59.31 196.05 true 38.70
+[Champion] FIELD damage 119233.00 wickerbottom -59.31 136.74 true 39.17
+[Champion] HIT t=41.03 warg attack d=4.3 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=107
+[Champion] FIELD damage 119233.00 wickerbottom -59.31 77.43 true 41.80
+[Champion] FIELD damage 119233.00 wickerbottom -59.24 18.19 true 42.27
+[Champion] FIELD death 119233.00 true 42.73
+[Champion] FIELD damage 119233.00 wickerbottom -59.24 0.00 true 42.73
+[Champion] WEAPONS hambat:43
+[Champion] TRIAL 1.00 boss=warg arena=surface scene=night surface_full=true surface_fatal=true surface_hits=31 surface_other=0 hunt_marked=true hunt_kills=1 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=42.7 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=autumn phase_start=night phase_end=night precipitation=false defeated=1 required=1 resets=0 adds=false temp_min=25 temp_max=34 outcome=win phase=1 time=43 hp_lost=48 lowest=95 temp_meals=0 food_used=1 food_delta=1 healed=30 book_uses_delta=0 dark=false   worn=footballhat,armorwood,hambat kit=cane,armorwood,footballhat,minerhat books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=43s/hp48/hits9/given31 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=hound/attack:28,warg/attack:20 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:31/1841 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_HEAL,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source 3494ff602342cfdeee5003c5ffa8d07e06cadffd8fdfe8ecfb1e89e799335d1b
+Audit win
+
+## warg_1613967562
+World generated on build 768513 with save version: 5.27, using seed: 1613967562
+[Champion] ARENA warg winter surface winter day -225.00 -286.00
+[Champion] FIELD target 116142.00 warg 1800.00 true
+[Champion] PHASE 1.00 1.00 warg 0 hp=125
+[Champion] HUNT warg 116142.00 true 已接单 / Accepted · #1 讨伐 / Hunt · 已击败 0 / 0 defeated
+[Champion] FIELD damage 116142.00 wickerbottom -59.49 1740.51 true 1.93
+[Champion] FIELD damage 116142.00 wickerbottom -59.49 1681.02 true 2.40
+[Champion] FIELD damage 116142.00 wickerbottom -59.49 1621.52 true 3.63
+[Champion] FIELD damage 116142.00 wickerbottom -59.49 1562.03 true 4.97
+[Champion] FIELD damage 116142.00 wickerbottom -59.49 1502.54 true 5.43
+[Champion] BROOD spawn 116143.00 hound 5.63
+[Champion] BROOD spawn 116144.00 hound 5.63
+[Champion] FIELD damage 116142.00 wickerbottom -59.49 1443.05 true 5.90
+[Champion] FIELD damage 116142.00 wickerbottom -59.49 1383.56 true 6.37
+[Champion] FIELD damage 116142.00 wickerbottom -59.49 1324.06 true 6.83
+[Champion] FIELD damage 116142.00 wickerbottom -59.49 1264.57 true 8.17
+[Champion] FIELD damage 116142.00 wickerbottom -59.49 1205.08 true 8.63
+[Champion] HIT t=10.87 hound attack d=3.4  her=run act=nil weapon=nil hp=121
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=35 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=37 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 116143.00 true 12.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=38 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=42 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=44 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=15.47 hound attack d=2.0  her=attack act=DUEL_MINION weapon=nil hp=117
+[Champion] BROOD death 116144.00 true 15.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=45 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 116142.00 wickerbottom -59.43 1145.65 true 17.30
+[Champion] FIELD damage 116142.00 wickerbottom -59.43 1086.22 true 17.77
+[Champion] FIELD damage 116142.00 wickerbottom -59.43 1026.79 true 20.40
+[Champion] FIELD damage 116142.00 wickerbottom -59.43 967.36 true 20.87
+[Champion] BROOD spawn 116157.00 hound 21.07
+[Champion] BROOD spawn 116158.00 hound 21.07
+[Champion] FIELD damage 116142.00 wickerbottom -59.43 907.93 true 21.33
+[Champion] FIELD damage 116142.00 wickerbottom -59.43 848.50 true 21.80
+[Champion] FIELD damage 116142.00 wickerbottom -59.37 789.14 true 22.27
+[Champion] FIELD damage 116142.00 wickerbottom -59.37 729.77 true 23.63
+[Champion] FIELD damage 116142.00 wickerbottom -59.37 670.40 true 24.10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=75 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=25.30 hound attack d=1.0  her=attack act=DUEL_MINION weapon=nil hp=113
+[Champion] HIT t=26.83 hound attack d=1.2  her=attack act=DUEL_MINION weapon=nil hp=109
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=80 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 116157.00 true 27.83
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=82 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=83 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=87 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 116158.00 true 30.70
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=89 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 116142.00 wickerbottom -59.37 611.04 true 31.17
+[Champion] FIELD damage 116142.00 wickerbottom -59.30 551.73 true 32.77
+[Champion] FIELD damage 116142.00 wickerbottom -59.30 492.43 true 33.23
+[Champion] FIELD damage 116142.00 wickerbottom -59.30 433.12 true 35.87
+[Champion] FIELD damage 116142.00 wickerbottom -59.30 373.82 true 36.33
+[Champion] BROOD spawn 116171.00 hound 36.53
+[Champion] BROOD spawn 116172.00 hound 36.53
+[Champion] FIELD damage 116142.00 wickerbottom -59.30 314.52 true 36.80
+[Champion] FIELD damage 116142.00 wickerbottom -59.30 255.21 true 37.27
+[Champion] FIELD damage 116142.00 wickerbottom -59.30 195.91 true 37.73
+[Champion] FIELD damage 116142.00 wickerbottom -59.30 136.60 true 39.00
+[Champion] FIELD damage 116142.00 wickerbottom -59.30 77.30 true 39.47
+[Champion] FIELD damage 116142.00 wickerbottom -59.30 17.99 true 42.10
+[Champion] FIELD death 116142.00 true 42.57
+[Champion] FIELD damage 116142.00 wickerbottom -59.24 0.00 true 42.57
+[Champion] WEAPONS hambat:43
+[Champion] TRIAL 1.00 boss=warg arena=surface scene=winter surface_full=true surface_fatal=true surface_hits=31 surface_other=0 hunt_marked=true hunt_kills=1 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=42.6 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=winter phase_start=day phase_end=day precipitation=false defeated=1 required=1 resets=0 adds=false temp_min=4 temp_max=10 outcome=win phase=1 time=43 hp_lost=16 lowest=109 temp_meals=0 food_used=0 food_delta=0 healed=0 book_uses_delta=0 dark=false   worn=footballhat,armorwood,hambat kit=cane,armorwood,footballhat,minerhat books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=43s/hp16/hits4/given31 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=hound/attack:16 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:31/1841 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source 3494ff602342cfdeee5003c5ffa8d07e06cadffd8fdfe8ecfb1e89e799335d1b
+Audit win
+
+## warg_1647876525
+World generated on build 768513 with save version: 5.27, using seed: 1647876525
+[Champion] ARENA warg spring surface spring day 132.00 54.00
+[Champion] FIELD target 119378.00 warg 1800.00 true
+[Champion] PHASE 1.00 1.00 warg 0 hp=125
+[Champion] HUNT warg 119378.00 true 已接单 / Accepted · #1 讨伐 / Hunt · 已击败 0 / 0 defeated
+[Champion] FIELD damage 119378.00 wickerbottom -59.50 1740.50 true 1.60
+[Champion] FIELD damage 119378.00 wickerbottom -59.50 1681.00 true 2.07
+[Champion] FIELD damage 119378.00 wickerbottom -59.49 1621.51 true 3.10
+[Champion] FIELD damage 119378.00 wickerbottom -59.49 1562.02 true 4.80
+[Champion] FIELD damage 119378.00 wickerbottom -59.49 1502.54 true 5.27
+[Champion] BROOD spawn 119381.00 hound 5.47
+[Champion] BROOD spawn 119382.00 hound 5.47
+[Champion] FIELD damage 119378.00 wickerbottom -59.49 1443.05 true 5.73
+[Champion] FIELD damage 119378.00 wickerbottom -59.49 1383.56 true 6.20
+[Champion] FIELD damage 119378.00 wickerbottom -59.49 1324.07 true 7.87
+[Champion] FIELD damage 119378.00 wickerbottom -59.49 1264.58 true 8.33
+[Champion] HIT t=10.97 hound attack d=1.4  her=talk act=nil weapon=nil hp=121
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=34 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=36 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 119381.00 true 12.47
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=37 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=14.33 hound attack d=2.4  her=attack act=DUEL_MINION weapon=nil hp=117
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=42 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=44 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 119382.00 true 16.03
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=46 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 119378.00 wickerbottom -59.43 1205.16 true 17.23
+[Champion] FIELD damage 119378.00 wickerbottom -59.43 1145.73 true 17.70
+[Champion] FIELD damage 119378.00 wickerbottom -59.43 1086.31 true 20.30
+[Champion] BROOD spawn 119402.00 hound 20.63
+[Champion] BROOD spawn 119403.00 hound 20.63
+[Champion] FIELD damage 119378.00 wickerbottom -59.43 1026.88 true 20.77
+[Champion] FIELD damage 119378.00 wickerbottom -59.43 967.45 true 21.23
+[Champion] FIELD damage 119378.00 wickerbottom -59.43 908.03 true 21.70
+[Champion] FIELD damage 119378.00 wickerbottom -59.36 848.66 true 23.43
+[Champion] FIELD damage 119378.00 wickerbottom -59.36 789.30 true 23.83
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=70 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=25.00 hound attack d=1.8  her=attack act=DUEL_MINION weapon=nil hp=113
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=74 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=27.10 hound attack d=2.5  her=attack act=DUEL_MINION weapon=nil hp=109
+[Champion] BROOD death 119402.00 true 27.67
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=75 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=28.13 hound attack d=3.1  her=run act=DUEL_MINION weapon=nil hp=105
+[Champion] HIT t=28.77 warg attack d=4.1 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=95
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=77 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] HIT t=30.17 hound attack d=1.0  her=eat act=nil weapon=nil hp=121
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=79 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=80 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=32.20 hound attack d=1.0  her=run act=DUEL_APPROACH weapon=nil hp=117
+[Champion] BROOD death 119403.00 true 32.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=83 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 119378.00 wickerbottom -59.30 730.00 true 33.40
+[Champion] FIELD damage 119378.00 wickerbottom -59.30 670.70 true 33.87
+[Champion] FIELD damage 119378.00 wickerbottom -59.30 611.40 true 34.33
+[Champion] FIELD damage 119378.00 wickerbottom -59.30 552.10 true 35.80
+[Champion] BROOD spawn 119431.00 hound 36.13
+[Champion] BROOD spawn 119432.00 hound 36.13
+[Champion] FIELD damage 119378.00 wickerbottom -59.30 492.79 true 36.27
+[Champion] FIELD damage 119378.00 wickerbottom -59.30 433.49 true 36.73
+[Champion] FIELD damage 119378.00 wickerbottom -59.30 374.19 true 37.20
+[Champion] FIELD damage 119378.00 wickerbottom -59.30 314.89 true 38.90
+[Champion] FIELD damage 119378.00 wickerbottom -59.30 255.59 true 39.30
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=100 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=40.47 hound attack d=1.4  her=attack act=DUEL_MINION weapon=nil hp=113
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=102 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=42.50 hound attack d=1.1  her=attack act=DUEL_MINION weapon=nil hp=109
+[Champion] BROOD death 119432.00 true 43.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=103 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 119378.00 wickerbottom -59.24 196.35 true 43.53
+[Champion] FIELD damage 119378.00 wickerbottom -59.24 137.11 true 45.00
+[Champion] FIELD damage 119378.00 wickerbottom -59.24 77.87 true 45.47
+[Champion] FIELD damage 119378.00 wickerbottom -59.24 18.64 true 46.53
+[Champion] HIT t=47.27 warg attack d=4.4 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=99
+[Champion] HIT t=49.20 hound attack d=2.6  her=eat act=DUEL_HEAL weapon=nil hp=84
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=114 action=DUEL_HEAL run=3 target=perogies day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=115 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=51.23 hound attack d=3.2  her=eat act=DUEL_HEAL weapon=nil hp=80
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=116 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] BROOD spawn 119456.00 hound 51.50
+[Champion] BROOD spawn 119455.00 hound 51.50
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=117 action=DUEL_HEAL run=3 target=perogies day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=121 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=55.07 hound attack d=2.5  her=attack act=DUEL_MINION weapon=nil hp=116
+[Champion] BROOD death 119431.00 true 55.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=123 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=56.50 warg attack d=4.4 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=106
+[Champion] FIELD death 119378.00 true 57.30
+[Champion] FIELD damage 119378.00 wickerbottom -59.18 0.00 true 57.30
+[Champion] WEAPONS hambat:49
+[Champion] TRIAL 1.00 boss=warg arena=surface scene=spring surface_full=true surface_fatal=true surface_hits=31 surface_other=0 hunt_marked=true hunt_kills=1 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=57.3 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=spring phase_start=day phase_end=day precipitation=true defeated=1 required=1 resets=0 adds=false temp_min=25 temp_max=35 outcome=win phase=1 time=57 hp_lost=89 lowest=80 temp_meals=0 food_used=2 food_delta=2 healed=70 book_uses_delta=0 dark=false   worn=footballhat,armorwood,hambat kit=cane,armorwood,footballhat,minerhat books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=57s/hp89/hits15/given31 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=hound/attack:48,lightning:11,warg/attack:30 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:31/1841 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_HEAL,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_HEAL,DUEL_MINION,DUEL_MINION,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source 3494ff602342cfdeee5003c5ffa8d07e06cadffd8fdfe8ecfb1e89e799335d1b
+Audit win
+
+## warg_1683487827
+World generated on build 768513 with save version: 5.27, using seed: 1683487827
+[Champion] ARENA warg summer surface summer day -247.00 -74.00
+[Champion] FIELD target 119651.00 warg 1800.00 true
+[Champion] PHASE 1.00 1.00 warg 0 hp=125
+[Champion] HUNT warg 119651.00 true 已接单 / Accepted · #1 讨伐 / Hunt · 已击败 0 / 0 defeated
+[Champion] FIELD damage 119651.00 wickerbottom -59.49 1740.51 true 1.60
+[Champion] FIELD damage 119651.00 wickerbottom -59.49 1681.01 true 2.07
+[Champion] FIELD damage 119651.00 wickerbottom -59.49 1621.52 true 4.77
+[Champion] FIELD damage 119651.00 wickerbottom -59.49 1562.03 true 5.17
+[Champion] BROOD spawn 119654.00 hound 5.43
+[Champion] BROOD spawn 119655.00 hound 5.43
+[Champion] FIELD damage 119651.00 wickerbottom -59.49 1502.53 true 5.63
+[Champion] FIELD damage 119651.00 wickerbottom -59.49 1443.04 true 6.10
+[Champion] FIELD damage 119651.00 wickerbottom -59.49 1383.55 true 7.80
+[Champion] FIELD damage 119651.00 wickerbottom -59.49 1324.05 true 8.23
+[Champion] FIELD damage 119651.00 wickerbottom -59.49 1264.56 true 9.50
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=35 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=11.77 hound attack d=3.2  her=attack act=nil weapon=nil hp=121
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=37 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=12.07 hound attack d=1.2  her=attack act=DUEL_MINION weapon=nil hp=117
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=38 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=13.80 hound attack d=1.1  her=talk act=nil weapon=nil hp=113
+[Champion] HIT t=14.10 hound attack d=1.5  her=attack act=DUEL_MINION weapon=nil hp=109
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=41 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 119655.00 true 15.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=43 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 119654.00 true 15.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=44 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 119651.00 wickerbottom -59.43 1205.13 true 17.00
+[Champion] FIELD damage 119651.00 wickerbottom -59.43 1145.70 true 17.47
+[Champion] FIELD damage 119651.00 wickerbottom -59.43 1086.26 true 18.57
+[Champion] FIELD damage 119651.00 wickerbottom -59.43 1026.83 true 19.97
+[Champion] FIELD damage 119651.00 wickerbottom -59.43 967.40 true 20.43
+[Champion] BROOD spawn 119665.00 hound 20.63
+[Champion] BROOD spawn 119666.00 hound 20.63
+[Champion] FIELD damage 119651.00 wickerbottom -59.43 907.97 true 20.90
+[Champion] FIELD damage 119651.00 wickerbottom -59.43 848.54 true 21.37
+[Champion] FIELD damage 119651.00 wickerbottom -59.37 789.17 true 21.83
+[Champion] FIELD damage 119651.00 wickerbottom -59.37 729.80 true 23.27
+[Champion] FIELD damage 119651.00 wickerbottom -59.37 670.43 true 23.73
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=68 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=24.87 hound attack d=1.0  her=run act=DUEL_DODGE weapon=nil hp=105
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=72 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=26.93 hound attack d=1.3  her=attack act=DUEL_MINION weapon=nil hp=101
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=74 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=27.47 hound attack d=1.5  her=attack act=nil weapon=nil hp=97
+[Champion] BROOD death 119665.00 true 27.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=75 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=29.60 hound attack d=2.7  her=eat act=nil weapon=nil hp=121
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=77 action=DUEL_HEAL run=3 target=perogies day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=79 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 119666.00 true 30.67
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=81 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 119651.00 wickerbottom -59.37 611.06 true 31.10
+[Champion] FIELD damage 119651.00 wickerbottom -59.31 551.76 true 32.57
+[Champion] FIELD damage 119651.00 wickerbottom -59.31 492.45 true 33.03
+[Champion] FIELD damage 119651.00 wickerbottom -59.31 433.14 true 34.07
+[Champion] HIT t=34.80 warg attack d=4.5 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=111
+[Champion] FIELD damage 119651.00 wickerbottom -59.31 373.83 true 35.60
+[Champion] BROOD spawn 119680.00 hound 35.83
+[Champion] BROOD spawn 119681.00 hound 35.83
+[Champion] FIELD damage 119651.00 wickerbottom -59.31 314.53 true 36.07
+[Champion] FIELD damage 119651.00 wickerbottom -59.31 255.22 true 36.53
+[Champion] FIELD damage 119651.00 wickerbottom -59.31 195.91 true 37.00
+[Champion] FIELD damage 119651.00 wickerbottom -59.31 136.61 true 38.57
+[Champion] FIELD damage 119651.00 wickerbottom -59.31 77.30 true 39.03
+[Champion] FIELD damage 119651.00 wickerbottom -59.31 17.99 true 40.23
+[Champion] HIT t=41.23 hound attack d=1.7  her=run act=DUEL_APPROACH weapon=nil hp=107
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=108 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=110 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 119680.00 true 43.03
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=112 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD death 119651.00 true 43.47
+[Champion] FIELD damage 119651.00 wickerbottom -59.25 0.00 true 43.47
+[Champion] WEAPONS hambat:46
+[Champion] TRIAL 1.00 boss=warg arena=surface scene=summer surface_full=true surface_fatal=true surface_hits=31 surface_other=0 hunt_marked=true hunt_kills=1 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=43.5 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=summer phase_start=day phase_end=day precipitation=false defeated=1 required=1 resets=0 adds=false temp_min=54 temp_max=60 outcome=win phase=1 time=44 hp_lost=46 lowest=97 temp_meals=0 food_used=1 food_delta=1 healed=28 book_uses_delta=0 dark=false   worn=footballhat,armorwood,hambat kit=cane,armorwood,footballhat,minerhat books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=44s/hp46/hits10/given31 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=hound/attack:36,warg/attack:10 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:31/1841 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_HEAL,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source 3494ff602342cfdeee5003c5ffa8d07e06cadffd8fdfe8ecfb1e89e799335d1b
+Audit win
+
+## warg_1718706461
+World generated on build 768513 with save version: 5.27, using seed: 1718706461
+[Champion] ARENA warg dusk surface autumn dusk -396.00 93.00
+[Champion] FIELD target 117936.00 warg 1800.00 true
+[Champion] PHASE 1.00 1.00 warg 0 hp=125
+[Champion] HUNT warg 117936.00 true 已接单 / Accepted · #1 讨伐 / Hunt · 已击败 0 / 0 defeated
+[Champion] FIELD damage 117936.00 wickerbottom -59.50 1740.50 true 0.93
+[Champion] FIELD damage 117936.00 wickerbottom -59.49 1681.01 true 2.30
+[Champion] FIELD damage 117936.00 wickerbottom -59.49 1621.51 true 2.77
+[Champion] FIELD damage 117936.00 wickerbottom -59.49 1562.02 true 5.27
+[Champion] FIELD damage 117936.00 wickerbottom -59.49 1502.52 true 5.73
+[Champion] BROOD spawn 117939.00 hound 5.93
+[Champion] BROOD spawn 117940.00 hound 5.93
+[Champion] FIELD damage 117936.00 wickerbottom -59.49 1443.03 true 6.20
+[Champion] FIELD damage 117936.00 wickerbottom -59.49 1383.54 true 6.67
+[Champion] FIELD damage 117936.00 wickerbottom -59.49 1324.04 true 7.13
+[Champion] FIELD damage 117936.00 wickerbottom -59.49 1264.55 true 8.47
+[Champion] FIELD damage 117936.00 wickerbottom -59.49 1205.05 true 8.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=31 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=10.17 hound attack d=1.9  her=attack act=DUEL_MINION weapon=nil hp=121
+[Champion] HIT t=11.83 hound attack d=2.3  her=attack act=DUEL_MINION weapon=nil hp=117
+[Champion] HIT t=12.23 hound attack d=1.3  her=attack act=DUEL_MINION weapon=nil hp=113
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=36 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 117940.00 true 13.27
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=38 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=41 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=43 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=15.57 hound attack d=2.5  her=attack act=nil weapon=nil hp=109
+[Champion] BROOD death 117939.00 true 16.07
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=44 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 117936.00 wickerbottom -59.43 1145.62 true 16.50
+[Champion] FIELD damage 117936.00 wickerbottom -59.43 1086.19 true 17.97
+[Champion] FIELD damage 117936.00 wickerbottom -59.43 1026.76 true 18.43
+[Champion] FIELD damage 117936.00 wickerbottom -59.43 967.33 true 19.50
+[Champion] FIELD damage 117936.00 wickerbottom -59.43 907.90 true 21.13
+[Champion] FIELD damage 117936.00 wickerbottom -59.37 848.53 true 21.60
+[Champion] BROOD spawn 117949.00 hound 21.80
+[Champion] BROOD spawn 117950.00 hound 21.80
+[Champion] FIELD damage 117936.00 wickerbottom -59.37 789.16 true 22.07
+[Champion] FIELD damage 117936.00 wickerbottom -59.37 729.79 true 22.53
+[Champion] FIELD damage 117936.00 wickerbottom -59.37 670.42 true 24.17
+[Champion] FIELD damage 117936.00 wickerbottom -59.37 611.05 true 24.63
+[Champion] FIELD damage 117936.00 wickerbottom -59.37 551.68 true 25.90
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=74 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=76 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=28.43 hound attack d=1.0  her=attack act=DUEL_MINION weapon=nil hp=105
+[Champion] BROOD death 117950.00 true 28.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=77 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 117936.00 wickerbottom -59.37 492.31 true 30.60
+[Champion] HIT t=31.47 hound attack d=2.5  her=attack act=DUEL_MINION weapon=nil hp=101
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=84 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=32.87 warg attack d=3.7 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=91
+[Champion] HIT t=33.57 hound attack d=2.7  her=eat act=DUEL_HEAL weapon=nil hp=87
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=85 action=DUEL_HEAL run=3 target=perogies day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=86 action=DUEL_HEAL run=3 target=perogies day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=88 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=35.60 hound attack d=2.5  her=attack act=DUEL_MINION weapon=nil hp=121
+[Champion] BROOD spawn 117957.00 hound 35.83
+[Champion] BROOD spawn 117958.00 hound 35.83
+[Champion] BROOD death 117949.00 true 36.10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=89 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 117936.00 wickerbottom -59.31 433.00 true 36.70
+[Champion] FIELD damage 117936.00 wickerbottom -59.31 373.70 true 38.13
+[Champion] FIELD damage 117936.00 wickerbottom -59.31 314.39 true 38.60
+[Champion] FIELD damage 117936.00 wickerbottom -59.31 255.08 true 39.77
+[Champion] FIELD damage 117936.00 wickerbottom -59.31 195.78 true 41.20
+[Champion] FIELD damage 117936.00 wickerbottom -59.31 136.47 true 41.67
+[Champion] HIT t=42.30 hound attack d=2.4  her=attack act=DUEL_MINION weapon=nil hp=117
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=107 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=44.33 hound attack d=1.0  her=attack act=DUEL_MINION weapon=nil hp=113
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=111 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 117958.00 true 45.37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=113 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=45.73 hound attack d=2.4  her=attack act=DUEL_MINION weapon=nil hp=109
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=114 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=117 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=47.77 hound attack d=1.0  her=attack act=nil weapon=nil hp=105
+[Champion] BROOD death 117957.00 true 48.27
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=118 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 117936.00 wickerbottom -59.24 77.22 true 48.80
+[Champion] FIELD damage 117936.00 wickerbottom -59.24 17.98 true 50.47
+[Champion] FIELD death 117936.00 true 50.87
+[Champion] FIELD damage 117936.00 wickerbottom -59.24 0.00 true 50.87
+[Champion] WEAPONS hambat:49
+[Champion] TRIAL 1.00 boss=warg arena=surface scene=dusk surface_full=true surface_fatal=true surface_hits=31 surface_other=0 hunt_marked=true hunt_kills=1 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=50.9 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=autumn phase_start=dusk phase_end=night precipitation=false defeated=1 required=1 resets=0 adds=false temp_min=25 temp_max=34 outcome=win phase=1 time=51 hp_lost=58 lowest=87 temp_meals=0 food_used=1 food_delta=1 healed=38 book_uses_delta=0 dark=false   worn=footballhat,armorwood,hambat kit=cane,armorwood,footballhat,minerhat books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=51s/hp58/hits13/given31 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=hound/attack:48,warg/attack:10 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:31/1841 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_MINION,DUEL_HEAL,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source 3494ff602342cfdeee5003c5ffa8d07e06cadffd8fdfe8ecfb1e89e799335d1b
+Audit win
+
+## warg_1753735031
+World generated on build 768513 with save version: 5.27, using seed: 1753735031
+[Champion] ARENA warg rocks surface autumn day -233.00 -667.00
+[Champion] FIELD target 116638.00 warg 1800.00 true
+[Champion] PHASE 1.00 1.00 warg 0 hp=125
+[Champion] HUNT warg 116638.00 true 已接单 / Accepted · #1 讨伐 / Hunt · 已击败 0 / 0 defeated
+[Champion] FIELD damage 116638.00 wickerbottom -59.50 1740.50 true 1.57
+[Champion] FIELD damage 116638.00 wickerbottom -59.49 1681.01 true 2.03
+[Champion] FIELD damage 116638.00 wickerbottom -59.49 1621.52 true 4.63
+[Champion] FIELD damage 116638.00 wickerbottom -59.49 1562.03 true 5.10
+[Champion] BROOD spawn 116641.00 hound 5.43
+[Champion] BROOD spawn 116642.00 hound 5.43
+[Champion] FIELD damage 116638.00 wickerbottom -59.49 1502.54 true 5.57
+[Champion] FIELD damage 116638.00 wickerbottom -59.49 1443.04 true 6.03
+[Champion] FIELD damage 116638.00 wickerbottom -59.49 1383.55 true 6.50
+[Champion] FIELD damage 116638.00 wickerbottom -59.49 1324.06 true 7.87
+[Champion] FIELD damage 116638.00 wickerbottom -59.49 1264.57 true 8.33
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=31 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=9.83 hound attack d=2.1  her=run act=DUEL_DODGE weapon=nil hp=121
+[Champion] HIT t=10.20 warg attack d=3.8 tis=0.37 her=run_start act=DUEL_DODGE weapon=nil hp=111
+[Champion] HIT t=10.97 hound attack d=2.2  her=talk act=nil weapon=nil hp=107
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=33 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=11.90 hound attack d=1.0  her=attack act=nil weapon=nil hp=103
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=34 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=35 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 116641.00 true 12.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=36 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=14.00 hound attack d=1.0  her=talk act=nil weapon=nil hp=99
+[Champion] BROOD death 116642.00 true 14.50
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=39 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 116638.00 wickerbottom -59.43 1205.14 true 15.03
+[Champion] FIELD damage 116638.00 wickerbottom -59.43 1145.71 true 15.50
+[Champion] FIELD damage 116638.00 wickerbottom -59.43 1086.28 true 17.07
+[Champion] FIELD damage 116638.00 wickerbottom -59.43 1026.85 true 17.53
+[Champion] FIELD damage 116638.00 wickerbottom -59.43 967.42 true 18.70
+[Champion] FIELD damage 116638.00 wickerbottom -59.43 908.00 true 20.43
+[Champion] FIELD damage 116638.00 wickerbottom -59.43 848.57 true 20.90
+[Champion] BROOD spawn 116651.00 hound 21.10
+[Champion] BROOD spawn 116652.00 hound 21.10
+[Champion] FIELD damage 116638.00 wickerbottom -59.43 789.14 true 21.37
+[Champion] FIELD damage 116638.00 wickerbottom -59.43 729.71 true 21.83
+[Champion] FIELD damage 116638.00 wickerbottom -59.37 670.34 true 23.43
+[Champion] FIELD damage 116638.00 wickerbottom -59.37 610.97 true 23.90
+[Champion] FIELD damage 116638.00 wickerbottom -59.37 551.61 true 25.30
+[Champion] FIELD damage 116638.00 wickerbottom -59.37 492.24 true 26.77
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=75 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=27.63 hound attack d=2.9  her=run_start act=DUEL_MINION weapon=nil hp=95
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=77 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=29.67 hound attack d=1.0  her=eat act=DUEL_HEAL weapon=nil hp=91
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=79 action=DUEL_HEAL run=3 target=perogies day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=80 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] HIT t=31.07 hound attack d=3.3  her=eat act=nil weapon=nil hp=121
+[Champion] BROOD death 116651.00 true 31.60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=82 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=86 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=33.43 hound attack d=2.9  her=run_start act=DUEL_SPACE weapon=nil hp=117
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=87 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=89 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 116652.00 true 36.33
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=91 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD spawn 116673.00 hound 36.40
+[Champion] BROOD spawn 116674.00 hound 36.40
+[Champion] FIELD damage 116638.00 wickerbottom -59.30 432.94 true 36.77
+[Champion] FIELD damage 116638.00 wickerbottom -59.30 373.63 true 37.23
+[Champion] FIELD damage 116638.00 wickerbottom -59.30 314.33 true 37.70
+[Champion] FIELD damage 116638.00 wickerbottom -59.30 255.02 true 39.10
+[Champion] FIELD damage 116638.00 wickerbottom -59.30 195.72 true 39.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=102 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=40.60 hound attack d=1.2  her=run act=DUEL_SPACE weapon=nil hp=113
+[Champion] HIT t=40.60 hound attack d=1.0  her=run act=DUEL_SPACE weapon=nil hp=109
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=105 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=42.63 hound attack d=1.3  her=run_start act=DUEL_SPACE weapon=nil hp=105
+[Champion] HIT t=42.63 hound attack d=1.4  her=run_start act=DUEL_SPACE weapon=nil hp=101
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=106 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=107 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 116674.00 true 44.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=108 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=44.67 hound attack d=1.6  her=run_start act=DUEL_APPROACH weapon=nil hp=97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=110 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] BROOD death 116673.00 true 46.53
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=112 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 116638.00 wickerbottom -59.24 136.47 true 47.07
+[Champion] FIELD damage 116638.00 wickerbottom -59.24 77.23 true 49.53
+[Champion] FIELD damage 116638.00 wickerbottom -59.24 17.99 true 50.00
+[Champion] FIELD death 116638.00 true 51.50
+[Champion] FIELD damage 116638.00 wickerbottom -59.24 0.00 true 51.50
+[Champion] WEAPONS hambat:49
+[Champion] TRIAL 1.00 boss=warg arena=surface scene=rocks surface_full=true surface_fatal=true surface_hits=31 surface_other=0 hunt_marked=true hunt_kills=1 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=51.5 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=autumn phase_start=day phase_end=day precipitation=false defeated=1 required=1 resets=0 adds=false temp_min=25 temp_max=35 outcome=win phase=1 time=52 hp_lost=62 lowest=91 temp_meals=0 food_used=2 food_delta=2 healed=62 book_uses_delta=0 dark=false   worn=footballhat,armorwood,hambat kit=cane,armorwood,footballhat,minerhat books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=52s/hp62/hits14/given31 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=hound/attack:52,warg/attack:10 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:31/1841 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_HEAL,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_HEAL,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source 3494ff602342cfdeee5003c5ffa8d07e06cadffd8fdfe8ecfb1e89e799335d1b
+Audit win
+
+## warg_1787598213
+World generated on build 768513 with save version: 5.27, using seed: 1787598213
+[Champion] ARENA warg baseline surface autumn day -325.00 192.00
+[Champion] FIELD target 119890.00 warg 1800.00 true
+[Champion] PHASE 1.00 1.00 warg 0 hp=125
+[Champion] HUNT warg 119890.00 true 已接单 / Accepted · #1 讨伐 / Hunt · 已击败 0 / 0 defeated
+[Champion] FIELD damage 119890.00 wickerbottom -59.50 1740.50 true 1.70
+[Champion] FIELD damage 119890.00 wickerbottom -59.49 1681.01 true 2.17
+[Champion] FIELD damage 119890.00 wickerbottom -59.49 1621.52 true 3.50
+[Champion] FIELD damage 119890.00 wickerbottom -59.49 1562.03 true 4.87
+[Champion] FIELD damage 119890.00 wickerbottom -59.49 1502.53 true 5.33
+[Champion] BROOD spawn 119893.00 hound 5.53
+[Champion] BROOD spawn 119894.00 hound 5.53
+[Champion] FIELD damage 119890.00 wickerbottom -59.49 1443.04 true 5.80
+[Champion] FIELD damage 119890.00 wickerbottom -59.49 1383.55 true 6.27
+[Champion] FIELD damage 119890.00 wickerbottom -59.49 1324.06 true 6.73
+[Champion] FIELD damage 119890.00 wickerbottom -59.49 1264.57 true 8.10
+[Champion] FIELD damage 119890.00 wickerbottom -59.49 1205.08 true 8.57
+[Champion] HIT t=10.47 warg attack d=4.4 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=115
+[Champion] FIELD damage 119890.00 wickerbottom -59.49 1145.59 true 11.27
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=35 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=11.97 hound attack d=2.2  her=attack act=DUEL_MINION weapon=nil hp=111
+[Champion] HIT t=12.07 hound attack d=2.7  her=hit act=nil weapon=nil hp=107
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=36 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 119894.00 true 13.03
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=37 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=41 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=15.30 hound attack d=2.4  her=attack act=DUEL_MINION weapon=nil hp=103
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=43 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=17.40 hound attack d=1.0  her=talk act=nil weapon=nil hp=99
+[Champion] BROOD death 119893.00 true 17.90
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=48 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 119890.00 wickerbottom -59.43 1086.16 true 18.40
+[Champion] FIELD damage 119890.00 wickerbottom -59.43 1026.73 true 18.87
+[Champion] FIELD damage 119890.00 wickerbottom -59.43 967.30 true 19.33
+[Champion] FIELD damage 119890.00 wickerbottom -59.43 907.87 true 20.80
+[Champion] BROOD spawn 119905.00 hound 21.13
+[Champion] BROOD spawn 119906.00 hound 21.13
+[Champion] FIELD damage 119890.00 wickerbottom -59.43 848.44 true 21.27
+[Champion] FIELD damage 119890.00 wickerbottom -59.43 789.02 true 21.73
+[Champion] FIELD damage 119890.00 wickerbottom -59.37 729.65 true 22.20
+[Champion] FIELD damage 119890.00 wickerbottom -59.37 670.28 true 23.77
+[Champion] FIELD damage 119890.00 wickerbottom -59.37 610.92 true 24.23
+[Champion] HIT t=26.80 hound attack d=1.0  her=talk act=nil weapon=nil hp=95
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=70 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] HIT t=28.07 hound attack d=3.1  her=eat act=nil weapon=nil hp=121
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=71 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=28.83 hound attack d=2.3  her=run act=DUEL_DODGE weapon=nil hp=117
+[Champion] HIT t=29.13 warg attack d=3.6 tis=0.37 her=run_start act=DUEL_DODGE weapon=nil hp=107
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=73 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 119905.00 true 30.80
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=74 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=75 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=31.50 hound attack d=2.5  her=attack act=nil weapon=nil hp=103
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=79 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=33.60 hound attack d=1.8  her=attack act=DUEL_MINION weapon=nil hp=99
+[Champion] BROOD death 119906.00 true 34.10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=81 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 119890.00 wickerbottom -59.30 551.61 true 34.53
+[Champion] FIELD damage 119890.00 wickerbottom -59.30 492.31 true 36.07
+[Champion] BROOD spawn 119926.00 hound 36.40
+[Champion] BROOD spawn 119927.00 hound 36.40
+[Champion] FIELD damage 119890.00 wickerbottom -59.30 433.01 true 36.53
+[Champion] FIELD damage 119890.00 wickerbottom -59.30 373.71 true 37.00
+[Champion] FIELD damage 119890.00 wickerbottom -59.30 314.40 true 37.47
+[Champion] FIELD damage 119890.00 wickerbottom -59.30 255.10 true 39.23
+[Champion] FIELD damage 119890.00 wickerbottom -59.30 195.80 true 39.70
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=98 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=40.90 hound attack d=2.8  her=run act=DUEL_DODGE weapon=nil hp=95
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=101 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] HIT t=42.93 hound attack d=1.2  her=eat act=nil weapon=nil hp=121
+[Champion] HIT t=43.03 hound attack d=3.0  her=hit act=nil weapon=nil hp=117
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=103 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=45.07 hound attack d=2.7  her=talk act=nil weapon=nil hp=113
+[Champion] HIT t=45.27 hound attack d=2.5  her=idle act=nil weapon=nil hp=109
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=106 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 119927.00 true 46.23
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=107 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=109 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 119926.00 true 48.77
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=112 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 119890.00 wickerbottom -59.24 136.56 true 49.30
+[Champion] FIELD damage 119890.00 wickerbottom -59.24 77.32 true 49.77
+[Champion] FIELD damage 119890.00 wickerbottom -59.24 18.08 true 50.23
+[Champion] FIELD death 119890.00 true 51.67
+[Champion] FIELD damage 119890.00 wickerbottom -59.24 0.00 true 51.67
+[Champion] WEAPONS hambat:49
+[Champion] TRIAL 1.00 boss=warg arena=surface scene=baseline surface_full=true surface_fatal=true surface_hits=31 surface_other=0 hunt_marked=true hunt_kills=1 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=51.7 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=autumn phase_start=day phase_end=day precipitation=false defeated=1 required=1 resets=0 adds=false temp_min=25 temp_max=35 outcome=win phase=1 time=52 hp_lost=76 lowest=95 temp_meals=0 food_used=2 food_delta=2 healed=60 book_uses_delta=0 dark=false   worn=footballhat,armorwood,hambat kit=cane,armorwood,footballhat,minerhat books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=52s/hp76/hits16/given31 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=hound/attack:56,warg/attack:20 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:31/1841 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_HEAL,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_HEAL,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source 3494ff602342cfdeee5003c5ffa8d07e06cadffd8fdfe8ecfb1e89e799335d1b
+Audit win
+
+## warg_1822840209
+World generated on build 768513 with save version: 5.27, using seed: 1822840209
+[Champion] ARENA warg adds surface autumn day -10.00 723.00
+[Champion] FIELD target 117789.00 warg 1800.00 true
+[Champion] PHASE 1.00 1.00 warg 0 hp=125
+[Champion] HUNT warg 117789.00 true 已接单 / Accepted · #1 讨伐 / Hunt · 已击败 0 / 0 defeated
+[Champion] FIELD damage 117789.00 wickerbottom -59.50 1740.50 true 1.47
+[Champion] FIELD damage 117789.00 wickerbottom -59.50 1681.00 true 1.93
+[Champion] FIELD damage 117789.00 wickerbottom -59.50 1621.51 true 4.50
+[Champion] FIELD damage 117789.00 wickerbottom -59.50 1562.01 true 4.97
+[Champion] BROOD spawn 117790.00 hound 5.43
+[Champion] BROOD spawn 117791.00 hound 5.43
+[Champion] FIELD damage 117789.00 wickerbottom -59.50 1502.51 true 5.43
+[Champion] FIELD damage 117789.00 wickerbottom -59.50 1443.01 true 5.90
+[Champion] FIELD damage 117789.00 wickerbottom -59.50 1383.51 true 6.37
+[Champion] FIELD damage 117789.00 wickerbottom -59.50 1324.01 true 7.73
+[Champion] FIELD damage 117789.00 wickerbottom -59.50 1264.52 true 8.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=33 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=9.77 hound attack d=2.2  her=run act=DUEL_DODGE weapon=nil hp=121
+[Champion] HIT t=10.10 warg attack d=4.0 tis=0.37 her=run_start act=DUEL_DODGE weapon=nil hp=111
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=35 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=36 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=11.87 hound attack d=2.7  her=attack act=DUEL_MINION weapon=nil hp=107
+[Champion] GUARD target 12.00 wickerbottom
+[Champion] HIT t=12.07 hound attack d=1.0  her=idle act=nil weapon=nil hp=103
+[Champion] BROOD death 117790.00 true 12.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=37 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=13.97 hound attack d=3.4  her=run_start act=DUEL_MINION weapon=nil hp=99
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=40 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=42 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=15.43 hound attack d=2.3  her=attack act=DUEL_MINION weapon=nil hp=95
+[Champion] HIT t=16.00 hound attack d=1.4  her=run_start act=DUEL_DODGE weapon=nil hp=91
+[Champion] HIT t=16.23 warg attack d=3.0 tis=0.37 her=idle act=DUEL_DODGE weapon=nil hp=81
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=43 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] HIT t=17.47 hound attack d=1.1  her=eat act=nil weapon=nil hp=117
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=45 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=18.03 hound attack d=1.4  her=attack act=nil weapon=nil hp=113
+[Champion] GUARD hound 117794.00 true 18.53 wickerbottom
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=46 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=20.10 hound attack d=1.1  her=attack act=DUEL_MINION weapon=nil hp=109
+[Champion] BROOD spawn 117806.00 hound 20.63
+[Champion] BROOD spawn 117805.00 hound 20.63
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=50 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 117791.00 true 21.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=52 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 117789.00 wickerbottom -59.37 1205.14 true 21.57
+[Champion] HIT t=22.37 warg attack d=4.5 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=99
+[Champion] FIELD damage 117789.00 wickerbottom -59.37 1145.77 true 23.17
+[Champion] FIELD damage 117789.00 wickerbottom -59.37 1086.39 true 23.63
+[Champion] FIELD damage 117789.00 wickerbottom -59.37 1027.02 true 24.10
+[Champion] FIELD damage 117789.00 wickerbottom -59.37 967.65 true 24.57
+[Champion] HIT t=26.47 hound attack d=2.3  her=attack act=DUEL_MINION weapon=nil hp=95
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=62 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=26.73 hound attack d=2.4  her=eat act=DUEL_HEAL weapon=nil hp=91
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=62 action=DUEL_HEAL run=3 target=perogies day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=63 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=65 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=28.57 hound attack d=2.3  her=eat act=DUEL_HEAL weapon=nil hp=87
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=66 action=DUEL_HEAL run=3 target=perogies day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=67 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] BROOD death 117805.00 true 30.37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=69 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 117789.00 wickerbottom -59.37 908.27 true 30.87
+[Champion] FIELD damage 117789.00 wickerbottom -59.31 848.96 true 32.30
+[Champion] FIELD damage 117789.00 wickerbottom -59.31 789.65 true 32.77
+[Champion] FIELD damage 117789.00 wickerbottom -59.31 730.34 true 34.03
+[Champion] HIT t=35.50 hound attack d=1.0  her=attack act=DUEL_MINION weapon=nil hp=121
+[Champion] BROOD spawn 117830.00 hound 35.83
+[Champion] BROOD spawn 117831.00 hound 35.83
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=84 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 117806.00 true 36.47
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=85 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 117789.00 wickerbottom -59.31 671.03 true 36.90
+[Champion] FIELD damage 117789.00 wickerbottom -59.31 611.72 true 38.43
+[Champion] FIELD damage 117789.00 wickerbottom -59.31 552.40 true 38.90
+[Champion] FIELD damage 117789.00 wickerbottom -59.31 493.09 true 40.27
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=100 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=102 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=42.83 hound attack d=1.6  her=attack act=DUEL_MINION weapon=nil hp=117
+[Champion] BROOD death 117831.00 true 43.33
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=103 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 117789.00 wickerbottom -59.25 433.84 true 44.73
+[Champion] HIT t=45.60 hound attack d=3.0  her=run act=DUEL_MINION weapon=nil hp=113
+[Champion] HIT t=47.00 warg attack d=3.9 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=103
+[Champion] HIT t=48.00 hound attack d=2.2  her=attack act=DUEL_MINION weapon=nil hp=99
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=108 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=109 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 117830.00 true 49.43
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=110 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 117789.00 wickerbottom -59.25 374.59 true 50.83
+[Champion] FIELD damage 117789.00 wickerbottom -59.19 315.41 true 51.30
+[Champion] BROOD spawn 117862.00 hound 51.50
+[Champion] BROOD spawn 117863.00 hound 51.50
+[Champion] FIELD damage 117789.00 wickerbottom -59.19 256.22 true 51.77
+[Champion] FIELD damage 117789.00 wickerbottom -59.19 197.03 true 52.23
+[Champion] FIELD damage 117789.00 wickerbottom -59.19 137.85 true 53.90
+[Champion] FIELD damage 117789.00 wickerbottom -59.19 78.66 true 54.37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=124 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=55.67 hound attack d=1.8  her=attack act=DUEL_MINION weapon=nil hp=95
+[Champion] HIT t=56.73 hound attack d=3.1  her=eat act=DUEL_HEAL weapon=nil hp=91
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=125 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] HIT t=57.70 hound attack d=1.0  her=eat act=DUEL_HEAL weapon=nil hp=87
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=125 action=DUEL_HEAL run=3 target=perogies day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=127 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=58.77 hound attack d=2.0  her=attack act=DUEL_MINION weapon=nil hp=83
+[Champion] HIT t=59.73 hound attack d=3.0  her=eat act=DUEL_HEAL weapon=nil hp=79
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=129 action=DUEL_HEAL run=3 target=perogies day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=130 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] BROOD death 117862.00 true 61.47
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=132 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=63.03 hound attack d=1.1  her=talk act=nil weapon=nil hp=115
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=136 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=138 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 117863.00 true 64.50
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=139 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 117789.00 wickerbottom -59.12 19.53 true 64.93
+[Champion] FIELD death 117789.00 true 66.30
+[Champion] FIELD damage 117789.00 wickerbottom -59.12 0.00 true 66.30
+[Champion] WEAPONS hambat:58
+[Champion] TRIAL 1.00 boss=warg arena=surface scene=adds surface_full=true surface_fatal=true surface_hits=31 surface_other=0 hunt_marked=true hunt_kills=1 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=66.3 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=autumn phase_start=day phase_end=day precipitation=false defeated=1 required=1 resets=0 adds=true temp_min=25 temp_max=35 outcome=win phase=1 time=66 hp_lost=128 lowest=79 temp_meals=0 food_used=3 food_delta=3 healed=118 book_uses_delta=0 dark=false guard_own=true  worn=footballhat,armorwood,hambat kit=cane,armorwood,footballhat,minerhat books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=66s/hp128/hits26/given31 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=hound/attack:88,warg/attack:40 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:31/1840 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_HEAL,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_HEAL,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_HEAL,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source 3494ff602342cfdeee5003c5ffa8d07e06cadffd8fdfe8ecfb1e89e799335d1b
+Audit win
+
+## warg_1859820949
+World generated on build 768513 with save version: 5.27, using seed: 1859820949
+[Champion] ARENA warg mixed surface spring dusk -287.00 -107.00
+[Champion] FIELD target 114628.00 warg 1800.00 true
+[Champion] PHASE 1.00 1.00 warg 0 hp=125
+[Champion] HUNT warg 114628.00 true 已接单 / Accepted · #1 讨伐 / Hunt · 已击败 0 / 0 defeated
+[Champion] FIELD damage 114628.00 wickerbottom -59.49 1740.51 true 1.60
+[Champion] FIELD damage 114628.00 wickerbottom -59.49 1681.01 true 2.07
+[Champion] FIELD damage 114628.00 wickerbottom -59.49 1621.52 true 3.47
+[Champion] FIELD damage 114628.00 wickerbottom -59.49 1562.02 true 4.87
+[Champion] FIELD damage 114628.00 wickerbottom -59.49 1502.53 true 5.33
+[Champion] BROOD spawn 114631.00 hound 5.53
+[Champion] BROOD spawn 114632.00 hound 5.53
+[Champion] FIELD damage 114628.00 wickerbottom -59.49 1443.04 true 5.80
+[Champion] FIELD damage 114628.00 wickerbottom -59.49 1383.54 true 6.27
+[Champion] FIELD damage 114628.00 wickerbottom -59.49 1324.05 true 7.90
+[Champion] FIELD damage 114628.00 wickerbottom -59.49 1264.55 true 8.37
+[Champion] FIELD damage 114628.00 wickerbottom -59.49 1205.06 true 10.93
+[Champion] HIT t=11.33 hound attack d=2.4  her=attack act=DUEL_MINION weapon=nil hp=121
+[Champion] HIT t=11.83 hound attack d=3.4  her=attack act=nil weapon=nil hp=117
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=34 action=DUEL_MINION run=3 target=hound day=1
+[Champion] GUARD target 12.00 wickerbottom
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=35 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 114631.00 true 12.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=37 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=13.87 hound attack d=1.0  her=talk act=nil weapon=nil hp=113
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=41 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=43 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=44 action=DUEL_MINION run=3 target=hound day=1
+[Champion] GUARD hound 114640.00 true 15.87 wickerbottom
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=45 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=15.90 hound attack d=1.9  her=attack act=DUEL_DODGE weapon=nil hp=109
+[Champion] HIT t=16.33 warg attack d=4.1 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=99
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=47 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=17.97 hound attack d=2.3  her=attack act=DUEL_MINION weapon=nil hp=95
+[Champion] BROOD death 114632.00 true 18.47
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=48 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 114628.00 wickerbottom -59.43 1145.63 true 18.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=51 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] BROOD spawn 114657.00 hound 20.77
+[Champion] BROOD spawn 114658.00 hound 20.77
+[Champion] FIELD damage 114628.00 wickerbottom -59.37 1086.26 true 21.83
+[Champion] HIT t=22.73 warg attack d=4.4 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=115
+[Champion] FIELD damage 114628.00 wickerbottom -59.37 1026.89 true 23.53
+[Champion] FIELD damage 114628.00 wickerbottom -59.37 967.53 true 24.00
+[Champion] FIELD damage 114628.00 wickerbottom -59.37 908.16 true 25.23
+[Champion] HIT t=26.43 hound attack d=3.1  her=item_out act=nil weapon=nil hp=111
+[Champion] FIELD damage 114628.00 wickerbottom -59.37 848.79 true 27.60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=69 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=28.17 hound attack d=2.6  her=attack act=nil weapon=nil hp=107
+[Champion] HIT t=28.53 hound attack d=2.5  her=attack act=DUEL_MINION weapon=nil hp=103
+[Champion] HIT t=28.93 warg attack d=3.6 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=70 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] HIT t=30.20 hound attack d=1.9  her=eat act=nil weapon=nil hp=121
+[Champion] HIT t=30.57 hound attack d=3.0  her=attack act=DUEL_MINION weapon=nil hp=117
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=72 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=73 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=32.23 hound attack d=2.3  her=run act=DUEL_APPROACH weapon=nil hp=113
+[Champion] BROOD death 114658.00 true 33.03
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=76 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=78 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=34.03 hound attack d=2.1  her=attack act=DUEL_MINION weapon=nil hp=109
+[Champion] BROOD death 114657.00 true 34.53
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=80 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 114628.00 wickerbottom -59.30 789.49 true 35.77
+[Champion] BROOD spawn 114676.00 hound 36.13
+[Champion] BROOD spawn 114677.00 hound 36.13
+[Champion] FIELD damage 114628.00 wickerbottom -59.30 730.18 true 36.23
+[Champion] FIELD damage 114628.00 wickerbottom -59.30 670.88 true 36.67
+[Champion] FIELD damage 114628.00 wickerbottom -59.30 611.57 true 37.13
+[Champion] HIT t=38.10 warg attack d=4.5 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=99
+[Champion] FIELD damage 114628.00 wickerbottom -59.30 552.27 true 38.90
+[Champion] FIELD damage 114628.00 wickerbottom -59.30 492.96 true 39.37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=93 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=40.40 hound attack d=1.9  her=run act=nil weapon=nil hp=95
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=96 action=DUEL_HEAL run=3 target=perogies day=1
+[Champion] FIELD damage 114628.00 wickerbottom -59.24 433.72 true 43.40
+[Champion] HIT t=44.23 warg attack d=4.1 tis=0.37 her=run act=DUEL_DODGE weapon=nil hp=115
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=101 action=DUEL_MINION run=3 target=hound day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=102 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 114676.00 true 46.23
+[Champion] HIT t=46.23 hound attack d=1.0  her=attack act=nil weapon=nil hp=111
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=103 action=DUEL_MINION run=3 target=hound day=1
+[Champion] HIT t=48.20 hound attack d=2.4  her=attack act=DUEL_MINION weapon=nil hp=107
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=107 action=DUEL_MINION run=3 target=hound day=1
+[Champion] BROOD death 114677.00 true 49.30
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=110 action=DUEL_MINION run=3 target=hound day=1
+[Champion] FIELD damage 114628.00 wickerbottom -59.24 374.48 true 49.73
+[Champion] FIELD damage 114628.00 wickerbottom -59.24 315.24 true 51.10
+[Champion] FIELD damage 114628.00 wickerbottom -59.24 256.00 true 51.57
+[Champion] BROOD spawn 114693.00 hound 51.77
+[Champion] BROOD spawn 114694.00 hound 51.77
+[Champion] FIELD damage 114628.00 wickerbottom -59.24 196.75 true 52.03
+[Champion] FIELD damage 114628.00 wickerbottom -59.18 137.58 true 52.50
+[Champion] FIELD damage 114628.00 wickerbottom -59.18 78.40 true 52.97
+[Champion] FIELD damage 114628.00 wickerbottom -59.18 19.22 true 54.40
+[Champion] FIELD death 114628.00 true 54.87
+[Champion] FIELD damage 114628.00 wickerbottom -59.18 0.00 true 54.87
+[Champion] WEAPONS hambat:52
+[Champion] TRIAL 1.00 boss=warg arena=surface scene=mixed surface_full=true surface_fatal=true surface_hits=31 surface_other=0 hunt_marked=true hunt_kills=1 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=54.9 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=spring phase_start=dusk phase_end=night precipitation=true defeated=1 required=1 resets=0 adds=true temp_min=23 temp_max=34 outcome=win phase=1 time=55 hp_lost=110 lowest=93 temp_meals=0 food_used=3 food_delta=3 healed=92 book_uses_delta=0 dark=false guard_own=true  worn=footballhat,armorwood,hambat kit=cane,armorwood,footballhat,minerhat books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=55s/hp110/hits20/given31 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=hound/attack:60,warg/attack:50 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:31/1840 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_HEAL,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_HEAL,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_HEAL,DUEL_STRIKE,DUEL_MINION,DUEL_MINION,DUEL_MINION,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source 3494ff602342cfdeee5003c5ffa8d07e06cadffd8fdfe8ecfb1e89e799335d1b
+Audit win

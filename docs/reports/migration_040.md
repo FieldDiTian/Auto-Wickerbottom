@@ -1,5 +1,7 @@
 # 0.4.0 迁移与实测 / Migration and test report
 
+> 本文记录早期发布版本。当前代码和本地包的实测见[重构复验 / Current local build](acceptance_040.md)。Workshop remains on 0.3.28.
+
 2026-12-16 · DST 765779 · macOS · 本地离线专服与原版客户端 · 基线 0.3.28（`2cea625`）
 
 [逐项对照 / Parity matrix](requirements_matrix.md) · [知识覆盖](knowledge_coverage.md) · [手册索引](guide_index.md) · [规划边界](planning_boundary.md) · [更新说明](../../release/notes-0.4.0.txt)

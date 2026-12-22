@@ -1,3 +1,4 @@
+local Spend=require("robot/resource_spend")
 local cooking = require("cooking")
 local Kitchen = require("wicker_kitchen")
 local Oracle = require("wicker_recipe_oracle")
@@ -51,7 +52,7 @@ local function forPlayer(actor,item)
 end
 Meals.ForPlayer=forPlayer
 
-local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOnly,healGoal)
+local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOnly,healGoal,collect,selected)
     local actor=house.actor
     local menu=personalMenu()
     local allowedFood=emergency and emergencyFood or stat=="sanity" and Meals.SanityFood or safeFood
@@ -62,9 +63,10 @@ local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOn
         if unlocked(item) then counts[item.prefab]=(counts[item.prefab] or 0)+size(item) end
         if reserveServings>0 and Meals.IsReady(actor,item) then servings=servings+size(item) end
     end)
+    local rows=not emergency and house.context and house.context.world and {} or nil
     local best,held,bestGain,bestFresh,bestHarm
     house:eachStock(function(item,own)
-        if carriedOnly and not own or wanted and not wanted[item.prefab] or not unlocked(item) or counts[item.prefab]<=house:reserved(item.prefab)
+        if carriedOnly and not own or wanted and not wanted[item.prefab] or not unlocked(item) or counts[item.prefab]<=Spend.Hold(house,item.prefab)
             or reserveServings>0 and servings<=reserveServings and Meals.IsReady(actor,item)
             or preparedOnly and not item:HasTag("preparedfood") or not allowedFood(actor,item)
             or own and promisedToFridge(actor,item.prefab) or not emergency and forPlayer(actor,item)
@@ -77,12 +79,34 @@ local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOn
         local fresh=Kitchen.fresh(item)
         local delivered=own and house.mealToEat==item.prefab
         local harm=emergency and math.max(0,-e:GetHealth(actor)) or 0
+        if rows then
+            rows[#rows+1]={item=item,held=own,gain=gain,fresh=fresh,delivered=delivered}
+            return
+        end
         if not best or harm<bestHarm or harm==bestHarm and (delivered and not held or gain>bestGain
             or gain==bestGain and (fresh<bestFresh or fresh==bestFresh and own and not held))
             and not (held and best.prefab==house.mealToEat) then
             best,held,bestGain,bestFresh,bestHarm=item,own,gain,fresh,harm
         end
     end)
+    if collect then
+        local preferred=menu and menuSet(menu)
+        for _,r in ipairs(rows or {}) do
+            r.prepared=r.item:HasTag("preparedfood")
+            r.preferred=preferred and preferred[r.item.prefab]
+            collect[#collect+1]=r
+        end
+        return
+    end
+    if selected then
+        for _,r in ipairs(rows or {}) do
+            if r.item==selected.item and r.held==selected.held then best,held=r.item,r.held end
+        end
+    elseif rows and #rows>0 then
+        local row,status=require("robot/nutrition").Servings(house,house.context,stat,rows)
+        if status=="budget" then return "continue" end
+        if row then best,held=row.item,row.held end
+    end
     if not best then return false end
     local function allowed()
         return personalMenu()==menu and best:IsValid() and unlocked(best) and allowedFood(actor,best) and availableUnits(house,best.prefab)>0
@@ -111,16 +135,17 @@ local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOn
     local before,units
     a.validfn=function(act)
         if native and not native(act) or not allowed() then return false end
-        if stat=="sanity" then
-            before=actor.components.sanity.current
+        if stat=="sanity" or stat=="health" then
+            before=stat=="health" and actor.components.health.currenthealth or actor.components.sanity.current
             units=select(2,actor.components.inventory:Has(best.prefab,1))
         end
         return true
     end
-    if stat=="sanity" then
-        a.wickerStep="EAT_SANITY_FOOD"
+    if stat=="sanity" or stat=="health" then
+        a.wickerStep=stat=="health" and "EAT_HEALING_FOOD" or "EAT_SANITY_FOOD"
         a:AddSuccessAction(function()
-            a.wickerEffect=before~=nil and actor.components.sanity.current>before
+            local after=stat=="health" and actor.components.health.currenthealth or actor.components.sanity.current
+            a.wickerEffect=before~=nil and after>before
                 and select(2,actor.components.inventory:Has(best.prefab,1))<units
         end)
     end
@@ -183,46 +208,7 @@ function Meals.ReadyServings(house)
     return ready
 end
 
--- An outlying hearth may have its own pantry. Only open a free chest
--- actually seen from this camp, and recheck both stock and hunger on arrival.
-local function campServing(h,packing)
-    local a,pit=h.actor,h.nightHearth
-    if h.summerPit and h.summerPit:IsValid() and a:IsNear(h.summerPit,18) then pit=h.summerPit end
-    if not pit or not pit:IsValid() or not a:IsNear(pit,18) then return end
-    local p=a:GetPosition()
-    local best,box,value
-    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,12,{"structure"},{"INLIMBO","burnt","fire"})) do
-        local c=v.components.container
-        if c and (v.prefab=="treasurechest" or v:HasTag("chest") or v:HasTag("fridge"))
-            and h:available(v) and not c:IsOpenedByOthers(a) and require("wicker_dark").WorkAccess(a,v) then
-            for i=1,c:GetNumSlots() do
-                local item=c:GetItemInSlot(i)
-                if item and unlocked(item) and size(item)>h:reserved(item.prefab) and emergencyFood(a,item,packing)
-                    and h:available(item) and a.components.inventory:CanAcceptCount(item,1)>0 then
-                    local e=item.components.edible
-                    local gain=e:GetHunger(a)+math.min(0,e:GetSanity(a))*.1+math.min(0,e:GetHealth(a))*5
-                    if not value or gain>value then best,box,value=item,v,gain end
-                end
-            end
-        end
-    end
-    if not best then return end
-    local inv=a.components.inventory
-    local function valid()
-        return best:IsValid() and box:IsValid() and box.components.container:GetItemSlot(best)
-            and size(best)>h:reserved(best.prefab) and emergencyFood(a,best,packing) and inv:CanAcceptCount(best,1)>0
-    end
-    local name=best.prefab
-    return h:atContainer(box,function()
-        if not valid() then return false end
-        local _,before=inv:Has(name,1)
-        local qty=math.min(3,size(best)-h:reserved(name),inv:CanAcceptCount(best,3))
-        box.components.container:MoveItemFromCountOfSlot(box.components.container:GetItemSlot(best),a,qty,a)
-        return select(2,inv:Has(name,1))>before
-    end,valid,"WITHDRAW_CAMP_FOOD")
-end
-
-function Meals.PackCampRation(h)
+local function needsCampPack(h)
     local actor=h.actor
     if not h.foodSearchSince or actor.components.hunger:GetPercent()>=.60 then return false end
     local supplies=actor.components.inventory:FindItems(function(item)
@@ -230,7 +216,60 @@ function Meals.PackCampRation(h)
     end)
     local energy=0
     for _,item in ipairs(supplies) do energy=energy+size(item)*item.components.edible:GetHunger(actor) end
-    if energy>=20 then return false end
+    return energy<20
+end
+
+-- Observe all reachable camp lots. The home stock model cannot see these
+-- chests. Recheck the same stack, current need and reserves at the chest.
+local function campServing(h,packing)
+    local a,pit=h.actor,h.nightHearth
+    if h.summerPit and h.summerPit:IsValid() and a:IsNear(h.summerPit,18) then pit=h.summerPit end
+    if not pit or not pit:IsValid() or not a:IsNear(pit,18) then return end
+    local inv=a.components.inventory
+    local function quantity(item)
+        if not (item and item:IsValid() and unlocked(item) and emergencyFood(a,item,packing)
+            and h:available(item)) then return 0 end
+        return math.min(3,size(item)-Spend.Hold(h,item.prefab),inv:CanAcceptCount(item,3))
+    end
+    local p,rows=a:GetPosition(),{}
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,12,{"structure"},{"INLIMBO","burnt","fire"})) do
+        local c=v.components.container
+        if c and (v.prefab=="treasurechest" or v:HasTag("chest") or v:HasTag("fridge"))
+            and h:available(v) and not c:IsOpenedByOthers(a) and require("wicker_dark").WorkAccess(a,v) then
+            for i=1,c:GetNumSlots() do
+                local item=c:GetItemInSlot(i)
+                local n=quantity(item)
+                if n>0 then
+                    local e=item.components.edible
+                    rows[#rows+1]={item=item,box=v,quantity=n,hunger=e:GetHunger(a),
+                        sanity=e:GetSanity(a),health=e:GetHealth(a)}
+                end
+            end
+        end
+    end
+    local plan,status=require("robot/provisions").Camp(h,rows,packing)
+    if status=="budget" then return "continue" end
+    if not plan then return end
+    local item,box,n=plan.item,plan.entity,plan.quantity
+    local function valid()
+        return pit:IsValid() and a:IsNear(pit,18) and box:IsValid() and box.components.container
+            and item:IsValid() and box.components.container:GetItemSlot(item) and quantity(item)>=n
+            and (not packing or TheWorld.state.isday and needsCampPack(h))
+    end
+    local name=item.prefab
+    return h:atContainer(box,function()
+        if not valid() then return false end
+        local c=box.components.container
+        local _,before=inv:Has(name,1)
+        local previous=size(item)
+        c:MoveItemFromCountOfSlot(c:GetItemSlot(item),a,n,a)
+        local left=item:IsValid() and c:GetItemSlot(item) and size(item) or 0
+        return previous-left==n and select(2,inv:Has(name,1))==before+n
+    end,valid,"WITHDRAW_"..name)
+end
+
+function Meals.PackCampRation(h)
+    if not TheWorld.state.isday or not needsCampPack(h) then return false end
     return campServing(h,true)
 end
 
@@ -301,9 +340,39 @@ end
 function Meals.Work(house)
     local actor=house.actor
     local hunger=actor.components.hunger
-    if hunger:GetPercent()<Hunger.CRITICAL and direct(house,"hunger",.75*hunger.max-hunger.current,false,nil,true,true) then return true end
+    -- Harsh raw food (monster meat) is cooked whenever a meal is due and a
+    -- fire burns in reach, which is at night by the hearth. Waiting for
+    -- starvation meant waiting for daytime, when no fire burns: in the
+    -- trials of 2026-12-18 it was never cooked and five raw pieces cost 100
+    -- health. Starving with a harmless meal in the pack, she eats first.
+    local starving=hunger:GetPercent()<Hunger.CRITICAL
+    local harmless=false
+    if starving then
+        house:eachStock(function(v,own)
+            if own and unlocked(v) and safeFood(actor,v) and v.components.edible:GetHunger(actor)>0 then harmless=true end
+        end)
+    end
+    if not harmless and require("wicker_roasting").Lessen(house) then return true end
+    if starving and direct(house,"hunger",.75*hunger.max-hunger.current,false,nil,true,true) then return true end
     local stat,deficit=needs(actor,house)
     if not stat then return false,"no meal needed",10,"meal_pot" end
+    if house.context and house.context.world then
+        local alternatives={}
+        direct(house,stat,deficit,false,nil,nil,nil,nil,alternatives)
+        local roast=require("wicker_roasting")
+        roast.Work(house,stat,deficit,nil,alternatives)
+        local acted,reason,delay,signal=Cooking().SelfMeal(house,stat,deficit,nil,alternatives)
+        if reason=="serving" then
+            if delay.fire then return roast.Work(house,stat,deficit,delay) end
+            return direct(house,stat,deficit,false,nil,nil,nil,nil,nil,delay)
+        end
+        if acted~=nil then return acted,reason,delay,signal end
+        local partial=require("wicker_partial_pot")
+        local reclaim=partial.Observe(house,house.materialHome)
+        if reclaim and partial.Work(house,reclaim) then return true end
+        if hunger:GetPercent()<Hunger.CRITICAL and campServing(house) then return true end
+        return false,reason or "no meal available",15,stat=="hunger" and "meal_shortage" or "meal_pot"
+    end
     local menu=personalMenu()
     if menu and direct(house,stat,deficit,true,menuSet(menu)) then return true end
     if stat=="health" and direct(house,stat,deficit,true) then return true end
@@ -342,7 +411,7 @@ function Meals.Inputs(house)
         local where=held and "bag" or tostring(owner.GUID)
         local fresh=Kitchen.fresh(item)
         local grade=fresh>=TUNING.PERISH_FRESH and "fresh" or fresh>=TUNING.PERISH_STALE and "stale" or "spoiling"
-        local key=table.concat({item.prefab,where,grade,house:reserved(item.prefab),
+        local key=table.concat({item.prefab,where,grade,Spend.Hold(house,item.prefab),
             (held or inv:CanAcceptCount(item,1)>0) and "ready" or "full"},"/")
         rows[key]=(rows[key] or 0)+size(item)
     end)

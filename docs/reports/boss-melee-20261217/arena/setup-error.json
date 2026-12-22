@@ -1,0 +1,70 @@
+{
+  "settings": {
+    "boss": "charlie_boss",
+    "scene": "summer",
+    "members": [
+      "charlie_boss",
+      "shrouden"
+    ],
+    "arena": "shadow_arena",
+    "season": "summer",
+    "phase": "night",
+    "temperature": 58,
+    "trials": 1,
+    "limit": 2200.0,
+    "timescale": 10.0,
+    "insert": 60.0,
+    "trace": true,
+    "startStage": 1,
+    "rain": false,
+    "checkFinale": true,
+    "checkQueen": true,
+    "shadowChain": true,
+    "food": {
+      "dragonpie": 38,
+      "leafymeatsouffle": 20,
+      "wormlight": 6
+    },
+    "kit": [
+      "armor_voidcloth",
+      "sword_lunarplant",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidclothhat",
+      "orangestaff",
+      "sword_lunarplant",
+      "orangestaff",
+      "sword_lunarplant",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit",
+      "voidcloth_kit"
+    ],
+    "books": [],
+    "worn": [
+      "lunarplanthat",
+      "armor_voidcloth",
+      "orangestaff"
+    ]
+  },
+  "result": {
+    "outcome": "error"
+  },
+  "error": "隔离测试端口已占用。No free LAN port group.",
+  "revision": "5194105ec6cc51de546d21af077d68b579b6a6cee12878205c90f1e45115becc",
+  "changed_during_trial": false
+}

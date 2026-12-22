@@ -185,11 +185,37 @@ function Rain.Plan(h,home,lights,hasPortable)
     local cover,lamp,stationaryCover,refuge
     local tool=workTool(h)
     local workCover,workLamp
+    local pairsToWear={}
+    local function pair(r,light)
+        if tool and r.slot==EQUIPSLOTS.HANDS and (not severe(a) or not Rain.KeepCover(a,r.v,tool)) then return end
+        local work=tool and r.slot~=EQUIPSLOTS.HANDS and (not light or light.slot~=EQUIPSLOTS.HANDS)
+            and (not severe(a) or coveredAtWork(inv,tool,r,light))
+        local steps={}
+        local function dress(x)
+            if x and not x.worn then
+                if not x.held then
+                    steps[#steps+1]={action=x.source==2 and "PICKUP" or "FETCH",name=x.v.prefab,
+                        entity=x.source==2 and x.v or x.v.components.inventoryitem.owner}
+                end
+                steps[#steps+1]={action="EQUIP",name=x.v.prefab}
+            end
+        end
+        if not Equipped.Active(a) then dress(light);dress(r) else dress(r);dress(light) end
+        if #steps==0 then steps[1]={action="WAIT",name="covered",seconds=0} end
+        pairsToWear[#pairsToWear+1]={id=r.v.GUID.."/"..(light and light.v.GUID or "-"),kind="rain",
+            cover=r,lamp=light,steps=steps,penalty=(tool and not work and 30 or 0)+
+                math.max(0,1-proof(r.v))*20+(light and light.v.prefab=="torch" and 3 or 0)}
+    end
     for _,r in ipairs(items) do
         local p=proof(r.v)
         -- A lamp may contribute its native waterproofness while lighting the
         -- pair. Never put it on to solve a rain task by itself.
         if p>0 and not lights[r.v.prefab] then
+            if h.context and h.context.world then
+                if night then
+                    for _,l in ipairs(items) do if l.lamp and l.slot~=r.slot then pair(r,l) end end
+                else pair(r) end
+            end
             if tool and r.slot~=EQUIPSLOTS.HANDS then
                 local light=night and partner(items,r,true) or nil
                 if (not night or light) and (not severe(a) or coveredAtWork(inv,tool,r,light)) and preferCover(r,workCover,light,workLamp) then
@@ -206,7 +232,11 @@ function Rain.Plan(h,home,lights,hasPortable)
             end
         end
     end
-    if workCover then cover,lamp=workCover,workLamp end
+    if #pairsToWear>0 then
+        local choice=require("robot/methods").Select(h,h.context,"rain_loadout",pairsToWear,nil,false)
+        if not choice then return end
+        cover,lamp=choice.cover,choice.lamp
+    elseif workCover then cover,lamp=workCover,workLamp end
     -- Seek fixed light only if no combination leaves the actor free to work.
     if not cover and stationaryCover then
         refuge=Dark.RainRefuge(h)

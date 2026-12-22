@@ -50,7 +50,7 @@ local function takeable(h,store,slot,v,shared)
     if deposit>0 then return limit-free+deposit,deposit,dest end
 end
 
-local function collection(h)
+local function collection(h,rows)
     local hasCold=false
     for _,store in ipairs(h.stores or {}) do
         if (Storage.IsSalt(store) or store.prefab=="icebox") and Storage.Usable(h,store) then hasCold=true;break end
@@ -72,11 +72,13 @@ local function collection(h)
                         local walk=h.actor:GetPosition():Dist(store:GetPosition())+store:GetPosition():Dist(dest:GetPosition())
                         local cost=Storage.AccessCost(h,store)+store:GetPosition():Dist(dest:GetPosition())/math.max(1,h.actor.components.locomotor:GetRunSpeed())
                         local stale=v.components.perishable:GetPercent()
+                        local option={stage="take",entity=store,slot=slot,item=v,name=v.prefab,count=deposit,take=take,
+                            distance=walk,destination=dest,cost=cost,freshness=stale,exposed=exposed,mode=mode,reason=mode=="icebox"
+                                and "move "..v.prefab.." to the home icebox" or "move raw "..v.prefab.." to a salt box"}
+                        if rows then rows[#rows+1]=option end
                         if not best or exposed and not best.exposed or exposed==best.exposed and
                             (stale<best.freshness or stale==best.freshness and (deposit>best.count or deposit==best.count and cost<best.cost)) then
-                            best={stage="take",entity=store,slot=slot,item=v,name=v.prefab,count=deposit,take=take,distance=walk,
-                                cost=cost,freshness=stale,exposed=exposed,mode=mode,reason=mode=="icebox"
-                                    and "move "..v.prefab.." to the home icebox" or "move raw "..v.prefab.." to a salt box"}
+                            best=option
                         end
                     end
                 end
@@ -171,6 +173,16 @@ function FoodStorage.Work(h,plan)
         end,function() return allowed()~=nil end,"PRESERVE_PUT_"..plan.name)
     end
     if job or plan.stage~="take" then return false end
+    if h.context and h.context.world then
+        local rows={}
+        collection(h,rows)
+        local status
+        plan,status=require("robot/haul").Preserve(h,h.context,rows)
+        if not plan then
+            if status=="budget" then return "continue" end
+            return false
+        end
+    end
     local function allowed()
         if state.saltTransfer or not sameHome() then return end
         return takeable(h,plan.entity,plan.slot,plan.item)

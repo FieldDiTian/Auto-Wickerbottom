@@ -1,3 +1,4 @@
+local Spend=require("robot/resource_spend")
 local Knowledge = require("wicker_knowledge")
 local Spare = require("wicker_spare_gear")
 local Repair = {}
@@ -29,7 +30,7 @@ local function currentSeason(c)
         (s.iswinter and season==SEASONS.WINTER or s.issummer and season==SEASONS.SUMMER)
 end
 
-local function gear(h)
+local function gear(h,options)
     local actor=h.actor
     local inv=actor.components.inventory
     h.nextRepairCheck=nil
@@ -66,6 +67,8 @@ local function gear(h)
                 local urgent=worn or inSeason or left<=(stone and 1/TUNING.HEATROCK_NUMUSES or .10)
                 local score=(urgent and 4 or 0)+(worn and 2 or 0)+(inSeason and 1 or 0)+(1-left)
                 if stone and TheWorld.state.issummer and left<=1/TUNING.HEATROCK_NUMUSES then score=score+3 end
+                if options then options[#options+1]={item=item,urgent=urgent==true,priority=score,
+                    summerStone=stone and TheWorld.state.issummer,reason="repair "..item.prefab} end
                 if not priority or score>priority or score==priority and item.GUID<choice.item.GUID then
                     choice={item=item,urgent=urgent==true,summerStone=stone and TheWorld.state.issummer,
                         reason="repair "..item.prefab.." at "..math.floor(100*left+.5).."% wear remaining"}
@@ -92,18 +95,12 @@ local function unsafe(actor)
         or require("wicker_dark").Unsafe(actor)
 end
 
-function Repair.Plan(h,home)
-    local plan,stone=gear(h)
+local function forItem(h,home,plan,choices)
     local actor=h.actor
-    if not plan then
-        if not stone or not home or not TheWorld.state.isday or actor:GetDistanceSqToPoint(home)>28^2 then return end
-        plan={item=stone,packKit=true,summerStone=true,urgent=true,reason="pack a sewing kit for the next thermal-stone cycle"}
-    end
-    if unsafe(actor) then return end
     local f=plan.item.components.fueled
     local counts
     local function availableUnits(name,extra)
-        local reserved=h:reserved(name)
+        local reserved=Spend.Hold(h,name)
         if reserved<=0 then return true end
         counts=counts or h:counts()
         return (counts[name] or 0)+(extra or 0)>reserved
@@ -126,17 +123,22 @@ function Repair.Plan(h,home)
     end
     for _,kit in ipairs(inv:FindItems(function(v) return v.components.sewing~=nil end)) do consider(kit) end
     local function step(kind,kit,source)
-        plan.kind,plan.kit=kind,kit
-        plan.distance=source and math.sqrt(actor:GetDistanceSqToInst(source)) or 0
-        plan.eta=(kind=="craft_kit" and 6 or 3)+plan.distance/math.max(1,actor.components.locomotor:GetRunSpeed())
-        return plan
+        local row={}
+        for k,v in pairs(plan) do row[k]=v end
+        row.kind,row.kit=kind,kit
+        row.distance=source and math.sqrt(actor:GetDistanceSqToInst(source)) or 0
+        row.eta=(kind=="craft_kit" and 6 or 3)+row.distance/math.max(1,actor.components.locomotor:GetRunSpeed())
+        row.value=plan.priority or 0
+        if choices then choices[#choices+1]=row end
+        return row
     end
     if best then
         if plan.packKit then return end
         return step("sew",best)
     end
     local loose=Spare.Find(h,function(kit) return value(kit,true) end)
-    if loose then return step("pickup_kit",loose,loose) end
+    local pickup=loose and step("pickup_kit",loose,loose)
+    if pickup and not choices then return pickup end
     -- A dead band between 28 and 40 keeps the plan (home stock or pocket
     -- only) from flipping as she walks across the edge of the home.
     local d2=home and actor:GetDistanceSqToPoint(home)
@@ -149,6 +151,7 @@ function Repair.Plan(h,home)
         end)
         if best then return step("fetch_kit",best,best.components.inventoryitem.owner) end
     end
+    if pickup then return pickup end
     if plan.packKit then return end
     -- Both vanilla tools restore the same amount. Winona's recipe is only
     -- proposed when the current builder and the loaded recipe allow it.
@@ -167,11 +170,43 @@ function Repair.Plan(h,home)
     end
 end
 
+function Repair.Plan(h,home,rows)
+    local options={}
+    local plan,stone=gear(h,options)
+    if not plan then
+        if not stone or not home or not TheWorld.state.isday or h.actor:GetDistanceSqToPoint(home)>28^2 then return end
+        plan={item=stone,packKit=true,summerStone=true,urgent=true,reason="pack a sewing kit for the next thermal-stone cycle"}
+        options[1]=plan
+    end
+    if unsafe(h.actor) then return end
+    if not rows then return forItem(h,home,plan) end
+    for _,r in ipairs(options) do
+        if not plan.urgent or r.urgent then forItem(h,home,r,rows) end
+    end
+    return rows[1]
+end
+
 function Repair.Work(h,home,requested)
     if not requested or not requested.item then return false end
+    local s=h.context
+    if s and s.world then
+        local rows={}
+        Repair.Plan(h,home,rows)
+        local status
+        requested,status=require("robot/equipment").Choose(h,s,"repair",rows)
+        if not requested then
+            if status=="budget" then return "continue" end
+            return false
+        end
+    end
     local item,kit=requested.item,requested.kit
     local function stillNeeded()
-        local p=Repair.Plan(h,home)
+        local rows={}
+        local p=Repair.Plan(h,home,rows)
+        for _,fresh in ipairs(rows) do
+            if fresh.kind==requested.kind and fresh.item==item and fresh.kit==kit and fresh.name==requested.name
+                and fresh.onHand==requested.onHand then return true end
+        end
         return p and p.kind==requested.kind and p.item==item and p.kit==kit and p.name==requested.name and p.onHand==requested.onHand
     end
     if not stillNeeded() then return false end

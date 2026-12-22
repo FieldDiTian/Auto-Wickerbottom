@@ -18,7 +18,7 @@ local function item(prefab,c)
     function v:HasTag(t) return self.tags[t]==true end
     return v
 end
-local h={actor=actor,materialHome={x=0,z=0},reserved=function() return 0 end}
+local h={actor=actor,materialHome={x=0,z=0},stores={{}},reserved=function() return 0 end}
 local axe=item("axe",{tool={}})
 local seeds=item("carrot_seeds")
 hand=axe
@@ -31,6 +31,9 @@ assert(Use.InUse(h,"carrot_seeds"),"the item in the action is in use")
 assert(Use.Keep(h,axe),"the tool of the job at hand stays with her")
 clock=200
 assert(not Use.InUse(h,"axe") and not Use.Keep(h,axe),"a tool she is done with goes home")
+h.stores={}
+assert(Use.Keep(h,axe),"a new home without a chest has nowhere to keep the axe")
+h.stores={{}}
 Use.Note(h,chop,runB); clock=300; Use.Note(h,chop,runC)
 assert(Use.Regular(h,"axe"),"a tool used across three chores is a regular")
 clock=300+480*3

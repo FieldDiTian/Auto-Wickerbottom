@@ -118,13 +118,19 @@ end
 
 function Training.Partner(h,cow,origin)
     local best,score
+    local options={}
     local start=h.actor.components.rider:GetMount()==cow and h.actor:GetPosition() or cow:GetPosition()
     for _,other in ipairs(TheSim:FindEntities(origin.x,0,origin.z,12,{"_combat"},{"INLIMBO","FX","NOCLICK","player"})) do
         if (dummies[other.prefab] or other.prefab=="butterfly" or other.prefab=="spider") and combatGround(h,cow,other,origin)
             and require("wicker_land_navigation").Leg(h.actor,start,other:GetPosition(),true) then
             local n=origin:DistSq(other:GetPosition())+(dummies[other.prefab] and 0 or 150)
+            options[#options+1]={kind="practice",entity=other,action="WALKTO",penalty=dummies[other.prefab] and 0 or 12}
             if not best or n<score then best,score=other,n end
         end
+    end
+    if h.context and h.context.world then
+        local picked=require("robot/methods").Select(h,h.context,"training_partner",options,nil,false)
+        return picked and picked.entity
     end
     return best
 end

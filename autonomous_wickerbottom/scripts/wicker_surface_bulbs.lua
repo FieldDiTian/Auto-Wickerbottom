@@ -70,7 +70,7 @@ local function plan(job,method,entity,point,seconds,gear)
         seconds=3,roundTrip=seconds,reason=method=="chill" and "refrigerate the collected surface lightbulbs"
         or "collect the observed light-flower bed for home lighting"}
 end
-function Surface.Observe(h,s,fuel,view,route)
+function Surface.Observe(h,s,fuel,view,route,rows)
     local o=owner()
     local raid=TheWorld.components.hounded
     if s.hounds or raid and (raid:GetWarning() or raid:GetAttacking()) then return end
@@ -109,14 +109,18 @@ function Surface.Observe(h,s,fuel,view,route)
             end
         end
         table.sort(choices,function(a,b)return a.d<b.d end)
+        local first
         for _,c in ipairs(choices) do
             local seconds,gear=route(h,s,c.v,c.method,c.p)
             if seconds then
                 local result=plan(job,c.method,c.v,c.p,seconds,gear)
                 result.record=c.r
-                return result
+                if not rows then return result end
+                first=first or result
+                rows[#rows+1]=result
             end
         end
+        if first then return first end
         if #choices>0 then return end -- light or the route can become safe again
     end
     if o.surfaceBulbs~=job then return end

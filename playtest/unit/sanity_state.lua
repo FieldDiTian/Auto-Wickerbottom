@@ -234,3 +234,14 @@ cap.components.cookable={product="green_cap_cooked"}
 assert(observe().kind=="roast_cap","the settled pick leads to real cooker work")
 warned=true;assert(not observe(),"hound warning stops the mushroom trip")
 print("sanity state passed")
+local sanity=require("wicker_sanity")
+local vest={components={equippable={GetDapperness=function() return -.1 end}}}
+assert(not sanity.CanStowDraining(house,vest),"keep protection during a hound warning")
+warned=false
+house.context={danger="pursuit"}
+assert(not sanity.CanStowDraining(house,vest))
+house.context={}
+entities={}
+assert(sanity.CanStowDraining(house,vest),"negative native rate on safe ground")
+vest.components.equippable.GetDapperness=function() return 0 end
+assert(not sanity.CanStowDraining(house,vest),"dry armor stays on")

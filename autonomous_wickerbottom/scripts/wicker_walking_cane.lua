@@ -104,7 +104,7 @@ local function plan(kind,item,distance)
             or kind=="fetch" and "take a spare walking cane from home" or "make a walking cane from available stock"}
 end
 
-function Cane.Observe(h,s)
+function Cane.Observe(h,s,rows)
     local m=machine()
     local active=m and m:Current()
     if active and active.id~="prepare_walking_cane" or not freeHand(h,s) then return end
@@ -116,26 +116,55 @@ function Cane.Observe(h,s)
         return
     end
     if hspeed>1 then return end
-    local loose=Spare.Find(h,function(v) return usable(h,v) and 1 or nil end)
-    if loose and count+1>keep then return plan("pickup",loose,math.sqrt(h.actor:GetDistanceSqToInst(loose))) end
+    local function acceptable(v) return usable(h,v) and 1 or nil end
+    if rows and count+1>keep then
+        Spare.Each(h,acceptable,function(v)
+            rows[#rows+1]=plan("pickup",v,math.sqrt(h.actor:GetDistanceSqToInst(v)))
+        end)
+    else
+        local loose=Spare.Find(h,acceptable)
+        if loose and count+1>keep then return plan("pickup",loose,math.sqrt(h.actor:GetDistanceSqToInst(loose))) end
+    end
     local atHome=nearHome(s)
     if stored and count>keep then
         local store=stored.components.inventoryitem.owner
         if atHome and h.actor.components.inventory:CanAcceptCount(stored,1)>0 and Dark.WorkAccess(h.actor,store) then
-            return plan("fetch",stored,math.sqrt(h.actor:GetDistanceSqToInst(store)))
+            local p=plan("fetch",stored,math.sqrt(h.actor:GetDistanceSqToInst(store)))
+            if not rows then return p end
+            rows[#rows+1]=p
         end
-        return
+        return rows and rows[1]
     end
+    if rows and rows[1] then return rows[1] end
     if count~=keep or busyStoreHasCane(h) or not h.actor.components.builder or not h:canReceive("cane") then return end
     if Knowledge.Plan(h,"cane",not atHome,true) then return plan("craft",nil,0) end
 end
 
 function Cane.Work(h,s)
-    local p=Cane.Observe(h,s)
+    local rows=s.world and {}
+    local p=Cane.Observe(h,s,rows)
     if not p then return false end
+    if rows and rows[1] then
+        local status
+        p,status=require("robot/equipment").Choose(h,s,"cane",rows)
+        if not p then
+            if status=="budget" then return "continue" end
+            return false
+        end
+    end
+    local seen={}
+    for _,r in ipairs(rows or {}) do if r.item then seen[r.item]=r.kind end end
     local function needed()
-        local fresh=Cane.Observe(h,s)
-        return fresh and fresh.kind==p.kind and fresh.item==p.item
+        local choices=rows and {}
+        local fresh=Cane.Observe(h,s,choices)
+        local selected=false
+        for _,r in ipairs(choices or {}) do
+            -- An additional gift, or a move to another source, changes
+            -- the acquisition options. Reprice them on the next tick.
+            if seen[r.item]~=r.kind then return false end
+            if r.kind==p.kind and r.item==p.item then selected=true end
+        end
+        return selected or fresh and fresh.kind==p.kind and fresh.item==p.item
     end
     if p.kind=="equip" then return h:inventoryAction(p.item,ACTIONS.EQUIP,needed,label) end
     if p.kind=="pickup" then return Spare.Work(h,p.item,needed,"PICK_UP_WALKING_CANE") end

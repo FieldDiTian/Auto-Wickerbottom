@@ -61,6 +61,9 @@ function h:fetch(id,n,needed,eligible)
 end
 package.loaded.wicker_spare_gear={Find=function(_,score)
     if ground and space and not ground.claimed and score(ground) then return ground end
+end,Each=function(h,score,visit)
+    local v=package.loaded.wicker_spare_gear.Find(h,score)
+    if v then visit(v) end
 end,Work=function(_,v,needed,label)
     assert(v==ground and needed() and label=="PICK_UP_WALKING_CANE")
     pending={kind="pickup",valid=needed}
@@ -96,6 +99,9 @@ end
 -- the source would change hands or ingredients would be committed.
 local fetch=work("fetch")
 ground=loose
+local available={}
+Cane.Observe(h,s,available)
+assert(#available==2 and available[1].item==loose and available[2].item==saved)
 assert(not fetch())
 local pickup=work("pickup")
 table.insert(bag,mine)

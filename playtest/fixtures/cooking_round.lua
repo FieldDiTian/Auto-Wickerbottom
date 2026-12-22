@@ -37,6 +37,25 @@ b.house:RefreshScene()
 local orders=require("wicker_player_orders")
 assert(orders.Scripted("kitchen-check","cook",{dishes={"dragonpie"},pins={dragonpie={"dragonfruit",flesh,flesh,flesh}}}))
 local o=assert(s.playerOrder)
+-- Connect each actual cook to a pot allocated by this order's planner.
+local rec=require("wicker_recorder")
+local note=rec.Note
+local assigned,confirmed,width,receipts={},{},0,0
+rec.Note=function(kind,r)
+    note(kind,r)
+    if r.order~=o.id then return end
+    if kind=="search" and r.status=="found" and r.method:match("^menu/cook/") then
+        for id in r.path:gmatch("batch/(%d+)/") do assigned[id]=true end
+        width=math.max(width,r.methods)
+        print("[MenuTrace]",r.method,r.methods,r.path)
+    elseif kind=="outcome" and r.method=="kitchen" and r.status=="confirmed" and r.action=="COOK" then
+        local id=r.first:match("^cook/(%d+)/")
+        if id and assigned[id] and not confirmed[id] then
+            confirmed[id]=true
+            receipts=receipts+1
+        end
+    end
+end
 local function checkTending()
     local center=pt(8,8)
     local crops={}
@@ -113,7 +132,9 @@ timer=TheWorld:DoPeriodicTask(FRAMES,function()
     end
     if s.playerOrder~=o or GetTime()-started>125 or (s.craftSerial or 0)~=asked then
         timer:Cancel()
-        local ok=all and peak==8 and not early and visits==2 and delivered==1 and (s.craftSerial or 0)==asked
+        rec.Note=note
+        print("[MenuTrace] width",width,"matched",receipts)
+        local ok=width==8 and receipts==8 and all and peak==8 and not early and visits==2 and delivered==1 and (s.craftSerial or 0)==asked
             and fridge.components.container:Has("dragonpie",8) and s.playerOrder~=o
         status(ok and "stored" or "FAIL")
         if ok then checkTending() end

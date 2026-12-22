@@ -6,6 +6,15 @@ local world = TheWorld
 local travel = world.components.wicker_shard_travel
 local survivor = world.components.wicker_survivor
 
+local solo=WICKER_TRAINING_SOLO==true
+if solo then
+    assert(TheNet:IsDedicatedOfflineCluster() and #GetPlayerClientTable()==0)
+    assert(not survivor.record and not survivor.actor and not survivor.playerOrder)
+    -- One independent player owns all decisions in this isolated world.
+    -- No synthetic holder, approval responses, supplies or preset camp.
+    survivor.soloPlayer=true
+end
+
 local function camp()
     local weights = {researchlab2=5, cookpot=4, icebox=3, treasurechest=2, firepit=1}
     local best, score, bestX, bestZ
@@ -16,10 +25,18 @@ local function camp()
             local x, _, z = entity.Transform:GetWorldPosition()
             local nearby = TheSim:FindEntities(x, 0, z, 18, {"structure"}, {"INLIMBO"})
             local points = weights[entity.prefab] + #nearby
-            if not score or points > score or points == score and (x < bestX or x == bestX and z < bestZ) then
+            -- A lone worldgen piece (an abandoned crock pot with recipe
+            -- cards) is not a camp: a camp has two base structures.
+            local kinds = 0
+            for _, v in ipairs(nearby) do if weights[v.prefab] then kinds = kinds + 1 end end
+            if kinds >= 2 and (not score or points > score or points == score and (x < bestX or x == bestX and z < bestZ)) then
                 best, score, bestX, bestZ = entity, points, x, z
             end
         end
+    end
+    if solo then
+        assert(world.state.cycles==0 and not best,"expected day zero without an inherited base")
+        return assert(portal,"missing starting portal")
     end
     return assert(best or portal, "No camp or Florid Postern in imported world")
 end

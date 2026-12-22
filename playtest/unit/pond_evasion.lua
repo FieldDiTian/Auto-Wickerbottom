@@ -172,3 +172,27 @@ knight.pos=Vector3(29,0,0)
 knight.components.combat.target=nil
 assert(not Pursuit.Active(actor,knight))
 print("PASS quiet frog groups, actual aggro, moving knight retention and disengagement")
+
+-- A successful Varg blink hides her briefly. Hold only the moving
+-- fight she came from, without keeping a Varg that changed targets.
+function actor:IsNear(v,d) return position:DistSq(v.pos)<d*d end
+local varg=ent("mutatedwarg",13.6,0)
+assert(not Pursuit.Active(actor,varg))
+actor._wickerVargLanding={boss=varg,expires=t+1.1}
+assert(Pursuit.Active(actor,varg))
+assert(not Pursuit.Active(actor,ent("mutatedwarg",6,0)))
+local response=require("wicker_combat_response")
+local acted,_,delay,signal=response.Boss(h,varg,nil)
+assert(not acted and signal=="combat_cooldown" and delay>0)
+varg.components.combat.target=knight
+assert(not Pursuit.Active(actor,varg))
+assert(not actor._wickerVargLanding)
+varg.components.combat.target=nil
+actor._wickerVargLanding={boss=varg,expires=t+1.1}
+varg.pos=Vector3(16,0,0)
+assert(not Pursuit.Active(actor,varg))
+varg.pos=Vector3(3,0,0)
+actor._wickerVargLanding={boss=varg,expires=t+1.1}
+t=t+1.2
+assert(not Pursuit.Active(actor,varg) and not actor._wickerVargLanding)
+print("PASS blink transit, target identity, range, expiry and retarget")

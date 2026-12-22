@@ -19,25 +19,39 @@
 | 玩家意图 / Commands | `wicker_player_orders`, `wicker_order_queue`, `wicker_move_state` | 校验请求，管理当前单、候补、待机、移动与赴点下线。Queue transitions are separate from task scheduling. |
 | 感知 / Sensing | `robot/kernel`, `robot/vitals`, `robot/perception`, `wicker_stock` | 身体、近期趋势、装备、库存与变更事件。Reading cached counts never commits a transfer. |
 | 仲裁 / Arbitration | `robot/homeostasis`, `robot/arbitration`, `robot/governor` | 本轮谁能下令、是否中断、是否重算。One verdict applies to continued actions, ranking and admission. |
+| Boss 承诺 / Boss commitment | `robot/commitment`、`wicker_commitment_live`、`wicker_boss_commitment` | E01：开战前核对待办指令、补给、装备、时段和撤离路线。战斗中新指令进候补，强制移动和撤回立即生效，撤退线由剧本给出。胜利、撤离或死亡后交还候补。[设计说明](reports/commitment_041.md) / Once a scripted boss fight opens, new orders wait as candidates until it ends. |
 | 观察 / Observation | `robot/observation`, `wicker_housework`, `robot/task_inputs` | 紧急或普通快照、候选目标和唤醒条件。The observation is valid for this pass only. |
 | 知识 / Knowledge | `robot/rule`, `robot/knowledge`, `robot/causes`, `robot/guide_index` | 手册 ID 提供线索，配方与可见组件决定当前可用性。Only verified drops count toward stock. |
 | 世界模型 / Scene | `robot/world`, `robot/atlas`, `robot/transition` | 区分背包、容器、在途、地面和预留。地图按存档与分片隔离。Search updates independent scalar copies. |
-| 任务分解和搜索 / Search | `robot/goals`, `robot/schedule`, `robot/executive`, `robot/supply`, `robot/nutrition`, `robot/proposal`, `robot/htn`, `robot/goap` | 先查来源和权限，再用 HTN 展开可选方法，按成本从小到大搜索。Only the first step binds to a live worker. |
+| 任务分解和搜索 / Search | `robot/goals`, `robot/schedule`, `robot/executive`, `robot/supply`, `robot/nutrition`, `robot/menu`, `robot/methods`, `robot/proposal`, `robot/htn`, `robot/goap` | 先查来源和权限，再用 HTN 展开可选方法，按成本从小到大搜索。Only the first step binds to a live worker. |
 | 规划 / Planning | `robot/planning`, `wicker_decision`, `robot/tasks` | 估算、绑定、排序、准入与抢占。每个任务和别的任务不一样的地方都登记在 `robot/tasks`：优先级、指南期间能否开始、插队与打断、绑定对象、完成目标、未被提出时是否仍有效或该暂停、遇险时怎样处理手上的目标、唤醒签名。Produces choices without submitting game actions. |
 | 任务状态 / Task state | `wicker_task_state` | 当前任务、暂停断点、等待、退避、步骤编号。Only a matching step token can report a result. |
 | 调度与分派 / Execution | `wicker_brain`, `wicker_worker_dispatch` | 主循环协调各层，把入选任务交给对应技能。每个任务由谁执行、哪一步原版动作算完成，登记在 `wicker_worker_dispatch`。The worker owns its sequence, recovery and completion test. |
 | 物资与动作 / Actions | `wicker_inventory`, `wicker_storage`, `wicker_native_actions`, `robot/actuator` | 区分库存操作与收纳策略。技能构造原版动作，执行层持有在途动作并复核效果。A confirmed step may still leave the job unfinished. |
-| 战斗 / Combat | `wicker_combat_response`、`wicker_combat`、`wicker_combat_duel`、`wicker_combat_group`、`wicker_combat_movement`、`wicker_combat_targets`、`wicker_combat_gear` | `wicker_command_hunt` 按原版地皮选敌。讨伐登记地皮上的目标，驻守登记在地皮上锁定奶奶的敌人。`Combat.Work` 只选一次战术，等待和拒战都结束本轮。拒战后由 `wicker_retreat` 找路线。单挑、群战、协战与指令共用 20% 撤退线。跟随与普通待机由 `wicker_combat_assist` 选协战目标。 / Tile orders select targets. Combat chooses one tactic per decision. Retreat handles routing. Movement reads actual run speed after equipment changes. |
+| 战斗 / Combat | `wicker_combat_response`、`wicker_combat`、`wicker_combat_duel`、`wicker_combat_group`、`wicker_combat_movement`、`wicker_combat_targets`、`wicker_combat_gear` | `wicker_command_hunt` 按原版地皮选敌。讨伐登记地皮上的目标，驻守登记在地皮上锁定奶奶的敌人。`Combat.Work` 只选一次战术，等待和拒战都结束本轮。拒战后由 `wicker_retreat` 找路线。单挑、群战、协战与指令共用 20% 撤退线，承诺中的 Boss 按剧本撤退线。跟随与普通待机由 `wicker_combat_assist` 选协战目标。 / Tile orders select targets. Combat chooses one tactic per decision. Retreat handles routing. Movement reads actual run speed after equipment changes. |
 | 物品归属 / Claims | `wicker_pig_claims`, `wicker_order_delivery` | 投料、产物和战利品按实际掉落和堆叠归属。库存核对转出与转入数量，交付模块复核当前订单再记账。Only the active order receives credit after a verified transfer. |
 | 植物分类 / Plants | `wicker_garden` | 采收、挖掘、补肥和收纳共用植物与肥料分类。Orchard reach is 40 units. Berry fertilization retains its 48-unit reach. |
 | 经验 / Feedback | `robot/estimates`, `wicker_history`, `robot/learning`, `components/wicker_experience` | 世界保存有上限的统计。Prediction may change costs, never safety or ownership. |
 
 **每轮调用顺序 / Tick order**
 
-1. `Brain.Step → Survival.Danger → Kernel.Sense → Arbitration.Resolve`。先判断安全和指令，再决定是否沿用当前动作。An active veto forces a fresh decision.
+1. `Brain.Step → Survival.Danger → Encounter.Observe → Kernel.Sense → Arbitration.Resolve`。先判断安全和指令，再决定是否沿用当前动作。An active veto forces a fresh decision.
 2. `Observation.Build → Planning.Rank → Actuator.UpdateStep → Planning.Sequence`。上一动作的结果先核实，再决定谁能接手。The new candidates provide the context for checking the previous result.
 3. `Schedule.Next → Machine.Consider → Dispatch.Run → worker.Work`。家务与指南执行器使用同一个工作上下文。The worker chooses a step, a wait or an explicit terminal result.
 4. `wicker_native_actions → Actuator.Submit → DST → Machine.Result`。在已打开的箱子里即时转移、锅具开煮和已由建造菜单提交的动作另有确认路径。See diagrams 09–11 for native callbacks, direct transfers and interruptions.
+
+### 领域如何拆分复杂任务 / Domain methods
+
+| 目标 | 观测和分解 | 确认与重算 |
+| --- | --- | --- |
+| 补木、指定区作业 | `supply`、`worksite` 比较落地物、工作量、工具耐久和缺料。相同工具、相同产出的路线保留耗时、风险和磨损间的取舍 | `fabrication` 选择可用配方，`timber` 重扫树桩和实物，`haul` 确认箱内增量 |
+| 备餐和交付 | `menu` 逐轮分配菜品、等价配料与炉具，`nutrition` 比较换蛋、取物、炉具和配方，`kitchen` 核对跨箱取料次序和每口锅，`provisions` 按返程时可食用份量选口粮 | `exchange` 逐次核对付款与拾取，`pot_receipt` 跟踪锅和菜，付款前改道不记交易 |
+| 田地、书和动物 | `cultivation` 比较可行的普通和巨型排布，`field` 比较种子与地块并分拆工具、浇水和养分，`reading` 选择书、施法点与归架位置，`husbandry` 选择牛、饲料和出入口 | 按实际土壤、耐久、饱食和门状态收尾。中断后重查原目标及剩余步骤 |
+| 出行和生产 | `expedition` 比较可达船只、洞口、采点和返程，`manure` 比较可带回的批量并保留已付物资，`production` 比较各类可执行工作 | 带回的货物按当前任务归属结算。地图标记只提供线索，目标到场后重查 |
+| 维护和备料 | `maintenance` 比较残锅、失物、机组和移植目标，`stone` 约束开果量，`kitchen.Pie` 逐锅检查配料到达鲜度 | 核对操作者、锅内物品、在场果堆与实际产量，重算缺口 |
+| 装备、治疗和避险 | `equipment`、`recovery`、`preparation` 选用品和接近方案，`encounter` 区分正在交战与附近活动 | 实际接战由原战斗控制器处理。白天备份火把、口粮等常规备货等当前工作完成 |
+
+`Planning.Rank` compares sites before arbitration. A selected worker can solve more specific subproblems using the same frame's world model. `Schedule.Next` rechecks authority and task eligibility. `Proposal.Submitted` records the actual primitive, including a substituted movement or equipment step. See [decision ownership](reports/decision_ownership_040.md) and [current local checks](reports/ownership_results_040.md).
 
 <a id="arbitration"></a>
 ## 仲裁顺序 / Arbitration
@@ -45,7 +59,7 @@
 - `Survival.Danger` 统一判定追击、复温、袭击和猎犬短暂失去目标的情况。普通追击者连续 30 秒没有命中、也没有比最近记录靠近超过 2 个世界单位时，追击过期。敌对骑士移动超过 2 个单位也会重置计时。主循环只用上轮威胁判断是否需要换逃跑方向。The brain uses the previous threat only to reroute. It cannot revive a stale pursuit.
 
 - 鬼魂进入原版复活流程。活人强制移动或赴点下线为 P8，保留原有的避险例外。Ghost recovery precedes movement. A living forced move takes precedence over survival.
-- 普通指令、指定洞穴行程与待机可被安全否决。起火、危险黑暗、亮茄，冷热伤害且生命低于 80% 或预计不足 60 秒，追击或池边威胁且生命低于 35%，近身追击、可立即处理的变异鸟，以及预计不足 20 秒死亡，均触发相应接管。冷热接管有 5 度缓冲。A veto suppresses commands for the whole pass, including a rapid health drop without a named threat. It preserves the queue. A close pursuit or an eligible mutant bird can interrupt an order even at full health. [触发条件 / Triggers](ROBOT_LOGIC.md#safety)
+- 普通指令、指定洞穴行程与待机可被安全否决。起火、危险黑暗、亮茄，冷热伤害且生命低于 80% 或预计不足 60 秒，追击或池边威胁且生命低于 35%，近身追击、受击或攻击前摇，以及预计不足 20 秒死亡，均触发相应接管。冷热接管有 5 度缓冲。A veto suppresses commands for the whole pass, including a rapid health drop without a named threat. It preserves the queue. At full health, a distant ordinary pursuer or a passing bird only adds route cost. A close attack can interrupt the order. [触发条件 / Triggers](ROBOT_LOGIC.md#safety)
 - 无否决时，最高驱动属于饥饿、健康、冷或热且达到 0.75，可让进食、治疗和觅食参与。饥饿低于 12% 或生命低于 40% 时，匹配且可执行的补救动作升到 P7.5，超过普通指令 P7。没有可行补救时仍可做指令。Admission at 0.75 alone does not guarantee preemption. Critical matching remedies may interrupt a runnable order.
 - 家务按等级、效用、承诺及可执行性排序。收装备与预备物资分别使用 `stow` 和 `provision`。Text shown to the user is independent of the preparation code.
 - **只有一套优先级。** `robot/tasks` 里每个任务的 `precedence` 决定哪一类工作先做：强制移动 8、紧急补救 7.5、指令与待机 7、危险 6、袭击/猎犬/撤离变身猪人/应急口粮 5，插队 3–4，普通工作 0，延后 -1。`Decision.Rank` 只按 tier（任务可用 `rankTier` 调整）和分数排“同一类里谁先”，不再单独抬高指令。One precedence scale decides the class of work; tier and score only order candidates inside a class.

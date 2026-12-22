@@ -208,6 +208,24 @@ local function sample()
         learning=model.enabled, updates=model.serial, tick=GetTick(), resident=actor~=nil}
     if actor then
         row.prefab = actor.prefab
+        if WICKER_TRAINING_SOLO then
+            row.cycle = world.state.cycles
+            row.sanity_rate = actor.components.sanity.rate
+            row.wetness = actor.components.moisture:GetMoisture()
+            row.gear = {}
+            for slot, item in pairs(actor.components.inventory.equipslots) do
+                row.gear[slot]={name=item.prefab, wet=item:GetIsWet(),
+                    rate=require("wicker_sanity").WornRate(actor,item)}
+            end
+            row.solo = survivor.soloPlayer==true
+            row.player = actor:HasTag("player") and actor.components.playercontroller~=nil and actor.sg.sg.name=="wilson"
+            row.invincible = actor.components.health.invincible==true
+            row.directed = survivor.playerOrder~=nil or survivor.moveOrder~=nil or survivor._craftQuestion~=nil
+            row.guid = actor.GUID
+            row.gold = select(2,actor.components.inventory:Has("goldnugget",1))
+            row.rocks = select(2,actor.components.inventory:Has("rocks",1))
+            row.flint = select(2,actor.components.inventory:Has("flint",1))
+        end
         row.hp = actor.components.health.currenthealth
         row.temperature = actor.components.temperature:GetCurrent()
         row.stategraph = actor.sg.currentstate.name

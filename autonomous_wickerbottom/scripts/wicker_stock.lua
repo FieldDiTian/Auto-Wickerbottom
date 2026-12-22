@@ -46,7 +46,8 @@ local function readTally(t,owner,held,actor,now)
     local list,byPrefab,counts,ready={},{},{},0
     for i=1,owner:GetNumSlots() do
         local item=owner:GetItemInSlot(i)
-        if item and not Storage.IsPlayerSupply(item.prefab) then
+        if item and not Storage.IsPlayerSupply(item.prefab)
+            and not (item.components.inventoryitem and item.components.inventoryitem.islockedinslot) then
             local name=item.prefab
             list[#list+1]=item;list[#list+1]=held
             local rows=byPrefab[name]
@@ -71,44 +72,53 @@ local function stockIndex(self)
         and now>=memo.at and now-memo.at<1 and memo.allEvented then return memo end
     local actor=self.actor
     local inv=actor.components.inventory
-    local sources,allEvented={},true
+    local sources,holders,allEvented,seen={},{},true,{}
     local function add(ent,owner,held)
+        if seen[owner] then return end
+        seen[owner]=true
         local t=readTally(tallyFor(ent),owner,held,actor,now)
         allEvented=allEvented and t.evented
+        if not held then holders[t]=ent end
         sources[#sources+1]=t
     end
     add(actor,inv,true)
     local pack=inv:GetOverflowContainer()
-    if pack then add(pack.inst or pack,pack,true) end
+    if pack and not pack.readonlycontainer then add(pack.inst or pack,pack,true) end
     for _,store in ipairs(self.stores or {}) do
         local c=Storage.AtHome(self,store,self.materialHome) and store.components.container
-        if c and not c:IsOpenedByOthers(actor) then add(store,c,false) end
+        if c and c.canbeopened~=false and not c.readonlycontainer and not c:IsOpenedByOthers(actor) then add(store,c,false) end
     end
     local counts={preparedfood=0}
     for _,t in ipairs(sources) do
         for name,n in pairs(t.counts) do counts[name]=(counts[name] or 0)+n end
         counts.preparedfood=counts.preparedfood+t.ready
     end
-    memo={version=tallyVersion,at=now,stores=self.stores,home=self.materialHome,sources=sources,counts=counts,allEvented=allEvented}
+    memo={version=tallyVersion,at=now,stores=self.stores,home=self.materialHome,sources=sources,holders=holders,counts=counts,allEvented=allEvented}
     self._stockMemo=memo
     return memo
 end
 
-function Stock:eachStock(visit)
-    for _,t in ipairs(stockIndex(self).sources) do
-        local list=t.list
-        for i=1,#list,2 do
-            local item=list[i]
-            if item:IsValid() then visit(item,list[i+1]) end
+function Stock:eachStock(visit,accessibleOnly)
+    local index=stockIndex(self)
+    for _,t in ipairs(index.sources) do
+        local holder=index.holders[t]
+        if not accessibleOnly or not holder or Storage.Usable(self,holder) then
+            local list=t.list
+            for i=1,#list,2 do
+                local item=list[i]
+                if item:IsValid() then visit(item,list[i+1]) end
+            end
         end
     end
 end
 
 -- The same stock, one prefab only, without walking every chest slot.
-function Stock:eachStockOf(prefab,visit)
-    for _,t in ipairs(stockIndex(self).sources) do
+function Stock:eachStockOf(prefab,visit,accessibleOnly)
+    local index=stockIndex(self)
+    for _,t in ipairs(index.sources) do
         local rows=t.byPrefab[prefab]
-        if rows then
+        local holder=index.holders[t]
+        if rows and (not accessibleOnly or not holder or Storage.Usable(self,holder)) then
             for i=1,#rows,2 do
                 local item=rows[i]
                 if item:IsValid() and item.prefab==prefab then visit(item,rows[i+1]) end
@@ -140,7 +150,28 @@ end
 
 function Stock:target(prefab, default)
     local hearth = TheWorld.components.wicker_hearth
-    return hearth and hearth.targets[prefab] or default
+    local target = hearth and hearth.targets[prefab] or default
+    -- The current mission stage's own count (E02) also sets the target.
+    -- So do a wanted farm tile's plow and a night fire's fuel (E05).
+    local function raise(extra)
+        if extra and extra > (target or 0) then target = extra end
+    end
+    raise(require("wicker_mission").Target(prefab))
+    raise(require("wicker_field_expand").Target(prefab))
+    raise(require("wicker_night_fuel").Target(prefab))
+    raise(require("wicker_settle").Target(prefab))
+    -- The strategy agenda's materials (S2): winter fuel, a thermal stone.
+    raise(require("wicker_strategy").Target(prefab))
+    -- The rolling bill already adds all active consumers. A stock floor
+    -- may overlap that bill and must not be charged a second time.
+    if self.resourcePlanFacts then
+        local due=self.resourcePlanFacts.due[prefab]
+        if due then raise(due+self:reserved(prefab)) end
+    else
+        local goal=require("robot/craft_goal").Target(TheWorld.components.wicker_survivor,prefab)
+        if goal and goal>0 then target=(target or 0)+goal end
+    end
+    return target
 end
 
 function Stock:available(target)

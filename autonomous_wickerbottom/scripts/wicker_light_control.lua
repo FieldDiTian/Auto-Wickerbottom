@@ -76,6 +76,11 @@ end
 -- May this worn light gear come off now?
 function Control.Idle(actor,item)
     if not Gear.Is(item) then return false end
+    -- Ignition uses a torch as a tool even in full daylight. The
+    -- movement leg may temporarily replace the buffered LIGHT action.
+    local owner=TheWorld and TheWorld.components and TheWorld.components.wicker_survivor
+    local pending=owner and owner.actor==actor and owner.machine and owner.machine.pending
+    if pending and pending.native=="LIGHT" and Gear.PackRank(item)==1 then return false end
     local now=GetTime()
     local last=actor._wickerLightCheckedAt
     actor._wickerLightCheckedAt=now

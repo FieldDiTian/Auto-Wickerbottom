@@ -54,6 +54,8 @@ local function raid(h,option,s)
         and Meals.EatCarriedInDanger(h) then return true end
     local warmth=s.danger~="pursuit" and Survival.FieldWarmth(h,s.home,s.raid)
     if warmth then return warmth end
+    -- A giant asleep at the hearth can outlast her travel food (E05).
+    if not s.danger and option.id=="giant_raid" and require("wicker_raid_food").Work(h,s.raid) then return true end
     -- A profiled boss that hunts her (bearger, dragonfly) is a duel when her
     -- kit allows it: the duel declines on its own estimate, and a declined
     -- duel falls through to the raid retreat below.
@@ -97,6 +99,10 @@ def("survive_pond_animals",{run=function(h,_,s)
 end})
 def("survive_pursuit",{run=function(h,option,s)
     if Meals.EatDuringPursuit(h,s.threat) then return true end
+    if require("wicker_commitment_live").Bound(s.threat) then
+        local acted,why,delay,signal=Response.Committed(h)
+        if acted or signal then return acted,why,delay,signal end
+    end
     if s.raid then return raid(h,option,s) end
     return emergency(h,option,s)
 end})
@@ -110,8 +116,14 @@ def("emergency_ration",{completedBy="EAT",run=function(h) return Meals.EatCarrie
 def("treat_injury",{run=function(h,option,s) return require("wicker_medicine").Work(h,s,option.target) end})
 def("self_meal",{completedBy="EAT",run=function(h,_,s)
     if not s.home then return Meals.EatWithoutHome(h) end
-    if (s.holdShelter or s.homeDistance>8 and not Meals.UseHomeMenu(h.actor,s.homeDistance))
-        and Rations.EatCarried(h) then return true end
+    if s.holdShelter or s.homeDistance>8 and not Meals.UseHomeMenu(h.actor,s.homeDistance) then
+        if s.need=="hunger" and not s.foodUrgent and not s.holdShelter then
+            local hunger=h.actor.components.hunger
+            local acted=require("wicker_roasting").Work(h,"hunger",hunger.max-hunger.current)
+            if acted then return acted end
+        end
+        if Rations.EatCarried(h) then return true end
+    end
     return Meals.Work(h)
 end})
 def("forage_supplies",{run=function(h,option,s) return Survival.Forage(h,s,option.target) end,
@@ -201,13 +213,18 @@ def("recover_pot",{run=function(h,option) return require("wicker_partial_pot").W
         return label=="RETURN_OWN_POT_INGREDIENTS" and action.wickerEffect==true and action.wickerPotReturned==true
     end})
 def("collect_dishes",{completedBy="HARVEST",run=function(h) return require("wicker_cooking").CollectLeftovers(h) end})
+def("craft_goal",{achieved=function(action,_,native)
+    local bill=action.wickerResourceBill
+    return native=="BUILD" and action.wickerBuilt and bill and bill.product==action.wickerExpectedProduct
+end,run=function(h,option) return require("wicker_craft_goal").Work(h,option.target) end})
+def("spider_hunt",{run=function(h,option,s) return require("wicker_spider_hunt").Work(h,s,option.target) end})
 def("dragonpie",{run=function(h,option,s) return Dragonpie.Work(h,s,option.target) end,
     achieved=function(action,label) return label=="STORE_DRAGONPIE" and action.wickerEffect==true end})
 def("return_home",{completedBy="WALKTO",run=function(h,_,s) return h:homeward(s.home) end})
 local resourceActions={PICK=true,PICKUP=true,FERTILIZE=true,ADVANCE_TREE_GROWTH=true,LIGHT=true}
 def("resources",{run=resources,
     achieved=function(action,label,native,binding,context,resourceKind)
-        if resourceKind=="pasture" then return false end
+        if resourceKind=="pasture" or label=="REVISIT_DROP" then return false end
         -- Opening, collecting, picking and salting stone fruit form one
         -- session. It ends when the fresh observation offers no further step.
         local site=binding and binding.site
@@ -221,6 +238,18 @@ def("resources",{run=resources,
         return resourceActions[native] or action.wickerWorkFinished or label=="HANG_DRYABLE" or label=="COLLECT_DRIED" or label=="COLLECT_HONEY" or
             (action.wickerEffect==true and (label=="HOUSE_CAPTURED_BIRD" or label=="PROCESS_CAPTURED_BIRD" or label=="PROCESS_LANDED_FISH")) or
             (action.wickerStep and action.wickerStep:match("^STORE_")~=nil)
+    end})
+def("plow_field",{run=function(h,option) return require("wicker_field_expand").Work(h,option.target) end})
+def("settle_base",{achieved=function(action,_,native)
+    -- The kit and intermediates have their own build events.
+    return native=="BUILD" and action.wickerBuilt and action.wickerPlacement
+end,run=function(h,option) return require("wicker_settle").Work(h,option.target) end})
+def("explore_frontier",{run=function(h,option) return require("wicker_explore").Work(h,option.target) end})
+-- E11: a mission step ends on its own confirmed action; the walk to a
+-- remembered place and the fetch from a store are approach steps.
+def("mission_step",{run=function(h,option) return require("wicker_mission_steps").Work(h,option.target) end,
+    achieved=function(action,label)
+        return label~=nil and label:match("^STEP_")~=nil and label~="STEP_WALK" and action.wickerEffect==true
     end})
 def("timber_cleanup",{run=function(h,option) return require("wicker_timber").Work(h,option.target) end})
 def("harvest_book",{run=function(h,option,s) return BookHarvest.Work(h,s,option.target) end})

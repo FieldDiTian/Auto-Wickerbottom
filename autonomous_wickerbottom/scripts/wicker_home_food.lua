@@ -8,7 +8,7 @@ end
 local function honeyShort(h,s)
     return math.max(h:target("honey",6),h:reserved("honey"))-(s.counts.honey or 0)
 end
-local function defend(h,s,box)
+local function defend(h,s,box,options,chosen)
     if box.prefab~="beebox" or not box:IsValid() or box:HasAnyTag("burnt","fire") or
         not require("wicker_home_range").Contains(s.home,box:GetPosition(),28) or s.hounds or not safe(h,box) then return end
     local c=box.components
@@ -39,7 +39,8 @@ local function defend(h,s,box)
     if (s.counts.beehat or 0)<=h:reserved("beehat") then return end
     local best,held
     h:eachStock(function(v,carried)
-        if sound(v) and (not best or carried and not held or carried==held and v.components.armor.condition>best.components.armor.condition) then
+        if options and sound(v) then options[#options+1]={hat=v,stage=carried and "equip" or "fetch"} end
+        if (not chosen or chosen==v) and sound(v) and (not best or carried and not held or carried==held and v.components.armor.condition>best.components.armor.condition) then
             best,held=v,carried
         end
     end)
@@ -53,8 +54,12 @@ function HomeFood.Observe(h,s,offer)
     end
     if honeyShort(h,s)>0 then
         for _,box in ipairs(boxes) do
-            local stage=defend(h,s,box)
-            if stage then offer(box,"honey","honey",stage=="harvest" and 64 or 59,4,"collect honey from the home bee box") end
+            local options={}
+            local stage=defend(h,s,box,options)
+            if stage=="harvest" then options[1]={stage=stage} end
+            for _,row in ipairs(options) do
+                offer(box,"honey","honey",row.stage=="harvest" and 64 or 59,4,"collect honey from the home bee box",row)
+            end
         end
     end
     Stone.Observe(h,s,offer)
@@ -66,7 +71,7 @@ function HomeFood.Work(h,s,plan)
     if plan.kind=="honey" then
         local function stage()
             local now=fresh()
-            if honeyShort(h,now)>0 then return defend(h,now,v) end
+            if honeyShort(h,now)>0 then return defend(h,now,v,nil,plan.hat) end
         end
         local next,hat=stage()
         if next=="equip" then

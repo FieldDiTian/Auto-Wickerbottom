@@ -2,6 +2,7 @@ local Forage=require("wicker_field_safety")
 local Stock=require("wicker_camp_stock")
 local Hunger=require("robot/homeostasis").Hunger
 local Fuel={}
+local Spend=require("robot/resource_spend")
 local WARMTH = {firepit=true, campfire=true, stafflight=true, dragonflyfurnace=true}
 local COOLING = {coldfirepit=true, coldfire=true, staffcoldlight=true}
 local EXCLUDE = {"INLIMBO","FX","NOCLICK","burnt"}
@@ -62,12 +63,26 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
             local need=torchAmount(actor,v.prefab)
             if need>0 and not actor.components.inventory:Has(v.prefab,need+1) then return false end
         end
+        -- Materials claimed for a craft goal or the next base structure
+        -- burn only when the fire is nearly out at night or she freezes.
         local reserved=house:reserved(v.prefab)
+        local o=TheWorld and TheWorld.components and TheWorld.components.wicker_survivor
+        if o then
+            local f=target.components.fueled
+            local urgent=freezingAtHearth or not TheWorld.state.isday and f and f.GetPercent and f:GetPercent()<.25
+            local plan=house.resourcePlanFacts
+            if plan then
+                reserved=Spend.Hold(house,v.prefab,urgent)
+            else
+                reserved=reserved+require("robot/craft_goal").Claimed(o,v.prefab,urgent)
+            end
+        end
         return reserved==0 or (house:counts()[v.prefab] or 0)>reserved
     end
     local item,value=nil,0
-    local function consider(v)
-        if item and v.prefab=="glommerfuel" and item.prefab~="glommerfuel" then return end
+    local s=house.context
+    local rows=not inspect and s and s.world and {}
+    local function consider(v,store)
         local component=v.components.fuel or v.components.fueler
         local n=(component.fuelvalue or 0)*(v:GetIsWet() and TUNING.WET_FUEL_PENALTY or 1)
         if type(budget)=="number" then
@@ -76,11 +91,20 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
             local mastery=actor.components.fuelmaster
             if mastery then n=n*mastery:GetBonusMult(v,target) end
         end
+        if rows and n>0 then rows[#rows+1]={item=v,value=n,store=store} end
+        if item and v.prefab=="glommerfuel" and item.prefab~="glommerfuel" then return end
         local enough=type(budget)=="number" and value>=budget
         if n>0 and (item and item.prefab=="glommerfuel" and v.prefab~="glommerfuel" or
             enough and n>=budget and n<value or not enough and n>value) then item,value=v,n end
     end
     for _,v in ipairs(actor.components.inventory:FindItems(function(v) return spare(v,false) end)) do consider(v) end
+    local function choose()
+        if not rows or #rows==0 then return end
+        local picked,status=require("robot/preparation").Fuel(house,s,target,rows,budget)
+        item,value=picked and picked.item,picked and picked.value
+        return status
+    end
+    if item and choose()=="budget" then return "continue" end
     if not item and fromStores then
         -- A trip to a chest should also bring fuel for the next top-up.
         -- Comparing loose items in the pack only needs the current shortfall.
@@ -89,8 +113,9 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
         end
         house:eachStock(function(v,held)
             local owner=v.components.inventoryitem and v.components.inventoryitem.owner
-            if not held and (not owner or house:available(owner)) and spare(v,true) then consider(v) end
+            if not held and (not owner or house:available(owner)) and spare(v,true) then consider(v,owner) end
         end)
+        if item and choose()=="budget" then return "continue" end
         if item then
             if inspect then return true end
             local candidate=item.prefab
@@ -110,7 +135,7 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
                     or require("wicker_light_gear").Refillable(target))
             end
             local keep=saveTorch and torchAmount(actor,candidate) or 0
-            if house:fetch(candidate,qty+keep,stillShort,function(v) return spare(v,true) end) then return true end
+            if house:fetch(candidate,qty+keep,stillShort,function(v) return (not rows or item==v) and spare(v,true) end) then return true end
             item=nil
         end
         local drop=closest(actor,16,function(v)
@@ -134,6 +159,54 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
 end
 
 Fuel.UseFuel=useFuel
+
+-- An empty pit and no fuel in reachable stock: make one short round
+-- trip for a real drop or a harvestable twig/grass tuft. The next census
+-- must see the fuel before the ordinary ADDFUEL worker may spend it.
+function Fuel.Nearby(h,pit,needed)
+    local a=h.actor
+    local c=a.components
+    local temp=c.temperature
+    if not temp or not temp.IsFreezing or not temp:IsFreezing() or not temp.hurtrate
+        or pit.prefab~="firepit" or not pit.components.fueled:IsEmpty()
+        or c.builder and c.builder:IsBuildBuffered("campfire") then return false end
+    local p=pit:GetPosition()
+    local inv=c.inventory
+    local function option(v)
+        if not v:IsValid() or not h:available(v) or not needed() or not temp:IsFreezing()
+            or not pit.components.fueled:IsEmpty() then return end
+        local pick,ii=v.components.pickable,v.components.inventoryitem
+        local name,kind
+        if ii and ii.canbepickedup and not ii.owner and allowedFuel(pit,v)
+            and not v.components.wicker_harvest_drop and inv:CanAcceptCount(v,1)>0 then
+            name,kind=v.prefab,"pickup"
+        elseif pick and pick.caninteractwith and pick:CanBePicked()
+            and (pick.product=="twigs" or pick.product=="cutgrass") and h:canReceive(pick.product) then
+            name,kind=pick.product,"pick"
+        end
+        if not name or h:reserved(name)>0 or require("wicker_pig_claims").IsFieldStock(v) then return end
+        local from,q=a:GetPosition(),v:GetPosition()
+        local d=q:Dist(p)
+        local edge=d>2 and p+(q-p)*(1.6/d) or q
+        local eta=(from:Dist(q)+d)/math.max(1,c.locomotor:GetRunSpeed())+6
+        local loss=temp.hurtrate+(c.hunger.current<=0 and c.hunger.hurtrate or 0)
+        if eta*loss>=c.health.currenthealth or not Forage.SafeLeg(a,from,q,TheWorld.state.isnight)
+            or not Forage.SafeLeg(a,q,edge,TheWorld.state.isnight) then return end
+        return kind,name,eta
+    end
+    local best,kind,name,time
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,24,nil,EXCLUDE,{"_inventoryitem","pickable"})) do
+        local k,id,t=option(v)
+        if k and (not time or t<time) then best,kind,name,time=v,k,id,t end
+    end
+    if not best then return false end
+    local function valid() return option(best)==kind end
+    if kind=="pickup" then return h:pickup(best,valid,nil,"COLLECT_HEARTH_FUEL") end
+    local _,before=inv:Has(name,1)
+    return h:action(best,ACTIONS.PICK,nil,valid,function()
+        return select(2,inv:Has(name,1))>before
+    end,"PICK_HEARTH_FUEL")
+end
 
 function Fuel.FuelForRoast(h,fire,seconds,needed,inspect)
     local function missing()

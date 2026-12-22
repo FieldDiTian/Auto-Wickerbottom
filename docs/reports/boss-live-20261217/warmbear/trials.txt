@@ -1,0 +1,304 @@
+## bearger_1164474301
+World generated on build 768513 with save version: 5.27, using seed: 1164474301
+[Champion] ARENA bearger night surface winter night 311.00 -382.00
+[Champion] FIELD target 114859.00 bearger 6000.00 true
+[Champion] PHASE 1.00 1.00 bearger 0 hp=125
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1 action=DUEL_YAWN run=1 target=shroomcake day=1
+[Champion] BEAR protected 0.47
+[Champion] BEAR yawn 2.43 true
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 5932.00 true 7.70
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 5864.00 true 8.17
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 5796.00 true 10.70
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 5728.00 true 11.17
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=17 action=DUEL_TEMP run=1 target=firenettles_dried day=1
+[Champion] WARMING 13.63 true 8.09
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 5660.00 true 14.17
+[Champion] BEAR yawn 17.90 true
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 5592.00 true 21.53
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 5524.00 true 22.00
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 5456.00 true 24.53
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 5388.00 true 25.00
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 5320.00 true 29.27
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 5252.00 true 29.73
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=37 action=DUEL_YAWN run=1 target=shroomcake day=1
+[Champion] BEAR protected 34.67
+[Champion] BEAR yawn 37.00 true
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 5184.00 true 42.37
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 5116.00 true 42.83
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 5048.00 true 45.37
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 4980.00 true 45.83
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 4912.00 true 48.50
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 4844.00 true 48.97
+[Champion] BEAR yawn 52.57 true
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 4776.00 true 56.17
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 4708.00 true 56.63
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 4640.00 true 59.17
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 4572.00 true 59.63
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 4504.00 true 63.93
+[Champion] FIELD damage 114859.00 wickerbottom -68.00 4436.00 true 64.40
+[Wickerbot] TASK survive_pursuit failed cause=target changed confirmed=69 action=DUEL_YAWN run=1 target=shroomcake day=1
+[Champion] HIT t=65.83 bearger attack d=3.4 tis=1.07 her=idle act=nil weapon=nil hp=113
+[Champion] BEAR protected 66.50
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=70 action=DUEL_YAWN run=1 target=shroomcake day=1
+[Champion] FIELD damage 114859.00 wickerbottom -59.12 4376.88 true 66.80
+[Champion] FIELD damage 114859.00 wickerbottom -59.12 4317.76 true 67.27
+[Champion] BEAR yawn 69.53 true
+[Champion] FIELD damage 114859.00 wickerbottom -59.06 4258.70 true 74.87
+[Champion] FIELD damage 114859.00 wickerbottom -59.06 4199.64 true 75.33
+[Champion] FIELD damage 114859.00 wickerbottom -59.06 4140.58 true 77.87
+[Champion] FIELD damage 114859.00 wickerbottom -59.06 4081.52 true 78.33
+[Champion] FIELD damage 114859.00 wickerbottom -59.06 4022.46 true 81.03
+[Champion] FIELD damage 114859.00 wickerbottom -59.06 3963.40 true 81.50
+[Champion] BEAR yawn 85.10 true
+[Champion] FIELD damage 114859.00 wickerbottom -59.00 3904.40 true 88.73
+[Champion] FIELD damage 114859.00 wickerbottom -59.00 3845.40 true 89.20
+[Champion] FIELD damage 114859.00 wickerbottom -59.00 3786.40 true 91.73
+[Champion] FIELD damage 114859.00 wickerbottom -58.95 3727.45 true 92.20
+[Champion] FIELD damage 114859.00 wickerbottom -58.95 3668.50 true 96.43
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=106 action=DUEL_YAWN run=1 target=shroomcake day=1
+[Champion] BEAR protected 97.03
+[Champion] FIELD damage 114859.00 wickerbottom -58.95 3609.55 true 99.50
+[Champion] FIELD damage 114859.00 wickerbottom -58.95 3550.60 true 99.97
+[Champion] BEAR yawn 102.07 true
+[Champion] FIELD damage 114859.00 wickerbottom -58.90 3491.70 true 107.33
+[Champion] FIELD damage 114859.00 wickerbottom -58.90 3432.79 true 107.80
+[Champion] FIELD damage 114859.00 wickerbottom -58.90 3373.89 true 110.30
+[Champion] FIELD damage 114859.00 wickerbottom -58.90 3314.98 true 110.77
+[Champion] FIELD damage 114859.00 wickerbottom -58.84 3256.14 true 113.37
+[Champion] FIELD damage 114859.00 wickerbottom -58.84 3197.30 true 113.83
+[Champion] BEAR yawn 117.53 true
+[Champion] FIELD damage 114859.00 wickerbottom -58.84 3138.46 true 121.20
+[Champion] FIELD damage 114859.00 wickerbottom -58.84 3079.62 true 121.67
+[Champion] FIELD damage 114859.00 wickerbottom -58.78 3020.84 true 124.13
+[Champion] FIELD damage 114859.00 wickerbottom -58.78 2962.06 true 124.60
+[Champion] FIELD damage 114859.00 wickerbottom -58.78 2903.28 true 128.83
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=142 action=DUEL_YAWN run=1 target=shroomcake day=1
+[Champion] BEAR protected 129.30
+[Champion] FIELD damage 114859.00 wickerbottom -58.78 2844.50 true 129.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=145 action=DUEL_TEMP run=1 target=firenettles_dried day=1
+[Champion] WARMING 131.57 true 4.16
+[Champion] FIELD damage 114859.00 wickerbottom -58.72 2785.78 true 132.53
+[Champion] BEAR yawn 134.70 true
+[Champion] FIELD damage 114859.00 wickerbottom -58.72 2727.06 true 139.93
+[Champion] FIELD damage 114859.00 wickerbottom -58.72 2668.35 true 140.40
+[Champion] FIELD damage 114859.00 wickerbottom -58.65 2609.69 true 142.93
+[Champion] FIELD damage 114859.00 wickerbottom -58.65 2551.04 true 143.40
+[Champion] FIELD damage 114859.00 wickerbottom -58.65 2492.38 true 146.03
+[Champion] FIELD damage 114859.00 wickerbottom -58.65 2433.73 true 146.50
+[Champion] BEAR yawn 150.17 true
+[Champion] FIELD damage 114859.00 wickerbottom -58.61 2375.12 true 153.77
+[Champion] FIELD damage 114859.00 wickerbottom -58.61 2316.51 true 154.23
+[Champion] FIELD damage 114859.00 wickerbottom -58.61 2257.90 true 156.77
+[Champion] FIELD damage 114859.00 wickerbottom -58.61 2199.30 true 157.23
+[Champion] FIELD damage 114859.00 wickerbottom -58.61 2140.69 true 161.50
+[Champion] BEAR protected 161.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=179 action=DUEL_YAWN run=1 target=shroomcake day=1
+[Champion] FIELD damage 114859.00 wickerbottom -58.61 2082.08 true 162.23
+[Champion] FIELD damage 114859.00 wickerbottom -58.56 2023.52 true 164.80
+[Champion] FIELD damage 114859.00 wickerbottom -58.56 1964.96 true 165.27
+[Champion] BEAR yawn 167.30 true
+[Champion] FIELD damage 114859.00 wickerbottom -58.51 1906.44 true 172.57
+[Champion] FIELD damage 114859.00 wickerbottom -58.51 1847.93 true 173.03
+[Champion] FIELD damage 114859.00 wickerbottom -58.51 1789.41 true 175.63
+[Champion] FIELD damage 114859.00 wickerbottom -58.51 1730.90 true 176.10
+[Champion] FIELD damage 114859.00 wickerbottom -58.51 1672.38 true 178.63
+[Champion] FIELD damage 114859.00 wickerbottom -58.51 1613.87 true 179.10
+[Champion] BEAR yawn 182.87 true
+[Champion] FIELD damage 114859.00 wickerbottom -58.47 1555.40 true 186.50
+[Champion] FIELD damage 114859.00 wickerbottom -58.47 1496.93 true 186.97
+[Champion] FIELD damage 114859.00 wickerbottom -58.47 1438.46 true 189.50
+[Champion] FIELD damage 114859.00 wickerbottom -58.47 1380.00 true 189.97
+[Champion] FIELD damage 114859.00 wickerbottom -58.41 1321.59 true 194.17
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=216 action=DUEL_YAWN run=1 target=shroomcake day=1
+[Champion] BEAR protected 194.63
+[Champion] FIELD damage 114859.00 wickerbottom -58.41 1263.19 true 194.90
+[Champion] FIELD damage 114859.00 wickerbottom -58.41 1204.78 true 197.47
+[Champion] FIELD damage 114859.00 wickerbottom -58.41 1146.37 true 197.93
+[Champion] BEAR yawn 200.03 true
+[Champion] FIELD damage 114859.00 wickerbottom -58.34 1088.03 true 205.30
+[Champion] FIELD damage 114859.00 wickerbottom -58.34 1029.69 true 205.77
+[Champion] FIELD damage 114859.00 wickerbottom -58.34 971.34 true 208.30
+[Champion] FIELD damage 114859.00 wickerbottom -58.34 913.00 true 208.77
+[Champion] FIELD damage 114859.00 wickerbottom -58.34 854.66 true 211.33
+[Champion] FIELD damage 114859.00 wickerbottom -58.34 796.31 true 211.80
+[Champion] BEAR yawn 215.50 true
+[Champion] FIELD damage 114859.00 wickerbottom -58.28 738.03 true 219.17
+[Champion] FIELD damage 114859.00 wickerbottom -58.28 679.75 true 219.63
+[Champion] FIELD damage 114859.00 wickerbottom -58.28 621.47 true 222.13
+[Champion] FIELD damage 114859.00 wickerbottom -58.23 563.24 true 222.60
+[Champion] FIELD damage 114859.00 wickerbottom -58.23 505.00 true 226.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=253 action=DUEL_YAWN run=1 target=shroomcake day=1
+[Champion] BEAR protected 227.33
+[Champion] FIELD damage 114859.00 wickerbottom -58.23 446.77 true 227.60
+[Champion] FIELD damage 114859.00 wickerbottom -58.23 388.53 true 230.17
+[Champion] FIELD damage 114859.00 wickerbottom -58.23 330.30 true 230.63
+[Champion] BEAR yawn 232.73 true
+[Champion] FIELD damage 114859.00 wickerbottom -58.19 272.11 true 238.10
+[Champion] FIELD damage 114859.00 wickerbottom -58.19 213.93 true 238.57
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=267 action=DUEL_TEMP run=1 target=firenettles_dried day=1
+[Champion] WARMING 240.53 true 10.75
+[Champion] FIELD damage 114859.00 wickerbottom -58.19 155.74 true 241.43
+[Champion] FIELD damage 114859.00 wickerbottom -58.14 97.60 true 244.20
+[Champion] FIELD damage 114859.00 wickerbottom -58.14 39.46 true 244.67
+[Champion] BEAR yawn 248.30 true
+[Champion] HIT t=250.80 bearger attack d=6.6 tis=1.07 her=run act=DUEL_DODGE weapon=nil hp=98
+[Champion] FIELD death 114859.00 true 251.87
+[Champion] FIELD damage 114859.00 wickerbottom -58.14 0.00 true 251.87
+[Champion] WEAPONS hambat:76,nightsword:23
+[Champion] TRIAL 1.00 boss=bearger arena=surface scene=night surface_full=true surface_fatal=true surface_hits=99 surface_other=0 hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=251.9 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=winter phase_start=night phase_end=night precipitation=false defeated=1 required=1 resets=0 adds=false temp_min=4 temp_max=63 outcome=win phase=1 time=252 hp_lost=26 lowest=98 temp_meals=0 food_used=11 food_delta=11 healed=0 book_uses_delta=0 dark=false  bear_cakes=8 bear_yawns=16 bear_missed=false bear_sleep=false worn= kit=hambat,nightsword,armorruins,ruinshat,armorruins,ruinshat,cane,minerhat books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=252s/hp26/hits2/given99 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=bearger/attack:17,firenettles_dried:9 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:76/4455,nightsword:23/1564 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_YAWN,DUEL_STRIKE,DUEL_TEMP,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_YAWN,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_YAWN,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_YAWN,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_TEMP,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source 57023202b718f84a642de9840cbad633fbb0d89b99ef3bd9fb451c3ef9f37a7b
+Audit win
+
+## bearger_1164871937
+World generated on build 768513 with save version: 5.27, using seed: 1164871937
+[Champion] ARENA bearger dusk surface winter dusk -418.00 -320.00
+[Champion] FIELD target 117182.00 bearger 6000.00 true
+[Champion] PHASE 1.00 1.00 bearger 0 hp=125
+[Champion] BEAR protected 0.60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1 action=DUEL_YAWN run=3 target=shroomcake day=1
+[Champion] BEAR yawn 2.60 true
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 5932.00 true 7.97
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 5864.00 true 8.43
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 5796.00 true 10.90
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 5728.00 true 11.37
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 5660.00 true 14.10
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 5592.00 true 14.57
+[Champion] BEAR yawn 18.17 true
+[Champion] WARMING 21.23 true 6.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=22 action=DUEL_TEMP run=3 target=firenettles_dried day=1
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 5524.00 true 22.17
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 5456.00 true 24.80
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 5388.00 true 25.27
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 5320.00 true 29.50
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 5252.00 true 29.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=37 action=DUEL_YAWN run=3 target=shroomcake day=1
+[Champion] BEAR protected 34.97
+[Champion] BEAR yawn 37.53 true
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 5184.00 true 42.87
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 5116.00 true 43.33
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 5048.00 true 45.87
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 4980.00 true 46.33
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 4912.00 true 49.00
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 4844.00 true 49.47
+[Champion] BEAR yawn 53.10 true
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 4776.00 true 56.73
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 4708.00 true 57.20
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 4640.00 true 59.73
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 4572.00 true 60.20
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 4504.00 true 64.47
+[Champion] FIELD damage 117182.00 wickerbottom -68.00 4436.00 true 64.93
+[Wickerbot] TASK survive_pursuit failed cause=target changed confirmed=70 action=DUEL_YAWN run=3 target=shroomcake day=1
+[Champion] HIT t=66.37 bearger attack d=3.4 tis=1.07 her=talk act=nil weapon=nil hp=113
+[Champion] BEAR protected 67.03
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=71 action=DUEL_YAWN run=3 target=shroomcake day=1
+[Champion] FIELD damage 117182.00 wickerbottom -59.11 4376.89 true 67.33
+[Champion] FIELD damage 117182.00 wickerbottom -59.11 4317.77 true 67.80
+[Champion] BEAR yawn 70.07 true
+[Champion] FIELD damage 117182.00 wickerbottom -59.05 4258.72 true 75.40
+[Champion] FIELD damage 117182.00 wickerbottom -59.05 4199.67 true 75.87
+[Champion] FIELD damage 117182.00 wickerbottom -59.05 4140.62 true 78.40
+[Champion] FIELD damage 117182.00 wickerbottom -59.05 4081.57 true 78.87
+[Champion] FIELD damage 117182.00 wickerbottom -59.05 4022.53 true 81.50
+[Champion] FIELD damage 117182.00 wickerbottom -59.05 3963.48 true 81.97
+[Champion] BEAR yawn 85.63 true
+[Champion] FIELD damage 117182.00 wickerbottom -59.00 3904.47 true 89.30
+[Champion] FIELD damage 117182.00 wickerbottom -59.00 3845.47 true 89.77
+[Champion] FIELD damage 117182.00 wickerbottom -59.00 3786.47 true 92.23
+[Champion] FIELD damage 117182.00 wickerbottom -59.00 3727.46 true 92.70
+[Champion] FIELD damage 117182.00 wickerbottom -58.96 3668.51 true 96.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=106 action=DUEL_YAWN run=3 target=shroomcake day=1
+[Champion] BEAR protected 97.43
+[Champion] FIELD damage 117182.00 wickerbottom -58.96 3609.55 true 97.70
+[Champion] FIELD damage 117182.00 wickerbottom -58.96 3550.60 true 100.27
+[Champion] FIELD damage 117182.00 wickerbottom -58.96 3491.64 true 100.73
+[Champion] BEAR yawn 102.77 true
+[Champion] FIELD damage 117182.00 wickerbottom -58.91 3432.74 true 108.03
+[Champion] FIELD damage 117182.00 wickerbottom -58.91 3373.83 true 108.50
+[Champion] FIELD damage 117182.00 wickerbottom -58.91 3314.92 true 111.13
+[Champion] FIELD damage 117182.00 wickerbottom -58.91 3256.01 true 111.60
+[Champion] FIELD damage 117182.00 wickerbottom -58.85 3197.17 true 114.17
+[Champion] FIELD damage 117182.00 wickerbottom -58.85 3138.32 true 114.63
+[Champion] BEAR yawn 118.33 true
+[Champion] FIELD damage 117182.00 wickerbottom -58.85 3079.48 true 122.10
+[Champion] FIELD damage 117182.00 wickerbottom -58.85 3020.63 true 122.57
+[Champion] FIELD damage 117182.00 wickerbottom -58.78 2961.85 true 125.07
+[Champion] FIELD damage 117182.00 wickerbottom -58.78 2903.07 true 125.53
+[Champion] FIELD damage 117182.00 wickerbottom -58.78 2844.28 true 129.77
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=143 action=DUEL_YAWN run=3 target=shroomcake day=1
+[Champion] BEAR protected 130.23
+[Champion] FIELD damage 117182.00 wickerbottom -58.78 2785.50 true 130.50
+[Champion] WARMING 132.50 true 7.53
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=146 action=DUEL_TEMP run=3 target=firenettles_dried day=1
+[Champion] FIELD damage 117182.00 wickerbottom -58.78 2726.72 true 133.40
+[Champion] BEAR yawn 135.57 true
+[Champion] FIELD damage 117182.00 wickerbottom -58.72 2668.00 true 140.83
+[Champion] FIELD damage 117182.00 wickerbottom -58.72 2609.28 true 141.30
+[Champion] FIELD damage 117182.00 wickerbottom -58.72 2550.56 true 143.97
+[Champion] FIELD damage 117182.00 wickerbottom -58.66 2491.91 true 144.43
+[Champion] FIELD damage 117182.00 wickerbottom -58.66 2433.25 true 146.97
+[Champion] FIELD damage 117182.00 wickerbottom -58.66 2374.59 true 147.43
+[Champion] BEAR yawn 151.13 true
+[Champion] FIELD damage 117182.00 wickerbottom -58.59 2316.00 true 154.77
+[Champion] FIELD damage 117182.00 wickerbottom -58.59 2257.41 true 155.23
+[Champion] FIELD damage 117182.00 wickerbottom -58.59 2198.81 true 157.77
+[Champion] FIELD damage 117182.00 wickerbottom -58.59 2140.22 true 158.23
+[Champion] FIELD damage 117182.00 wickerbottom -58.59 2081.63 true 162.37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=180 action=DUEL_YAWN run=3 target=shroomcake day=1
+[Champion] BEAR protected 162.83
+[Champion] FIELD damage 117182.00 wickerbottom -58.59 2023.03 true 163.10
+[Champion] FIELD damage 117182.00 wickerbottom -58.53 1964.50 true 165.70
+[Champion] FIELD damage 117182.00 wickerbottom -58.53 1905.97 true 166.17
+[Champion] BEAR yawn 168.20 true
+[Champion] FIELD damage 117182.00 wickerbottom -58.53 1847.44 true 173.50
+[Champion] FIELD damage 117182.00 wickerbottom -58.53 1788.91 true 173.97
+[Champion] FIELD damage 117182.00 wickerbottom -58.47 1730.45 true 176.53
+[Champion] FIELD damage 117182.00 wickerbottom -58.47 1671.98 true 177.00
+[Champion] FIELD damage 117182.00 wickerbottom -58.47 1613.51 true 179.60
+[Champion] FIELD damage 117182.00 wickerbottom -58.47 1555.05 true 180.07
+[Champion] BEAR yawn 183.77 true
+[Champion] FIELD damage 117182.00 wickerbottom -58.42 1496.63 true 187.37
+[Champion] FIELD damage 117182.00 wickerbottom -58.42 1438.21 true 187.83
+[Champion] FIELD damage 117182.00 wickerbottom -58.42 1379.79 true 190.43
+[Champion] FIELD damage 117182.00 wickerbottom -58.42 1321.37 true 190.90
+[Champion] FIELD damage 117182.00 wickerbottom -58.42 1262.95 true 195.13
+[Champion] BEAR protected 195.60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=217 action=DUEL_YAWN run=3 target=shroomcake day=2
+[Champion] FIELD damage 117182.00 wickerbottom -58.36 1204.59 true 195.87
+[Champion] FIELD damage 117182.00 wickerbottom -58.36 1146.23 true 198.43
+[Champion] FIELD damage 117182.00 wickerbottom -58.36 1087.87 true 198.90
+[Champion] BEAR yawn 201.00 true
+[Champion] FIELD damage 117182.00 wickerbottom -58.29 1029.58 true 206.27
+[Champion] FIELD damage 117182.00 wickerbottom -58.29 971.29 true 206.73
+[Champion] FIELD damage 117182.00 wickerbottom -58.29 912.99 true 209.23
+[Champion] FIELD damage 117182.00 wickerbottom -58.29 854.70 true 209.70
+[Champion] FIELD damage 117182.00 wickerbottom -58.29 796.40 true 212.27
+[Champion] FIELD damage 117182.00 wickerbottom -58.29 738.11 true 212.73
+[Champion] BEAR yawn 216.47 true
+[Champion] FIELD damage 117182.00 wickerbottom -58.23 679.88 true 220.20
+[Champion] FIELD damage 117182.00 wickerbottom -58.23 621.65 true 220.67
+[Champion] FIELD damage 117182.00 wickerbottom -58.23 563.42 true 223.27
+[Champion] FIELD damage 117182.00 wickerbottom -58.23 505.19 true 223.73
+[Champion] FIELD damage 117182.00 wickerbottom -58.17 447.02 true 227.97
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=254 action=DUEL_YAWN run=3 target=shroomcake day=2
+[Champion] BEAR protected 228.43
+[Champion] FIELD damage 117182.00 wickerbottom -58.17 388.85 true 230.93
+[Champion] FIELD damage 117182.00 wickerbottom -58.17 330.68 true 231.40
+[Champion] BEAR yawn 233.53 true
+[Champion] FIELD damage 117182.00 wickerbottom -58.10 272.58 true 238.77
+[Champion] FIELD damage 117182.00 wickerbottom -58.10 214.47 true 239.23
+[Champion] WARMING 241.60 true 11.38
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=267 action=DUEL_TEMP run=3 target=firenettles_dried day=2
+[Champion] FIELD damage 117182.00 wickerbottom -58.10 156.37 true 242.20
+[Champion] FIELD damage 117182.00 wickerbottom -58.10 98.26 true 244.80
+[Champion] FIELD damage 117182.00 wickerbottom -58.10 40.16 true 245.27
+[Champion] BEAR yawn 249.00 true
+[Champion] FIELD death 117182.00 true 252.70
+[Champion] FIELD damage 117182.00 wickerbottom -58.04 0.00 true 252.70
+[Champion] WEAPONS hambat:76,nightsword:23
+[Champion] TRIAL 1.00 boss=bearger arena=surface scene=dusk surface_full=true surface_fatal=true surface_hits=99 surface_other=0 hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=252.7 shore_sample=- dark_without_helm=true helm_protection=false native_atrium=false season=winter phase_start=dusk phase_end=day precipitation=false defeated=1 required=1 resets=0 adds=false temp_min=6 temp_max=61 outcome=win phase=1 time=253 hp_lost=18 lowest=107 temp_meals=0 food_used=11 food_delta=11 healed=0 book_uses_delta=0 dark=true  bear_cakes=8 bear_yawns=16 bear_missed=false bear_sleep=false worn= kit=hambat,nightsword,armorruins,ruinshat,armorruins,ruinshat,cane,minerhat books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=253s/hp18/hits1/given99 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=bearger/attack:9,firenettles_dried:9 commit=nil commit_end=nil insert=nil stomps=0 dealt=hambat:76/4454,nightsword:23/1564 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_YAWN,DUEL_STRIKE,DUEL_TEMP,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_YAWN,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_YAWN,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_YAWN,DUEL_STRIKE,DUEL_STRIKE,DUEL_TEMP,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source 57023202b718f84a642de9840cbad633fbb0d89b99ef3bd9fb451c3ef9f37a7b
+Audit win

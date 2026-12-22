@@ -123,6 +123,34 @@ local calm=ent("friendlyfruitfly",0,0,{epic=true,_combat=true})
 calm.components={health={IsDead=function() return false end},combat={}}
 assets={calm}
 assert(not Raid.Observe(actor,home))
+do
+    local chick=ent("mossling",99,0,{mossling=true,_combat=true})
+    chick.components={health={IsDead=function() return false end},combat={target=actor}}
+    assets={chick}
+    local raid={kind="moose",lastSeen=clock+960,originX=100,originZ=0}
+    state.wicker_survivor.retreat.raid=raid
+    assert(Raid.Observe(actor,home),"a live brood alone cannot clear a raid")
+    chick.mother_dead=true
+    raid.warnUntil=raid.lastSeen+5
+    assert(Raid.Observe(actor,home),"pending warning still matters")
+    raid.warnUntil=nil
+    chick.components.combat.target=nil
+    assert(Raid.Observe(actor,home),"no inherited aggro")
+    chick.components.combat.target=actor
+    assert(not Raid.Observe(actor,home) and not state.wicker_survivor.retreat.raid)
+    local mother=ent("moose",99,0,{moose=true,epic=true})
+    mother.components.health={IsDead=function() return true end}
+    assets={mother}
+    state.wicker_survivor.retreat.raid=raid
+    raid.bossX,raid.bossZ=88,0
+    assert(Raid.Observe(actor,home),"another nest")
+    raid.bossX=99
+    raid.warnUntil=raid.lastSeen+1
+    assert(Raid.Observe(actor,home),"independent warning")
+    raid.warnUntil=nil
+    assert(not Raid.Observe(actor,home) and not state.wicker_survivor.retreat.raid,"confirmed close kill")
+    assets={}
+end
 -- No hearth: first sound supplies a steady origin even as the survivor moves.
 pos=Vector3(100,0,100)
 assert(Raid.Hear(actor,nil,{kind="bearger",point=pos}))

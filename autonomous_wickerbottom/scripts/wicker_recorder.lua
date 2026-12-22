@@ -181,7 +181,7 @@ local function plan(s,now,ranked,rejected,checks,chosen)
         candidates[i]=row
     end
     event("plan",{chosen=chosen and chosen.id or "wait",candidates=candidates,rejected=rejected,
-        perception=fields(s,"danger commandVeto need homeDistance speed lightSeconds foodSeconds untilDark full hounds"),
+        perception=fields(s,"danger commandVeto need homeDistance speed lightSeconds foodSeconds untilDark full hounds forageBlocked"),
         vitals=fields(now,"x z homeX homeZ health hunger sanity temperature wetness light season rain ghost")})
 end
 
@@ -197,7 +197,9 @@ local function record(entry)
         end
         row.order=state.order
     end
-    row.trace=fields(entry.trace,"guid x z item")
+    row.origin,row.checkpoint=entry.origin,entry.checkpoint
+    row.trace=fields(entry.trace,"guid x z item unmeasured awaitingGain")
+    if entry.trace and entry.trace.proposal then row.proposal=entry.trace.proposal end
     local at=entry.at
     row.vitals=fields(at,"x z health hunger sanity temperature wetness light")
     if at and at.bag then

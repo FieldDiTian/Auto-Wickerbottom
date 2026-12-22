@@ -1,0 +1,171 @@
+[Steps] SETUP home -9,-14 rocks=0
+[Wickerbot] MISSION celestial celestial_C001 active focus=celestial_C003 skill=mission_step
+[Wickerbot] STEP celestial_C003#1 find explore: find cave_entrance/cave_entrance_open
+[Wickerbot] DECIDE take harvest from=- reason=ripe harvest | harvest(t2 p0) explore_frontier(t2 p0)
+[Wickerbot] TASK harvest selected cause=ripe harvest confirmed=0 action=- run=1 target=- day=1
+[Steps] t=1 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=2 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=3 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=4 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=5 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=- work=nil rocks=0
+[Wickerbot] TASK harvest step cause=native action completed confirmed=1 action=PICK run=1 target=sapling day=1
+[Wickerbot] TASK harvest completed cause=goal observed confirmed=1 action=- run=1 target=- day=1
+[Wickerbot] DECIDE take read_book from=harvest reason=accelerate twigs +1 | read_book(t2 p0) harvest(t2 p0) explore_frontier(t2 p0) resources(t1 p0)
+[Wickerbot] TASK read_book selected cause=accelerate twigs +1 confirmed=0 action=- run=2 target=- day=1
+[Steps] t=6 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=read_book/READ want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=7 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=read_book/READ want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=8 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=read_book/READ want=scouting for a base site stone_d=- work=nil rocks=0
+[Wickerbot] TASK read_book step cause=native action completed confirmed=1 action=READ run=2 target=book_gardening day=1
+[Wickerbot] TASK read_book waiting cause=waiting for book_gardening to affect targets confirmed=1 action=- run=2 target=- day=1
+[Steps] t=9 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=10 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=11 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=12 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=13 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=14 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=15 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=16 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=17 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=18 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=19 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=20 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Wickerbot] TASK read_book book_result cause=book_gardening observed=1 uses=4.00->3.00 sanity=217.0->184.0 confirmed=1 action=- run=- target=- day=1
+[Wickerbot] TASK read_book completed cause=book_gardening affected 1 observed targets or world conditions confirmed=1 action=- run=2 target=- day=1
+[Steps] t=21 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=22 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=23 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=24 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=25 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=26 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=27 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] t=28 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=- work=nil rocks=0
+[Wickerbot] DECIDE take harvest_book from=read_book reason=harvest twigs for home stock | harvest_book(t2 p0) harvest(t2 p0) settle_base(t2 p0) explore_frontier(t2 p0) resources(t1 p0)
+[Wickerbot] TASK harvest_book selected cause=harvest twigs for home stock confirmed=0 action=- run=3 target=- day=1
+[Steps] t=29 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest_book/PICK_GROWN want=scouting for a base site stone_d=- work=nil rocks=0
+[Wickerbot] TASK harvest_book book_harvest_result cause=no matching ripe plants or loose supplies remain confirmed=1 action=- run=- target=- day=1
+[Wickerbot] TASK harvest_book step cause=native action completed confirmed=1 action=PICK_GROWN run=3 target=sapling day=1
+[Wickerbot] TASK harvest_book completed cause=book harvest rechecked against stock and ripe targets confirmed=1 action=- run=3 target=- day=1
+[Wickerbot] DECIDE take harvest from=harvest_book reason=ripe harvest | harvest(t2 p0) settle_base(t2 p0) explore_frontier(t2 p0) resources(t1 p0)
+[Wickerbot] TASK harvest selected cause=ripe harvest confirmed=0 action=- run=4 target=- day=1
+[Steps] t=30 phase=explore stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=- work=nil rocks=0
+[Steps] PASS a find step with nothing known leaves an exploration request standing | stage=celestial_C001 focus=celestial_C003 want=scouting for a base site
+[Steps] NOTE explore_frontier_ran=false own_request=false
+[Steps] STONE placed d=22 work=4 of 6 repairable=true
+[Steps] t=31 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=17 work=4 rocks=0
+[Steps] t=32 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=14 work=4 rocks=0
+[Steps] t=33 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=13 work=4 rocks=0
+[Steps] t=34 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=14 work=4 rocks=0
+[Steps] t=35 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=18 work=4 rocks=0
+[Steps] t=36 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=23 work=4 rocks=0
+[Steps] t=37 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=28 work=4 rocks=0
+[Steps] t=38 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=32 work=4 rocks=0
+[Wickerbot] TASK harvest step cause=native action completed confirmed=1 action=PICK run=4 target=grass day=1
+[Wickerbot] TASK harvest completed cause=goal observed confirmed=1 action=- run=4 target=- day=1
+[Wickerbot] TASK harvest selected cause=ripe harvest confirmed=0 action=- run=5 target=- day=1
+[Steps] t=39 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=33 work=4 rocks=0
+[Steps] t=40 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=35 work=4 rocks=0
+[Steps] t=41 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=38 work=4 rocks=0
+[Steps] t=42 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=42 work=4 rocks=0
+[Steps] t=43 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=harvest/PICK want=scouting for a base site stone_d=45 work=4 rocks=0
+[Wickerbot] MISSION fact seen sculpture_rooknose shard=surface
+[Wickerbot] TASK harvest step cause=native action completed confirmed=1 action=PICK run=5 target=grass day=1
+[Wickerbot] TASK harvest completed cause=goal observed confirmed=1 action=- run=5 target=- day=1
+[Wickerbot] DECIDE take settle_base from=harvest reason=flint | settle_base(t2 p0) explore_frontier(t2 p0) resources(t1 p0)
+[Wickerbot] TASK settle_base selected cause=flint confirmed=0 action=- run=6 target=- day=1
+[Steps] t=44 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=settle_base/SETTLE_KIT want=scouting for a base site stone_d=46 work=4 rocks=0
+[Steps] t=45 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=settle_base/SETTLE_KIT want=scouting for a base site stone_d=52 work=4 rocks=0
+[Wickerbot] TASK settle_base step cause=native action completed confirmed=1 action=SETTLE_KIT run=6 target=flint day=1
+[Steps] t=46 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=settle_base/SETTLE_KIT want=scouting for a base site stone_d=53 work=4 rocks=0
+[Steps] t=47 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=settle_base/SETTLE_KIT want=scouting for a base site stone_d=53 work=4 rocks=0
+[Wickerbot] TASK settle_base step cause=native action completed confirmed=2 action=SETTLE_KIT run=6 target=sapling day=1
+[Steps] t=48 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=settle_base/SETTLE_KIT want=scouting for a base site stone_d=53 work=4 rocks=0
+[Steps] t=49 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=settle_base/SETTLE_KIT want=scouting for a base site stone_d=49 work=4 rocks=0
+[Wickerbot] TASK settle_base step cause=native action completed confirmed=3 action=SETTLE_KIT run=6 target=grass day=1
+[Steps] t=50 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=settle_base/SETTLE_KIT want=scouting for a base site stone_d=49 work=4 rocks=0
+[Steps] t=51 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=settle_base/SETTLE_KIT want=scouting for a base site stone_d=54 work=4 rocks=0
+[Steps] t=52 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=settle_base/SETTLE_KIT want=scouting for a base site stone_d=60 work=4 rocks=0
+[Wickerbot] TASK settle_base step cause=native action completed confirmed=4 action=SETTLE_KIT run=6 target=flint day=1
+[Wickerbot] TASK settle_base waiting cause=waiting for crafting permission confirmed=4 action=- run=6 target=- day=1
+[Steps] t=53 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=60 work=4 rocks=0
+[Steps] t=54 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=60 work=4 rocks=0
+[Wickerbot] DECIDE take craft_goal from=settle_base reason=make spear for the agenda | settle_base(t2 p0 cont) craft_goal(t2 p0) explore_frontier(t2 p0)
+[Wickerbot] TASK craft_goal selected cause=make spear for the agenda confirmed=0 action=- run=7 target=- day=1
+[Wickerbot] TASK craft_goal waiting cause=waiting for crafting permission confirmed=0 action=- run=7 target=- day=1
+[Steps] t=55 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=60 work=4 rocks=0
+[Steps] t=56 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=60 work=4 rocks=0
+[Steps] t=57 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=60 work=4 rocks=0
+[Steps] t=58 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=60 work=4 rocks=0
+[Wickerbot] DECIDE take explore_frontier from=craft_goal reason=scouting for a base site | settle_base(t2 p0 cont) craft_goal(t2 p0) explore_frontier(t2 p0)
+[Wickerbot] TASK explore_frontier selected cause=scouting for a base site confirmed=0 action=- run=8 target=- day=1
+[Steps] t=59 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=explore_frontier/EXPLORE want=scouting for a base site stone_d=60 work=4 rocks=0
+[Steps] t=60 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=explore_frontier/EXPLORE want=scouting for a base site stone_d=61 work=4 rocks=0
+[Steps] t=61 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=explore_frontier/EXPLORE want=scouting for a base site stone_d=64 work=4 rocks=0
+[Steps] t=62 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=explore_frontier/EXPLORE want=scouting for a base site stone_d=66 work=4 rocks=0
+[Steps] t=63 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=explore_frontier/EXPLORE want=scouting for a base site stone_d=69 work=4 rocks=0
+[Wickerbot] MISSION fact seen moonbase shard=surface
+[Wickerbot] TASK explore_frontier step cause=native action completed confirmed=1 action=EXPLORE run=8 target=- day=1
+[Wickerbot] TASK explore_frontier unavailable cause=no executable action confirmed=1 action=- run=8 target=- day=1
+[Steps] t=64 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=72 work=4 rocks=0
+[Steps] t=65 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=72 work=4 rocks=0
+[Steps] t=66 phase=stone stage=celestial_C001 focus=celestial_C003 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=72 work=4 rocks=0
+[Wickerbot] MISSION celestial celestial_C010 active skill=mission_step
+[Wickerbot] RELAY celestial celestial_C001 day=0 version=0.4.0
+[Steps] t=67 phase=stone stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=72 work=4 rocks=0
+[Steps] t=68 phase=stone stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:explore task=nil/nil want=scouting for a base site stone_d=72 work=4 rocks=0
+[Wickerbot] STEP celestial_C010#1 REPAIR need: needs moonrocknugget to REPAIR moonbase
+[Wickerbot] TASK explore_frontier resumed cause=no executable action confirmed=1 action=- run=8 target=- day=1
+[Steps] t=69 phase=stone stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:need task=explore_frontier/EXPLORE want=scouting for a base site stone_d=72 work=4 rocks=0
+[Steps] PASS seeing the Moon Stone meets C009 and activates C010 | stage=celestial_C010
+[Steps] PASS the step without its item acts on nothing and publishes a mission target | step=need target=1
+[Steps] AWAY set down d=45 sight=30
+[Steps] ROCK given rocks=1
+[Steps] t=70 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:need task=explore_frontier/EXPLORE want=scouting for a base site stone_d=39 work=4 rocks=1
+[Steps] t=71 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:need task=explore_frontier/EXPLORE want=scouting for a base site stone_d=34 work=4 rocks=1
+[Steps] t=72 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:need task=explore_frontier/EXPLORE want=scouting for a base site stone_d=28 work=4 rocks=1
+[Steps] t=73 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:need task=explore_frontier/EXPLORE want=scouting for a base site stone_d=23 work=4 rocks=1
+[Steps] t=74 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:need task=explore_frontier/EXPLORE want=scouting for a base site stone_d=19 work=4 rocks=1
+[Steps] t=75 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:need task=explore_frontier/EXPLORE want=scouting for a base site stone_d=15 work=4 rocks=1
+[Steps] t=76 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:need task=explore_frontier/EXPLORE want=scouting for a base site stone_d=13 work=4 rocks=1
+[Steps] t=77 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:need task=explore_frontier/EXPLORE want=scouting for a base site stone_d=14 work=4 rocks=1
+[Steps] t=78 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:need task=explore_frontier/EXPLORE want=scouting for a base site stone_d=18 work=4 rocks=1
+[Steps] t=79 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:need task=explore_frontier/EXPLORE want=scouting for a base site stone_d=22 work=4 rocks=1
+[Steps] t=80 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:need task=explore_frontier/EXPLORE want=scouting for a base site stone_d=27 work=4 rocks=1
+[Wickerbot] STEP celestial_C010#1 REPAIR walk: go to the moonbase seen earlier
+[Wickerbot] EXPLORE fail 1,0 walk failed
+[Wickerbot] TASK explore_frontier failed cause=timeout confirmed=1 action=EXPLORE run=8 target=- day=1
+[Wickerbot] FEEDBACK failed kind=explore_frontier order= book= action=EXPLORE target= reason=动作超时 / Action timed out
+[Wickerbot] DECIDE take settle_base from=explore_frontier reason=pickaxe | settle_base(t2 p0 cont) mission_step(t2 p0 no) craft_goal(t2 p0 no) explore_frontier(t2 p0 no)
+[Steps] t=81 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:walk task=nil/nil want=scouting for a base site stone_d=32 work=4 rocks=1
+[Wickerbot] DECIDE take mission_step from=settle_base reason=go to the moonbase seen earlier | settle_base(t2 p0 cont) mission_step(t2 p0) craft_goal(t2 p0) explore_frontier(t2 p0)
+[Wickerbot] TASK mission_step selected cause=go to the moonbase seen earlier confirmed=0 action=- run=9 target=- day=1
+[Steps] t=82 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:walk task=mission_step/STEP_WALK want=scouting for a base site stone_d=31 work=4 rocks=1
+[Steps] t=83 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:walk task=mission_step/STEP_WALK want=scouting for a base site stone_d=25 work=4 rocks=1
+[Steps] t=84 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:walk task=mission_step/STEP_WALK want=scouting for a base site stone_d=19 work=4 rocks=1
+[Steps] t=85 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:walk task=mission_step/STEP_WALK want=scouting for a base site stone_d=13 work=4 rocks=1
+[Steps] t=86 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:walk task=mission_step/STEP_WALK want=scouting for a base site stone_d=7 work=4 rocks=1
+[Wickerbot] STEP celestial_C010#1 REPAIR act: REPAIR moonbase
+[Wickerbot] TASK mission_step step cause=native action completed confirmed=1 action=STEP_WALK run=9 target=- day=1
+[Steps] t=87 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:act task=mission_step/STEP_REPAIR want=scouting for a base site stone_d=3 work=4 rocks=1
+[Steps] t=88 phase=repair stage=celestial_C010 focus=celestial_C010 status=active skill=mission_step step=1:act task=mission_step/STEP_REPAIR want=scouting for a base site stone_d=1 work=4 rocks=1
+[Wickerbot] STEP celestial_C010#1 REPAIR moonbase done=true
+[Wickerbot] MISSION celestial celestial_C011 unreadable
+[Wickerbot] RELAY celestial celestial_C010 day=0 version=0.4.0
+[Wickerbot] HOUSEWORK REPAIR moonbase succeeded
+[Wickerbot] TASK mission_step step cause=native action completed confirmed=2 action=STEP_REPAIR run=9 target=moonbase day=1
+[Wickerbot] TASK mission_step completed cause=goal observed confirmed=2 action=- run=9 target=- day=1
+[Wickerbot] DECIDE take settle_base from=mission_step reason=pickaxe | settle_base(t2 p0 cont) craft_goal(t2 p0 no) explore_frontier(t2 p0 no)
+[Steps] t=89 phase=repair stage=celestial_C011 focus=nil status=unreadable skill=nil step=nil:nil task=nil/nil want=scouting for a base site stone_d=1 work=6 rocks=0
+[Steps] PASS the vanilla REPAIR mended the stone | work 4 -> 6
+[Steps] PASS one Moon Rock was consumed | rocks=0
+[Steps] PASS the stone shows the repaired animation
+[Steps] PASS the repair component is gone, as vanilla removes it when whole
+[Steps] PASS the node's criterion advanced the line past C010 | stage=celestial_C011 step=nil reason=nil
+[Steps] PASS the work ran as the mission_step task
+[Steps] PASS out of sight, she first walked to the remembered place | from d=45
+[Steps] NOTE walked_to_remembered_place=true start_distance=45
+[Steps] RESULT pass checks=10
+[Steps] DONE
+LOG PASS MISSION fact seen moonbase shard=surface
+LOG PASS HOUSEWORK REPAIR moonbase succeeded
+LOG PASS STEP celestial_C010#1 REPAIR moonbase done=true
+LOG PASS RELAY celestial celestial_C010

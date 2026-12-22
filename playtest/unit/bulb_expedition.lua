@@ -15,7 +15,7 @@ function pt.__mul(a,n) return Vector3(a.x*n,a.y*n,a.z*n) end
 local now=0
 function GetTime() return now end
 ACTIONS={PICK={},MIGRATE={},MINE={},WALKTO={},EQUIP={}}
-TUNING={TOTAL_DAY_TIME=480,SEG_TIME=30,STACK_SIZE_SMALLITEM=40}
+TUNING={ROCKS_MINE=6,TOTAL_DAY_TIME=480,SEG_TIME=30,STACK_SIZE_SMALLITEM=40}
 local function ent(name,x,z)
     local e={prefab=name,pt=Vector3(x,0,z or 0),tags={},IsValid=yes,components={}}
     function e:GetPosition() return self.pt end
@@ -168,18 +168,29 @@ do
     local gate=ent("cave_entrance",19)
     local pick=ent("goldenpickaxe",0)
     local old=package.loaded.wicker_knowledge
+    local index,kit=package.loaded.wicker_material_index,package.loaded["robot/resource_kit"]
+    package.loaded["robot/resource_kit"]=nil
+    gate.components.workable={CanBeWorked=yes,GetWorkAction=function() return ACTIONS.MINE end}
+    pick.components.tool={}
+    h.materialSources={}
+    doer.components.inventory.CanAcceptCount=function() return 1 end
+    package.loaded.wicker_material_index={EachGroundTool=function(_,action,visit)
+        assert(action==ACTIONS.MINE)
+        visit(pick)
+    end}
     portals={gate}
     h.bulbPortalView=nil
     Exp.Remember(h,home)
     local plan=assert(Exp.Observe(h,surf))
     assert(h.bulbNeedsPick and plan.entity==gate)
-    package.loaded.wicker_knowledge={FindTool=function(_,action,where)
+    package.loaded.wicker_knowledge={ToolUsable=yes,ToolStats=function(_,item,action,where)
         assert(action==ACTIONS.MINE and where==gate)
-        return pick,false,true
+        assert(item==pick)
+        return {remaining=8,hits=6}
     end}
     local fetched
     h.pickup=function(_,item,needed,_,label)
-        assert(item==pick and needed() and label=="GET_TOOL")
+        assert(item==pick and needed() and label=="PREPARE_TRIP_TOOL")
         travel.connected=false
         assert(not needed(),"a disconnected shard cancels the pickup")
         travel.connected=true
@@ -189,6 +200,8 @@ do
     assert(Exp.Work(h,surf,plan) and fetched and not h.pending)
     h.pickup,travel.trip=nil,nil
     package.loaded.wicker_knowledge=old
+    package.loaded.wicker_material_index,package.loaded["robot/resource_kit"]=index,kit
+    h.materialSources,doer.components.inventory.CanAcceptCount=nil,nil
     gate.IsValid=no
     portals={entrance}
     Exp.Remember(h,home)

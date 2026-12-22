@@ -315,3 +315,28 @@ assert(Forage.ShelterRation(house,yes) and action.entity==shelterBush and action
     "pick reachable food during a lull at the shelter")
 daylight=3
 assert(not Forage.ShelterRation(house,yes),"avoid a food trip that would run past dusk")
+
+-- E05: dusk is daylight for a hungry resident. Before, only a starving one
+-- looked beyond 16 units at dusk, and nobody searched: she stood hungry
+-- through nearly half of every dusk (trial 2026-12-18).
+reset();world={}
+TheWorld.state.isday=false;TheWorld.state.isdusk=true
+local duskBush=bush(30)
+plan=assert(observe(),"at dusk a hungry resident still walks to a bush she can return from before night")
+assert(plan.entity==duskBush and plan.roundTrip<daylight)
+world={}
+plan=assert(observe());assert(plan.kind=="explore","and still searches around home at dusk")
+assert(Forage.Work(house,nil,plan) and action.validfn() and action.wickerStep=="SEARCH_HOME_FOOD",
+    "the search step itself is allowed at dusk")
+daylight=5;assert(not action.validfn(),"and stops when the walk home no longer fits before night")
+daylight=120
+TheWorld.state.isdusk=false;TheWorld.state.isnight=true
+assert(not action.validfn(),"never at night")
+TheWorld.state.isdusk=true;TheWorld.state.isnight=false
+daylight=Forage.DUSK_MARGIN-5
+assert(not observe(),"with less dusk left than the margin a merely hungry resident stays in")
+assert(house.forageBlocked=="no food in the lit range after dark","the refusal is named for the plan trace")
+hunger.current=20
+plan=assert(observe());assert(plan.kind=="explore","a starving one uses the dusk to the last safe step")
+daylight=15;assert(not observe(),"and never a step she cannot walk back before night")
+print("PASS dusk foraging: bushes and search by a hungry resident, the margin before night, and the named refusal")

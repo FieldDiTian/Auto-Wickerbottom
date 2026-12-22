@@ -59,17 +59,15 @@ function Driver.StartForaging(actor, home)
     -- Vanilla sends newcombattarget to the aggressor only. Spot a new
     -- approach between coarse heartbeats, before the first windup. The
     -- active director watches later swings on the creature itself.
-    local seen=setmetatable({},{__mode="k"})
+    local tracked={}
+    local encounter=require("robot/encounter")
     actor:DoPeriodicTask(4*FRAMES,function()
-        if actor.components.health:IsDead() then return end
-        local x,_,z=actor.Transform:GetWorldPosition()
-        local now=GetTime()
-        for _,v in ipairs(TheSim:FindEntities(x,0,z,14,{"_combat"},{"INLIMBO","player","playerghost"})) do
-            if v.components.combat and v.components.combat.target==actor and v.components.health and not v.components.health:IsDead() then
-                if not seen[v] or now-seen[v]>6*FRAMES then brain:WakeForDecision() end
-                seen[v]=now
-            end
+        local nearby={}
+        if not actor.components.health:IsDead() then
+            local x,_,z=actor.Transform:GetWorldPosition()
+            nearby=TheSim:FindEntities(x,0,z,14,{"_combat"},{"INLIMBO","player","playerghost"})
         end
+        encounter.Track(brain,tracked,nearby)
     end)
 end
 

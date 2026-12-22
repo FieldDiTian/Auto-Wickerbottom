@@ -61,6 +61,13 @@ local function allowed(s,item)
         or once and once.actor==s.actor and now()<once.expires
 end
 
+-- A pending question cannot authorize a new debit. Optional preparations
+-- yield until it settles. Previously approved products remain usable.
+function Permission.Waiting(h,item)
+    local s=resident(h)
+    return s~=nil and s._craftQuestion~=nil and not allowed(s,item)
+end
+
 function Permission.Blocked(h,recipe)
     local s=resident(h)
     if not s then return false end
@@ -70,6 +77,17 @@ function Permission.Blocked(h,recipe)
         timeout and timeout.day==TheWorld.state.cycles and timeout.order==s.playerOrderSerial or false
 end
 
+-- BufferBuild pays immediately. Retrying a paid placement must not
+-- consume ingredients or request permission again.
+function Permission.Buffer(h,r,canPay)
+    local builder=h.actor.components.builder
+    if builder:IsBuildBuffered(r.name) then return true end
+    if not canPay() or not Permission.Check(h,r) then return false end
+    builder:BufferBuild(r.name)
+    require("robot/perception").Bump()
+    return builder:IsBuildBuffered(r.name)
+end
+
 function Permission.Check(h,recipe)
     local s=resident(h)
     if not s then return true end
@@ -77,6 +95,10 @@ function Permission.Check(h,recipe)
     local item=product(recipe)
     if Permission.Blocked(h,recipe) then return false end
     if allowed(s,item) then return true end
+    -- Only an explicitly independent offline player can decide without a
+    -- Guide. This transient role is never inferred from an empty server.
+    if s.soloPlayer and TheNet:IsDedicatedOfflineCluster() and #GetPlayerClientTable()==0
+        and not s.playerOrder and not s._craftQuestion then return true end
     local q=s._craftQuestion
     if not q then
         s.craftSerial=(s.craftSerial or 0)+1

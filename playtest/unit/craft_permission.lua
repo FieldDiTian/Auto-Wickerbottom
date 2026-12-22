@@ -50,6 +50,9 @@ local h={actor=a}
 assert(policy.Check({actor=p},{name="torch"}))
 assert(not builder:DoBuild("eye_recipe") and paid==0 and shown[1]:find("眼球伞"))
 local first=s._craftQuestion.id
+assert(policy.Waiting(h,"eyebrellahat") and policy.Waiting(h,"torch"))
+s.craftPermissions={axe=1}
+assert(not policy.Waiting(h,"axe") and not policy.Waiting({actor=p},"axe"))
 assert(not builder:DoBuild("torch") and #shown==1)
 say("1","another")
 say("1",nil,true)
@@ -89,9 +92,19 @@ clock=220;s._craftQuestion.timer.tick()
 assert(not s._craftQuestion and paid==4)
 function a:GetSaveRecord() return {prefab=self.prefab},{} end
 package.loaded.wicker_resources.SavePigWaits=function() return {},{} end
+s.soloPlayer=true
+TheNet={IsDedicatedOfflineCluster=yes}
+local clients={}
+function GetPlayerClientTable() return clients end
+assert(builder:DoBuild("pickaxe") and not s._craftQuestion)
+assert(not builder:DoBuild("torch"),"explicit denial still applies")
+clients[1]=p
+assert(not builder:DoBuild("shovel") and s._craftQuestion)
+say("3")
 local saved=s:OnSave()
 local restored=require("components/wicker_survivor")(TheWorld)
 restored:OnLoad(saved)
 assert(restored.craftPermissions.eyebrellahat==1 and restored.craftPermissions.torch==3)
+assert(not restored.soloPlayer)
 assert(not restored._craftQuestion and not restored._craftOnce and restored.craftSerial==s.craftSerial)
 print("PASS public chat, per-product permissions, single-use receipts, timers and world save round trip")

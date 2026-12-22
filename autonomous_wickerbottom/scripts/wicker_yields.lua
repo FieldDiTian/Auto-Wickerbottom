@@ -69,6 +69,36 @@ function Yields.Describe(v)
     return require("robot/causes").Apply(v,rows)
 end
 
+-- Shared by the workload estimate and the worker's final site check.
+-- A random extra is never a guaranteed completion of a material deficit.
+function Yields.Outputs(v,action)
+    local out={}
+    for _,row in ipairs(Yields.Describe(v)) do
+        if row.action==action and row.ready and not row.conditional and row.minimum>0 then
+            out[row.product]=row.minimum
+        end
+    end
+    return out
+end
+
+-- Pick the reason to work this site from products it actually yields.
+-- Prefer a higher priority deficit, then the greatest useful quantity.
+function Yields.Product(v,action,need)
+    local best,score,amount
+    for name,n in pairs(Yields.Outputs(v,action)) do
+        local missing,priority=need(name)
+        if missing and missing>0 then
+            local useful=math.min(missing,n)
+            priority=priority or 0
+            if not best or priority>score or priority==score and
+                (useful>amount or useful==amount and name<best) then
+                best,score,amount=name,priority,useful
+            end
+        end
+    end
+    return best,amount
+end
+
 local function wildWork(h,v,name)
     if not h.materialHome or v:GetPosition():DistSq(h.materialHome)<=28^2 or v:HasOneOfTags("structure","wall","DECOR",
         "player","farm_plant","stump","burnt","playerowned","planted","irreplaceable","event_trigger") then return false end

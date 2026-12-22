@@ -21,8 +21,8 @@ function GetTime()return 0 end
 EQUIPSLOTS={HEAD="head",HANDS="hand",BODY="body"}
 SEASONS={SUMMER="summer",WINTER="winter"}
 ACTIONS={EQUIP={}}
-TUNING={SEG_TIME=30,TOTAL_DAY_TIME=480,INSULATION_SMALL=60,INSULATION_MED=120}
-TheWorld={state={temperature=-15,isday=true},HasTag=no,Pathfinder={IsClear=yes}}
+TUNING={NIGHT_SEGS_DEFAULT=2,DUSK_SEGS_DEFAULT=4,DAY_SEGS_DEFAULT=10,SEG_TIME=30,TOTAL_DAY_TIME=480,INSULATION_SMALL=60,INSULATION_MED=120}
+TheWorld={components={},state={temperature=-15,isday=true},HasTag=no,Pathfinder={IsClear=yes}}
 function GetTemperatureAtXZ(x) return x>50 and (TheWorld.state.override or TheWorld.state.temperature) or TheWorld.state.temperature end
 local sources={}
 TheSim={GetLightAtPoint=function() return 1 end,FindEntities=function()local result={};for _,v in ipairs(sources) do result[#result+1]=v end;return result end}
@@ -93,7 +93,7 @@ assert(not Climate.Trip(h,home,80),"native insulation now covers the round trip"
 coat.components.fueled.currentfuel=4
 assert(Climate.Trip(h,home,80),"near-empty clothing does not last until return")
 local fire=entity("firepit",16)
-fire.components.heater={GetHeat=function()return 85 end,IsExothermic=yes,GetHeatRadiusCutoff=function()return 10 end}
+fire.components.heater={GetHeat=function()return 85 end,IsExothermic=yes,IsEndothermic=no,GetHeatRadiusCutoff=function()return 10 end}
 sources={fire}
 assert(Climate.Work(h,home,winter,no) and issued.source==fire and issued.p.x<16 and issued.valid())
 for _,name in ipairs({"dragonflyfurnace","stafflight"}) do
@@ -113,7 +113,7 @@ nearbyFurnace.components.propagator={spreading=true,damages=true,damagerange=5}
 t.current,t.rate=82,-.01
 assert(not Climate.StationaryHeater(nearbyFurnace) and Climate.LeaveExposure(h,true) and issued.valid(),"escape a harmful heater even at a hot equilibrium")
 local iceFire=entity("coldfirepit",1)
-iceFire.components.heater={GetHeat=function() return -25 end,IsEndothermic=yes,GetHeatRadiusCutoff=function() return 8 end}
+iceFire.components.heater={GetHeat=function() return -25 end,IsEndothermic=yes,IsExothermic=no,GetHeatRadiusCutoff=function() return 8 end}
 t.current=-1;sources={iceFire}
 assert(Climate.LeaveExposure(h,false) and issued.p:Dist(iceFire:GetPosition())>8 and issued.valid())
 slots.head=nil;sources={}
@@ -131,7 +131,7 @@ stone.components.heater={GetCarriedHeat=function()return -10,3 end,IsEndothermic
 bag[1]=stone
 assert(not Climate.Trip(h,home,60) and Climate.Trip(h,home,420),"a chilled stone helps until it warms")
 bag={};local cool=entity("coldfirepit",12)
-cool.components.heater={GetHeat=function()return -30 end,IsEndothermic=yes,GetHeatRadiusCutoff=function()return 8 end}
+cool.components.heater={GetHeat=function()return -30 end,IsEndothermic=yes,IsExothermic=no,GetHeatRadiusCutoff=function()return 8 end}
 sources={cool}
 assert(Climate.Work(h,home,summer,no) and issued.source==cool and issued.valid())
 pos=issued.p
@@ -329,6 +329,7 @@ local buffered,spent=false,0
 a.components.builder={
     IsBuildBuffered=function(_,name) return name=="campfire" and buffered end,
     KnowsRecipe=function(_,recipe) return recipe==campRecipe end,
+    HasIngredients=function(_,recipe) return recipe==campRecipe end,
     BufferBuild=function(_,name) assert(name=="campfire"); buffered=true;spent=spent+1 end,
 }
 local kitPlan={kind="fetch",prefab="log",total=2}

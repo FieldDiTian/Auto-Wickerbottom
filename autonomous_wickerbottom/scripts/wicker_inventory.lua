@@ -79,6 +79,26 @@ local Use=require("wicker_item_use")
 local function protect(h,rows)
     local need,toolKept={},{}
     local needPick=h.bulbNeedsPick and ACTIONS.MINE
+    local work=h.carryWork
+    local wanted={}
+    if work and work.world==TheWorld and work.actor==h.actor and work.home==h.materialHome and GetTime()<work.expires then
+        for action in pairs(work.actions) do wanted[action]=true end
+    end
+    -- Equipment satisfies a capability first. Otherwise keep the best
+    -- working copy in the pack and allow storage of redundant copies.
+    local function fulfill(item)
+        local c=item.components
+        if not next(wanted) or item:HasTag("usesdepleted") then return false end
+        local used=false
+        for action in pairs(wanted) do
+            if action=="TILL" and c.farmtiller or c.tool and c.tool.CanDoAction and ACTIONS[action]
+                and c.tool:CanDoAction(ACTIONS[action]) then
+                wanted[action]=nil
+                used=true
+            end
+        end
+        return used
+    end
     local torches,otherLight=0,false
     local function observeLight(item)
         if lights[item.prefab] and (not item.components.fueled or not item.components.fueled:IsEmpty()) then
@@ -107,6 +127,7 @@ local function protect(h,rows)
     for id,n in pairs(require("wicker_cook_job").Planned(h)) do if n>0 then hold(id,n) end end
     for _,item in pairs(h.actor.components.inventory.equipslots) do
         observeLight(item)
+        fulfill(item)
         if item.components.tool then toolKept[item.prefab]=true end
         if needPick and item.components.tool and item.components.tool:CanDoAction(needPick) then needPick=nil end
         if require("wicker_light_gear").Refillable(item) then hold("lightbulb",2) end
@@ -129,8 +150,10 @@ local function protect(h,rows)
             elseif not TheWorld.state.iswinter then value=c.fueled and c.fueled:GetPercent() or 0 end
             if not stone or value>thermalValue then stone,thermalValue=r,value end
         end
-        if needPick and c.tool and c.tool:CanDoAction(needPick) and not item:HasTag("usesdepleted") then
-            r.keep,toolKept[r.id],needPick=r.n,true,nil
+        local picked=needPick and c.tool and c.tool:CanDoAction(needPick) and not item:HasTag("usesdepleted")
+        if fulfill(item) or picked then
+            r.keep,toolKept[r.id]=r.n,true
+            if picked then needPick=nil end
         elseif lights[r.id] or c.book or item:HasTag("irreplaceable") or c.inventoryitem.canonlygoinpocket
             or h.waterOutbound and h.waterOutbound.can==item or h.waterReturn and h.waterReturn.item==item then r.keep=r.n
         elseif c.tool or c.equippable and not c.healer and not c.container then
@@ -307,11 +330,12 @@ end
 
 local function saltbox(store) return store.prefab=="saltbox" or store:HasTag("saltbox") end
 
-local function destination(h,item,count,filter)
+local function destination(h,item,count,filter,options)
     if not filter and item.prefab=="ice" and h.crystalIce then filter="icebox" end
     local food,isSeed=preservedFood(item),seed(item)
     local category=Storage.Category(item)
     local best,quantity,rank,total=nil,0,-1,0
+    local rows=options or {}
     local bestCost,bestStack,bestTotal,bestKin=math.huge,0,0,0
     for _,store in ipairs(h.stores or {}) do
         local c=usable(h,store)
@@ -319,6 +343,13 @@ local function destination(h,item,count,filter)
             or filter=="salt" and saltbox(store) or filter=="ordinary" and not saltbox(store)
             or filter=="icebox" and store.prefab=="icebox"
         local n=c and allowed and room(c,item,count) or 0
+        -- Discard unlit routes before ranking storage classes. An already
+        -- owned lamp remains a valid prerequisite for atContainer.
+        local state=TheWorld and TheWorld.state
+        if n>0 and h.context and h.context.world and state and (state.isnight or state.isdusk) then
+            local access,lamp=require("wicker_dark").WorkAccess(h.actor,store)
+            if not access and not lamp then n=0 end
+        end
         if n>0 and item.prefab=="rock_avocado_fruit_ripe" and saltbox(store) then
             local _,space=require("wicker_saltbox").Slot(c,item)
             n=math.min(n,space)
@@ -331,7 +362,10 @@ local function destination(h,item,count,filter)
                 elseif store.prefab=="icebox" or store:HasTag("fridge") then priority=1 end
             end
             total=total+n
-            -- Keep the existing cold-storage rules for perishables.
+            local stack,same,kin=grouping(c,item,category)
+            rows[#rows+1]={entity=store,count=n,rank=priority,stack=stack,same=same,kin=kin,
+                handling=accessCost(h,store)}
+            -- Preview only. Live allocation below uses all matching stores.
             if priority>=rank then
                 local largest,same,kin=grouping(c,item,category)
                 local cost=accessCost(h,store)
@@ -348,6 +382,11 @@ local function destination(h,item,count,filter)
                 end
             end
         end
+    end
+    if not options and #rows>1 and h.context and h.context.world then
+        local pick=require("robot/haul").Destination(h,h.context,item,rows)
+        if not pick then return nil,0,total,rank end
+        return pick.entity,pick.count,total,pick.rank
     end
     return best,quantity,total,rank
 end
@@ -398,6 +437,12 @@ function Storage.Put(h,src,slot,item,store,n)
     local _,after=inv:Has(id,1)
     local moved=before-after
     if moved<=0 or countIn(c,id)-stored~=moved then return 0 end
+    if h.resourceDelivery then
+        local delivered=require("robot/resource_delivery").Stored(h,TheWorld,id,moved,store.GUID,GetTime())
+        if delivered then
+            require("wicker_recorder").Note("resource_stored",{product=id,units=delivered,store=store.GUID})
+        end
+    end
     if order then Delivery.Confirm(h,order,moved)
     else PigClaims.Stored(h,id,moved) end
     return moved

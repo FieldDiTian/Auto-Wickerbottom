@@ -1,3 +1,4 @@
+local Spend=require("robot/resource_spend")
 -- Native soil uses formula, compost, manure (in that order). Keep the three
 -- components separate: another eight points of manure cannot replace compost.
 local Nutrients={}
@@ -64,8 +65,10 @@ local function charges(item)
 end
 
 local function supplies(h)
-    local byName,all={},{}
+    local byName,all,seen={},{},{}
     local function add(item,held)
+        if seen[item] then return end
+        seen[item]=true
         local f=item.components.fertilizer
         if not item:IsValid() or not f or not f.nutrients or not item.components.deployable or
             not item:HasTag("tile_deploy") or not nonempty(f.nutrients) then return end
@@ -87,7 +90,7 @@ local function supplies(h)
         end)
         local n=0
         for _,r in ipairs(rows) do n=n+r.units end
-        local spare=math.max(0,n-h:reserved(name))
+        local spare=math.max(0,n-Spend.Hold(h,name))
         -- Reserve whole items across their stacks. Use partly spent buckets first.
         for _,r in ipairs(rows) do
             local free=math.min(spare,r.units)
@@ -119,12 +122,16 @@ local function match(remaining,r)
     return gain,waste
 end
 
-function Nutrients.Best(h,tile,crops)
+function Nutrients.Best(h,tile,crops,rows)
     local missing=Nutrients.Shortfall(tile,crops)
     if not nonempty(missing) then return nil,false end
     local best,bestGain,bestWaste=nil,0,math.huge
     for _,r in ipairs(supplies(h)) do
         local gain,waste=match(missing,r)
+        if rows and h:available(r.item) and gain>0 then
+            r.gain,r.waste=gain,waste
+            rows[#rows+1]=r
+        end
         if h:available(r.item) and gain>0 and (gain>bestGain or gain==bestGain and
             (waste<bestWaste or waste==bestWaste and (r.held and not best.held or r.held==best.held and r.item.GUID<best.item.GUID))) then
             best,bestGain,bestWaste=r,gain,waste
@@ -151,12 +158,19 @@ end
 -- plots: the beds this work covers, {tile=,crops=} each; defaults to the
 -- household farm.
 function Nutrients.Apply(h,tile,onApplied,markedCrops,plots)
-    local best=Nutrients.Best(h,tile,markedCrops and markedCrops())
+    local rows=h.context and h.context.world and {}
+    local best,status=Nutrients.Best(h,tile,markedCrops and markedCrops(),rows)
+    if rows and best then
+        best,status=require("robot/field").Dose(h,h.context,tile,rows)
+        if status=="budget" then return "continue" end
+    end
     if not best then return false end
     local item=best.item
     local function chosen()
-        local fresh=Nutrients.Best(h,tile,markedCrops and markedCrops())
-        return fresh and fresh.item==item
+        local options={}
+        Nutrients.Best(h,tile,markedCrops and markedCrops(),options)
+        for _,r in ipairs(options) do if r.item==item and r.held==best.held then return true end end
+        return false
     end
     if not best.held then
         if not plots then

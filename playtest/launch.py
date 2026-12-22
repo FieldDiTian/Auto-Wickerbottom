@@ -34,25 +34,20 @@ def scenario_command(name):
 
 
 def installed_game():
-    if "DST_APP" in os.environ:
-        candidates = [Path(os.environ["DST_APP"]).expanduser()]
-    else:
-        libraries = [STEAM]
-        config = STEAM / "steamapps/libraryfolders.vdf"
-        if config.exists():
-            libraries.extend(Path(p) for p in re.findall(r'"path"\s+"([^"]+)"', config.read_text()))
-        candidates = [p / "steamapps/common/Don't Starve Together/dontstarve_steam.app" for p in libraries]
-    for app in candidates:
-        if all((app / "Contents/MacOS" / exe).is_file() for exe in (GAME, DEDICATED)):
-            return app.resolve()
-    raise RuntimeError("找不到 Steam 游戏和专用服。Set DST_APP to the installed game .app.")
+    app = Path.home() / "Library/Application Support/DST-Test/DST-Test.app"
+    requested = Path(os.environ.get("DST_APP", str(app))).expanduser().resolve()
+    if requested != app or app.resolve() != app or (app / "Contents/mods").resolve() != app / "Contents/mods":
+        raise RuntimeError("Only the isolated DST-Test copy is allowed.")
+    if not all((app / "Contents/MacOS" / exe).is_file() for exe in (GAME, DEDICATED)):
+        raise RuntimeError(f"Missing isolated game: {app}")
+    return app
 
 
 def free_port(exclude=(), locks=None, cache=None, *, use_requested=True, span=3):
     requested = os.environ.get("DST_TEST_PORT") if use_requested else None
-    if requested and (not requested.isdigit() or not 10998 <= int(requested) <= 11018):
-        raise RuntimeError("DST_TEST_PORT must be between 10998 and 11018.")
-    for port in ([int(requested)] if requested else [11013, 11016, *range(10998, 11019)]):
+    if requested and (not requested.isdigit() or not 11000 <= int(requested) <= 11018):
+        raise RuntimeError("DST_TEST_PORT must be between 11000 and 11018.")
+    for port in ([int(requested)] if requested else [11013, 11016, *range(11000, 11019)]):
         ports = range(port, port + span)
         if any(p in exclude for p in ports):
             continue
@@ -206,8 +201,13 @@ def dedicated_bundle(app, run):
     private = run / "WickerDedicated.app/Contents"
     (private / "MacOS").mkdir(parents=True)
     (private / "mods").mkdir()
-    for directory in ("Library", "Resources"):
-        (private / directory).symlink_to(contents / directory, target_is_directory=True)
+    (private / "Resources").symlink_to(contents / "Resources", target_is_directory=True)
+    # The private headless app has a different signing identity. Keep
+    # matching local copies of its dependencies. Never sign a Steam link.
+    libraries = private / "Library"
+    shutil.copytree(contents / "Library", libraries, symlinks=False)
+    for library in libraries.glob("*.dylib"):
+        subprocess.run(["codesign", "--force", "--sign", "-", str(library)], check=True)
     # DST resolves ../mods from data. Share the assets inside that directory.
     (private / "data").mkdir()
     for source in (contents / "data").iterdir():
@@ -332,6 +332,8 @@ def register_observer(server, process, log, marker, ticket):
 
 
 def join(stack, server, app, run, profile, port, cluster, survivor, reconnect=False, allow_saved=False, manual=False):
+    if subprocess.run(["pgrep", "-f", r"^.*[/]steamapps/common/Don't Starve Together/.*[/]dontstarve_steam( |$)"]).returncode == 0:
+        raise RuntimeError("Steam game running. Use --headless to avoid a second Steam client.")
     # The guide uses a networked prefab and client action picker. A raw local
     # server mod has no Workshop ID from which Steam could fetch this copy.
     source = PROJECT / "autonomous_wickerbottom"
@@ -514,7 +516,7 @@ def launch(opts):
             print(f"已加载独立副本 / Loaded snapshot  {session}/{generation}")
         if opts.real_home:
             send_script(server, (PROJECT / "playtest/training/resident.lua").read_text())
-        profile = observer_profile(run)
+        profile = None if opts.headless else observer_profile(run)
         if opts.headless:
             # Servers and console only: she keeps house without a player, and
             # c LUA lines reach the master shard.

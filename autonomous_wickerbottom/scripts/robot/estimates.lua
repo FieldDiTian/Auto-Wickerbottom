@@ -23,7 +23,7 @@ function Estimates.Cost(model,key,seconds,point)
     return duration+12*risk+hazard
 end
 function Estimates.Record(model,key,event,seconds,point)
-    if not key or not model or not model.RecordMetric then return end
+    if not key or not model or model.enabled==false or not model.RecordMetric then return end
     if event=="intervention" or event=="interrupted" then
         model:RecordMetric(key,event,1)
         return

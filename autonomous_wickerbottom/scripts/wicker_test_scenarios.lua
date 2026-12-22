@@ -107,6 +107,7 @@ local function pursue(r,pos)
     local e=SpawnPrefab("spider_warrior")
     e.Physics:Teleport(p:Get())
     e.entity:SetCanSleep(false)
+    e._wickerHold=true
     r.enemy=e
     e.components.combat:SetTarget(r.actor)
     log(r,"PURSUIT","native spider_warrior target="..tostring(e.components.combat.target==r.actor))

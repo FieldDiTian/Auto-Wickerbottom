@@ -26,6 +26,10 @@ local dest=Vector3(25,0,0)
 local old={x=25,z=0,user="issuer"}
 local owner={moveOrder=old}
 assert(Boat.Step(h,old,dest) and sent.action=="ROW" and not sleep)
+assert(sent.validfn())
+oar.components.finiteuses={GetUses=function() return 0 end}
+assert(not sent.validfn(),"a depleted oar cannot submit another stroke")
+oar.components.finiteuses=nil
 local runtime=Move.Runtime(old).boat
 runtime.landing=Vector3(-20,0,0)
 runtime.detourUntil=100

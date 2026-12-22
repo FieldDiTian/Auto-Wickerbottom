@@ -319,12 +319,12 @@ assert(issued[#issued].kind=="battle")
 -- Both tile actions require a point, neither sends a mode toggle.
 do
     local menu=wheel.items[slot.battle].nestedwheel.items
-    assert(#menu==3,"prepare, hold and hunt")
-    for _,i in ipairs({2,3}) do
+    assert(#menu==7,"prepare, hold, hunt, two summons and two multi-night hunts")
+    for i=2,#menu do
         local before=#rpcs
         choose(slot.battle,i)
         assert(pc:IsAOETargeting() and #rpcs==before)
-        assert(aoe:GetRange()>1000)
+        if i<=3 then assert(aoe:GetRange()>1000) else assert(aoe:GetRange()>0) end
         pc:CancelAOETargeting()
     end
 end

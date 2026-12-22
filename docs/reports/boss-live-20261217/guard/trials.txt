@@ -1,0 +1,227 @@
+## deerclops_71249110
+World generated on build 768513 with save version: 5.27, using seed: 71249110
+[Champion] ARENA deerclops dusk surface winter dusk -20.00 -560.00
+[Champion] FIELD target 116688.00 deerclops 4000.00 true
+[Champion] PHASE 1.00 1.00 deerclops 0 hp=125
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 3932.00 true 4.53
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 3864.00 true 5.00
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 3796.00 true 5.47
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 3728.00 true 8.87
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 3660.00 true 9.33
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 3592.00 true 12.93
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 3524.00 true 13.40
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 3456.00 true 13.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=20 action=DUEL_TEMP run=2 target=firenettles_dried day=1
+[Champion] WARMING 16.53 true 8.54
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 3388.00 true 17.80
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 3320.00 true 18.27
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 3252.00 true 21.33
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 3184.00 true 25.57
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 3116.00 true 29.27
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 3048.00 true 29.73
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 2980.00 true 30.20
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 2912.00 true 33.60
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 2844.00 true 34.07
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 2776.00 true 34.53
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 2708.00 true 37.87
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 2640.00 true 38.33
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 2572.00 true 42.37
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 2504.00 true 42.83
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 2436.00 true 43.30
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 2368.00 true 46.37
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 2300.00 true 50.17
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 2232.00 true 50.63
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 2164.00 true 51.10
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 2096.00 true 54.50
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 2028.00 true 54.97
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 1960.00 true 55.43
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 1892.00 true 58.80
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 1824.00 true 62.67
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 1756.00 true 63.13
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 1688.00 true 66.77
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 1620.00 true 67.23
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 1552.00 true 67.70
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 1484.00 true 71.10
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 1416.00 true 71.57
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 1348.00 true 72.03
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 1280.00 true 75.43
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 1212.00 true 75.90
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 1144.00 true 79.57
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 1076.00 true 80.03
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 1008.00 true 83.67
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 940.00 true 84.13
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 872.00 true 84.60
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 804.00 true 88.00
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 736.00 true 88.47
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 668.00 true 92.57
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 600.00 true 93.03
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 532.00 true 96.47
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 464.00 true 96.93
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 396.00 true 97.40
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 328.00 true 100.83
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 260.00 true 105.10
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 192.00 true 109.03
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 124.00 true 113.13
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 56.00 true 116.87
+[Champion] FIELD death 116688.00 true 117.33
+[Champion] FIELD damage 116688.00 wickerbottom -68.00 0.00 true 117.33
+[Champion] WEAPONS nightsword:59
+[Champion] TRIAL 1.00 boss=deerclops arena=surface scene=dusk surface_full=true surface_fatal=true surface_hits=59 surface_other=0 hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=117.3 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=winter phase_start=dusk phase_end=night precipitation=false defeated=1 required=1 resets=0 adds=false temp_min=8 temp_max=61 outcome=win phase=1 time=117 hp_lost=3 lowest=122 temp_meals=0 food_used=1 food_delta=1 healed=0 book_uses_delta=0 dark=false   worn= kit=hambat,nightsword,armorruins,ruinshat,armorruins,ruinshat,cane,minerhat books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=117s/hp3/hits0/given59 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=firenettles_dried:3 commit=nil commit_end=nil insert=nil stomps=0 dealt=nightsword:59/4012 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_TEMP,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source bed570718dd936f2bd117105fef18cdee77f495c6559367cbc117c80ceb87e74
+Audit win
+
+## deerclops_108358509
+World generated on build 768513 with save version: 5.27, using seed: 108358509
+[Champion] ARENA deerclops rocks surface winter day 86.00 -309.00
+[Champion] FIELD target 116546.00 deerclops 4000.00 true
+[Champion] PHASE 1.00 1.00 deerclops 0 hp=125
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 3932.00 true 4.63
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 3864.00 true 5.10
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 3796.00 true 5.57
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 3728.00 true 9.37
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 3660.00 true 9.83
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 3592.00 true 13.30
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 3524.00 true 13.77
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 3456.00 true 14.23
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 3388.00 true 14.70
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 3320.00 true 18.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=26 action=DUEL_TEMP run=3 target=firenettles_dried day=1
+[Champion] WARMING 21.13 true 7.67
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 3252.00 true 22.23
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 3184.00 true 22.70
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 3116.00 true 23.17
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 3048.00 true 26.53
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 2980.00 true 30.33
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 2912.00 true 30.80
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 2844.00 true 31.27
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 2776.00 true 34.70
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 2708.00 true 35.17
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 2640.00 true 35.63
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 2572.00 true 38.97
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 2504.00 true 39.43
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 2436.00 true 43.07
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 2368.00 true 43.53
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 2300.00 true 44.00
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 2232.00 true 47.40
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 2164.00 true 47.87
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 2096.00 true 48.33
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 2028.00 true 51.73
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 1960.00 true 55.87
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 1892.00 true 56.33
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 1824.00 true 56.80
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 1756.00 true 59.87
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 1688.00 true 63.97
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 1620.00 true 64.43
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 1552.00 true 68.40
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 1484.00 true 68.87
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 1416.00 true 69.33
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 1348.00 true 72.37
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 1280.00 true 72.83
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 1212.00 true 76.50
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 1144.00 true 76.97
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 1076.00 true 77.43
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 1008.00 true 80.87
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 940.00 true 81.33
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 872.00 true 81.80
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 804.00 true 85.17
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 736.00 true 85.63
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 668.00 true 89.53
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 600.00 true 90.00
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 532.00 true 90.47
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 464.00 true 93.57
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 396.00 true 97.40
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 328.00 true 97.87
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 260.00 true 98.33
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 192.00 true 101.77
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 124.00 true 102.23
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 56.00 true 106.30
+[Champion] FIELD death 116546.00 true 106.77
+[Champion] FIELD damage 116546.00 wickerbottom -68.00 0.00 true 106.77
+[Champion] WEAPONS nightsword:59
+[Champion] TRIAL 1.00 boss=deerclops arena=surface scene=rocks surface_full=true surface_fatal=true surface_hits=59 surface_other=0 hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=106.8 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=winter phase_start=day phase_end=day precipitation=false defeated=1 required=1 resets=0 adds=false temp_min=7 temp_max=67 outcome=win phase=1 time=107 hp_lost=3 lowest=122 temp_meals=0 food_used=1 food_delta=1 healed=0 book_uses_delta=0 dark=false   worn= kit=hambat,nightsword,armorruins,ruinshat,armorruins,ruinshat,cane,minerhat books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=107s/hp3/hits0/given59 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=firenettles_dried:3 commit=nil commit_end=nil insert=nil stomps=0 dealt=nightsword:59/4012 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_TEMP,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=1
+[Champion] DONE
+Source bed570718dd936f2bd117105fef18cdee77f495c6559367cbc117c80ceb87e74
+Audit win
+
+## deerclops_148935791
+World generated on build 768513 with save version: 5.27, using seed: 148935791
+[Champion] ARENA deerclops adds surface winter day 208.00 221.00
+[Champion] FIELD target 114719.00 deerclops 4000.00 true
+[Champion] PHASE 1.00 1.00 deerclops 0 hp=125
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 3932.00 true 4.40
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 3864.00 true 4.87
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 3796.00 true 8.87
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 3728.00 true 9.33
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 3660.00 true 9.80
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 3592.00 true 10.27
+[Champion] GUARD target 12.00 wickerbottom
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 3524.00 true 13.80
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 3456.00 true 14.27
+[Champion] HIT t=14.90 hound attack d=1.0  her=run act=DUEL_DODGE weapon=nil hp=123
+[Champion] GUARD dropped 15.13 attack 82.00
+[Champion] GUARD target 16.10 wickerbottom
+[Champion] GUARD hound 114796.00 false 16.47 deerclops
+[Champion] GUARD target 16.47 deerclops
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 3388.00 true 17.87
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 3320.00 true 18.33
+[Champion] WARMING 21.00 true 7.69
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=27 action=DUEL_TEMP run=3 target=firenettles_dried day=1
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 3252.00 true 22.10
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 3184.00 true 22.57
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 3116.00 true 23.03
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 3048.00 true 26.37
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 2980.00 true 26.83
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 2912.00 true 27.30
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 2844.00 true 27.77
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 2776.00 true 30.60
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 2708.00 true 31.07
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 2640.00 true 34.67
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 2572.00 true 35.13
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 2504.00 true 35.60
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 2436.00 true 39.17
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 2368.00 true 39.63
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 2300.00 true 40.10
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 2232.00 true 43.13
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 2164.00 true 43.60
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 2096.00 true 44.07
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 2028.00 true 47.40
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 1960.00 true 47.87
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 1892.00 true 51.50
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 1824.00 true 51.97
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 1756.00 true 52.43
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 1688.00 true 55.83
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 1620.00 true 56.30
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 1552.00 true 56.77
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 1484.00 true 60.20
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 1416.00 true 64.43
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 1348.00 true 64.90
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 1280.00 true 68.37
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 1212.00 true 72.43
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 1144.00 true 72.90
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 1076.00 true 76.97
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 1008.00 true 77.43
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 940.00 true 80.90
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 872.00 true 81.37
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 804.00 true 81.83
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 736.00 true 85.27
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 668.00 true 85.73
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 600.00 true 89.33
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 532.00 true 89.80
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 464.00 true 90.27
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 396.00 true 93.70
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 328.00 true 98.07
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 260.00 true 101.83
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 192.00 true 102.30
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 124.00 true 102.77
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 56.00 true 106.17
+[Champion] FIELD death 114719.00 true 106.63
+[Champion] FIELD damage 114719.00 wickerbottom -68.00 0.00 true 106.63
+[Champion] WEAPONS nightsword:60
+[Champion] TRIAL 1.00 boss=deerclops arena=surface scene=adds surface_full=true surface_fatal=true surface_hits=59 surface_other=0 hunt_marked=false hunt_kills=0 native_room=false own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=106.6 shore_sample=- dark_without_helm=false helm_protection=false native_atrium=false season=winter phase_start=day phase_end=day precipitation=false defeated=1 required=1 resets=0 adds=true temp_min=7 temp_max=67 outcome=unconfirmed_guard phase=1 time=107 hp_lost=5 lowest=120 temp_meals=0 food_used=1 food_delta=1 healed=0 book_uses_delta=0 dark=false guard_own=false  worn= kit=hambat,nightsword,armorruins,ruinshat,armorruins,ruinshat,cane,minerhat books=book_sleep start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=0 phases=p1=107s/hp5/hits1/given59 fossil_deploy=false fossil_repairs=0 fossil_heart=false resurrect=false stalker_attack=false stalker_last_hit=false fossil_drops=0 fossil_recovered=false lost_by=firenettles_dried:3,hound/attack:2 commit=nil commit_end=nil insert=nil stomps=0 dealt=nightsword:59/4012 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_MINION,DUEL_STRIKE,DUEL_TEMP,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=0
+[Champion] DONE
+Source bed570718dd936f2bd117105fef18cdee77f495c6559367cbc117c80ceb87e74
+Audit unconfirmed_guard

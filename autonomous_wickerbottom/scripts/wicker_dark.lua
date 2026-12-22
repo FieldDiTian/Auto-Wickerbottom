@@ -219,7 +219,7 @@ function Dark.WalkToLight(house,within)
     end
 end
 
-function Dark.NearbyLamp(h,seconds,stayLit,limit,needed,daylight)
+function Dark.NearbyLamp(h,seconds,stayLit,limit,needed,daylight,offer,selected)
     if needed and not needed() then return end
     local actor,inv=h.actor,h.actor.components.inventory
     local p=actor:GetPosition()
@@ -249,7 +249,10 @@ function Dark.NearbyLamp(h,seconds,stayLit,limit,needed,daylight)
             local function free()
                 return usable(v) and require("wicker_gear_claims").Unclaimed(h,v) and reachable(actor,v:GetPosition(),stayLit)
             end
-            if free() and h:pickup(v,free) then return true end
+            if free() then
+                if offer then offer(v,v,"PICKUP")
+                elseif (not selected or selected==v) and h:pickup(v,free) then return true end
+            end
         elseif storage[v.prefab] and h:available(v) and reachable(actor,v:GetPosition(),stayLit) then
             local c=v.components.container
             if c and not c:IsOpenedByOthers(actor) then
@@ -258,7 +261,8 @@ function Dark.NearbyLamp(h,seconds,stayLit,limit,needed,daylight)
                     if item and usable(item) then
                         local function valid() return v:IsValid() and usable(item) and c:GetItemInSlot(i)==item
                             and not c:IsOpenedByOthers(actor) and reachable(actor,v:GetPosition(),stayLit) end
-                        if h:atContainer(v,function()
+                        if offer then offer(item,v,"FETCH")
+                        elseif (not selected or selected==item) and h:atContainer(v,function()
                             if not valid() then return false end
                             c:MoveItemFromCountOfSlot(i,actor,1,actor)
                             return item:IsValid() and item.components.inventoryitem:GetGrandOwner()==actor
@@ -448,6 +452,31 @@ function Dark.CanReachWithLight(actor,point)
     return litApproach(actor,point,seconds)
 end
 
+-- Ambient light can still cover both endpoints just before nightfall
+-- and while dusk fades. Budget for the walk back as well as the action.
+local function fadingWindow(actor,distance)
+    local state=TheWorld.state
+    if not state or not (state.isnight or state.isdusk) then return false end
+    local clock=TheWorld.net and TheWorld.net.components.clock
+    if not clock or TheWorld:HasTag("cave") or Dark.BrightNightForecast() then return false end
+    if state.isnight then
+        local part=state.timeinphase
+        return part and part*clock:GetTimeUntilPhase("day")<=8*(1-part)
+    end
+    return clock:GetTimeUntilPhase("night")<=2*distance/math.max(.1,actor.components.locomotor:GetRunSpeed())+6
+end
+
+local function lastingRoute(actor,origin,edge,seconds)
+    if Dark.WornLightSeconds(actor)>seconds then return reachable(actor,edge,false) end
+    local source
+    local steps=math.max(1,math.ceil(origin:Dist(edge)/2))
+    for i=0,steps do
+        source=Dark.FixedLightAt(actor,origin+(edge-origin)*(i/steps),seconds,source)
+        if not source then return false end
+    end
+    return true
+end
+
 -- A hungry actor in firelight may use a nearby fridge. Check the walk to
 -- its interaction side, including the dark space between two lit endpoints.
 function Dark.WorkAccess(actor,target,point)
@@ -467,13 +496,16 @@ function Dark.WorkAccess(actor,target,point)
             break
         end
     end
-    if ambient then return true end
+    local fading=fadingWindow(actor,math.sqrt(dx*dx+dz*dz))
+    if ambient and not fading then return true end
     local distance=origin:Dist(point)
     local radius=target and target:GetPhysicsRadius(0)+actor:GetPhysicsRadius(0)+.2 or .1
     if distance<=radius then return actor:IsInLight() end
     local edge=point+(origin-point)*(radius/distance)
     local seconds=2*(distance-radius)/math.max(.1,actor.components.locomotor:GetRunSpeed())+4
-    if litApproach(actor,edge,seconds) then return true end
+    if fading then
+        if lastingRoute(actor,origin,edge,seconds+2) then return true end
+    elseif litApproach(actor,edge,seconds) then return true end
     -- Another full torch cannot make an obstructed approach walkable.
     -- Keep the current light while its native FX wakes or a new route is chosen.
     for _,item in pairs(actor.components.inventory.equipslots) do

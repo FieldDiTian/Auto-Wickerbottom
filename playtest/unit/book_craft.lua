@@ -1,9 +1,12 @@
 -- A read order with no usable copy makes the book from home stock first.
 package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
+GetTime=function() return 1 end
+TUNING={TOTAL_DAY_TIME=480}
 local function yes() return true end
 local function no() return false end
 local point={DistSq=function(self,q)return (self.x-q.x)^2+(self.z-q.z)^2 end}
 function Vector3(x,y,z) return setmetatable({x=x,y=y,z=z},{__index=point}) end
+function point:Dist(q) return math.sqrt(self:DistSq(q)) end
 local here=Vector3(0,0,0)
 STRINGS={NAMES={BIRD_EGG="Egg",PAPYRUS="Papyrus"}}
 local recipes={
@@ -11,6 +14,7 @@ local recipes={
     book_brimstone={product="book_brimstone",ingredients={{type="papyrus",amount=2},{type="redgem",amount=1}}},
     book_fire={product="book_fire",ingredients={{type="book_brimstone",amount=1},{type="featherpencil",amount=1},{type="papyrus",amount=2}}},
 }
+for id,r in pairs(recipes) do r.name=id end
 function GetValidRecipe(id) return recipes[id] end
 local owner={}
 TheWorld={components={wicker_survivor=owner}}
@@ -19,7 +23,13 @@ package.loaded.wicker_dark={WorkAccess=yes}
 package.loaded.wicker_book_catalog={Rules={book_birds={},book_brimstone={},book_fire={}}}
 local planned,crafted={},0
 package.loaded.wicker_knowledge={
-    Plan=function(_,name) return planned.step,planned.why end,
+    Plan=function(h,name,_,request)
+        if request and request.shelves.book_brimstone then
+            local bill={{recipe=recipes.book_fire,runs=1,cost={book_brimstone=1},tools={},output=1}}
+            return require("robot/fabrication").Choose(h,h.context,name,{bill},{book_brimstone=1},{},request.shelves)
+        end
+        return planned.step,planned.why
+    end,
     Craft=function(_,name,_,needed) assert(needed()); crafted=crafted+1; return true end,
 }
 local Craft=require("wicker_book_craft")
@@ -73,7 +83,10 @@ function h:atContainer(target,operate,valid,label)
     visits[#visits+1]={target=target,label=label}
     return operate()
 end
-local s={home=here}
+function inv:Has() return false,0 end
+local s={home=here,speed=5,world=require("robot/world").New("local",1,here)}
+h.context=s
+package.loaded.wicker_craft_permission={Waiting=no}
 local function order(bookName) local o={kind="read",book=bookName,id=#visits+10,user="u"}; owner.playerOrder=o; return o end
 
 -- Book recipes stay locked until a read order finds no usable copy.

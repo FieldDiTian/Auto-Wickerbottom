@@ -64,7 +64,7 @@ class SaveClone(unittest.TestCase):
                     for p in self.source.rglob("*") if p.is_file()}
         before = fingerprint()
         self.assertEqual(self.prepare(), (SESSION, "0000000004"))
-        app = self.root / "stub.app/Contents"
+        app = self.dest / "WickerDedicated.app/Contents"
         (app / "mods").mkdir(parents=True)
         (app / "MacOS").mkdir()
         stub = self.root / "python3"
@@ -166,6 +166,13 @@ class SaveClone(unittest.TestCase):
         self.source.mkdir()
         self.rejected()
 
+    def test_running_steam_client_prevents_observer(self):
+        with patch.object(launch.subprocess, "run", return_value=Mock(returncode=0)), \
+                patch.object(launch.subprocess, "Popen") as start, ExitStack() as jobs:
+            with self.assertRaisesRegex(RuntimeError, "Steam game running"):
+                launch.join(jobs, None, self.root, self.dest, self.root / "profile", 11016, "copy", "wilson")
+            start.assert_not_called()
+
     def test_lobby_paths_and_failed_native_load(self):
         profile = self.root / "profile"
         log = profile / "DoNotStarveTogether/client_log.txt"
@@ -178,7 +185,8 @@ class SaveClone(unittest.TestCase):
                 if "IN_WORLD" in pattern:
                     log.write_text("[00:00:05]: [WickerTest] SELECT wilson\n" if selected else "")
                 return {1: "542"}
-            with patch.object(launch.subprocess, "Popen", return_value=proc), patch.object(launch, "wait_for", wait), \
+            with patch.object(launch.subprocess, "run", return_value=Mock(returncode=1)), \
+                    patch.object(launch.subprocess, "Popen", return_value=proc), patch.object(launch, "wait_for", wait), \
                     patch.object(launch, "start_observer_ticket", return_value=None), ExitStack() as jobs:
                 return launch.join(jobs, None, self.root, self.dest, profile, 11016, "copy", "wilson", reconnect, allow_saved)[1]
         self.assertEqual(path(False, False, True), "542")

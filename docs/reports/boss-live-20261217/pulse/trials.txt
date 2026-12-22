@@ -1,0 +1,543 @@
+## abomination_2057193840
+World generated on build 768513 with save version: 5.27, using seed: 2057193840
+[Champion] CAVE_READY	2	102642	109899	1
+[Wickerbot] COMMIT refused charlie_boss supplies, equipment, time
+[Wickerbot] COMMIT refused shrouden supplies, equipment, time
+[Champion] ARENA abomination autumn shadow_arena autumn night 378.00 446.00
+[Champion] ROOM 109908.00 shrouden 109983.00
+[Champion] PHASE 1.00 1.00 shrouden 0 hp=125
+[Wickerbot] COMMIT route	shrouden	direct	383.9708525747	456.40907870713
+[Wickerbot] COMMIT bind shrouden stage=1/1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2 action=BOSS_HELM run=3 target=voidclothhat day=1
+[Champion] SHADOW_MEAL jellybean 1.27 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=3 action=DUEL_REGEN run=3 target=jellybean day=1
+[Champion] LIGHT wormlight_light 0.93 true 0.86
+[Champion] PIPE_TARGET 109983.00 shrouden 22.53
+[Champion] PIPE_HIT 109983.00 shrouden 63.86 15936.14 22.67
+[Champion] PIPE_TARGET 109983.00 shrouden 23.00
+[Champion] PIPE_HIT 109983.00 shrouden 63.86 15872.28 23.10
+[Champion] PIPE_TARGET 109983.00 shrouden 23.67
+[Champion] PIPE_HIT 109983.00 shrouden 63.86 15808.42 23.80
+[Champion] PIPE_TARGET 109983.00 shrouden 26.30
+[Champion] PIPE_HIT 109983.00 shrouden 63.86 15744.56 26.43
+[Champion] PIPE_TARGET 109983.00 shrouden 26.77
+[Champion] PIPE_HIT 109983.00 shrouden 63.86 15680.70 26.90
+[Champion] PIPE_TARGET 109983.00 shrouden 27.27
+[Champion] PIPE_HIT 109983.00 shrouden 63.86 15616.84 27.40
+[Champion] PIPE_TARGET 109983.00 shrouden 27.77
+[Champion] PIPE_HIT 109983.00 shrouden 63.86 15552.98 27.90
+[Champion] HIT t=27.93 shadowthrall_wings shrouden_flyby d=7.2  her=blowdart act=nil weapon=nil hp=115
+[Champion] HIT t=28.37 shadowthrall_wings shrouden_flyby d=10.8  her=blowdart act=DUEL_STRIKE weapon=nil hp=105
+[Champion] PIPE_TARGET 109983.00 shrouden 29.07
+[Champion] PIPE_HIT 109983.00 shrouden 63.86 15489.12 29.20
+[Champion] HIT t=30.67 shadowthrall_wings shrouden_flyby d=3.5  her=run act=DUEL_DODGE weapon=nil hp=97
+[Champion] HIT t=31.20 shadowthrall_wings shrouden_flyby d=6.8  her=blowdart act=DUEL_STRIKE weapon=nil hp=87
+[Champion] TEMP_MEAL dragonpie 31.83 35.00 0.10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=15 action=DUEL_HEAL run=3 target=dragonpie day=1
+[Champion] SHADOW_MEAL dragonpie 31.83 true 125.00
+[Champion] PIPE_TARGET 109983.00 shrouden 32.33
+[Champion] PIPE_HIT 109983.00 shrouden 63.86 15425.26 32.53
+[Champion] PIPE_TARGET 109983.00 shrouden 32.87
+[Champion] PIPE_HIT 109983.00 shrouden 63.86 15361.40 33.07
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=28 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=1
+[Champion] HIT t=48.97 shadowthrall_wings shrouden_flyby d=5.7  her=run act=DUEL_DODGE weapon=nil hp=115
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=36 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=43 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=1
+[Champion] INSERT 1.00 true/committed/head_kept=true/candidates=1 Boss 战中，已进候补 / Boss fight in progress; candidate (1) · #1 砍树 / Chop trees
+[Champion] HIT t=61.43 shadowthrall_wings shrouden_flyby d=5.5  her=run act=nil weapon=nil hp=115
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=51 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=62 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=1
+[Champion] HIT t=81.13 shadowthrall_wings shrouden_flyby d=5.6  her=attack act=DUEL_STRIKE weapon=nil hp=115
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=67 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=68 action=DUEL_SANITY run=3 target=leafymeatsouffle day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=74 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=83 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=1
+[Champion] HIT t=109.07 shadowthrall_wings shrouden_flyby d=11.2  her=attack act=nil weapon=nil hp=115
+[Champion] BEAM 110.00 sanity=170 charges=72 drinks=0 salads=19
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=104 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=106 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Champion] HIT t=112.50 shadowthrall_wings shrouden_flyby d=13.8  her=quicktele act=nil weapon=nil hp=109
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=108 action=DUEL_SANITY run=3 target=leafymeatsouffle day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=109 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=1
+[Champion] SHADOW_MEAL jellybean 121.90 true 121.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=111 action=DUEL_REGEN run=3 target=jellybean day=1
+[Champion] POS t=128.1 her=-2.0,0.7 boss=shrouden/attack_pst/d=4.8/hp=12950 hp=125 act=DUEL_STRIKE
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=136 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=1
+[Champion] BEAM 140.53 sanity=162 charges=68 drinks=0 salads=18
+[Wickerbot] BLINK skipped spacing state=optic_blast_appear d=0.0 t=149.90
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=136 action=DUEL_BEAM_RUN run=3 target=- day=1
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=136 action=DUEL_BEAM_RUN run=3 target=- day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=137 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=139 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=140 action=DUEL_SANITY run=3 target=leafymeatsouffle day=1
+[Champion] HIT t=153.20 shrouden attack_loop d=6.1 tis=0.03 her=run act=DUEL_DODGE weapon=nil hp=93
+[Champion] HIT t=154.97 shadowthrall_wings shrouden_flyby d=7.9  her=run act=DUEL_DODGE weapon=nil hp=85
+[Champion] TEMP_MEAL dragonpie 155.60 35.00 0.40
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=150 action=DUEL_HEAL run=3 target=dragonpie day=1
+[Champion] SHADOW_MEAL dragonpie 155.60 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=153 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=162 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=163 action=DUEL_SANITY run=3 target=leafymeatsouffle day=1
+[Champion] BEAM 173.40 sanity=205 charges=64 drinks=0 salads=16
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=165 action=DUEL_BEAM_RUN run=3 target=- day=1
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=165 action=DUEL_BEAM_RUN run=3 target=- day=1
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=165 action=DUEL_BEAM_RUN run=3 target=- day=1
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=165 action=DUEL_BEAM_RUN run=3 target=- day=1
+[Champion] HIT t=174.37 shrouden optic_blast_loop d=2.2 tis=0.23 her=quicktele act=DUEL_BEAM_BLINK weapon=shrouden_optic_blast_fx hp=115
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=165 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Champion] HIT t=174.63 shrouden optic_blast_loop d=0.6 tis=0.50 her=quicktele act=DUEL_BEAM_BLINK weapon=shrouden_optic_blast_fx hp=105
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=165 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Wickerbot] BLINK skipped spacing state=optic_blast_loop d=0.0 t=184.23
+[Champion] HIT t=174.90 shrouden optic_blast_loop d=0.3 tis=0.77 her=run_start act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=95
+[Champion] HIT t=175.80 shrouden optic_blast_loop d=2.2 tis=1.67 her=knockback_pst act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=85
+[Champion] HIT t=176.37 shrouden optic_blast_loop d=2.2 tis=2.23 her=knockback act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=77
+[Champion] HIT t=178.33 charliearena_spike - d=1.0  her=run act=DUEL_SPIKE weapon=nil hp=64
+[Champion] TEMP_MEAL dragonpie 179.27 35.01 0.45
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=166 action=DUEL_HEAL run=3 target=dragonpie day=1
+[Champion] SHADOW_MEAL dragonpie 179.27 true 104.00
+[Champion] HIT t=187.13 shadowthrall_wings shrouden_flyby d=7.0  her=attack act=nil weapon=nil hp=102
+[Champion] POS t=189.9 her=-9.5,-10.1 boss=shrouden/attack_pst/d=4.8/hp=11899 hp=106 act=DUEL_STRIKE
+[Champion] HIT t=197.67 shadowthrall_wings shrouden_flyby d=3.8  her=run_start act=DUEL_DODGE weapon=nil hp=102
+[Champion] HIT t=197.90 shadowthrall_wings shrouden_flyby d=3.1  her=idle act=nil weapon=nil hp=94
+[Champion] HIT t=198.43 shadowthrall_wings shrouden_flyby d=5.0  her=attack act=DUEL_STRIKE weapon=nil hp=84
+[Champion] HIT t=198.70 shadowthrall_wings shrouden_flyby d=6.8  her=attack act=DUEL_STRIKE weapon=nil hp=74
+[Champion] TEMP_MEAL dragonpie 199.33 35.32 0.50
+[Champion] SHADOW_MEAL dragonpie 199.33 true 114.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=198 action=DUEL_HEAL run=3 target=dragonpie day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=200 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=1
+[Champion] BEAM 204.53 sanity=197 charges=63 drinks=0 salads=16
+[Wickerbot] BLINK skipped spacing state=optic_blast_appear d=0.0 t=213.90
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=200 action=DUEL_BEAM_RUN run=3 target=- day=1
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=200 action=DUEL_BEAM_RUN run=3 target=- day=1
+[Champion] HIT t=205.40 shrouden optic_blast_loop d=2.1 tis=0.13 her=quicktele act=DUEL_BEAM_BLINK weapon=shrouden_optic_blast_fx hp=110
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=201 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Champion] HIT t=211.57 shrouden attack_loop d=8.0 tis=0.30 her=run act=DUEL_DODGE weapon=nil hp=84
+[Champion] HIT t=211.80 shadowthrall_hands shrouden_run d=1.4  her=knockbacklanded act=DUEL_DODGE weapon=nil hp=79
+[Champion] TEMP_MEAL dragonpie 212.77 41.59 0.53
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=210 action=DUEL_HEAL run=3 target=dragonpie day=1
+[Champion] SHADOW_MEAL dragonpie 212.77 true 121.19
+[Champion] HIT t=217.37 charliearena_spike - d=1.4  her=quicktele act=DUEL_PUNCH_BLINK weapon=nil hp=110
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=217 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=1
+[Champion] HIT t=217.63 shrouden attack_loop d=3.6 tis=0.03 her=hit_spike act=nil weapon=nil hp=78
+[Champion] HIT t=218.00 shrouden attack_loop d=7.2 tis=0.40 her=knockbacklanded act=nil weapon=nil hp=49
+[Champion] TEMP_MEAL dragonpie 219.10 47.92 0.55
+[Champion] SHADOW_MEAL dragonpie 219.10 true 88.88
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=218 action=DUEL_HEAL run=3 target=dragonpie day=1
+[Champion] HIT t=219.27 shadowthrall_wings shrouden_flyby d=9.4  her=quickeat act=DUEL_HEAL weapon=nil hp=79
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=218 action=DUEL_HEAL run=3 target=dragonpie day=1
+[Champion] TEMP_MEAL dragonpie 219.90 48.72 0.55
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=219 action=DUEL_HEAL run=3 target=dragonpie day=1
+[Champion] SHADOW_MEAL dragonpie 219.90 true 120.88
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=221 action=BOSS_HELM run=3 target=lunarplanthat day=1
+[Champion] HIT t=226.70 shrouden attack_loop d=6.3 tis=0.03 her=run act=DUEL_DODGE weapon=nil hp=83
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=224 action=BOSS_ARMOR run=3 target=armor_voidcloth day=1
+[Champion] HIT t=227.27 shadowthrall_hands shrouden_run d=1.4  her=run_start act=DUEL_DODGE weapon=nil hp=74
+[Champion] HIT t=227.77 shadowthrall_hands shrouden_run d=1.8  her=run act=DUEL_HAND_ESCAPE weapon=nil hp=66
+[Wickerbot] TASK survive_pursuit replanned cause=combat action cancelled confirmed=224 action=DUEL_HAND_ESCAPE run=3 target=- day=1
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=224 action=DUEL_HAND_ESCAPE run=3 target=- day=1
+[Champion] TEMP_MEAL dragonpie 228.80 53.00 0.58
+[Champion] SHADOW_MEAL dragonpie 228.80 true 107.53
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=225 action=DUEL_HEAL run=3 target=dragonpie day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=240 action=BOSS_HELM run=3 target=voidclothhat day=1
+[Champion] LIGHT wormlight_light 0.97 true 0.86
+[Champion] BEAM 239.80 sanity=189 charges=62 drinks=0 salads=16
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=241 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=244 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Champion] SHADOW_MEAL jellybean 244.50 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=247 action=DUEL_REGEN run=3 target=jellybean day=1
+[Wickerbot] TASK survive_pursuit failed cause=target changed confirmed=247 action=DUEL_REPAIR run=3 target=armor_voidcloth day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=249 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=250 action=DUEL_SANITY run=3 target=leafymeatsouffle day=1
+[Wickerbot] TASK survive_pursuit failed cause=target changed confirmed=250 action=DUEL_REPAIR run=3 target=armor_voidcloth day=1
+[Champion] HIT t=253.43 shadowthrall_horns shrouden_jump d=3.0  her=run act=DUEL_DODGE weapon=nil hp=122
+[Wickerbot] DUEL patch shrouden armor_voidcloth 97->830 kits=10->9
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=251 action=DUEL_REPAIR run=3 target=armor_voidcloth day=1
+[Wickerbot] DUEL patch shrouden voidclothhat 152->830 kits=9->8
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=252 action=DUEL_REPAIR run=3 target=voidclothhat day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=256 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=1
+[Champion] BEAM 260.80 sanity=183 charges=58 drinks=0 salads=15
+[Wickerbot] BLINK skipped spacing state=optic_blast_appear d=0.0 t=270.17
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=257 action=DUEL_BEAM_RUN run=3 target=- day=1
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=257 action=DUEL_BEAM_RUN run=3 target=- day=1
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=257 action=DUEL_BEAM_RUN run=3 target=- day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=258 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=260 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=261 action=DUEL_SANITY run=3 target=leafymeatsouffle day=1
+[Champion] HIT t=266.37 charliearena_spike - d=0.7  her=eat act=nil weapon=nil hp=110
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=263 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=1
+[Champion] HIT t=279.40 charliearena_spike - d=1.4  her=run act=DUEL_DODGE weapon=nil hp=109
+[Champion] BEAM 296.37 sanity=185 charges=55 drinks=0 salads=14
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=290 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=293 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=295 action=DUEL_SANITY run=3 target=leafymeatsouffle day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=296 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=1
+[Champion] HIT t=312.00 shrouden attack_loop d=5.5 tis=0.03 her=run act=DUEL_DODGE weapon=nil hp=93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=306 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=1
+[Champion] HIT t=330.17 shrouden attack_loop d=5.8 tis=0.30 her=run act=DUEL_DODGE weapon=nil hp=80
+[Champion] TEMP_MEAL dragonpie 331.37 35.00 0.83
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=316 action=DUEL_HEAL run=3 target=dragonpie day=1
+[Champion] SHADOW_MEAL dragonpie 331.37 true 121.88
+[Champion] BEAM 333.53 sanity=177 charges=51 drinks=0 salads=13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=319 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=323 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=324 action=DUEL_SANITY run=3 target=leafymeatsouffle day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=329 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=335 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=1
+[Champion] BEAM 363.90 sanity=164 charges=47 drinks=0 salads=12
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=345 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Champion] HIT t=366.30 charliearena_spike - d=0.9  her=quicktele act=DUEL_BEAM_BLINK weapon=nil hp=110
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=346 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Champion] HIT t=366.80 shrouden optic_blast_loop d=2.1 tis=2.17 her=hit_spike act=nil weapon=shrouden_optic_blast_fx hp=100
+[Champion] HIT t=367.07 shrouden optic_blast_loop d=1.0 tis=2.43 her=quicktele act=DUEL_BEAM_BLINK weapon=shrouden_optic_blast_fx hp=90
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=346 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Champion] HIT t=367.73 shrouden optic_blast_pst d=4.0 tis=0.60 her=run act=DUEL_DODGE weapon=nil hp=58
+[Champion] TEMP_MEAL dragonpie 369.80 35.00 0.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=347 action=DUEL_HEAL run=3 target=dragonpie day=1
+[Champion] SHADOW_MEAL dragonpie 369.80 false 98.44
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=351 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=352 action=DUEL_REGEN run=3 target=jellybean day=1
+[Champion] SHADOW_MEAL jellybean 374.70 true 100.44
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=353 action=DUEL_SANITY run=3 target=leafymeatsouffle day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=363 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=1
+[Champion] POS t=386.2 her=3.0,0.5 boss=shrouden/attack_pst/d=4.9/hp=8554 hp=108 act=DUEL_STRIKE
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=369 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=370 action=DUEL_SANITY run=3 target=leafymeatsouffle day=1
+[Champion] BEAM 402.93 sanity=211 charges=43 drinks=0 salads=10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=379 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=381 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=397 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=1
+[Champion] BEAM 428.03 sanity=164 charges=40 drinks=0 salads=10
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=401 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=403 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=404 action=DUEL_SANITY run=3 target=leafymeatsouffle day=1
+[Champion] HIT t=436.33 shadowthrall_mouth shrouden_bite_loop d=1.8  her=run_start act=DUEL_BITE_ESCAPE weapon=nil hp=120
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=420 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=1
+[Champion] HIT t=449.53 charliearena_spike - d=1.3  her=run act=DUEL_FIXED_DODGE weapon=nil hp=110
+[Champion] HIT t=457.47 shadowthrall_mouth shrouden_bite_loop d=1.9  her=run act=DUEL_BITE_ESCAPE weapon=nil hp=113
+[Champion] HIT t=457.93 shadowthrall_mouth shrouden_bite_final d=1.3  her=run act=DUEL_DODGE weapon=nil hp=108
+[Champion] BEAM 458.40 sanity=166 charges=37 drinks=0 salads=9
+[Champion] HIT t=459.27 shrouden optic_blast_loop d=0.0 tis=0.13 her=knockback_pst act=nil weapon=shrouden_optic_blast_fx hp=100
+[Champion] HIT t=459.53 shrouden optic_blast_loop d=0.0 tis=0.40 her=quicktele act=DUEL_BEAM_BLINK weapon=shrouden_optic_blast_fx hp=90
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=429 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Champion] HIT t=460.23 shrouden optic_blast_loop d=2.1 tis=1.10 her=knockback_pst act=nil weapon=shrouden_optic_blast_fx hp=80
+[Champion] HIT t=460.73 shrouden optic_blast_loop d=2.2 tis=1.60 her=knockback act=nil weapon=shrouden_optic_blast_fx hp=72
+[Champion] HIT t=461.30 shrouden optic_blast_loop d=2.4 tis=2.17 her=knockback act=nil weapon=shrouden_optic_blast_fx hp=62
+[Champion] HIT t=461.40 charliearena_spike - d=1.2  her=knockback act=nil weapon=nil hp=46
+[Champion] HIT t=462.20 shrouden optic_blast_pst d=2.7 tis=0.57 her=knockback_pst act=nil weapon=nil hp=15
+[Wickerbot] COMMIT cover shrouden	14.9375	1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=430 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 464.37 true 56.94
+[Wickerbot] COMMIT recovered shrouden	98.9375	1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=431 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 464.80 true 98.94
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=432 action=BOSS_HELM run=3 target=lunarplanthat day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=433 action=DUEL_EDGE_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=435 action=BOSS_HELM run=3 target=voidclothhat day=2
+[Champion] LIGHT wormlight_light 0.97 true 0.86
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=436 action=DUEL_SANITY run=3 target=leafymeatsouffle day=2
+[Wickerbot] TASK survive_pursuit failed cause=target changed confirmed=436 action=DUEL_REPAIR run=3 target=armor_voidcloth day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=444 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=2
+[Champion] POS t=477.9 her=-12.4,0.2 boss=shrouden/attack_pst/d=5.7/hp=7070 hp=120 act=DUEL_STRIKE
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=452 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=2
+[Champion] BEAM 484.87 sanity=169 charges=34 drinks=0 salads=8
+[Wickerbot] BLINK skipped spacing state=optic_blast_appear d=0.0 t=494.23
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=453 action=DUEL_BEAM_RUN run=3 target=- day=2
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=453 action=DUEL_BEAM_RUN run=3 target=- day=2
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=453 action=DUEL_BEAM_RUN run=3 target=- day=2
+[Champion] HIT t=485.87 shrouden optic_blast_loop d=2.1 tis=0.27 her=quicktele act=DUEL_BEAM_BLINK weapon=shrouden_optic_blast_fx hp=115
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=453 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Champion] HIT t=486.13 shrouden optic_blast_loop d=0.6 tis=0.53 her=quicktele act=DUEL_BEAM_BLINK weapon=shrouden_optic_blast_fx hp=105
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=453 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] BLINK skipped spacing state=optic_blast_loop d=0.1 t=495.73
+[Champion] HIT t=486.40 shrouden optic_blast_loop d=0.2 tis=0.80 her=run_start act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=95
+[Champion] HIT t=487.10 shrouden optic_blast_loop d=2.3 tis=1.50 her=knockback_pst act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=87
+[Champion] HIT t=487.67 shrouden optic_blast_loop d=2.2 tis=2.07 her=knockback act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=77
+[Champion] HIT t=488.70 shrouden optic_blast_pst d=3.2 tis=0.60 her=knockback_pst act=DUEL_DODGE weapon=nil hp=47
+[Champion] HIT t=490.37 shadowthrall_wings shrouden_flyby d=4.9  her=knockback_pst act=nil weapon=nil hp=37
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=454 action=BOSS_ARMOR run=3 target=armor_voidcloth day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=455 action=DUEL_EDGE_BLINK run=3 target=orangestaff day=2
+[Champion] SHADOW_MEAL dragonpie 491.80 true 79.44
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=456 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=457 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 492.23 true 119.44
+[Champion] HIT t=495.47 shrouden teleport_pst d=3.6 tis=0.87 her=run act=DUEL_DODGE weapon=nil hp=92
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=460 action=BOSS_ARMOR run=3 target=lunarplanthat day=2
+[Champion] HIT t=497.27 shrouden attack_loop d=5.7 tis=0.03 her=item_hat act=nil weapon=nil hp=60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=461 action=BOSS_HELM run=3 target=voidclothhat day=2
+[Champion] HIT t=497.63 shadowthrall_hands shrouden_run d=1.3  her=idle act=nil weapon=nil hp=55
+[Champion] HIT t=498.00 shrouden attack_loop d=8.1 tis=0.77 her=run_start act=DUEL_DODGE weapon=nil hp=24
+[Wickerbot] COMMIT cover shrouden	23.5	1
+[Champion] HIT t=498.23 shadowthrall_hands shrouden_run d=1.7  her=knockbacklanded act=DUEL_DODGE weapon=nil hp=18
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=461 action=DUEL_HAND_ESCAPE run=3 target=- day=2
+[Champion] SHADOW_MEAL dragonpie 499.20 false 58.25
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=462 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Wickerbot] COMMIT recovered shrouden	98.25	1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=463 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 499.63 false 98.25
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=466 action=DUEL_REGEN run=3 target=jellybean day=2
+[Champion] SHADOW_MEAL jellybean 503.13 true 100.25
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=472 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=2
+[Champion] BEAM 515.23 sanity=162 charges=32 drinks=0 salads=8
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=478 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=483 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=484 action=DUEL_SANITY run=3 target=leafymeatsouffle day=2
+[Champion] POS t=527.0 her=-1.4,-13.1 boss=shrouden/attack_pst/d=4.9/hp=6761 hp=122 act=DUEL_STRIKE
+[Champion] HIT t=527.23 shadowthrall_wings shrouden_flyby d=7.5  her=dolongaction act=DUEL_REPAIR weapon=nil hp=114
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=489 action=DUEL_REPAIR run=3 target=voidclothhat day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=496 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=503 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=504 action=DUEL_SANITY run=3 target=leafymeatsouffle day=2
+[Champion] POS t=539.8 her=1.1,-10.7 boss=shrouden/attack_pst/d=4.7/hp=6390 hp=125 act=DUEL_STRIKE
+[Wickerbot] DUEL patch shrouden voidclothhat 119->830 kits=8->7
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=510 action=DUEL_REPAIR run=3 target=voidclothhat day=2
+[Wickerbot] TASK survive_pursuit failed cause=target changed confirmed=510 action=DUEL_REPAIR run=3 target=armor_voidcloth day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=511 action=DUEL_MOUTH_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit failed cause=target changed confirmed=512 action=DUEL_REPAIR run=3 target=armor_voidcloth day=2
+[Champion] BEAM 552.97 sanity=184 charges=27 drinks=0 salads=6
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=513 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=516 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=518 action=DUEL_SANITY run=3 target=leafymeatsouffle day=2
+[Champion] POS t=567.5 her=-12.6,2.9 boss=shrouden/attack_pst/d=5.0/hp=6019 hp=125 act=DUEL_STRIKE
+[Wickerbot] DUEL patch shrouden armor_voidcloth 119->830 kits=7->6
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=532 action=DUEL_REPAIR run=3 target=armor_voidcloth day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=535 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=543 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=2
+[Champion] BEAM 587.63 sanity=171 charges=23 drinks=0 salads=5
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=548 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=550 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=551 action=DUEL_SANITY run=3 target=leafymeatsouffle day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=553 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=553 action=DUEL_HAND_ESCAPE run=3 target=- day=2
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=553 action=DUEL_HAND_ESCAPE run=3 target=- day=2
+[Champion] HIT t=599.90 shadowthrall_hands shrouden_run d=3.0  her=run act=DUEL_AVOID weapon=nil hp=120
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=553 action=DUEL_HAND_ESCAPE run=3 target=- day=2
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=553 action=DUEL_HAND_ESCAPE run=3 target=- day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=556 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=557 action=DUEL_SANITY run=3 target=leafymeatsouffle day=2
+[Champion] HIT t=606.57 shadowthrall_mouth shrouden_bite_loop d=1.8  her=run act=DUEL_BITE_ESCAPE weapon=nil hp=120
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=566 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=2
+[Champion] BEAM 619.57 sanity=193 charges=18 drinks=0 salads=3
+[Wickerbot] BLINK skipped spacing state=optic_blast_appear d=0.0 t=628.93
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=566 action=DUEL_BEAM_RUN run=3 target=- day=2
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=566 action=DUEL_BEAM_RUN run=3 target=- day=2
+[Champion] HIT t=620.53 shrouden optic_blast_loop d=2.1 tis=0.23 her=quicktele act=DUEL_BEAM_BLINK weapon=shrouden_optic_blast_fx hp=115
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=566 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Champion] HIT t=620.80 shrouden optic_blast_loop d=0.4 tis=0.50 her=quicktele act=DUEL_BEAM_BLINK weapon=shrouden_optic_blast_fx hp=105
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=566 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] BLINK skipped spacing state=optic_blast_loop d=0.0 t=630.40
+[Champion] HIT t=621.07 shrouden optic_blast_loop d=0.2 tis=0.77 her=run_start act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=95
+[Champion] HIT t=621.93 shrouden optic_blast_loop d=2.2 tis=1.63 her=knockback_pst act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=87
+[Champion] HIT t=622.50 shrouden optic_blast_loop d=2.2 tis=2.20 her=knockback act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=77
+[Champion] HIT t=623.40 shrouden optic_blast_pst d=3.9 tis=0.60 her=knockback_pst act=DUEL_DODGE weapon=nil hp=45
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=567 action=DUEL_EDGE_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=568 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 626.43 false 85.44
+[Champion] SHADOW_MEAL dragonpie 626.87 false 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=569 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=571 action=DUEL_REGEN run=3 target=jellybean day=2
+[Champion] SHADOW_MEAL jellybean 629.07 true 125.00
+[Champion] HIT t=630.90 shadowthrall_wings shrouden_flyby d=7.8  her=run act=DUEL_DODGE weapon=nil hp=115
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=585 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=2
+[Champion] HIT t=645.23 charliearena_spike - d=0.5  her=run act=DUEL_DODGE weapon=nil hp=110
+[Champion] HIT t=645.90 shrouden teleport_pst d=1.2 tis=0.20 her=run_start act=DUEL_DODGE weapon=nil hp=78
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=588 action=DUEL_PUNCH_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=589 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 648.80 true 120.44
+[Champion] HIT t=654.40 shadowthrall_horns shrouden_jump d=2.3  her=run act=DUEL_DODGE weapon=nil hp=122
+[Champion] HIT t=655.47 shadowthrall_horns spit d=0.0  her=devoured act=nil weapon=nil hp=121
+[Champion] HIT t=655.67 shadowthrall_horns spit d=0.0  her=devoured act=nil weapon=nil hp=118
+[Champion] HIT t=656.00 shadowthrall_horns spit d=0.0  her=devoured act=nil weapon=nil hp=115
+[Champion] HIT t=656.20 shadowthrall_horns spit d=0.0  her=devoured act=nil weapon=nil hp=112
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=593 action=DUEL_EDGE_BLINK run=3 target=orangestaff day=2
+[Champion] BEAM 660.20 sanity=150 charges=14 drinks=0 salads=3
+[Wickerbot] BLINK skipped spacing state=optic_blast_appear d=0.0 t=669.57
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=593 action=DUEL_BEAM_RUN run=3 target=- day=2
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=593 action=DUEL_BEAM_RUN run=3 target=- day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=594 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] BLINK skipped spacing state=optic_blast_loop d=9.0 t=671.20
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=595 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=596 action=DUEL_SANITY run=3 target=leafymeatsouffle day=2
+[Champion] HIT t=669.13 shrouden teleport_pst d=0.6 tis=0.20 her=run act=DUEL_DODGE weapon=nil hp=93
+[Champion] POS t=678.5 her=0.2,-5.7 boss=shrouden/attack_pst/d=5.1/hp=4907 hp=101 act=DUEL_STRIKE
+[Wickerbot] DUEL patch shrouden armor_voidcloth 195->830 kits=6->5
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=611 action=DUEL_REPAIR run=3 target=armor_voidcloth day=2
+[Champion] HIT t=684.03 shadowthrall_mouth shrouden_bite d=1.3  her=run act=nil weapon=nil hp=102
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=622 action=BOSS_HELM run=3 target=lunarplanthat day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=623 action=DUEL_BURROW_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=625 action=BOSS_HELM run=3 target=voidclothhat day=2
+[Champion] BEAM 692.37 sanity=142 charges=11 drinks=0 salads=2
+[Wickerbot] BLINK skipped spacing state=optic_blast_appear d=0.0 t=701.73
+[Champion] LIGHT wormlight_light 0.97 true 0.87
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=626 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=627 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=628 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Champion] HIT t=699.77 shrouden attack_loop d=5.8 tis=0.03 her=run act=DUEL_DODGE weapon=nil hp=93
+[Champion] SHADOW_MEAL dragonpie 701.23 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=632 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=633 action=DUEL_SANITY run=3 target=leafymeatsouffle day=2
+[Champion] HIT t=705.57 shadowthrall_mouth shrouden_bite d=1.3  her=run act=DUEL_DODGE weapon=nil hp=120
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=639 action=DUEL_SANITY run=3 target=leafymeatsouffle day=2
+[Champion] HIT t=708.53 shadowthrall_mouth shrouden_bite_final d=1.5  her=run_start act=DUEL_BITE_ESCAPE weapon=nil hp=116
+[Champion] HIT t=711.90 shrouden teleport_pst d=0.5 tis=0.20 her=run act=DUEL_DODGE weapon=nil hp=89
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=642 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 714.13 true 125.00
+[Champion] HIT t=717.83 shadowthrall_mouth shrouden_bite_loop d=1.3  her=run act=DUEL_DODGE weapon=nil hp=120
+[Champion] HIT t=718.30 shadowthrall_mouth shrouden_bite_loop d=1.3  her=run act=DUEL_BITE_ESCAPE weapon=nil hp=114
+[Champion] HIT t=719.70 shadowthrall_mouth shrouden_bite_loop d=1.3  her=knockback_pst act=nil weapon=nil hp=111
+[Champion] HIT t=719.93 shadowthrall_mouth shrouden_bite_loop d=1.3  her=idle act=DUEL_BITE_ESCAPE weapon=nil hp=106
+[Champion] HIT t=720.17 shadowthrall_mouth shrouden_bite_final d=1.3  her=idle act=DUEL_BITE_ESCAPE weapon=nil hp=101
+[Champion] HIT t=720.40 shadowthrall_mouth shrouden_bite_final d=1.3  her=knockback act=DUEL_BITE_ESCAPE weapon=nil hp=96
+[Champion] BEAM 724.93 sanity=205 charges=8 drinks=0 salads=0
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=647 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=650 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=651 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Champion] HIT t=732.83 shadowthrall_hands shrouden_run d=1.8  her=run act=DUEL_DODGE weapon=nil hp=100
+[Champion] HIT t=745.13 shrouden teleport_pst d=1.5 tis=0.20 her=run act=DUEL_DODGE weapon=nil hp=83
+[Champion] HIT t=747.20 charliearena_spike - d=1.3  her=run act=DUEL_DODGE weapon=nil hp=70
+[Champion] HIT t=747.60 shrouden attack_loop d=4.6 tis=0.03 her=hit_spike act=DUEL_DODGE weapon=nil hp=38
+[Champion] HIT t=748.27 shadowthrall_mouth shrouden_bite_loop d=1.8  her=run_stop act=DUEL_DODGE weapon=nil hp=33
+[Champion] HIT t=748.73 shadowthrall_mouth shrouden_bite_loop d=1.3  her=quicktele act=DUEL_GRAB_BLINK weapon=nil hp=28
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=670 action=DUEL_GRAB_BLINK run=3 target=orangestaff day=2
+[Champion] HIT t=748.97 shadowthrall_mouth shrouden_bite_loop d=1.3  her=knockback act=nil weapon=nil hp=22
+[Wickerbot] COMMIT cover shrouden	22.375	1
+[Champion] HIT t=749.20 shadowthrall_mouth shrouden_bite_final d=1.6  her=knockback act=nil weapon=nil hp=17
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=671 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 751.37 false 57.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=672 action=DUEL_GRAB_BLINK run=3 target=orangestaff day=2
+[Wickerbot] COMMIT recovered shrouden	97.125	1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=673 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 752.67 false 97.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=674 action=DUEL_REGEN run=3 target=jellybean day=2
+[Champion] SHADOW_MEAL jellybean 753.10 true 99.13
+[Wickerbot] TASK survive_pursuit failed cause=target changed confirmed=674 action=DUEL_REPAIR run=3 target=voidclothhat day=2
+[Wickerbot] TASK survive_pursuit failed cause=target changed confirmed=675 action=DUEL_REPAIR run=3 target=voidclothhat day=2
+[Champion] BEAM 758.30 sanity=157 charges=4 drinks=0 salads=0
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=676 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=680 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] DUEL patch shrouden voidclothhat 236->830 kits=5->4
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=682 action=DUEL_REPAIR run=3 target=voidclothhat day=2
+[Wickerbot] TASK survive_pursuit failed cause=target changed confirmed=682 action=DUEL_REPAIR run=3 target=armor_voidcloth day=2
+[Champion] HIT t=767.10 shrouden teleport_pst d=0.4 tis=0.20 her=run act=DUEL_DODGE weapon=nil hp=80
+[Champion] SHADOW_MEAL dragonpie 769.50 true 121.56
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=686 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] BEAM 786.10 sanity=130 charges=2 drinks=0 salads=0
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=717 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=721 action=DUEL_BEAM_BLINK run=3 target=orangestaff day=2
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=9.6 t=799.57
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=8.4 t=799.77
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=7.6 t=799.97
+[Champion] HIT t=796.13 shrouden teleport_pst d=1.2 tis=0.20 her=run act=DUEL_DODGE weapon=nil hp=93
+[Champion] HIT t=798.60 shrouden attack_loop d=4.0 tis=0.03 her=run act=DUEL_DODGE weapon=nil hp=64
+[Champion] HIT t=798.97 shrouden attack_loop d=7.5 tis=0.40 her=idle act=nil weapon=nil hp=32
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=724 action=BOSS_ARMOR run=3 target=lunarplanthat day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=725 action=BOSS_HELM run=3 target=voidclothhat day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=726 action=BOSS_ARMOR run=3 target=armor_voidcloth day=2
+[Champion] HIT t=799.87 shadowthrall_mouth shrouden_bite_loop d=1.3  her=run act=DUEL_BITE_ESCAPE weapon=nil hp=29
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=727 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 801.10 true 71.06
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=728 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 801.53 true 111.06
+[Champion] HIT t=806.70 shrouden attack_loop d=5.9 tis=0.03 her=run act=DUEL_DODGE weapon=nil hp=84
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=734 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 808.77 true 125.00
+[Champion] HIT t=809.47 shadowthrall_mouth shrouden_bite_loop d=1.6  her=run act=DUEL_SPIKE weapon=nil hp=120
+[Champion] HIT t=809.70 shadowthrall_mouth shrouden_bite_loop d=1.3  her=idle act=DUEL_BITE_ESCAPE weapon=nil hp=114
+[Champion] HIT t=810.17 shadowthrall_mouth shrouden_bite_final d=1.2  her=run act=DUEL_BITE_ESCAPE weapon=nil hp=109
+[Champion] HIT t=815.43 shrouden teleport_pst d=1.2 tis=0.20 her=run act=DUEL_DODGE weapon=nil hp=84
+[Champion] BEAM 817.90 sanity=112 charges=0 drinks=0 salads=0
+[Wickerbot] BLINK skipped staff state=optic_blast_appear d=0.0 t=827.27
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=736 action=DUEL_BEAM_RUN run=3 target=- day=2
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=736 action=DUEL_BEAM_RUN run=3 target=- day=2
+[Wickerbot] BLINK skipped staff state=optic_blast_appear d=3.1 t=827.87
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=3.6 t=828.00
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=3.1 t=828.20
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=2.7 t=828.40
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=2.3 t=828.60
+[Champion] HIT t=819.30 shrouden optic_blast_loop d=2.3 tis=0.67 her=run act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=78
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=0.9 t=828.90
+[Champion] HIT t=819.57 shrouden optic_blast_loop d=0.9 tis=0.93 her=run_start act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=68
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=0.3 t=829.17
+[Champion] HIT t=819.83 shrouden optic_blast_loop d=0.4 tis=1.20 her=run_start act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=58
+[Champion] HIT t=820.57 shrouden optic_blast_loop d=2.3 tis=1.93 her=knockback_pst act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=48
+[Champion] HIT t=821.53 shrouden optic_blast_loop d=0.9 tis=2.90 her=knockback_pst act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=40
+[Champion] HIT t=822.03 shrouden optic_blast_loop d=3.3 tis=3.40 her=knockback act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=30
+[Champion] HIT t=822.53 shrouden optic_blast_loop d=4.9 tis=3.90 her=knockback act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=20
+[Wickerbot] COMMIT cover shrouden	19.6875	1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=737 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 824.70 true 61.69
+[Champion] SHADOW_MEAL dragonpie 825.13 true 103.69
+[Wickerbot] COMMIT recovered shrouden	103.6875	1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=738 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=740 action=DUEL_HAND_ESCAPE run=3 target=- day=2
+[Champion] HIT t=835.13 shrouden attack_loop d=5.7 tis=0.03 her=run act=DUEL_DODGE weapon=nil hp=82
+[Champion] HIT t=836.03 shadowthrall_mouth shrouden_bite_loop d=1.3  her=run act=DUEL_DODGE weapon=nil hp=77
+[Champion] HIT t=836.40 shadowthrall_mouth shrouden_bite_loop d=1.3  her=run_start act=DUEL_BITE_ESCAPE weapon=nil hp=72
+[Champion] HIT t=836.50 shadowthrall_mouth shrouden_bite_loop d=1.3  her=hit act=DUEL_BITE_ESCAPE weapon=nil hp=66
+[Champion] HIT t=838.37 shadowthrall_mouth shrouden_bite_loop d=1.2  her=run_start act=DUEL_BITE_ESCAPE weapon=nil hp=63
+[Champion] SHADOW_MEAL dragonpie 839.60 true 105.13
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=746 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] HIT t=842.00 shrouden attack_loop d=5.1 tis=0.03 her=run act=DUEL_DODGE weapon=nil hp=76
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=749 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 843.47 true 117.56
+[Champion] HIT t=847.87 shrouden teleport_pst d=0.9 tis=0.20 her=run act=DUEL_DODGE weapon=nil hp=90
+[Champion] BEAM 850.33 sanity=130 charges=0 drinks=0 salads=0
+[Wickerbot] BLINK skipped staff state=optic_blast_appear d=0.0 t=859.70
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=751 action=DUEL_BEAM_RUN run=3 target=- day=2
+[Wickerbot] BLINK skipped staff state=optic_blast_appear d=1.9 t=860.10
+[Wickerbot] BLINK skipped staff state=optic_blast_appear d=3.0 t=860.30
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=3.8 t=860.43
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=3.5 t=860.63
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=2.9 t=860.83
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=2.5 t=861.03
+[Champion] HIT t=851.77 shrouden optic_blast_loop d=2.3 tis=0.70 her=run act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=84
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=1.0 t=861.37
+[Champion] HIT t=852.03 shrouden optic_blast_loop d=1.0 tis=0.97 her=run_start act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=74
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=0.3 t=861.63
+[Champion] HIT t=852.30 shrouden optic_blast_loop d=0.4 tis=1.23 her=run_start act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=64
+[Champion] HIT t=853.03 shrouden optic_blast_loop d=2.2 tis=1.97 her=knockback_pst act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=54
+[Champion] HIT t=853.97 shrouden optic_blast_loop d=1.0 tis=2.90 her=knockback_pst act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=46
+[Champion] HIT t=854.47 shrouden optic_blast_loop d=3.3 tis=3.40 her=knockback act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=36
+[Champion] HIT t=854.97 shrouden optic_blast_loop d=4.8 tis=3.90 her=knockback act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=26
+[Champion] SHADOW_MEAL dragonpie 857.13 true 70.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=752 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 857.57 true 110.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=753 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] POS t=859.8 her=4.6,-9.6 boss=shrouden/attack_pst/d=9.9/hp=2557 hp=112 act=DUEL_STRIKE
+[Champion] HIT t=870.33 shrouden teleport_pst d=1.3 tis=0.20 her=run act=DUEL_DODGE weapon=nil hp=90
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=765 action=DUEL_HEAL run=3 target=dragonpie day=2
+[Champion] SHADOW_MEAL dragonpie 872.80 true 125.00
+[Champion] HIT t=875.97 shadowthrall_mouth shrouden_bite d=1.3  her=run act=DUEL_DODGE weapon=nil hp=120
+[Champion] HIT t=876.37 shadowthrall_mouth shrouden_bite_loop d=1.3  her=run act=DUEL_BITE_ESCAPE weapon=nil hp=114
+[Champion] HIT t=876.83 shadowthrall_mouth shrouden_bite_loop d=1.9  her=knockback act=nil weapon=nil hp=109
+[Champion] HIT t=877.30 shadowthrall_mouth shrouden_bite_final d=1.6  her=knockback act=nil weapon=nil hp=104
+[Champion] HIT t=878.13 shadowthrall_mouth shrouden_bite_loop d=1.5  her=knockback_pst act=nil weapon=nil hp=99
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=771 action=BOSS_ARMOR run=3 target=lunarplanthat day=2
+[Champion] HIT t=878.60 shadowthrall_mouth shrouden_bite_final d=1.3  her=run act=DUEL_BITE_ESCAPE weapon=nil hp=90
+[Champion] BEAM 880.70 sanity=142 charges=0 drinks=0 salads=0
+[Wickerbot] BLINK skipped staff state=optic_blast_appear d=0.0 t=890.07
+[Wickerbot] TASK survive_pursuit replanned cause=combat window changed confirmed=771 action=DUEL_BEAM_RUN run=3 target=- day=2
+[Wickerbot] BLINK skipped staff state=optic_blast_appear d=2.0 t=890.47
+[Wickerbot] BLINK skipped staff state=optic_blast_appear d=3.0 t=890.67
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=3.8 t=890.80
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=3.8 t=891.00
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=3.2 t=891.20
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=2.7 t=891.40
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=2.5 t=891.60
+[Champion] HIT t=882.37 shrouden optic_blast_loop d=2.3 tis=0.93 her=run act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=74
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=772 action=BOSS_ARMOR run=3 target=armor_voidcloth day=2
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=0.8 t=892.00
+[Champion] HIT t=882.63 shrouden optic_blast_loop d=0.8 tis=1.20 her=item_hat act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=58
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=773 action=BOSS_ARMOR run=3 target=armor_voidcloth day=2
+[Wickerbot] BLINK skipped staff state=optic_blast_loop d=0.2 t=892.27
+[Champion] HIT t=882.90 shrouden optic_blast_loop d=0.2 tis=1.47 her=item_hat act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=42
+[Champion] HIT t=883.67 shrouden optic_blast_loop d=2.2 tis=2.23 her=knockback_pst act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=26
+[Champion] HIT t=884.33 shrouden optic_blast_loop d=2.1 tis=2.90 her=knockback act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=10
+[Wickerbot] COMMIT cover shrouden	9.95	1
+[Wickerbot] COMMIT end shrouden stage=1/1 reason=death candidates=1
+[Champion] HIT t=884.83 shrouden optic_blast_loop d=3.2 tis=3.40 her=knockback act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=0
+[Champion] WEAPONS houndstooth_blowpipe:10,sword_lunarplant:216
+[Champion] TRIAL 1.00 boss=abomination arena=shadow_arena scene=autumn hunt_marked=false hunt_kills=0 native_room=true own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=5 cover_recoveries=4 order_promoted=false order_early=false beam_count=25 beam_sanity_min=112 beam_no_charge=3 beam_low_sanity=0 last_beam_charges=0 last_beam_drinks=0 last_beam_salads=0 bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=10 pipe_hits=10 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=- shore_sample=- dark_without_helm=false helm_protection=true native_atrium=false season=autumn phase_start=night phase_end=night precipitation=false defeated=0 required=1 resets=0 adds=false temp_min=25 temp_max=53 outcome=dead phase=1 time=885 hp_lost=1970 lowest=0 temp_meals=10 food_used=65 food_delta=65 healed=1845 book_uses_delta=0 dark=true   worn=lunarplanthat,armor_voidcloth,orangestaff kit=sword_lunarplant,sword_lunarplant,armor_voidcloth,orangestaff,voidclothhat,voidclothhat,orangestaff,orangestaff,houndstooth_blowpipe,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=1939 phases=p1=885s/hp1970/hits145/given226 lost_by=charliearena_spike:135,shadowthrall_hands/shrouden_run:44,shadowthrall_horns/shrouden_jump:6,shadowthrall_horns/spit:12,shadowthrall_mouth/shrouden_bite:16,shadowthrall_mouth/shrouden_bite_final:46,shadowthrall_mouth/shrouden_bite_loop:105,shadowthrall_wings/shrouden_flyby:190,shrouden/attack_loop:515,shrouden/optic_blast_loop:460,shrouden/optic_blast_pst:126,shrouden/teleport_pst:316 commit=umbral_abomination commit_end=death insert=true/committed/head_kept=true/candidates=1 stomps=0 dealt=houndstooth_proj:10/639,sword_lunarplant:216/13422 steps=DUEL_SANITY,DUEL_HEAL,DUEL_BEAM_BLINK,DUEL_BEAM_BLINK,DUEL_STRIKE,DUEL_HEAL,DUEL_GRAB_BLINK,DUEL_HEAL,DUEL_REGEN,DUEL_BEAM_BLINK,DUEL_BEAM_BLINK,DUEL_REPAIR,DUEL_HEAL,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_BEAM_BLINK,DUEL_BEAM_BLINK,DUEL_HEAL,DUEL_STRIKE,DUEL_STRIKE,DUEL_HEAL,DUEL_STRIKE,DUEL_HEAL,DUEL_STRIKE,DUEL_STRIKE,DUEL_HEAL,DUEL_STRIKE,DUEL_HEAL,DUEL_STRIKE,DUEL_HEAL,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_HEAL,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=0
+[Champion] DONE
+Source c5c2a74cedb331366a0565e383dbdd28b28e90f4cc44611305d1d7bb8a4bd8c8
+Audit dead

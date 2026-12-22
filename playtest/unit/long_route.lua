@@ -89,4 +89,39 @@ finishSearch()
 assert(Route.Status(actor,holder,dest)=="none")
 -- A new destination starts over.
 assert(Route.Status(actor,holder,Vector3(-40,0,0))=="searching")
+-- A found route whose first step her footing refuses is not searched again
+-- unchanged (fresh trial 2026-12-18: a quarter day in place). The start is
+-- a node she can step to, and a refused node is left out of the next search.
+local open=function() return true end
+s=solve(Vector3(1,0,1),Vector3(40,0,0),{walkable=open,cost=function() return 1 end})
+assert(s.steps[1].x==0 and s.steps[1].z==0,"the nearest node starts the route")
+s=solve(Vector3(1,0,1),Vector3(40,0,0),{walkable=open,cost=function() return 1 end,
+    reach=function(x,z) return not (x==0 and z==0) end})
+assert(s.status==1 and not (s.steps[1].x==0 and s.steps[1].z==0),"the start is a node she can step to")
+s=solve(Vector3(1,0,1),Vector3(40,0,0),{walkable=open,cost=function() return 1 end,reach=function() return false end})
+assert(s.status==1 and s.steps[1].x==0,"with no such node the nearest open one still starts it")
+local first=solve(Vector3(0,0,0),Vector3(40,0,0),{walkable=open,cost=function() return 1 end})
+local refused=first.steps[3]
+s=solve(Vector3(0,0,0),Vector3(40,0,0),{walkable=open,cost=function() return 1 end,avoid={{x=refused.x,z=refused.z}}})
+assert(s.status==1,"a route around the refused node")
+for _,p in ipairs(s.steps) do assert(not (p.x==refused.x and p.z==refused.z),"the refused node is left out") end
+-- Status passes the caller's leg test and the holder's refused nodes on.
+Route.Walkable=open
+engine.status=0
+holder={avoid={{x=4,z=0}}}
+local asked
+local function leg(_,from,to) asked=true;return not (to.x==0 and to.z==0) end
+dest=Vector3(60,0,40) -- the earlier destination is remembered as unreachable
+assert(Route.Status(actor,holder,dest,leg)=="searching")
+finishSearch()
+assert(Route.Status(actor,holder,dest,leg)=="found" and asked)
+for _,p in ipairs(holder.longRoute.steps) do
+    assert(not (p.x==4 and p.z==0) and not (p.x==0 and p.z==0 and p~=holder.longRoute.steps[#holder.longRoute.steps]),
+        "neither the refused node nor the unreachable start is on the route")
+end
+-- Blocked: the next step when it is in reach, nothing when she is off the route.
+assert(Route.Blocked(actor,holder)==holder.longRoute.steps[holder.longRoute.index])
+local far={components=actor.components,GetPosition=function() return Vector3(0,0,400) end}
+assert(Route.Blocked(far,holder)==nil)
 print("PASS her A* walks around rivers by the ford, follows roads, and falls back to the engine search")
+print("PASS a route starts where she can step and leaves out a node her footing refused")

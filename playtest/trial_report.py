@@ -75,7 +75,8 @@ def world(root):
     if alive:
         last = alive[-1]
         span = last["sim"] - next(s for s in samples if s.get("resident") and s["shard"] == last["shard"])["sim"]
-        report["survived_days"] = round(span / last["daySeconds"], 2)
+        report["elapsed_days"] = span / last["daySeconds"]
+        report["survived_days"] = round(report["elapsed_days"], 2)
         report["last_alive"] = {k: last.get(k) for k in ("day", "phase", "hp", "hunger", "sanity", "temperature", "task", "shard")}
     ghost = next((s for s in samples if s.get("ghost")), None)
     report["ended_as_ghost"] = ghost is not None

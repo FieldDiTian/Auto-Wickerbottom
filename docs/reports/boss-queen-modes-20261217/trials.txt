@@ -1,0 +1,1718 @@
+## charlie_boss_1865967507
+World generated on build 768513 with save version: 5.27, using seed: 1865967507
+[Champion] CAVE_READY	2	103084	112039	1
+[Wickerbot] COMMIT refused charlie_boss supplies, equipment, time
+[Wickerbot] COMMIT refused charlie_boss supplies, equipment, time
+[Champion] ARENA charlie_boss summer shadow_arena summer night -582.00 338.00
+[Champion] ROOM 112048.00 charlie_boss 112073.00
+[Champion] PHASE 1.00 1.00 charlie_boss 0 hp=125
+[Wickerbot] COMMIT route	charlie_boss	direct	-579.9603942852	349.82539675986
+[Wickerbot] COMMIT bind charlie_boss stage=1/2
+[Champion] SHADOW_MEAL jellybean 1.87 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1 action=DUEL_REGEN run=2 target=jellybean day=1
+[Champion] QUEEN_ATTACK 112073.00 sword_lunarplant opening 2.56 37.73
+[Champion] QUEEN_ATTACK 112073.00 sword_lunarplant opening 2.81 39.80
+[Champion] QUEEN_ATTACK 112073.00 sword_lunarplant opening 2.81 40.27
+[Champion] QUEEN_ATTACK 112073.00 sword_lunarplant opening 2.81 40.73
+[Champion] QUEEN_ATTACK 112073.00 sword_lunarplant opening 2.81 41.20
+[Champion] QUEEN_ATTACK 112073.00 sword_lunarplant opening 2.45 43.00
+[Champion] QUEEN_ATTACK 112073.00 sword_lunarplant opening 2.45 43.47
+[Champion] QUEEN_ATTACK 112073.00 sword_lunarplant opening 2.45 43.93
+[Champion] QUEEN_ATTACK 112073.00 sword_lunarplant opening 2.45 44.40
+[Champion] HIT t=45.83 charlie_boss attack d=1.4 tis=1.10 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=102
+[Champion] QUEEN_ATTACK 112073.00 sword_lunarplant opening 2.85 47.23
+[Champion] QUEEN_ATTACK 112073.00 sword_lunarplant opening 2.85 47.70
+[Champion] QUEEN_ATTACK 112073.00 sword_lunarplant opening 2.54 49.50
+[Champion] QUEEN_ATTACK 112073.00 sword_lunarplant opening 2.54 49.97
+[Champion] QUEEN_ATTACK 112073.00 sword_lunarplant opening 2.54 50.43
+[Champion] QUEEN_ATTACK 112073.00 voidcloth_boomerang vine 6.25 54.73
+[Champion] INSERT 1.00 true/committed/head_kept=true/candidates=1 Boss 战中，已进候补 / Boss fight in progress; candidate (1) · #1 砍树 / Chop trees
+[Champion] HIT t=69.70 charlie_boss attack d=1.4 tis=1.10 her=run act=nil weapon=charlie_boss_minion2 hp=102
+[Champion] HIT t=104.50 charlie_boss attack d=4.7 tis=1.10 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=102
+[Champion] HIT t=112.77 charlie_boss attack d=1.4 tis=1.10 her=run act=nil weapon=charlie_boss_minion2 hp=87
+[Champion] TEMP_MEAL dragonpie 113.80 35.00 0.30
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=58 action=DUEL_HEAL run=2 target=dragonpie day=1
+[Champion] SHADOW_MEAL dragonpie 113.80 true 125.00
+[Champion] SHADOW_MEAL jellybean 122.30 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=63 action=DUEL_REGEN run=2 target=jellybean day=1
+[Champion] HIT t=223.57 charlie_boss attack d=1.4 tis=1.10 her=run act=nil weapon=charlie_boss_minion1 hp=102
+[Champion] HIT t=227.70 charlie_boss attack d=1.4 tis=1.10 her=run act=nil weapon=charlie_boss_minion2 hp=83
+[Champion] TEMP_MEAL dragonpie 228.70 35.00 0.58
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=114 action=DUEL_HEAL run=2 target=dragonpie day=1
+[Champion] SHADOW_MEAL dragonpie 228.70 true 124.60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=121 action=DUEL_REGEN run=2 target=jellybean day=1
+[Champion] SHADOW_MEAL jellybean 244.60 true 125.00
+[Champion] HIT t=289.70 charlie_boss attack d=1.4 tis=1.10 her=run act=nil weapon=charlie_boss_minion2 hp=102
+[Champion] HIT t=293.83 charlie_boss attack d=1.4 tis=1.10 her=run act=DUEL_DODGE weapon=charlie_boss_minion1 hp=83
+[Champion] TEMP_MEAL dragonpie 294.97 35.00 0.75
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=143 action=DUEL_HEAL run=2 target=dragonpie day=1
+[Champion] SHADOW_MEAL dragonpie 294.97 true 124.60
+[Champion] HIT t=314.77 charlie_boss attack d=1.4 tis=1.10 her=run act=nil weapon=charlie_boss_minion2 hp=102
+[Champion] HIT t=318.90 charlie_boss attack d=1.4 tis=1.10 her=run act=nil weapon=charlie_boss_minion2 hp=83
+[Champion] TEMP_MEAL dragonpie 319.93 35.00 0.80
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=152 action=DUEL_HEAL run=2 target=dragonpie day=1
+[Champion] SHADOW_MEAL dragonpie 319.93 true 122.60
+[Champion] QUEEN_ATTACK 112073.00 voidcloth_boomerang vine 5.51 342.37
+[Champion] HIT t=344.37 charlie_boss attack d=1.4 tis=1.10 her=run act=DUEL_DODGE weapon=charlie_boss_minion1 hp=102
+[Champion] SHADOW_MEAL jellybean 366.53 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=175 action=DUEL_REGEN run=2 target=jellybean day=1
+[Champion] HIT t=387.23 charlie_boss attack d=11.2 tis=1.43 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=102
+[Wickerbot] DUEL patch charlie_boss armor_voidcloth 321->830 kits=10->9
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=187 action=DUEL_REPAIR run=2 target=armor_voidcloth day=1
+[Champion] HIT t=477.57 charlie_boss attack d=1.4 tis=1.10 her=run act=nil weapon=charlie_boss_minion2 hp=102
+[Champion] SHADOW_MEAL jellybean 486.97 true 111.80
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=225 action=DUEL_REGEN run=2 target=jellybean day=2
+[Champion] HIT t=512.03 charlie_boss attack d=11.7 tis=1.43 her=run act=nil weapon=charlie_boss_minion2 hp=102
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=240 action=BOSS_HELM run=2 target=voidclothhat day=2
+[Champion] LIGHT wormlight_light 0.93 true 0.86
+[Champion] HIT t=537.63 charlie_boss attack d=8.0 tis=1.33 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=109
+[Champion] QUEEN_ATTACK 112073.00 voidcloth_boomerang vine 8.64 538.43
+[Champion] QUEEN_ATTACK 112073.00 voidcloth_boomerang vine 6.78 538.90
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=293 action=DUEL_REGEN run=2 target=jellybean day=2
+[Champion] SHADOW_MEAL jellybean 608.50 true 125.00
+[Champion] HIT t=680.80 charlie_boss attack d=12.4 tis=1.50 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=109
+[Champion] HIT t=685.53 charlie_boss attack d=11.1 tis=1.43 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=97
+[Champion] SHADOW_MEAL jellybean 731.57 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=350 action=DUEL_REGEN run=2 target=jellybean day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=355 action=BOSS_HELM run=2 target=lunarplanthat day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=358 action=BOSS_HELM run=2 target=voidclothhat day=2
+[Champion] LIGHT wormlight_light 0.97 true 0.86
+[Champion] HIT t=745.43 charlie_boss attack d=2.8 tis=1.23 her=run act=DUEL_DODGE weapon=charlie_boss_minion1 hp=109
+[Champion] HIT t=834.07 charlie_boss attack d=3.0 tis=1.33 her=run act=DUEL_DODGE weapon=charlie_boss_minion2 hp=109
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=400 action=DUEL_REGEN run=2 target=jellybean day=2
+[Champion] SHADOW_MEAL jellybean 852.27 true 125.00
+[Champion] HIT t=900.23 charlie_boss attack d=1.4 tis=1.10 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=109
+[Champion] HIT t=926.77 charlie_boss attack d=1.4 tis=1.10 her=run act=nil weapon=charlie_boss_minion2 hp=109
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=449 action=BOSS_HELM run=2 target=lunarplanthat day=3
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=451 action=BOSS_HELM run=2 target=voidclothhat day=3
+[Champion] LIGHT wormlight_light 0.97 true 0.86
+[Champion] HIT t=972.87 charlie_boss attack d=11.6 tis=1.47 her=run act=nil weapon=charlie_boss_minion2 hp=109
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=455 action=DUEL_REGEN run=2 target=jellybean day=3
+[Champion] SHADOW_MEAL jellybean 973.67 true 111.00
+[Champion] HIT t=1031.37 charlie_boss attack d=9.5 tis=1.57 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=109
+[Champion] HIT t=1060.23 charlie_boss attack d=1.5 tis=1.10 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=109
+[Champion] HIT t=1177.67 charlie_boss attack d=4.2 tis=1.33 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=109
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=562 action=BOSS_HELM run=2 target=lunarplanthat day=3
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=564 action=BOSS_HELM run=2 target=voidclothhat day=3
+[Champion] LIGHT wormlight_light 0.97 true 0.86
+[Champion] HIT t=1250.90 charlie_boss attack d=1.4 tis=1.10 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=104
+[Wickerbot] DUEL patch charlie_boss armor_voidcloth 301->830 kits=9->8
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=596 action=DUEL_REPAIR run=2 target=armor_voidcloth day=3
+[Champion] HIT t=1313.57 charlie_boss attack d=1.4 tis=1.10 her=run act=nil weapon=charlie_boss_minion2 hp=88
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=632 action=DUEL_HEAL run=2 target=dragonpie day=3
+[Champion] SHADOW_MEAL dragonpie 1314.60 false 125.00
+[Champion] HIT t=1388.97 charlie_boss attack d=2.6 tis=1.30 her=run act=DUEL_DODGE weapon=charlie_boss_minion1 hp=109
+[Wickerbot] DUEL patch charlie_boss voidclothhat 312->830 kits=8->7
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=678 action=DUEL_REPAIR run=2 target=voidclothhat day=3
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=688 action=BOSS_HELM run=2 target=lunarplanthat day=3
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=690 action=BOSS_HELM run=2 target=voidclothhat day=3
+[Champion] LIGHT wormlight_light 0.97 true 0.86
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=806 action=BOSS_HELM run=2 target=lunarplanthat day=4
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=808 action=BOSS_HELM run=2 target=voidclothhat day=4
+[Champion] LIGHT wormlight_light 0.97 true 0.86
+[Champion] HIT t=1765.30 charlie_boss attack d=1.4 tis=1.10 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=109
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=920 action=BOSS_HELM run=2 target=lunarplanthat day=4
+[Champion] HIT t=1877.43 charlie_boss attack d=6.7 tis=1.23 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=86
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=937 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1878.47 false 125.00
+[Champion] HIT t=1961.03 charlie_boss attack d=1.4 tis=1.10 her=run act=DUEL_DODGE weapon=charlie_boss_minion1 hp=102
+[Champion] HIT t=2018.07 charlie_boss attack d=9.2 tis=1.37 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=79
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1015 action=DUEL_HEAL run=2 target=dragonpie day=5
+[Champion] SHADOW_MEAL dragonpie 2018.97 false 118.60
+[Champion] HIT t=2159.03 charlie_boss attack d=3.5 tis=1.23 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=95
+[Champion] WEAPONS sword_lunarplant:14,voidcloth_boomerang:4
+[Champion] TRIAL 1.00 boss=charlie_boss arena=shadow_arena scene=summer hunt_marked=false hunt_kills=0 native_room=true own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=4 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=- shore_sample=- dark_without_helm=false helm_protection=true native_atrium=false season=summer phase_start=night phase_end=night precipitation=true defeated=0 required=2 resets=0 adds=false temp_min=35 temp_max=58 outcome=timeout phase=1 time=2200 hp_lost=658 lowest=79 temp_meals=4 food_used=42 food_delta=42 healed=628 book_uses_delta=0 dark=true   worn=lunarplanthat,armor_voidcloth,orangestaff kit=armor_voidcloth,voidcloth_boomerang,houndstooth_blowpipe,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidclothhat,orangestaff,sword_lunarplant,orangestaff,sword_lunarplant,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=17527 phases=p1=2200s/hp658/hits33/given14 lost_by=charlie_boss/attack:658 commit=shadow_trial commit_end=nil insert=true/committed/head_kept=true/candidates=1 stomps=0 dealt=sword_lunarplant:14/973 steps=DUEL_STRIKE,DUEL_REGEN,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_SANITY,DUEL_LIGHT,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_REGEN,DUEL_REGEN,DUEL_LIGHT,DUEL_REGEN,DUEL_LIGHT,DUEL_SANITY,DUEL_REGEN,DUEL_EDGE_BLINK,DUEL_EDGE_BLINK,DUEL_EDGE_BLINK,DUEL_SANITY,DUEL_LIGHT,DUEL_REPAIR,DUEL_HEAL,DUEL_REPAIR,DUEL_LIGHT,DUEL_SANITY,DUEL_LIGHT,DUEL_SANITY,DUEL_HEAL,DUEL_SANITY,DUEL_SANITY,DUEL_EDGE_BLINK,DUEL_SANITY,DUEL_SANITY,DUEL_HEAL
+[Champion] SUMMARY trials=1 wins=0
+[Champion] DONE
+Source e848ff558a0391996c3fbe6eeb22d271541169645f7e69fd31b34f84f4edab74
+Audit timeout
+
+## charlie_boss_1954809125
+World generated on build 768513 with save version: 5.27, using seed: 1954809125
+[Champion] CAVE_READY	2	103117	110779	1
+[Wickerbot] COMMIT refused charlie_boss supplies, equipment, time
+[Wickerbot] COMMIT refused charlie_boss supplies, equipment, time
+[Champion] ARENA charlie_boss summer shadow_arena summer night -382.00 570.00
+[Champion] ROOM 110788.00 charlie_boss 110813.00
+[Champion] PHASE 1.00 1.00 charlie_boss 0 hp=125
+[Wickerbot] COMMIT route	charlie_boss	direct	-377.2046540171	580.40907870713
+[Wickerbot] COMMIT bind charlie_boss stage=1/2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1 action=DUEL_REGEN run=3 target=jellybean day=1
+[Champion] SHADOW_MEAL jellybean 2.17 true 125.00
+[Champion] QUEEN_ATTACK 110813.00 sword_lunarplant opening 2.34 36.67
+[Champion] QUEEN_ATTACK 110813.00 sword_lunarplant opening 2.34 37.13
+[Champion] QUEEN_ATTACK 110813.00 sword_lunarplant opening 2.34 37.60
+[Champion] QUEEN_ATTACK 110813.00 sword_lunarplant opening 2.34 38.07
+[Champion] QUEEN_ATTACK 110813.00 sword_lunarplant opening 2.45 39.83
+[Champion] QUEEN_ATTACK 110813.00 sword_lunarplant opening 2.45 40.30
+[Champion] QUEEN_ATTACK 110813.00 sword_lunarplant opening 2.45 40.77
+[Champion] QUEEN_ATTACK 110813.00 sword_lunarplant opening 2.45 41.23
+[Champion] QUEEN_ATTACK 110813.00 sword_lunarplant opening 2.31 43.00
+[Champion] QUEEN_ATTACK 110813.00 sword_lunarplant opening 2.31 43.47
+[Champion] QUEEN_ATTACK 110813.00 sword_lunarplant opening 2.31 43.93
+[Champion] QUEEN_ATTACK 110813.00 sword_lunarplant opening 2.31 44.40
+[Champion] QUEEN_ATTACK 110813.00 sword_lunarplant opening 2.44 46.17
+[Champion] QUEEN_ATTACK 110813.00 sword_lunarplant opening 2.44 46.63
+[Champion] QUEEN_ATTACK 110813.00 voidcloth_boomerang vine 9.03 52.80
+[Champion] QUEEN_ATTACK 110813.00 voidcloth_boomerang vine 9.02 56.80
+[Champion] INSERT 1.00 true/committed/head_kept=true/candidates=1 Boss 战中，已进候补 / Boss fight in progress; candidate (1) · #1 砍树 / Chop trees
+[Champion] QUEEN_ATTACK 110813.00 voidcloth_boomerang vine 9.73 60.87
+[Champion] SHADOW_MEAL jellybean 123.73 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=84 action=DUEL_REGEN run=3 target=jellybean day=1
+[Champion] SHADOW_MEAL jellybean 245.17 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=210 action=DUEL_REGEN run=3 target=jellybean day=1
+[Champion] HIT t=288.97 charlie_boss attack d=11.6 tis=1.47 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=102
+[Champion] HIT t=333.43 charlie_boss attack d=4.5 tis=1.10 her=run act=nil weapon=charlie_boss_minion1 hp=102
+[Champion] SHADOW_MEAL jellybean 366.53 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=347 action=DUEL_REGEN run=3 target=jellybean day=1
+[Champion] HIT t=481.13 charlie_boss attack d=1.4 tis=1.10 her=run act=DUEL_DODGE weapon=charlie_boss_minion1 hp=102
+[Champion] SHADOW_MEAL jellybean 488.67 true 109.80
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=480 action=DUEL_REGEN run=3 target=jellybean day=2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=603 action=DUEL_REGEN run=3 target=jellybean day=2
+[Champion] SHADOW_MEAL jellybean 610.93 true 125.00
+[Champion] HIT t=675.27 charlie_boss attack d=11.9 tis=1.47 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=102
+[Champion] HIT t=736.57 charlie_boss attack d=7.9 tis=1.33 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=102
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=728 action=DUEL_REGEN run=3 target=jellybean day=2
+[Champion] SHADOW_MEAL jellybean 737.50 true 103.80
+[Champion] HIT t=796.53 charlie_boss attack d=11.6 tis=1.57 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=102
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=841 action=DUEL_REGEN run=3 target=jellybean day=2
+[Champion] SHADOW_MEAL jellybean 863.23 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=966 action=DUEL_REGEN run=3 target=jellybean day=3
+[Champion] SHADOW_MEAL jellybean 983.70 true 125.00
+[Champion] HIT t=1009.43 charlie_boss attack d=2.2 tis=1.10 her=run act=nil weapon=charlie_boss_minion2 hp=102
+[Champion] HIT t=1133.20 charlie_boss attack d=12.5 tis=1.53 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=102
+[Champion] HIT t=1273.27 charlie_boss attack d=10.9 tis=1.43 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=79
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1266 action=DUEL_HEAL run=3 target=dragonpie day=3
+[Champion] SHADOW_MEAL dragonpie 1274.10 false 118.60
+[Champion] HIT t=1498.10 charlie_boss attack d=11.3 tis=1.53 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=95
+[Champion] HIT t=1596.13 charlie_boss attack d=11.1 tis=1.53 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=72
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1634 action=DUEL_HEAL run=3 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1596.87 false 112.20
+[Champion] HIT t=1748.40 charlie_boss attack d=11.0 tis=1.43 her=run act=nil weapon=charlie_boss_minion2 hp=89
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1804 action=DUEL_HEAL run=3 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1749.23 false 125.00
+[Wickerbot] DUEL patch charlie_boss armor_voidcloth 321->830 kits=10->9
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1805 action=DUEL_REPAIR run=3 target=armor_voidcloth day=4
+[Champion] HIT t=1891.43 charlie_boss attack d=11.8 tis=1.47 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=102
+[Champion] HIT t=1982.07 charlie_boss attack d=7.9 tis=1.33 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=79
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2075 action=DUEL_HEAL run=3 target=dragonpie day=5
+[Champion] SHADOW_MEAL dragonpie 1983.00 false 118.60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2077 action=BOSS_HELM run=3 target=voidclothhat day=5
+[Champion] LIGHT wormlight_light 0.93 true 0.86
+[Champion] WEAPONS sword_lunarplant:14,voidcloth_boomerang:3
+[Champion] TRIAL 1.00 boss=charlie_boss arena=shadow_arena scene=summer hunt_marked=false hunt_kills=0 native_room=true own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=0 pipe_hits=0 boomerang_shots=3 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=- shore_sample=- dark_without_helm=false helm_protection=true native_atrium=false season=summer phase_start=night phase_end=night precipitation=false defeated=0 required=2 resets=0 adds=false temp_min=35 temp_max=58 outcome=timeout phase=1 time=2200 hp_lost=325 lowest=72 temp_meals=0 food_used=34 food_delta=34 healed=325 book_uses_delta=0 dark=true   worn=lunarplanthat,armor_voidcloth,orangestaff kit=armor_voidcloth,voidcloth_boomerang,houndstooth_blowpipe,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidclothhat,orangestaff,sword_lunarplant,orangestaff,sword_lunarplant,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=17527 phases=p1=2200s/hp325/hits14/given14 lost_by=charlie_boss/attack:325 commit=shadow_trial commit_end=nil insert=true/committed/head_kept=true/candidates=1 stomps=0 dealt=sword_lunarplant:14/973 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_SANITY,DUEL_REGEN,DUEL_SANITY,DUEL_SANITY,DUEL_REGEN,DUEL_SANITY,DUEL_SANITY,DUEL_REGEN,DUEL_SANITY,DUEL_REGEN,DUEL_SANITY,DUEL_SANITY,DUEL_REGEN,DUEL_SANITY,DUEL_SANITY,DUEL_REGEN,DUEL_SANITY,DUEL_EDGE_BLINK,DUEL_EDGE_BLINK,DUEL_SANITY,DUEL_SANITY,DUEL_REGEN,DUEL_SANITY,DUEL_SANITY,DUEL_REGEN,DUEL_SANITY,DUEL_SANITY,DUEL_SANITY,DUEL_SANITY,DUEL_SANITY,DUEL_HEAL,DUEL_EDGE_BLINK,DUEL_HEAL,DUEL_HEAL,DUEL_REPAIR,DUEL_HEAL,DUEL_LIGHT
+[Champion] SUMMARY trials=1 wins=0
+[Champion] DONE
+Source c824d045951934cee4f931f6d2ccd4ad0521765798b2303697b9c75bdb7e653f
+Audit timeout
+
+## charlie_boss_54712915
+World generated on build 768513 with save version: 5.27, using seed: 54712915
+[Champion] CAVE_READY	2	106339	111396	1
+[Wickerbot] COMMIT refused charlie_boss supplies, equipment, time
+[Wickerbot] COMMIT refused charlie_boss supplies, equipment, time
+[Champion] ARENA charlie_boss winter shadow_arena winter night -722.00 -226.00
+[Champion] ROOM 111405.00 charlie_boss 111430.00
+[Champion] PHASE 1.00 1.00 charlie_boss 0 hp=125
+[Wickerbot] COMMIT route	charlie_boss	direct	-719.9603942852	-214.17460324014
+[Wickerbot] COMMIT bind charlie_boss stage=1/2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1 action=DUEL_REGEN run=2 target=jellybean day=1
+[Champion] SHADOW_MEAL jellybean 1.93 true 125.00
+[Champion] QUEEN_ATTACK 111430.00 sword_lunarplant opening 2.32 36.57
+[Champion] QUEEN_ATTACK 111430.00 sword_lunarplant opening 2.32 37.03
+[Champion] QUEEN_ATTACK 111430.00 sword_lunarplant opening 2.32 37.50
+[Champion] QUEEN_ATTACK 111430.00 sword_lunarplant opening 2.32 37.97
+[Champion] QUEEN_ATTACK 111430.00 sword_lunarplant opening 2.84 39.73
+[Champion] QUEEN_ATTACK 111430.00 sword_lunarplant opening 2.84 40.20
+[Champion] QUEEN_ATTACK 111430.00 sword_lunarplant opening 2.84 40.67
+[Champion] QUEEN_ATTACK 111430.00 sword_lunarplant opening 2.84 41.13
+[Champion] QUEEN_ATTACK 111430.00 sword_lunarplant opening 2.55 42.90
+[Champion] QUEEN_ATTACK 111430.00 sword_lunarplant opening 2.55 43.37
+[Champion] QUEEN_ATTACK 111430.00 sword_lunarplant opening 2.55 43.83
+[Champion] QUEEN_ATTACK 111430.00 sword_lunarplant opening 2.55 44.30
+[Champion] QUEEN_ATTACK 111430.00 sword_lunarplant opening 2.31 46.10
+[Champion] QUEEN_ATTACK 111430.00 sword_lunarplant opening 2.31 46.57
+[Champion] QUEEN_ATTACK 111430.00 houndstooth_blowpipe vine 8.92 50.23
+[Champion] PIPE_TARGET 111430.00 charlie_boss 50.23
+[Champion] PIPE_HIT 111430.00 charlie_boss 63.86 17463.39 50.40
+[Champion] QUEEN_ATTACK 111430.00 houndstooth_blowpipe vine 7.93 58.30
+[Champion] PIPE_TARGET 111430.00 charlie_boss 58.30
+[Champion] PIPE_HIT 111430.00 charlie_boss 63.86 17399.53 58.43
+[Champion] QUEEN_ATTACK 111430.00 houndstooth_blowpipe vine 8.09 59.33
+[Champion] PIPE_TARGET 111430.00 charlie_boss 59.33
+[Champion] PIPE_HIT 111430.00 charlie_boss 63.86 17335.67 59.47
+[Champion] INSERT 1.00 true/committed/head_kept=true/candidates=1 Boss 战中，已进候补 / Boss fight in progress; candidate (1) · #1 砍树 / Chop trees
+[Champion] QUEEN_ATTACK 111430.00 houndstooth_blowpipe vine 8.02 63.67
+[Champion] PIPE_TARGET 111430.00 charlie_boss 63.67
+[Champion] PIPE_HIT 111430.00 charlie_boss 63.86 17271.81 63.80
+[Champion] QUEEN_ATTACK 111430.00 houndstooth_blowpipe vine 6.37 64.97
+[Champion] PIPE_TARGET 111430.00 charlie_boss 64.97
+[Champion] PIPE_HIT 111430.00 charlie_boss 63.86 17207.95 65.03
+[Champion] HIT t=66.83 charlie_boss attack d=11.1 tis=1.47 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=102
+[Champion] QUEEN_ATTACK 111430.00 houndstooth_blowpipe vine 10.42 67.73
+[Champion] PIPE_TARGET 111430.00 charlie_boss 67.73
+[Champion] PIPE_HIT 111430.00 charlie_boss 63.86 17144.09 67.93
+[Champion] QUEEN_ATTACK 111430.00 houndstooth_blowpipe vine 9.42 68.27
+[Champion] PIPE_TARGET 111430.00 charlie_boss 68.27
+[Champion] PIPE_HIT 111430.00 charlie_boss 63.86 17080.23 68.47
+[Champion] QUEEN_ATTACK 111430.00 houndstooth_blowpipe vine 9.42 68.80
+[Champion] PIPE_TARGET 111430.00 charlie_boss 68.80
+[Champion] PIPE_HIT 111430.00 charlie_boss 63.86 17016.37 69.00
+[Champion] QUEEN_ATTACK 111430.00 houndstooth_blowpipe vine 7.83 69.33
+[Champion] PIPE_TARGET 111430.00 charlie_boss 69.33
+[Champion] PIPE_HIT 111430.00 charlie_boss 63.86 16952.51 69.47
+[Champion] QUEEN_ATTACK 111430.00 houndstooth_blowpipe vine 7.31 77.60
+[Champion] PIPE_TARGET 111430.00 charlie_boss 77.60
+[Champion] PIPE_HIT 111430.00 charlie_boss 63.86 16888.65 77.70
+[Champion] HIT t=84.47 charlie_boss attack d=4.2 tis=1.33 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=97
+[Champion] SHADOW_MEAL jellybean 122.40 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=54 action=DUEL_REGEN run=2 target=jellybean day=1
+[Champion] WEAPONS houndstooth_blowpipe:10,sword_lunarplant:14
+[Champion] TRIAL 1.00 boss=charlie_boss arena=shadow_arena scene=winter hunt_marked=false hunt_kills=0 native_room=true own_stomps=0 queen_down=false successor=false queen_time=- carry=none cover_entries=0 cover_recoveries=0 order_promoted=false order_early=false beam_count=0 beam_sanity_min=- beam_no_charge=0 beam_low_sanity=0 last_beam_charges=- last_beam_drinks=- last_beam_salads=- bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=10 pipe_hits=10 boomerang_shots=0 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=- shore_sample=- dark_without_helm=false helm_protection=true native_atrium=false season=winter phase_start=night phase_end=night precipitation=false defeated=0 required=2 resets=0 adds=false temp_min=10 temp_max=35 outcome=timeout phase=1 time=160 hp_lost=46 lowest=97 temp_meals=0 food_used=3 food_delta=3 healed=46 book_uses_delta=0 dark=true   worn=lunarplanthat,armor_voidcloth,orangestaff kit=armor_voidcloth,houndstooth_blowpipe,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidclothhat,orangestaff,sword_lunarplant,orangestaff,sword_lunarplant,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=16889 phases=p1=160s/hp46/hits2/given24 lost_by=charlie_boss/attack:46 commit=shadow_trial commit_end=nil insert=true/committed/head_kept=true/candidates=1 stomps=0 dealt=houndstooth_proj:10/639,sword_lunarplant:14/973 steps=DUEL_REGEN,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_SANITY,DUEL_REGEN
+[Champion] SUMMARY trials=1 wins=0
+[Champion] DONE
+Source e29b209aab668363286ee891146ad54c3a23fadd2a51ac1a291ee123216e64c8
+Audit timeout
+
+## charlie_boss_98820448
+World generated on build 768513 with save version: 5.27, using seed: 98820448
+[Champion] CAVE_READY	2	106905	111980	1
+[Wickerbot] COMMIT refused charlie_boss supplies, equipment, time
+[Wickerbot] COMMIT refused charlie_boss supplies, equipment, time
+[Champion] ARENA charlie_boss summer shadow_arena summer night 246.00 590.00
+[Champion] ROOM 111989.00 charlie_boss 112014.00
+[Champion] PHASE 1.00 1.00 charlie_boss 0 hp=125
+[Wickerbot] COMMIT route	charlie_boss	direct	248.0396057148	601.82539675986
+[Wickerbot] COMMIT bind charlie_boss stage=1/2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1 action=DUEL_REGEN run=2 target=jellybean day=1
+[Champion] SHADOW_MEAL jellybean 1.87 true 125.00
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant opening 2.56 37.73
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant opening 2.86 39.80
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant opening 2.86 40.27
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant opening 2.86 40.73
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant opening 2.86 41.20
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant opening 2.62 43.03
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant opening 2.62 43.50
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant opening 2.62 43.97
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant opening 2.62 44.43
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant opening 2.54 47.37
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant opening 2.72 49.37
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant opening 2.72 49.83
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant opening 2.72 50.30
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant opening 2.72 50.77
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.48 54.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 17509.46 54.90
+[Champion] HIT t=56.83 charlie_boss attack d=11.9 tis=1.60 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=102
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.93 57.63
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 17489.69 57.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.33 58.43
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 17467.96 58.67
+[Champion] INSERT 1.00 true/committed/head_kept=true/candidates=1 Boss 战中，已进候补 / Boss fight in progress; candidate (1) · #1 砍树 / Chop trees
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.09 62.47
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 17448.19 62.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.66 63.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 17424.51 63.53
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.52 64.77
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 17406.72 64.93
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.68 67.93
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 17388.92 68.10
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.88 68.80
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 17367.19 69.03
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.56 70.17
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 17349.40 70.33
+[Champion] HIT t=72.00 charlie_boss attack d=7.5 tis=1.33 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=95
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.04 74.13
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 17331.61 74.30
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.58 75.10
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 17311.84 75.30
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.22 79.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 17288.16 79.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.46 80.57
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 17264.48 80.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.54 82.17
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 17248.69 82.30
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.67 85.50
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 17230.90 85.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.97 86.37
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 17209.16 86.60
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.44 93.00
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 17193.37 93.13
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.32 96.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 17177.58 96.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.72 97.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 17157.81 97.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.22 106.30
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 17140.02 106.47
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.60 107.23
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 17120.25 107.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.29 111.40
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 17096.57 111.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.49 111.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.61 17070.96 112.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.78 112.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 17047.28 112.93
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.47 113.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 17031.49 113.33
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.45 114.83
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 17015.70 114.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.51 119.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 16997.91 119.37
+[Champion] SHADOW_MEAL jellybean 122.70 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=161 action=DUEL_REGEN run=2 target=jellybean day=1
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.59 127.83
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 16978.14 128.03
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.34 128.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 16954.46 128.93
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.64 132.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 16930.78 132.53
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.83 133.10
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 16907.10 133.37
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.50 134.13
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 16889.31 134.30
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.44 141.57
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 16871.51 141.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.41 145.37
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 16855.72 145.50
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.84 146.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 16833.99 146.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.75 150.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 16814.22 150.90
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.27 151.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 16790.54 151.80
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.82 165.13
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 16772.75 165.30
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.77 166.00
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 16751.01 166.23
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.96 170.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 16731.24 170.87
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.53 171.43
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 16707.56 171.70
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.58 172.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 16691.77 172.87
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.84 176.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 16673.98 176.37
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.63 177.13
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 16652.25 177.37
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.17 180.90
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 16628.57 181.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.42 181.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 16604.89 182.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.35 187.30
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 16583.15 187.53
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.19 188.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 16561.42 188.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.42 191.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 16539.68 191.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.52 192.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 16516.00 192.80
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.15 196.40
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 16494.27 196.63
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.37 197.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 16472.54 197.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.46 201.43
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 16456.75 201.57
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.41 204.60
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 16438.96 204.77
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.72 205.47
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 16419.18 205.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.41 206.80
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 16401.39 206.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.66 209.97
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 16383.60 210.13
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.22 210.83
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 16361.87 211.07
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.47 220.60
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 16342.10 220.80
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.54 221.47
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 16318.42 221.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.92 225.60
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 16296.68 225.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.37 226.40
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 16274.95 226.63
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.46 227.90
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 16259.16 228.03
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.56 231.07
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 16243.37 231.20
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.39 231.90
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 16219.69 232.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.48 233.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 16201.90 233.87
+[Wickerbot] DUEL patch charlie_boss voidcloth_boomerang 19->85 kits=10->9
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=383 action=DUEL_REPAIR run=2 target=voidcloth_boomerang day=1
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.91 240.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 16178.22 240.80
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.49 241.43
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 16154.54 241.70
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=393 action=DUEL_REGEN run=2 target=jellybean day=1
+[Champion] SHADOW_MEAL jellybean 244.57 true 125.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.36 246.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 16136.75 246.70
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.36 247.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 16120.96 247.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.98 256.10
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 16099.22 256.33
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.24 256.93
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 16077.49 257.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.54 258.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 16061.70 258.87
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.43 262.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 16043.91 262.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.85 263.13
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 16022.17 263.37
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.35 264.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 16004.38 264.90
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.41 267.60
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 15980.70 267.87
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.55 268.43
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 15958.97 268.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.53 269.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 15941.18 269.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.47 277.93
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 15921.41 278.13
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.03 279.10
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 15901.63 279.30
+[Champion] HIT t=281.00 charlie_boss attack d=7.8 tis=1.33 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=102
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.69 285.90
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.61 15876.02 286.20
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.09 286.37
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.61 15850.41 286.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.09 286.93
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.52 15822.89 287.27
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.64 287.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 15805.10 287.70
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.52 294.37
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 15789.31 294.50
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.55 298.47
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 15773.52 298.60
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.44 301.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 15757.73 302.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.80 302.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 15735.99 302.93
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.14 307.33
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 15712.31 307.60
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.81 313.27
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.81 313.73
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.81 314.20
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.81 314.67
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.68 316.67
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.68 317.13
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.68 317.60
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.52 319.63
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.52 320.10
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.52 320.57
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.52 321.03
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.80 322.93
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.80 323.40
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.80 323.87
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.80 324.33
+[Champion] HIT t=328.07 charlie_boss walk d=3.1 tis=0.07 her=run act=DUEL_APPROACH weapon=charlie_boss_projectile hp=114
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.84 330.33
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.84 330.80
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.84 331.27
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.67 333.03
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.67 333.50
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.67 333.97
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.67 334.43
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.67 336.20
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.67 336.67
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.67 337.13
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.67 337.60
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.58 340.87
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.86 346.60
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.43 13806.88 346.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.86 347.07
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.43 13777.45 347.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.86 347.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.52 13749.93 348.03
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.17 348.30
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 13732.14 348.47
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.44 349.90
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 13714.35 350.07
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.98 356.77
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 13692.61 357.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.66 357.57
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 13668.93 357.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.78 360.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.61 13643.32 361.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.89 361.33
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 13619.64 361.60
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.93 361.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 13601.85 362.03
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=575 action=DUEL_REGEN run=2 target=jellybean day=1
+[Champion] SHADOW_MEAL jellybean 366.23 true 125.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.44 367.97
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 13586.06 368.10
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.69 368.80
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 13566.29 369.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.83 374.10
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 13544.55 374.33
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.10 384.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 13520.87 384.30
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.47 384.77
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.61 13495.26 385.07
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.48 393.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 13471.58 393.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.57 394.50
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 13447.90 394.77
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.07 406.17
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 13426.17 406.40
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.73 406.97
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 13402.49 407.23
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.51 408.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 13386.70 408.33
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.09 413.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 13366.93 413.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.43 414.30
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 13345.19 414.53
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.39 420.23
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 13329.40 420.37
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.78 421.07
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 13309.63 421.27
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.73 426.07
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 13287.90 426.30
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.36 426.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 13264.22 427.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.42 427.50
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 13246.43 427.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.66 432.07
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 13224.69 432.30
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.38 432.93
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 13201.01 433.20
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.50 434.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 13183.22 434.90
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.61 437.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 13161.49 437.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.14 438.60
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 13137.81 438.87
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.33 452.77
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 13118.04 452.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.43 456.33
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 13100.25 456.50
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.81 458.17
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.43 13070.82 458.53
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.81 458.63
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.43 13041.40 459.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.81 459.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.52 13013.87 459.60
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.09 459.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 12996.08 460.03
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.46 462.00
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 12978.29 462.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.50 469.13
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 12958.52 469.33
+[Wickerbot] DUEL patch charlie_boss voidcloth_boomerang 21->85 kits=9->8
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=756 action=DUEL_REPAIR run=2 target=voidcloth_boomerang day=2
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.29 475.07
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 12938.75 475.27
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.95 475.93
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 12917.01 476.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.34 479.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 12893.33 479.80
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.41 480.37
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 12871.60 480.60
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.49 481.40
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 12855.81 481.53
+[Champion] SHADOW_MEAL jellybean 486.93 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=778 action=DUEL_REGEN run=2 target=jellybean day=2
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.47 488.47
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 12840.02 488.60
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.88 492.43
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 12820.25 492.63
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.84 496.17
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.61 12794.64 496.47
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.10 496.63
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.61 12769.03 496.93
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.10 497.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.61 12743.42 497.50
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.42 498.00
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 12725.63 498.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.12 502.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 12707.84 502.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.14 503.10
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 12686.10 503.33
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.45 504.40
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 12670.31 504.53
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.75 507.63
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 12652.52 507.80
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.05 508.50
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 12630.79 508.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.26 512.50
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 12611.01 512.70
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.40 513.37
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 12587.33 513.63
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.87 517.23
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 12565.60 517.47
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.38 518.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 12543.87 518.27
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.53 519.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 12528.08 519.87
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.90 526.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 12504.40 526.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.37 527.37
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.61 12478.79 527.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.43 528.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 12462.99 528.33
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.43 533.10
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 12439.31 533.37
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.48 533.57
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 12417.58 533.80
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.68 534.33
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 12397.81 534.53
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.47 536.10
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 12380.02 536.27
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.54 539.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 12362.23 539.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.67 540.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 12342.46 540.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.22 545.23
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 12318.78 545.50
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.86 546.10
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 12295.10 546.37
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.44 546.90
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 12279.31 547.03
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.01 559.83
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 12257.57 560.07
+[Champion] HIT t=563.00 charlie_boss attack d=11.2 tis=1.47 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=102
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.47 567.47
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 12239.78 567.63
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.42 576.40
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 12216.10 576.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.53 577.23
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 12192.42 577.50
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.51 578.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 12174.63 578.90
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.70 586.23
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 12152.90 586.47
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.14 587.13
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 12131.16 587.37
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.42 588.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 12113.37 588.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.90 591.80
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 12095.58 591.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.94 592.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 12073.85 592.90
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.38 597.17
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 12056.06 597.33
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.42 598.00
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 12032.38 598.27
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.52 600.23
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 12014.59 600.40
+[Champion] SHADOW_MEAL jellybean 607.53 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=965 action=DUEL_REGEN run=2 target=jellybean day=2
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.49 609.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 11998.80 609.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.57 609.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 11979.02 610.07
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.79 615.93
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.79 616.40
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.79 616.87
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.79 617.33
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.70 622.33
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.70 622.80
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.70 623.27
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.70 623.73
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.69 625.50
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.69 625.97
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.69 626.43
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.69 626.90
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.71 628.73
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.71 629.20
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.71 629.67
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.71 630.13
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.38 635.83
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.38 636.30
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.38 636.77
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.38 637.23
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.36 639.00
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.36 639.47
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.36 639.93
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.36 640.40
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.41 642.17
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.41 642.63
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.41 643.10
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.90 649.60
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.43 10073.59 649.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.90 650.07
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.52 10046.06 650.40
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.92 650.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 10024.33 650.90
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.37 652.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 10008.54 652.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.39 655.00
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 9988.77 655.20
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.30 655.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 9965.09 656.13
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.46 657.63
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 9947.30 657.80
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.54 666.83
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 9931.51 666.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.58 669.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 9911.73 670.07
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.27 670.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 9890.00 670.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.14 675.10
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 9866.32 675.37
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.69 675.97
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 9842.64 676.23
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.55 679.90
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 9824.85 680.07
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.48 684.50
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 9809.06 684.63
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.88 687.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 9791.27 687.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.97 688.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 9769.53 688.77
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.51 690.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 9753.74 690.17
+[Champion] HIT t=691.67 charlie_boss attack d=5.5 tis=1.17 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=102
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.84 698.07
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.43 9724.32 698.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.84 698.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.52 9696.79 698.87
+[Wickerbot] DUEL patch charlie_boss voidcloth_boomerang 18->85 kits=8->7
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1100 action=DUEL_REPAIR run=2 target=voidcloth_boomerang day=2
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.37 705.77
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 9681.00 705.90
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.46 709.77
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 9663.21 709.93
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.47 710.63
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 9643.44 710.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.07 713.63
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 9619.76 713.90
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.25 714.37
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 9596.08 714.63
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.45 715.90
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 9578.29 716.07
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.07 719.23
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 9558.52 719.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.27 720.23
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 9538.75 720.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.92 724.30
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 9517.01 724.53
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.34 724.93
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 9493.33 725.20
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.60 725.47
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 9475.54 725.63
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.45 727.13
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 9457.75 727.30
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1143 action=DUEL_REGEN run=2 target=jellybean day=2
+[Champion] SHADOW_MEAL jellybean 729.87 true 125.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.87 730.57
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 9439.96 730.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.56 731.50
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 9420.19 731.70
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.69 734.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 9400.42 734.87
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.38 735.47
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 9378.69 735.70
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.57 736.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 9360.89 736.90
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.44 740.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 9343.10 740.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.07 741.13
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 9319.42 741.40
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.87 744.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 9297.69 744.90
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.41 745.47
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 9274.01 745.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.45 746.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 9256.22 746.70
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.85 749.60
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 9234.49 749.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.39 750.40
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 9212.75 750.63
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.91 754.60
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 9192.98 754.80
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.29 755.40
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 9169.30 755.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.43 759.83
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 9151.51 760.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.53 763.57
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 9133.72 763.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.16 764.43
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 9111.98 764.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.40 772.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 9096.19 772.67
+[Champion] HIT t=774.57 charlie_boss attack d=10.2 tis=1.57 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=102
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.85 781.77
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 9078.40 781.93
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.31 782.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 9058.63 782.93
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.64 787.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 9034.95 787.30
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.39 787.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 9011.27 787.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.50 788.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 8993.48 788.90
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.91 793.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 8971.75 793.27
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.41 793.90
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 8950.01 794.13
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.45 794.93
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 8932.22 795.10
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.76 802.40
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 8910.49 802.63
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.20 803.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 8888.75 803.50
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.42 805.00
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 8872.96 805.13
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.45 809.23
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 8857.17 809.37
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.06 817.40
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 8833.49 817.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.30 818.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 8809.81 818.53
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.35 819.60
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 8792.02 819.77
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.67 833.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 8768.34 833.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.28 834.33
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.61 8742.73 834.63
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.39 835.17
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 8724.94 835.33
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.64 841.17
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 8703.21 841.40
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1344 action=DUEL_REGEN run=2 target=jellybean day=2
+[Champion] SHADOW_MEAL jellybean 850.27 true 125.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.41 852.50
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 8685.42 852.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.50 856.30
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 8667.63 856.47
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.82 857.17
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 8645.89 857.40
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.15 861.50
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 8624.16 861.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.39 862.33
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 8602.42 862.57
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.58 864.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 8586.63 864.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.38 867.90
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 8568.84 868.07
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.54 868.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 8549.07 868.93
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.40 870.37
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 8531.28 870.53
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.52 873.13
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 8507.60 873.40
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.48 873.97
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 8485.87 874.20
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.51 875.00
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 8468.08 875.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.23 884.10
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 8446.34 884.33
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.70 898.13
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 8426.57 898.33
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.80 899.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 8408.78 899.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.50 900.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 8390.99 901.03
+[Wickerbot] DUEL patch charlie_boss voidcloth_boomerang 20->85 kits=7->6
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1435 action=DUEL_REPAIR run=2 target=voidcloth_boomerang day=2
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.58 905.07
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 8373.20 905.23
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.42 908.57
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 8355.41 908.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.65 909.43
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 8333.67 909.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.47 911.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 8317.88 911.40
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.65 914.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 8296.15 914.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.14 915.10
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 8274.42 915.33
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.59 916.60
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 8256.63 916.77
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.54 919.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 8236.85 919.73
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.53 925.47
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.53 925.93
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.53 926.40
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.53 926.87
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.41 928.63
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.41 929.10
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.41 929.57
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.41 930.03
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.64 932.97
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.65 934.97
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.65 935.43
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.65 935.90
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.65 936.37
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.90 942.23
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.90 942.70
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.90 943.17
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.69 945.20
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.69 945.67
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.69 946.13
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.69 946.60
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.73 948.43
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.73 948.90
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.73 949.37
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.73 949.83
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.50 952.77
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.51 958.77
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.51 959.23
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.51 962.93
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 6345.05 963.07
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.86 963.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 6323.32 963.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.62 965.97
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.43 6293.89 966.33
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.62 966.43
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.52 6266.37 966.77
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.90 967.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 6246.60 967.23
+[Champion] SHADOW_MEAL jellybean 970.87 true 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1537 action=DUEL_REGEN run=2 target=jellybean day=3
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.26 975.33
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 6222.92 975.60
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.58 979.13
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 6207.13 979.27
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.88 982.83
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 6189.34 983.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.51 984.43
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 6173.55 984.57
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.75 987.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 6151.81 987.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.30 988.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 6128.13 988.30
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.48 989.57
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 6110.34 989.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.70 992.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 6092.55 992.90
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.50 993.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 6072.78 993.87
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.44 995.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 6056.99 995.40
+[Champion] HIT t=996.83 charlie_boss attack d=4.5 tis=1.10 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=102
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.62 1004.60
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 6035.25 1004.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.46 1005.47
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 6011.57 1005.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.44 1007.00
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 5993.78 1007.17
+[Champion] HIT t=1008.80 charlie_boss attack d=7.7 tis=1.30 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=91
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1598 action=DUEL_HEAL run=2 target=dragonpie day=3
+[Champion] SHADOW_MEAL dragonpie 1009.77 true 125.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.40 1014.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 5975.99 1014.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.16 1018.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5954.26 1018.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.45 1019.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5932.52 1019.27
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.55 1020.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 5914.73 1020.20
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.97 1031.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5893.00 1031.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.35 1032.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5871.27 1032.27
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.48 1033.50
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 5853.48 1033.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.58 1036.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 5833.70 1037.07
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.48 1037.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5811.97 1037.93
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.52 1038.90
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 5794.18 1039.07
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.39 1050.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 5776.39 1050.87
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.47 1055.57
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 5760.60 1055.70
+[Champion] HIT t=1057.40 charlie_boss attack d=8.5 tis=1.37 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=102
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.94 1058.17
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.61 5734.99 1058.47
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.93 1061.80
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 5715.22 1062.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.59 1065.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 5699.43 1065.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.88 1065.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 5679.66 1066.07
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.74 1069.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5657.92 1069.77
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.52 1070.40
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 5634.24 1070.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.44 1071.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 5616.45 1071.90
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.38 1074.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5594.72 1074.93
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.15 1075.60
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5572.98 1075.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.86 1078.97
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 5553.21 1079.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.33 1079.77
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 5529.53 1080.03
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.57 1081.07
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 5511.74 1081.23
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.86 1088.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5490.01 1088.27
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.52 1088.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.61 5464.40 1089.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.52 1089.50
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 5446.61 1089.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.58 1091.97
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 5428.81 1092.13
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.66 1100.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5407.08 1100.90
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.41 1101.50
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5385.35 1101.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.47 1103.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 5369.56 1103.33
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.81 1106.37
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 5349.78 1106.57
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.40 1107.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5328.05 1107.50
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.98 1111.40
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 5308.28 1111.60
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.39 1112.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 5284.60 1112.47
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.09 1116.00
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 5264.83 1116.20
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.50 1116.80
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5243.09 1117.03
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.22 1120.57
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5221.36 1120.80
+[Wickerbot] DUEL patch charlie_boss voidcloth_boomerang 21->85 kits=6->5
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1803 action=DUEL_REPAIR run=2 target=voidcloth_boomerang day=3
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.62 1127.30
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5199.62 1127.53
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.55 1127.97
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 5175.94 1128.23
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.41 1129.00
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 5160.15 1129.13
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.20 1133.37
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5138.42 1133.60
+[Wickerbot] DUEL patch charlie_boss armor_voidcloth 429->830 kits=5->4
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1820 action=DUEL_REPAIR run=2 target=armor_voidcloth day=3
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.53 1138.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 5122.63 1138.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.38 1139.37
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 5100.90 1139.60
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.44 1140.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 5083.11 1140.83
+[Champion] HIT t=1142.67 charlie_boss attack d=11.2 tis=1.50 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=102
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.65 1156.97
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 5063.33 1157.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.34 1157.77
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 5039.65 1158.03
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.51 1159.93
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 5021.86 1160.10
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.44 1163.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 5002.09 1163.23
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.17 1163.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 4978.41 1164.13
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.48 1165.17
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 4962.62 1165.30
+[Champion] HIT t=1166.97 charlie_boss attack d=7.8 tis=1.33 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=79
+[Champion] SHADOW_MEAL dragonpie 1167.87 false 118.60
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1871 action=DUEL_HEAL run=2 target=dragonpie day=3
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.76 1174.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 19.77 4942.85 1174.40
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.47 1175.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 4921.12 1175.27
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.36 1176.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 4905.33 1176.40
+[Champion] HIT t=1178.23 charlie_boss attack d=12.3 tis=1.50 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=95
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.58 1179.23
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 4883.59 1179.47
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.31 1180.13
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 4861.86 1180.37
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.97 1183.23
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 4840.12 1183.47
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.32 1183.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.61 4814.51 1184.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.49 1184.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 4796.72 1184.83
+[Champion] HIT t=1192.63 charlie_boss attack d=10.6 tis=1.40 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=72
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1902 action=DUEL_HEAL run=2 target=dragonpie day=3
+[Champion] SHADOW_MEAL dragonpie 1193.50 false 112.20
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.45 1198.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 4780.93 1199.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.00 1206.33
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 4759.20 1206.57
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.57 1207.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 4737.46 1207.43
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.47 1208.43
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 4719.67 1208.60
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.20 1215.63
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 4697.94 1215.87
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.58 1216.43
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 4676.20 1216.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.40 1217.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 4658.41 1217.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.95 1222.60
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 4636.68 1222.83
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.67 1223.43
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.68 4613.00 1223.70
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.40 1224.50
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 4595.21 1224.67
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.38 1228.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 4577.42 1228.20
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.95 1231.13
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 4559.63 1231.30
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.88 1231.97
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.73 4537.89 1232.20
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.44 1233.33
+[Champion] BOOM_HIT 112014.00 charlie_boss 17.79 4520.10 1233.50
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.55 1236.97
+[Champion] BOOM_HIT 112014.00 charlie_boss 15.79 4504.31 1237.10
+[Champion] HIT t=1240.57 charlie_boss walk_start d=6.5 tis=0.47 her=run act=nil weapon=charlie_boss_projectile hp=101
+[Champion] HIT t=1242.37 charlie_boss attack d=1.4 tis=1.10 her=run act=DUEL_DODGE weapon=charlie_boss_minion2 hp=77
+[Champion] SHADOW_MEAL dragonpie 1243.53 false 117.50
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1983 action=DUEL_HEAL run=2 target=dragonpie day=3
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.73 1243.93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=1987 action=BOSS_HELM run=2 target=voidclothhat day=3
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.71 1246.97
+[Champion] LIGHT wormlight_light 0.93 true 0.86
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.71 1247.43
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.52 1249.20
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.52 1249.67
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.52 1250.13
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.52 1250.60
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.80 1252.43
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.80 1252.90
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.80 1253.37
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.80 1253.83
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.86 1255.63
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.86 1256.10
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.86 1256.57
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.86 1257.03
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.67 1258.80
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.67 1259.27
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.67 1259.73
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.67 1260.20
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1263.93 charlie_boss walk d=6.8 tis=0.10 her=run act=DUEL_APPROACH weapon=charlie_boss_projectile hp=119
+[Champion] HIT t=1264.13 charlie_boss walk d=5.8 tis=0.30 her=hit act=DUEL_APPROACH weapon=charlie_boss_projectile hp=112
+[Champion] HIT t=1264.20 charlie_boss walk d=5.5 tis=0.37 her=hit act=nil weapon=charlie_boss_projectile hp=106
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1266.10 charlie_boss_runner pounce d=0.3  her=run_start act=DUEL_AVOID weapon=nil hp=99
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.63 1270.10
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1272.40 charlie_boss_runner pounce d=0.8  her=run_start act=DUEL_AVOID weapon=nil hp=91
+[Champion] SHADOW_MEAL dragonpie 1273.03 false 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2034 action=DUEL_HEAL run=2 target=dragonpie day=3
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1273.47 charlie_boss_runner pounce d=0.2  her=run_start act=DUEL_AVOID weapon=nil hp=118
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.86 1275.33
+[Wickerbot] DUEL patch charlie_boss armor_voidcloth 502->830 kits=4->3
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2040 action=DUEL_REPAIR run=2 target=armor_voidcloth day=3
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.86 1276.67
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1278.63 charlie_boss_runner pounce d=0.8  her=run_start act=DUEL_AVOID weapon=nil hp=110
+[Champion] HIT t=1280.53 charlie_boss walk d=1.4 tis=0.27 her=run_stop act=nil weapon=charlie_boss_projectile hp=104
+[Champion] HIT t=1280.73 charlie_boss walk_stop d=1.4 tis=0.17 her=hit act=nil weapon=charlie_boss_projectile hp=98
+[Champion] HIT t=1280.77 charlie_boss walk_stop d=1.4 tis=0.20 her=hit act=nil weapon=charlie_boss_projectile hp=91
+[Champion] HIT t=1281.93 charlie_boss attack d=1.4 tis=1.10 her=run act=DUEL_AVOID weapon=charlie_boss_minion1 hp=75
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2043 action=DUEL_HEAL run=2 target=dragonpie day=3
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] SHADOW_MEAL dragonpie 1282.93 false 115.25
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1285.73 charlie_boss_runner pounce d=0.7  her=run_start act=DUEL_AVOID weapon=nil hp=108
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.70 1286.70
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1289.47 charlie_boss_runner pounce d=0.3  her=run_start act=DUEL_AVOID weapon=nil hp=100
+[Champion] HIT t=1290.53 charlie_boss_runner pounce d=0.4  her=run_start act=DUEL_AVOID weapon=nil hp=93
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2058 action=DUEL_HEAL run=2 target=dragonpie day=3
+[Champion] SHADOW_MEAL dragonpie 1291.87 false 125.00
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1293.20 charlie_boss_runner pounce d=0.7  her=run_start act=DUEL_AVOID weapon=nil hp=118
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.89 1295.10
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.82 1296.83
+[Champion] HIT t=1300.17 charlie_boss walk d=4.3 tis=0.07 her=run act=DUEL_APPROACH weapon=charlie_boss_projectile hp=111
+[Champion] HIT t=1300.43 charlie_boss walk d=3.1 tis=0.33 her=idle act=nil weapon=charlie_boss_projectile hp=105
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1300.63 charlie_boss walk d=2.0 tis=0.53 her=hit act=DUEL_AVOID weapon=charlie_boss_projectile hp=99
+[Champion] HIT t=1300.80 charlie_boss_runner pounce d=0.1  her=hit act=nil weapon=nil hp=91
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2076 action=DUEL_HEAL run=2 target=dragonpie day=3
+[Champion] SHADOW_MEAL dragonpie 1302.17 false 125.00
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.65 1303.13
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.65 1303.60
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1305.47 charlie_boss_runner pounce d=0.5  her=run_start act=DUEL_AVOID weapon=nil hp=118
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.63 1308.57
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.63 1309.03
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1309.73 charlie_boss_runner pounce d=1.0  her=run_start act=DUEL_AVOID weapon=nil hp=110
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1313.20 charlie_boss_runner pounce d=0.8  her=run_start act=DUEL_AVOID weapon=nil hp=102
+[Champion] HIT t=1313.30 charlie_boss_runner pounce d=0.5  her=hit act=DUEL_AVOID weapon=nil hp=95
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1317.10 charlie_boss walk d=1.5 tis=0.30 her=attack act=DUEL_STRIKE weapon=charlie_boss_projectile hp=89
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 1.47 1317.10
+[Champion] HIT t=1317.27 charlie_boss hit d=1.5 tis=0.17 her=hit act=nil weapon=charlie_boss_projectile hp=82
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2107 action=DUEL_HEAL run=2 target=dragonpie day=3
+[Champion] SHADOW_MEAL dragonpie 1317.90 false 122.50
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1334.53 charlie_boss_runner pounce d=0.5  her=run_start act=DUEL_AVOID weapon=nil hp=115
+[Champion] HIT t=1335.67 charlie_boss_runner pounce d=0.2  her=run act=DUEL_SPACE weapon=nil hp=108
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1342.97 charlie_boss_runner pounce d=0.5  her=run act=DUEL_AVOID weapon=nil hp=100
+[Wickerbot] DUEL patch charlie_boss voidclothhat 360->830 kits=3->2
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2119 action=DUEL_REPAIR run=2 target=voidclothhat day=3
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.86 1347.93
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 2614.41 1348.17
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.92 1351.93
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.58 2588.83 1352.13
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.20 1352.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 2561.21 1352.97
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.80 1356.30
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 2533.60 1356.53
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.44 1358.07
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.53 2510.07 1358.23
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1359.13 charlie_boss_runner pounce d=0.3  her=run act=DUEL_AVOID weapon=nil hp=92
+[Champion] SHADOW_MEAL dragonpie 1362.27 false 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2137 action=DUEL_HEAL run=2 target=dragonpie day=3
+[Wickerbot] DUEL patch charlie_boss armor_voidcloth 443->830 kits=2->1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2139 action=DUEL_REPAIR run=2 target=armor_voidcloth day=3
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1373.73 charlie_boss_runner pounce d=0.5  her=run act=DUEL_SPACE weapon=nil hp=118
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.29 1377.33
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 2482.46 1377.57
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1388.50 charlie_boss_runner pounce d=1.0  her=run act=DUEL_AVOID weapon=nil hp=110
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.76 1391.23
+[Champion] BOOM_HIT 112014.00 charlie_boss 31.61 2450.84 1391.53
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.69 1391.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 31.61 2419.23 1392.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.69 1392.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 31.61 2387.62 1392.57
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.69 1392.83
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 2357.99 1393.10
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.47 1394.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.46 2336.53 1394.40
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.04 1398.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 2306.91 1399.00
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1402.33 charlie_boss_runner pounce d=0.4  her=run act=DUEL_SPACE weapon=nil hp=102
+[Champion] HIT t=1404.40 charlie_boss_runner pounce d=0.6  her=run act=DUEL_RETURN weapon=nil hp=95
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.50 1413.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.46 2285.45 1413.80
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.69 1417.17
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.53 2261.92 1417.33
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.21 1418.03
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 2234.31 1418.27
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.60 1419.30
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.53 2210.77 1419.47
+[Champion] HIT t=1419.97 charlie_boss_runner pounce d=0.7  her=run act=DUEL_AVOID weapon=nil hp=88
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2195 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] SHADOW_MEAL dragonpie 1422.07 false 125.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.73 1422.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.53 2187.24 1422.90
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.76 1423.60
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 2159.63 1423.83
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.77 1426.33
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 2132.02 1426.57
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.61 1427.00
+[Champion] BOOM_HIT 112014.00 charlie_boss 31.61 2100.40 1427.30
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.51 1427.57
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.53 2076.87 1427.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.27 1430.83
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 2049.26 1431.07
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1436.40 charlie_boss_runner pounce d=1.0  her=run_start act=DUEL_AVOID weapon=nil hp=118
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1436.77 charlie_boss_runner pounce d=0.8  her=run_start act=DUEL_AVOID weapon=nil hp=110
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.13 1439.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 2021.65 1439.43
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.43 1442.33
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.46 2000.19 1442.47
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1449.30 charlie_boss_runner pounce d=1.0  her=run act=DUEL_SPACE weapon=nil hp=102
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.58 1453.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.58 1974.61 1454.07
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.27 1454.70
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 1944.98 1454.97
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1455.07 charlie_boss_runner pounce d=1.0  her=run_start act=DUEL_AVOID weapon=nil hp=95
+[Champion] HIT t=1455.07 charlie_boss_runner pounce d=0.3  her=run_start act=DUEL_AVOID weapon=nil hp=88
+[Champion] SHADOW_MEAL dragonpie 1457.03 false 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2232 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1457.20 charlie_boss_runner pounce d=1.0  her=run_start act=DUEL_AVOID weapon=nil hp=118
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.67 1461.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 1915.36 1462.13
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.04 1462.83
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.53 1891.83 1463.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.47 1464.43
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.53 1868.30 1464.60
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2248 action=BOSS_HELM run=2 target=lunarplanthat day=4
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2250 action=BOSS_HELM run=2 target=voidclothhat day=4
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] LIGHT wormlight_light 0.97 true 0.86
+[Champion] HIT t=1472.13 charlie_boss_runner pounce d=0.3  her=run act=DUEL_SPACE weapon=nil hp=118
+[Wickerbot] DUEL patch charlie_boss voidcloth_boomerang 20->85 kits=1->0
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2253 action=DUEL_REPAIR run=2 target=voidcloth_boomerang day=4
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.46 1483.77
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 1838.68 1484.03
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.47 1484.23
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 1809.05 1484.50
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.68 1485.00
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 1779.43 1485.27
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1486.37 charlie_boss_runner pounce d=0.6  her=run_start act=DUEL_AVOID weapon=nil hp=110
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.67 1488.97
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.58 1753.85 1489.17
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.72 1493.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 1726.24 1493.43
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1494.80 charlie_boss_runner pounce d=0.3  her=run act=DUEL_SPACE weapon=nil hp=102
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.27 1498.47
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 1698.62 1498.70
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1499.90 charlie_boss_runner pounce d=0.3  her=run act=nil weapon=nil hp=95
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.05 1504.90
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 1671.01 1505.13
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.39 1505.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 1643.40 1505.97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.43 1507.27
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.46 1621.94 1507.40
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.13 1516.90
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.53 1598.41 1517.07
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.36 1517.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 1568.79 1518.00
+[Champion] HIT t=1520.20 charlie_boss attack d=11.5 tis=1.47 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=79
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2310 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] SHADOW_MEAL dragonpie 1521.00 false 119.00
+[Champion] HIT t=1521.03 charlie_boss_runner pounce d=0.4  her=quickeat act=DUEL_AVOID weapon=nil hp=112
+[Champion] HIT t=1521.07 charlie_boss_runner pounce d=0.5  her=hit act=DUEL_AVOID weapon=nil hp=104
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL patch charlie_boss voidclothhat 523->830 kits=10->9
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2312 action=DUEL_REPAIR run=2 target=voidclothhat day=4
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.22 1531.87
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 1539.16 1532.13
+[Wickerbot] DUEL patch charlie_boss armor_voidcloth 538->830 kits=9->8
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2315 action=DUEL_REPAIR run=2 target=armor_voidcloth day=4
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.88 1537.63
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 1511.55 1537.87
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.58 1538.47
+[Champion] BOOM_HIT 112014.00 charlie_boss 31.61 1479.94 1538.77
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1539.17 charlie_boss_runner pounce d=0.7  her=run_start act=DUEL_AVOID weapon=nil hp=97
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.66 1544.00
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.58 1454.36 1544.20
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.65 1544.80
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 1424.73 1545.07
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1546.80 charlie_boss_runner pounce d=1.1  her=run act=DUEL_AVOID weapon=nil hp=89
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] SHADOW_MEAL dragonpie 1551.30 false 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2336 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.31 1557.07
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 1397.12 1557.30
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1557.73 charlie_boss_runner pounce d=0.8  her=run_start act=DUEL_AVOID weapon=nil hp=118
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.48 1558.93
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.53 1373.59 1559.10
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1569.83 charlie_boss_runner pounce d=1.0  her=run act=DUEL_AVOID weapon=nil hp=110
+[Champion] HIT t=1570.33 charlie_boss attack d=11.0 tis=1.70 her=run act=DUEL_AVOID weapon=charlie_boss_minion2 hp=94
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.94 1576.17
+[Champion] BOOM_HIT 112014.00 charlie_boss 35.55 1338.04 1576.53
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.94 1576.63
+[Champion] BOOM_HIT 112014.00 charlie_boss 35.55 1302.49 1577.00
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1577.10 charlie_boss_runner pounce d=0.5  her=run_start act=DUEL_AVOID weapon=nil hp=87
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] SHADOW_MEAL dragonpie 1578.00 false 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2365 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.10 1583.63
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 1274.88 1583.87
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.26 1584.47
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 1247.27 1584.70
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.75 1589.93
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 1217.65 1590.20
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.52 1590.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 1188.02 1590.93
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1592.93 charlie_boss_runner pounce d=1.0  her=run act=DUEL_AVOID weapon=nil hp=118
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.68 1595.33
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.53 1164.49 1595.50
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.22 1599.90
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 1136.88 1600.13
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.45 1600.73
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 1107.26 1601.00
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.36 1602.07
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.53 1083.73 1602.23
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.96 1609.90
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 1054.10 1610.17
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.18 1610.53
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 1024.48 1610.80
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.41 1611.57
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.53 1000.95 1611.73
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.49 1613.30
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.53 977.42 1613.47
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.66 1620.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.58 951.84 1620.87
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.42 1621.47
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 924.22 1621.70
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 9.27 1626.67
+[Champion] BOOM_HIT 112014.00 charlie_boss 29.62 894.60 1626.93
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.63 1628.00
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.53 871.07 1628.17
+[Champion] HIT t=1629.30 charlie_boss_runner pounce d=1.0  her=run_start act=DUEL_RETURN weapon=nil hp=110
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.75 1634.07
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] BOOM_HIT 112014.00 charlie_boss 27.61 843.46 1634.30
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 8.72 1635.13
+[Champion] BOOM_HIT 112014.00 charlie_boss 25.58 817.87 1635.33
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.51 1637.20
+[Champion] BOOM_HIT 112014.00 charlie_boss 21.46 796.41 1637.33
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 voidcloth_boomerang vine 7.53 1641.07
+[Champion] BOOM_HIT 112014.00 charlie_boss 23.53 772.88 1641.23
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1644.83 charlie_boss walk_start d=4.9 tis=0.53 her=run act=DUEL_APPROACH weapon=charlie_boss_projectile hp=104
+[Champion] HIT t=1645.07 charlie_boss walk d=3.7 tis=0.17 her=idle act=nil weapon=charlie_boss_projectile hp=98
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.71 1646.80
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1647.43 charlie_boss_runner pounce d=0.5  her=run_start act=DUEL_AVOID weapon=nil hp=90
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2452 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1648.07 false 125.00
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.76 1648.50
+[Champion] HIT t=1649.93 charlie_boss attack d=1.4 tis=1.10 her=run act=DUEL_DODGE weapon=charlie_boss_minion2 hp=109
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.83 1651.37
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.83 1651.83
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.43 1653.60
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.43 1654.07
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.51 1656.73
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.51 1657.20
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.51 1657.67
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1658.27 charlie_boss_runner pounce d=0.4  her=run_start act=DUEL_AVOID weapon=nil hp=102
+[Champion] HIT t=1658.53 charlie_boss_runner pounce d=0.2  her=run_start act=DUEL_AVOID weapon=nil hp=94
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.69 1659.87
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.69 1660.33
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1663.10 charlie_boss_runner pounce d=0.3  her=run act=DUEL_DODGE weapon=nil hp=87
+[Champion] SHADOW_MEAL dragonpie 1663.87 false 125.00
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2477 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] HIT t=1665.13 charlie_boss walk d=1.4 tis=0.23 her=run_stop act=nil weapon=charlie_boss_projectile hp=119
+[Champion] HIT t=1665.17 charlie_boss walk_stop d=1.4 tis=0.03 her=hit act=nil weapon=charlie_boss_projectile hp=112
+[Champion] HIT t=1665.27 charlie_boss walk_stop d=1.4 tis=0.13 her=hit act=nil weapon=charlie_boss_projectile hp=106
+[Champion] HIT t=1665.83 charlie_boss_runner pounce d=0.8  her=run act=nil weapon=nil hp=99
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1668.23 charlie_boss_runner pounce d=0.8  her=run_start act=DUEL_AVOID weapon=nil hp=91
+[Champion] HIT t=1668.30 charlie_boss_runner pounce d=0.6  her=hit act=DUEL_AVOID weapon=nil hp=84
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2490 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1670.10 false 123.75
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1670.63 charlie_boss_runner pounce d=0.4  her=run_start act=DUEL_AVOID weapon=nil hp=116
+[Wickerbot] DUEL avoid charlie_boss from=charlie_boss_runner
+[Champion] HIT t=1671.33 charlie_boss_runner pounce d=1.0  her=run act=DUEL_AVOID weapon=nil hp=109
+[Champion] HIT t=1671.50 charlie_boss_runner pounce d=1.1  her=hit act=nil weapon=nil hp=101
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.73 1673.27
+[Champion] QUEEN_ATTACK 112014.00 sword_lunarplant reflect 2.73 1673.73
+[Champion] QUEEN 112014.00 death 1673.73 carry_charges=48 carry_bombs=0 carry_pies=20 carry_drinks=0 carry_salads=0 carry_berries=4 carry_kits=8 carry_sword=263 carry_head=611 carry_body=1243
+[Champion] SUCCESSOR 116540.00 1687.00 hp=101.25 food=24 healing=844 carry_charges=48 carry_bombs=0 carry_pies=20 carry_drinks=0 carry_salads=0 carry_berries=4 carry_kits=8 carry_sword=262 carry_head=611 carry_body=1243
+[Champion] PHASE 1.00 2.00 shrouden 1687 hp=101
+[Wickerbot] COMMIT bind shrouden stage=2/2
+[Wickerbot] DUEL patch shrouden armor_voidcloth 414->830 kits=8->7
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2498 action=DUEL_REPAIR run=2 target=armor_voidcloth day=4
+[Wickerbot] DUEL patch shrouden voidclothhat 414->830 kits=7->6
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2499 action=DUEL_REPAIR run=2 target=voidclothhat day=4
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2500 action=BOSS_HELM run=2 target=lunarplanthat day=4
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2502 action=BOSS_HELM run=2 target=voidclothhat day=4
+[Champion] LIGHT wormlight_light 0.97 true 0.86
+[Champion] PIPE_TARGET 116540.00 shrouden 1696.63
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 15936.14 1696.80
+[Champion] PIPE_TARGET 116540.00 shrouden 1697.13
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 15872.28 1697.30
+[Champion] PIPE_TARGET 116540.00 shrouden 1697.63
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 15808.42 1697.83
+[Champion] PIPE_TARGET 116540.00 shrouden 1700.33
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 15744.56 1700.50
+[Champion] PIPE_TARGET 116540.00 shrouden 1700.80
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 15680.70 1700.97
+[Champion] PIPE_TARGET 116540.00 shrouden 1701.30
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 15616.84 1701.47
+[Champion] PIPE_TARGET 116540.00 shrouden 1701.80
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 15552.98 1701.93
+[Champion] PIPE_TARGET 116540.00 shrouden 1702.30
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 15489.12 1702.47
+[Champion] PIPE_TARGET 116540.00 shrouden 1702.80
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 15425.26 1702.97
+[Champion] PIPE_TARGET 116540.00 shrouden 1703.30
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 15361.40 1703.47
+[Champion] PIPE_TARGET 116540.00 shrouden 1703.80
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 15297.54 1703.97
+[Champion] PIPE_TARGET 116540.00 shrouden 1704.30
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 15233.68 1704.47
+[Champion] PIPE_TARGET 116540.00 shrouden 1706.90
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 15169.82 1707.07
+[Champion] PIPE_TARGET 116540.00 shrouden 1707.37
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 15105.96 1707.53
+[Champion] PIPE_TARGET 116540.00 shrouden 1707.87
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 15042.10 1708.03
+[Champion] PIPE_TARGET 116540.00 shrouden 1708.37
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 14978.24 1708.53
+[Champion] HIT t=1713.53 shrouden teleport_pst d=1.1 tis=0.20 her=quicktele act=DUEL_BURROW_BLINK weapon=nil hp=81
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2523 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1715.70 false 120.69
+[Champion] HIT t=1719.77 shadowthrall_hands shrouden_run d=2.2  her=run act=DUEL_AVOID weapon=nil hp=115
+[Champion] PIPE_TARGET 116540.00 shrouden 1721.73
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 14914.38 1721.80
+[Champion] PIPE_TARGET 116540.00 shrouden 1723.40
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 14850.52 1723.47
+[Champion] PIPE_TARGET 116540.00 shrouden 1725.83
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 14786.66 1726.00
+[Champion] PIPE_TARGET 116540.00 shrouden 1726.30
+[Champion] PIPE_HIT 116540.00 shrouden 63.86 14722.80 1726.47
+[Champion] HIT t=1729.87 shrouden attack_loop d=7.5 tis=0.03 her=run_start act=DUEL_DODGE weapon=nil hp=84
+[Champion] HIT t=1730.23 shadowthrall_hands shrouden_run d=1.9  her=knockbacklanded act=DUEL_DODGE weapon=nil hp=79
+[Champion] HIT t=1731.00 shadowthrall_hands shrouden_run d=2.6  her=quickeat act=DUEL_HEAL weapon=nil hp=73
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=2542 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2543 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1731.63 false 113.38
+[Champion] HIT t=1748.00 shadowthrall_wings shrouden_flyby d=6.9  her=run_start act=nil weapon=nil hp=103
+[Champion] HIT t=1750.40 charliearena_spike - d=1.4  her=run act=DUEL_SPIKE weapon=nil hp=88
+[Champion] HIT t=1751.07 shadowthrall_wings shrouden_flyby d=7.6  her=run_start act=DUEL_APPROACH weapon=nil hp=78
+[Champion] HIT t=1753.30 shrouden attack_loop d=7.9 tis=0.03 her=run act=DUEL_DODGE weapon=nil hp=47
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2565 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1754.77 false 86.81
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2566 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1755.20 false 125.00
+[Champion] HIT t=1763.07 charliearena_spike - d=0.5  her=run act=DUEL_DODGE weapon=nil hp=110
+[Champion] HIT t=1768.00 shadowthrall_hands shrouden_run d=2.8  her=run act=DUEL_AVOID weapon=nil hp=105
+[Champion] HIT t=1772.43 shrouden attack_loop d=5.8 tis=0.03 her=run act=DUEL_DODGE weapon=nil hp=73
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2579 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1773.87 false 113.19
+[Champion] HIT t=1775.77 shadowthrall_wings shrouden_flyby d=4.8  her=run act=DUEL_APPROACH weapon=nil hp=103
+[Champion] HIT t=1776.00 shadowthrall_wings shrouden_flyby d=6.2  her=idle act=nil weapon=nil hp=93
+[Champion] HIT t=1778.03 shrouden attack_loop d=6.2 tis=0.03 her=run act=DUEL_DODGE weapon=nil hp=62
+[Champion] HIT t=1778.63 shadowthrall_hands shrouden_run d=1.3  her=run act=DUEL_DODGE weapon=nil hp=56
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2585 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1779.50 false 96.38
+[Champion] BEAM 1808.73 sanity=44 charges=44 drinks=0 salads=0
+[Champion] HIT t=1811.23 shrouden optic_blast_loop d=2.1 tis=1.77 her=run act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=86
+[Champion] HIT t=1811.50 shrouden optic_blast_loop d=1.2 tis=2.03 her=run_start act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=76
+[Champion] HIT t=1811.77 shrouden optic_blast_loop d=0.8 tis=2.30 her=run_start act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=66
+[Champion] HIT t=1812.57 shrouden optic_blast_pst d=4.0 tis=0.60 her=knockback_pst act=DUEL_DODGE weapon=nil hp=35
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2619 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1814.73 false 74.81
+[Champion] SHADOW_MEAL dragonpie 1815.17 false 114.81
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2620 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] HIT t=1816.33 charliearena_spike - d=1.5  her=run act=DUEL_DODGE weapon=nil hp=100
+[Champion] HIT t=1828.00 shrouden attack_loop d=7.2 tis=0.03 her=run_start act=DUEL_DODGE weapon=nil hp=68
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2634 action=BOSS_ARMOR run=2 target=lunarplanthat day=4
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2635 action=BOSS_ARMOR run=2 target=armor_voidcloth day=4
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2636 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1829.47 false 108.25
+[Champion] HIT t=1834.10 shadowthrall_hands shrouden_run d=2.1  her=run act=DUEL_DODGE weapon=nil hp=99
+[Champion] HIT t=1834.57 shadowthrall_hands shrouden_run d=1.8  her=run act=DUEL_DODGE weapon=nil hp=91
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2639 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1835.20 false 125.00
+[Champion] HIT t=1840.13 shrouden teleport_pst d=0.8 tis=0.20 her=run act=DUEL_DODGE weapon=nil hp=83
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2641 action=BOSS_HELM run=2 target=voidclothhat day=4
+[Champion] BEAM 1842.60 sanity=47 charges=43 drinks=0 salads=0
+[Champion] HIT t=1843.60 shrouden optic_blast_loop d=2.1 tis=0.27 her=run act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=73
+[Champion] HIT t=1843.87 shrouden optic_blast_loop d=0.6 tis=0.53 her=run_start act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=63
+[Champion] HIT t=1844.13 shrouden optic_blast_loop d=0.2 tis=0.80 her=run_start act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=53
+[Champion] HIT t=1844.83 shrouden optic_blast_loop d=2.2 tis=1.50 her=knockback_pst act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=43
+[Champion] HIT t=1845.37 shrouden optic_blast_loop d=2.3 tis=2.03 her=knockback act=DUEL_DODGE weapon=shrouden_optic_blast_fx hp=33
+[Champion] HIT t=1846.40 shrouden optic_blast_pst d=3.0 tis=0.57 her=knockback_pst act=DUEL_DODGE weapon=nil hp=2
+[Wickerbot] COMMIT cover shrouden	1.5625	1
+[Champion] SHADOW_MEAL dragonpie 1848.57 false 41.56
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2643 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1849.00 false 81.56
+[Wickerbot] COMMIT recovered shrouden	81.5625	1
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2644 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2645 action=BOSS_ARMOR run=2 target=lunarplanthat day=4
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2648 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Champion] SHADOW_MEAL dragonpie 1850.37 false 121.56
+[Champion] HIT t=1852.07 charliearena_spike - d=1.4  her=run act=DUEL_DODGE weapon=nil hp=107
+[Champion] HIT t=1854.97 shrouden attack_loop d=7.0 tis=0.03 her=run_start act=DUEL_DODGE weapon=nil hp=65
+[Champion] HIT t=1855.33 shadowthrall_hands shrouden_run d=1.3  her=knockbacklanded act=DUEL_DODGE weapon=nil hp=46
+[Wickerbot] TASK survive_pursuit step cause=native action completed confirmed=2657 action=BOSS_HELM run=2 target=voidclothhat day=4
+[Champion] HIT t=1856.00 shadowthrall_hands shrouden_run d=1.2  her=run act=nil weapon=nil hp=41
+[Champion] HIT t=1856.03 shadowthrall_hands shrouden_run d=1.3  her=hit act=nil weapon=nil hp=22
+[Wickerbot] COMMIT cover shrouden	21.8375	1
+[Champion] HIT t=1856.50 shadowthrall_hands shrouden_run d=1.3  her=quickeat act=DUEL_HEAL weapon=nil hp=3
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=2657 action=DUEL_HEAL run=2 target=dragonpie day=4
+[Wickerbot] COMMIT end shrouden stage=2/2 reason=death candidates=1
+[Champion] HIT t=1857.03 shadowthrall_hands shrouden_run d=1.3  her=quickeat act=nil weapon=nil hp=0
+[Champion] WEAPONS houndstooth_blowpipe:20,sword_lunarplant:176,voidcloth_boomerang:431
+[Champion] TRIAL 1.00 boss=charlie_boss arena=shadow_arena scene=summer hunt_marked=false hunt_kills=0 native_room=true own_stomps=0 queen_down=true successor=true queen_time=1673.7 carry_charges=48 carry_bombs=0 carry_pies=20 carry_drinks=0 carry_salads=0 carry_berries=4 carry_kits=8 carry_sword=262 carry_head=611 carry_body=1243 cover_entries=2 cover_recoveries=1 order_promoted=false order_early=false beam_count=2 beam_sanity_min=44 beam_no_charge=0 beam_low_sanity=2 last_beam_charges=43 last_beam_drinks=0 last_beam_salads=0 bombs=0 bomb_shots=0 bomb_hits=0 darts=0 dart_shots=0 pipe_shots=20 pipe_hits=20 boomerang_shots=431 eye_final=false shadow_event=false mission_event=false mission_kill=false loot_confirmed=false kill_time=- shore_sample=- dark_without_helm=false helm_protection=true native_atrium=false season=summer phase_start=night phase_end=night precipitation=false defeated=1 required=2 resets=0 adds=false temp_min=35 temp_max=58 outcome=dead phase=2 time=1857 hp_lost=1519 lowest=0 temp_meals=0 food_used=63 food_delta=63 healed=1394 book_uses_delta=0 dark=true   worn=lunarplanthat,armor_voidcloth,orangestaff kit=armor_voidcloth,voidcloth_boomerang,houndstooth_blowpipe,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidclothhat,orangestaff,sword_lunarplant,orangestaff,sword_lunarplant,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit,voidcloth_kit books= start_stage=1 staff_shots=0 woven=0 consumed=0 woven_hits=0 boss_healed=0 boss_hp=12328 phases=p1=1687s/hp894/hits87/given569;p2=170s/hp625/hits38/given58 lost_by=charlie_boss/attack:389,charlie_boss/hit:6,charlie_boss/walk:74,charlie_boss/walk_start:18,charlie_boss/walk_stop:25,charlie_boss_runner/pounce:382,charliearena_spike:60,shadowthrall_hands/shrouden_run:109,shadowthrall_wings/shrouden_flyby:40,shrouden/attack_loop:200,shrouden/optic_blast_loop:80,shrouden/optic_blast_pst:63,shrouden/teleport_pst:73 commit=shadow_trial commit_end=death insert=true/committed/head_kept=true/candidates=1 stomps=0 dealt=houndstooth_proj:20/1277,sword_lunarplant:176/11662,voidcloth_boomerang_proj:431/9264 steps=DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_BURROW_BLINK,DUEL_HEAL,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_HEAL,DUEL_STRIKE,DUEL_BURROW_BLINK,DUEL_STRIKE,DUEL_STRIKE,DUEL_HEAL,DUEL_STRIKE,DUEL_BURROW_BLINK,DUEL_STRIKE,DUEL_STRIKE,DUEL_HEAL,DUEL_STRIKE,DUEL_HEAL,DUEL_STRIKE,DUEL_STRIKE,DUEL_BURROW_BLINK,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_STRIKE,DUEL_HEAL,DUEL_BURROW_BLINK,DUEL_STRIKE,DUEL_HEAL,DUEL_STRIKE,DUEL_HEAL,DUEL_HEAL,DUEL_HEAL,DUEL_STRIKE,DUEL_STRIKE
+[Champion] SUMMARY trials=1 wins=0
+[Champion] DONE
+[Wickerbot] TASK survive_pursuit failed cause=native action failed confirmed=2657 action=DUEL_HEAL run=2 target=dragonpie day=4
+Source 022962b6798d465a5cfee90ba8fa77f555b100467f6c0c3536d4c755c436d44b
+Audit dead

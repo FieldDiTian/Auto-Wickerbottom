@@ -1,3 +1,4 @@
+local Spend=require("robot/resource_spend")
 local Nav=require("wicker_land_navigation")
 local EquippedLight=require("wicker_equipped_light")
 local Pond=require("wicker_pond_threat")
@@ -494,7 +495,7 @@ end
 
 local function computeSource(h,tile,deadline)
     local best,course,later
-    local blocked={}
+    local blocked,alternatives={},{}
     local limit=deadline or math.huge
     local goal=tile
     for _,v in ipairs(sources(h)) do
@@ -503,6 +504,7 @@ local function computeSource(h,tile,deadline)
             local walls=h.actor.components.combat and {} or nil
             local plan=trip(h,v,goal,nil,walls)
             if plan then
+                alternatives[#alternatives+1]=plan
                 local onTime,previous=plan.seconds<=limit,course and course.seconds<=limit
                 if not course or onTime and not previous or onTime==previous and
                     (plan.score<course.score or plan.score==course.score and v.GUID<best.GUID) then best,course=v,plan end
@@ -518,7 +520,7 @@ local function computeSource(h,tile,deadline)
             end
         end
     end
-    return best,course,later,blocked
+    return best,course,later,blocked,alternatives
 end
 
 -- Trip planning walks every bank of every pond. Callers in one frame (the
@@ -550,7 +552,7 @@ function Water.Source(h,tile,deadline)
         row={computeSource(h,tile,deadline)}
         f.rows[key]=row
     end
-    return row[1],copyPlan(row[2]),copyPlan(row[3]),row[4]
+    return row[1],copyPlan(row[2]),copyPlan(row[3]),row[4],row[5]
 end
 
 -- Ice is a winter-only stock water source, for when the ponds are frozen or
@@ -565,7 +567,7 @@ local function spareIce(h)
             if not chosen or held and not carried then chosen,carried=v,held end
         end
     end)
-    local free=units-h:reserved("ice")
+    local free=units-Spend.Hold(h,"ice")
     if chosen and free>0 then return chosen,carried,free end
 end
 
@@ -871,7 +873,13 @@ local function work(h,tile,needed,onWatered,autonomous)
         if h.waterGoal.spring then
             if not source then return false,"spring route no longer safe" end
         elseif not source or course.seconds>deadline then
-            source,course,later,animals=Water.Source(h,tile,deadline)
+            local alternatives
+            source,course,later,animals,alternatives=Water.Source(h,tile,deadline)
+            if can and course and h.context and h.context.world and alternatives then
+                local chosen,status=require("robot/field").Refill(h,h.context,can,tile,alternatives,deadline)
+                if not chosen then return status=="budget" and "continue" or false,"rechecking irrigation route" end
+                source,course=chosen.source,copyPlan(chosen)
+            end
         end
         local wait
         ice,wait=chooseWater(h,tile,course,later,deadline)
@@ -925,7 +933,10 @@ local function work(h,tile,needed,onWatered,autonomous)
             local kit=gearIntent(source,nil,growthRemaining(tile),course.seconds)
             local gear=require("wicker_village_gear")
             if gear.Anticipate(h,kit) and gear.Prepare(h,kit,function()
-                return stillChosen() and item.components.finiteuses:GetUses()==0 and Water.Source(h,tile)==source
+                if not stillChosen() or item.components.finiteuses:GetUses()~=0 then return false end
+                local _,_,_,_,alternatives=Water.Source(h,tile)
+                for _,plan in ipairs(alternatives or {}) do if plan.source==source then return true end end
+                return false
             end) then return true end
         end
         course.tile,course.can=tile,item

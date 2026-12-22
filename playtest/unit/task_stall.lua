@@ -5,6 +5,9 @@ package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
 local t=0
 local Machine=require("wicker_task_state")
 local m=Machine.new(function() return t end,function() end)
+m.blocked.prepare_survival={signal="craft_permission"}
+assert(not m:AwaitingSignal("prepare_survival"))
+m.blocked.prepare_survival=nil
 local snap={homeX=0,homeZ=0}
 local function fail(id,signature)
     m:Begin({id=id,tier=3,priority=0,reason="test"},snap)

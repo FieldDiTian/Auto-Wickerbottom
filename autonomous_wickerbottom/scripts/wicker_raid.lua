@@ -146,6 +146,32 @@ function Raid.Observe(actor,home)
     if not raid then return end
     local t=now()
     if t<raid.lastSeen then raid.warnUntil,raid.lastSeen=nil,t end
+    -- Once the mother dies, her chicks immediately inherit her
+    -- attacker. The old raid cooldown sent the survivor 40 units away
+    -- even with all five already pursuing her. A live giant, fissure
+    -- or separate warning still takes precedence.
+    if not boss and not crack and raid.kind=="moose" and t>(raid.warnUntil or 0) then
+        -- A distant brood can take longer to reach her than it takes to
+        -- run out of rod range. Confirm the death at the last sighting
+        -- while still in melee range, even before the chicks arrive.
+        if raid.bossX then
+            local last=Vector3(raid.bossX,0,raid.bossZ)
+            for _,v in ipairs(TheSim:FindEntities(here.x,0,here.z,8,{"moose"},exclude)) do
+                if v.prefab=="moose" and v.components.health and v.components.health:IsDead()
+                    and v:GetPosition():DistSq(last)<=3^2 then
+                    owner.retreat.raid=nil
+                    return
+                end
+            end
+        end
+        for _,v in ipairs(TheSim:FindEntities(here.x,0,here.z,24,{"mossling"},exclude)) do
+            if v.mother_dead and v.components.combat and v.components.combat.target==actor
+                and v.components.health and not v.components.health:IsDead() then
+                owner.retreat.raid=nil
+                return
+            end
+        end
+    end
     if not boss and t>math.max(raid.warnUntil or 0,raid.lastSeen)+quiet then
         owner.retreat.raid=nil
         return

@@ -145,7 +145,7 @@ task("standby",{precedence=7,command=true,momentum=false,stallExempt=true,
 task("follow",{precedence=7,command=true,momentum=false,stallExempt=true,
     guide=function(s) return not (s.playerOrder or s.moveOrder or s.orderedCaveTrip) end,
     queued=function(c) return c.survivor.follow~=nil end})
-task("bulb_expedition",{
+task("bulb_expedition",{proposalField="bulbGatePlan",
     surfaceClimateChecked=true,
     precedence=function(s) return s.orderedCaveTrip and 7 or 0 end,
     command=function(s) return s.orderedCaveTrip end,
@@ -223,7 +223,10 @@ task("forage_supplies",{urgent=true,guide=commandSurvival,siteWithFocus=true,
         return (action.action==ACTIONS.PICK or action.action==ACTIONS.HARVEST) and "drop" or nil
     end})
 task("recover_sanity",{urgent=true,
-    precedence=function(s) return s.need=="sanity" and survivalPrecedence(s) or 0 end,
+    precedence=function(s)
+        local welcomeMeal=s.need=="hunger" and not s.foodUrgent and not s.playerOrder and s.sanityRecovery
+        return (s.need=="sanity" or welcomeMeal) and survivalPrecedence(s) or 0
+    end,
     goal=function(_,c) if c.Survival.SanityRecovered(c.actor,c.house) then return "sanity restored" end end})
 task("prepare_survival",{shelterExempt=true,tripGearForAll=true,survivalSupplies=true,
     optionFields=function(s) return {preparation=s.preparation} end,
@@ -284,10 +287,10 @@ task("pack_rations",{momentum=false,
         if not c.byID.pack_rations and c.byID[task.tripGoal or ""] then return "food for the trip and return is ready" end
     end})
 task("equip_backpack",{momentum=false})
-task("flingomatic",{})
+task("flingomatic",{proposalField="flingomaticPlan",})
 
 ---------------------------------------------------------------- Home
-task("farm",{harvest=true,garden=true,
+task("farm",{proposalField="fieldPlan",harvest=true,garden=true,
     -- A field round can include several native tasks and a trip to the pond.
     -- Keep other chores in the list in case no action in this round can start.
     rankTier=function(o) return o.target and o.target.continuing and 2.5 or o.tier end,
@@ -329,19 +332,19 @@ task("farm",{harvest=true,garden=true,
     end,
     -- Likewise a field waiting for its pond, rain or growth.
     releaseOnPark=true})
-task("fertilize_field",{precedence=-1})
-task("fertilize_transplant",{cutsIn=true,
+task("fertilize_field",{proposalField="fieldPlan",precedence=-1})
+task("fertilize_transplant",{proposalField="transplantFeedPlan",cutsIn=true,
     precedence=function(s,o)
         if betweenFieldSteps(s) or o.target and o.target.held and not s.foodUrgent then return 3 end
         return -1
     end})
-task("harvest",{harvest=true,individual=true,farmScanYields=true,
+task("harvest",{proposalField="ripePlan",harvest=true,individual=true,farmScanYields=true,
     garden=function(target) return target and target.staple end,
     precedence=function(s) return betweenFieldSteps(s) and 3 or 0 end,
     cutsIn=function(s,o) return not (s.need=="hunger" and o.target and o.target.food) end})
-task("tend",{individual=true,whileAccessBlocked=true})
-task("gather",{individual=true,farmScanYields=true,whileAccessBlocked=true})
-task("tidy_ground",{whileAccessBlocked=true})
+task("tend",{proposalField="plantPlan",individual=true,whileAccessBlocked=true})
+task("gather",{proposalField="lootPlan",individual=true,farmScanYields=true,whileAccessBlocked=true})
+task("tidy_ground",{proposalField="litterPlan",whileAccessBlocked=true})
 -- The fresh harvest goes into cold storage between field steps; it never
 -- interrupts a chore that is using food (cooking, a meal, a pie).
 task("store",{proposalField="deliveryPlan",cutsIn=true,retargets=true,transferCompletes=true,
@@ -357,13 +360,20 @@ task("store",{proposalField="deliveryPlan",cutsIn=true,retargets=true,transferCo
     -- Making room for the committed chore's haul.
     prerequisite=function(_,o) return o.tier>=3 and o.target and o.target.makesRoom end})
 task("food_storage",{tripSupplies=false})
-task("feed_beefalo",{individual=true,relevant=function(_,c) return c.s.cow~=nil end})
-task("care_beefalo",{individual=true,
+task("feed_beefalo",{proposalField="feedPlan",individual=true,relevant=function(_,c) return c.s.cow~=nil end})
+task("care_beefalo",{proposalField="carePlan",individual=true,
     guide=function(_,o) return o.target and o.target.mounted end})
-task("close_pen",{relevant=function(_,c) return c.house.openGate~=nil end})
-task("recover_pot",{individual=true})
-task("recover_stolen",{individual=true,momentum=false})
+task("close_pen",{proposalField="gatePlan",relevant=function(_,c) return c.house.openGate~=nil end})
+task("recover_pot",{proposalField="partialPotPlan",individual=true})
+task("recover_stolen",{proposalField="stolenPlan",individual=true,momentum=false})
 task("collect_dishes",{momentum=false})
+task("spider_hunt",{trackWorkApproach=true,
+    goal=function(_,c)
+        if not c.s.spiderHunt then return "spider hunt settled" end
+    end})
+-- Completion comes from the worker's matching build receipt. A hidden
+-- plan can mean no supplies or an order taking priority.
+task("craft_goal",{})
 task("dragonpie",{
     relevant=function(_,c) return c.s.piePending end,
     absent=function(_,c)
@@ -373,7 +383,7 @@ task("dragonpie",{
     end,
     transferCompletes=function(o) return o.target.kind=="deliver" end})
 task("return_home",{proposalField="homePlan",momentum=false,foodReserveExempt=true})
-task("resources",{proposalField="resourcePlan",boundTarget=true,farmScanYields=true,siteWithFocus=true,
+task("resources",{trackWorkApproach=true,proposalField="resourcePlan",boundTarget=true,farmScanYields=true,siteWithFocus=true,
     bind=function(entry,c)
         local plan=entry.target
         entry.subject=c.Resources.Subject(plan)
@@ -389,7 +399,26 @@ task("resources",{proposalField="resourcePlan",boundTarget=true,farmScanYields=t
     releaseOnPark=function(record)
         return record.binding and record.binding.site and record.binding.site:match("^food/")
     end})
-task("timber_cleanup",{
+task("plow_field",{trackWorkApproach=true,
+    goal=function(record)
+        local step=record.last
+        local p=step and step.trace
+        if step and step.action=="PLOW_FIELD" and p and p.x and p.z
+            and TheWorld.Map:GetTileAtPoint(p.x,0,p.z)==WORLD_TILES.FARMING_SOIL then
+            return "farm tile opened"
+        end
+    end})
+task("settle_base",{trackWorkApproach=true})
+task("explore_frontier",{trackWorkApproach=true,
+    goal=function(_,c)
+        if not c.s.explore then return "frontier reached or no longer wanted" end
+    end})
+-- E11: one step of the current mission node (robot/steps).
+task("mission_step",{trackWorkApproach=true,
+    goal=function(_,c)
+        if not c.s.missionStep then return "mission step settled or waiting" end
+    end})
+task("timber_cleanup",{trackWorkApproach=true,proposalField="timberPlan",
     goal=function(_,c)
         if not c.s.timber and not next(c.survivor.timberSites or {}) then return "grove cleared" end
     end})
@@ -407,7 +436,7 @@ task("harvest_book",{harvest=true,
             return {reason="book-grown supplies are pending access or pack space",delay=3,signal="book_stock",key=c.s.stockVersion}
         end
     end})
-task("read_book",{momentum=false,
+task("read_book",{proposalField="bookPlan",momentum=false,
     precedence=function(_,o)
         local t=o.target
         return t and t.entity and t.entity.prefab=="book_fire" and t.point and 3 or 0
@@ -425,11 +454,11 @@ task("read_book",{momentum=false,
     end})
 
 ---------------------------------------------------------------- Trips
-task("bird_trade",{trade=true,precedence=function(_,o) return o.target and o.target.forFood and 4 or 0 end,
+task("bird_trade",{proposalField="exchangePlan",trade=true,precedence=function(_,o) return o.target and o.target.forFood and 4 or 0 end,
     relevant=tradeRelevant})
-task("gold_trade",{trade=true,routeEstimate=true,relevant=tradeRelevant,
+task("gold_trade",{proposalField="exchangePlan",trade=true,routeEstimate=true,relevant=tradeRelevant,
     historyFocus=function(plan) if plan.lane then return true,plan.lane.key end end})
-task("scout_pig_king",{optionalRations=true})
+task("scout_pig_king",{proposalField="exchangePlan",optionalRations=true})
 
 ---------------------------------------------------------------- Lookup
 function Tasks.Get(id)
@@ -448,6 +477,15 @@ local function field(id,name)
     return t and t[name]
 end
 
+function Tasks.Authority(owner,cave)
+    local o=owner.playerOrder
+    if owner.moveOrder then return "force_move",owner.moveOrder end
+    if o then return "player_order",o end
+    cave=cave or owner.orderedCaveTrip
+    if cave then return "bulb_expedition",cave end
+    if owner.standby then return "standby",owner.standby end
+    if owner.follow then return "follow",owner.follow end
+end
 function Tasks.MatchesOrder(record,order)
     return order and record and record.id=="player_order" and record.binding and record.binding.site==orderSite(order)
 end
@@ -473,10 +511,15 @@ function Tasks.StallExempt(id) return field(id,"stallExempt")==true end
 function Tasks.Proposal(s,id) return s[field(id,"proposalField")] end
 function Tasks.Flag(id,name) return field(id,name)==true end
 
+-- Work sourced by the current mission stage (E02) ranks above ordinary
+-- chores (tiers 1-2) and below survival needs, danger and the Guide (3+).
+local MISSION_TIER=2.5
 function Tasks.RankTier(o)
     local v=field(o.id,"rankTier")
-    if v~=nil then return value(v,o) end
-    return o.tier
+    local tier=o.tier
+    if v~=nil then tier=value(v,o) end
+    if o.origin and o.origin.source=="mission" and (tier or 0)<MISSION_TIER then return MISSION_TIER end
+    return tier
 end
 
 function Tasks.Prerequisite(s,o,held)

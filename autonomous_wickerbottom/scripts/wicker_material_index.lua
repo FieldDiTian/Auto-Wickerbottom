@@ -30,11 +30,11 @@ function Materials.Accessible(h,v)
         and not (v.components.tool and v:HasTag("usesdepleted"))
 end
 
-local function pickup(h,v,name,ignoreCapacity)
+local function pickup(h,v,name,ignoreCapacity,bootstrap)
     if not Materials.Accessible(h,v) then return end
     local ii=v.components.inventoryitem
     if ii and not ii.owner and ii.canbepickedup~=false and v.prefab==name and not v:HasTag("heavy")
-        and Materials.LocalDrop(h.actor,h.materialHome,v)
+        and (bootstrap or Materials.LocalDrop(h.actor,h.materialHome,v))
         and not Giants.LeaveMixed(TheWorld.components.wicker_hearth,v) then
         local n=v.components.stackable and v.components.stackable:StackSize() or 1
         return "material_pickup",ignoreCapacity and n or math.min(n,h.actor.components.inventory:CanAcceptCount(v,n))

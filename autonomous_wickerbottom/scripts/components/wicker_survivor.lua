@@ -53,8 +53,12 @@ function Survivor:Record(event,task,reason,observation)
     if event=="interrupted" and trace and trace.proposal and not trace.proposal.settled then
         require("robot/proposal").Result(self.inst.components.wicker_experience,trace.proposal,event,nil,reason)
     end
-    History.Task(self.inst.components.wicker_experience,event,task,reason,observation)
-    require("robot/learning").TaskOutcome(task.id,event)
+    if require("robot/resource_outcome").Measured(event,task) then
+        History.Task(self.inst.components.wicker_experience,event,task,reason,observation)
+        require("robot/learning").TaskOutcome(task.id,event)
+    else
+        task.disrupted=true
+    end
     Meals.Task(self,event,task,reason)
     if self.pastures and self.pastures.trip and task.id=="resources" and (event=="failed" or event=="interrupted") then
         self.pastures.trip.interrupted=true
@@ -108,8 +112,10 @@ end
 function Survivor:ForgetResident()
     Move.Replace(self,nil)
     self.offline,self.swap=nil,nil
-    if self.playerOrder or self.orderQueue and #self.orderQueue>0 then self.lastPlayerOrder="指令因遣散结束 / Order ended on dismissal" end
+    if self.playerOrder or self.orderQueue and #self.orderQueue>0 or self.commitment and #self.commitment.waiting>0 then self.lastPlayerOrder="指令因遣散结束 / Order ended on dismissal" end
     self.orderQueue=nil
+    if self.commitment then require("wicker_commitment_live").Unbind(self.commitment) end
+    self.commitment=nil
     self.actor,self.machine,self.taskState,self.record=nil,nil,nil,nil
     self.worldEntities,self.pendingRefs,self.subjectsResolved,self.playerOrder,self.standby,self.follow=nil,nil,nil,nil,nil,nil
     self.reading,self.bookLoans,self.savedBookLoans,self.bookHarvest=nil,nil,nil,nil
@@ -145,7 +151,7 @@ function Survivor:OnSave()
         meals=self.meals,retreat=self.retreat,pastures=self.pastures,bulbPatches=self.bulbPatches,surfaceBulbs=self.surfaceBulbs,
         bulbPortals=self.bulbPortals,lastBulbTrip=self.lastBulbTrip,lastBeefaloCare=self.lastBeefaloCare,
         exchange=self.exchange,exchangeRetry=self.exchangeRetry,lastExchange=self.lastExchange,pigKing=self.pigKing,kingSurvey=self.kingSurvey,
-        tradeRoads=self.tradeRoads,huntResult=self.huntResult,
+        tradeRoads=self.tradeRoads,huntResult=self.huntResult,commitment=self.commitment,lastCommitment=self.lastCommitment,missionEvents=self.missionEvents,
         taskState=tasks,pigWaits=pigs,pigVillage=village,fauna=fauna},combined
 end
 
@@ -164,6 +170,10 @@ function Survivor:OnLoad(data)
     self.follow=data and data.follow
     if self.standby then self.standby.arrived=nil end
     self.orderQueue=data and data.orderQueue or {}
+    -- A boss commitment is re-observed from its saved stage (E01).
+    self.commitment=require("robot/commitment").Load(data and data.commitment)
+    self.lastCommitment=data and data.lastCommitment
+    self.missionEvents=data and data.missionEvents
     self.robot=data and data.robot
     require("wicker_order_queue").Restore(self)
     self.playerOrderSerial=data and data.playerOrderSerial

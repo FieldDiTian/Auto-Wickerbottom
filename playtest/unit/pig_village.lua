@@ -5,6 +5,7 @@ local Claims=require("wicker_pig_claims")
 local o={}
 TheWorld={components={wicker_survivor=o},state={cycles=0,time=.1,isday=true}}
 TUNING={TOTAL_DAY_TIME=480,SEG_TIME=30}; FOODTYPE={VEGGIE="veggie"}
+function GetTime() return (TheWorld.state.cycles+TheWorld.state.time)*TUNING.TOTAL_DAY_TIME end
 function Vector3(x,y,z)
     local p={x=x,z=z}
     function p:DistSq(q) return (self.x-q.x)^2+(self.z-q.z)^2 end

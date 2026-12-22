@@ -1,3 +1,4 @@
+local Spend=require("robot/resource_spend")
 local Kitchen=require("wicker_kitchen")
 local Meals=require("wicker_meals")
 local Pie={}
@@ -40,7 +41,7 @@ local function onlyPie(outcomes)
 end
 local function counts(h,pot)
     local stock={}
-    for _,name in ipairs({fruit,flesh}) do stock[name]={total=0,held=0} end
+    for _,name in ipairs({fruit,flesh}) do stock[name]={total=0,held=0,lots={}} end
     h:eachStock(function(item,held)
         local row=stock[item.prefab]
         if not row or not item:IsValid() then return end
@@ -51,11 +52,13 @@ local function counts(h,pot)
         if not lasts(h,item,store,pot) then return end
         row.total=row.total+units(item)
         if held then row.held=row.held+units(item)
-        elseif h.actor.components.inventory:CanAcceptCount(item,1)>0 and
-            (not row.source or Kitchen.fresh(item)<Kitchen.fresh(row.source)) then row.source=item end
-    end)
+        elseif h.actor.components.inventory:CanAcceptCount(item,1)>0 then
+            row.lots[#row.lots+1]=item
+            if not row.source or Kitchen.fresh(item)<Kitchen.fresh(row.source) then row.source=item end
+        end
+    end,true)
     for name,row in pairs(stock) do
-        row.keep=h:reserved(name)+(h.tripFood and h.tripFood[name] or 0)
+        row.keep=Spend.Hold(h,name)+(h.tripFood and h.tripFood[name] or 0)
         row.free=math.max(0,row.total-row.keep)
     end
     return stock
@@ -117,41 +120,54 @@ function Pie.Opened(h,home,n)
     job.retryAt=clock()+TUNING.TOTAL_DAY_TIME/8
 end
 
-local function production(h,s)
+local function production(h,s,chosen)
     if not s or not s.home then return end
     local options,ready,busy=pots(h)
     if ready and h:canReceive(product) then
         return {kind="harvest",entity=ready,reason="collect the cooked dragonpie"}
     end
     if busy or #options==0 then return end
-    if not (s.counts and (s.counts[fruit] or 0)>h:reserved(fruit)) then return end
-    local available,closest,stock,missing
+    if not (s.counts and (s.counts[fruit] or 0)>Spend.Hold(h,fruit)) then return end
+    local rows={}
     local allowed={}
     for _,pot in ipairs(options) do
         if allowed[pot.prefab]==nil then allowed[pot.prefab]=onlyPie(Kitchen.outcomes(pot.prefab,batch)) end
-        local d=h.actor:GetDistanceSqToInst(pot)
-        if allowed[pot.prefab] then
+        if allowed[pot.prefab] and (not chosen or not chosen.pot or chosen.pot==pot) then
             local inputs=counts(h,pot)
             local gap=math.max(0,3+inputs[flesh].keep-inputs[flesh].total)
-            if inputs[fruit].free>0 and (not stock or gap<missing or gap==missing and d<closest) then
-                available,closest,stock,missing=pot,d,inputs,gap
+            if inputs[fruit].free>0 and (gap>0 or (inputs[fruit].held>0 or inputs[fruit].source)
+                and (inputs[flesh].held>=3 or inputs[flesh].source)) then
+                rows[#rows+1]={pot=pot,stock=inputs,gap=gap}
             end
         end
     end
-    if not available then return end
+    local selected=require("robot/kitchen").Pie(h,s,rows)
+    if not selected then return end
+    local available,stock,missing=selected.pot,selected.stock,selected.gap
     if missing>0 then
         return {kind="crack",pot=available,gap=missing,rolls=credit(h,s.home,stock),reason="open stone fruit for one verified dragonpie"}
+    end
+    if chosen and chosen.kind=="fetch" then
+        local r=stock[chosen.item.prefab]
+        local need=chosen.item.prefab==fruit and 1 or 3
+        if r.held>=need then return end
+        for _,v in ipairs(r.lots) do
+            if v==chosen.item and v.components.inventoryitem.owner==chosen.entity then
+                return {kind="fetch",entity=chosen.entity,item=v,units=need-r.held,pot=available}
+            end
+        end
+        return
     end
     for _,id in ipairs({fruit,flesh}) do
         local need=id==fruit and 1 or 3
         local r=stock[id]
         if r.held<need then
             if not r.source then return end
-            return {kind="fetch",entity=r.source.components.inventoryitem.owner,item=r.source,units=need-r.held,
+            return {kind="fetch",pot=available,entity=r.source.components.inventoryitem.owner,item=r.source,units=need-r.held,
                 reason="bring usable "..id.." to the crock pot"}
         end
     end
-    return {kind="cook",entity=available,reason="cook the harvested dragonfruit with three stone-fruit flesh"}
+    return {kind="cook",pot=available,entity=available,reason="cook the harvested dragonfruit with three stone-fruit flesh"}
 end
 local function sameHome(h,s)
     if not s or not s.home then return false end

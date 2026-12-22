@@ -10,6 +10,7 @@ local function cache(r,v,n)
         local offset=FindWalkableOffset(p,#r.kits,2,12,true,false) or Vector3(0,0,0)
         bag.Transform:SetPosition(p.x+offset.x,0,p.z+offset.z)
         bag.entity:SetCanSleep(false)
+        bag._wickerHold=true
         if not bag.components.named then bag:AddComponent("named") end
         bag.components.named:SetName((r.kitLabel or "Dusk test").." #"..r.id.." - original supplies")
         r.kits[#r.kits+1]=bag

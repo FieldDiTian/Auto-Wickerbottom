@@ -1,3 +1,4 @@
+local Spend=require("robot/resource_spend")
 local Claims=require("wicker_fauna_claims")
 local Birds={}
 local feather={crow="feather_crow",puffin="feather_crow",robin="feather_robin",robin_winter="feather_robin_winter",canary="feather_canary"}
@@ -7,12 +8,18 @@ end
 local function safe(h,v)
     return v:IsValid() and h:available(v) and require("wicker_field_safety").SafeAt(h.actor,v:GetPosition())
 end
-local function cage(h,s,bird)
+local function cage(h,s,bird,rows)
     if not shortage(h,s,"bird_egg",2) and not shortage(h,s,"goldnugget",6) then return end
+    local first
     for _,v in ipairs(h.nearby or {}) do
         local c=v.components.occupiable
-        if v.prefab=="birdcage" and c and not c:IsOccupied() and safe(h,v) and (not bird or c:CanOccupy(bird)) then return v end
+        if v.prefab=="birdcage" and c and not c:IsOccupied() and safe(h,v) and (not bird or c:CanOccupy(bird)) then
+            if not rows then return v end
+            first=first or v
+            rows[#rows+1]=v
+        end
     end
+    return first
 end
 local function demand(h,s,site,eggCost)
     local feed=math.max(0,(s.counts.monstermeat or 0)-h:reserved("monstermeat"))
@@ -61,45 +68,60 @@ function Birds.CanRead(h,s,p,eggCost)
     return false
 end
 local function seed(h,s)
-    if (s.counts.seeds or 0)>h:reserved("seeds") then return "seeds" end
+    if (s.counts.seeds or 0)>Spend.Hold(h,"seeds") then return "seeds" end
 end
 local function plan(v,stage,urgency,why,item)
     return {entity=v,stage=stage,kind="bird_harvest",urgency=urgency,seconds=4,reason=why,item=item}
 end
-function Birds.Observe(h,s)
+function Birds.Observe(h,s,choices)
     if not s.home or s.hounds or s.danger then return end
+    choices=choices or {}
     local armed
     for v,k in pairs(Claims.Items()) do
         if k=="bird" and ours(h,v) and (s.counts[v.prefab] or 0)>h:reserved(v.prefab) then
-            local dest=cage(h,s,v)
-            if dest then return plan(dest,"cage",78,"put captured bird in the empty home cage",v) end
+            local cages={}
+            local dest=cage(h,s,v,cages)
             local product=feather[v.prefab]
-            if product and shortage(h,s,product) and h:canReceive(product) then
-                return plan(v,"feather",73,"process captured "..v.prefab.." for "..product,product)
-            end
-            if safe(h,h.actor) then return plan(v,"release",51,"release the unneeded captured bird") end
+            if dest then
+                for _,box in ipairs(cages) do
+                    choices[#choices+1]=plan(box,"cage",78,"put captured bird in the empty home cage",v)
+                end
+            elseif product and shortage(h,s,product) and h:canReceive(product) then
+                choices[#choices+1]=plan(v,"feather",73,"process captured "..v.prefab.." for "..product,product)
+            elseif safe(h,h.actor) then choices[#choices+1]=plan(v,"release",51,"release the unneeded captured bird") end
         elseif k=="trap" and v:IsValid() and not v:IsInLimbo() and v:GetPosition():DistSq(s.home)<=28^2 and safe(h,v) then
             armed=true
             local c=v.components.trap
             local loot=c and c:HasLoot() and c.lootprefabs and c.lootprefabs[1]
-            if loot and h:canReceive(loot) then return plan(v,"check",75,"collect actual catch before trap starvation",loot) end
-            local bait=seed(h,s)
-            if c and c:AcceptingBait() and bait and trapReady(h,v) and demand(h,s,v:GetPosition()) then
-                return plan(v,"bait",54,"bait the home bird trap",bait)
+            if loot and h:canReceive(loot) then
+                choices[#choices+1]=plan(v,"check",75,"collect actual catch before trap starvation",loot)
+            elseif c and c:AcceptingBait() and trapReady(h,v) then
+                local bait=seed(h,s)
+                if bait and demand(h,s,v:GetPosition()) then choices[#choices+1]=plan(v,"bait",54,"bait the home bird trap",bait) end
             end
         end
     end
-    if armed or not seed(h,s) or not demand(h,s,s.home) or (s.counts.birdtrap or 0)<=h:reserved("birdtrap") then return end
-    local stock=h:held("birdtrap")
-    if not stock then h:eachStock(function(v) if not stock and v.prefab=="birdtrap" then stock=v end end) end
-    if stock and h:available(stock) then return plan(stock,"set",52,"set an available bird trap near home") end
+    if not armed and #choices==0 and seed(h,s) and demand(h,s,s.home) and (s.counts.birdtrap or 0)>Spend.Hold(h,"birdtrap") then
+        local function consider(v)
+            if v.prefab=="birdtrap" and h:available(v) then
+                choices[#choices+1]=plan(v,"set",52,"set an available bird trap near home")
+            end
+        end
+        local stock=h:held("birdtrap")
+        if stock then consider(stock) else h:eachStock(consider) end
+    end
+    return choices[1]
 end
 function Birds.Work(h,s,chosen)
     local v,stage,name=chosen.entity,chosen.stage,chosen.item
     local function valid()
         local live={home=s.home,hounds=s.hounds,danger=s.danger,counts=h:counts()}
-        local current=Birds.Observe(h,live)
-        return current and current.entity==v and current.stage==stage and current.item==name
+        local rows={}
+        Birds.Observe(h,live,rows)
+        for _,current in ipairs(rows) do
+            if current.entity==v and current.stage==stage and current.item==name then return true end
+        end
+        return false
     end
     if not valid() then return false end
     local owner=TheWorld.components.wicker_survivor

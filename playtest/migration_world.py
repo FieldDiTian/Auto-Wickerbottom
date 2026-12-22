@@ -3,6 +3,7 @@ from contextlib import ExitStack
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -72,7 +73,26 @@ m:SetLearning(true)
 assert(m.models[key].seconds.n>=SAMPLES040 and m:Predict(key,"seconds",-1,2)>0)
 assert(c.wicker_hearth.reserves.rocks==3)
 print("[Upgrade] restored",TheWorld.meta.session_identifier,m:Predict(key,"seconds",-1,2),m.models[key].seconds.n,#w.atlas.keys)
+-- Observe the actual arbiter after the old orders have been cancelled.
+-- Keep the native return values and timing, never offer work from the test.
+local mstate=assert(w.machine)
+local consider=mstate.Consider
+local counts={["local"]=0,survival=0,safety=0}
+mstate.Consider=function(self,option,...)
+    local origin=assert(option.origin,"no source for "..option.id)
+    assert(counts[origin.source] and origin.exit and origin.quantity>0,"unexpected authority for "..option.id)
+    counts[origin.source]=counts[origin.source]+1
+    return consider(self,option,...)
+end
 local first=TheWorld.state.cycles
+local hits=0
+local function attacked(_,data)
+    if data and data.stimuli=="darkness" then
+        hits=hits+1
+        print("[Upgrade] darkness hit",GetTime(),data.damageresolved)
+    end
+end
+w.actor:ListenForEvent("attacked",attacked)
 local timer
 timer=TheWorld:DoPeriodicTask(60,function()
     local cells,models,work=0,0,0
@@ -86,13 +106,19 @@ timer=TheWorld:DoPeriodicTask(60,function()
     print("[Upgrade] watch",TheWorld.state.cycles-first,GetTime(),cells,models,work,a.components.health.currenthealth,a:HasTag("playerghost"))
     if TheWorld.state.cycles-first>=3 then
         timer:Cancel()
+        mstate.Consider=consider
+        w.actor:RemoveEventCallback("attacked",attacked)
+        print("[Upgrade] darkness",hits)
+        assert(hits==0,"night work exposed the resident to darkness")
+        assert(counts["local"]>0)
+        print("[Upgrade] authority",counts["local"],counts.survival,counts.safety)
         print("[Upgrade] PASS",TheWorld.state.cycles-first)
     end
 end)
 """
 
 
-def run():
+def run(replay=None):
     root = Path(tempfile.mkdtemp(prefix="wicker-upgrade-"))
     print(root, flush=True)
     cache = Path.home() / "Library/Caches/WickerbottomPlaytest"
@@ -100,14 +126,33 @@ def run():
     base = root / "baseline"
     base.mkdir()
     # Export only the mod and the offline launch files. Never touch the installed mod or Git checkout.
-    archive = subprocess.check_output(["git", "archive", "2cea625", "autonomous_wickerbottom", "test-worldgen.lua",
-                                       "run-isolated.sh", "playtest/performance.py"], cwd=PROJECT)
-    subprocess.run(["tar", "-xf", "-", "-C", str(base)], input=archive, check=True)
+    if replay:
+        # Copy only the isolated test cluster. Never roll back the source save.
+        previous = Path(replay).resolve(strict=True)
+        assert previous.name.startswith("wicker-upgrade-")
+        log = (previous / "migrate.log").read_text(errors="replace")
+        original = re.search(r"\]: \[Upgrade\] migrated\s+([A-F0-9]+)\s+1\s+2", log).groups()
+        key, samples, mean, keys = re.search(r"\]: \[Upgrade\] checkpoint\s+(\S+)\s+(\d+)\s+(\S+)\s+(\d+)", log).groups()
+        assert re.fullmatch(r"[a-zA-Z0-9/_,.\-]+", key)
+        snapshot = re.findall(r"Serializing world: session/[A-F0-9]+/(\d+)", log)[-1]
+        cluster = Path("state/DoNotStarveTogether/WickerTest")
+        save = cluster / "Master/save/session" / original[0]
+        assert (previous / save / snapshot).is_file()
+        def newer(folder, names):
+            if Path(folder) == previous / save:
+                return [n for n in names if n.split(".")[0].isdigit() and int(n.split(".")[0]) > int(snapshot)]
+            return []
+        shutil.copytree(previous / cluster, root / cluster, ignore=newer)
+        print("Rechecking isolated snapshot", original[0], snapshot, flush=True)
+    else:
+        archive = subprocess.check_output(["git", "archive", "2cea625", "autonomous_wickerbottom", "test-worldgen.lua",
+                                           "run-isolated.sh", "playtest/performance.py"], cwd=PROJECT)
+        subprocess.run(["tar", "-xf", "-", "-C", str(base)], input=archive, check=True)
     app = dedicated_bundle(installed_game(), root)
     with ExitStack() as locks:
         port = free_port(locks=locks, cache=cache)
         env = dict(os.environ, DST_APP=str(app), DST_TEST_MODE="home", DST_TEST_LEARNING="true", DST_TEST_PORT=str(port))
-        for stage in ("old", "migrate", "restore"):
+        for stage in (("restore",) if replay else ("old", "migrate", "restore")):
             with ExitStack() as stack:
                 log = root / (stage + ".log")
                 if stage == "old":
@@ -146,12 +191,19 @@ def run():
                     key, samples, mean, keys = expect("checkpoint")
                     assert re.fullmatch(r"[a-zA-Z0-9/_,.\-]+", key) and samples.isdigit()
                 else:
+                    if replay:
+                        assert "Loading world: session/" + original[0] + "/" + snapshot in log.read_text(errors="replace")
                     send_script(server, RELOAD.replace("KEY040", key).replace("SAMPLES040", samples))
                     restored = expect("restored")
                     assert restored[0]==original[0] and int(restored[3])>=int(keys)
                     command(server, "TheSim:SetTimeScale(6)")
-                    expect("PASS", 540)
+                    assert expect("darkness", 540) == ["0"]
+                    expect("PASS", 5)
+                    expect("authority", 5)
 
 
 if __name__=="__main__":
-    run()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--replay", type=Path, help="Recheck a copy of a previous isolated upgrade checkpoint")
+    run(parser.parse_args().replay)

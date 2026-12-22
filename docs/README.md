@@ -16,11 +16,14 @@
 ## 开发与复测 / Development and testing
 
 - [开发任务单与交接 / Development plan and handoff](../DEVELOPMENT_PLAN.md) 后续开发从第一个未完成项继续。
-- [0.4.0 迁移与实测 / Migration and tests](reports/migration_040.md) · [逐项对照 / Coverage](reports/requirements_matrix.md) · [更新说明 / Release notes](../release/notes-0.4.0.txt)
+- [逐文件决策归属 / Ownership](reports/decision_ownership_040.md) · [同任务改选 / Fixed-task review](reports/methods_040.md) · [前次复核 / Prior review](reports/ownership_results_040.md) · [历史复验 / Earlier checks](reports/acceptance_040.md) · [逐项对照 / Coverage](reports/requirements_matrix.md) · [原发布报告 / Previous report](reports/migration_040.md) · [更新说明 / Release notes](../release/notes-0.4.0.txt)
 
 - [决策流程图 / Decision diagrams](ROBOT_LOGIC.md) 从感知、排序到原版动作和结果确认。Follow one decision through sensing, ranking, execution and confirmation.
 - [战斗设计 / Combat design](COMBAT_DESIGN.md) 怪物档案的帧数据、单挑和群战的打法、姿态与讨伐，以及每轮实测。Frame data, duel and group tactics, stances, hunts and trial results.
+- [42 场打法和阶段成果 / Solo boss progress](reports/boss_progress_20261217.md) · [出发清单 / Loadouts](reports/boss_packing.md)
+- [奶奶单人 Boss 手册 / Solo boss manual](BOSS_COMBAT.md) · [实战分析 / Battle reports](reports/boss_trials.md) · [各场景覆盖 / Coverage](reports/boss-20261217/coverage.md) · [逐场结果 / Trial index](reports/boss-20261217/index.md)
 - [架构与数据归属 / Architecture](ARCHITECTURE.md) 查[模块职责](ARCHITECTURE.md#layers)、[指令抢占](ARCHITECTURE.md#arbitration)、[存档](ARCHITECTURE.md#saves)和[扩展方法](ARCHITECTURE.md#extend)。Find the owner of a decision, order, save record or new task.
+- [外部顾问接口 / Adviser interface](design/AGENT_INTERFACE.md) 给大模型或脚本的只读简报、有限建议和信箱传输，默认关闭。The read-only brief, bounded advice and mailbox transport for an outside model or script; off by default.
 - [测试手册 / Test guide](../playtest/README.md) 覆盖[离线单测 / unit tests](../playtest/README.md#unit)、[实机场景 / scenarios](../playtest/README.md#scenarios)和[生存试验 / survival runs](../playtest/README.md#trials)。
 - [打包与校验 / Release checklist](../release/README.md) · [模组说明 / Workshop text](../release/workshop-description.txt) · [素材来源 / Asset notices](../ASSET-NOTICES.md)
 

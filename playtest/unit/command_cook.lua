@@ -35,7 +35,7 @@ TUNING.TOTAL_DAY_TIME=480
 Ents={}
 local h=f.setup(100)
 local o={id=1,dishes={"a","b","c"},kind="cook"}
-owner.playerOrder=o
+owner.playerOrder,h.playerOrder=o,o
 h.mealBase="kitchen/test"
 h.stores={h.chest}
 local function point() return {x=0,z=0,DistSq=function()return 0 end} end
@@ -108,7 +108,7 @@ assert(o.made==2)
 -- More stock: the order keeps cooking A until the apples run out.
 cookingLog={}
 o={id=2,dishes={"a","b"},kind="cook"}
-owner.playerOrder=o
+owner.playerOrder,h.playerOrder=o,o
 local inv=h.actor.components.inventory
 inv:put(f.ingredient("a",1,.9))
 chill=0
@@ -120,7 +120,7 @@ assert(chill==2 and select(2,inv:Has("a",1))==1 and select(2,stock:Has("a",1))==
 -- A teammate collecting the pot takes that batch; the order still finishes.
 cookingLog={}
 o={id=3,dishes={"a"},kind="cook"}
-owner.playerOrder=o
+owner.playerOrder,h.playerOrder=o,o
 for id,n in pairs({apple=1,veg=1,filler=2}) do stock:put(f.ingredient(id,n,.5)) end
 assert(Cook.Work(h,{home=h.materialHome},o))
 for i=1,40 do
@@ -144,20 +144,20 @@ result=run()
 assert(result=="done" and o.made==1)
 -- Nothing on the list can be made: the order reports it and ends.
 o={id=4,dishes={"c"},kind="cook"}
-owner.playerOrder=o
+owner.playerOrder,h.playerOrder=o,o
 result,msg=run()
 assert(result=="failed" and not o.made and msg:find("Dish C",1,true),msg)
 -- Two of her own meals are set aside before the player's order.
 owner.preferredDishes={"a"}
 for id,n in pairs({apple=2,veg=2,filler=4}) do stock:put(f.ingredient(id,n,.5)) end
 o={id=5,dishes={"a"},kind="cook"}
-owner.playerOrder=o
+owner.playerOrder,h.playerOrder=o,o
 result,msg=run()
 assert(result=="failed" and not o.made and msg:find("two of her meals",1,true),msg)
 stock:put(f.ingredient("apple",1,.5));stock:put(f.ingredient("veg",1,.5));stock:put(f.ingredient("filler",2,.5))
 cookingLog={}
 o={id=6,dishes={"a"},kind="cook"}
-owner.playerOrder=o
+owner.playerOrder,h.playerOrder=o,o
 result,msg=run()
 assert(result=="done" and o.made==1 and #cookingLog==1,msg)
 assert(stock:Has("apple",2) and stock:Has("veg",2),"her two meals are still in the ice box")

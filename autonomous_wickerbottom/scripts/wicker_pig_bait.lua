@@ -1,3 +1,4 @@
+local Spend=require("robot/resource_spend")
 local Cargo=require("wicker_pig_cargo")
 local Bait={Packed=Cargo.Packed,HeldCargo=Cargo.HeldCargo}
 -- One prefab of her stock; mock houses without the index walk it all.
@@ -30,7 +31,7 @@ end
 function Bait.Spare(h,counts,name)
     local o=orderBait(h,name)
     if o then return math.min(o.remaining,counts[name] or 0) end
-    local floor=h:reserved(name)
+    local floor=Spend.Hold(h,name)
     if name=="lightbulb" then floor=require("wicker_light_fuel").BulbReserve(h)
     elseif h.target and (name~=flesh or not pantry(h).hasSalt) then floor=math.max(floor,h:target(name,0)) end
     return math.max(0,(counts[name] or 0)-floor)
@@ -208,6 +209,7 @@ local function packPlan(h,counts,seconds,limit,pig,withLoot)
     if n>=limit and not canBring then return {},0,0,false end
     return rows,n,carried,canBring,slots
 end
+Bait.PackPlan=packPlan
 function Bait.Stock(h,counts,seconds,pig,limit,heldOnly)
     if limit and not heldOnly then return packPlan(h,counts,seconds,limit,pig) end
     return stock(h,counts,feedingWindow(seconds,limit),pig,Bait.Eligible,limit,heldOnly)

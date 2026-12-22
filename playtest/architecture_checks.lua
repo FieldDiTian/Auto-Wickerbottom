@@ -123,6 +123,7 @@ check("the pot skips identical carried stacks below the freshness cutoff",functi
     -- Use the fixture's slot transfer without persistent pot components.
     world.wicker_survivor={playerOrder=o,preferredDishes={"other"}}
     local inv=h.actor.components.inventory
+    h.playerOrder=o
     local stale=f.ingredient("fruit",4,.01)
     stale.components.perishable.perishremainingtime=59
     inv:put(stale);inv:put(f.ingredient("fruit",4,.9))

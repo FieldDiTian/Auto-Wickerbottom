@@ -377,24 +377,30 @@ local function eligible(h,s,pig,exit,manure,counts)
     return useful+extra,seconds
 end
 
-function Hunt.Observe(h,s,area,exit,safe)
+function Hunt.Observe(h,s,area,exit,safe,choices)
+    local loot
     for item,kind in pairs(owner().fauna or {}) do
         local id,n=credit(kind)
         if id and item:IsValid() and not item:IsInLimbo() and not item.components.inventoryitem.owner and size(item)==n
             and h:available(item) and h.actor:IsNear(item,24) and not safe(item:GetPosition(),h.actor)
             and h.actor.components.inventory:CanAcceptCount(item,1)>0 then
-            return {kind="werepig_loot",receipt=id,entity=item,item=item.prefab,urgency=72,seconds=2,reason="collect confirmed werepig drop"}
+            local row={kind="werepig_loot",receipt=id,entity=item,item=item.prefab,urgency=72,seconds=2,reason="collect confirmed werepig drop"}
+            if not choices then return row end
+            choices[#choices+1]=row
+            loot=loot or row
         end
     end
-    if s.manureGap>0 or s.need or s.retreat or s.full then return end
+    if loot or s.manureGap>0 or s.need or s.retreat or s.full then return loot end
     local best
     for _,pig in ipairs(area) do
         if pig.prefab=="pigman" and pig:IsValid() and pig:HasTag("werepig") and h:available(pig) then
             local useful,seconds=eligible(h,s,pig,exit,s.manureGap,s.counts)
             if useful and Combat.Plan(h,pig,true) then
                 local distance=h.actor:GetDistanceSqToInst(pig)
-                if not best or distance<best.d then best={kind="werepig_hunt",entity=pig,urgency=45+useful,seconds=8,
-                    roundTrip=seconds,d=distance,reason="needed meat or pigskin from an isolated wild werepig"} end
+                local row={kind="werepig_hunt",entity=pig,urgency=45+useful,seconds=8,
+                    roundTrip=seconds,d=distance,reason="needed meat or pigskin from an isolated wild werepig"}
+                if choices then choices[#choices+1]=row end
+                if not best or distance<best.d then best=row end
             end
         end
     end

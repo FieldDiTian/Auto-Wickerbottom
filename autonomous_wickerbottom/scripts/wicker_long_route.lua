@@ -123,15 +123,29 @@ function Route.NewSearch(from,to,opts)
     opts=opts or {}
     local cache={}
     local walkFn=opts.walkable or Route.Walkable
+    -- Grid nodes the walker could not reach on an earlier route to the same
+    -- place (opts.avoid): the grid called them open, her footing did not.
+    local avoid=opts.avoid
     local function walk(x,z)
         local k=x*100003+z
         local v=cache[k]
-        if v==nil then v=walkFn(x,z) and true or false;cache[k]=v end
+        if v==nil then
+            v=walkFn(x,z) and true or false
+            for _,p in ipairs(v and avoid or {}) do
+                if math.abs(p.x-x)<.01 and math.abs(p.z-z)<.01 then v=false;break end
+            end
+            cache[k]=v
+        end
         return v
     end
     local s=setmetatable({from=from,to=to,walk=walk,cost=opts.cost or Route.Cost,
         heap={},g={},closed={},work=0,status=CALCULATING,started=now()},Search)
-    local a,b=snap(from.x,from.z,walk),snap(to.x,to.z,walk)
+    -- Start from a node she can actually step to (opts.reach), so the first
+    -- leg of a found route is walkable; without one, the nearest open node.
+    local reach=opts.reach
+    local a=reach and snap(from.x,from.z,function(x,z) return walk(x,z) and reach(x,z) end)
+        or snap(from.x,from.z,walk)
+    local b=snap(to.x,to.z,walk)
     if not a or not b then s.status=NOPATH;return s end
     s.goal=b
     s.g[key(a.ix,a.iz)]=0
@@ -253,7 +267,9 @@ local function placeKey(p) return math.floor(p.x/16)..":"..math.floor(p.z/16) en
 
 -- Returns "found", "none" or "searching". The route lives on the holder
 -- (a move order or a navigation cache), so a new destination starts over.
-function Route.Status(actor,holder,dest)
+-- clearLeg (optional) is the caller's own leg test: the search then starts
+-- at a node she can step to. holder.avoid lists nodes to leave out.
+function Route.Status(actor,holder,dest,clearLeg)
     local current=Hazard.Revision()
     if revision~=current then unreachable,revision={},current end
     local r=holder.longRoute
@@ -271,7 +287,8 @@ function Route.Status(actor,holder,dest)
             return "none"
         end
         r={x=dest.x,z=dest.z,fromX=p.x,fromZ=p.z,status="searching",started=GetTime()}
-        r.search=Route.NewSearch(p,dest)
+        r.search=Route.NewSearch(p,dest,{avoid=holder.avoid,
+            reach=clearLeg and function(x,z) return clearLeg(actor,p,Vector3(x,0,z),true) end or nil})
         local pf=TheWorld.Pathfinder
         if pf and pf.SubmitSearch then r.handle=pf:SubmitSearch(p.x,0,p.z,dest.x,0,dest.z,pathcaps(actor)) end
         holder.longRoute=r
@@ -314,6 +331,14 @@ function Route.Next(actor,holder,clearLeg)
         local p=r.steps[i]
         if here:DistSq(p)<=LOOKAHEAD^2 and clearLeg(actor,here,p,true) then r.index=i;return p end
     end
+end
+
+-- The step that Next could not offer although it is within reach: the grid
+-- joined two nodes her footing cannot. Nil when she is simply off the route.
+function Route.Blocked(actor,holder)
+    local r=holder.longRoute
+    local p=r and r.status=="found" and r.steps[r.index]
+    if p and actor:GetPosition():DistSq(p)<=LOOKAHEAD^2 then return p end
 end
 
 -- Walking length of a found route, for trip planning.

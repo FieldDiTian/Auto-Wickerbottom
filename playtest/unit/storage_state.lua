@@ -233,6 +233,20 @@ TheWorld.components.wicker_survivor.exchange=nil
 h,inv,bag=setup(2,2); newChest=store("treasurechest",6); h.stores={newChest}
 local function axe(uses) return item("axe",nil,{tool={},equippable={},finiteuses={GetPercent=function() return uses end}}) end
 local best,bad=axe(.9),axe(.1); inv:put(best); bag:put(bad); inv:put(item("torch")); bag:put(item("lantern"))
+ACTIONS.CHOP={id="CHOP"}
+for _,tool in ipairs({best,bad}) do
+    tool.components.tool.CanDoAction=function(_,act) return act==ACTIONS.CHOP end
+end
+local pack=require("wicker_inventory")
+h.carryWork={actions={CHOP=true},world=TheWorld,actor=h.actor,home=h.materialHome,expires=now+6}
+local extra,rows=pack.PackSurplus(h,"axe")
+assert(extra==1,"opening kit must not be deposited and immediately fetched")
+for _,row in ipairs(rows) do
+    if row.id=="axe" then assert(row.keep==(row.item==best and 1 or 0)) end
+end
+h.carryWork.expires=now
+assert(pack.PackSurplus(h,"axe")==2,"release unused work after expiry")
+h.carryWork=nil
 require("wicker_item_use").Mark(h,best,"chop")
 TILE_SCALE=4
 ACTIONS.DROP={id="DROP"}

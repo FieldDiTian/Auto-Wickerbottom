@@ -136,9 +136,6 @@ function Homeostasis.Evaluate(v,ctx)
     elseif (danger=="cold" or danger=="hot") and (v.health.pct<.8 or deathTTC<60) then override,why=true,danger
     elseif underAttack[danger] and v.health.pct<.35 then override,why=true,"injured_pursuit"
     elseif ctx.pressed then override,why=true,"close_pursuit"
-    -- BirdTarget already checked reach, lighting and cooldown. Dispatch
-    -- the short encounter even while a Guide order owns the queue.
-    elseif danger=="mutant_bird" and ctx.threat then override,why=true,danger
     elseif deathTTC<20 then override,why=true,"health_drop" end
 
     local top=ranked[1]

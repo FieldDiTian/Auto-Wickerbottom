@@ -14,6 +14,17 @@ local Governor=require("robot/governor")
 local Learning=require("robot/learning")
 local Perception=require("robot/perception")
 
+local Encounter=require("robot/encounter")
+local seen={working=true,health=1,distance=7,reach=4,targeting=true}
+assert(Encounter.Classify("pursuit",seen)=="nearby")
+assert(Encounter.Classify("mutant_bird",seen)=="nearby")
+seen.windup=true
+assert(Encounter.Classify("pursuit",seen)=="engaged")
+seen.windup,seen.hunting=false,true
+assert(Encounter.Classify("pursuit",seen)=="engaged")
+local hazard={x=6,z=0,radius=3}
+assert(Encounter.Cost(hazard,{x=0,z=0},{x=10,z=0})>Encounter.Cost(hazard,{x=0,z=0},{x=0,z=10}))
+
 local listeners={}
 local function actor(stats)
     local a={tags={},components={},listeners={}}
