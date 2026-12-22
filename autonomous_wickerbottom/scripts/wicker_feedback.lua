@@ -87,7 +87,7 @@ function Feedback.Register(env)
     end
 end
 
-local function report(stage,kind,order,reason,step)
+local function report(stage,kind,order,reason,step,why)
     local id=order and order.id and tostring(order.id) or ""
     local book=order and order.book or ""
     local action=step and step.action or ""
@@ -95,8 +95,8 @@ local function report(stage,kind,order,reason,step)
     reason=tostring(reason or "no executable action"):gsub("[\r\n]"," ")
     reason=reason:match("^重新检查当前指令 / Rechecking the order · (.*)$") or reason
     reason=explanations[reason] or reason
-    print(string.format("[Wickerbot] FEEDBACK %s kind=%s order=%s book=%s action=%s target=%s reason=%s",
-        stage,kind,id,book,action,target,reason))
+    print(string.format("[Wickerbot] FEEDBACK %s kind=%s order=%s book=%s action=%s target=%s reason=%s%s",
+        stage,kind,id,book,action,target,reason,why and " | why="..why or ""))
     if Feedback.Send then
         -- An unavailable chat transport must never keep the failed order
         -- at the head of the queue, causing it to run again.
@@ -123,7 +123,7 @@ local progress={
     ["no meal needed"]=true, ["no finished dish to collect"]=true,
     ["食材有变，重新规划 / Ingredients changed; planning again"]=true,
 }
-function Feedback.Task(owner,event,task,reason)
+function Feedback.Task(owner,event,task,reason,why)
     local failed=event=="failed"
     if not failed and event~="waiting" and event~="unavailable" then return end
     if event=="waiting" and task.wait and task.wait.signal=="combat_cooldown" then return end
@@ -167,7 +167,7 @@ function Feedback.Task(owner,event,task,reason)
     if seen[signature] then return end
     seen[signature]=now+60
     local retries=owner.machine and owner.machine.retries
-    report(stage,o and o.kind or key,o,reason,task.inProgress or retries and retries[key])
+    report(stage,o and o.kind or key,o,reason,task.inProgress or retries and retries[key],why)
 end
 
 return Feedback

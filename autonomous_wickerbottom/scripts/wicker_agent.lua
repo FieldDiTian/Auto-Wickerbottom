@@ -299,6 +299,7 @@ local function source()
         local x,_,z=actor.Transform:GetWorldPosition()
         src.position={x=x,z=z}
         src.vitals,src.drives=brain.vitals,brain.drives
+        src.watch,src.now=require("wicker_stuck").View(brain),GetTime()
         local inv=actor.components.inventory
         local worn={}
         for slot,item in pairs(inv and inv.equipslots or {}) do worn[tostring(slot)]=item.prefab end
@@ -365,6 +366,11 @@ local function watch()
     if brain and ghost~=last.ghost then
         if last.ghost~=nil then event(ghost and "died" or "revived") end
         last.ghost=ghost
+    end
+    local report=brain and brain.stuckReport
+    if report and report.at~=last.stuck then
+        last.stuck=report.at
+        event("stuck",{rule=report.rule,task=report.task,action=report.action})
     end
     local stage=o.missionStage
     local node=stage and (tostring(stage.line).."/"..tostring(stage.node).."/"..tostring(stage.status))

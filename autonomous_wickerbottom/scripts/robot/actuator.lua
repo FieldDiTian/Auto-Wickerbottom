@@ -18,6 +18,8 @@ local Actuator={}
 local Delivery=require("robot/resource_delivery")
 local Outcome=require("robot/resource_outcome")
 local Spend=require("robot/resource_spend")
+local Reasons=require("robot/reasons")
+local Watch=require("wicker_stuck")
 
 local function distance(actor,action)
     local target=action.target
@@ -144,6 +146,46 @@ local function changedWorld(actor,target,act)
     if act.action==ACTIONS.PICK and c.pickable and not c.pickable:CanBePicked() then return "plant no longer ripe" end
 end
 
+-- What stood behind a failure, for the records only. The reason string the
+-- machine and the workers compare is never touched. Reads values that are
+-- already known: no route is tested and no check is repeated.
+local function lightAt(p)
+    return p and TheSim and TheSim.GetLightAtPoint and TheSim:GetLightAtPoint(p.x,0,p.z) or nil
+end
+local function stateName(actor)
+    local sg=actor.sg
+    return sg and sg.currentstate and sg.currentstate.name or nil
+end
+local function explain(self,flight,why)
+    local a,actor,p=flight.action,self.actor,self.machine.pending or {}
+    if flight.refused then return flight.refused end
+    if a.wickerDenied then return a.wickerDenied end
+    local function row(check,values) return {check=check,values=Reasons.Values(values)} end
+    local target,item=a.target,a.invobject
+    if item and not item:IsValid() then return row("item_gone",{item=item}) end
+    if target and not target:IsValid() then return row("target_gone",{target=target}) end
+    if why=="timeout" then
+        local now=GetTime()
+        return row(self.machine.phase=="travel" and "walk_timeout" or "action_timeout",{left=distance(actor,a),
+            took=p.started and now-p.started,since_closer=p.progressTime and now-p.progressTime,state=stateName(actor)})
+    end
+    if a.wickerMissingEffect or why=="expected change missing" then
+        return row("effect_missing",{action=a.action.id,effect=a.wickerMissingEffect,item=item,target=target})
+    end
+    if a.reason then return row("game_refused",{game_reason=tostring(a.reason),action=a.action.id}) end
+    if why~="native action failed" and why~="target changed" then return end
+    local health=actor.components.health
+    if health and health.IsDead and health:IsDead() then return row("actor_died") end
+    local ii=target and target.components and target.components.inventoryitem
+    if target and a.initialtargetowner~=(ii and ii.owner or nil) then return row("target_owner_changed",{target=target}) end
+    if a.doerownsobject and item then
+        local held=item.components.inventoryitem
+        if held and held.GetGrandOwner and held:GetGrandOwner()~=actor then return row("item_not_held",{item=item}) end
+    end
+    -- Nothing refused it: another state or command cleared the action.
+    return row("interrupted",{state=flight.failedIn or stateName(actor),left=distance(actor,a)})
+end
+
 -- A native RUMMAGE success opens the lid. Keep the task in flight while the
 -- container is open. Only the owner of this exact step can commit the transfer.
 function Actuator:WaitAtContainer(flight)
@@ -249,9 +291,14 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
             local checkedAt=-math.huge
             local targetAt=original.target and original.target:GetPosition()
             action.validfn=function()
-                if not original:IsValid() or targetAt and original.target:GetPosition():DistSq(targetAt)>4 then return false end
+                if not original:IsValid() then return Reasons.Else("intended_action_invalid",{intended=original.wickerStep or original.action.id}) end
+                if targetAt and original.target:GetPosition():DistSq(targetAt)>4 then
+                    return Reasons.Say("target_moved",{target=original.target,moved=math.sqrt(original.target:GetPosition():DistSq(targetAt))})
+                end
                 if GetTime()-checkedAt>=.25 then
-                    if not Nav.Leg(actor,actor:GetPosition(),waypoint,true) then return false end
+                    if not Nav.Leg(actor,actor:GetPosition(),waypoint,true) then
+                        return Reasons.Say("route_leg_blocked",{x=waypoint.x,z=waypoint.z,left=actor:GetPosition():Dist(waypoint)})
+                    end
                     checkedAt=GetTime()
                 end
                 return true
@@ -301,6 +348,7 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     self.flight={action=action,token=token,debit=m.pending.debit,trace=trace,observe=evidence(actor,action),timeout=onTimeout,
         resourceKind=m.current.id=="resources" and self.observation.resources and self.observation.resources.kind,
         detour=detour,denied=denied,startedPhase=m.phase,originalTarget=original.target}
+    Watch.Start(self,self.flight,original)
     local selected=self.selectedOption and self.selectedOption.target
     local product=action.action==ACTIONS.PICKUP and name or type(selected)=="table" and (selected.material or selected.item)
     if type(product)~="string" then product=nil end
@@ -384,26 +432,34 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
         return forced or not usesHome or not self.observation.holdNightLight
             or not (action.target or point) or Dark.WorkAccess(actor,action.target,point)
     end
+    local function darkness()
+        local goal=action.target and action.target:IsValid() and action.target:GetPosition() or point
+        return {light_here=lightAt(actor:GetPosition()),light_there=lightAt(goal),need=.075}
+    end
     -- The locomotor and stategraph call validfn every frame. The cheap
     -- ownership checks run each time; route, light and hazard checks (each a
     -- spatial query) run at most four times per second.
     local checkedAt,checkedValid=-math.huge,true
     local function routeStillSafe(a)
-        if not litForWork() then return false end
+        if not litForWork() then return Reasons.Deny(action,"night_light",darkness()) end
         if not forced and usesHome and point then
             local here=actor:GetPosition()
             local danger=Hazard.Crossing(here.x,here.z,point.x,point.z,a.wickerSpringBank,a.wickerShadeFight)
                 or Hazard.At(point.x,point.z,a.wickerSpringBank,a.wickerShadeFight)
             if danger then
                 action.wickerRouteReason="route blocked by "..danger
-                return false
+                return Reasons.Deny(action,"route_hazard",{hazard=danger,x=point.x,z=point.z})
             end
         end
         if not forced and m.current.tier<5 and not action.wickerRetreat and action.wickerStep~="OPEN_RAID_EXIT"
             and actor._wickerPondSight and #actor._wickerPondSight.rows>0 then
             local animal=action.wickerDuelTarget
             local intent=animal and Pond.Kind(animal) and Water.Intent(self.house,animal)
-            if not Pond.WorkRoute(actor,point,intent and intent.allowed() and animal or nil) then return false end
+            local open,blocker=Pond.WorkRoute(actor,point,intent and intent.allowed() and animal or nil)
+            if not open then
+                return Reasons.Deny(action,"creature_on_route",{creature=blocker,
+                    distance=blocker and blocker:IsValid() and math.sqrt(actor:GetDistanceSqToInst(blocker)) or nil})
+            end
         end
         local raid=self.observation.raid
         -- A duel against the raid's own boss closes in on purpose; its steps
@@ -414,48 +470,61 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
         -- 10 from the post for two minutes while the warg fought the player.
         if departingDuringRaid and raid and not action.wickerRetreat and action.wickerStep~="OPEN_RAID_EXIT" and not dueling
             and not action.wickerBeside
-            and not Raid.AllowsApproach(raid,actor:GetPosition(),point) then return false end
+            and not Raid.AllowsApproach(raid,actor:GetPosition(),point) then
+            return Reasons.Deny(action,"raid_area",{boss=raid.boss,raid=raid.reason,x=point and point.x,z=point and point.z})
+        end
         if usesHome then
             local anchor=self:Home()
-            if (anchor==nil)~=(home==nil) or anchor and anchor:DistSq(home)>1 then return false end
+            if (anchor==nil)~=(home==nil) or anchor and anchor:DistSq(home)>1 then return Reasons.Deny(action,"home_changed",{had_home=home~=nil,has_home=anchor~=nil}) end
         end
         if mobile and mobile:IsValid() then
             local current=mobile:GetPosition()
             if current:DistSq(lastTarget)>1 then
                 local newWaypoint,denied=Nav.Plan(actor,a,self.landRoute)
-                if newWaypoint or denied then return false end
+                if newWaypoint or denied then
+                    return Reasons.Deny(action,denied and "pathfinding" or "target_moved",{target=mobile,moved=current:Dist(lastTarget),
+                        route=type(denied)=="string" and denied or "needs a new route"})
+                end
                 lastTarget=current
             end
         end
         return true
     end
     action.validfn=function(a)
-        if not m.pending or m.pending.token~=token then return false end
+        if not m.pending or m.pending.token~=token then return Reasons.Deny(action,"superseded") end
         if a.action==ACTIONS.ATTACK then
             local gear=require("wicker_combat_gear")
             local intended=a.wickerCombat and a.wickerCombat.weapon
             local combat=actor.components.combat
             local held=combat and combat.GetWeapon and combat:GetWeapon()
-            if not gear.CanAttack(intended,a.target) or not gear.CanAttack(held,a.target) then return false end
-            if held and self.house.reserved and not gear.CanSpend(self.house,held,a.target) then return false end
+            if not gear.CanAttack(intended,a.target) or not gear.CanAttack(held,a.target) then return Reasons.Deny(action,"weapon_unfit",{weapon=held,planned=intended,target=a.target}) end
+            if held and self.house.reserved and not gear.CanSpend(self.house,held,a.target) then return Reasons.Deny(action,"weapon_reserved",{weapon=held}) end
         end
         -- Other combat workers (e.g. an assist) must respect the same
         -- protection as the Brightshade worker, right up to the hit.
         if a.action==ACTIONS.ATTACK and not a.wickerShadeFight
-            and require("wicker_brightshade_access").Blocked(actor,a.target) then return false end
+            and require("wicker_brightshade_access").Blocked(actor,a.target) then return Reasons.Deny(action,"protected_target",{target=a.target}) end
         if m.current.id=="player_order" then
             local order=TheWorld.components.wicker_survivor.playerOrder
-            if not Tasks.MatchesOrder(m.current,order) then return false end
+            if not Tasks.MatchesOrder(m.current,order) then return Reasons.Deny(action,"order_changed",{order=order and order.kind}) end
         end
         local now=GetTime()
         if now-checkedAt>=.25 or now<checkedAt or not checkedValid then
             checkedAt,checkedValid=now,routeStillSafe(a)
         end
         if not checkedValid then return false end
-        if nativeValid and not nativeValid(a) then
-            if action.wickerDuelTarget then action.wickerReaim=true end
-            return false
+        if nativeValid then
+            Reasons.Hear()
+            local allowed,why=nativeValid(a)
+            if not allowed then
+                if action.wickerDuelTarget then action.wickerReaim=true end
+                action.wickerDenied=Reasons.Hear()
+                if action.wickerDenied then return false end
+                return Reasons.Deny(action,"worker_check",{step=action.wickerStep or action.action.id,
+                    said=type(why)=="string" and why or action.wickerSpendDenied})
+            end
         end
+        action.wickerDenied=nil
         return true
     end
     local function result(ok,reason)
@@ -485,8 +554,13 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
             result(true,"native action completed")
         end
     end)
-    action:AddFailAction(function() result(false,failure(action,action.reason)) end)
+    action:AddFailAction(function()
+        if self.flight and self.flight.action==action then self.flight.failedIn=stateName(actor) end
+        result(false,failure(action,action.reason))
+    end)
     if refusal then
+        self.flight.refused={check=denied and "resource_claim" or "pathfinding",values=Reasons.Values({refusal=refusal,
+            item=trace.item,x=trace.x,z=trace.z,hazard_x=unsafePoint and unsafePoint.x,hazard_z=unsafePoint and unsafePoint.z})}
         -- A zone can clear before the usual per-target retry expires.
         -- No native action was submitted, so the target itself hasn't failed.
         if unsafePoint then
@@ -497,6 +571,7 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
             denied and trace.item or product)
         result(false,refusal)
     elseif not litForWork() then
+        self.flight.refused={check="night_light",values=Reasons.Values(darkness())}
         Outcome.Refused(self.house,m.current,trace,token,"light","work route leaves night light",product)
         result(false,"work route leaves night light")
     else
@@ -510,6 +585,7 @@ function Actuator:StopMovement()
     self.swing=nil
     WorkTravel.Reset(self.actor)
     if self.flight then
+        Watch.Settle(self,self.flight,"interrupted")
         require("robot/resource_plan").Release(self.house and self.house.resourcePlanFacts,self.flight.debit)
         Delivery.Cancel(self.flight.delivery)
         self.flight.action.wickerCancelled=true
@@ -523,11 +599,13 @@ end
 
 function Actuator:UpdateStep(context,now)
     local flight,m=self.flight,self.machine
+    m.detail=nil
     if not flight then return end
     local a=flight.action
     -- The survey can see a cell before the walk reaches its centre.
     -- Retire the walk without reporting a failed route or a native receipt.
     if a.wickerFrontierObserved and a.wickerFrontierObserved() then
+        Watch.Settle(self,flight,"confirmed","frontier observed",nil,now)
         m:Finish("retired","frontier observed",now)
         self:StopMovement()
         return
@@ -580,6 +658,7 @@ function Actuator:UpdateStep(context,now)
     if not ok and result=="confirm" then why=a.wickerMissingEffect or "expected change missing" end
     local changed=not ok and changedWorld(self.actor,flight.originalTarget,a)
     if changed and not a.wickerMissingEffect then why=changed end
+    Watch.Settle(self,flight,ok and "confirmed" or "failed",why,not ok and function() return explain(self,flight,why) end or nil,now)
     if not ok then
         self.house.searches={}
         require("wicker_observe_spread").Forget(self.house)

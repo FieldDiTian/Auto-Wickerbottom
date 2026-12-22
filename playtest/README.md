@@ -112,7 +112,7 @@ The replay option copies an isolated upgrade cluster and reloads its migration c
 
 Choose **Guide → View or cancel order → Report issue**. The owning shard saves up to about 60 seconds immediately and adds the next 30 simulated seconds. Repeated clicks within five seconds return the same ID. Orders stay in place. Death and six consecutive alternating gear changes within three seconds of one task also trigger a capture. Server-side recording follows `debug_log`, enabled by default. Nothing is uploaded.
 
-- `Master/save/` 或 `Caves/save/` 下的 `wicker_report_01.json` 至 `08.json` 循环覆盖。每次启动从第一个槽位写起。按 `meta.id` 核对现场，`complete=false` 表示后半段还没写完。 / Each shard rotates eight slots, starting at 01 on boot. Match `meta.id` to the chat receipt. A partial capture has `complete=false`.
+- `Master/save/` 或 `Caves/save/` 下的 `wicker_report_01.json` 至 `08.json` 循环覆盖，卡住报告（`stuck_*`）另用 `09.json` 至 `12.json`。每次启动从第一个槽位写起。按 `meta.id` 核对现场，`complete=false` 表示后半段还没写完。 / Each shard rotates eight slots, starting at 01 on boot; stuck reports rotate in 09 to 12. Match `meta.id` to the chat receipt. A partial capture has `complete=false`.
 - `wicker_decisions.json` 随调试日志定期刷新。按游戏秒最多保留 12 条，突发时保留前 11 条和最后一条，`dropped` 标出缺口。黑匣子只读取现有判定，记录候选优先级、淘汰原因、原版动作、结果、背包变化和生存状态。没有对世界做逐帧录像。 / The rolling file refreshes with the debug log. Each simulated second holds up to 12 events, keeping the first 11 and last under load. Check `dropped` for gaps. Events describe observed candidates, vetoes, native actions, outcomes, inventory changes and vitals.
 - 游戏文件带 KLEI 文件头。下面的工具直接读取原件，`--json` 输出原始事件。 / The reader handles the KLEI header and emits full events with `--json`.
 

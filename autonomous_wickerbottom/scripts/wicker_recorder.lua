@@ -4,6 +4,9 @@
 local Recorder={}
 local state
 local BEFORE,AFTER,SLOTS=60,30,8
+-- STUCK reports rotate in slots of their own (09-12): however often she
+-- gets stuck, a player's or a death report is not pushed out.
+local STUCK_SLOTS=4
 local RATE=12
 
 local function scalar(v)
@@ -123,12 +126,18 @@ local function finish(r)
     state.pending[r.file]=nil
 end
 
-local function mark(reason)
+local function mark(reason,stuck)
     local s,now=state,GetTime()
     if s.last[reason] and now-s.last[reason]<5 then return s.lastID[reason] end
-    s.serial=s.serial+1
-    local id=s.session.."-"..s.serial
-    local file=string.format("wicker_report_%02d.json",(s.serial-1)%SLOTS+1)
+    local id,slot
+    if stuck then
+        s.stuckSerial=s.stuckSerial+1
+        id,slot=s.session.."-s"..s.stuckSerial,SLOTS+(s.stuckSerial-1)%STUCK_SLOTS+1
+    else
+        s.serial=s.serial+1
+        id,slot=s.session.."-"..s.serial,(s.serial-1)%SLOTS+1
+    end
+    local file=string.format("wicker_report_%02d.json",slot)
     event("marker",{id=id,reason=reason})
     local r={at=now,reason=reason,id=id,file=file,before=window(now-BEFORE,now),tail={}}
     save(file,r.before,r,false)
@@ -187,7 +196,7 @@ end
 
 function Recorder.Plan(...) safe(plan,...) end
 
-local function record(entry)
+local function record(entry,detail)
     local row=fields(entry,"event task run reason action target goal confirmed retry actionSeconds elapsed")
     -- The worker may have already cleared the order or promoted the next
     -- one when the machine publishes the terminal task event.
@@ -198,6 +207,7 @@ local function record(entry)
         row.order=state.order
     end
     row.origin,row.checkpoint=entry.origin,entry.checkpoint
+    if detail then row.detail,row.blocked=detail.text,detail.blocked end
     row.trace=fields(entry.trace,"guid x z item unmeasured awaitingGain")
     if entry.trace and entry.trace.proposal then row.proposal=entry.trace.proposal end
     local at=entry.at
@@ -228,7 +238,14 @@ local function record(entry)
     else state.gear={} end
 end
 
-function Recorder.Task(entry) safe(record,entry) end
+function Recorder.Task(entry,detail) safe(record,entry,detail) end
+-- A STUCK case with its snapshot (wicker_stuck), then the saved window.
+function Recorder.Stuck(report)
+    local row={}
+    for k,v in pairs(report) do row[k]=v end
+    safe(event,"stuck",row)
+    safe(mark,"stuck_"..tostring(report.rule),true)
+end
 function Recorder.Death(entry)
     safe(event,"death",fields(entry,"cause stimulus source task action x z"))
     safe(mark,"death")
@@ -260,7 +277,7 @@ function Recorder.Install(world,version,enabled)
     if not enabled or not world or not world.DoTaskInTime then return end
     local shard=(world.prefab=="cave" or world:HasTag("cave")) and "Caves" or "Master"
     local s={world=world,version=version,shard=shard,session=shard.."-"..os.time(),
-        buckets={},seq=0,flushed=0,serial=0,bag={},gear={},writing={},nextWrite={},pending={},last={},lastID={}}
+        buckets={},seq=0,flushed=0,serial=0,stuckSerial=0,bag={},gear={},writing={},nextWrite={},pending={},last={},lastID={}}
     state=s
     world:DoPeriodicTask(2,function() if state==s then safe(sample) end end)
 end

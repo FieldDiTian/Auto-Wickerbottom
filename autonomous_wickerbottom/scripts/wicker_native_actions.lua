@@ -7,12 +7,27 @@ local Storage=require("wicker_inventory")
 local Giants=require("wicker_giant_harvest")
 local Materials=require("wicker_material_index")
 local Stock=require("wicker_stock")
+local Reasons=require("robot/reasons")
 local Actions={}
 
 local function keepStockValidity(action,valid)
     if not valid then return end
     local native=action.validfn
-    action.validfn=function(a) return (not native or native(a)) and valid(a) end
+    action.validfn=function(a)
+        if native and not native(a) then return Reasons.Else("game_check") end
+        local ok,why=valid(a)
+        if not ok then return Reasons.Else("no_longer_wanted",{said=type(why)=="string" and why or nil}) end
+        return ok
+    end
+end
+
+-- For the records: why this candidate cannot be used now. The answers of
+-- available() and the workers' own checks stay as they are.
+local function block(self,target,check,why)
+    local d=Reasons.Hear()
+    local untilTime=check=="retry_backoff" and self.retry and self.retry[target]
+    Reasons.Block(d and d.check or check,target,d and d.values
+        or {said=type(why)=="string" and why or nil,seconds=untilTime and math.max(0,untilTime-GetTime()) or nil})
 end
 
 function Actions:action(target, wanted, item, valid, settled, label,bank,onDispatch)
@@ -25,7 +40,12 @@ function Actions:action(target, wanted, item, valid, settled, label,bank,onDispa
                 and require("wicker_crop_group").Ready(target) and (not original or original())
         end
     end
-    if not self:available(target) or (valid and not valid()) then return false end
+    if not self:available(target) then block(self,target,"retry_backoff"); return false end
+    if valid then
+        Reasons.Hear()
+        local ok,why=valid()
+        if not ok then block(self,target,"precondition",why); return false end
+    end
     local picker = self.actor.components.playeractionpicker
     local action
     for _, right in ipairs({false, true}) do
@@ -34,6 +54,7 @@ function Actions:action(target, wanted, item, valid, settled, label,bank,onDispa
         if action then break end
     end
     if not action then
+        Reasons.Block("game_offers_no_action",target,{action=wanted.id})
         if wanted==ACTIONS.PICKUP or wanted==ACTIONS.PICK or wanted==ACTIONS.HARVEST then
             local why="native picker has no "..tostring(wanted.id or wanted)
             require("robot/resource_outcome").Note(self,self.resourceWorker or "resources","select",why,target,target.prefab)
@@ -76,29 +97,32 @@ function Actions:inventoryAction(item, wanted, valid, label)
     -- She never puts on or uses an amulet herself; only the player may.
     if require("wicker_amulet").Is(item) then return false end
     local function allowed()
-        if not item:IsValid() or not self:available(item) or valid and not valid() then return false end
+        if not item:IsValid() then return Reasons.Say("item_gone",{item=item}) end
+        if not self:available(item) then return Reasons.Say("retry_backoff",{item=item}) end
+        if valid and not valid() then return Reasons.Else("no_longer_wanted",{item=item}) end
         if wanted==ACTIONS.EQUIP then
             -- Worn-out sewables stay off until mended.
-            if require("wicker_worn_out").Is(item) then return false end
+            if require("wicker_worn_out").Is(item) then return Reasons.Say("worn_out",{item=item}) end
             local worn=self.actor.components.inventory:GetEquippedItem(item.components.equippable.equipslot)
             if Dark.NeedsEquippedLight(self.actor,worn,item) and
-                not (label=="EQUIP_RAIN_GEAR" and Dark.AtRainRefuge(self.actor)) then return false end
+                not (label=="EQUIP_RAIN_GEAR" and Dark.AtRainRefuge(self.actor)) then return Reasons.Say("needs_worn_light",{worn=worn,item=item}) end
             local machine=TheWorld.components.wicker_survivor.machine
             if not (machine and machine.current and machine.current.tier==5) then
-                if Rain.KeepCover(self.actor,worn,item) then return false end
+                if Rain.KeepCover(self.actor,worn,item) then return Reasons.Say("keep_rain_cover",{worn=worn,item=item}) end
                 local head=self.actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HEAD)
                 if item.components.tool and worn and (worn.prefab=="umbrella" or worn.prefab=="grass_umbrella")
-                    and not (head and head.prefab=="eyebrellahat") and require("wicker_climate").NeedsCover(self,worn) then return false end
+                    and not (head and head.prefab=="eyebrellahat") and require("wicker_climate").NeedsCover(self,worn) then return Reasons.Say("keep_weather_cover",{worn=worn,item=item}) end
             end
         end
         return true
     end
-    if not allowed() then return false end
+    Reasons.Hear()
+    if not allowed() then block(self,item,"precondition"); return false end
     if wanted==ACTIONS.EQUIP and GetTime then item._wickerEquippedAt=GetTime() end
     local picker = self.actor.components.playeractionpicker
     local action = self.findAction(picker:GetInventoryActions(item, false), wanted)
         or self.findAction(picker:GetInventoryActions(item, true), wanted)
-    if not action then return false end
+    if not action then Reasons.Block("game_offers_no_action",item,{action=wanted.id}); return false end
     local stockValid=action.validfn
     action.validfn=function(a) return allowed() and (not stockValid or stockValid(a)) end
     action.wickerStep=label
@@ -111,14 +135,18 @@ function Actions:inventoryAction(item, wanted, valid, label)
 end
 
 function Actions:point(pt, item, wanted, valid, settled, label)
-    if valid and not valid() then return false end
+    Reasons.Hear()
+    if valid and not valid() then block(self,wanted.id,"precondition"); return false end
     local key = string.format("%s:%.2f,%.2f", wanted.id, pt.x, pt.z)
     self.pointRetry = self.pointRetry or {}
-    if (self.pointRetry[key] or 0) > GetTime() then return false end
+    if (self.pointRetry[key] or 0) > GetTime() then
+        Reasons.Block("retry_backoff",wanted.id,{x=pt.x,z=pt.z,seconds=self.pointRetry[key]-GetTime()})
+        return false
+    end
     local picker = self.actor.components.playeractionpicker
     local action = self.findAction(picker:GetPointActions(pt, item, true), wanted)
         or self.findAction(picker:GetPointActions(pt, item, false), wanted)
-    if not action then return false end
+    if not action then Reasons.Block("game_offers_no_action",item,{action=wanted.id,x=pt.x,z=pt.z}); return false end
     keepStockValidity(action,valid)
     local function failed() self.pointRetry[key] = GetTime() + 15 end
     action:AddFailAction(function() if not action.wickerCancelled then failed() end end)
@@ -137,8 +165,14 @@ function Actions:work(target, wanted, toolname, valid, lootOrder)
         local w = target:IsValid() and target.components.workable
         return w and w:CanBeWorked() and w:GetWorkAction() == wanted
     end
-    local function allowed() return workable() and (not valid or valid()) end
-    if not self:available(target) or not allowed() then return false end
+    local function allowed()
+        if not workable() then return Reasons.Say("not_workable",{target=target,action=wanted.id}) end
+        if valid and not valid() then return Reasons.Else("no_longer_wanted",{target=target}) end
+        return true
+    end
+    if not self:available(target) then block(self,target,"retry_backoff"); return false end
+    Reasons.Hear()
+    if not allowed() then block(self,target,"precondition"); return false end
     local inv=self.actor.components.inventory
     local hand=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
     local tool,held,ground,blocked=Knowledge.FindTool(self,wanted,target)
@@ -176,8 +210,13 @@ function Actions:work(target, wanted, toolname, valid, lootOrder)
     local woodSite=(wanted==ACTIONS.CHOP and target:HasTag("tree") or wanted==ACTIONS.DIG and target:HasTag("stump")) and target:GetPosition()
     local nativeValid=action.validfn
     action.validfn=function(a)
-        if not allowed() or target.components.workable~=work or inv:GetEquippedItem(EQUIPSLOTS.HANDS)~=hand
-            or not Knowledge.ToolUsable(self,hand,wanted,target) or nativeValid and not nativeValid(a) then return false end
+        if not allowed() then return false end
+        if target.components.workable~=work then return Reasons.Say("not_workable",{target=target}) end
+        if inv:GetEquippedItem(EQUIPSLOTS.HANDS)~=hand then
+            return Reasons.Say("tool_not_equipped",{tool=hand,held=inv:GetEquippedItem(EQUIPSLOTS.HANDS)})
+        end
+        if not Knowledge.ToolUsable(self,hand,wanted,target) then return Reasons.Say("tool_unusable",{tool=hand,target=target}) end
+        if nativeValid and not nativeValid(a) then return Reasons.Else("game_check") end
         before=work:GetWorkLeft()
         return true
     end
@@ -215,7 +254,10 @@ end
 function Actions:walkOut(gate, point, valid)
     if not self:available(gate) or not TheWorld.Map:IsPassableAtPoint(point:Get()) then return false end
     local action=BufferedAction(self.actor,nil,ACTIONS.WALKTO,nil,point)
-    action.validfn=function() return gate:IsValid() and (not valid or valid()) end
+    action.validfn=function()
+        if not gate:IsValid() then return Reasons.Say("target_gone") end
+        return not valid or valid() or Reasons.Else("no_longer_wanted",{beside=gate,x=point.x,z=point.z})
+    end
     self.submit(action,function() self:failed(gate) end)
     return true
 end
@@ -257,19 +299,37 @@ function Actions:atContainer(target, operate, valid, label)
         if store==target then shared=true; break end
     end
     local function stillNeeded()
-        return target:IsValid() and target.components.container==container and not container:IsOpenedByOthers(actor)
-            and (not shared or Storage.AtHome(self,target,home)) and (not valid or valid())
+        if not target:IsValid() or target.components.container~=container then return Reasons.Say("container_gone",{container=target}) end
+        if container:IsOpenedByOthers(actor) then return Reasons.Say("container_in_use",{container=target}) end
+        if shared and not Storage.AtHome(self,target,home) then return Reasons.Say("container_not_at_home",{container=target}) end
+        if valid then
+            local ok,why=valid()
+            if not ok then return Reasons.Else("transfer_not_needed",{step=label,said=type(why)=="string" and why or nil}) end
+        end
+        return true
     end
-    if not self:available(target) or not stillNeeded() then return false end
+    if not self:available(target) then block(self,target,"retry_backoff"); return false end
+    Reasons.Hear()
+    if not stillNeeded() then block(self,target,"precondition"); return false end
     local safe,lamp=safeAccess()
     if not safe then
+        Reasons.Block("dark_route",target,{lamp=lamp or nil,step=label})
         return lamp and require("wicker_light_control").Equip(self,lamp,target,nil,function()
             if not stillNeeded() then return false end
             local _,needed=safeAccess()
             return needed==lamp
         end,"EQUIP_FOR_DARK_ROUTE") or false
     end
-    local function allowed() return stillNeeded() and safeAccess() end
+    local function allowed()
+        if not stillNeeded() then return false end
+        local ok,need=safeAccess()
+        if not ok then
+            local p=actor:GetPosition()
+            return Reasons.Say("dark_route",{lamp=need,light_here=TheSim.GetLightAtPoint and TheSim:GetLightAtPoint(p.x,0,p.z) or nil,
+                distance=target:IsValid() and p:Dist(target:GetPosition()) or nil})
+        end
+        return ok
+    end
     local function transfer(action)
         if target:IsValid() and container:IsOpenedBy(actor) then
             local ready=allowed() and actor:IsNear(target,4)
@@ -322,6 +382,7 @@ function Actions:pickup(item, needed, collected, label)
     local ok,why=collectable()
     if not ok then
         if why=="no capacity" then self:needRoom(item) end
+        Reasons.Block("pickup",item,{said=tostring(why)})
         return false,"pickup: "..tostring(why)
     end
     local _, before = inventory:Has(prefab, 1)
@@ -414,7 +475,11 @@ function Actions:fetch(prefab, desiredTotal, valid, eligible, also, allowExtra)
             end
             return chosen, found
         end
-        local function canFetch() return needed() and source() ~= nil end
+        local function canFetch()
+            if shortfall()<=0 then return Reasons.Say("already_held",{item=prefab,wanted=desiredTotal}) end
+            if valid and not valid() then return Reasons.Else("no_longer_wanted",{item=prefab}) end
+            return source()~=nil or Reasons.Say("not_in_store",{item=prefab,store=target})
+        end
         if canFetch() and self:atContainer(target, function()
             local slot, item = source()
             if not slot then return false end

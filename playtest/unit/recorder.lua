@@ -66,3 +66,20 @@ assert(recorder.Fault("control"):match("^batch%-spring%-02%-Caves%-"))
 assert(files[name].meta.shard=="Caves" and #files[name].events==2)
 recorder.Flush()
 assert(files["wicker_decisions.json"].meta.replica=="spring-02")
+-- STUCK reports use slots of their own and carry the snapshot; the detail
+-- and the blocked alternatives travel beside an unchanged reason.
+recorder.Task({event="failed",task="farm",run=7,reason="native action failed"},{run=7,text="dark_route light_here=0.02",blocked={{check="retry_backoff"}}})
+for i=1,6 do
+    now=now+400
+    recorder.Stuck({rule="no_progress",task="farm",nearby={radius=20}})
+    if i==1 then
+        local events=files["wicker_report_09.json"].events
+        local row
+        for _,e in ipairs(events) do if e.type=="stuck" then row=e end end
+        assert(row.rule=="no_progress" and row.nearby.radius==20)
+    end
+    for _,ack in pairs(acks) do ack() end
+end
+assert(files["wicker_report_12.json"].meta.reason=="stuck_no_progress" and files["wicker_report_13.json"]==nil)
+assert(files["wicker_report_01.json"].meta.reason~="stuck_no_progress")
+recorder.Flush()

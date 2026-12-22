@@ -86,10 +86,11 @@ function Approach:Detour(actor,task,action)
     -- A teammate may finish or remove the original target during this short walk.
     local lastCheck,origin=GetTime(),actor:GetPosition()
     walk.validfn=function()
-        if not action:IsValid() then return false end
+        local Reasons=require("robot/reasons")
+        if not action:IsValid() then return Reasons.Else("intended_action_invalid",{intended=action.wickerStep}) end
         local current=actor:GetPosition()
         if GetTime()-lastCheck>=.25 or origin:DistSq(current)>=.5^2 then
-            if not clearLeg(actor,pos) then return false end
+            if not clearLeg(actor,pos) then return Reasons.Say("route_leg_blocked",{x=pos.x,z=pos.z}) end
             lastCheck,origin=GetTime(),current
         end
         return true

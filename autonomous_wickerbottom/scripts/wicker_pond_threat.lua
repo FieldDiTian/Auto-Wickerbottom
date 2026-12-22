@@ -272,7 +272,7 @@ function Pond.WorkRoute(actor,p,except)
     local k=math.min(1,8/d)
     local b=Vector3(a.x+k*(p.x-a.x),0,a.z+k*(p.z-a.z))
     for _,row in ipairs(Pond.Animals(actor)) do
-        if row.entity~=except and segmentGap(a,b,row.pos)<math.min(a:Dist(row.pos),row.radius)-.15 then return false end
+        if row.entity~=except and segmentGap(a,b,row.pos)<math.min(a:Dist(row.pos),row.radius)-.15 then return false,row.entity end
     end
     return true
 end

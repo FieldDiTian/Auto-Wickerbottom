@@ -78,6 +78,13 @@ function Survivor:Record(event,task,reason,observation)
     if task.start and observation then
         entry.elapsed=((entry.at.day-task.start.day)+(entry.at.time-task.start.time))*TUNING.TOTAL_DAY_TIME
     end
+    local m=self.machine
+    if m and event=="interrupted" then m.interruptedBy=reason end
+    -- What the actuator or the worker's checks added about this event. Kept
+    -- out of the saved history and of the reason other modules compare.
+    local detail=m and m.detail
+    if m then m.detail=nil end
+    if detail and detail.run~=task.run then detail=nil end
     local step=event=="step" and task.last or task.inProgress
     if step then
         entry.action,entry.target,entry.trace,entry.retry=step.action,step.target,step.trace,step.retry
@@ -89,11 +96,11 @@ function Survivor:Record(event,task,reason,observation)
     if event=="selected" or event=="completed" or event=="failed" or event=="interrupted" then entry.intent=task.intent end
     if #self.history>=128 then table.remove(self.history,1) end
     table.insert(self.history,entry)
-    require("wicker_recorder").Task(entry)
-    print(string.format("[Wickerbot] TASK %s %s cause=%s confirmed=%d action=%s run=%s target=%s day=%s",
+    require("wicker_recorder").Task(entry,detail)
+    print(string.format("[Wickerbot] TASK %s %s cause=%s confirmed=%d action=%s run=%s target=%s day=%s%s",
         task.id,event,tostring(reason),task.confirmed or 0,entry.action or "-",tostring(task.run or "-"),
-        tostring(entry.target or "-"),tostring(observation and observation.day and observation.day+1 or "-")))
-    require("wicker_feedback").Task(self,event,task,reason)
+        tostring(entry.target or "-"),tostring(observation and observation.day and observation.day+1 or "-"),require("wicker_stuck").Suffix(detail)))
+    require("wicker_feedback").Task(self,event,task,reason,detail and detail.text)
 end
 
 function Survivor:GetStatus()

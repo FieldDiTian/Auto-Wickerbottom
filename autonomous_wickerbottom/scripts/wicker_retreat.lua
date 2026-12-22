@@ -563,7 +563,9 @@ local function walk(house,leg,home,threat)
         local scene=sight(house,threat,leg.mode=="pond")
         if leg.darkUntil then scene.fireSprint=leg.darkUntil-GetTime() end
         scene.leavingFlames=leg.leavingFlames
-        if leg.lightGoal and TheSim:GetLightAtPoint(leg.point.x,0,leg.point.z,.09)<.09 then return false end
+        if leg.lightGoal and TheSim:GetLightAtPoint(leg.point.x,0,leg.point.z,.09)<.09 then
+            return require("robot/reasons").Say("light_went_out",{x=leg.point.x,z=leg.point.z})
+        end
         if (leg.mode=="shelter" and exposure(scene,leg.point,home)<0)
             or (leg.mode=="pond" and scene.here:DistSq(leg.point)>2^2 and Pond.Observe(house.actor)
                 and not Pond.Gain(scene.pondAnimals,scene.here,leg.point,leg.between))
@@ -574,7 +576,7 @@ local function walk(house,leg,home,threat)
             or (leg.mode=="fire" and fireClearance(scene,leg.point)<0 and fireClearance(scene,leg.point)<fireClearance(scene,scene.here))
             or not corridor(scene,leg.point) then
             leg.changed=true
-            return false
+            return require("robot/reasons").Say("retreat_leg_unsafe",{mode=leg.mode,threat=threat})
         end
         return true
     end

@@ -698,8 +698,16 @@ function Books.Work(house,s,plan)
         local move=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,plan.point)
         if forestry or plan.order then move.arrivedist=.04 end
         move.validfn=function()
-            return item:IsValid() and item.components.inventoryitem:GetGrandOwner()==actor and validAt(plan.point)
-                and require("wicker_dark").WorkAccess(actor,nil,plan.point)
+            local Reasons=require("robot/reasons")
+            if not item:IsValid() or item.components.inventoryitem:GetGrandOwner()~=actor then return Reasons.Say("book_not_held",{book=item}) end
+            if not validAt(plan.point) then return Reasons.Say("reading_spot_no_longer_good",{book=item,x=plan.point.x,z=plan.point.z}) end
+            local lit,lamp=require("wicker_dark").WorkAccess(actor,nil,plan.point)
+            if not lit then
+                local here=actor:GetPosition()
+                return Reasons.Say("dark_route",{lamp=lamp,distance=here:Dist(plan.point),
+                    light_here=TheSim.GetLightAtPoint and TheSim:GetLightAtPoint(here.x,0,here.z) or nil})
+            end
+            return true
         end
         if not move.validfn() then return false end
         house.submit(move,function() house:failed(item) end)

@@ -2,6 +2,7 @@ local Spend=require("robot/resource_spend")
 local Nav=require("wicker_land_navigation")
 local EquippedLight=require("wicker_equipped_light")
 local Pond=require("wicker_pond_threat")
+local Reasons=require("robot/reasons")
 local Water={}
 local Hazard=require("wicker_route_hazards")
 local EXCLUDE={"INLIMBO","FX","NOCLICK"}
@@ -144,6 +145,7 @@ local function safeLeg(actor,a,b,elapsed,nearby,pond,atBank,exitRim)
         if Pond.Kind(v) then
             if v~=nearby.ignore and not (nearby.returning and nearby.returning[v]) and Pond.SegmentThreat(v,a,b,elapsed,speed,nearby.reach) then
                 if nearby.blockers then nearby.blockers[v]=true end
+                nearby.blocker=v
                 return false
             end
         elseif v~=actor and v:IsValid() then
@@ -155,7 +157,7 @@ local function safeLeg(actor,a,b,elapsed,nearby,pond,atBank,exitRim)
                 if v:HasTag("fire") and not v:HasTag("campfire") or
                     (not c.health or not c.health:IsDead()) and (v:HasTag("tentacle") or
                     v:HasTag("hostile") and c.combat and not require("wicker_brightshade").Frozen(v)
-                    and not actor.components.combat:IsAlly(v)) then return false end
+                    and not actor.components.combat:IsAlly(v)) then nearby.blocker=v;return false end
                 if child and v~=nearby.waitFor then
                     local release=spawnWindow(v)
                     -- Only count time until we leave this creature's reach;
@@ -166,7 +168,7 @@ local function safeLeg(actor,a,b,elapsed,nearby,pond,atBank,exitRim)
                         local perp=(q.x-a.x)^2+(q.z-a.z)^2-along^2
                         exit=math.max(0,math.min(length,along+math.sqrt(math.max(0,range^2-perp))))
                     end
-                    if release<=elapsed+exit/speed+1 then return false end
+                    if release<=elapsed+exit/speed+1 then nearby.blocker=v;return false end
                 end
             end
         end
@@ -706,12 +708,21 @@ local function stillSafe(h,source,tile,outward,back,allowEquip,far)
     local p=actor:GetPosition()
     local bank=outward[#outward]
     local seconds=duration(actor,length(p,outward)+length(bank,back),5)
-    if not sourceReady(h,source) then return false end
+    if not sourceReady(h,source) then return Reasons.Say("water_source_unavailable",{source=source}) end
     -- A far trip walks her long route; only the light is checked here.
-    if far then return waterLight(h,seconds,p,outward,back,allowEquip) end
+    if far then
+        local lit,lamp=waterLight(h,seconds,p,outward,back,allowEquip)
+        if not lit then Reasons.Say("trip_light",{seconds=seconds,source=source}) end
+        return lit,lamp
+    end
     local scene=hazards(p,source:GetPosition(),tile)
-    if not clearPath(actor,p,outward,0,scene,source) or not clearPath(actor,bank,back,duration(actor,length(p,outward),4),scene,source) then return false end
-    return waterLight(h,seconds,p,outward,back,allowEquip)
+    if not clearPath(actor,p,outward,0,scene,source) then return Reasons.Else("way_to_bank_blocked",{blocker=scene.blocker,source=source,x=bank.x,z=bank.z}) end
+    if not clearPath(actor,bank,back,duration(actor,length(p,outward),4),scene,source) then
+        return Reasons.Else("way_back_blocked",{blocker=scene.blocker,source=source,x=tile.x,z=tile.z})
+    end
+    local lit,lamp=waterLight(h,seconds,p,outward,back,allowEquip)
+    if not lit then Reasons.Say("trip_light",{seconds=seconds,source=source,lamp=lamp or nil}) end
+    return lit,lamp
 end
 
 local function walk(h,label,point,valid)
@@ -905,8 +916,10 @@ local function work(h,tile,needed,onWatered,autonomous)
     end
     local item=can.item
     local function stillChosen()
-        if not needed() or not item:IsValid() then return false end
+        if not needed() then return Reasons.Else("water_not_needed",{x=tile.x,z=tile.z}) end
+        if not item:IsValid() then return Reasons.Say("item_gone") end
         local best=cans(h)
+        if not best or best.item~=item then Reasons.Say("other_can_chosen",{can=item,other=best and best.item}) end
         return best and best.item==item
     end
     if not can.held then
@@ -921,6 +934,7 @@ local function work(h,tile,needed,onWatered,autonomous)
             if now-refillAt>=1 or now<refillAt then
                 refillAt,refillOK=now,Water.RefillWindow(h,tile,growthRemaining(tile)) and true or false
             end
+            if not refillOK then return Reasons.Say("no_safe_refill_trip",{time_left=growthRemaining(tile)}) end
             return refillOK
         end
         if can.ground then return require("wicker_spare_gear").Work(h,item,needCan,"PICK_UP_WATERING_CAN") end
@@ -955,8 +969,11 @@ local function work(h,tile,needed,onWatered,autonomous)
             end,"EQUIP_POND_LIGHT")
         end
         local function safeFill()
-            return stillChosen() and can.uses==item.components.finiteuses:GetUses()
-                and stillSafe(h,source,tile,outward,course.back,nil,course.far)
+            if not stillChosen() then return false end
+            if can.uses~=item.components.finiteuses:GetUses() then
+                return Reasons.Say("can_level_changed",{before=can.uses,now=item.components.finiteuses:GetUses()})
+            end
+            return stillSafe(h,source,tile,outward,course.back,nil,course.far)
         end
         if #outward>1 or (course.alternate or course.guarded) and actor:GetPosition():Dist(course.bank)>.75 then
             return walk(h,"WATER_TO_BANK",outward[1],safeFill)
@@ -1047,11 +1064,17 @@ local function work(h,tile,needed,onWatered,autonomous)
     -- The actuator still checks the actual leg and hazards while moving.
     local longLeg=actor:GetPosition():Dist(tile)>FAR
     local function safePour()
-        if not stillChosen() or item.components.finiteuses:GetUses()<=0 then return false end
+        if not stillChosen() then return false end
+        if item.components.finiteuses:GetUses()<=0 then return Reasons.Say("can_empty",{can=item}) end
         local p=actor:GetPosition()
         local seconds=duration(actor,length(p,back),2)
-        return waterLight(h,seconds,p,back,{},false,nil,item.components.equippable and item.components.equippable.equipslot)
-            and (longLeg or clearPath(actor,p,back,0,hazards(p,tile,tile),pond))
+        if not waterLight(h,seconds,p,back,{},false,nil,item.components.equippable and item.components.equippable.equipslot) then
+            return Reasons.Say("trip_light",{seconds=seconds,x=tile.x,z=tile.z})
+        end
+        if longLeg then return true end
+        local scene=hazards(p,tile,tile)
+        return clearPath(actor,p,back,0,scene,pond)
+            or Reasons.Else("way_to_field_blocked",{blocker=scene.blocker,x=tile.x,z=tile.z})
     end
     if #back>1 or longLeg and not Nav.Leg(actor,actor:GetPosition(),tile,true) then
         return walk(h,"WATER_TO_FIELD",back[1],safePour)

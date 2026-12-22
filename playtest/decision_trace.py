@@ -45,7 +45,9 @@ def describe(row):
         return f"{prefix} → {row['chosen']}  " + " / ".join(ranking + rejected)
     keys = {"state": "hp hunger sanity temperature x z equipment wait",
             "pickup": "guid prefab before after",
-            "action": "action step target guid x z", "task": "task event reason action target confirmed items",
+            "action": "action step target guid x z", "task": "task event reason action target confirmed items detail",
+            "attempt": "task action target guid distance held seconds result reason detail changes",
+            "stuck": "rule task action target count seconds state reason detail chain",
             "fault": "mode stage reason gotFirst gotSecond moveReached", "marker": "id reason",
             "death": "cause stimulus source", "trial": "version"}
     return prefix + " " + " ".join(f"{k}={row[k]}" for k in keys.get(kind, "").split() if k in row)

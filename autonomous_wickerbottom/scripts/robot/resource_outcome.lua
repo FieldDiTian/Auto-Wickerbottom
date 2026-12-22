@@ -31,6 +31,9 @@ function Outcome.Classify(reason)
     end
 end
 function Outcome.Note(h,worker,phase,why,target,product,step,before,after)
+    if type(why)=="string" and not step then
+        require("robot/reasons").Block(phase,target or product,{said=why,product=type(product)=="string" and product or nil})
+    end
     if type(why)~="string" or not h.resourcePlanFacts and not step then return end
     local code,response=Outcome.Classify(why)
     if not code then return end

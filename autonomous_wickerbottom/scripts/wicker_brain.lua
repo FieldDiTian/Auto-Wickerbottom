@@ -23,6 +23,8 @@ local Actuator=require("robot/actuator")
 local signature=require("robot/task_inputs")
 local Dispatch=require("wicker_worker_dispatch")
 local Recorder=require("wicker_recorder")
+local Watch=require("wicker_stuck")
+local Reasons=require("robot/reasons")
 
 local Brain = {}
 Brain.__index = Brain
@@ -181,6 +183,7 @@ function Brain:Tick()
     if self.passRan and self.governor then
         self.governor:Done(self,not self.flight and not self.machine.current)
     end
+    Watch.Tick(self)
 end
 
 function Brain:PauseForInspection()
@@ -290,6 +293,7 @@ function Brain:Step()
     self.passRan=true
     control.encounter=encounter
     local s,now=Observation.Build(self,home,danger,threat,raid,control)
+    self.snapshot=now
     local model=TheWorld.components.wicker_experience
     local ranked,byID,rejected=Planning.Rank(self,s,now,model)
     self:UpdateStep(byID,now)
@@ -384,6 +388,9 @@ function Brain:Step()
             tostring(m.current and m.current.id or self.lastDecided or "-"),tostring(o.reason),table.concat(parts," ")))
     end
     local checks=rejected and {}
+    -- For a later STUCK report: this pass's options and what became of each.
+    local seen={}
+    self.lastPass={ranked=ranked,checks=seen,rejected=rejected,at=m.clock()}
     local function available(option)
         return m:Available(option.id,readiness(option))
     end
@@ -397,7 +404,8 @@ function Brain:Step()
             if status and status~="found" then ready,why=false,status end
             o=ranked[index]
         end
-        if checks then checks[o]=ready and "tried" or (admitted and "backoff" or why or "ineligible") end
+        seen[o]=ready and "tried" or (admitted and "backoff" or why or "ineligible")
+        if checks then checks[o]=seen[o] end
         if ready then
             if (not m.current or m.current.id~=o.id) and self.lastDecided~=o.id then
                 decideLine(o,"take")
@@ -416,7 +424,9 @@ function Brain:Step()
             self.house.transferReceipt=nil
             self.house.proposal,self.house.context,self.house.origin=o.proposal,s,o.origin
             self.house.resourceWorker=o.id
+            Reasons.Open()
             local acted,reason,delay,signal=Dispatch.Run(self.house,o,s)
+            Watch.Dispatched(self,o,acted,reason,signal,Reasons.Close())
             self.house.resourceWorker=nil
             if not acted and not self.flight and type(reason)=="string" and s.resourcePlanFacts then
                 local target=type(o.target)=="table" and o.target or {}

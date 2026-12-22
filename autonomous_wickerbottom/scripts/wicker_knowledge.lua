@@ -1,3 +1,4 @@
+local Reasons=require("robot/reasons")
 local Spend=require("robot/resource_spend")
 -- Query the live server registries and collections; never spawn sample items.
 local Knowledge = {}
@@ -476,6 +477,7 @@ local function runPlan(house,plan,place,shelf,product)
     local step,reason = plan(request)
     if not step then
         if request and request.status=="budget" then return "continue" end
+        Reasons.Block("cannot_craft",product,{said=reason})
         return false,reason
     end
     if shelf and step.kind=="shelf" then return shelf.take(step) end
@@ -520,13 +522,19 @@ local function runPlan(house,plan,place,shelf,product)
             return fresh and fresh.recipe==recipe and fresh.kind==step.kind and builder:HasIngredients(recipe)
         end)
     end
-    if not builder:HasIngredients(recipe) then return false end
+    if not builder:HasIngredients(recipe) then Reasons.Block("ingredients_not_on_hand",recipe.name); return false end
     local skin = recipeSkin(actor, recipe)
-    if recipe.canbuild and not recipe.canbuild(recipe, actor, actor:GetPosition(), nil, builder.current_prototyper, skin) then return false end
-    if not Permission.Check(house,recipe) then return false end
+    if recipe.canbuild and not recipe.canbuild(recipe, actor, actor:GetPosition(), nil, builder.current_prototyper, skin) then
+        Reasons.Block("recipe_refuses_here",recipe.name)
+        return false
+    end
+    if not Permission.Check(house,recipe) then Reasons.Block("awaiting_craft_permission",recipe.name); return false end
     builder:MakeRecipeFromMenu(recipe, skin)
     local act = actor:GetBufferedAction() or actor.components.locomotor.bufferedaction
-    if not act or act.action ~= ACTIONS.BUILD or act.recipe ~= recipe.name then return false end
+    if not act or act.action ~= ACTIONS.BUILD or act.recipe ~= recipe.name then
+        Reasons.Block("game_started_no_build",recipe.name)
+        return false
+    end
     act.wickerStep = "craft_"..recipe.name
     if request and product then
         local cost={}
@@ -543,9 +551,12 @@ local function runPlan(house,plan,place,shelf,product)
     if not recipe.manufactured then act.wickerExpectedProduct=recipe.product end
     local nativeValid = act.validfn
     act.validfn = function(action)
-        if nativeValid and not nativeValid(action) then return false end
-        local fresh = plan(request)
-        return fresh ~= nil and fresh.kind == "craft" and fresh.recipe == recipe and builder:HasIngredients(recipe)
+        if nativeValid and not nativeValid(action) then return Reasons.Else("game_check",{recipe=recipe.name}) end
+        local fresh,why = plan(request)
+        if fresh == nil or fresh.kind ~= "craft" or fresh.recipe ~= recipe then
+            return Reasons.Say("craft_plan_changed",{recipe=recipe.name,now=fresh and fresh.kind,said=type(why)=="string" and why or nil})
+        end
+        return builder:HasIngredients(recipe) or Reasons.Say("ingredients_not_on_hand",{recipe=recipe.name})
     end
     house.submit(act, nil, true)
     return true

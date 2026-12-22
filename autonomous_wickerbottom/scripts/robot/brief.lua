@@ -178,10 +178,52 @@ local function strategy(src)
         craftGoal=src.craftGoal and {name=src.craftGoal.name,needs=src.craftGoal.needs} or nil}
 end
 
+-- What she tried, could try and is trying for (wicker_stuck.View). Rows are
+-- picked field by field so a brief stays small whatever the watcher holds.
+Brief.ATTEMPTS=10
+Brief.OPTIONS=12
+Brief.NEARBY=8
+local function pick(row,names)
+    local out={}
+    for name in names:gmatch("%S+") do out[name]=row[name] end
+    return out
+end
+local function rows(list,limit,names)
+    local out={}
+    for i=math.max(1,#(list or {})-limit+1),#(list or {}) do out[#out+1]=pick(list[i],names) end
+    return out
+end
+local function first(list,limit)
+    local out={}
+    for i,v in ipairs(list or {}) do
+        if i>limit then break end
+        out[i]=v
+    end
+    return out
+end
+local function attempts(list)
+    return rows(list,Brief.ATTEMPTS,"n task action native intended target guid x z fromX fromZ distance item held seconds result reason check detail changes")
+end
+local function options(o)
+    if type(o)~="table" then return nil end
+    return {age=o.at,more=o.more,rows=first(o.rows,Brief.OPTIONS)}
+end
+local function stuck(s,now)
+    if type(s)~="table" then return nil end
+    local n=s.nearby or {}
+    local row=pick(s,"case rule task other action target count seconds state reason detail day")
+    row.ago=now and s.at and math.max(0,now-s.at) or nil
+    row.chain=s.chain
+    row.nearby={radius=n.radius,light=n.light,objects=first(n.objects,Brief.NEARBY),
+        creatures=first(n.creatures,Brief.NEARBY),lights=first(n.lights,Brief.NEARBY)}
+    return row
+end
+
 -- What the symbolic core cannot settle on its own, as stable-id prompts.
 -- Derived from the brief alone, so asking costs the core nothing and an
 -- unanswered prompt changes nothing: she carries on as before.
 Brief.NEAR=3 -- days
+Brief.STUCK_FRESH=600 -- seconds a stuck report stays an open question
 function Brief.Attention(b,handled)
     handled=handled or {}
     local out={}
@@ -229,6 +271,13 @@ function Brief.Attention(b,handled)
         add("waiting/"..tostring(a.task).."/"..tostring(a.waiting),"waiting",
             "Task "..tostring(a.task).." is waiting: "..tostring(a.waiting)..".",{task=a.task})
     end
+    -- One prompt per case and day: the same case reported again is not news.
+    local k=b.stuck
+    if k and k.rule and (k.ago or 0)<=Brief.STUCK_FRESH then
+        add("stuck/"..tostring(k.case or k.rule).."/"..tostring(k.day or day),"stuck",
+            "She is stuck ("..k.rule..") on "..tostring(k.task or "no task")..": "..tostring(k.detail or k.reason or "no reason known")..".",
+            {rule=k.rule,task=k.task,action=k.action,target=k.target})
+    end
     for _,e in ipairs(b.events or {}) do
         if type(e)=="table" and e.type=="utterance" then
             add("utterance/"..tostring(e.seq),"utterance",tostring(e.name or e.user or "A player").." said: "..tostring(e.text),
@@ -252,11 +301,13 @@ end
 --   commitment {key,stage,waiting}             exploreWant {reason}
 --   advice (active list)   notes {key=text}    events (recent, oldest first)
 --   handled {attention id=true}
+--   watch (wicker_stuck.View: attempts, options, chain, stuck), now
 function Brief.Build(src)
     src=src or {}
     local held,dropped=stock(src.counts,Brief.STOCK)
     local status=src.status or {}
     local wait=status.waiting
+    local watch=src.watch or {}
     if type(wait)=="table" then wait=wait.reason or wait.signal end
     local b={
         schema=Brief.SCHEMA,version=src.version,shard=src.shard,clock=src.clock,
@@ -272,6 +323,7 @@ function Brief.Build(src)
         commitment=src.commitment and {key=src.commitment.key,stage=src.commitment.stage,
             waiting=type(src.commitment.waiting)=="table" and #src.commitment.waiting or 0} or nil,
         advice=src.advice,notes=src.notes,events=src.events,
+        chain=watch.chain,attempts=attempts(watch.attempts),options=options(watch.options),stuck=stuck(watch.stuck,src.now),
     }
     b.attention=Brief.Attention(b,src.handled)
     b=clean(b,Brief.DEPTH)

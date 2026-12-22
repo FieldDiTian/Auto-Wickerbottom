@@ -1,3 +1,4 @@
+local Reasons=require("robot/reasons")
 local Forage=require("wicker_field_safety")
 local Knowledge=require("wicker_knowledge")
 local Hunger=require("robot/homeostasis").Hunger
@@ -850,7 +851,10 @@ function Climate.CampNightFire(h,home,survival)
                         and survival.UseFuel(h,fire,true,true,demand) then return true
                     elseif untilDark<=eta+18 and survival.UseFuel(h,fire,false,false,demand,true) then
                         if dist<=2.8 then return "continue" end
-                        return h:walkOut(fire,point,function() return demand() and safeLeg(a,point,true) end)
+                        return h:walkOut(fire,point,function()
+                    if not demand() then return Reasons.Say("fire_needs_no_fuel",{fire=fire}) end
+                    return safeLeg(a,point,true) or Reasons.Say("walk_unsafe_or_blocked",{x=point.x,z=point.z})
+                end)
                     end
                 end
                 if burning() then
@@ -861,7 +865,10 @@ function Climate.CampNightFire(h,home,survival)
                     if TheWorld.state.isnight and not a:IsInLight() and p:DistSq(point)<.36 then
                         return dark.WalkToLight(h)
                     end
-                    return h:walkOut(fire,point,function() return burning() and safeLeg(a,point,true) end)
+                    return h:walkOut(fire,point,function()
+                    if not burning() then return Reasons.Say("fire_went_out",{fire=fire}) end
+                    return safeLeg(a,point,true) or Reasons.Say("walk_unsafe_or_blocked",{x=point.x,z=point.z})
+                end)
                 end
             end
         end

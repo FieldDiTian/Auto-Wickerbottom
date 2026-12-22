@@ -1,6 +1,7 @@
 local Forage=require("wicker_field_safety")
 local EquippedLight=require("wicker_equipped_light")
 local Gear=require("wicker_light_gear")
+local Reasons=require("robot/reasons")
 local Dark={}
 -- Light gear by behaviour (wicker_light_gear); indexed by prefab name.
 Dark.Portable=setmetatable({},{__index=function(_,prefab) return Gear.IsPrefab(prefab) end})
@@ -181,7 +182,11 @@ function Dark.WalkToLight(house,within)
         act.validfn=function()
             local dist=actor:GetPosition():Dist(q)
             if dist<best-.25 then best,last=dist,GetTime() end
-            if not lightAt(lit) or not reachable(actor,q) or dist>1 and GetTime()-last>1.5 then
+            local check=not lightAt(lit) and "light_went_out" or not reachable(actor,q) and "walk_unsafe_or_blocked"
+                or dist>1 and GetTime()-last>1.5 and "walk_makes_no_progress"
+            if check then
+                Reasons.Say(check,{left=dist,x=q.x,z=q.z,stood=GetTime()-last,
+                    light_there=TheSim.GetLightAtPoint and TheSim:GetLightAtPoint(lit.x,0,lit.z) or nil})
                 if not act.wickerCancelled then house:failed(key) end
                 return false
             end
@@ -566,9 +571,12 @@ function Dark.WorkRainRefuge(house,plan,label)
     local key=refugeKey(source)
     local function valid()
         local radius,seconds=fixedLight(actor,source)
-        if not radius or point:DistSq(source:GetPosition())>radius*radius or not lightAt(point) then return false end
+        if not radius or point:DistSq(source:GetPosition())>radius*radius or not lightAt(point) then
+            return Reasons.Say("light_went_out",{light=source})
+        end
         local eta=actor:GetPosition():Dist(point)/math.max(.1,actor.components.locomotor:GetRunSpeed())
-        return seconds>=refugeReserve+eta and litApproach(actor,point,eta)
+        if seconds<refugeReserve+eta then return Reasons.Say("light_too_short",{light=source,seconds=seconds,need=refugeReserve+eta}) end
+        return litApproach(actor,point,eta) or Reasons.Say("dark_route",{light=source,eta=eta})
     end
     if not house:available(key) or not valid() then return false end
     local act=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,point)

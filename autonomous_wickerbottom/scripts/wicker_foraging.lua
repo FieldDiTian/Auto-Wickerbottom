@@ -617,8 +617,13 @@ function Forage.Work(h,s,plan)
             -- From home, dusk counts while the trip budget below still
             -- brings her back before night.
             local lit=TheWorld.state.isday or TheWorld.state.isdusk and plan.home~=nil
-            if not lit or not harmless(h.actor,pt) then return false end
-            return not plan.home or foodSearchWeather(h.actor) and homeHungry(h,plan.home) and homeTrip(h,plan.home,pt,nil,nil,nil,plan.range)~=nil
+            local Say=require("robot/reasons").Say
+            if not lit then return Say("not_daylight",{phase=TheWorld.state.phase}) end
+            if not harmless(h.actor,pt) then return Say("danger_at_goal",{x=pt.x,z=pt.z}) end
+            if not plan.home then return true end
+            if not foodSearchWeather(h.actor) then return Say("weather") end
+            if not homeHungry(h,plan.home) then return Say("food_not_needed") end
+            return homeTrip(h,plan.home,pt,nil,nil,nil,plan.range)~=nil or Say("trip_too_long_or_unsafe",{x=pt.x,z=pt.z})
         end
         if not a.validfn() then return false end
         local function mark()
