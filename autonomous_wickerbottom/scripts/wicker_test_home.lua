@@ -178,7 +178,11 @@ local function makeHome(actor)
         local inst = assert(SpawnPrefab(entry.prefab), entry.prefab)
         inst.Transform:SetPosition(pt:Get())
         if entry.rotation then inst:SetOrientation(entry.rotation + f.rotation) end
-        if entry.prefab == "birdcage" then
+        if entry.prefab == "firesuppressor" then
+            -- New test sites only. Preserve native fuel and saved machine states.
+            inst.components.machine:TurnOff()
+            assert(not inst.components.machine:IsOn() and not inst.components.fueled:IsEmpty())
+        elseif entry.prefab == "birdcage" then
             local bird = assert(SpawnPrefab("crow"))
             assert(inst.components.occupiable:CanOccupy(bird) and inst.components.occupiable:Occupy(bird))
             assert(inst.components.occupiable:GetOccupant() == bird)

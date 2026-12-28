@@ -994,6 +994,7 @@ local function stock()
     local function allowed(name)
         if name=="houndstooth_blowpipe" then return (cfg.boss=="abomination" or cfg.boss=="charlie_boss") and cfg.pipeTeeth~=nil end
         if name=="voidcloth_boomerang" then return cfg.boss=="charlie_boss" end
+        if name=="firestaff" then return cfg.boss=="mutateddeerclops" end
         return require("wicker_combat_gear").Allowed(name)
     end
     for _,items in ipairs({KIT,BOOKS,cfg.worn or {}}) do
@@ -2704,10 +2705,14 @@ local function start()
             select(2,inv:Has("gunpowder",1)),select(2,inv:Has("panflute",1)),select(2,inv:Has("bomb_lunarplant",1)))
     end
     local c=a.components
-    c.health:SetCurrentHealth(c.health.maxhealth)
-    c.hunger:SetPercent(1)
-    c.sanity:SetPercent(1)
-    c.temperature:SetTemperature(cfg.temperature or 25)
+    if cfg.nativeVitals then
+        out("VITALS","native",c.health.currenthealth,c.hunger.current,c.sanity.current,c.temperature.current)
+    else
+        c.health:SetCurrentHealth(c.health.maxhealth)
+        c.hunger:SetPercent(1)
+        c.sanity:SetPercent(1)
+        c.temperature:SetTemperature(cfg.temperature or 25)
+    end
     j.bound,j.down={},{}
     j.cold,j.hot=c.temperature.current,c.temperature.current
     j.startPhase,j.season=TheWorld.state.phase,TheWorld.state.season

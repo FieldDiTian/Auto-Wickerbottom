@@ -83,3 +83,23 @@ end
 assert(files["wicker_report_12.json"].meta.reason=="stuck_no_progress" and files["wicker_report_13.json"]==nil)
 assert(files["wicker_report_01.json"].meta.reason~="stuck_no_progress")
 recorder.Flush()
+-- A proposal can hold a live entity, a table as a key and a cycle.
+do
+    local said=print
+    local errors=0
+    print=function(...) if tostring((...)):match("RECORDER error") then errors=errors+1 end said(...) end
+    local pig={prefab="pigman",GUID=77,components={}}
+    pig.components.self=pig
+    local loop={}
+    loop.again=loop
+    while next(acks) do local _,ack=next(acks) ack() end
+    now=now+400
+    recorder.Task({event="step",task="farm",run=8,trace={proposal={[pig]=2,target=pig,loop=loop,list={3,pig}}}})
+    recorder.Flush()
+    print=said
+    assert(errors==0,"no encoder error")
+    local last
+    for _,e in ipairs(files["wicker_decisions.json"].events) do if e.run==8 then last=e end end
+    assert(last.proposal.target.prefab=="pigman" and last.proposal.target.guid==77 and last.proposal.list[1]==3)
+end
+print("PASS recorder survives live objects")

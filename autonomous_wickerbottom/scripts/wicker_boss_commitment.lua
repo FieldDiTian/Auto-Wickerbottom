@@ -323,6 +323,7 @@ function Runtime.Engage(actor,boss,spec)
     end
     plan.exit=facts.exitPoint and {x=facts.exitPoint.x,z=facts.exitPoint.z} or plan.exit
     local c=Commitment.Begin(s,plan,boss:GetPosition(),GetTime())
+    c.origin=plan.order and "order" or "encounter"
     if facts.exitVia then c.exitVia={x=facts.exitVia.x,z=facts.exitVia.z} end
     if TheWorld._wickerDuelTrace and plan.exit then
         print("[Wickerbot] COMMIT route",boss.prefab,c.exitVia and "bend" or "direct",plan.exit.x,plan.exit.z)
@@ -617,25 +618,14 @@ function Runtime.Offer(actor,threat)
     return ok
 end
 
--- The virtual room has no escape back to camp. During the entrance
--- animation the boss is still untargetable, but the player has already
--- crossed the threshold. Run the normal checks before a raid retreat
--- walks into a corner. Never infer this from a surface encounter.
-local prepared=setmetatable({},{__mode="k"})
-local function prepareArena(actor)
-    local map=TheWorld.Map
-    if not (map and map.IsPointInCharlieBossArena and actor.Transform
-        and map:IsPointInCharlieBossArena(actor.Transform:GetWorldPosition())) then return end
-    local p=actor:GetPosition()
-    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,30,{"_combat"})) do
-        if (v.prefab=="shrouden" or v.prefab=="charlie_boss") and v:IsInArena()
-            and v.sg:HasStateTag("spawning") and Runtime.Spec(v)
-            and not prepared[v] and (refusedUntil[v] or 0)<=GetTime() then
-            local ok=Runtime.Engage(actor,v)
-            if ok then prepared[v]=true else refusedUntil[v]=GetTime()+1 end
-            return
-        end
-    end
+-- Pre-switch saves have no provenance. Never resume an unowned expedition
+-- from those saves. Actual pursuers can enter again through Offer.
+local function expedition(c)
+    if c.order then return false end
+    if c.origin then return c.origin=="autonomous" end
+    return c.reobserve and (c.atriumStep or c.moonStep or c.revenantStep
+        or c.key=="crabking" or c.key=="malbatross" or c.key=="sharkboi"
+        or c.key=="wagboss_robot" or c.key=="worm_boss" or c.key=="worm_boss_shadow")
 end
 
 -- Each brain step, before arbitration.
@@ -652,68 +642,9 @@ function Runtime.Update(actor)
                     if target and Runtime.Offer(actor,target) then return end
                 end
             end
-            local stage=s.missionStage
-            local arena=TheWorld.components.wagpunk_arena_manager
-            if arena and arena.workstation and require("wicker_combat_wag").Arrived(actor,arena) then
-                stage=require("wicker_mission").Update(true)
-            end
-            if stage and stage.status=="active" and (stage.node=="shadow_S031" or stage.node=="shadow_S035"
-                or stage.node=="shadow_S036" or stage.node=="shadow_S037" or stage.node=="shadow_S038")
-                and (refusedUntil[actor] or 0)<=GetTime() then
-                if Runtime.OpenAtrium(actor) then return end
-                refusedUntil[actor]=GetTime()+5
-            end
-            -- C072 may already be satisfied by the orb in her pack,
-            -- leaving C073 active while the device still needs that orb.
-            if stage and stage.status=="active" and (stage.node=="celestial_C071" or stage.node=="celestial_C073")
-                and (refusedUntil[actor] or 0)<=GetTime() then
-                if Runtime.OpenMoonDevice(actor) then return end
-                refusedUntil[actor]=GetTime()+5
-            end
-            if stage and stage.status=="active" and stage.node=="celestial_C058"
-                and actor:GetCurrentPlatform() and (refusedUntil[actor] or 0)<=GetTime() then
-                if Runtime.OpenCrabKing(actor) then return end
-                refusedUntil[actor]=GetTime()+10
-            end
-            if stage and stage.status=="active" and stage.node=="side_custom_bc32889bd51659f486cb30d84ffb5d80"
-                and actor:GetCurrentPlatform() and (refusedUntil[actor] or 0)<=GetTime() then
-                if Runtime.OpenMalbatross(actor) then return end
-                refusedUntil[actor]=GetTime()+10
-            end
-            -- Optional Guide task "Trade for a Bootleg". Proximity to an
-            -- unmarked pond alone never authorizes a new boss fight.
-            if stage and stage.status=="active" and stage.node=="side_custom_82e02a1693615b31be9de89ef90a58ce" then
-                local m=TheWorld.components.sharkboimanager
-                local hole=m and m.arena and m.arena.fishinghole
-                if hole and actor:IsNear(hole,12) and (refusedUntil[hole] or 0)<=GetTime() then
-                    if Runtime.OpenFrostjaw(actor,true) then return end
-                    refusedUntil[hole]=GetTime()+5
-                end
-            end
-            if stage and stage.status=="active" and stage.node=="celestial_C098" and arena
-                and arena.wagboss and (refusedUntil[arena.wagboss] or 0)<=GetTime() then
-                local spec=require("wicker_combat_revenant").Plan(actor,arena)
-                if spec then
-                    if Runtime.Engage(actor,arena.wagboss,spec) then return end
-                    refusedUntil[arena.wagboss]=GetTime()+5
-                end
-            end
-            if stage and stage.status=="active" and (stage.node=="celestial_C101" or stage.node=="celestial_C102") then
-                local m=TheWorld.components.wagpunk_arena_manager
-                if m and m.wagboss and (refusedUntil[m.wagboss] or 0)<=GetTime()
-                    and require("wicker_combat_wag").Prepared(actor,m) then
-                    local started,reasons=Runtime.OpenWag(actor)
-                    if started then return end
-                    if TheWorld._wickerDuelTrace then print("[Wickerbot] WAR declined",table.concat(reasons,",")) end
-                    refusedUntil[m.wagboss]=GetTime()+5
-                end
-            end
-            prepareArena(actor)
-            if not s.commitment and TheSim and TheWorld.HasTag and TheWorld:HasTag("cave") and actor.Transform then
-                local v,spec=require("wicker_combat_worm").Discover(actor)
-                if v and not prepared[v] and (refusedUntil[v] or 0)<=GetTime() then
-                    if Runtime.Engage(actor,v,spec) then prepared[v]=true else refusedUntil[v]=GetTime()+5 end
-                end
+            if require("wicker_autonomy").enabled then
+                require("wicker_boss_candidates").Update(s,actor,Runtime,refusedUntil)
+                if s.commitment and not s.commitment.order then s.commitment.origin="autonomous" end
             end
         end
         return
@@ -722,6 +653,9 @@ function Runtime.Update(actor)
     if s.moveOrder then return Runtime.Release(s,"forced move") end
     local health=actor.components.health
     if health:IsDead() or actor:HasTag("playerghost") then return Runtime.Release(s,"death") end
+    if expedition(c) and not require("wicker_autonomy").enabled then
+        return Runtime.Release(s,"autonomous missions disabled")
+    end
     if c.atriumStep then
         if health:GetPercent()<=Commitment.Floor(c) then return Runtime.Release(s,"withdraw") end
         local reason,first=require("wicker_combat_fuelweaver").Update(c,actor)

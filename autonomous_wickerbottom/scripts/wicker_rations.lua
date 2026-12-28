@@ -36,6 +36,19 @@ end
 
 Rations.UnitHunger=gain
 
+-- Three berries fill a pot around one monster meat for 62 hunger. She ate
+-- them raw at nine apiece while forty meat and sixty jerky went stale (E05).
+-- Small raw fruit is kept while there is meat for the pot and a better bite.
+function Rations.Saved(house,item,value)
+    if not house.counts or value>=15 or item:HasTag("preparedfood") or item.prefab:find("_dried$") then return false end
+    local home,actor=house.materialHome,house.actor
+    if not home or actor:GetPosition():DistSq(home)>40^2 or actor.components.hunger:GetPercent()<.3 then return false end
+    if not require("wicker_recipe_oracle").IsIngredient(item.prefab) then return false end
+    local n=house:counts()
+    return (n.monstermeat or 0)+(n.monstermeat_dried or 0)>0
+        and (n.preparedfood or 0)+(n.meat_dried or 0)+(n.smallmeat_dried or 0)>=3
+end
+
 local function payload(trip)
     if not trip then
         local owner=TheWorld.components.wicker_survivor
@@ -74,6 +87,7 @@ local function pantry(house,seconds,trip,usePigFeed)
         if prepared then ready=ready+n end
         local value,fresh=gain(actor,v,seconds,carried)
         if value<=0 or not house:available(v) then return end
+        if (not trip or trip.id=="home_rations") and Rations.Saved(house,v,value) then return end
         local source=ii.owner
         if not carried then
             if not source or not house:available(source) then return end

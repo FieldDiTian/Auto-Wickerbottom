@@ -27,7 +27,7 @@ local function currentSeason(c)
     local insulation,season
     if c.insulator then insulation,season=c.insulator:GetInsulation() end
     return insulation and insulation>0 and
-        (s.iswinter and season==SEASONS.WINTER or s.issummer and season==SEASONS.SUMMER)
+        (require("wicker_cold_season")() and season==SEASONS.WINTER or s.issummer and season==SEASONS.SUMMER)
 end
 
 local function gear(h,options)
@@ -50,7 +50,7 @@ local function gear(h,options)
             local left=f:GetPercent()
             local stone=item.prefab=="heatrock"
             local worn=c.equippable and inv:GetEquippedItem(c.equippable.equipslot)==item
-            local inSeason=stone and (TheWorld.state.iswinter or TheWorld.state.issummer) or currentSeason(c)
+            local inSeason=stone and (require("wicker_cold_season")() or TheWorld.state.issummer) or currentSeason(c)
             if stone and TheWorld.state.issummer and left<1 and (healthy[item.prefab] or 0)<=(left>=.5 and 1 or 0) then
                 travelStone=item
             end

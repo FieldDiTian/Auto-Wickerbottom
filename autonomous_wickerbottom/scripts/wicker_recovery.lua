@@ -71,7 +71,7 @@ function Recovery.Lamp(h,home,rows)
     if not home or not TheWorld.state.season then return end
     local a=h.actor
     local inv=a.components.inventory
-    local function lasting(v) return (Gear.PackRank(v) or 0)>=2 and Gear.Seconds(v)>=6 end
+    local function lasting(v) return (Gear.PackRank(v) or 0)>=2 and Gear.Seconds(v,a)>=6 end
     for _,v in pairs(inv.equipslots) do if lasting(v) then return {item=v,kind="held"} end end
     for _,v in ipairs(inv:FindItems(lasting)) do return {item=v,kind="held"} end
     if not Range.Contains(home,a:GetPosition(),Range.StorageRadius) then return end

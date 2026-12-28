@@ -1,3 +1,4 @@
+GetTime=GetTime or function() return 0 end
 -- Run from the project root, using the real ranking and household action chain.
 package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
 TUNING={}
@@ -134,3 +135,17 @@ inv.CanAcceptCount=function() return 0 end
 h.needRoom=function(_,item) assert(item==plain); pending="room" end
 assert(not doWork() and pending=="room","make room for the stored tool before crafting")
 print("PASS work-tool wear, partial jobs, reserve, target and inventory changes")
+-- SV1 winter day 314: the wood search looked for an axe again for every tree.
+do
+    local Work=require("robot/worksite")
+    local find,calls=Knowledge.FindTool,0
+    Knowledge.FindTool=function(...) calls=calls+1;return find(...) end
+    hand=plain;bag();work.left=5
+    local found={}
+    for _=1,40 do assert(Work.Observe(h,"CHOP",target,{q={}},nil,nil,found).item==plain) end
+    assert(calls==1,"forty equal trees need one tool lookup, not "..calls)
+    work.left=3
+    assert(Work.Observe(h,"CHOP",target,{q={}},nil,nil,found).hits==3 and calls==2,"a half-cut tree is judged on its own")
+    Knowledge.FindTool=find
+end
+print("PASS equal trees share one tool lookup per decision")

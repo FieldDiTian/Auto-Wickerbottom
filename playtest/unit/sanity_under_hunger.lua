@@ -26,6 +26,7 @@ assert(o and o.target==cap,"offered beside a welcome meal")
 assert(not offered(scene({need="hunger",foodUrgent=true})),"urgent hunger comes first")
 assert(not offered(scene({need="hunger",playerOrder={id=1,kind="chop"}})),"a Guide order keeps the old rule")
 assert(not offered(scene({need="health"})),"healing food comes first")
+assert(offered(scene({need="health",healParked=true})),"no healing food to be had: tend the mind meanwhile")
 assert(not offered(scene({need="hunger",sanityPassive=true})),"a hat already doing the work is enough")
 -- The same rule sets its place among the survival tasks.
 assert(Decision.Precedence(scene({need="hunger"}),{id="recover_sanity"})==Decision.Precedence(scene({need="sanity"}),{id="recover_sanity"}))

@@ -19,8 +19,19 @@ function Targets.FloorIn(list)
     return floor
 end
 
-function Targets.Assist(v,seconds) assisted[v]=GetTime()+seconds end
-function Targets.Assisted(v) local t=v and assisted[v] return t~=nil and t>GetTime() end
+function Targets.Assist(v,seconds,mode,valid)
+    assisted[v]={expires=GetTime()+seconds,mode=mode,valid=valid}
+end
+local function current(v)
+    local a=v and assisted[v]
+    if a and a.expires>GetTime() and (not a.valid or a.valid(v)) then return a end
+    if a then assisted[v]=nil end
+end
+function Targets.Assisted(v) return current(v)~=nil end
+function Targets.AssistMode(v)
+    local a=current(v)
+    return a and a.mode
+end
 
 function Targets.Active()
     local s=TheWorld and TheWorld.components and TheWorld.components.wicker_survivor

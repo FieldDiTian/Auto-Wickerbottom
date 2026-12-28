@@ -8,9 +8,11 @@ local Field=require("wicker_field_safety")
 local Food={}
 
 -- Pickable products she eats raw or roasts; cactus and other harmful
--- products stay out, as do seeds kept for planting (wicker_ingredients).
+-- products stay out, as do seeds kept for planting (wicker_ingredients). So does
+-- stone fruit: it feeds nobody until it is mined. She picked five bushes in the
+-- last half minute before a Deerclops, and it landed on the home (SV1).
 Food.PICKED={berries=true,berries_juicy=true,carrot=true,red_cap=true,green_cap=true,blue_cap=true,
-    cave_banana=true,rock_avocado_fruit=true,kelp=true,succulent_picked=false,wormlight_lesser=true,
+    cave_banana=true,kelp=true,succulent_picked=false,wormlight_lesser=true,
     lightbulb=true,cutlichen=true,foliage=true,petals=false}
 local RADIUS=30
 local exclude={"INLIMBO","FX","NOCLICK","fire","burnt","smolder"}
@@ -52,6 +54,11 @@ end
 function Food.Work(h,raid)
     if not Food.Wanted(h) then return false end
     local a=h.actor
+    if raid and raid.warning and raid.deadline and raid.home then
+        local state=TheWorld.state
+        local left=raid.deadline-(state.cycles+state.time)*TUNING.TOTAL_DAY_TIME
+        if left<require("wicker_raid").StagingDistance(raid.center or raid.home)/6+15 then return false end
+    end
     local p=a:GetPosition()
     local best,kind,score
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,RADIUS,nil,exclude,{"pickable","_inventoryitem"})) do

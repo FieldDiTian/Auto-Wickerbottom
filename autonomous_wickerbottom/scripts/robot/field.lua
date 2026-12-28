@@ -41,15 +41,17 @@ local function complete(h,s,key,tree,selectLast)
 end
 
 -- Scheduling constraints, in descending order: committed trip/round,
--- expiring stage, sowing sweep, optional fertilizer. Costs only compare
+-- expiring stage, sowing and feeding the soil, gathering fertilizer. Costs only compare
 -- sites still eligible inside the selected group.
 local function group(t)
     if t.waterTrip then return 10 end
     if t.processing then return t.action=="collect_giant" and 9 or 8 end
+    -- Grown bindweed shuts every crop around it, ripe or rotten.
+    if t.action=="clean" and t.guard then return 7.5 end
     local score=t.continuing and 4 or 0
     if t.deadlineDue then return score+3 end
-    if t.action=="fertilize" or t.action=="fertilizer_supply" then return -1 end
-    if t.action=="sow" or t.action=="seed_supply" or t.action=="harvest" or t.processing then return score+2 end
+    if t.action=="fertilizer_supply" then return -1 end
+    if t.action=="fertilize" or t.action=="sow" or t.action=="seed_supply" or t.action=="harvest" or t.processing then return score+2 end
     return score+1
 end
 

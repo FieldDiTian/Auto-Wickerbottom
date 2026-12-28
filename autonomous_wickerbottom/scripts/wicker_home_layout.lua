@@ -22,6 +22,11 @@ floor("SAVANNA", -24, -16, -12, -4)
 floor("GRASS", -16, 0, 4, 12)
 
 add("hearth", "firepit", 0, -1)
+-- Player-provided protection for the test home, within reach of the hearth.
+add("protection", "firesuppressor", -12, -5)
+add("protection", "firesuppressor", -7, 5.5)
+add("protection", "firesuppressor", 9, 4)
+add("protection", "firesuppressor", 1, -11)
 add("storage", "bookstation", -10.5, -1)
 add("storage", "researchlab", -9.5, -7)
 add("storage", "researchlab2", -6.5, -7)

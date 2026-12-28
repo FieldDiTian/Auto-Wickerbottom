@@ -154,6 +154,7 @@ function Production.Gather(h,s,key,rows)
 end
 -- Compare live one-action opportunities only inside a goal that is
 -- eligible now. A nearer unrequested stack must not hide a requested one.
+Production.SITES=24
 function Production.Local(h,s)
     if not s.localSites or not s.world then return end
     local function selectSite(field,id,verb)
@@ -171,6 +172,17 @@ function Production.Local(h,s)
             end
         end
         if #options==0 then s[field],s[field.."Plan"]=nil,nil;return end
+        -- 224 twigs under the scythed bushes were each priced a road on every
+        -- frame, and the world all but stood still (SV1). The near ones do.
+        if #options>Production.SITES then
+            table.sort(options,function(a,b)
+                local x,y=a.target.focus and 0 or 1,b.target.focus and 0 or 1
+                if x~=y then return x<y end
+                if a.seconds~=b.seconds then return a.seconds<b.seconds end
+                return a.id<b.id
+            end)
+            for i=#options,Production.SITES+1,-1 do options[i]=nil end
+        end
         local row,report=Proposal.Select(h,s,id,options[1].origin,options)
         s[field],s[field.."Plan"]=row,row and report
     end

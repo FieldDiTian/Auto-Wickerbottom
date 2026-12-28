@@ -123,10 +123,17 @@ end
 -- times DETOUR, out and back, plus LINGER seconds of looking round.
 Explored.DETOUR=1.4
 Explored.LINGER=20
+-- outward: rank by the walk from where she is and by ground gained away
+-- from home. Ranked by the round trip alone she circled the yard, one cell a
+-- day, with the nearest boulder 210 away (E05). At a half she still took the
+-- nearest ring first, one cell and home again, for 18 days: the second rod
+-- wanted three rocks and lightning took three chests (SV1). Above one, the
+-- far end of what she has seen comes first.
+Explored.OUTWARD=1.1
 function Explored.Next(m,opts)
     local from,home=opts.from,opts.home or opts.from
     local speed=math.max(1,opts.speed or 6)
-    local best,why=nil,"no frontier"
+    local best,rank,why=nil,nil,"no frontier"
     local rejected={}
     for _,c in ipairs(Explored.Frontier(m,opts.day or 0)) do
         local x,z=Explored.Centre(c.cx,c.cz)
@@ -140,8 +147,11 @@ function Explored.Next(m,opts)
         elseif opts.land and not opts.land(x,z) then
             Explored.Fail(m,c.cx,c.cz,"not land",opts.day or 0)
             rejected.land=(rejected.land or 0)+1
-        elseif not best or eta<best.eta then
-            best={cx=c.cx,cz=c.cz,x=x,z=z,eta=eta}
+        elseif opts.hazard and opts.hazard(x,z) then
+            Explored.Fail(m,c.cx,c.cz,"hazard",opts.day or 0)
+        else
+            local cost=opts.outward and out-back*Explored.OUTWARD or eta
+            if not best or cost<rank then best,rank={cx=c.cx,cz=c.cz,x=x,z=z,eta=eta},cost end
         end
     end
     if best then return best end

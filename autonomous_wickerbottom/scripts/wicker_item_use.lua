@@ -79,6 +79,9 @@ function Use.Keep(h,item)
     if Use.InUse(h,item.prefab) or Use.Regular(h,item.prefab) then return true end
     if h.reserved and h:reserved(item.prefab)>0 then return true end
     -- Something to defend herself with, and armor against everything.
+    if item.prefab=="yellowstaff" and c.finiteuses and c.finiteuses:GetUses()>0 then
+        return require("wicker_raid_response").Packing(h)
+    end
     if c.weapon and not c.tool then return true end
     if c.armor and not c.armor.tags and not c.fueled then return true end
     return false

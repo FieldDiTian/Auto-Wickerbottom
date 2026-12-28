@@ -7,6 +7,8 @@ for _,id in ipairs({"WALKTO","PICK","PICKUP","HARVEST","RUMMAGE","EQUIP","UNEQUI
 local function pt(x)
     return {x=x,z=0,DistSq=function(self,q) return (self.x-q.x)^2 end}
 end
+local clock=0
+function GetTime() clock=clock+6 return clock end
 local m=require("wicker_task_state").new(GetTime,function() end)
 TheWorld={components={wicker_survivor={machine=m}}}
 local hand,ground,chest,bag,keep,warning,wet,heat,dark,pathLit,kit,space,heldHeavy
@@ -156,6 +158,16 @@ for _,key in ipairs({"need","raid","danger","hounds","holdShelter","treatment","
     s[key]=true;assert(not shortcut(),key);s[key]=nil
 end
 heldHeavy=true;assert(not shortcut());heldHeavy=false
+-- Making one needs neither a free hand nor an idle moment, only the materials.
+bag[1]=nil;kit=true;hand=umbrella;wet=true
+assert(kind()=="craft","with rain cover in hand and a job on");assert(Cane.Work(h,s) and pending.kind=="craft")
+for _,key in ipairs({"need","raid","danger","hounds","holdShelter","treatment"}) do
+    s[key]=true;assert(not kind(),key);s[key]=nil
+end
+space=false;assert(not kind(),"a full pack")
+bag[1]=instance("walrus_tusk",0,bag);assert(kind()=="craft","the tusk's slot is the cane's");bag[1]=nil;space=true
+s.homeDistance=60;assert(not kind(),"only at home");s.homeDistance=0
+hand,wet=nil,false;bag[1]=mine
 s.home=nil;m.current=nil;assert(kind()=="equip","safe carried cane before a base")
 bag[1]=nil;onHandOnly=true;work("craft")
 kit=false;assert(not kind(),"never seek ingredients away from home")

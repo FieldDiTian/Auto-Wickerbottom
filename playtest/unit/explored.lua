@@ -59,4 +59,24 @@ assert(unseen>seen and seen>0)
 local w=E.New()
 for i=0,2000,8 do E.See(w,i,0,1) end
 assert(w.count<200,"a line walk marks a strip: "..w.count)
+do -- a cell under a hazard is passed over and left alone for a while (E05)
+    local g=E.New();E.See(g,16,16,1)
+    local first=E.Next(g,{from={x=16,z=16},day=1})
+    local other=E.Next(g,{from={x=16,z=16},day=1,hazard=function(x,z) return x==first.x and z==first.z end})
+    assert(other and (other.cx~=first.cx or other.cz~=first.cz),"on to the next cell")
+    assert(g.failed[E.Key(first.cx,first.cz)].reason=="hazard")
+end
+do
+    -- A search for material keeps going out instead of circling the yard.
+    local g=E.New()
+    for x=-1,1 do for z=-1,1 do g.cells[E.Key(x,z)]=1 end end
+    local at,far={x=48,z=16},0
+    for _=1,6 do
+        local n=assert(E.Next(g,{from=at,home={x=16,z=16},speed=6,day=2,outward=true,range=260}))
+        g.cells[E.Key(n.cx,n.cz)]=2
+        at={x=n.x,z=n.z}
+        far=math.max(far,math.sqrt((n.x-16)^2+(n.z-16)^2))
+    end
+    assert(far>150,"six cells take her well beyond the yard: "..far)
+end
 print("explored ok")

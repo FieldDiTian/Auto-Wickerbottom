@@ -46,3 +46,27 @@ assert(cells==#map.keys)
 for i=1,600 do Atlas.Observe(brain,{danger="fire"},{x=i*4,z=-4000}) end
 assert(#map.keys==512 and count("terrain")==0 and count("danger")==507 and count("trade")==1 and count("mission")==1)
 print("atlas keep ok")
+
+-- A full atlas travels as ordered observations. Rebuild the existing
+-- lookup index on the peer without modifying the local atlas.
+local exported=Atlas.Export(TheWorld)
+local wire=Atlas.Pack(exported)
+assert(#wire.rows==5 and wire.keys==nil and wire.cells==nil,"named places only: a full map never got its receipt back")
+do
+    local old={version=1,rows={{0,0,"terrain",false,false,1},{8,8,"trade","pigking",false,1},{4,4,"danger",false,false,1}}}
+    assert(Atlas.Pack(old)==old and #old.rows==1 and old.rows[1][3]=="trade","an oversized parcel from a save is trimmed too")
+end
+assert(Atlas.Pack(wire)==wire and not Atlas.Pack(nil))
+assert(exported.keys==map.keys and exported.cells==map.cells)
+local remote={state={cycles=2},meta={session_identifier="other"},components={wicker_survivor={}}}
+Atlas.Receive(remote,wire.shard,"wrong",wire)
+assert(not Atlas.Local(remote).peers[wire.shard])
+Atlas.Receive(remote,wire.shard,wire.session,wire)
+local copy=assert(Atlas.Local(remote).peers[wire.shard])
+assert(#copy.keys==5)
+for _,id in ipairs(copy.keys) do
+    for _,k in ipairs({"kind","x","z","name","day","cost"}) do
+        assert(copy.cells[id][k]==map.cells[id][k])
+    end
+end
+assert(wire.rows and not wire.cells,"keep the transaction compact until its acknowledgement")

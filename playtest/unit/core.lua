@@ -73,6 +73,25 @@ garden.playerOrder={kind="till"}
 -- Precedence in Sequence is the one scale that lets the Guide outrank other work.
 local function choose(state) local ranked=Decision.Rank(state); Decision.Sequence(state,ranked); return ranked[1] end
 assert(choose(garden).id=="player_order")
+do
+    local s={home=true,speed=6,homeDistance=2.55,foodSeconds=200,untilDark=158,lightSeconds=78.5,
+        prepare="pack for the approaching raid",preparation="raid_gear",ripe={food=true},
+        field={action="tend",urgency=50}}
+    assert(choose(s).id=="prepare_survival","use daylight at the stores before another optional harvest")
+    s.playerOrder={kind="till"}
+    assert(choose(s).id=="player_order")
+    s.playerOrder=nil
+    s.need,s.foodUrgent="hunger",true
+    assert(choose(s).id=="self_meal")
+    s.need,s.foodUrgent=nil,nil
+    s.bulbExpedition={tripActive=true,seconds=5,reason="return home with bulbs"}
+    assert(Decision.Precedence(s,{id="prepare_survival",preparation="raid_gear"})==0)
+    s.bulbExpedition=nil
+    local o=choose(s)
+    assert(not Decision.Preempt({id="farm",tier=2},o),"finish a live action before packing")
+    s.preparation="provision"
+    assert(choose(s).id=="harvest","routine provisions remain ordinary work")
+end
 garden.danger="hot"
 assert(choose(garden).id=="player_order")
 garden.playerOrder=nil
@@ -345,3 +364,12 @@ for _,id in ipairs({"self_meal","forage_supplies"}) do
     assert(Decision.Precedence(urgent,{id=id})>=Decision.Precedence(calm,{id=id}),id)
     assert(Decision.Precedence({need="hunger",foodUrgent=true},{id=id})==4,id)
 end
+-- Rot in the chests feeds the beds before anything idle; only gathering waits.
+do
+    local Decision=require("wicker_decision")
+    local s={home=true,field={action="fertilize",distance=3,urgency=80}}
+    assert(Decision.Precedence(s,{id="fertilize_field",target=s.field})==0,"stocked fertilizer is field care")
+    s.field.action="fertilizer_supply"
+    assert(Decision.Precedence(s,{id="fertilize_field",target=s.field})==-1,"looking for more waits")
+end
+print("field feeding ok")

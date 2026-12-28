@@ -20,7 +20,7 @@ function BufferedAction(doer,target,action,item,point)
     return {doer=doer,target=target,action=action,invobject=item,point=point,AddSuccessAction=function(self,fn) self.success=fn end}
 end
 package.loaded.wicker_amulet={Is=no}
-package.loaded.wicker_land_navigation={Leg=yes}
+package.loaded.wicker_land_navigation={Leg=yes,Inland=function(a) return a end,Clear=function(a,b,caps) return TheWorld.Pathfinder:IsClear(a.x,0,a.z,b.x,0,b.z,caps or {}) end}
 package.loaded.wicker_keepout={Contains=no}
 
 local Profiles=require("wicker_combat_profiles")
@@ -291,6 +291,26 @@ goal=Duel.DodgePoint(actor,warrior,p,{})
 assert(goal and goal.x>=-.5 and goal:Dist(warrior:GetPosition())>=4.1-1e-6,"navigation-refused leg skipped")
 package.loaded.wicker_land_navigation.Leg=yes
 
+-- She does not back onto a moon storm's slow ground without goggles.
+do
+    local storm,goggled=function() return false end,false
+    TheWorld.net={components={moonstorms={GetMoonstormNodes=function() return {[1]=true} end,
+        IsPointInMoonstorm=function(_,q) return storm(q) end}}}
+    local vision=actor.components.playervision
+    actor.components.playervision={HasGoggleVision=function() return goggled end,HasGhostVision=no}
+    TUNING=TUNING or {}
+    -- Its edge lies 10.5 to the east: the slow ground starts close behind her.
+    storm=function(q) return q.x<10.5 end
+    goal=Duel.DodgePoint(actor,warrior,p,{})
+    assert(goal and goal.x>=-1.6 and goal:Dist(warrior:GetPosition())>=4.1-1e-6,"round the slow ground "..tostring(goal and goal.x))
+    goggled=true
+    goal=Duel.DodgePoint(actor,warrior,p,{})
+    assert(goal.x<-1.6 and math.abs(goal.z)<1e-6,"straight back with goggles on "..tostring(goal.x))
+    goggled=false;storm=yes
+    assert(Duel.DodgePoint(actor,warrior,p,{}),"with no edge in reach, any way out of the blow")
+    actor.components.playervision=vision;TheWorld.net=nil
+end
+
 -- Estimate: lock costs one opening hit; rhythm adds the leak per opening.
 assert(Duel.Estimate(Profiles.list.spider,{hits=4,hit=20},1)==20)
 local loss,openings=Duel.Estimate({class="rhythm",hpw=2,leak=.5},{hits=6,hit=20},1)
@@ -468,6 +488,123 @@ deer.enter("laserbeam",{busy=true},.3)
 assert(Profiles.Danger(deer,dp) and Profiles.HitFrames(deer,dp)==30)
 assert(Duel.Assess(h,deer,dp,kit()()).stage=="dodge")
 herSpeed=6
+reset()
+-- The laser follows her until f18, then runs straight ahead faster than she
+-- walks. Straight back is hit from every start inside 5 without a cane.
+do
+    local dc=creature("deerclops",4)
+    local p=Profiles.Get(dc)
+    dc.Transform={GetRotation=function() return 180 end}
+    dc.enter("laserbeam",{busy=true},.1)
+    dc.sg.statemem={target=actor}
+    local back=Duel.DodgePoint(actor,dc,p)
+    assert(back.x<-4 and math.abs(back.z)<.1,"back away while it still turns")
+    actor.components.inventory.FindItems=function() return {} end
+    assert(Duel.Guard(h,dc) and submitted.wickerStep=="DUEL_DODGE" and submitted.validfn())
+    dc.state.t=18*FRAMES+.001
+    assert(not submitted.validfn(),"the retreat ends at the lock")
+    dc.sg.statemem={}
+    local side=Duel.DodgePoint(actor,dc,p)
+    assert(math.abs(side.z)>=1.8 and math.abs(side.x)<.1,"then cross out of the beam")
+    actor.pos=Vector3(0,0,.5)
+    assert(Duel.DodgePoint(actor,dc,p).z>1.8,"leave by the nearer edge")
+    blocked[1]=function(x,z) return z>1 end
+    assert(Duel.DodgePoint(actor,dc,p).z<-1.8,"or by the open one")
+    blocked={}
+    actor.components.inventory.FindItems=nil
+end
+reset()
+-- A corner of the coast with the attacker in its only opening: no dodge
+-- exists. Between swings she runs past its body, never while one is due.
+do
+    local dc=creature("deerclops",3)
+    dc.GetPhysicsRadius=dc.GetPhysicsRadius or function() return .5 end
+    local size=actor.GetPhysicsRadius
+    actor.GetPhysicsRadius=size or function() return .5 end
+    local p=Profiles.Get(dc)
+    submitted=nil
+    assert(not Duel.Cornered(actor,dc) and not Duel.BreakOut(h,dc) and not submitted,"open ground needs no break-out")
+    blocked[1]=function(x,z) return x<-.3 or math.abs(z)>.5+.9*math.max(0,x) end
+    assert(Duel.Cornered(actor,dc))
+    assert(Duel.BreakOut(h,dc) and submitted.wickerStep=="DUEL_BREAK_OUT")
+    assert(submitted.point.x>8 and math.abs(submitted.point.z)>1 and submitted.validfn(),"out through the opening, round the body")
+    submitted=nil
+    assert(not Duel.BreakOut(h,dc,function() return false end) and not submitted,"respect the caller's light check")
+    dc.enter("attack",{busy=true,attack=true},.1)
+    assert(not Duel.BreakOut(h,dc) and not submitted,"wait out a swing first")
+    blocked={}
+    actor.GetPhysicsRadius=size
+end
+reset()
+-- Straight back is blocked at full length. A leg half round it is open but
+-- too slow for the first spike, a shorter one near the radial is not.
+do
+    local dc=creature("deerclops",4)
+    local p=Profiles.Get(dc)
+    dc.enter("attack",{busy=true,attack=true},.03)
+    local function atImpact(pt)
+        local leg=pt-actor.pos
+        local n=leg:Length()
+        return (actor.pos+leg*(math.min(n,6*(34*FRAMES-.03))/n)):Dist(dc.pos)
+    end
+    blocked[1]=function(x,z) return x<-5.7 end
+    local goal=Duel.DodgePoint(actor,dc,p)
+    assert(goal and atImpact(goal)>=9.4,"out of the spikes by the first one, not after it")
+    blocked={}
+    goal=Duel.DodgePoint(actor,dc,p)
+    assert(math.abs(goal.z)<.1 and goal.x<-6,"open ground keeps the straight dodge")
+end
+reset()
+-- The laser is due and the way straight back is blocked: another bearing,
+-- never one more swing at its feet. Waiting beside it gets clear as well.
+do
+    local dc=creature("deerclops",2.5)
+    local p=Profiles.Get(dc)
+    dc.haslaserbeam=true
+    dc.recharge(.5)
+    dc.enter("idle",{},1)
+    blocked[1]=function(x,z) return x<-3 and math.abs(z)<1 end
+    local plan=Duel.Assess(h,dc,p,kit()())
+    assert(plan.stage=="dodge" and plan.early and math.abs(plan.point.z)>1,"leave round the obstacle")
+    assert(plan.point:Dist(dc.pos)>7.5,"with room for the laser")
+    submitted=nil
+    assert(Duel.Space(h,dc) and submitted.wickerStep=="DUEL_SPACE" and submitted.validfn())
+    dc.enter("attack",{attack=true,busy=true},0)
+    assert(not submitted.validfn(),"a new swing takes over from the walk")
+    blocked={}
+    local far=creature("deerclops",9)
+    assert(not Duel.Space(h,far),"already clear")
+end
+reset()
+-- Boxed in: no leg leaves the whole reach, so step out of the spike arc.
+do
+    local dc=creature("deerclops",3)
+    local p=Profiles.Get(dc)
+    dc.enter("attack",{attack=true,busy=true},17*FRAMES)
+    blocked[1]=function(x,z) return x*x+z*z>5*5 end
+    dc.Transform={GetRotation=function() return 180 end}
+    local goal=Duel.DodgePoint(h.actor,dc,p)
+    assert(goal and goal:Dist(dc.pos)<9.5,"never stand still in the arc")
+    blocked[1]=function() return true end
+    assert(not Duel.DodgePoint(h.actor,dc,p))
+    blocked={}
+end
+reset()
+-- A retreat leg gives way only to a swing that began after it did.
+do
+    local dc=creature("deerclops",3)
+    local old=h.duel
+    dc.components.combat.target=actor
+    h.duel={v=dc}
+    assert(not Duel.SwingSince(h,GetTime()-1),"no swing yet")
+    dc.enter("attack",{busy=true,attack=true},.1)
+    assert(Duel.SwingSince(h,GetTime()-1) and not Duel.SwingSince(h,GetTime()-.05))
+    dc.components.combat.target=nil
+    assert(not Duel.SwingSince(h,GetTime()-1),"someone else's fight")
+    h.duel=nil
+    assert(not Duel.SwingSince(h,0))
+    h.duel=old
+end
 reset()
 -- Re-aim from the vanilla lock position. A radial step intersects the
 -- second arc, and an approach along the punch can never clear its edge.
@@ -1422,6 +1559,11 @@ do
     local ally,target=combat.IsAlly,combat.CanTarget
     combat.IsAlly,combat.CanTarget=no,yes
     assert(Profiles.PackIntruder(actor,boss,dog))
+    dog.prefab="icehound"
+    assert(not Profiles.PackIntruder(actor,boss,dog),"beside a giant that hurts, its chill does too")
+    boss.prefab="lordfruitfly"
+    assert(Profiles.PackIntruder(actor,boss,dog),"an ice hound belongs to the fruit fly's fight")
+    dog.prefab,boss.prefab="hound","moose"
     dog.pos.x=16
     assert(not Profiles.PackIntruder(actor,boss,dog) and Profiles.PackIntruder(actor,boss,dog,true))
     dog.pos.x=23
@@ -1679,6 +1821,74 @@ local step=submitted.point
 assert(submitted.wickerStep=="DUEL_DODGE" and math.abs(step.z)>math.abs(step.x),"side step from the spin")
 assert(Profiles.Get(creature("deerclops",5)).moves.attack.radius==9.5 and Profiles.Get(creature("moose",5)))
 
+-- A solo raid chooses the short safe bend toward its own outdoor fire.
+-- A vanished fire needs a separate rally. A different order cancels both.
+do
+    reset()
+    local boss=creature("deerclops",3)
+    boss.enter("attack",{attack=true})
+    local post=entity("campfire",0,14)
+    post.components.fueled={IsEmpty=no}
+    post.components.burnable={IsBurning=yes}
+    local old=TheWorld.components
+    local q={actor=actor,choice="solo",foe=boss,site=post}
+    local s={actor=actor,_raidQuestions={deerclops=q}}
+    TheWorld.components={wicker_survivor=s}
+    local function step()
+        local pt=Duel.DodgePoint(actor,boss,Profiles.Get(boss))
+        assert(pt:Dist(boss.pos)>=10.1-1e-6 and pt:Dist(actor.pos)<=7.3+1e-6)
+        return pt.z
+    end
+    assert(step()>0)
+    post.pos.z=-14
+    assert(step()<0)
+    boss.enter("idle")
+    boss.recharge(.5)
+    local function early()
+        local p=Profiles.Get(boss)
+        local move=Duel.Assess(h,boss,p,kit()())
+        local safe=p.moves.attack.radius+.6-herSpeed*(p.moves.attack.firstHit-3)*FRAMES
+        assert(move.early and move.stage=="dodge")
+        assert(move.point:Dist(boss.pos)>=safe-1e-6 and move.point:Dist(actor.pos)<=safe+.5-3+1e-6)
+        return move.point.z
+    end
+    assert(early()<0,"early dodge also turns toward the fire")
+    post.pos.z=14
+    assert(early()>0)
+    do
+        boss.recharge(5)
+        local function spacing()
+            return Duel.Assess(h,boss,Profiles.Get(boss),kit({reach=4})())
+        end
+        local move=spacing()
+        assert(move.stage=="space",move.stage)
+        assert(move.point.z>0 and math.abs(move.point:Dist(boss.pos)-3.75)<1e-5,"space toward the post within weapon reach")
+        post.pos.z=-14
+        assert(spacing().point.z<0)
+        post.pos.z=14
+        local context=h.context
+        h.context={raid={home=Vector3(-28.1,0,0),boss=boss,choice="solo"}}
+        assert(spacing().stage~="space","do not space through the base when already in range")
+        h.context=context
+        s.playerOrder={}
+        assert(math.abs(spacing().point.z)<1e-6)
+        s.playerOrder=nil
+        boss.recharge(.5)
+    end
+    s.playerOrder={}
+    assert(math.abs(early())<1e-6)
+    boss.enter("attack",{attack=true})
+    assert(math.abs(step())<1e-6)
+    s.playerOrder=nil
+    post.components.burnable.IsBurning=no
+    assert(math.abs(step())<1e-6)
+    q.rally=post.pos
+    assert(step()>1e-6)
+    s.standby=true
+    assert(math.abs(step())<1e-6)
+    TheWorld.components=old
+end
+
 -- Moose disarm: it reaches her hands from any distance and deals no damage.
 -- Empty the hands before frame 15, close in, then take the weapon back.
 reset()
@@ -1866,3 +2076,141 @@ do
     spoiled=true
     assert(eater:CanEat(food) and not eater:PrefersToEat(food))
 end
+
+-- The player's set teeth traps: she leads a giant over them, by land, until
+-- few are left set or it is nearly dead.
+do
+    local savedFind=TheSim.FindEntities
+    -- Shots an earlier case left in the air are no part of this one.
+    local Gear=require("wicker_combat_gear")
+    local savedPath=Gear.BlastPath
+    Gear.BlastPath=yes
+    blocked[1]=nil
+    local traps={}
+    for i=1,6 do
+        local b=entity("trap_teeth",40+i*.5,0)
+        b.components.mine={alignment="player"}
+        traps[i]=b
+    end
+    TheSim.FindEntities=function(_,x,y,z,r,must) return must and must[1]=="mineactive" and traps or {} end
+    local boss=entity("deerclops",-4,0)
+    boss.components.health={currenthealth=4000}
+    local here,there=Vector3(0,0,0),Vector3(-4,0,0)
+    local savedState,savedDark,savedLight=TheWorld.state,package.loaded.wicker_dark,TheSim.GetLightAtPoint
+    package.loaded.wicker_dark={WornLightSeconds=function() return 60 end}
+    TheWorld.state={isday=true}
+    assert(not Duel.TrapLead(actor,boss,here,there),"by day she strikes")
+    TheWorld.state={isnight=true}
+    local goal=assert(Duel.TrapLead(actor,boss,here,there),"a step toward the traps")
+    assert(goal.x>5 and math.abs(goal.z)<1)
+    -- A torch that lasts lets her strike at night as by day (E05).
+    local M=require("wicker_combat_movement")
+    local savedTorch=M.Torch
+    M.Torch=function() return {prefab="torch"} end
+    assert(not Duel.TrapLead(actor,boss,here,there),"torch and weapon change hands: strike")
+    assert(Duel.TrapLead(actor,boss,here,there,true),"with bare hands the traps do more")
+    M.Torch=savedTorch
+    local far=assert(Duel.TrapLead(actor,boss,Vector3(41.7,0,0),Vector3(37,0,0)),"among them: on past the last one")
+    assert(far.x>41.7)
+    boss.components.health.currenthealth=300
+    assert(not Duel.TrapLead(actor,boss,here,there),"nearly dead: strike")
+    boss.components.health.currenthealth=4000
+    traps[1].components.mine.issprung=true;traps[2].components.mine.alignment="nobody";traps[3].components.mine.inactive=true
+    assert(not Duel.TrapLead(actor,boss,here,there),"three set traps are not worth the walk")
+    TheWorld.state,package.loaded.wicker_dark,TheSim.GetLightAtPoint=savedState,savedDark,savedLight
+    TheSim.FindEntities,Gear.BlastPath=savedFind,savedPath
+end
+
+-- A spider queen's brood is left before the health floor (E05).
+do
+    local savedMinions,savedOut=Profiles.Minions,Duel.Outruns
+    local health={currenthealth=80,maxhealth=125}
+    local her={components={health=health},IsNear=function(_,v) return v.near end}
+    local brood={}
+    for i=1,3 do
+        brood[i]={near=true,IsValid=function() return true end,
+            components={combat={target=her},health={IsDead=function() return false end}}}
+    end
+    Profiles.Minions=function() return brood end
+    Duel.Outruns=function() return true end
+    local queen={prefab="spiderqueen"}
+    assert(Duel.Swarmed(her,queen),"three on her and a third of her health gone")
+    assert(not Duel.Swarmed(her,{prefab="deerclops"}))
+    brood[1].near=false
+    assert(Duel.Swarmed(her,queen),"one dropping behind does not turn her back to the queen")
+    brood[1].near,her._wickerSwarm=true,nil
+    health.currenthealth=120
+    assert(not Duel.Swarmed(her,queen),"unhurt she fights on")
+    for i=4,6 do brood[i]=brood[1] end
+    assert(Duel.Swarmed(her,queen),"six at once are too many at any health")
+    her._wickerSwarm=nil
+    for i=4,6 do brood[i]=nil end
+    health.currenthealth=80;brood[1].near=false
+    assert(not Duel.Swarmed(her,queen),"two are a fight")
+    brood[1].near=true;Duel.Outruns=function() return false end
+    assert(not Duel.Swarmed(her,queen),"nowhere to go when she is slower")
+    Profiles.Minions,Duel.Outruns=savedMinions,savedOut
+end
+
+-- The torch blow on a crystal Deerclops: beside it during the second throw,
+-- struck once the ice is spent, never during the first throw.
+do
+    reset()
+    local savedSpeed=herSpeed;herSpeed=7.5
+    local Gear=require("wicker_combat_gear")
+    local savedBlast=Gear.BlastPath;Gear.BlastPath=yes
+    local savedIgniter,savedTags,savedAvoid=Gear.Igniter,actor.HasTag,actor.components.combat.CalcAttackRangeSq
+    Gear.Igniter=function(i) return i and i.staff or false end
+    actor.components.combat.CalcAttackRangeSq=function() return 2.5^2 end
+    local torch={prefab="torch",components={lighter={},fueled={currentfuel=60}}}
+    local pack={torch}
+    actor.components.inventory.FindItem=function(_,f) for _,i in ipairs(pack) do if f(i) then return i end end end
+    local v=creature("mutateddeerclops",7)
+    v.Transform={GetRotation=function() return 180 end,GetWorldPosition=function() return v.pos.x,0,v.pos.z end}
+    v.components.burnable={IsBurning=function() return v.lit or false end}
+    v.sg.mem,v.sg.statemem={},{}
+    local p=Profiles.Get and Profiles.Get(v) or Duel.Profile(v)
+    now=now+10
+    v.enter("icelance",{attack=true,busy=true},0);v.sg.mem.noice=nil
+    assert(not Duel.TorchBlow(h,v,p),"the first throw is only dodged")
+    now=now+10
+    v.enter("icelance",{attack=true,busy=true},0);v.sg.mem.noice=0
+    assert(Duel.TorchBlow(h,v,p) and submitted.wickerStep=="TORCH_BESIDE","she sets out as the second begins")
+    assert(submitted.point:Dist(v.pos)<2.5 and submitted.point.x>7,"behind it, out of the throw")
+    actor.pos=Vector3(9,0,0);now=now+36*FRAMES;v.state.t=36*FRAMES
+    v.sg.statemem.ping={IsValid=yes,Transform={GetWorldPosition=function() return 0,0,0 end}}
+    submitted=nil
+    Duel.TorchBlow(h,v,p)
+    assert(not submitted or submitted.wickerStep~="TORCH_BLOW","the ice is not spent yet")
+    v.sg.mem.noice=1;submitted=nil
+    assert(Duel.TorchBlow(h,v,p) and submitted.wickerStep=="TORCH_BLOW" and submitted.action==ACTIONS.ATTACK)
+    assert(held==torch and submitted.validfn(),"torch in hand for the blow")
+    v.lit=true;assert(not submitted.validfn() and not Duel.TorchBlow(h,v,p),"alight, the blade takes over")
+    v.lit=nil;held=weapon;torch.components.fueled.currentfuel=3
+    assert(not Duel.TorchBlow(h,v,p),"a dying torch is no plan")
+    torch.components.fueled.currentfuel=60;pack[2]={staff=true}
+    assert(not Duel.TorchBlow(h,v,p),"a charged staff does it from afar")
+    Gear.Igniter,actor.HasTag,actor.components.combat.CalcAttackRangeSq=savedIgniter,savedTags,savedAvoid
+    herSpeed,Gear.BlastPath=savedSpeed,savedBlast
+    reset()
+end
+print("combat_duel torch ok")
+do -- its beam reaches eleven paces: the garden is a yard too (SV1)
+    reset()
+    local Gear=require("wicker_combat_gear")
+    local savedFind,savedBlast=TheSim.FindEntities,Gear.BlastPath
+    Gear.BlastPath=yes
+    local bush={IsValid=yes,HasTag=function(_,t) return t=="DIG_workable" or t=="bush" end,GetPosition=function() return Vector3(0,0,11) end,
+        components={workable={},pickable={transplanted=true}}}
+    TheSim.FindEntities=function(_,x,y,z,r,must) return r==30 and {bush} or {} end
+    local here,there=Vector3(4,0,-3),Vector3(0,0,0)
+    actor.pos=here
+    assert(not Duel.YardExit(actor,here,there,{}),"a plain Deerclops at eleven paces breaks no bush")
+    local goal=Duel.YardExit(actor,here,there,{haslaserbeam=true})
+    assert(goal and goal:Dist(bush:GetPosition())>here:Dist(bush:GetPosition()),"the beam reaches it: lead on, away from the bush")
+    bush.components.pickable.transplanted=nil
+    assert(not Duel.YardExit(actor,here,there,{haslaserbeam=true}),"wild bushes are nobody's garden")
+    TheSim.FindEntities,Gear.BlastPath=savedFind,savedBlast
+    reset()
+end
+print("combat_duel garden ok")

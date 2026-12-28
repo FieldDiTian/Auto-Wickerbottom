@@ -15,6 +15,9 @@ Price.FLOOR=3
 -- Gathering effort of ingredients that are worth little as food. Twigs and
 -- ice are slow to stock up, so they are not treated as free filler.
 Price.EFFORT={twigs=10,ice=10}
+-- Past a half stack beyond the household reserve twigs are plentiful, and
+-- cheaper than the potatoes they would save.
+Price.PLENTY={twigs={20,5}}
 
 local function stat(v) return type(v)=="number" and v or 0 end
 
@@ -34,6 +37,8 @@ end
 
 -- worth may be given directly for a unit that is not in the world yet.
 function Price.Unit(item,fresh,available,worth)
+    local plenty=item and Price.PLENTY[item.prefab]
+    if plenty and not worth and available>=plenty[1] then worth=plenty[2] end
     return (worth or Price.Worth(item))*Price.Freshness(fresh)*Price.Scarcity(available)
 end
 

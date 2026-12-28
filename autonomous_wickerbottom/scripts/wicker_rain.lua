@@ -6,6 +6,10 @@ local Rain={}
 
 local function proof(item)
     local c=item and item.prefab~="torch" and item.components.waterproofer
+    -- The bone helm sheds a little rain and took her from 233 sanity to
+    -- nothing in a day and a half (E05).
+    local eq=c and item.components.equippable
+    if eq and (eq.dapperness or 0)<=(TUNING.CRAZINESS_SMALL or -.2) then return 0 end
     return c and c:GetEffectiveness() or 0
 end
 
@@ -14,9 +18,26 @@ local function exposed(actor)
     return TheWorld.state.israining and not c.rainimmunity
 end
 
+-- Without goggles a storm leaves her two fifths of her speed. Only real cold
+-- is worth that (E05).
 local function severe(actor)
-    return actor.components.moisture:GetMoisturePercent()>.42 or actor.components.temperature:GetCurrent()<12
+    local cold=require("wicker_season_gear").InStorm(actor) and 5 or 12
+    return actor.components.moisture:GetMoisturePercent()>.42 or actor.components.temperature:GetCurrent()<cold
 end
+
+-- Rain in a lunar storm: the rain hat and the goggles took turns on her head
+-- ten thousand times in one afternoon and the server crawled (E05). One rule
+-- for both: goggles, until she is soaked or cold, then the hat that sheds it.
+function Rain.OwnsHead(actor,item)
+    return exposed(actor) and severe(actor) and proof(item)>0
+end
+
+local function stormHead(actor,slot,item)
+    if slot~=EQUIPSLOTS.HEAD or severe(actor) or item:HasTag("goggles") then return false end
+    local worn=actor.components.inventory:GetEquippedItem(slot)
+    return worn~=nil and worn~=item and worn:HasTag("goggles") and require("wicker_season_gear").InStorm(actor)
+end
+Rain.StormHead=stormHead
 
 -- The umbrella and Eyebrella also have native summer insulation. Temperature
 -- delta includes local heat, shade, carried stones and other cooling effects.
@@ -90,8 +111,10 @@ local function wardrobe(h,home,lights)
     local function add(v,held,loose)
         local eq=v.components.equippable
         if not eq or not (lights[v.prefab] or proof(v)>0) or eq:IsRestricted(actor)
-            or not h:available(v) or not slotOpen(actor,eq.equipslot,v) then return end
-        local worn=inv:GetEquippedItem(eq.equipslot)==v
+            or not h:available(v) or not slotOpen(actor,eq.equipslot,v) or not lights[v.prefab] and stormHead(actor,eq.equipslot,v) then return end
+        local on=inv:GetEquippedItem(eq.equipslot)
+        local worn=on==v
+        if not worn and not lights[v.prefab] and require("wicker_wetcold").WarmerThan(actor,on,v) then return end
         if not worn and v.components.inventoryitem.islockedinslot then return end
         if not worn and not freeForTeam(h,v,loose) then return end
         if not held and not loose and (inv:CanAcceptCount(v,1)<1 or not accessibleStock(h,v)) then return end
@@ -175,6 +198,18 @@ local function leavesTorchMaterials(actor,recipe,hasPortable)
     return true
 end
 
+-- In a drizzle, 1 wet of 100, a Brightshade helm took the winter hat's place.
+-- She lost a degree a second against a fifth of one, and turned back at 8
+-- degrees with the Deerclops behind her (SV1). Wet through is another matter.
+Rain.HAT_OFF=.35
+local function chills(a,r)
+    if r.slot~=EQUIPSLOTS.HEAD or not require("wicker_cold_season")() then return false end
+    local seasonal=require("wicker_combat_gear").Seasonal
+    local worn=a.components.inventory:GetEquippedItem(EQUIPSLOTS.HEAD)
+    return worn~=nil and worn~=r.v and seasonal(worn) and not seasonal(r.v)
+        and a.components.moisture:GetMoisturePercent()<Rain.HAT_OFF
+end
+
 function Rain.Plan(h,home,lights,hasPortable)
     local a=h.actor
     if not exposed(a) then return end
@@ -204,13 +239,15 @@ function Rain.Plan(h,home,lights,hasPortable)
         if #steps==0 then steps[1]={action="WAIT",name="covered",seconds=0} end
         pairsToWear[#pairsToWear+1]={id=r.v.GUID.."/"..(light and light.v.GUID or "-"),kind="rain",
             cover=r,lamp=light,steps=steps,penalty=(tool and not work and 30 or 0)+
-                math.max(0,1-proof(r.v))*20+(light and light.v.prefab=="torch" and 3 or 0)}
+                math.max(0,1-proof(r.v))*60+(light and light.v.prefab=="torch" and 3 or 0)}
     end
+    -- A helm that sheds a fifth of the rain was worth 16 seconds' walk to
+    -- replace; she stood soaked and freezing by a chest with an eyebrella (E05).
     for _,r in ipairs(items) do
         local p=proof(r.v)
         -- A lamp may contribute its native waterproofness while lighting the
         -- pair. Never put it on to solve a rain task by itself.
-        if p>0 and not lights[r.v.prefab] then
+        if p>0 and not lights[r.v.prefab] and not chills(a,r) then
             if h.context and h.context.world then
                 if night then
                     for _,l in ipairs(items) do if l.lamp and l.slot~=r.slot then pair(r,l) end end
@@ -256,8 +293,8 @@ function Rain.Plan(h,home,lights,hasPortable)
     end
     if not night and slotOpen(a,EQUIPSLOTS.HANDS) and a.components.moisture:GetWaterproofness()<1 then
         local current=proof(inv:GetEquippedItem(EQUIPSLOTS.HANDS))
-        for _,name in ipairs({"umbrella","grass_umbrella"}) do
-            local level=name=="umbrella" and TUNING.WATERPROOFNESS_HUGE or TUNING.WATERPROOFNESS_MED
+        for _,name in ipairs({"umbrella"}) do
+            local level=TUNING.WATERPROOFNESS_HUGE
             local recipe=GetValidRecipe(name)
             if recipe and level>current and not h:held(name) and a.components.builder:HasIngredients(recipe)
                 and leavesTorchMaterials(a,recipe,hasPortable) and Knowledge.Plan(h,name,true) then return "craft",name end

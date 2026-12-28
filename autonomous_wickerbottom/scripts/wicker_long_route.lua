@@ -73,7 +73,10 @@ function Route.Walkable(x,z)
     local pf=TheWorld.Pathfinder
     if pf and pf.HasWall and pf:HasWall(x,0,z) then return false end
     local creep=TheWorld.GroundCreep
-    if creep and creep.OnCreep and creep:OnCreep(x,0,z) then return false end
+    -- The den she is sent to break stands on web across a channel. The way
+    -- round was never found, and its queen came to the hearth (SV1).
+    if creep and creep.OnCreep and creep:OnCreep(x,0,z)
+        and not require("wicker_land_navigation").WebOpened(x,z) then return false end
     local Keep=require("wicker_keepout")
     if Keep.Any() and Keep.Contains(Vector3(x,0,z)) then return false end
     if Hazard.At(x,z) then return false end

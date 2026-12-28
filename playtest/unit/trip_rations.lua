@@ -207,3 +207,56 @@ h.actor.components.hunger.current=5
 assert(Rations.EatCarried(h,outbound) and h.eatTarget==cargo,"survival can use a carried vegetable if no other food is available")
 pigTrip.back="returned"
 assert(Rations.Plan(h,5,outbound).carried.rock_avocado_fruit_ripe>0,"return releases remaining village provisions")
+
+-- home_perishable_pack: identical travel coverage, but one stack needs
+-- fifteen bites and keeps indefinitely in its box. Raw percentages alone
+-- make the stable stack look older. Recheck both trip safety and reserves.
+do
+    TheWorld.components.wicker_survivor={}
+    local house,bag,box=setup()
+    local actor=house.actor
+    actor.components.hunger.hungerrate=75/TUNING.TOTAL_DAY_TIME
+    local world=require("robot/world").New("local",GetTime(),{season="winter",x=0,z=0})
+    world.closed.bag,world.closed.store,world.closed.ground=true,true,true
+    world.free=12
+    local s={world=world,home=home,speed=6}
+    local ice=food("ice",40,2.5,60000)
+    local fruit=food("berries_juicy",40,12.5,85000)
+    ice.frozen,house.chest.fridge=true,true
+    function house.chest:HasAnyTag() return false end
+    TUNING.PERISH_COLD_FROZEN_MULT=0
+    for _,v in ipairs({ice,fruit}) do
+        v.preparedfood=false
+        world.capacity[v.prefab],world.store[v.prefab]=40,40
+        box:put(v)
+    end
+    local function choose()
+        local options={}
+        local p=Rations.Plan(house,240,{id="home_rations",home=home},options)
+        return assert(require("robot/provisions").Pack(house,s,options,p.missing))
+    end
+    assert(choose().item==fruit,"use the edible harvest before consuming a refrigerated staple")
+    house.reserves.berries_juicy=40
+    assert(choose().item==ice,"never take reserved produce")
+    house.reserves.berries_juicy=0
+    fruit.components.perishable.perishremainingtime=20100
+    assert(choose().item==ice,"fruit that will spoil on the road cannot cover the trip")
+end
+
+-- Equal energy per bite: a fresher-looking, short-lived stack in the
+-- same box expires before a low-percentage but long-keeping stack.
+do
+    local house,_,box=setup()
+    local world=require("robot/world").New("local",GetTime(),{season="winter",x=0,z=0})
+    world.free=12
+    local stable,short=food("roots",4,20,60000),food("fruit",4,20,900)
+    short.components.perishable.perishtime=1000
+    for _,v in ipairs({stable,short}) do
+        world.capacity[v.prefab],world.store[v.prefab]=40,4
+        box:put(v)
+    end
+    local rows={}
+    local plan=Rations.Plan(house,40,{id="home_rations",home=home},rows)
+    local selected=require("robot/provisions").Pack(house,{world=world,home=home,speed=6},rows,plan.missing)
+    assert(selected.item==short,"compare remaining time in storage rather than percentage")
+end

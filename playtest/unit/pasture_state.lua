@@ -6,7 +6,8 @@ function Vector3(x,y,z)
 end
 local t=0
 function GetTime() return t end
-TUNING={TOTAL_DAY_TIME=480,BEEFALO_TARGET_DIST=5}
+TUNING={TOTAL_DAY_TIME=480,BEEFALO_TARGET_DIST=5,PIG_TARGET_DIST=16}
+function SpringCombatMod(n) return n end
 ACTIONS={WALKTO={id="WALKTO"},PICKUP={id="PICKUP"}}
 EQUIPSLOTS={HANDS="hands"}
 WORLD_TILES={SAVANNA=3}
@@ -193,8 +194,13 @@ local sapling=ent("sapling",home.x+32); sapling.p.z=home.z
 sapling.components.pickable={product="twigs",CanBePicked=function() return true end}
 house.resourceScan,house.resourceOrigin,house.nextResourceScan={sapling},home,GetTime()+20
 local originalTarget=house.target
+local scan=TheSim.FindEntities
+function TheSim:FindEntities(x,y,z,r,must,...) if must and must[1]=="_combat" then return {} end return scan(self,x,y,z,r,must,...) end
 house.target=function(self,id) return id=="twigs" and 5 or originalTarget(self,id) end
 assert(decide().entity==sapling,"a blocked route must release the resources job")
+sapling.p.x=home.x+60
+assert(decide().entity==sapling,"wanted, wild growth is picked as far as the survey looks")
+TheSim.FindEntities=scan
 house.target=originalTarget
 house.resourceScan=nil
 

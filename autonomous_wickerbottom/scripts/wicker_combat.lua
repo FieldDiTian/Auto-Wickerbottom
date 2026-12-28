@@ -64,6 +64,7 @@ local function isolated(actor,target)
         local profiles=require("wicker_combat_profiles")
         local own=profiles.Own(target,v) or v.prefab=="antlion" and profiles.FrozenHunt(actor,v,target)
             or profiles.Champion(target) and profiles.PackIntruder(actor,target,v)
+            or profiles.SanityHorror(actor,target,v)
         if not hound and profiles.SurfaceHound(target) and profiles.PackIntruder(actor,target,v,true) then
             own,hound=true,true
         end
@@ -74,11 +75,11 @@ local function isolated(actor,target)
                     print(string.format("[Wickerbot] ISOLATED %s by %s leader=%s d=%.2f",target.prefab,v.prefab,
                         tostring(c.follower and c.follower.leader and c.follower.leader.prefab),math.sqrt(actor:GetDistanceSqToInst(v))))
                 end
-                return false
+                return false,v.prefab
             end
             if target:IsNear(v,12) then
-                if target.prefab==v.prefab then return false end
-                for _,tag in ipairs(groups) do if target:HasTag(tag) and v:HasTag(tag) then return false end end
+                if target.prefab==v.prefab then return false,v.prefab end
+                for _,tag in ipairs(groups) do if target:HasTag(tag) and v:HasTag(tag) then return false,v.prefab end end
             end
         end
     end
@@ -87,11 +88,49 @@ end
 
 local function clearLine(actor,target)
     local a,b=actor:GetPosition(),target:GetPosition()
-    return TheWorld.Pathfinder:IsClear(a.x,0,a.z,b.x,0,b.z,actor.components.locomotor.pathcaps or {})
+    -- Already in reach, the game's attack asks for no path. A shadow creature
+    -- walks through the fence she stands against and hits her across it.
+    local c=actor.components.combat
+    local Nav=require("wicker_land_navigation")
+    local offshore=Nav.Inland(a,b)~=a or Nav.Inland(b,a)~=b
+    if (offshore or target.HasTag and target:HasTag("shadowcreature")) and c and c.attackrange
+        and a:DistSq(b)<=(c.attackrange+target:GetPhysicsRadius(0))^2 then return true end
+    return Nav.Clear(a,b,actor.components.locomotor.pathcaps)
 end
 
 local function swinging(actor,target)
     return target.sg and target.sg:HasStateTag("attack") and actor:GetDistanceSqToInst(target)<=target.components.combat:CalcHitRangeSq(actor)
+end
+
+-- The step to a bird is judged as her route planner judges it. A flock sat
+-- across ground she keeps off: with only walls checked it stayed a target,
+-- every attack was refused a route, and she stood there from 13 hunger until
+-- she starved with 388 stone fruit in the yard (E05).
+local function birdStep(actor,v)
+    local a,b=actor:GetPosition(),v:GetPosition()
+    local c=actor.components.combat
+    local reach=(c and c.attackrange or 0)+(v.GetPhysicsRadius and v:GetPhysicsRadius(0) or 0)
+    return a:DistSq(b)<=reach^2 or require("wicker_land_navigation").Leg(actor,a,b)
+end
+
+-- A Misshapen Bird sat 3 from the Brightshade the player keeps and spat at her
+-- from 10 away. Out of bounds, it was never a target: it took her last 70
+-- health in 16 s while she tidied the chests (E05). One blow kills it, and a
+-- vine takes longer than that to come: in, strike, out, on the plant's far side.
+local DASH_CLEAR,DASH_HEALTH,DASH_SECONDS=4.8,50,3
+local function birdDash(actor,v)
+    local Shade=require("wicker_brightshade")
+    local p,q=actor:GetPosition(),v:GetPosition()
+    local c=actor.components
+    if v.components.combat.target~=actor or not Shade.Near(q) or c.health.currenthealth<DASH_HEALTH
+        or #TheSim:FindEntities(q.x,0,q.z,7,{"lunarthrall_plant_vine_end"})>0 then return false end
+    local d=p:Dist(q)
+    local stand=d>2 and q+(p-q)*(2/d) or p
+    local close=false
+    Shade.VisitNearby(stand,14,function(plant)
+        if plant.prefab~="lunarthrall_plant" or plant:GetPosition():Dist(stand)<DASH_CLEAR then close=true end
+    end)
+    return not close and require("wicker_land_navigation").Leg(actor,p,stand,true,nil,true)
 end
 
 -- A Moonblind Crow or Misshapen Bird has only 10 native health. Let the
@@ -104,7 +143,7 @@ function Combat.BirdTarget(actor,v)
         or actor.components.rider and actor.components.rider:IsRiding() then return false end
     local skip=actor._wickerBirdRetry
     if skip and skip[v] and GetTime()<skip[v] then return false end
-    return liveEnemy(actor,v,nil,nil,nil,true) and clearLine(actor,v)
+    return liveEnemy(actor,v,nil,nil,nil,true) and clearLine(actor,v) and (birdStep(actor,v) or birdDash(actor,v))
         and require("wicker_dark").WorkAccess(actor,v)
 end
 
@@ -113,8 +152,11 @@ local function skipBird(actor,v)
     actor._wickerBirdRetry[v]=GetTime()+3
 end
 
+-- No health floor here. Lantern in hand by the night fire, each blow refused as
+-- leaving the light, she was spat at from 125 health to 25; then the floor
+-- stopped her for good, and she stood 24 s until the last spit (SV1). One blow
+-- kills a bird, and nothing outruns its spit.
 function Combat.ClearBird(h,v)
-    if Targets.AtFloor(h.actor.components.health) then return false,"health floor" end
     local actor=h.actor
     local c=actor.components.combat
     if not Combat.BirdTarget(actor,v) then return false,"bird out of reach",.25,"combat_cooldown" end
@@ -132,6 +174,13 @@ function Combat.ClearBird(h,v)
     local a=BufferedAction(actor,v,ACTIONS.ATTACK)
     a.wickerDuelTarget=v
     a.wickerCombat={target=v,weapon=w,unarmed=not w,bird=true}
+    if not birdStep(actor,v) then
+        a.wickerShadeFight=true
+        actor._wickerHeapDash=GetTime()+DASH_SECONDS
+        local function out() actor._wickerHeapDash=nil end
+        a:AddFailAction(out)
+        a:AddSuccessAction(out)
+    end
     a.wickerEffect=false
     a.validfn=function()
         return c:GetWeapon()==w and (not w or canSpend(h,w)) and Combat.BirdTarget(actor,v)
@@ -186,11 +235,27 @@ local function duelKit(h,v,p,intercept)
     -- left to survival's cold worker, which outranks a fight she can leave;
     -- its freezing damage is counted with the rest against her floor.
     if c.rider and c.rider:IsRiding() or burning
-        or c.temperature and c.temperature:IsOverheating() then return nil,"her condition" end
-    if p.class~="lock" and not Targets.Hunted(v) and not isolated(actor,v) then return nil,"not isolated" end
+        or c.temperature and c.temperature:IsOverheating() and not require("wicker_climate").HeatFight(actor,v) then return nil,"her condition" end
+    if p.class~="lock" and not Targets.Hunted(v) then
+        local alone,other=isolated(actor,v)
+        if not alone then return nil,"not isolated: "..tostring(other) end
+    end
     local items=Gear.Items(h,true)
     local kit=p.queen and Gear.QueenShot(h,v) or p.volley and Gear.PipeShot(h,v)
-        or chooseWeapon(actor,v,items,true,true,true,p.boss and 20 or nil,40,false)
+        or p.boss and Gear.LongFight(actor,v,items,40) or not p.boss and chooseWeapon(actor,v,items,true,true,true,nil,40,false)
+    -- During an actual pull a broken weapon does not end the chase.
+    -- Finish the usable swings, then re-evaluate the native empty hand.
+    if not kit and p.boss and require("wicker_raid_response").Holding(actor,v) then
+        kit=chooseWeapon(actor,v,items,true,true,true,1,math.huge,false)
+        if not kit and not c.combat:GetWeapon() then
+            local damage=c.combat:CalcDamage(v,nil)
+            -- Fists finish a fight; they do not carry one.
+            if damage and damage>0 and v.components.health.currenthealth<=20*damage then
+                kit={unarmed=true,damage=damage,hits=math.ceil(v.components.health.currenthealth/damage),
+                    reach=c.combat.attackrange+v:GetPhysicsRadius(0)}
+            end
+        end
+    end
     if not kit then return nil,"no weapon" end
     local enemy=v.components.combat
     local incoming,special=enemy:CalcDamage(actor,enemy:GetWeapon())
@@ -246,11 +311,15 @@ local function groupKit(h,list)
     end
     -- The hit she takes now, through what she is wearing (the group director
     -- takes cheap bites only once the armor is on).
-    local absorbed=0
+    local absorbed,left=0,0
     for _,slot in ipairs({EQUIPSLOTS.BODY,EQUIPSLOTS.HEAD}) do
         local worn=c.inventory:GetEquippedItem(slot)
-        if worn and worn.components.armor then absorbed=math.max(absorbed,absorbs(worn,near,nil,worst)/math.max(1,worst)) end
+        if worn and worn.components.armor then
+            absorbed=math.max(absorbed,absorbs(worn,near,nil,worst)/math.max(1,worst))
+            left=left+(worn.components.armor.condition or math.huge)
+        end
     end
+    kit.absorbed,kit.armorLeft=absorbed,left
     kit.hits={}
     for _,e in ipairs(list) do
         local enemy=e.v.components.combat
@@ -263,11 +332,34 @@ local function groupKit(h,list)
 end
 Combat.GroupKit=groupKit
 
+-- Armor goes on before anything else, whether she then fights, dodges or runs:
+-- putting it on takes no time. It used to wait for a frame with no bite coming,
+-- and in a pack there is none. Twelve hounds took 90 health with two grass suits
+-- in her pack before the first was on, and she died of the rest (SV1).
+local function dress(h,list)
+    local actor,inv=h.actor,h.actor.components.inventory
+    local near,nd,worst=nil,nil,0
+    for _,e in ipairs(list) do
+        local enemy=e.v.components.combat
+        local d=actor:GetDistanceSqToInst(e.v)
+        if not nd or d<nd then near,nd=e.v,d end
+        if enemy then worst=math.max(worst,received(actor,e.v,enemy:GetWeapon(),enemy:CalcDamage(actor,enemy:GetWeapon()) or 0)) end
+    end
+    if not near or worst<=0 or nd>16^2 then return end
+    local best=Gear.ArmorBySlot(actor,near,Gear.Items(h),worst)
+    for _,slot in ipairs({EQUIPSLOTS.BODY,EQUIPSLOTS.HEAD}) do
+        local b=best[slot]
+        if b and b.n>0 and inv:GetEquippedItem(slot)~=b.item then require("wicker_combat_movement").Equip(h,b.item) end
+    end
+end
+Combat.Dress=dress
+
 -- Two or more profiled creatures on her: the group director, before any
 -- single-creature routine (hounds and frogs otherwise refuse company).
 function Combat.Group(h,min)
     local Group=require("wicker_combat_group")
     local list,unknown=Group.Engaged(h.actor)
+    if #list>=2 then dress(h,list) end
     if #list>=(min or 2) and not unknown then
         for _,e in ipairs(list) do
             if e.p.arrival and e.v.sg and e.p.arrival[e.v.sg.currentstate.name]
@@ -283,17 +375,20 @@ end
 
 -- Can the Guide holder order her to hunt v? A creature that fights back,
 -- is not hers or a player's, and has a playbook when it is a boss.
-function Combat.Huntable(actor,v)
+function Combat.Huntable(actor,v,assistMode)
     if not v or not v:IsValid() or v==actor or protected(actor,v) or v:HasTag("brightmare_gestalt") then return false,"protected" end
     local c=v.components
     if not (c.health and c.combat) or c.health:IsDead() or c.health:IsInvincible() then return false,"not a creature" end
-    if (c.combat.defaultdamage or 0)<=0 then return false,"harmless" end
+    -- The angry Antlion deals damage through sand spikes. Use the same
+    -- hazard source as duelKit, only for an assist on an active combatant.
+    local p=require("wicker_combat_profiles").Get(v)
+    if (c.combat.defaultdamage or 0)<=0 and not (assistMode=="duel" and p and p.hazardDamage
+        and p.hazardDamage()>0) then return false,"harmless" end
     if v:HasTag("wall") or v:HasTag("structure") then return false,"structure" end
     if c.damagereflect or c.explosive or c.combat.redirectdamagefn
         or v:HasOneOfTags("explosive","reflectdamage","electricdamage","alwaysblock") then return false,"unsafe" end
     if v.prefab=="pigman" and v:HasTag("werepig") and require("wicker_pig_claims").Protected(v) then return false,"protected" end
-    local p=require("wicker_combat_profiles").Get(v)
-    if v:HasTag("epic") and not (p and p.boss) then return false,"no playbook" end
+    if v:HasTag("epic") and not assistMode and not (p and p.boss) then return false,"no playbook" end
     if not actor.components.combat:CanTarget(v) and not (c.sleeper and c.sleeper:IsAsleep()) then return false,"untargetable" end
     return true
 end
@@ -301,13 +396,15 @@ end
 -- The first move on a hunted creature that is not fighting her yet: her
 -- best armor and weapon for it, then the stock ATTACK, which walks her in.
 -- Once it answers, the duel or group director takes the fight.
-local function openFight(h,v,valid)
+local function openFight(h,v,valid,bare)
     local actor=h.actor
     local c=actor.components
     if c.rider and c.rider:IsRiding() then return false,"riding" end
     -- Far off (a boss wanders once it drops her): walk up to it first.
+    -- A den stays where it is: one goal, and any way round to it (SV1).
+    local rooted=v:HasTag("spiderden")
     local d=math.sqrt(actor:GetDistanceSqToInst(v))
-    if d>30 then
+    if d>30 and not rooted then
         local here,there=actor:GetPosition(),v:GetPosition()
         local goal=there+(here-there):GetNormalized()*12
         local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,goal)
@@ -321,6 +418,7 @@ local function openFight(h,v,valid)
     end
     local items=Gear.Items(h)
     local plan=chooseWeapon(actor,v,items,true,true,true,20,40)
+    if bare and (not plan or plan.dart) then plan={weapon=c.combat:GetWeapon()} end
     if not plan or plan.dart then return false,"no weapon" end
     local enemy=v.components.combat
     local raw=enemy:CalcDamage(actor,enemy:GetWeapon()) or 0
@@ -328,7 +426,9 @@ local function openFight(h,v,valid)
     local gear
     for _,slot in ipairs({EQUIPSLOTS.BODY,EQUIPSLOTS.HEAD}) do
         local b=best[slot]
-        if not gear and b and b.n>0 and not b.item.components.equippable:IsEquipped()
+        -- To a far den she goes in her winter coat. In log armor from the door
+        -- on, the walk was at once too cold to make, every morning (SV1).
+        if not gear and b and b.n>0 and not (rooted and d>30) and not b.item.components.equippable:IsEquipped()
             and not require("wicker_amulet").Is(b.item) then gear=b.item end
     end
     if not gear and c.combat:GetWeapon()~=plan.weapon then gear=plan.weapon end
@@ -351,6 +451,9 @@ local function openFight(h,v,valid)
         a=BufferedAction(actor,v,ACTIONS.ATTACK)
         a.wickerStep="HUNT_STRIKE"
         a.wickerEffect=false
+        a.wickerLongWay=rooted or nil
+        -- The walk halts here, for her armor.
+        a.wickerHalt=rooted and d>30 and 26 or nil
         a.wickerCombat={target=v,weapon=plan.weapon}
         local native=a.validfn
         a.validfn=function(act)
@@ -443,6 +546,13 @@ local function tactics(h,target,forHunt)
     end
     local hunting=type(guard)=="function"
     if not hunting then
+        -- Bind assistance to the selected enemy before a group director
+        -- can substitute a different target. Never start a solo ritual here.
+        local mode=Targets.AssistMode(target)
+        if mode and not Targets.Hunted(target) then
+            if mode=="generic" then return false,NO_TACTIC end
+            return require("wicker_combat_duel").Work(h,target,duelKit)
+        end
         local grouped,acted,why,delay,signal=Combat.Group(h)
         if grouped then return acted,why,delay,signal end
         local timing=require("wicker_combat_timing")
@@ -466,7 +576,13 @@ local function tactics(h,target,forHunt)
             end
         end
         if duel.Profile(target) then return duel.Work(h,target,duelKit) end
-        if target:HasTag("hound") or target.prefab=="lunarfrog" then return false,"unsafe target" end
+        -- Refused, one fire hound chased her round the base from noon to midnight
+        -- and took 186 health, a lance in her pack the whole time (E05).
+        local profile=require("wicker_combat_profiles").Get(target)
+        if profile and profile.groupOnly then
+            grouped,acted,why,delay,signal=Combat.Group(h,1)
+            return acted or false,why or "a stranger beside it",delay,signal
+        end
         if Targets.Hunted(target) or Targets.Assisted(target) then return false,NO_TACTIC end
     end
     local p=Combat.Plan(h,target,hunting)
@@ -511,11 +627,33 @@ end
 -- The worker contract stays (acted, reason, delay, signal). Taking a step,
 -- waiting on a signal and declining all end the decision. Only a Guide
 -- target with no matching tactic reaches the stock opening attack.
+-- A fruit fly does 5 damage, has 100 health and flies faster than she runs.
+-- Below freezing she fled from one for 130 s, round and round the yard, with
+-- 125 health at the start and none at the end (E05). Something that small on
+-- its own is struck down with whatever is in her hand, at any health.
+local PETTY_DAMAGE,PETTY_HEALTH=6,150
+function Combat.Petty(actor,v)
+    if not v or not v:IsValid() or v:HasTag("epic") or v:HasTag("player") then return false end
+    local c=v.components
+    if not (c.combat and c.health) or c.health:IsDead() or c.combat.target~=actor
+        or (c.combat.defaultdamage or 0)<=0 or c.combat.defaultdamage>PETTY_DAMAGE or c.health.maxhealth>PETTY_HEALTH
+        or require("wicker_combat_timing").Kind(v) or require("wicker_combat_profiles").Get(v) then return false end
+    local x,_,z=actor.Transform:GetWorldPosition()
+    for _,o in ipairs(TheSim:FindEntities(x,0,z,14,{"_combat"},{"INLIMBO","player"})) do
+        local oc=o~=v and o.components.combat
+        if oc and oc.target==actor and (oc.defaultdamage or 0)>PETTY_DAMAGE then return false end
+    end
+    return (Combat.Huntable(actor,v))
+end
+
 function Combat.Work(h,target,forHunt)
+    if not forHunt and Combat.Petty(h.actor,target) then
+        return openFight(h,target,function() return Combat.Petty(h.actor,target) end,true)
+    end
     local acted,why,delay,signal=tactics(h,target,forHunt)
     if acted or signal then return acted,why,delay,signal end
     if why~=NO_TACTIC then return false,why or "declined" end
-    local ok,reason=Combat.Huntable(h.actor,target)
+    local ok,reason=Combat.Huntable(h.actor,target,Targets.AssistMode(target))
     if not ok then return false,reason end
     local hunted=Targets.Hunted(target)
     local function valid()
@@ -523,6 +661,23 @@ function Combat.Work(h,target,forHunt)
         return Targets.Assisted(target)
     end
     return openFight(h,target,valid)
+end
+
+Combat.Open=openFight
+
+-- No way past the giant that hunts her, and no footing for a duel (its brood
+-- is on her too): she stood 25 seconds under a spider queen waiting for a
+-- route, every blow landing, a night sword in her pack (E05). With nowhere
+-- to go the only way out is through it.
+function Combat.Cornered(h,boss)
+    local actor=h.actor
+    local function valid()
+        local c=boss:IsValid() and boss.components
+        return c and c.combat and c.health and not c.health:IsDead() and c.combat.target==actor
+            and actor:IsNear(boss,8) or false
+    end
+    if not valid() then return false end
+    return openFight(h,boss,valid)
 end
 
 -- Short combat legs expire as an enemy moves or starts a windup. A cancelled

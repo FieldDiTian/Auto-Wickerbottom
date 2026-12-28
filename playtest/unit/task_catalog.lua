@@ -5,7 +5,7 @@ local Tasks = require("robot/tasks")
 
 -- Danger members inherit the survive_ family and add their own facts.
 assert(Tasks.Precedence({},{id="survive_fire"})==6 and Tasks.Flag("survive_fire","retreatRetry"))
-assert(Tasks.Precedence({},{id="survive_brightshade"})==6 and not Tasks.Flag("survive_brightshade","retreatRetry"))
+assert(Tasks.Precedence({},{id="survive_brightshade"})==6 and Tasks.Flag("survive_brightshade","retreatRetry"),"every danger: a failed step out is followed by another at once")
 assert(Tasks.Mode("survive_ghost")=="ghost" and Tasks.Mode("survive_cold")==nil)
 local c={s={},survivor={}}
 assert(Tasks.Goal("survive_cold",{},c)=="danger cleared")

@@ -49,6 +49,10 @@ local function pile(h,o,item)
     local function safe(p)
         if (o and (p.x-o.x)^2+(p.z-o.z)^2<range^2) or not TheWorld.Map:IsPassableAtPoint(p:Get())
             or require("wicker_keepout").Contains(p) or require("wicker_land_navigation").NearHole(TheWorld.Map,p) then return false end
+        -- The hat pile lay in reach of a Brightshade. She failed to add to it 25
+        -- times, her pack stayed full, and she starved beside the camp (E05).
+        -- So did one hat dropped under an electric fence.
+        if require("wicker_brightshade").Near(p) or require("wicker_route_hazards").At(p.x,p.z) then return false end
         for _,q in ipairs(other) do if p:DistSq(q)<2.5^2 then return false end end
         return true
     end

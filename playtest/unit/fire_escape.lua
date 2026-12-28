@@ -81,10 +81,17 @@ t=1
 assert(not leg.validfn())
 assert(S.Emergency(h,"fire") and leg.point:DistSq(q)>1)
 local arrival=leg.point
--- Paths ending at a dead end (no second exit) must not be issued.
+EQUIPSLOTS=EQUIPSLOTS or {HANDS="hands",HEAD="head",BODY="body"}
+require("wicker_combat_gear").Cane=function() end
+-- Paths ending at a dead end (no second exit) are no planned leg. In the
+-- flames she still runs out of them.
 TheWorld.Pathfinder.IsClear=function(_,x,_,z)return x==here.x and z==here.z end
 local acted,reason,_,signal=S.Emergency(h,"fire")
-assert(not acted and signal=="retreat" and reason:find("route"))
+assert(acted and leg.wickerStep=="RETREAT_BREAKOUT" and leg.point:Dist(tree:GetPosition())>here:Dist(tree:GetPosition()))
+TheWorld.Pathfinder.IsClear=function() return false end
+leg=nil
+acted,reason,_,signal=S.Emergency(h,"fire")
+assert(acted and leg.wickerStep=="RETREAT_BREAKOUT","no straight way out: she still does not stand in the flames")
 -- A narrow sand ring permits two short lateral legs but no long exit.
 actor.IsValid=yes
 actor.HasTag=function(_,tag)return tag=="player" end
@@ -99,7 +106,7 @@ TheWorld.Pathfinder.IsClear=function(_,x,_,z,tx,_,tz)
 end
 assert(S.Emergency(h,"fire") and leg.point.z>2 and leg.validfn(),"short exit with a second safe step")
 lion.prefab="bearger"
-assert(not S.Emergency(h,"fire"),"a mobile giant still needs room to evacuate")
+assert(S.Emergency(h,"fire") and leg.wickerStep=="RETREAT_BREAKOUT","burning beside a giant, she still leaves the flames")
 table.remove(entities)
 table.remove(entities)
 tree.components.propagator.spreading=true

@@ -154,7 +154,7 @@ function Survivor:OnSave()
     for _,id in ipairs(pigRefs) do combined[#combined+1]=id end
     local village,villageRefs=PigVillage.Save(self)
     for _,id in ipairs(villageRefs or {}) do combined[#combined+1]=id end
-    return {atlas=self.atlas,swap=self.swap,offline=self.offline,moveOrder=Move.Intent(self.moveOrder),standby=self.standby,follow=self.follow,preferredDishes=self.preferredDishes,playerDishes=self.playerDishes,playerPins=self.playerPins,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
+    return {atlas=self.atlas,packDown=require("wicker_backpack").Save(self),swap=self.swap,offline=self.offline,moveOrder=Move.Intent(self.moveOrder),standby=self.standby,follow=self.follow,preferredDishes=self.preferredDishes,playerDishes=self.playerDishes,playerPins=self.playerPins,playerOrder=self.playerOrder,orderQueue=self.orderQueue,robot=self.robot,playerOrderSerial=self.playerOrderSerial,lastPlayerOrder=self.lastPlayerOrder,
         craftPermissions=self.craftPermissions,craftSerial=self.craftSerial,
         player=record,references=refs,history=self.history,incidents=self.incidents,reading=self.reading,
         timberSites=self.timberSites,bookLoans=BookShelf.Save(self),bookHarvest=self.bookHarvest,bookHarvestSerial=self.bookHarvestSerial,saltTransfer=self.saltTransfer,stonePantry=self.stonePantry,
@@ -171,6 +171,7 @@ function Survivor:OnLoad(data)
     self.craftSerial=data and data.craftSerial
     self.offline=data and data.offline
     self.swap=data and data.swap
+    self.packDown=data and data.packDown
     Move.Replace(self,Move.Intent(data and data.moveOrder))
     self.preferredDishes=data and data.preferredDishes or {}
     self.playerDishes=data and data.playerDishes or {}

@@ -40,9 +40,9 @@ function Farm.ManagedPlant(home,plant)
     local map=TheWorld.Map
     local pos=plant:GetPosition()
     if map:GetTileAtPoint(pos:Get())~=WORLD_TILES.FARMING_SOIL then return false end
-    local x,z=map:GetTileCoordsAtPoint(pos:Get())
-    local hx,hz=map:GetTileCoordsAtPoint(home:Get())
-    return math.abs(x-hx)<=6 and math.abs(z-hz)<=6 or require("wicker_home_range").InExtension(pos)
+    local range=require("wicker_home_range")
+    if range.Contains(home,pos,range.StorageRadius) then return true end
+    return range.InField(home,Vector3(map:GetTileCenterPoint(map:GetTileCoordsAtPoint(pos:Get()))))
 end
 
 local function fields(house, home)
@@ -250,13 +250,23 @@ local function growSeconds(def,season)
     return sum*(def.good_seasons[season] and .5 or 1)
 end
 
+-- A crop out of season on ground she cannot water gives back no seed. Forty
+-- seeds went into frozen beds that way, two came back, and the field stood
+-- empty from spring to autumn (SV1). With few left they wait for the thaw.
+Farm.SEED_KEEP=60
 local function seeds(house,stock)
     local result={}
     local season=TheWorld.state.season
+    local keep=false
+    if TheWorld.state.iswinter and not Farm.CanWater(house) then
+        local total=0
+        for seed in pairs(kinds) do total=total+(stock[seed] or 0) end
+        keep=total<Farm.SEED_KEEP
+    end
     local remaining=math.max(0,TheWorld.state.remainingdaysinseason-TheWorld.state.time)*TUNING.TOTAL_DAY_TIME
     for seed,def in pairs(kinds) do
         local count=(stock[seed] or 0)-Spend.Hold(house,seed)
-        if count>0 then
+        if count>0 and not (keep and not def.good_seasons[season]) then
             local time=growSeconds(def,season)/math.max(.01,house.cropLitFraction or 1)
             local need=def.product and house:target(def.product,6)-(stock[def.product] or 0) or 0
             local score=math.min(12,math.max(-12,need))+(def.good_seasons[season] and 30 or 0)
@@ -291,7 +301,7 @@ local function teamNeedsFood(house,stock)
         if not player:HasTag("playerghost") and player.components.hunger and player.components.hunger:GetPercent()<Hunger.URGENT then return true end
     end
     local hounds=TheWorld.components.hounded
-    return hounds and hounds:GetWarning()
+    return hounds and hounds:GetWarning() and not require("wicker_raid_response").IgnoreHound(TheWorld.components.wicker_survivor)
 end
 
 -- Match the native tiller's spacing. A pile of loose items is a job, not
@@ -423,16 +433,26 @@ function Farm.TillPoint(h,p,needed,label)
     end
     if source=="held" then
         local a=h.actor
+        local function access() return Dark.WorkAccess(a,nil,p,EQUIPSLOTS.HANDS,nil,h) end
+        local function usable() return stillNeeded() and access() end
+        local ok,lamp=access()
+        if not ok then
+            if lamp and require("wicker_light_control").Equip(h,lamp,nil,p,function()
+                local ready,still=access()
+                return not ready and still==lamp and stillNeeded()
+            end,"EQUIP_FIELD_LIGHT") then return true end
+            return false,"needs_field_light"
+        end
         local machine=TheWorld.components.wicker_survivor.machine
         if machine and machine.current then
-            h.workTool={item=hoe,point=p,action=ACTIONS.TILL,task=machine.current,valid=needed}
+            h.workTool={item=hoe,point=p,action=ACTIONS.TILL,task=machine.current,valid=usable}
         end
         local inv=a.components.inventory
         if inv:GetEquippedItem(EQUIPSLOTS.HANDS)~=hoe then
-            return h:inventoryAction(hoe,ACTIONS.EQUIP,stillNeeded,"EQUIP_FARM_HOE")
+            return h:inventoryAction(hoe,ACTIONS.EQUIP,usable,"EQUIP_FARM_HOE")
         end
         return h:point(p,hoe,ACTIONS.TILL,function()
-            return inv:GetEquippedItem(EQUIPSLOTS.HANDS)==hoe and needed()
+            return inv:GetEquippedItem(EQUIPSLOTS.HANDS)==hoe and usable()
         end,function()
             return at(inspect(p).holes,p)~=nil
         end,label)
@@ -824,9 +844,13 @@ local function sow(house,batch,scene,stock)
                         return true
                     end) then return true end
                 elseif TheWorld.Map:CanTillSoilAtPoint(pt:Get()) then
-                    if Farm.TillPoint(house,pt,function()
+                    local acted,reason=Farm.TillPoint(house,pt,function()
                         return not at(inspect(pt).holes,pt) and TheWorld.Map:CanTillSoilAtPoint(pt:Get())
-                    end,"TILL_SLOT") then return true end
+                    end,"TILL_SLOT")
+                    if acted then return true end
+                    -- A blocked tool slot is temporary. Preserve the layout
+                    -- and the seeds until the light or equipment changes.
+                    if reason=="needs_field_light" then return false end
                 else
                     local cleared=Farm.ClearSite(house,pt,function()
                         return slot.status=="planned" and not at(inspect(pt).holes,pt)
@@ -1048,10 +1072,24 @@ local function seedSupply(house,stock,wanted)
     return row and row.plan
 end
 
+local Crops=require("wicker_crop_group")
+
+local function guardsFirst(debris)
+    for i,v in ipairs(debris) do
+        if i>1 and Crops.Guards(v) then table.remove(debris,i); table.insert(debris,1,v); return end
+    end
+end
+
+local function harvestable(plant)
+    local pick=plant.components.pickable
+    return pick and plant:HasTag("pickable") and not plant:HasTag("weed") and not plant:HasTag("farm_plant_killjoy")
+        and pick.caninteractwith and not pick.stuck and pick:CanBePicked()
+end
+
 local function access(h,entity,pt)
     local p=entity and entity:GetPosition() or pt
     if p and Hazard.At(p.x,p.z) then return false end
-    return Dark.WorkAccess(h.actor,entity,pt)
+    return Dark.WorkAccess(h.actor,entity,pt,nil,nil,h)
 end
 
 function Farm.Observe(house,home,stock,options)
@@ -1121,18 +1159,20 @@ function Farm.Observe(house,home,stock,options)
     local fallback,sowPick
     local score=best and best.urgency-best.distance/10
     if best and best.continuing then best.round=preferred;house.farmStatus="work" end
-    local function candidate(tile,action,reason,priority,plant,stageLeft,supply)
+    local function candidate(tile,action,reason,priority,plant,stageLeft,supply,guard)
         local plot=tileKey(tile)
         local distance=house.actor:GetPosition():Dist(plant and plant:GetPosition() or tile)
         if supply then distance=house.actor:GetPosition():Dist(supply.entity:GetPosition())+supply.entity:GetPosition():Dist(tile) end
         local continuing=current[plot] or false
         local canApproach,lamp=access(house,plant,tile)
-        local fertilizing=action=="fertilize" or action=="fertilizer_supply"
         if not canApproach and not lamp then
-            if not fertilizing then blocked(plot) end
+            if action~="fertilize" and action~="fertilizer_supply" then blocked(plot) end
             return
         end
-        if fertilizing then
+        -- Fertilizer already in the chests is field care like any other. Left
+        -- for idle time, 90 rot lay there while every crop gave back a single
+        -- seed, the beds never filled, and she starved in winter (E05).
+        if action=="fertilizer_supply" then
             if options then
                 options[#options+1]={tile=tile,plot=plot,action=action,entity=plant,supply=supply,lamp=lamp,
                     distance=distance,reason=reason,urgency=1,eta=5}
@@ -1161,7 +1201,7 @@ function Farm.Observe(house,home,stock,options)
             options[#options+1]={tile=tile,plot=plot,round=current[plot] and current[focus] and preferred or plot,
                 action=action,entity=plant,reason=reason,distance=distance,urgent=priority>=78,urgency=priority,
                 eta=5,continuing=continuing,deadlineDue=due,waterTrip=fetching and true or nil,
-                stageLeft=stageLeft,supply=supply,lamp=lamp}
+                stageLeft=stageLeft,supply=supply,lamp=lamp,guard=guard}
             return
         end
         local weight=priority-distance/10
@@ -1189,10 +1229,8 @@ function Farm.Observe(house,home,stock,options)
         local deadline
         for _,plant in ipairs(scene.plants) do
             local managed=Farm.ManagedPlant(home,plant)
-            local pick=plant.components.pickable
-            if managed and pick and plant:HasTag("pickable") and not plant:HasTag("weed") and
-                not plant:HasTag("farm_plant_killjoy") and pick.caninteractwith and not pick.stuck and pick:CanBePicked() then
-                if not require("wicker_crop_group").Ready(plant,maturity) then
+            if managed and harvestable(plant) and Crops.SafeToDisturb(house.actor,plant) then
+                if not Crops.Ready(plant,maturity) then
                     house.actor._wickerWaitingForCrops=true
                 elseif not processing then
                     if not house:available(plant) then blocked(plot)
@@ -1218,10 +1256,13 @@ function Farm.Observe(house,home,stock,options)
         end
         if #scene.debris>0 then
             blocked(plot)
+            guardsFirst(scene.debris)
             for _,v in ipairs(scene.debris) do
                 if canDig and v.components.workable and v.components.workable:CanBeWorked()
-                    and v.components.workable:GetWorkAction()==ACTIONS.DIG and house:available(v) then
-                    candidate(tile,"clean","weeds or debris on farm tile",78)
+                    and v.components.workable:GetWorkAction()==ACTIONS.DIG and house:available(v)
+                    and Crops.SafeToDisturb(house.actor,v) then
+                    local guard=Crops.Guards(v) or nil
+                    candidate(tile,"clean","weeds or debris on farm tile",guard and 93 or 78,nil,nil,nil,guard)
                     break
                 end
             end
@@ -1310,7 +1351,7 @@ function Farm.Observe(house,home,stock,options)
         if preferred and house.farmStatus=="blocked" then
             for i=#options,1,-1 do
                 local candidate=options[i]
-                if not candidate.continuing and candidate.action~="harvest" then table.remove(options,i) end
+                if not candidate.continuing and candidate.action~="harvest" and not candidate.guard then table.remove(options,i) end
             end
         end
         return options[1]
@@ -1318,7 +1359,7 @@ function Farm.Observe(house,home,stock,options)
     -- Sow the open slots in one pass. Watering, tending and weeding that are
     -- not yet due wait until the seeds are in, instead of breaking off after
     -- every mound; a due deadline still goes first.
-    if sowPick and best and not best.waterTrip and not best.deadlineDue and (best.action=="water" or best.action=="tend" or best.action=="clean") then
+    if sowPick and best and not best.waterTrip and not best.deadlineDue and (best.action=="water" or best.action=="tend" or best.action=="clean" and best.urgency<93) then
         sowPick.weight=nil
         best=sowPick
     end
@@ -1388,10 +1429,8 @@ function Farm.Work(house,home,plan)
     if plan.action=="harvest" then
         local plant=plan.entity
         local function ready()
-            if not plant:IsValid() or not plant:HasTag("pickable") or plant:HasTag("weed") or plant:HasTag("farm_plant_killjoy")
-                or tileKey(plant:GetPosition())~=plan.plot then return false end
-            local pick=plant.components.pickable
-            return pick and pick.caninteractwith and not pick.stuck and pick:CanBePicked() and access(house,plant) and
+            return plant:IsValid() and tileKey(plant:GetPosition())==plan.plot
+                and harvestable(plant) and access(house,plant) and
                 (plant.is_oversized or house:canReceive(plant.plant_def.product))
         end
         if not ready() then return Reasons.Say("crop_not_pickable",{crop=plant}) end
@@ -1413,7 +1452,11 @@ function Farm.Work(house,home,plan)
         end
         return needed() and house:action(plant,ACTIONS.INTERACT_WITH,nil,needed,function() return Farm.Tended(house,plant) end)
     elseif plan.action=="clean" then
-        for _,v in ipairs(scene.debris) do if house:work(v,ACTIONS.DIG,"shovel") then return true end end
+        guardsFirst(scene.debris)
+        for _,v in ipairs(scene.debris) do
+            local function safe() return v:IsValid() and Crops.SafeToDisturb(house.actor,v) end
+            if safe() and house:work(v,ACTIONS.DIG,"shovel",safe) then return true end
+        end
         Reasons.Block("cannot_clear_debris",nil,{debris=#scene.debris})
         return false
     elseif plan.action=="water" then

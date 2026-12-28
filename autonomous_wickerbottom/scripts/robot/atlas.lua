@@ -183,10 +183,49 @@ function Atlas.Export(world)
     local m=Atlas.Local(world)
     if m then return {version=1,session=m.session,shard=m.shard,cells=m.cells,keys=m.keys,progress=m.progress,facts=m.facts} end
 end
+-- The native transaction serializes one string for both sends. A full
+-- indexed map can exceed the transport size before adding the player.
+-- Only send observations, in order. Keys are derived locally by add().
+local function header(map)
+    return {version=map.version,session=map.session,shard=map.shard,progress=map.progress,facts=map.facts}
+end
+-- Only what a plan on the other side can use: named places, not the ground
+-- walked here. A full map made the envelope 50 KB; the answer to it never came
+-- back from the caves, everything sent after it was stuck behind it, and she
+-- was in neither world for good (plant-demon, day 176).
+function Atlas.Pack(map)
+    if not map then return map end
+    if map.rows then
+        for i=#map.rows,1,-1 do
+            local kind=map.rows[i][3]
+            if CHEAP[kind] or kind=="danger" then table.remove(map.rows,i) end
+        end
+        return map
+    end
+    local packet=header(map)
+    packet.rows={}
+    for _,id in ipairs(map.keys) do
+        local p=map.cells[id]
+        if p and not CHEAP[p.kind] and p.kind~="danger" then
+            packet.rows[#packet.rows+1]={p.x,p.z,p.kind,p.name or false,p.cost or false,p.day}
+        end
+    end
+    return packet
+end
+
 function Atlas.Receive(world,id,origin,data)
     local m=Atlas.Local(world)
-    if not m or type(data)~="table" or data.version~=1 or data.shard~=id or data.session~=origin
-        or type(data.cells)~="table" or type(data.keys)~="table" or #data.keys>LIMIT then return end
+    if not m or type(data)~="table" or data.version~=1 or data.shard~=id or data.session~=origin then return end
+    if data.rows then
+        if type(data.rows)~="table" or #data.rows>LIMIT then return end
+        local map=header(data)
+        map.keys,map.cells={},{}
+        for _,r in ipairs(data.rows) do
+            if type(r)~="table" or type(r[3])~="string" or r[4] and type(r[4])~="string" then return end
+            add(map,r[3],{x=r[1],z=r[2]},r[4] or nil,r[5] or nil,r[6])
+        end
+        data=map
+    elseif type(data.cells)~="table" or type(data.keys)~="table" or #data.keys>LIMIT then return end
     m.peers[id]=data
 end
 return Atlas

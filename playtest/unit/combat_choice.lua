@@ -573,7 +573,15 @@ local x=actor.x
 actor.x=proposed.point.x
 assert(actor.x>x+1.6 and Combat.Assess(h,dog).stage~="dodge")
 actor.x=x
-dog.prefab="firehound";assert(not Combat.Work(h,dog),"an elemental hound must not fall through to generic defense")
+dog.prefab="firehound"
+do -- One on its own goes to the pack's director. Refused, it chased her for half a day (E05).
+    local real,asked=Combat.Group,{}
+    function Combat.Group(_,min) asked[#asked+1]=min or 2; if min==1 then return true,true end return false end
+    assert(Combat.Work(h,dog)==true and asked[#asked]==1,"a lone fire hound is fought")
+    function Combat.Group() return false end
+    assert(not Combat.Work(h,dog),"an elemental hound must not fall through to generic defense")
+    Combat.Group=real
+end
 pig.IsAsleep=no;pig.Transform={GetRotation=zero};pig.components.health.currenthealth=525
 pig.components.combat.target=actor;pig.sg.currentstate.name="attack";lunge=true;elapsed=.4
 visible={pig};assert(Timing.Kind(pig)=="werepig" and Combat.Work(h,pig) and proposed.wickerStep=="DODGE_WEREPIG")
@@ -582,6 +590,33 @@ pig._wickerPigCustody="protected";assert(not Combat.Assess(h,pig))
 dog.prefab="hound";dog.components.health.currenthealth=50;dog.sg.currentstate.name="idle"
 visible={dog};inv.equipslots.hands=dart;items={dart,hat};actor.x=6
 assert(not Combat.Plan(h,dog), "no ordinary dart for a hound even if already in hand")
+do
+    -- Sanity ran out in a long duel: the horror must not end it.
+    local raid=require("wicker_raid")
+    local was=raid.Destructive
+    local boss=enemy("deerclops",4,75,4000)
+    local horror=enemy("crawlinghorror",5,20,300)
+    local plain=boss.HasTag
+    boss.components.combat.target,horror.components.combat.target=actor,actor
+    horror.HasTag=function(_,t) return t=="shadowcreature" end
+    raid.Destructive=function(v) return v==boss end
+    visible={boss,horror}
+    local Duel=require("wicker_combat_duel")
+    local work=Duel.Work
+    local why
+    Duel.Work=function(_,v,kit)
+        local _,refused=kit(h,v,require("wicker_combat_profiles").Get(v))
+        why=refused
+        return false,"probe"
+    end
+    Combat.Work(h,boss)
+    assert(not (why and why:find("^not isolated")),"a sanity horror does not end the duel with a giant")
+    raid.Destructive=no
+    Combat.Work(h,boss)
+    assert(why:find("^not isolated"),"other fights still wait")
+    Duel.Work=work
+    raid.Destructive=was
+end
 print("PASS isolated frog, mosquito, hound and aggressive werepig native attack frames, crowd refusal, farm authority and safe withdrawals")
 
 -- Day 273. Two hostile mutant birds can be dispatched without provisions,
@@ -637,6 +672,37 @@ do
     now=now+4
     assert(Combat.BirdTarget(actor,spitter))
     assert(not Combat.BirdTarget(actor,enemy("crow",1,25,0)) and retreat==before)
+    do -- beside the player's own Brightshade: in and out, never past the plant (E05)
+        local V={}
+        V.__index=V
+        local function vec(x,z) return setmetatable({x=x,y=0,z=z},V) end
+        V.__add=function(p,q) return vec(p.x+q.x,p.z+q.z) end
+        V.__sub=function(p,q) return vec(p.x-q.x,p.z-q.z) end
+        V.__mul=function(p,n) return vec(p.x*n,p.z*n) end
+        function V:DistSq(q) return (self.x-q.x)^2+(self.z-q.z)^2 end
+        function V:Dist(q) return math.sqrt(self:DistSq(q)) end
+        local Shade,Nav=require("wicker_brightshade"),require("wicker_land_navigation")
+        local near,visit,leg,me,it,hp=Shade.Near,Shade.VisitNearby,Nav.Leg,actor.GetPosition,spitter.GetPosition,c.health.currenthealth
+        local find,vines,plantX=TheSim.FindEntities,{},0
+        TheSim.FindEntities=function(_,_,_,_,_,tags) return tags and tags[1]=="lunarthrall_plant_vine_end" and vines or {} end
+        local plant={prefab="lunarthrall_plant",GetPosition=function() return vec(plantX,0) end}
+        actor.GetPosition=function() return vec(11,0) end
+        spitter.GetPosition=function() return vec(3.2,0) end
+        Shade.Near=function(p) return p.x<8 and plant or nil end
+        Shade.VisitNearby=function(_,_,fn) fn(plant,8) end
+        Nav.Leg=function(_,_,_,_,_,fighting) return fighting==true end
+        c.health.currenthealth=70
+        assert(Combat.BirdTarget(actor,spitter),"a dash from the far side of the bird")
+        plantX=6
+        assert(not Combat.BirdTarget(actor,spitter),"not up against the plant")
+        plantX,vines=0,{plant}
+        assert(not Combat.BirdTarget(actor,spitter),"not with a vine out")
+        vines={}
+        c.health.currenthealth=40
+        assert(not Combat.BirdTarget(actor,spitter),"not when one vine would kill her")
+        Shade.Near,Shade.VisitNearby,Nav.Leg,actor.GetPosition,spitter.GetPosition,c.health.currenthealth=near,visit,leg,me,it,hp
+        TheSim.FindEntities=find
+    end
     print("PASS close mutant birds, unarmed native hit, cooldown, path, range, captive and ordinary bird exclusions")
 end
 
@@ -684,5 +750,30 @@ do
     assert(Combat.Work(h,foe) and proposed.wickerStep=="HUNT_STRIKE" and proposed.validfn())
     owner.playerOrder.cancel=true
     assert(not proposed.validfn(),"cancelling the hunt revokes the opening even during assist")
+    -- A fruit fly, faster than she is, chased her until she froze (E05).
+    owner.playerOrder=nil
+    local fly=enemy("fruitfly",1,100,5)
+    fly.GetPosition=pig.GetPosition
+    fly.components.combat.defaultdamage=5
+    fly.components.combat.target=actor
+    fly.components.health.maxhealth=100
+    visible={fly}
+    c.health.currenthealth=.1*c.health.maxhealth
+    proposed=nil
+    assert(Combat.Work(h,fly) and proposed.wickerStep=="HUNT_STRIKE" and proposed.validfn(),"a pest is struck at any health")
+    items,inv.equipslots.hands={},nil
+    local old=c.combat.GetWeapon
+    c.combat.GetWeapon=function() end
+    proposed=nil
+    assert(Combat.Work(h,fly) and proposed.wickerStep=="HUNT_STRIKE","with bare hands if need be")
+    c.combat.GetWeapon=old
+    local hound=enemy("clayhound",3,150,20)
+    hound.components.combat.defaultdamage=20
+    hound.components.combat.target=actor
+    visible={fly,hound}
+    assert(not Combat.Petty(actor,fly),"not with a real attacker beside it")
+    visible={fly}
+    fly.components.combat.target=nil
+    assert(not Combat.Petty(actor,fly),"nor one that is leaving her alone")
     print("PASS one combat decision owns refusal, wait, health floor and opening attack")
 end

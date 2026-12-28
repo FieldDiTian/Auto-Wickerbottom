@@ -41,14 +41,15 @@ local function homeTrip(h,home,q,product,gain,s,range)
     if houndWarning() then return nil,"hound warning" end
     if not fieldMeal and back>limit then return nil,"beyond the search range" end
     local speed=math.max(.1,actor.components.locomotor:GetRunSpeed())
-    if not harmless(actor,q) then return nil,"threat near the point" end
+    local clear,what=harmless(actor,q)
+    if not clear then return nil,"threat near the point"..(what and ": "..what or "") end
     local reach=product and (product=="green_cap" or product=="blue_cap") and 2 or 1
     local approach=not product and q or outward>reach and q+(p-q)*(reach/outward) or p
     local refuge=h.nightHearth
     local destination=fieldMeal and p or refuge and refuge:IsValid() and refuge:GetPosition() or home
     local homeDistance=back
     back=q:Dist(destination)
-    if not product and refuge and back>80 and (require("wicker_light_budget").LightSupply(actor) or math.huge)<16 then return end
+    if not product and refuge and back>80 and (require("wicker_light_budget").LightSupply(actor) or math.huge)<16 then return nil,"no light to carry" end
     local edge=back>2 and destination+(q-destination)*(1.6/back) or approach
     local needsLitGround=night and lamp<=0
     local outLength=tripDistance(actor,p,approach,needsLitGround)
@@ -70,7 +71,7 @@ local function homeTrip(h,home,q,product,gain,s,range)
         if refuge and TheWorld.state.issummer and temp and temp.rate>0 and temp.delta>0
             and temp:GetCurrent()>=52 and temp:GetCurrent()+temp.delta>=temp.overheattemp then
             local safeSeconds=(temp.overheattemp-temp:GetCurrent())/temp.rate
-            if arrival+back/speed+5>=safeSeconds then return end
+            if arrival+back/speed+5>=safeSeconds then return nil,"too hot for the walk" end
         end
     end
     local hunger=actor.components.hunger

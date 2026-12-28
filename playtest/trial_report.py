@@ -10,6 +10,8 @@ import argparse
 import collections
 import json
 import re
+
+import survival_daily
 from pathlib import Path
 
 STAMP = r"^\[(\d+):(\d+):(\d+)\]: "
@@ -58,7 +60,7 @@ def shard_log(path):
     return events
 
 
-def world(root):
+def world(root, daily=False):
     report = {"world": root.name}
     samples = []
     path = root / "samples.jsonl"
@@ -68,6 +70,8 @@ def world(root):
                 samples.append(json.loads(raw))
             except ValueError:
                 pass
+    if daily:
+        report["daily"] = survival_daily.daily(root, samples)
     alive = [s for s in samples if s.get("resident") and not s.get("ghost") and s.get("hp", 0) > 0]
     first = next((s for s in samples if s.get("resident")), None)
     report["start_day"] = first and first["day"]
@@ -88,6 +92,7 @@ def world(root):
     deaths, damage, orders, issues, incidents, errors, safety = [], collections.Counter(), [], [], [], [], []
     native_deaths = []
     for shard in ("Master", "Caves"):
+        reported = collections.Counter()
         for kind, m, line in shard_log(root / f"{shard}.log"):
             if kind == "task":
                 task, event, cause, run = m.group(4, 5, 6, 9)
@@ -113,18 +118,19 @@ def world(root):
                 what, rest = m.group(4), m.group(5)
                 data = tail_json(rest)
                 if what == "DEATH":
+                    # Morning DAMAGE is already included in this life's DEATH.
+                    damage.update(collections.Counter((data or {}).get("losses") or {}) - reported)
+                    reported.clear()
                     deaths.append(dict(data or {}, shard=shard, day=re.search(r"day=(\d+)", rest).group(1)))
                 elif what == "DAMAGE" and data:
                     damage.update(data)
+                    reported.update(data)
                 elif what == "ORDER" and data:
                     orders.append(data)
                 elif what == "ISSUE" and data:
                     issues.append(data)
                 elif what == "CAMP":
                     report["camp"] = rest
-    # The death event carries the losses of that life; include them.
-    for d in deaths:
-        damage.update(d.get("losses") or {})
     selected = sum(n for (t, e), n in tasks.items() if e == "selected")
     report["tasks"] = {
         "selected": selected,
@@ -150,8 +156,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("run", type=Path)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--daily", action="store_true", help="SV0 six accounts per elapsed day, ? means unavailable")
     opts = parser.parse_args()
-    worlds = [world(p) for p in sorted(opts.run.iterdir()) if (p / "samples.jsonl").is_file()]
+    worlds = [world(p, opts.daily) for p in sorted(opts.run.iterdir()) if (p / "samples.jsonl").is_file()]
     if opts.json:
         print(json.dumps(worlds, ensure_ascii=False, indent=2))
         return
@@ -161,6 +168,8 @@ def main():
               f"  ghost={w['ended_as_ghost']}")
         print(f"   tasks: {t['selected']} selected, {t['completed']} completed, {t['cancelled']} cancelled, "
               f"{t['failed']} failed, {t['interrupted']} interrupted")
+        for d in w.get("daily", []):
+            print(survival_daily.render(d))
         for d in w["deaths"]:
             print(f"   DEATH day {d.get('day')}: cause={d.get('cause')} afflicter={d.get('afflicter')} task={d.get('task')} "
                   f"order={d.get('order')} hp/hunger/sanity={d.get('hp')}/{d.get('hunger')}/{d.get('sanity')} "

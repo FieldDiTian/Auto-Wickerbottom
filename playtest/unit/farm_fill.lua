@@ -41,7 +41,8 @@ package.loaded.wicker_farm_nutrients={Stock=function() return {0,0,0} end,Best=n
 package.loaded.wicker_field_moisture={Needs=no}
 package.loaded.wicker_spare_gear={Find=noop,Work=no}
 package.loaded.wicker_crop_pick=noop
-package.loaded.wicker_crop_group={Ready=yes,NearRipe=no}
+local Crops=require("wicker_crop_group")
+Crops.NearRipe=no
 local log={serial=0,active={},history={}}
 local entities={}
 local blockers={}
@@ -247,3 +248,67 @@ house.actor.components.inventory.CanAcceptCount=function() return 1 end
 blockers={}
 assert(work() and tilled and tilled:DistSq(pos)<.01,"use the same site as soon as the grass is gone")
 print("PASS grass before the first survey, sow/till orders, making pack space and resuming the same plot")
+
+-- A lit bed can lie inside the reach of ivy outside that bed.
+do
+    log.active,entities,stock={},{},{shovel=1}
+    TUNING.FARM_PLANT_DEFENDER_SEARCH_DIST=10
+    house.materialSources=nil
+    ACTIONS.DIG,ACTIONS.PICK={id="DIG"},{id="PICK"}
+    house.actor.HasTag=no
+    local function ripe(x)
+        local v=rooted(Vector3(x,0,0),"potato_seeds")
+        v.HasTag=function(_,k) return k=="farm_plant" or k=="pickable" end
+        v.components.pickable={CanBePicked=yes,caninteractwith=true}
+        return v
+    end
+    local function weed(x)
+        return {GUID=75+x,IsValid=yes,GetPosition=function() return Vector3(x,0,0) end,
+            HasTag=function(_,k) return k=="weed" or k=="farm_plant_killjoy" or k=="farm_plant" or k=="farm_plant_defender" end,
+            components={burnable={},workable={CanBeWorked=yes,GetWorkAction=function() return ACTIONS.DIG end}}}
+    end
+    local outside,inside=weed(10.5),weed(1)
+    local defenders={outside}
+    local find=TheSim.FindEntities
+    function TheSim:FindEntities(x,y,z,r,must,...)
+        if not must or must[1]~="farm_plant_defender" then return find(self,x,y,z,r,must,...) end
+        assert(r==10)
+        local found={}
+        for _,v in ipairs(defenders) do
+            if v:GetPosition():DistSq(Vector3(x,y,z))<r*r then found[#found+1]=v end
+        end
+        return found
+    end
+    local function scan()
+        now=now+5
+        return Farm.Observe(house,pos,stock)
+    end
+    local check
+    house.action=function(_,v,a,_,valid)
+        assert(a==ACTIONS.PICK and valid())
+        check=function() return Crops.Ready(v,nil,house.actor) and valid() end
+        return true
+    end
+    house.work=function(_,v,a,_,valid) assert(a==ACTIONS.DIG and v==inside and valid());check=valid;return true end
+    local danger,safe=ripe(1),ripe(-1.5)
+    entities={danger}
+    assert(not scan(),"do not harvest a crop that would trigger a snare")
+    entities={danger,safe}
+    assert(scan().entity==safe,"reachable food stays available")
+    outside.components.burnable.burning=true
+    local pick=scan()
+    assert(pick.entity==danger and Farm.Work(house,pos,pick))
+    outside.components.burnable.burning=false
+    assert(not check(),"a live defender appeared during approach")
+    house.actor.HasTag=function(_,k) return k=="plantkin" end
+    assert(check(),"native immunity")
+    house.actor.HasTag=no
+    entities,defenders={inside,danger},{inside}
+    local dig=scan()
+    assert(dig.action=="clean" and Farm.Work(house,pos,dig))
+    defenders[2]=outside
+    assert(not check() and not scan(),"do not dig under another defender")
+    entities,defenders={danger},{}
+    assert(scan().action=="harvest")
+    print("PASS crop-centred defender range, safe dig, live validation and resumed harvesting")
+end

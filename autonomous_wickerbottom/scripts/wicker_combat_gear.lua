@@ -16,10 +16,17 @@ local function swappable(actor,item,target)
     if old and (old.components.container and old.prefab~="houndstooth_blowpipe" or old.components.equippable:ShouldPreventUnequipping()) then return false end
     if eq.equipslot==EQUIPSLOTS.HANDS and old and lights[old.prefab] then
         local grue=actor.components.grue
-        if (grue and grue.immunity and grue.immunity.lunarplanthat or actor.wormlight and require("wicker_combat_shadow").Lit(actor))
-            and TheWorld.Map and TheWorld.Map.IsPointInCharlieBossArena
-            and TheWorld.Map:IsPointInCharlieBossArena(actor.Transform:GetWorldPosition()) then return true end
+        if TheWorld.Map and TheWorld.Map.IsPointInCharlieBossArena
+            and TheWorld.Map:IsPointInCharlieBossArena(actor.Transform:GetWorldPosition())
+            and (grue and grue.immunity and grue.immunity.lunarplanthat
+                or actor.wormlight and require("wicker_combat_shadow").Lit(actor)) then return true end
     end
+    -- Against a giant the torch and the weapon change hands for each blow
+    -- (Movement.Glow). Held to be her only light, it left her "no weapon" at
+    -- every look: two Deerclops nights she ran with a sound spear in her pack,
+    -- struck twice, and died (E05).
+    if eq.equipslot==EQUIPSLOTS.HANDS and old and old.prefab=="torch" and target
+        and require("wicker_combat_movement").NightFoe(actor,target) and require("wicker_combat_movement").Torch(actor) then return true end
     -- An equipped torch itself makes IsInLight true. Preserve it when the
     -- ambient phase cannot independently support sight.
     return not (old and lights[old.prefab] and require("wicker_light_gear").Working(old) and (TheWorld:HasTag("cave") or TheWorld.state.isnight and not require("wicker_dark").Moonlit(actor)))
@@ -91,7 +98,14 @@ function Gear.QueenMode(v)
     return (v.canreflectprojectiles or v.isreflectingprojectiles) and "reflect" or "opening"
 end
 
+-- The fire staff stays forbidden but for one use, her player's word
+-- (2026-12-26): lighting the crystal Deerclops, whose ice only fire breaks.
+function Gear.Igniter(item,target)
+    local f=item and item.prefab=="firestaff" and item.components.finiteuses
+    return f and f:GetUses()>0 and (not target or target.prefab=="mutateddeerclops") or false
+end
 function Gear.Allowed(prefab,target)
+    if prefab=="firestaff" and target and target.prefab=="mutateddeerclops" then return true end
     if prefab=="voidcloth_boomerang" then return Gear.QueenMode(target)=="vine" end
     if prefab=="houndstooth_blowpipe" then
         return target~=nil and (target.prefab=="shrouden" or Gear.QueenMode(target)=="vine")
@@ -117,8 +131,14 @@ end
 
 function Gear.CanAttack(item,target)
     if not item then return true end
+    -- The ice staff has one use: freezing the Brightshade a player keeps by an
+    -- Ice Crystaleyezer (user, 2026-12-28).
+    if item.prefab=="icestaff" and target and target.prefab=="lunarthrall_plant" then
+        return require("wicker_brightshade_access").Kept(target)~=nil
+    end
     if not Gear.Allowed(item.prefab,target) then return false end
     local c=item.components or {}
+    if item.prefab=="firestaff" then return Gear.Igniter(item,target) end
     if item.prefab=="houndstooth_blowpipe" then
         return teeth(c)>(target.prefab=="shrouden" and 0 or reserve)
     elseif item.prefab=="voidcloth_boomerang" then
@@ -142,6 +162,51 @@ local function canSpend(h,item,target)
     return amount>keep
 end
 
+-- Is this worn piece keeping her warm in winter or cool in summer?
+function Gear.Seasonal(worn)
+    local ins=worn and worn.components.insulator
+    local state=TheWorld and TheWorld.state
+    if not ins or not state or not ins.GetInsulation then return false end
+    local value,kind=ins:GetInsulation()
+    if not value or value<=0 then return false end
+    return require("wicker_cold_season")() and kind~="summer" or state.issummer and kind=="summer"
+end
+
+-- Would wearing item take off the last such piece? Without any she cools
+-- five times faster: battle helmets for the winter hat froze her inside one
+-- deerclops fight, with equal wood armor in the pack.
+local function exposes(actor,item)
+    local slots=actor.components.inventory.equipslots
+    local eq=item.components.equippable
+    local old=slots and eq and slots[eq.equipslot]
+    if not old or old==item or not Gear.Seasonal(old) or Gear.Seasonal(item) then return false end
+    -- With nothing sound on her chest the helmet is all that stops a blow.
+    -- Her wood armor broke, the battle helm stayed in the pack for warmth at
+    -- 20 degrees, and two bites of a warglet took 88 (E05).
+    local t=actor.components.temperature
+    if eq.equipslot==EQUIPSLOTS.HEAD and item.components.armor and t and t:GetCurrent()>=8 then
+        local chest=slots[EQUIPSLOTS.BODY]
+        local armor=chest and chest.components.armor
+        local inv=actor.components.inventory
+        if (not armor or armor.condition<=0) and not (inv.FindItem and inv:FindItem(function(i)
+            local e,plate=i.components.equippable,i.components.armor
+            return e~=nil and e.equipslot==EQUIPSLOTS.BODY and plate~=nil and plate.condition>0
+        end)) then return false end
+    end
+    -- Her battle helm broke among a spider queen's brood. The log suit stayed
+    -- in the pack because the vest over it was warm, and 87 health went in
+    -- ten seconds at 28 degrees (E05).
+    if eq.equipslot==EQUIPSLOTS.BODY and item.components.armor and t and t:GetCurrent()>=8 then
+        local head=slots[EQUIPSLOTS.HEAD]
+        local plate=head and head.components.armor
+        if not plate or plate.condition<=0 then return false end
+    end
+    for _,piece in pairs(slots) do
+        if piece~=old and Gear.Seasonal(piece) then return false end
+    end
+    return true
+end
+
 local function absorbs(piece,attacker,weapon,total)
     local a=piece and piece.components.armor
     if not a then return 0 end
@@ -153,12 +218,13 @@ end
 
 -- Pre-departure ranking uses the actual specimen, including its remaining
 -- uses. At the field we recalculate damage against the live target.
-function Gear.HuntWeapon(h,item)
-    if not item or not melee(item) or not canSpend(h,item) or item.components.equippable:IsRestricted(h.actor) then return end
+function Gear.HuntWeapon(h,item,required)
+    if not item or not melee(item,nil,required~=nil) or not canSpend(h,item) or item.components.equippable:IsRestricted(h.actor) then return end
     local damage=item.components.weapon.damage
     if type(damage)~="number" or damage<=0 then return end
     local uses=wearLeft(h.actor,item)
-    if uses*damage>=TUNING.WEREPIG_HEALTH then return damage end
+    local multiplier=required and h.actor.components.combat.damagemultiplier or 1
+    if uses*damage*multiplier>=(required or TUNING.WEREPIG_HEALTH) then return damage end
 end
 
 function Gear.HuntArmor(h,item)
@@ -330,7 +396,10 @@ local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,par
     local best
     local d2=actor:GetDistanceSqToInst(target)
     for _,w in ipairs(items) do
-        if melee(w,target,allowHam) and swappable(actor,w,target) and Gear.CanAttack(w,target) then
+        -- A watering can hits like a bare fist and never wears out, so it was
+        -- the one "weapon" with enough blows left: 500 of them in a day (SV1).
+        if melee(w,target,allowHam) and w.components.weapon.damage~=(TUNING and TUNING.UNARMED_DAMAGE or 10)
+            and swappable(actor,w,target) and Gear.CanAttack(w,target) then
             local reach=math.max(0,combat.attackrange+(w.components.weapon.attackrange or 0))+target:GetPhysicsRadius(0)
             local damage,special=combat:CalcDamage(target,w)
             damage=received(target,actor,w,damage or 0)
@@ -358,9 +427,7 @@ local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,par
             for k in pairs(special or {}) do if k~="planar" then unknown=true end end
             if available and (not kiting or not unknown) then
                 local score=hits*10+(w~=current and 1 or 0)+(d2>reach*reach and 25 or 0)
-                if preferEquipped and w==current and w.components.weapon.damage~=(TUNING.UNARMED_DAMAGE or 10) then
-                    -- A usable weapon should stay in hand, but the stock
-                    -- watering can only punches for unarmed damage.
+                if preferEquipped and w==current then
                     score=score-8
                 end
                 if not best or score<best.score or score==best.score and w.GUID<best.weapon.GUID then
@@ -370,6 +437,27 @@ local function chooseWeapon(actor,target,items,hunting,kiting,preferEquipped,par
         end
     end
     return best
+end
+
+-- A sword and a lance with 19 blows each were "no weapon" beside a floor of 20
+-- apiece. She let a Deerclops go with 1314 of its 4000 health, five fights
+-- running, and it came home behind her (SV1). Blades she carries are one supply.
+Gear.LONG=20
+function Gear.LongFight(actor,target,all,range)
+    -- A hoe is no blade: with it she stayed at a moose of 6000 health until
+    -- 43 was left of her own 125 (SV1). Without a real one she keeps away.
+    local items={}
+    for _,w in ipairs(all) do if not w.components.tool then items[#items+1]=w end end
+    local kit=chooseWeapon(actor,target,items,true,true,true,Gear.LONG,range,false)
+    if kit then return kit end
+    local blows=0
+    for _,w in ipairs(items) do
+        if melee(w,target) and swappable(actor,w,target) and Gear.CanAttack(w,target)
+            and w.components.weapon.damage~=(TUNING.UNARMED_DAMAGE or 10) then blows=blows+math.min(1000,wearLeft(actor,w)) end
+    end
+    if blows<2 then return end
+    kit=chooseWeapon(actor,target,items,true,true,true,1,range,false)
+    return kit and blows>=math.min(kit.hits,Gear.LONG) and kit or nil
 end
 
 -- Estimate one missed dodge using the worn protection. The expedition must
@@ -397,7 +485,7 @@ local function armorFor(actor,target,items,weapon,hits,raw,hunting)
     end
     local armor,risk=nil,loss(possibleHits(time))
     for _,v in ipairs(items) do
-        if v.components.armor and swappable(actor,v) and not v.components.equippable:IsEquipped() then
+        if v.components.armor and swappable(actor,v) and not exposes(actor,v) and not v.components.equippable:IsEquipped() then
             local hitsBeforeSwap=enemy:GetCooldown()<.5 and actor:GetDistanceSqToInst(target)<=enemy:CalcHitRangeSq(actor) and 1 or 0
             local projected=loss(hitsBeforeSwap)+loss(possibleHits(time+.5)-hitsBeforeSwap,v)
             if projected+.1<risk then armor,risk=v,projected end
@@ -446,7 +534,7 @@ function Gear.BestArmor(actor,attacker,items,raw,weapon,planar)
     end
     local worn,best,piece=math.min(planar,wornPlanar(actor)),0,nil
     for _,i in ipairs(items) do
-        if i.components.armor and swappable(actor,i) then
+        if i.components.armor and swappable(actor,i) and not exposes(actor,i) then
             local n=stops(i)
             if i.components.equippable:IsEquipped() then worn=math.max(worn,n) end
             if n>best then best,piece=n,i end
@@ -462,7 +550,7 @@ function Gear.ArmorBySlot(actor,attacker,items,raw,weapon)
     for _,i in ipairs(items) do
         local eq=i.components.equippable
         local slot=eq and eq.equipslot
-        if i.components.armor and (slot==EQUIPSLOTS.HEAD or slot==EQUIPSLOTS.BODY) and swappable(actor,i) then
+        if i.components.armor and (slot==EQUIPSLOTS.HEAD or slot==EQUIPSLOTS.BODY) and swappable(actor,i) and not exposes(actor,i) then
             local n=absorbs(i,attacker,weapon,raw)
             -- FindItems visits the pack before the worn slots. Two
             -- equivalents would trade places on every decision tick.

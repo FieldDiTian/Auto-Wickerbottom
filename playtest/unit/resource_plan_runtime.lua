@@ -83,6 +83,15 @@ resident.fieldExpansion=nil
 h.strategyAgenda=nil
 plan=read()
 assert(not next(plan.claims.held) and not next(plan.total))
+-- A recipe asks for seeds but holds none back from the field.
+recipe("growthbook",{seeds=5,cloth=2})
+stock.seeds,stock.cloth=3,1
+h.strategyAgenda={goals={"growthbook"},items={}}
+plan=read()
+assert(plan.due.seeds==5 and plan.claims.held.cloth==1 and (plan.claims.held.seeds or 0)==0)
+stock.seeds,stock.cloth,h.strategyAgenda=nil,nil,nil
+plan=read()
+assert(not next(plan.claims.held))
 -- Select one live variant. Replenishing another material can change
 -- the selected bill, but cannot reserve the costs of both alternatives.
 stages={{name="variant"}}

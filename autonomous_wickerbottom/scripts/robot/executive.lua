@@ -65,9 +65,31 @@ function Executive.Resources(h,s)
     for _,t in ipairs(s.resourceOptions) do include(t) end
     if #choices==0 then s.resources=nil;return end
     local goal={source="local",reason="eligible resource sites",exit="reobserve site"}
-    if limited.resources then s.resources=nil;return end
+    -- The search is not always done in time: with two candidates it ran out
+    -- 39,000 times in eight days, every candidate was dropped, and she starved
+    -- beside opened ground fruit (E05). Each candidate is already checked by
+    -- its own observer, so take the one the search would try first.
+    local function cheapest()
+        local best
+        for _,c in ipairs(choices) do
+            local cost=c.seconds+c.penalty
+            if not best or cost<best.cost or cost==best.cost and c.id<best.id then best={cost=cost,id=c.id,target=c.target} end
+        end
+        return best.target
+    end
+    for _,c in ipairs(choices) do
+        if c.target.kind=="stone_fruit" and c.target.starving then s.resources,s.resourcePlan=c.target,nil;return end
+    end
+    if limited.resources then s.resources,s.resourcePlan=cheapest(),nil;return end
     local target,report=require("robot/production").Select(h,s,goal,choices)
-    if report.status=="limited" then limited.resources,limited.untilTime=true,GetTime()+3 end
+    if report.status=="budget" then limited.passes=(limited.passes or 0)+1 end
+    if report.status=="limited" or (limited.passes or 0)>=4 then
+        limited.resources,limited.passes,limited.untilTime=true,nil,GetTime()+3
+    end
+    if not target and (report.status=="limited" or report.status=="budget") then
+        s.resources,s.resourcePlan=cheapest(),nil
+        return
+    end
     s.resources,s.resourcePlan=target,target and target==wood and woodReport or target and target.kind=="pasture" and s.pasturePlan or report
 end
 

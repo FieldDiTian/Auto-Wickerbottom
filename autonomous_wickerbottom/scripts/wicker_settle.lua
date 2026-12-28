@@ -50,6 +50,7 @@ Settle.KIT_RADIUS=16
 -- mined out what it can reach). Each field is tried once a day.
 Settle.STALL=240
 Settle.TRIP_RANGE=260
+Settle.CHORES=72
 Settle.MINERAL={rocks="boulder",flint="flint",goldnugget="gold"}
 -- Made on the way from raw materials; the rest are gathered.
 local Craft=require("robot/craft_goal")
@@ -174,6 +175,11 @@ end
 function Settle.Upcoming(h,home)
     local st=Settle.State(home)
     local jobs={}
+    if st and st.stage=="done" then
+        local name=require("wicker_lightning").NAME
+        if require("wicker_lightning").Site(h,home) and not h.actor.components.builder:IsBuildBuffered(name) then jobs[1]={name=name} end
+        return jobs
+    end
     if not st or st.stage~="build" then return jobs end
     local built={}
     for _,v in ipairs(TheSim:FindEntities(st.site.x,0,st.site.z,14,{"structure"},{"INLIMBO","burnt"})) do
@@ -263,14 +269,25 @@ local function miningKit(h,target)
     return Kit.Plan(h,ACTIONS.MINE,"pickaxe",target,TUNING.ROCKS_MINE)
 end
 
+-- The field planner looks a few dozen steps ahead. Beside the boulders she had
+-- walked 240 to, it knew no way back, and she went home without a stone (SV1).
+-- Farther than that the long route finds the way; the walk home it found there
+-- was an eighth longer than the straight line.
+Settle.LONG,Settle.WINDING=48,1.35
+local function legLength(field,actor,from,to)
+    local length=field.Distance(actor,from,to,false)
+    if length then return length end
+    local straight=from:Dist(to)
+    return straight>Settle.LONG and straight*Settle.WINDING or nil
+end
 local function fieldBudget(h,s,point,work)
     local field=require("wicker_field_trip")
     local actor=h.actor
     if s.hounds or s.foodUrgent or s.danger or not field.SafeAt(actor,point) then return nil,"unsafe site" end
-    local out=field.Distance(actor,actor:GetPosition(),point,false)
+    local out=legLength(field,actor,actor:GetPosition(),point)
     local distance=point:Dist(s.home)
     local edge=distance>2 and s.home+(point-s.home)*(1.6/distance) or point
-    local back=out and field.Distance(actor,point,edge,false)
+    local back=out and legLength(field,actor,point,edge)
     return Trip.Check({source=true,room=true,outward=out,back=back,speed=s.speed,
         work=work,daylight=s.untilDark,food=s.foodSeconds,margin=12,
         climate=s.tripClimate and function(t) return s.tripClimate(t,{point=point,id="settle"}) end})
@@ -328,7 +345,9 @@ local function mineralTrip(h,st,s,targets,counts)
             local x,z=Explored.Centre(Explored.Unkey(k))
             local q=Vector3(x,0,z)
             local d=p:Dist(q)
-            if d>24 and q:Dist(s.home)<=Settle.TRIP_RANGE then
+            -- Near home the resource chores mine what is close. Out here
+            -- nothing else does: she stood in the boulders' own cell.
+            if (d>24 or p:Dist(s.home)>Settle.CHORES) and q:Dist(s.home)<=Settle.TRIP_RANGE then
                 local v=d-8*n
                 options[#options+1]={kind="trip",point=q,cell=k,products=products,distance=d,name="boulder field",score=v}
             end
@@ -399,12 +418,133 @@ fieldBoulder=function(h,targets,counts,at)
     return best,nil,product
 end
 
+-- A trip for stone, from the choice of a surveyed field to the last boulder.
+-- Nothing at all means no mineral is wanted or none can be had yet.
+local function fieldStep(h,s,st,targets,available,name)
+    -- A trip under way holds until she is there (or two minutes pass).
+    local going=h.settleTrip
+    if going and (going.product~=name or GetTime()>going.until_) then h.settleTrip=nil;going=nil end
+    local function reject(reason)
+        if not s.danger and not s.foodUrgent and not s.hounds and deferField(st,going,reason) then h.settleTrip=nil end
+        return nil,"field: "..reason
+    end
+    -- At the field: mine its boulders while the structure still lacks
+    -- stone (the home resource chore never reaches this far).
+    if going and h.actor:GetPosition():Dist(going.point)<=20 then
+        local loose=fieldLoot(h,targets,available,going.point)
+        if loose then
+            local time,reason=fieldBudget(h,s,loose:GetPosition(),3)
+            if not time then return reject(reason) end
+            going.until_=math.max(going.until_,GetTime()+30)
+            return {kind="pickup",entity=loose,name=name,material=loose.prefab,distance=h.actor:GetPosition():Dist(loose:GetPosition())}
+        end
+        local rock,why,product=fieldBoulder(h,targets,available,going.point)
+        say(h,rock and "build: mining "..rock.prefab.." at the boulder field" or "build: "..(why or "no workable boulder at the field"))
+        if rock then
+            local here,at=h.actor:GetPosition(),rock:GetPosition()
+            local d=here:Dist(at)
+            local reach=rock:GetPhysicsRadius(1)+1
+            local approach=d>reach and at+(here-at)*(reach/d) or here
+            local safe,reason=fieldBudget(h,s,approach,TUNING.ROCKS_MINE+5)
+            if not safe then return reject(reason) end
+            if not h:canReceive(product) then return nil,"field: no capacity" end
+            local prep,why=miningKit(h,rock)
+            if not prep then return nil,"field: "..why end
+            if prep.kind~="ready" then return {kind="prepare_mining",kit=prep,entity=rock,name=prep.name} end
+            going.until_=math.max(going.until_,GetTime()+60)
+            return {kind="mine",entity=rock,name=name,material=product,
+                distance=h.actor:GetPosition():Dist(rock:GetPosition()),roundTrip=safe}
+        end
+        if why=="site temporarily unavailable" and GetTime()<going.until_ then return nil,why end
+        if why=="surveyed source exhausted" then
+            st.tripTried=st.tripTried or {}
+            st.tripTried[going.cell]=math.floor(day())
+            require("robot/resource_outcome").Note(h,"settle_base","survey",why)
+        end
+        h.settleTrip=nil;going=nil
+    end
+    local needsMineral=false
+    for k in pairs(Settle.MINERAL) do
+        if (targets[k] or 0)>(available[k] or 0) then
+            needsMineral=true
+        end
+    end
+    if going then
+        needsMineral=false
+        for k in pairs(going.products or {}) do
+            if (targets[k] or 0)>(available[k] or 0) and h:canReceive(k) then needsMineral=true end
+        end
+    end
+    if going and (GetTime()>going.until_ or not needsMineral) then
+        h.settleTrip=nil;going=nil
+    end
+    local trip,why
+    if going and not s.danger and TheWorld.state.isday then
+        trip=going
+        trip.roundTrip,why=fieldBudget(h,s,trip.point,TUNING.ROCKS_MINE+5)
+    elseif needsMineral and not going then
+        trip,why=mineralTrip(h,st,s,targets,available)
+    end
+    if why then
+        if going then return reject(why) end
+        return nil,"field: "..why
+    end
+    if trip then
+        local prep,reason=miningKit(h)
+        if not prep then return nil,"build: "..reason end
+        if prep.kind~="ready" then return {kind="prepare_mining",kit=prep,name=prep.name} end
+        if going then return going end
+        trip.product=name
+        trip.until_=GetTime()+120
+        h.settleTrip=trip
+        say(h,string.format("build: trip to a boulder field at %.0f,%.0f for %s",trip.point.x,trip.point.z,name))
+        return trip
+    end
+end
+
+-- A home that stands on bare ground: spring's nearest boulder is 210 off, and
+-- the resource chores look 72 around. She asked for a heat stone from day 225,
+-- never went to look, and froze in the first Deerclops fight (E05).
+Settle.LOOK_FROM=60
+local function stoneRun(h,s,st,m)
+    h.stoneRun=nil
+    if h.actor:GetPosition():Dist(s.home)>Settle.LOOK_FROM then Settle.Look(h,st,m) end
+    local agenda,facts=h.strategyAgenda,h.resourcePlanFacts
+    -- A bolt burned a chest on day 186 while the rod waited nine days for
+    -- three stones nobody went to fetch (SV1).
+    local product=agenda and agenda.craft and agenda.craft.heatrock and "heatrock"
+        or require("wicker_lightning").Site(h,s.home) and require("wicker_lightning").NAME
+    if not (product and facts and facts.due) or s.playerOrder or s.moveOrder or s.follow then
+        h.settleTrip=nil
+        return
+    end
+    local targets,available,short={},{},false
+    for k in pairs(Settle.MINERAL) do
+        targets[k],available[k]=facts.due[k] or 0,math.max(0,facts.available[k] or 0)
+        short=short or targets[k]>available[k]
+    end
+    if not short then h.settleTrip=nil;return end
+    h.stoneRun=true
+    local plan,why=fieldStep(h,s,st,targets,available,product)
+    -- With no field known yet the frontier worker looks for one, pickaxe in hand.
+    if not plan and h.materialScout then
+        local prep=miningKit(h)
+        if prep and prep.kind~="ready" then plan={kind="prepare_mining",kit=prep,name=prep.name} end
+    end
+    return plan,why
+end
+
 local observe
 function Settle.Observe(h,s)
     local now=GetTime()
     local c=h.settleCache
     if c and now-c.at<Settle.PERIOD and c.home==s.home then return c.plan,c.why end
     local plan,why=observe(h,s)
+    -- Like a search, a trip that starts after the chores runs out of light.
+    if plan and plan.kind=="trip" then
+        local Explore=require("wicker_explore")
+        plan.early=TheWorld.state.isday and (TheWorld.state.timeinphase or 1)<Explore.EARLY
+    end
     h.settleCache={at=now,home=s.home,plan=plan,why=why}
     if why then
         say(h,why)
@@ -419,6 +559,12 @@ observe=function(h,s)
     local o=owner()
     local st,m=Settle.State(s.home)
     if not st or st.stage=="done" then
+        if st then
+            local rod,why=require("wicker_lightning").Plan(h,s,placeNear)
+            if rod then return rod,why end
+            local plan,said=stoneRun(h,s,st,m)
+            return plan,said or why
+        end
         if o then o.settleTargets=nil end
         return nil,nil
     end
@@ -483,87 +629,10 @@ observe=function(h,s)
     local K=require("wicker_knowledge")
     local step,blocked=K.PlanPlacement(h,recipe,nil,true)
     if not step then
-        -- A trip under way holds until she is there (or two minutes pass).
-        local going=h.settleTrip
-        if going and (going.product~=nextOne.name or GetTime()>going.until_) then h.settleTrip=nil;going=nil end
         local available=h:counts()
         for k in pairs(Settle.MINERAL) do available[k]=math.max(0,(available[k] or 0)-h:reserved(k)) end
-        local function reject(reason)
-            if not s.danger and not s.foodUrgent and not s.hounds and deferField(st,going,reason) then h.settleTrip=nil end
-            return nil,"field: "..reason
-        end
-        -- At the field: mine its boulders while the structure still lacks
-        -- stone (the home resource chore never reaches this far).
-        if going and h.actor:GetPosition():Dist(going.point)<=20 then
-            local loose=fieldLoot(h,o and o.settleTargets or {},available,going.point)
-            if loose then
-                local time,reason=fieldBudget(h,s,loose:GetPosition(),3)
-                if not time then return reject(reason) end
-                going.until_=math.max(going.until_,GetTime()+30)
-                return {kind="pickup",entity=loose,name=nextOne.name,material=loose.prefab,distance=h.actor:GetPosition():Dist(loose:GetPosition())}
-            end
-            local rock,why,product=fieldBoulder(h,o and o.settleTargets or {},available,going.point)
-            say(h,rock and "build: mining "..rock.prefab.." at the boulder field" or "build: "..(why or "no workable boulder at the field"))
-            if rock then
-                local here,at=h.actor:GetPosition(),rock:GetPosition()
-                local d=here:Dist(at)
-                local reach=rock:GetPhysicsRadius(1)+1
-                local approach=d>reach and at+(here-at)*(reach/d) or here
-                local safe,reason=fieldBudget(h,s,approach,TUNING.ROCKS_MINE+5)
-                if not safe then return reject(reason) end
-                if not h:canReceive(product) then return nil,"field: no capacity" end
-                local prep,why=miningKit(h,rock)
-                if not prep then return nil,"field: "..why end
-                if prep.kind~="ready" then return {kind="prepare_mining",kit=prep,entity=rock,name=prep.name} end
-                going.until_=math.max(going.until_,GetTime()+60)
-                return {kind="mine",entity=rock,name=nextOne.name,material=product,
-                    distance=h.actor:GetPosition():Dist(rock:GetPosition()),roundTrip=safe}
-            end
-            if why=="site temporarily unavailable" and GetTime()<going.until_ then return nil,why end
-            if why=="surveyed source exhausted" then
-                st.tripTried=st.tripTried or {}
-                st.tripTried[going.cell]=math.floor(day())
-                require("robot/resource_outcome").Note(h,"settle_base","survey",why)
-            end
-            h.settleTrip=nil;going=nil
-        end
-        local needsMineral=false
-        for k in pairs(Settle.MINERAL) do
-            if o and o.settleTargets and (o.settleTargets[k] or 0)>available[k] then
-                needsMineral=true
-            end
-        end
-        if going then
-            needsMineral=false
-            for k in pairs(going.products or {}) do
-                if o and o.settleTargets and (o.settleTargets[k] or 0)>available[k] and h:canReceive(k) then needsMineral=true end
-            end
-        end
-        if going and (GetTime()>going.until_ or not needsMineral) then
-            h.settleTrip=nil;going=nil
-        end
-        local trip,why
-        if going and not s.danger and TheWorld.state.isday then
-            trip=going
-            trip.roundTrip,why=fieldBudget(h,s,trip.point,TUNING.ROCKS_MINE+5)
-        elseif needsMineral and not going then
-            trip,why=mineralTrip(h,st,s,o and o.settleTargets or {},available)
-        end
-        if why then
-            if going then return reject(why) end
-            return nil,"field: "..why
-        end
-        if trip then
-            local prep,reason=miningKit(h)
-            if not prep then return nil,"build: "..reason end
-            if prep.kind~="ready" then return {kind="prepare_mining",kit=prep,name=prep.name} end
-            if going then return going end
-            trip.product=nextOne.name
-            trip.until_=GetTime()+120
-            h.settleTrip=trip
-            say(h,string.format("build: trip to a boulder field at %.0f,%.0f for %s",trip.point.x,trip.point.z,nextOne.name))
-            return trip
-        end
+        local plan,why=fieldStep(h,s,st,o and o.settleTargets or {},available,nextOne.name)
+        if plan or why then return plan,why end
         local counts,have=h:counts(),{}
         for prefab,n in pairs(Settle.Raw(nextOne.name,{})) do
             have[#have+1]=string.format("%s %d/%d",prefab,counts[prefab] or 0,n)
@@ -587,7 +656,7 @@ function Settle.Work(h,plan)
     Settle.Forget(h)
     if plan.kind=="prepare_mining" then
         return Kit.Work(h,plan.kit,function()
-            if h.settleTrip or owner() and owner().settleTargets then return miningKit(h,plan.entity) end
+            if h.settleTrip or h.stoneRun or owner() and owner().settleTargets then return miningKit(h,plan.entity) end
         end)
     elseif plan.kind=="trip" then
         local act=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,plan.point)
@@ -664,6 +733,7 @@ function Settle.Work(h,plan)
     local function needed()
         return not present(plan.site,plan.name)
     end
+    h.lightningCache=nil
     return require("wicker_knowledge").Place(h,plan.recipe,plan.point,needed,true)
 end
 

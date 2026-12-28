@@ -20,11 +20,19 @@ require("wicker_quill_dismiss").Register(env)
 require("wicker_pack").Register(env)
 local CraftPermission=require("wicker_craft_permission")
 CraftPermission.Register(env,G)
+local RaidResponse=require("wicker_raid_response")
+RaidResponse.Register(env)
 require("wicker_brightshade").Register(AddPrefabPostInit)
 require("wicker_route_hazards").Register(AddPrefabPostInit)
 require("wicker_keepout").Register(AddPrefabPostInit)
 AddComponentPostInit("inventory", require("wicker_guide_inventory").RestoreLegacySlot)
 AddComponentPostInit("migrationmanager", require("wicker_buzzard_guard").Install)
+AddSimPostInit(function()
+    if G.TheWorld and G.TheWorld.ismastersim then require("wicker_flingomatic").WatchSmoke() end
+end)
+for _,name in G.ipairs(require("wicker_corpse_guard").CORPSES) do
+    AddPrefabPostInit(name.."corpse",require("wicker_corpse_guard").Install)
+end
 AddPrefabPostInit("nutrients_overlay",require("wicker_field_moisture").Track)
 -- Every player body carries the status label: the robot can drive any
 -- character while a player has swapped control with her.
@@ -42,6 +50,7 @@ local Driver = require("wicker_driver")
 local mode = GetModConfigData("mode")
 local testAutoSummon = GetModConfigData("test_auto_summon")
 local learning = GetModConfigData("learning")
+local autonomous = GetModConfigData("autonomous_missions")
 local profileTest = GetModConfigData("perf_sampling")
 local testObserver = GetModConfigData("test_observer")
 local debugLog = GetModConfigData("debug_log")
@@ -67,8 +76,10 @@ local function addWorldComponents(inst)
         end
         inst:AddComponent("wicker_survivor")
         inst.components.wicker_survivor._craftChat=CraftPermission.Send
+        inst.components.wicker_survivor._raidDialog=RaidResponse.Send
+        inst.components.wicker_survivor._developmentTest=testAutoSummon==true
         require("wicker_debug_log").Install(inst,modinfo.version,debugLog~=false)
-        require("wicker_mission").VERSION=modinfo.version
+        require("wicker_autonomy").Configure(autonomous,modinfo.version)
         require("wicker_agent").Install(inst,modinfo.version,agentMode)
         require("wicker_control_swap").Install(inst)
         require("wicker_book_lending").Install(inst)
@@ -101,6 +112,10 @@ local shardNS="autonomous_wickerbottom"
 AddShardModRPCHandler(shardNS,"presence",function(id,...)
     local travel=G.TheWorld and G.TheWorld.components.wicker_shard_travel
     if travel then travel:Hear(id,...) end
+end)
+AddShardModRPCHandler(shardNS,"parcel",function(id,...)
+    local travel=G.TheWorld and G.TheWorld.components.wicker_shard_travel
+    if travel then travel:Delivered(id,...) end
 end)
 -- Only the shard that validated possession of the Guide can send this RPC.
 -- Ground casts and material handovers still run beside their actual targets.
@@ -261,6 +276,8 @@ AddSimPostInit(function()
         require("wicker_light_gear").Watch(actor)
         -- With no client nearby the engine otherwise suspends entity updates.
         actor.entity:SetCanSleep(false)
+        local Carried=require("wicker_carried")
+        actor:DoPeriodicTask(Carried.EVERY,Carried.Update)
         local refreshAudience=gateReplication(actor, world)
         -- The stock prefab installs these in its native setowner handler.
         -- Attach the input components without assigning a client to the entity.
@@ -282,6 +299,13 @@ AddSimPostInit(function()
             survivor.record,survivor.worldEntities,survivor.pendingRefs=record,nil,nil
         end
         local restored = survivor:Attach(actor)
+        if restored and record and travel.trip and travel.trip.kind=="bulbs" then
+            -- Register the restored native emitter before the delayed brain
+            -- startup. The normal LightWatcher still measures the result.
+            local light=require("wicker_equipped_light")
+            light.Attach(actor)
+            light.Sync(actor,true)
+        end
         CraftPermission.Attach(survivor,actor)
         if not restored then
             if point then ritualActor,ritualPosition=actor,point end
@@ -309,7 +333,9 @@ AddSimPostInit(function()
         SendModRPCToShard(GetShardModRPC(shardNS,"presence"),id,...)
     end,Ritual.Dismiss,function(point,accepted)
         return Ritual.ResolveRequest(world,point,accepted)
-    end,Ritual.GroundBurn)
+    end,Ritual.GroundBurn,function(id,...)
+        SendModRPCToShard(GetShardModRPC(shardNS,"parcel"),id,...)
+    end)
     world:DoTaskInTime(2,function()
         travel.initialReady=true
         if not travel:OwnsPlayer() then return end

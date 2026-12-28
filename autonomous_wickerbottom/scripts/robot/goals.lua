@@ -68,17 +68,17 @@ local needs={self_meal=true,prepare_survival=true,season_gear=true,repair_gear=t
 local localJobs={
     close_pen="gate closed",feed_beefalo="animal fed",care_beefalo="training step settled",
     farm="plot serviced",tend="plant tended",fertilize_field="soil deficit resolved",
-    fertilize_transplant="plant restored",recover_pot="pot cleared",collect_dishes="cooked dish collected",
+    fertilize_transplant="plant restored",recover_pot="pot cleared",collect_dishes="cooked dish collected",cook_ahead="dish started for the ice box",
     food_storage="food preserved",store="cargo deposited",return_home="within home range",
-    recover_stolen="item restored",equip_backpack="pack equipped",timber_cleanup="site cleared",
-    plow_field="farm tile opened",explore_frontier="new ground seen",settle_base="base structure placed",
+    recover_stolen="item restored",burn_corpse="corpse burned",storm_cover="under the rod",equip_backpack="pack equipped",timber_cleanup="site cleared",
+    plow_field="farm tile opened",plant_trees="tree planted",explore_frontier="new ground seen",settle_base="base structure placed",
     harvest_book="book-grown crop collected",tidy_ground="home drop stowed",
     dragonpie="harvest processed",prepare_walking_cane="free hand equipped",spider_hunt="hunting supplies collected",craft_goal="goal item made",
 }
 local observed={close_pen="pen",feed_beefalo="cow",care_beefalo="beefaloCare",farm="field",
     tend="plant",fertilize_field="field",fertilize_transplant="transplantFeed",recover_pot="partialPot",
-    collect_dishes="kitchen",food_storage="foodStorage",store="surplus",recover_stolen="stolen",
-    equip_backpack="backpack",timber_cleanup="timber",plow_field="fieldExpansionPlan",settle_base="settlePlan",explore_frontier="explore",harvest_book="bookHarvest",tidy_ground="litter",
+    collect_dishes="kitchen",cook_ahead="cookAhead",food_storage="foodStorage",store="surplus",recover_stolen="stolen",burn_corpse="corpse",storm_cover="storm",
+    equip_backpack="backpack",timber_cleanup="timber",plow_field="fieldExpansionPlan",plant_trees="woodlotPlan",settle_base="settlePlan",explore_frontier="explore",harvest_book="bookHarvest",tidy_ground="litter",
     dragonpie="dragonpie",prepare_walking_cane="walkingCane",spider_hunt="spiderHunt",craft_goal="craftGoalPlan"}
 local material={resume_drop=true,CHOP=true,MINE=true,DIG=true,light=true,pick=true,pickup=true}
 -- A forecast may serve only a deficit it actually covers. A nearby
@@ -147,6 +147,7 @@ function Goals.For(s,id,t,reason)
     end
     if id=="bulb_expedition" then
         if t.tripActive then return request("local","return cargo","home delivery") end
+        if t.draft and t.draft.lighting then return request("survival","light","refill stock restored",t.draft.goal) end
         -- E11: a round trip a mission travel step asked for.
         if t.draft and t.draft.mission then return request("mission",reason,"cave trip returned") end
         return Goals.Stock(s,"lightbulb") or s.requiredLight and request("survival","light","fuel available")

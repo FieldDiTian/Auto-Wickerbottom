@@ -116,6 +116,12 @@ TheWorld.components.wicker_survivor.machine.pending=nil
 assert(Control.Idle(actor,torch),"real daylight releases a lit torch on the first check")
 TheWorld.state.isday=false
 assert(settle(lantern),"daylight needs no guard")
+world.daylight=false;world.fixed=true
+now=now+Control.LASTING
+assert(settle(lantern))
+Control.Request(actor,nil,actor:GetPosition())
+assert(not Control.Idle(actor,lantern),"an immediately completed request cannot inherit old idle time")
+assert(settle(lantern),"a stable outside light can release the lamp again")
 world.daylight=false
 
 -- Swapping worn light for other gear: playtest/unit/rain_refuge.lua.

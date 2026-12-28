@@ -206,6 +206,8 @@ function Search.Signature(tree)
     table.sort(ids)
     return table.concat(parts,";").."#"..table.concat(ids,";")
 end
+Search.WIDE,Search.STANDS={supply=4},20
+Search.lastFound=setmetatable({},{__mode="k"})
 function Search.Plan(cache,key,tree,model)
     local signature=Search.Signature(tree).."@"..tostring(model and model.enabled)
     -- A changed learned failure rate can change the optimum even when all
@@ -226,7 +228,8 @@ function Search.Plan(cache,key,tree,model)
     if not pending or pending.signature~=signature then
         pending={signature=signature,search=Search.New(tree,model)}
     end
-    local plan=Search.Resume(pending.search)
+    local wide=Search.WIDE[key] or 1
+    local plan=Search.Resume(pending.search,Search.checks*wide,Search.expansions*wide)
     if plan.status=="found" and cache[key]==pending then
         local state=tree.state
         for _,id in ipairs(plan.path) do
@@ -238,6 +241,27 @@ function Search.Plan(cache,key,tree,model)
         end
     end
     cache[key]=plan.status=="budget" and not plan.capped and pending or nil
+    -- Every step she takes changes the distances and starts the search over.
+    -- Walking about at her other work she never had a road to the wood for two
+    -- frames together, and the chore was passed over all day (SV1). The last
+    -- answer stands for a while if it still leads to the goal from here.
+    if Search.WIDE[key] and GetTime then
+        local last=Search.lastFound[cache]
+        if not last then last={};Search.lastFound[cache]=last end
+        if plan.status=="found" then last[key]={path=plan.path,at=GetTime()}
+        elseif plan.status=="budget" and not plan.capped and last[key] and GetTime()-last[key].at<Search.STANDS then
+            local state,cost=tree.state,0
+            for _,id in ipairs(last[key].path) do
+                local rule=tree.byID[id]
+                state=rule and T.Apply(state,rule)
+                if not state then break end
+                cost=cost+rule.seconds
+            end
+            if state and T.Meets(state,tree.goal) then
+                plan={status="found",path=last[key].path,cost=cost,expanded=plan.expanded}
+            end
+        end
+    end
     return plan,tree.steps[plan.path[1]],tree.byID[plan.path[1]]
 end
 return Search

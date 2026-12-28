@@ -54,13 +54,20 @@ local function portions(tree,h,s,alternatives,deficit,canCook,stat)
         if site then
             local source="source:portion/"..id
             tree.state.q[source]=1
-            edges[1]={rule=Rule.New("prepare/"..id,v.fire and site.prefab or name,v.fire and "COOK" or "FETCH",{
-                consume={[source]=1},produce={[serving]=1},seconds=v.eta or
+            if v.fire and v.box then
+                local pack="transit:ingredient/"..id
+                edges[1]={rule=Rule.New("withdraw/"..id,raw.prefab,"FETCH",{
+                    consume={[source]=1},produce={[pack]=1},seconds=v.fetch,
+                    verify="selected ingredient withdrawn"}),step={portion=v,entity=v.box}}
+                source=pack
+            end
+            edges[#edges+1]={rule=Rule.New("prepare/"..id,v.fire and site.prefab or name,v.fire and "COOK" or "FETCH",{
+                consume={[source]=1},produce={[serving]=1},seconds=v.eta and v.eta-(v.fetch or 0) or
                     1+math.sqrt(h.actor:GetDistanceSqToInst(site))/math.max(1,s.speed),
                 verify="edible serving actually in pack"}),step=step}
         else tree.state.q[serving]=1 end
-        local penalty=v.delivered and 0 or (v.fresh or 0)+8*math.max(0,1-v.gain/math.max(1,deficit))
-        if canCook and not v.delivered and not v.preferred and not (stat=="health" and v.prepared) then
+        local penalty=v.delivered and 0 or (v.fresh or 0)+8*math.max(0,1-(v.rank or v.gain)/math.max(1,deficit))
+        if canCook and not v.delivered and not v.preferred and not v.calms and not (stat=="health" and v.prepared) then
             penalty=penalty+ (v.fire and 100 or v.prepared and 85 or 110)
         end
         edges[#edges+1]={rule=Rule.New("consume/"..id,name,"EAT",{consume={[serving]=1},produce=tree.goal,
@@ -117,41 +124,28 @@ function Nutrition.Plan(h,s,stat,rows,left,pots,requests,seconds,prepare,cookSec
             local count=projection.eggs
             local projected=solver.Copy(rows)
             if count>0 then projected.bird_egg=rows.bird_egg or {name="bird_egg",fresh=1,worth=9} end
-            local alternatives={}
+            -- One personal meal consumes one bill. Compare the cheapest
+            -- legal bill for each pot and payment, not the Cartesian product
+            -- of every accepted mix and every stove. Multi-pot orders use
+            -- the separate menu planner, which must retain other bills.
             for _,pot in ipairs(pots) do
-                local style=pot.prefab.."/"..tostring(pot.components.stewer.keepspoilage)
-                local opts=alternatives[style]
                 local req=count==0 and prepare(request,pot,rows) or request
-                if not opts then
-                    local status
-                    -- One registered product, wholly carried ingredients
-                    -- and identical spoilage rules leave only bill price.
-                    -- A cheapest legal bill dominates the dearer ones here.
-                    local registry=require("cooking").recipes[pot.prefab]
-                    local uniform=not exchange and not pot.components.stewer.keepspoilage
-                        and registry and next(registry) and not next(registry,next(registry))
-                    if uniform then
-                        for name,n in pairs(left) do
-                            if (carried[name] or 0)<n or s.world.expiry["bag:"..name] then uniform=false;break end
-                        end
-                    end
-                    opts,status=solver.Options(projected,projection.stock,pot.prefab,req,uniform)
-                    if status=="pending" then return nil,nil,"budget" end
-                    alternatives[style]=opts
+                local travel=math.sqrt(h.actor:GetDistanceSqToInst(pot))/math.max(1,s.speed)
+                local function accepts(outcomes,names,price)
+                    local extra=math.max(0,(solver.Need(names).bird_egg or 0)-(left.bird_egg or 0))
+                    return extra==count and cookSeconds(pot,outcomes)+travel+extra*5+(request.dish and 10 or 0)<seconds
+                        and req.accept(outcomes,names,price)
                 end
-                for _,option in ipairs(opts) do
-                    local names,need=option.names,option.need
-                    local key=pot.GUID.."/"..table.concat(names,"/")
-                    local extra=math.max(0,(need.bird_egg or 0)-(left.bird_egg or 0))
-                    local cooking=cookSeconds(pot,option.outcomes)
-                    local travel=math.sqrt(h.actor:GetDistanceSqToInst(pot))/math.max(1,s.speed)
-                    if not seen[key] and extra==count and cooking+travel+extra*5+(request.dish and 10 or 0)<seconds then
-                        seen[key]=true
-                        local competing=require("wicker_recipe_oracle").Predicted(pot.prefab,names)
-                        local product=#competing==1 and competing[1].product or "accepted_"..stat
-                        batches[#batches+1]={pot=pot,guid=pot.GUID,batch=names,need=need,request=req,
-                            product=product,competition=competing,price=option.price,seconds=cooking+travel,exchange=extra}
-                    end
+                local names,price,outcomes=solver.Batch(projected,projection.stock,pot.prefab,
+                    {pins=req.pins,accept=accepts})
+                if price=="pending" then return nil,nil,"budget" end
+                local key=names and pot.GUID.."/"..table.concat(names,"/")
+                if key and not seen[key] then
+                    seen[key]=true
+                    local competing=require("wicker_recipe_oracle").Predicted(pot.prefab,names)
+                    local product=#competing==1 and competing[1].product or "accepted_"..stat
+                    batches[#batches+1]={pot=pot,guid=pot.GUID,batch=names,need=solver.Need(names),request=req,
+                        product=product,competition=competing,price=price,seconds=cookSeconds(pot,outcomes)+travel,exchange=count}
                 end
             end
         end
@@ -230,11 +224,12 @@ function Nutrition.Servings(h,s,stat,rows)
     local gain,fresh,delivery=0,math.huge,false
     for _,row in ipairs(rows) do
         if row.delivered then delivery=true end
-        if row.gain>gain then gain,fresh=row.gain,row.fresh
-        elseif row.gain==gain then fresh=math.min(fresh,row.fresh) end
+        local rank=row.rank or row.gain
+        if rank>gain then gain,fresh=rank,row.fresh
+        elseif rank==gain then fresh=math.min(fresh,row.fresh) end
     end
     for _,row in ipairs(rows) do
-        if delivery and row.delivered or not delivery and row.gain==gain and row.fresh==fresh then
+        if delivery and row.delivered or not delivery and (row.rank or row.gain)==gain and row.fresh==fresh then
             local source=row.item or row.pot
             local id=tostring(source.GUID)
             local dish=row.dish or source.prefab

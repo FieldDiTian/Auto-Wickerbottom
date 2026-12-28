@@ -14,7 +14,10 @@ local storageRoute=Inventory.StorageRoute
 local accessCost=Inventory.AccessCost
 local Ground=require("wicker_ground_storage")
 local function destination(h,item,count,options)
-    if Ground.Wants(item) then return end
+    -- Gear lies in piles by the hearth, except what a summer wildfire could
+    -- start on. A watering can went down to free a slot and was picked up again
+    -- as tinder, 291 times over (SV1, winter day 269).
+    if Ground.Wants(item) and not (TheWorld.state and TheWorld.state.issummer and item.components.burnable) then return end
     return Inventory.Destination(h,item,count,nil,options)
 end
 
@@ -39,7 +42,7 @@ local function candidates(h,known,mode)
         holding=math.min(transfer.count,math.max(0,n-transfer.base))
     end
     local keep={}
-    local stagingStone
+    local stagingStone,opening
     local tidy=mode=="tidy"
     local stored={}
     if tidy then
@@ -65,6 +68,11 @@ local function candidates(h,known,mode)
             and (r.id=="rock_avocado_fruit" or r.id=="rock_avocado_fruit_ripe" and require("wicker_saltbox").Useful(h,item)) then
             if stagingStone==nil then stagingStone=require("wicker_stone_fruit").Staging(h,incoming) end
             if stagingStone then r.keep=r.n end
+        end
+        if r.id=="rock_avocado_fruit" and not incoming then
+            if opening==nil then opening=require("wicker_stone_fruit").Opening(h,h.materialHome) end
+            local kept=math.min(opening,r.n)
+            r.keep,opening=math.max(r.keep,kept),opening-kept
         end
         local knownStock=known[r.id] or preservedFood(item) or item:HasTag("preparedfood") or h:target(r.id,0)>0 or h:reserved(r.id)>0
         local duplicate=(item.components.tool or item.components.equippable) and r.keep==0
@@ -208,6 +216,175 @@ function Storage.Signature(h)
     return hash
 end
 
+-- Nothing at home would take it. With every slot full of rot, manure and stone
+-- fruit she could neither open a fruit nor fetch a banana, and starved beside
+-- both in five days of standing still (E05). Junk goes on the ground.
+local JUNK={spoiled_food=1,poop=2,rocks=3,ash=4,flint=5,nitre=6}
+-- Hungrier still, goods she can pick up again go down too. She starved with 80
+-- stone fruit in a pack whose every slot was taken by twigs, husks and the
+-- fruit: no room for the flesh, so none was opened (E05). The fruit first, as
+-- it is opened on the ground.
+local SPARE={rock_avocado_fruit=11,twigs=12,cutgrass=13,lunarplant_husk=14,silk=15,log=16}
+Storage.SPARE_AT=.4
+-- Charcoal, gold and three suits filled the pack, the chests were full too, and
+-- she starved in a day and a half at full health beside 250 seeds (E05). Any
+-- stack of plain material can lie on the ground for the length of a meal.
+-- Gold and charcoal are food in the game, for others: only what she eats stays.
+local function material(actor,v)
+    local c=v.components
+    local eater=actor.components.eater
+    if not c.stackable or c.equippable or c.edible and (not eater or eater:PrefersToEat(v)) or c.healer or c.container or v:HasTag("irreplaceable") then return end
+    return 20
+end
+-- Two flint picked up to make the pickaxe that opens stone fruit were the
+-- first junk to go, and the fruit had her pick them up again: two days of it,
+-- until she starved to no sanity at all (E05). A whole set of parts is not
+-- junk: the tool made of it gives the slot back. Nor is half a set, with the
+-- rest at home: her last slot held the twigs, they went down for the flint and
+-- came up again every second, and she starved beside 1717 fruit (SV1).
+local function toolParts(actor,h)
+    local inv,builder=actor.components.inventory,actor.components.builder
+    if not GetValidRecipe or not inv.Has or not builder then return {} end
+    local hand=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
+    local function mines(v) return v and v.components.tool and v.components.tool:CanDoAction(ACTIONS.MINE) end
+    if mines(hand) or inv:FindItem(mines) then return {} end
+    local parts,fewest={},nil
+    for _,name in ipairs({"pickaxe","goldenpickaxe"}) do
+        local recipe,mine,missing=GetValidRecipe(name),{},0
+        for _,i in ipairs(recipe and recipe.ingredients or {}) do
+            local n=math.max(1,RoundBiasedUp(i.amount*(builder.ingredientmod or 1)))
+            if not inv:Has(i.type,n) then
+                if not h.counts or (h:counts()[i.type] or 0)<n then mine={} break end
+                missing=missing+1
+            end
+            mine[#mine+1]=i.type
+        end
+        for _,part in ipairs(mine) do parts[part]=true end
+        if #mine>0 and (not fewest or missing<fewest) then fewest=missing end
+    end
+    return parts,fewest
+end
+-- Each part she has yet to fetch needs a slot of its own. With one free slot
+-- the plan for the pickaxe had no solution, and nothing said why: two days
+-- without a meal beside 1717 stone fruit (SV1).
+function Storage.PickRoom(h)
+    if not h.counts or (h:counts().rock_avocado_fruit or 0)<=0 then return end
+    local _,missing=toolParts(h.actor,h)
+    return missing and missing>1 and missing or nil
+end
+-- What made room for a meal stays down that long. Tidying, the field and the
+-- fruit each picked it up again at once, and the meal never came (SV1).
+local PUT_DOWN=120
+local function putDown(h,v) if h.retry then h.retry[v]=GetTime()+PUT_DOWN end end
+function Storage.Jettison(h,slots)
+    local actor=h.actor
+    local inv=actor.components.inventory
+    local hunger=actor.components.hunger
+    local function tight() return inv:IsFull() or slots~=nil and Storage.FreeSlots(actor)<slots end
+    if not h.point or not inv.IsFull or not tight() or not hunger or hunger:GetPercent()>=.6 then return false end
+    local worst,rank
+    local desperate=hunger:GetPercent()<Storage.SPARE_AT
+    local parts=toolParts(actor,h)
+    for _,v in pairs(inv.itemslots or {}) do
+        local n=not parts[v.prefab] and (h:reserved(v.prefab)==0 and JUNK[v.prefab] or desperate and (SPARE[v.prefab] or material(actor,v)))
+        if n and not v.components.inventoryitem.islockedinslot and (not rank or n<rank) then worst,rank=v,n end
+    end
+    if not worst then return false end
+    putDown(h,worst)
+    return h:point(actor:GetPosition(),worst,ACTIONS.DROP,function() return worst:IsValid() and tight() end,
+        function() return not worst:IsValid() or worst.components.inventoryitem:GetGrandOwner()~=actor end,"DROP_JUNK")
+end
+
+-- Three weapons, two suits, three hats and the garden tools, each held for its
+-- own reason, filled every slot. At dusk 58 grass and 192 twigs lay in the
+-- chest beside her with no room for either, and she died in the dark (winter,
+-- day 307). With no room for what makes light, a piece she can do without
+-- tonight waits on the ground at home.
+local TONIGHT={minifan=1,deserthat=1,goggleshat=1,strawhat=1,watermelonhat=1,wateringcan=2,premiumwateringcan=2,
+    farm_hoe=3,golden_farm_hoe=3,farm_plow_item=3,sewing_kit=4,razor=4,bugnet=4,fishingrod=4,shovel=5,goldenshovel=5,shovel_lunarplant=5,hammer=5}
+-- Full of the morning's crops, she found no room for a lance with a Deerclops
+-- 70 off, gave up, and went out to it with bare hands (SV1). For that, crops
+-- and stacks may lie by the hearth. Arms, suits and a fire's makings stay.
+local KEEP={log=true,cutgrass=true,twigs=true,boards=true,healingsalve=true,bandage=true}
+-- So do the parts of what is being made: `parts` names them.
+local function forArms(h,v,parts)
+    local c=v.components
+    if type(parts)=="table" and parts[v.prefab] then return end
+    if not c.stackable or c.equippable or c.healer or c.container or KEEP[v.prefab] then return end
+    return 20+(c.edible and 5 or 0)+(h:reserved(v.prefab)>0 and 10 or 0)
+end
+-- `keep`: what the room is being made for.
+function Storage.ShedGear(h,needed,what,slots,arming,keep)
+    local actor=h.actor
+    local inv=actor.components.inventory
+    local function tight() return inv:IsFull() or slots~=nil and Storage.FreeSlots(actor)<slots end
+    if not h.point or not inv.IsFull or not tight() or not needed() then return false end
+    local arms,suits,helms,torches={},{},{},{}
+    local worst,rank
+    local function offer(v,n) if not rank or n<rank then worst,rank=v,n end end
+    local parts=toolParts(actor,h)
+    for _,v in pairs(inv.itemslots or {}) do
+        local c=v.components
+        if not c.inventoryitem.islockedinslot and not v:HasTag("irreplaceable") and not (keep and keep[v.prefab]) then
+            local junk=not parts[v.prefab] and h:reserved(v.prefab)==0 and JUNK[v.prefab]
+            if junk then offer(v,junk/10) end
+            if v.prefab=="torch" then torches[#torches+1]=v end
+            if arming and forArms(h,v,arming) then offer(v,forArms(h,v,arming)) end
+            local n=TONIGHT[v.prefab] or (c.oar or v.prefab:find("^handpillow_")) and 2
+            local eyes=v:HasTag("goggles") and (require("wicker_season_gear").InStorm(actor) or require("wicker_season_gear").StormAbout())
+            if n and not eyes and not (n==1 and TheWorld.state.issummer) then offer(v,5+n)
+            elseif c.weapon and not c.tool and not c.fueled and not c.stackable and c.equippable then arms[#arms+1]=v
+            elseif c.armor and c.equippable then
+                local pile=c.equippable.equipslot==EQUIPSLOTS.HEAD and helms or suits
+                pile[#pile+1]=v
+            end
+        end
+    end
+    -- One weapon and one suit stay with her; the weakest of the rest goes.
+    local function spare(pile,value,n)
+        if #pile<2 then return end
+        table.sort(pile,function(a,b) return value(a)<value(b) end)
+        offer(pile[1],n)
+    end
+    -- Four torches and three helmets held the slots the sword needed (SV1).
+    if arming then
+        local function left(v) return v.components.fueled and v.components.fueled.currentfuel or 0 end
+        table.sort(torches,function(a,b) return left(a)<left(b) end)
+        if #torches>2 then offer(torches[1],18) end
+        spare(helms,function(v) return v.components.armor.condition or 0 end,19)
+    else
+    spare(arms,function(v) return type(v.components.weapon.damage)=="number" and v.components.weapon.damage or 0 end,11)
+    spare(suits,function(v) return v.components.armor.condition or 0 end,12)
+    spare(helms,function(v) return v.components.armor.condition or 0 end,12)
+    end
+    if not worst then return false end
+    print(string.format("[Wickerbot] SHED_GEAR %s for %s",worst.prefab,what or "light"))
+    putDown(h,worst)
+    return h:point(actor:GetPosition(),worst,ACTIONS.DROP,function() return worst:IsValid() and tight() and needed() end,
+        function() return not worst:IsValid() or worst.components.inventoryitem:GetGrandOwner()~=actor end,"SHED_GEAR")
+end
+
+-- With a full pack the game leaves the last pickup on the cursor. It then
+-- rejects every action that uses a held tool, without giving a reason. Put the
+-- item away before the next action, trading the worst junk stack for it.
+function Storage.ClearCursor(actor,using)
+    local inv=actor.components.inventory
+    local item=inv and inv.GetActiveItem and inv:GetActiveItem()
+    if not item or item==using then return false end
+    local dropped
+    if inv.IsFull and inv:IsFull() and not JUNK[item.prefab] then
+        local worst,rank
+        for _,v in pairs(inv.itemslots or {}) do
+            local n=JUNK[v.prefab]
+            if n and v~=using and not v.components.inventoryitem.islockedinslot and (not rank or n<rank) then worst,rank=v,n end
+        end
+        if worst then dropped=worst.prefab;inv:DropItem(worst,true) end
+    end
+    inv:ReturnActiveItem()
+    print("[Wickerbot] CURSOR cleared item="..tostring(item.prefab).." dropped="..tostring(dropped))
+    return true
+end
+
 function Storage.Deposit(h,known,mode)
     local context=h.context
     local choices=context and context.world and {}
@@ -217,7 +394,10 @@ function Storage.Deposit(h,known,mode)
         plan,status=require("robot/haul").Store(h,h.context,choices)
         if status=="budget" then return "continue" end
     end
-    if not plan then return false,"no shared storage can accept pack surplus",8,"storage" end
+    if not plan then
+        if Storage.Jettison(h) then return true end
+        return false,"no shared storage can accept pack surplus",8,"storage"
+    end
     local item,store,src,slot=plan.item,plan.entity,plan.source,plan.slot
     if plan.book then
         return require("wicker_book_shelf").Work(h,h.context or {home=h.materialHome},plan)

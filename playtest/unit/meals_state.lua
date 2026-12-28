@@ -167,6 +167,19 @@ h.reserves.fruit=3
 assert(not h.later())
 h.delay=false
 assert(not Meals.Work(h))
+-- Ice is worth 2 hunger and the walk to it as much: not until she starves.
+do
+    h=setup(60)
+    local worth=2
+    local cube=ingredient("ice",4,.9)
+    Recipes.ingredients.ice=nil
+    cube.components.edible={GetHunger=function() return worth end,GetHealth=function() return 0 end,GetSanity=function() return 0 end}
+    h.chest.components.container:put(cube)
+    h.lastTarget=nil
+    Meals.Work(h);assert(h.lastTarget~=h.chest,"no trip for two hunger")
+    worth=12
+    Meals.Work(h);assert(h.lastTarget==h.chest,"a real bite is fetched")
+end
 -- A pot someone else is using is skipped.
 h=setup()
 inv=h.actor.components.inventory
@@ -221,6 +234,43 @@ for i=1,9 do inv:put(ingredient("b"..i,4,.95)) end
 nextFrame()
 baseline=tested
 assert(Meals.Work(h) and cooked=="wilting,wilting,wilting,wilting" and tested-baseline<10)
+-- A personal meal only needs one workable bill for each pot and trade.
+-- A stocked fridge with thousands of acceptable mixtures used to stall
+-- the server before the first withdrawal (plant-demon day 161).
+do
+    Recipes.recipes.cookpot={}
+    recipe("ordinary",function(_,names) return not names.bitter end,25)
+    recipe("rejected",function(_,names) return names.bitter~=nil end,0)
+    local full=setup()
+    local fridge=full.chest.components.container
+    fridge:put(ingredient("bitter",1,.1))
+    fridge:put(ingredient("oldfruit",4,.3))
+    for i=1,14 do fridge:put(ingredient("extra"..i,4,.98)) end
+    nextFrame()
+    local start=tested
+    local acted,reason=Meals.Work(full)
+    assert(acted,reason)
+    assert(tested-start<Solver.BUDGET and full.lastMealSearch.methods==#full.nearby)
+    assert(full.actor.components.inventory:Has("oldfruit",4))
+    assert(not full.actor.components.inventory:Has("bitter",1))
+    -- Price order cannot hide the next feasible bill when the cheapest
+    -- dish would still be cooking at starvation.
+    Recipes.recipes.cookpot={}
+    recipe("slow",function(_,names) return names.slowfruit~=nil end,25)
+    Recipes.recipes.cookpot.slow.cooktime=200
+    recipe("ordinary",function(_,names) return names.quickfruit==4 end,25)
+    local short=setup()
+    local box=short.chest.components.container
+    box:put(ingredient("slowfruit",4,.3))
+    box:put(ingredient("quickfruit",4,.98))
+    nextFrame()
+    assert(Meals.Work(short))
+    assert(short.actor.components.inventory:Has("quickfruit",4))
+    assert(not short.actor.components.inventory:Has("slowfruit",1))
+end
+Recipes.recipes.cookpot={}
+recipe("ordinary",function(_,names) return names.wilting==4 end,25)
+nextFrame()
 -- A custom cooker may retain ingredient spoilage. Recheck the actual slots
 -- after movement and return the batch when it cannot feed Wickerbottom.
 h=setup()
@@ -355,3 +405,4 @@ Meals.Task(owner,"selected",{id="survive_pursuit",tier=5},"pursuit")
 at(180); p.components.stewer.phase="done"; assert(p.components.stewer:Harvest(h.actor))
 assert(delayed.disrupted)
 print("PASS stack merging and emergency interruption")
+

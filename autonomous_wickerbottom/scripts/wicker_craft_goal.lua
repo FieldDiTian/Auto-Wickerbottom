@@ -21,6 +21,8 @@ local function owns(h,name)
     if h.strategyAgenda and h.strategyAgenda.hunt and (name=="spear" or name=="armorwood") then
         return require("wicker_spider_hunt").Supply(h,name)~=nil
     end
+    local rain=require("wicker_rain_kit").Owns(h,name)
+    if rain~=nil then return rain end
     return h:held(name)~=nil or (h:counts()[name] or 0)>0
 end
 
@@ -62,6 +64,10 @@ function Goal.Observe(h,s)
     local g=Goal.Current(h)
     if not g then return end
     if s.danger or s.playerOrder or s.moveOrder then return end
+    -- She walked between the chests and the fire for four nights to make a
+    -- thermal stone, and her mind went from 75 to 10 (E05). It waits for day.
+    local mind=h.actor.components.sanity
+    if TheWorld.state and TheWorld.state.isnight and mind and mind.GetPercent and mind:GetPercent()<.6 then return nil,g.name..": waiting for daylight" end
     local counts=h:counts()
     local short,any=CraftGoal.Short(g.needs,counts)
     local K=require("wicker_knowledge")
@@ -77,8 +83,13 @@ end
 
 function Goal.Work(h,plan)
     local name=plan.name
+    local g=Goal.Current(h)
+    if g and g.name==name then h.craftHold={at=GetTime(),needs=g.needs} end
     Goal.Forget(h)
-    return require("wicker_knowledge").Craft(h,name,false,function() return not owns(h,name) end)
+    return require("wicker_knowledge").Craft(h,name,false,function()
+        require("wicker_rain_kit").Forget(h)
+        return not owns(h,name)
+    end)
 end
 
 return Goal

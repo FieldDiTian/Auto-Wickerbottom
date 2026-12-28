@@ -36,6 +36,18 @@ assert(not byID.harvest.continues,"with its target replaced the held chore is no
 assert(plan.eligible(byID.harvest)==true,"the held chore itself may go on")
 local ok,why=plan.eligible(byID.resources)
 assert(not ok and why=="not_prerequisite","other chores still wait for the held one")
+-- An idle-time chore (fertilizing) that got interrupted held everything back
+-- and was barred by its own rank: no harvest for 25 days (E05).
+held={id="fertilize_transplant",chore=true,tier=1,confirmed=1,binding={guid=1}}
+m.paused={fertilize_transplant=held}
+ranked,byID=options()
+ranked[3]={id="fertilize_transplant",tier=1,priority=-1,urgency=20,eta=9,binding={guid=2}}
+ranked[4]={id="idle_other",tier=1,priority=-1,urgency=20,eta=9}
+byID.fertilize_transplant,byID.idle_other=ranked[3],ranked[4]
+plan=Planning.Sequence(brain,{home={x=0,z=0}},1,ranked,byID)
+assert(byID.fertilize_transplant.priority<0 and plan.eligible(byID.fertilize_transplant)==true,"the chore that holds the worker can be done and let go")
+ok,why=plan.eligible(byID.idle_other)
+assert(not ok)
 -- Without a held chore nothing changes.
 held=nil
 ranked,byID=options()

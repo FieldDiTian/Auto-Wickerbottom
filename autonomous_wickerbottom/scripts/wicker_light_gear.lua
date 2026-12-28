@@ -24,15 +24,26 @@ local function fuel(item)
     return item and item.components and item.components.fueled
 end
 
--- Not burnt out. Gear without fuel (the Celestial Crown) is always usable.
-function Gear.Working(item)
+-- The crown's light is removed by the native sanity-delta callback.
+-- Check the prospective wearer even while it is still in a chest.
+function Gear.Working(item,actor)
+    if not Gear.Is(item) then return false end
+    if item.prefab=="alterguardianhat" then
+        local ii=item.components.inventoryitem
+        actor=actor or ii and ii.GetGrandOwner and ii:GetGrandOwner()
+        local sanity=actor and actor.components and actor.components.sanity
+        if sanity then
+            local threshold=TUNING.SANITY_BECOME_ENLIGHTENED_THRESH
+            return sanity:GetPercent()>threshold and sanity:GetPercentWithPenalty()>threshold
+        end
+    end
     local f=fuel(item)
-    return Gear.Is(item) and (not f or not f:IsEmpty())
+    return not f or not f:IsEmpty()
 end
 
 -- Seconds of light left at the current burn rate; gear without fuel lasts.
-function Gear.Seconds(item)
-    if not Gear.Working(item) then return 0 end
+function Gear.Seconds(item,actor)
+    if not Gear.Working(item,actor) then return 0 end
     local f=fuel(item)
     if not f then return math.huge end
     local rate=f.rate*(f.rate_modifiers and f.rate_modifiers:Get() or 1)

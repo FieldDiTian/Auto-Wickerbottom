@@ -18,8 +18,8 @@ end
 local function fueled(i)
     return valid(i) and i.prefab=="thurible" and i.components.fueled and not i.components.fueled:IsEmpty()
 end
-function Worm.Discover(a)
-    for _,i in ipairs(nearby(a)) do
+function Worm.Discover(a,dirt)
+    for _,i in ipairs(dirt or nearby(a)) do
         local v=i.worm
         if Worm.Linked(i,v) and not v.components.health:IsDead() and v.components.combat.target==a then
             local inv=a.components.inventory

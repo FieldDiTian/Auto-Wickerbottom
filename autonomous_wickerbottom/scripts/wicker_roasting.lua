@@ -34,6 +34,10 @@ local function freshness(item)
     return p and p:GetPercent() or 1
 end
 
+local function cookedFreshness(fresh)
+    return .5+.5*fresh
+end
+
 local function amount(actor,item,stat)
     local meals=require("wicker_food_policy")
     if not (stat=="sanity" and meals.SanityFood(actor,item) or meals.SafeFood(actor,item)) then return 0 end
@@ -41,30 +45,45 @@ local function amount(actor,item,stat)
     return stat=="health" and e:GetHealth(actor) or stat=="sanity" and e:GetSanity(actor) or e:GetHunger(actor)
 end
 
-local function pickIngredient(h,stat,deficit,rows)
+-- The decision context is gone by the time an action checks itself. A
+-- drumstick chosen from the ice box then looked unwanted, and she turned back
+-- after one step, ten times a day (E05): the check says it is after a chest.
+local function pickIngredient(h,stat,deficit,rows,stores)
     local actor,meals=h.actor,require("wicker_food_policy")
-    local candidates,loose={},{}
+    local candidates,loose,stored={},{},{}
     local counts={}
     h:eachStock(function(item,own)
         if not item.components.inventoryitem.islockedinslot then
             local stack=item.components.stackable
             counts[item.prefab]=(counts[item.prefab] or 0)+(stack and stack:StackSize() or 1)
-            if own and h:available(item) and item.components.edible then loose[#loose+1]=item end
+            if h:available(item) and item.components.edible then
+                if own then loose[#loose+1]=item
+                elseif stat=="hunger" and (stores or h.context and h.context.world) and item.components.cookable then
+                    local box=item.components.inventoryitem.owner
+                    if box and box.components.container and h:available(box)
+                        and actor.components.inventory:CanAcceptCount(item,1)>0 then
+                        stored[item]=box
+                        loose[#loose+1]=item
+                    end
+                end
+            end
         end
-    end)
+    end,true)
     local direct=0
     for _,item in ipairs(loose) do
-        if counts[item.prefab]>Spend.Hold(h,item.prefab) then
+        local box=stored[item]
+        if counts[item.prefab]>Spend.Hold(h,item.prefab)
+            and not (box and actor.components.inventory:Has(item.prefab,1)) then
             local raw=amount(actor,item,stat)
             if raw>0 and not item.components.cookable then return end -- eat a usable ready item first
-            direct=math.max(direct,math.min(deficit,raw))
+            if not box then direct=math.max(direct,math.min(deficit,raw)) end
             local id,recipe=projected(item)
             if id and ((counts[id] or 0)+1)>h:reserved(id) then
                 local fresh=freshness(item)
-                local g=meals.PredictedGain(actor,recipe,stat,.5+.5*fresh) or 0
+                local g=meals.PredictedGain(actor,recipe,stat,cookedFreshness(fresh)) or 0
                 local refused=h.refusedRoast and h.refusedRoast[id.."/"..stat]
-                if fresh>0 and g>0 and (not refused or refused<=GetTime()) then
-                    candidates[#candidates+1]={item=item,product=id,gain=math.min(deficit,g),fresh=fresh}
+                if fresh>0 and g>raw and (not refused or refused<=GetTime()) then
+                    candidates[#candidates+1]={item=item,box=box,product=id,gain=math.min(deficit,g),fresh=fresh}
                 end
             end
         end
@@ -79,7 +98,7 @@ local function pickIngredient(h,stat,deficit,rows)
         if v.gain<=direct then break end
         local stack=v.item.components.stackable
         local freesSlot=(not stack or stack:StackSize()==1) and v.item.components.inventoryitem.owner==actor
-        if freesSlot or h:canReceive(v.product) then
+        if freesSlot or v.box or h:canReceive(v.product) then
             first=first or v
             if not rows then return v,direct end
             rows[#rows+1]=v
@@ -88,7 +107,7 @@ local function pickIngredient(h,stat,deficit,rows)
     return first,direct
 end
 
-local function safeCooker(h,source,item,rawReady,detour)
+local function safeCooker(h,source,item,rawReady,detour,box)
     if not source:IsValid() or not h:available(source) or source.components.inventoryitem or source:HasTag("smolder")
         or not (source:HasTag("campfire") or source.prefab=="stafflight") then return end
     local actor,c=h.actor,source.components
@@ -97,11 +116,23 @@ local function safeCooker(h,source,item,rawReady,detour)
         or (c.burnable and not c.burnable:IsBurning()) or source._killed then return end
     local p,q=actor:GetPosition(),source:GetPosition()
     local distance=p:Dist(q)
-    local eta=distance/math.max(1,actor.components.locomotor:GetRunSpeed())+3+(detour or 0)
+    local speed=math.max(1,actor.components.locomotor:GetRunSpeed())
+    local fetch=0
+    if box then
+        local stop=box:GetPosition()
+        fetch=1+p:Dist(stop)/speed
+        if not require("wicker_dark").SafeApproach(actor,stop,fetch) then return end
+        distance=stop:Dist(q)
+        p=stop
+    end
+    local eta=fetch+distance/speed+3+(detour or 0)
     local perishable=item and item.components.perishable
     if perishable and perishable.perishremainingtime then
         local owner=item.components.inventoryitem.owner or actor
-        if perishable.perishremainingtime<=eta*require("wicker_perish").PerishRate(actor,item,owner) then return end
+        local rate=require("wicker_perish").PerishRate
+        local loss=box and fetch*rate(actor,item,owner)+(eta-fetch)*rate(actor,item,actor)
+            or eta*rate(actor,item,owner)
+        if perishable.perishremainingtime<=loss then return end
     end
     if c.fueled and (not c.fueled.consuming or c.fueled.currentfuel<=eta*c.fueled.rate*c.fueled.rate_modifiers:Get()) then return end
     if source.prefab=="stafflight" and (not c.timer or (c.timer:GetTimeLeft("extinguish") or 0)<=eta) then return end
@@ -110,7 +141,11 @@ local function safeCooker(h,source,item,rawReady,detour)
     if rawReady and untilStarving<eta+5 or untilStarving+actor.components.health.currenthealth/math.max(.001,hunger.hurtrate)<=eta+1 then return end
     local near=distance>1 and q+(p-q)*(1/distance) or p
     if not require("wicker_dark").SafeApproach(actor,near,eta) then return end
-    return distance
+    return distance,fetch
+end
+
+local function nearbyCookers(p)
+    return TheSim:FindEntities(p.x,0,p.z,20,{"cooker"},{"INLIMBO","burnt","outofreach"})
 end
 
 -- Check both legs before harvesting from a living plant. No preview item is
@@ -122,7 +157,7 @@ function Roast.AfterPickup(h,source,raw)
     local speed=math.max(1,actor.components.locomotor:GetRunSpeed())
     local dark=require("wicker_dark")
     local cold,delay
-    local fires=TheSim:FindEntities(p.x,0,p.z,20,{"cooker"},{"INLIMBO","burnt","outofreach"})
+    local fires=nearbyCookers(p)
     table.sort(fires,function(v,w) return q:Dist(v:GetPosition())<q:Dist(w:GetPosition()) end)
     for _,fire in ipairs(fires) do
         local f=fire:GetPosition()
@@ -172,43 +207,66 @@ function Roast.AfterPickup(h,source,raw)
     return cold,delay,cold~=nil
 end
 
-local function cooker(h,item,rawReady,visit)
+local function cooker(h,item,rawReady,visit,box,fires)
     local p=h.actor:GetPosition()
     local best,distance
     -- House:scan omits burning entities. Look specifically for real cooker
     -- components around the actor, even when the home anchor is elsewhere.
-    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,20,{"cooker"},{"INLIMBO","burnt","outofreach"})) do
-        local d=safeCooker(h,v,item,rawReady)
-        if d and visit then visit(v,d) end
+    for _,v in ipairs(fires or nearbyCookers(p)) do
+        local d,fetch=safeCooker(h,v,item,rawReady,nil,box)
+        if d and visit then visit(v,d,fetch) end
         if d and (not best or d<distance) then best,distance=v,d end
     end
     return best
 end
 
--- Raw monster meat costs 20 health and 15 sanity, cooked 3 and 10 for the
--- same hunger (meats.lua). Neither is a safe meal, so the ordinary roast
--- above never picks it. Before she is hungry enough to eat it raw, cook it
--- at a fire she can reach in time.
-local function milder(actor,item)
+-- Prefer a safe cooked product for the pantry, even between meals.
+-- Monster meat is damage mitigation at mealtime only, never reserves.
+local function milder(actor,item,reserve)
     local product=item.components.cookable and item.components.cookable.product
     local e=item.components.edible
-    if product~="cookedmonstermeat" or not e then return end
-    if e:GetHealth(actor)< -TUNING.HEALING_SMALL then return product end
+    if not e or not product then return end
+    if not reserve and product=="cookedmonstermeat" and e:GetHealth(actor)< -TUNING.HEALING_SMALL then
+        return product
+    end
+    if not meats[product] then return end
+    local policy=require("wicker_food_policy")
+    local _,recipe=projected(item)
+    if recipe and not policy.SafeFood(actor,item) and policy.PredictedGain(actor,recipe,"hunger",cookedFreshness(freshness(item))) then
+        return product
+    end
 end
 
-function Roast.Lessen(h)
+local function ingredient(h,reserve)
     local actor=h.actor
     local inv=actor.components.inventory
-    local item
+    local item,product
     h:eachStock(function(v,own)
-        if not item and own and v.components.inventoryitem and not v.components.inventoryitem.islockedinslot
-            and h:available(v) and milder(actor,v)~=nil then item=v end
+        local c=v.components
+        if item or not own or not c.inventoryitem or c.inventoryitem.islockedinslot or not h:available(v) then return end
+        local result=milder(actor,v,reserve)
+        if result and select(2,inv:Has(v.prefab,1))>Spend.Hold(h,v.prefab)
+            and (not c.stackable or c.stackable:StackSize()==1 or h:canReceive(result)) then
+            item,product=v,result
+        end
     end)
-    if not item or select(2,inv:Has(item.prefab,1))<=Spend.Hold(h,item.prefab) then return false end
-    if item.components.stackable and item.components.stackable:StackSize()>1
-        and not h:canReceive(milder(actor,item)) then return false end
-    local fire=cooker(h,item,true)
-    local raw,product=item.prefab,milder(actor,item)
+    return item,product
+end
+
+function Roast.Reserve(h)
+    if not require("wicker_strategy").Stocking(h) then return end
+    local item=ingredient(h,true)
+    local fire=item and cooker(h,item,true)
+    if fire then return {kind="roast",item=item,entity=fire,reason="roast food for the pantry"} end
+end
+
+function Roast.Lessen(h,plan)
+    local actor=h.actor
+    local inv=actor.components.inventory
+    local item,product=ingredient(h,plan)
+    if not item or plan and plan.item~=item then return false end
+    local raw=item.prefab
+    local fire=plan and plan.entity or cooker(h,item,true)
     if not fire then
         -- An urgent meal may justify relighting the existing home pit.
         -- Budget the approach and cooking before spending the fuel.
@@ -230,19 +288,22 @@ function Roast.Lessen(h)
     end
     local beforeRaw,beforeProduct
     return h:action(fire,ACTIONS.COOK,item,function()
-        if not item:IsValid() or select(2,inv:Has(raw,1))<=Spend.Hold(h,raw) or not safeCooker(h,fire,item,true) then return false end
+        if not item:IsValid() or not safeCooker(h,fire,item,true) or ingredient(h,plan)~=item then return false end
+        if plan and not require("wicker_strategy").Stocking(h) then return false end
         beforeRaw=select(2,inv:Has(raw,1))
         beforeProduct=select(2,inv:Has(product,1))
         return true
     end,function()
-        return select(2,inv:Has(raw,1))<beforeRaw and select(2,inv:Has(product,1))>beforeProduct
-    end,"ROAST_HARSH_FOOD")
+        if select(2,inv:Has(raw,1))>=beforeRaw or select(2,inv:Has(product,1))<=beforeProduct then return false end
+        h.pantryMemo=nil
+        return true
+    end,plan and "ROAST_RESERVE" or "ROAST_HARSH_FOOD")
 end
 
 function Roast.CanGather(h,item)
     local product,recipe=projected(item)
     if not product then return false end
-    local g=require("wicker_food_policy").PredictedGain(h.actor,recipe,"hunger",.5+.5*freshness(item)) or 0
+    local g=require("wicker_food_policy").PredictedGain(h.actor,recipe,"hunger",cookedFreshness(freshness(item))) or 0
     return g>0 and cooker(h,item,false)~=nil
 end
 
@@ -251,10 +312,16 @@ function Roast.SourceSignal(h)
     local sample=actor.components.inventory:FindItem(function(item)
         return item.components.cookable and not item.components.inventoryitem.islockedinslot and projected(item)~=nil
     end)
+    if not sample and h.context and h.context.world then
+        h:eachStock(function(v,held)
+            if not sample and not held and v.components.cookable and not v.components.inventoryitem.islockedinslot
+                and projected(v) then sample=v end
+        end,true)
+    end
     if not sample then return "" end
     local p=actor:GetPosition()
     local ids={}
-    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,20,{"cooker"},{"INLIMBO","burnt","outofreach"})) do
+    for _,v in ipairs(nearbyCookers(p)) do
         if safeCooker(h,v,sample,false) then ids[#ids+1]=v.GUID end
     end
     table.sort(ids)
@@ -268,14 +335,16 @@ function Roast.Work(h,stat,deficit,preferred,collect)
     local actor,fire=h.actor
     if s and s.world then
         local options={}
+        local fires=nearbyCookers(actor:GetPosition())
         for _,r in ipairs(rows) do
-            if not preferred or r.item==preferred.entity then
-                cooker(h,r.item,direct>0,function(v,d)
+            if not preferred or r.item==preferred.entity and r.box==preferred.box then
+                cooker(h,r.item,direct>0,function(v,d,fetch)
                     if not preferred or preferred.fire==v then
                         options[#options+1]={kind="roast",entity=r.item,item=r.item,fire=v,gain=r.gain,
-                            product=r.product,fresh=r.fresh,eta=3+d/math.max(1,s.speed)}
+                            source=r.box and "fetch",box=r.box,fetch=fetch,
+                            product=r.product,fresh=r.fresh,eta=fetch+3+d/math.max(1,s.speed)}
                     end
-                end)
+                end,r.box,fires)
             end
         end
         if collect then
@@ -283,7 +352,8 @@ function Roast.Work(h,stat,deficit,preferred,collect)
             return
         end
         local status
-        row,status=require("robot/recovery").Choose(h,s,"roast_"..stat,options)
+        if preferred then row=options[1]
+        else row,status=require("robot/recovery").Choose(h,s,"roast_"..stat,options) end
         if status=="budget" then return "continue" end
         fire=row and row.fire
     else fire=cooker(h,row.item,direct>0) end
@@ -293,14 +363,18 @@ function Roast.Work(h,stat,deficit,preferred,collect)
     local function valid()
         if not row.item:IsValid() or require("wicker_food_policy").NeedsFood(actor,h)~=stat then return false end
         local eligible,fresh={}
-        local _,ready=pickIngredient(h,stat,deficit,eligible)
+        local _,ready=pickIngredient(h,stat,deficit,eligible,row.box~=nil)
         for _,v in ipairs(eligible) do if v.item==row.item then fresh=v;break end end
-        if not fresh or fresh.item~=row.item or fresh.product~=row.product or not safeCooker(h,fire,row.item,ready>0) then return false end
+        if not fresh or fresh.box~=row.box or fresh.product~=row.product
+            or not safeCooker(h,fire,row.item,ready>0,nil,row.box) then return false end
         beforeRaw=select(2,inv:Has(row.item.prefab,1))
         beforeProduct=select(2,inv:Has(row.product,1))
         return true
     end
     local raw=row.item.prefab
+    if row.box then
+        return require("wicker_food_transfer").Withdraw(h,row.item,function() return 1 end,valid)
+    end
     return h:action(fire,ACTIONS.COOK,row.item,valid,function()
         local _,rawNow=inv:Has(raw,1)
         local _,cookedNow=inv:Has(row.product,1)

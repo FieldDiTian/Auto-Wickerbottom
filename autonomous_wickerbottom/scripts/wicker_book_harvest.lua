@@ -50,7 +50,7 @@ local function inPlace(v,row)
     return (p.x-row.x)^2+(p.z-row.z)^2<=.25
 end
 
-local function ready(v,row,home)
+local function ready(v,row,actor)
     if not v:IsValid() or v:IsInLimbo() or v:HasAnyTag("fire","burnt","withered","barren") or
         v.prefab~=row.prefab or not inPlace(v,row) then return false end
     local c=v.components
@@ -65,7 +65,7 @@ local function ready(v,row,home)
         return c.harvestable and c.harvestable.product==row.product and c.harvestable:CanBeHarvested()
             and row.beforeProduce~=nil and c.harvestable.produce>row.beforeProduce
     end
-    return Harvest.Product(v)==row.product and require("wicker_crop_group").Ready(v) and c.pickable:CanBePicked() and not c.pickable:IsStuck()
+    return Harvest.Product(v)==row.product and require("wicker_crop_group").Ready(v,nil,actor) and c.pickable:CanBePicked() and not c.pickable:IsStuck()
 end
 
 local function loose(v,row)
@@ -113,7 +113,7 @@ function Harvest.Observe(h,s)
         local sites=(gathered and byProduct or byPlant)[v.prefab]
         if sites and (not s.home or v:GetPosition():DistSq(s.home)<=48^2 or require("wicker_home_range").GardenPlant(s.home,v)) then
             for _,site in ipairs(sites) do
-                if gathered and loose(v,site) or not gathered and ready(v,site,s.home) then
+                if gathered and loose(v,site) or not gathered and ready(v,site,h.actor) then
                     blocked=true
                     local name=site.product
                     if capacity[name]==nil then capacity[name]=h:canReceive(name) end
@@ -172,7 +172,7 @@ function Harvest.Work(h,s,plan)
     if plan.action=="PICKUP" then
         return h:pickup(v,function() return needed() and loose(v,plan.site) end,function() credited(true) end)
     end
-    local function allowed()return needed() and ready(v,plan.site,s.home) end
+    local function allowed()return needed() and ready(v,plan.site) end
     if not allowed() then return false end
     if plan.action=="CHOP" then return h:work(v,ACTIONS.CHOP,"axe",allowed) end
     if plan.action=="HARVEST" then

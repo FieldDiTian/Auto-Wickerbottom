@@ -166,3 +166,35 @@ s,p=observe(20)
 assert(Trade.Work(h,s,p)=="failed" and eggCount==3 and gives==2 and homeward==3)
 assert(not select(2,observe(90)),"do not repeat a trip to a disproved location")
 print("PASS discovered-only Pig King route, reloaded outbound and receipt, actual GIVE, reserves, lost village and return")
+
+-- Day 258: a cage with an ordinary bird can be lit but inside a zone
+-- rejected by native travel. Do not count a future egg from that cage.
+do
+    actor.p=home
+    local unsafe={[4]="brightshade"}
+    local dark={}
+    require("wicker_route_hazards").At=function(x,z) return unsafe[x] end
+    require("wicker_dark").WorkAccess=function(_,v) return not dark[v] end
+    TheSim.FindEntities=function() return {} end
+    local function cage(x)
+        return {prefab="birdcage",GUID=x,IsValid=yes,GetPosition=function() return Vector3(x,0,0) end,
+            components={occupiable={GetOccupant=function() return {HasTag=no} end},
+                trader={AbleToAccept=yes,WantsToAccept=yes}}}
+    end
+    local near,far=cage(4),cage(8)
+    local meat={prefab="monstermeat",GUID=71,IsValid=yes,components=egg.components}
+    function h:counts() return {monstermeat=1} end
+    function h:eachStock(fn) fn(meat,true) end
+    h.nearby={near,far}
+    local choice=assert(Trade.FoodExchange(h,tick()))
+    assert(choice.entity==far and #choice.variants==1,"a hazardous cage must not be offered")
+    unsafe[8]="electric fence"
+    assert(not Trade.Work(h,tick(),choice) and not state.exchange)
+    assert(not Trade.FoodInput(h,home,meat) and not Trade.FoodExchange(h,tick()))
+    unsafe[4]=nil
+    dark[near]=true
+    assert(not Trade.FoodCage(h,home))
+    dark[near]=nil
+    assert(Trade.FoodExchange(h,tick()).entity==near)
+end
+print("PASS meal exchange checks changing hazards and light before offering or giving meat")

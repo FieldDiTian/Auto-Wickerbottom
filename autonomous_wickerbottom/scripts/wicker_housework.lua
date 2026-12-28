@@ -22,6 +22,8 @@ local House = {
     target=Stock.target,
     available=Stock.available,
     failed=Stock.failed,
+    calledOff=Stock.calledOff,
+    wasCalledOff=Stock.wasCalledOff,
     freeSlots=Stock.freeSlots,
     canReceive=Stock.canReceive,
     needRoom=Stock.needRoom,
@@ -41,6 +43,7 @@ House.__index = House
 local EXCLUDE = {"INLIMBO", "FX", "NOCLICK", "fire", "burnt"}
 local Garden=require("wicker_garden")
 local GARDEN=Garden.Plants
+local Thorns=require("wicker_thorns")
 -- Fruit bushes at home are picked whenever ripe, whatever the stock: the
 -- player planted them to be harvested, and a picked bush regrows sooner.
 -- Grass, saplings and the rest of the home garden are picked whenever ripe
@@ -194,8 +197,11 @@ function House:scan(home)
         -- Players often plant fruit bushes in a ring just outside the base.
         -- Count those up to Garden.Reach from home as home plants too.
         if home then
-            for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,Garden.Reach,nil,EXCLUDE,{"plant","bush"})) do
-                if ORCHARD[v.prefab] and v:GetPosition():DistSq(home)>Storage.RADIUS^2 then self.nearby[#self.nearby+1]=v end
+            local listed={}
+            for _,v in ipairs(self.nearby) do listed[v]=true end
+            for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,Garden.PatchReach,nil,EXCLUDE,{"plant","bush","renewable"})) do
+                local d=v:GetPosition():DistSq(home)
+                if not listed[v] and d>Storage.RADIUS^2 and (ORCHARD[v.prefab] and d<=Garden.Reach^2 or Garden.InPatch(v,home)) then self.nearby[#self.nearby+1]=v end
             end
         end
         -- Only real game entities are kept between passes; test scenes and
@@ -240,7 +246,7 @@ function House:observe(home)
     local s = {home=home, homeDistance=home and actor:GetPosition():Dist(home) or 0,
         speed=math.max(1,stats.locomotor:GetRunSpeed()), need=need,
         foodSeconds=Meals.HungerSeconds(actor),
-        hounds=TheWorld.components.hounded and (TheWorld.components.hounded:GetWarning() or TheWorld.components.hounded:GetAttacking()),
+        hounds=require("wicker_raid_response").Wave(),
         packSlots=slots,full=slots==0,pen=self.openGate~=nil}
     local function target(v)
         return {entity=v, distance=math.sqrt(actor:GetDistanceSqToInst(v))}
@@ -267,6 +273,7 @@ function House:observe(home)
     end
     -- A home chest still has room for this product (checked once per scan).
     local stashRoom={}
+    local thornTool
     local function storable(product)
         if stashRoom[product]==nil then
             local sample
@@ -333,16 +340,37 @@ function House:observe(home)
                 -- so a patch is cleared in one sweep instead of crisscrossing.
                 local nearer=priority==ripePriority and s.ripe and v.GUID~=s.ripe.entity.GUID
                     and actor:GetDistanceSqToInst(v)<s.ripe.distance^2
-                local pickable=needed and not fieldCrop and (not crop or require("wicker_crop_group").Ready(v,maturity)) and (home or food)
+                -- The outer plot is for daylight.
+                local outer=home and Garden.Patch[v.prefab] and v:GetPosition():DistSq(home)>Storage.RADIUS^2
+                    and not require("wicker_home_range").InExtension(v:GetPosition(),true)
+                if outer and not TheWorld.state.isday then needed=false end
+                -- Under a kept Brightshade: only once it is frozen, or when a
+                -- shot is worth it.
+                local Frost=needed and home and require("wicker_brightshade").Present() and require("wicker_frost_harvest")
+                local frost=Frost and Frost.Over(v)
+                if frost then
+                    if Frost.Ready(self,frost) then room=true else needed=false end
+                end
+                if needed and Thorns.Sharp(v) then
+                    if thornTool==nil then thornTool=Thorns.Hours() and Thorns.Tool(self) or false end
+                    if not thornTool then needed=false end
+                end
+                if outer and (counts[product] or 0)>=Garden.PatchStock then staple,priority=false,0 end
+                -- Her pack is off for the bushes: those first, then the rest.
+                if self.packDown and needed and Thorns.Sharp(v) then priority=priority+.5 end
+                local pickable=needed and not fieldCrop and (home or food)
+                    and not (home and not food and (counts[product] or 0)>=20 and require("wicker_flingomatic").Keep(self,home,v))
+                    and (not crop or require("wicker_crop_group").Ready(v,maturity,actor))
                 -- Ripe plants that only wait for a free pack slot send the
                 -- harvest home first, then the round continues.
-                if pickable and not room and home then s.ripeBlocked=true end
+                if pickable and not room and home and GetTime()>=(actor._wickerFrostDash or 0) then s.ripeBlocked=true end
                 if room and pickable then
                     local row=offer("ripe",v,priority)
                     row.food,row.crop,row.product,row.staple=not not food,crop,product,staple
                     row.orchard=orchard
                     row.garden=home~=nil and GARDEN[v.prefab] or nil
-                    if (priority>ripePriority or nearer or priority==ripePriority and v.GUID==focus)
+                    row.frost=frost or nil
+                    if (priority>ripePriority or nearer and priority==ripePriority or priority==ripePriority and v.GUID==focus)
                         and (not s.ripe or s.ripe.entity.GUID~=focus) then
                         ripePriority,s.ripe=priority,row
                     end
@@ -359,7 +387,14 @@ function House:observe(home)
                 and not Giants.LeaveMixed(TheWorld.components.wicker_hearth,v)
                 and inv:CanAcceptCount(v,1)>0 and Storage.Destination(self,v,1)~=nil then
                 local row=offer("litter",v,1)
-                if not s.litter or row.distance<s.litter.distance then s.litter=row end
+                if not (s.litter and s.litter.wildfire) and (not s.litter or row.distance<s.litter.distance) then s.litter=row end
+            end
+            if home and item and TheWorld.state.issummer and TheWorld.state.isday and require("wicker_flingomatic").Loose(self,home,v)
+                and not require("wicker_pig_claims").IsFieldStock(v) and inv:CanAcceptCount(v,1)>0
+                and (Garden.FertilizerSet[v.prefab] or Storage.Destination(self,v,1)~=nil) then
+                local row=offer("litter",v,3)
+                row.wildfire=true
+                if not (s.litter and s.litter.wildfire) or row.distance<s.litter.distance then s.litter=row end
             end
             local husk=v.prefab=="lunarplant_husk"
             if wantsLoose and item and not item.owner and Materials.LocalDrop(actor,home,v)
@@ -395,7 +430,10 @@ function House:observe(home)
     s.partialOptions,s.stolenOptions={},{}
     s.partialPot=home and require("wicker_partial_pot").Observe(self,home,s.partialOptions)
     s.stolen=require("wicker_stolen").Observe(self,s.stolenOptions)
+    s.corpse=require("wicker_corpse_fire").Observe(self,s)
+    s.storm=require("wicker_lightning").Guard(self,s)
     s.kitchen=home and require("wicker_cooking").Leftover(self,need)~=nil
+    s.cookAhead=home and require("wicker_cooking").AheadDue(self,s) or nil
     if home then
         s.foodStorage=Spread.Run(self,"food_storage",fresh.food_storage,function() return require("wicker_food_storage").Observe(self) end)
         -- The storage plan takes its turn with the other costly observers;
@@ -420,6 +458,7 @@ function House:observe(home)
     for name,units in pairs(counts) do parts[#parts+1]=name.."="..units end
     table.sort(parts)
     s.stockVersion=table.concat(parts,",")
+    s.thornBatch=require("wicker_backpack").Batch(self,s) or nil
     return s
 end
 

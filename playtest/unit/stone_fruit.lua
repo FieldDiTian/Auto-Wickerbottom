@@ -43,7 +43,7 @@ function Vector3(x,y,z)
 end
 TUNING.ROCK_FRUIT_MINES=1;TUNING.ROCK_FRUIT_LOOT={RIPE_CHANCE=.65}
 local ground={}
-TheWorld={Map={IsPassableAtPoint=function()return true end,IsPointNearHole=function()return false end}}
+TheWorld={state={},Map={IsPassableAtPoint=function()return true end,IsPointNearHole=function()return false end}}
 TheSim={FindEntities=function(_,x,y,z,r)
     local rows={};local p=Vector3(x,y,z)
     for _,v in ipairs(ground)do if v:IsValid() and v:GetPosition():DistSq(p)<=r*r then rows[#rows+1]=v end end

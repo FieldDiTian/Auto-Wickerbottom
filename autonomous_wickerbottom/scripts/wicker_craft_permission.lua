@@ -55,9 +55,19 @@ function Permission.Reply(s,p,id,choice)
     return true
 end
 
+-- Opt-in only, from the isolated test launcher or the offline fixture.
+-- Never persist simulated consent in a save or a shard transfer.
+function Permission.Development(s)
+    return s._developmentTest and TheNet:IsDedicatedOfflineCluster() and #GetPlayerClientTable()==0
+end
+
+local function automatic(s)
+    return not s._scriptedHolder and Permission.Development(s)
+end
+
 local function allowed(s,item)
     local once=s._craftOnce and s._craftOnce[item]
-    return s.craftPermissions and s.craftPermissions[item]==1
+    return automatic(s) or s.craftPermissions and s.craftPermissions[item]==1
         or once and once.actor==s.actor and now()<once.expires
 end
 
@@ -70,7 +80,7 @@ end
 
 function Permission.Blocked(h,recipe)
     local s=resident(h)
-    if not s then return false end
+    if not s or automatic(s) then return false end
     local item=product(recipe)
     local timeout=s._craftTimeout and s._craftTimeout[item]
     return s.craftPermissions and s.craftPermissions[item]==3 or
@@ -124,7 +134,7 @@ function Permission.Attach(s,actor)
             local recipe=GetValidRecipe(name)
             if not recipe or not Permission.Check({actor=actor},recipe) then return false end
             local item=product(recipe)
-            local once=s._craftOnce and s._craftOnce[item]
+            local once=not automatic(s) and s._craftOnce and s._craftOnce[item]
             if once then s._craftOnce[item]=nil end
             local result,reason=fn(self,name,...)
             if once and not result and not (buffer and self:IsBuildBuffered(name)) then s._craftOnce[item]=once end

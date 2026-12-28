@@ -1,3 +1,4 @@
+local Autonomy=require("wicker_autonomy")
 local Approach = require("wicker_approach")
 local Decision = require("wicker_decision")
 local Machine = require("wicker_task_state")
@@ -81,11 +82,21 @@ function Brain:ListenForDanger()
     self.actor:ListenForEvent("wicker_giant_warning",function(_,data)
         if Raid.Hear(self.actor,self:Home(),data) then self:WakeForDecision() end
     end,TheWorld)
+    self.actor:ListenForEvent("wicker_smoke",function(_,data)
+        local v=data and data.target
+        local step=self.flight and self.flight.action.wickerStep
+        if v and v:IsValid() and self.actor:IsNear(v,30) and step~="SMOTHER_SMOKE" and step~="DOUSE_FIRE" then
+            self.smokeSeen=true
+            self:WakeForDecision()
+        end
+    end,TheWorld)
     self.actor:ListenForEvent("onsinkholesstarted",function() self:WakeForDecision() end,TheWorld)
     for _,event in ipairs({"fishingnibble","fishingstrain","fishingcollect"}) do
         self.actor:ListenForEvent(event,function() self:WakeForDecision() end)
     end
-    self.actor:ListenForEvent("enterdark",function() self:WakeForDecision() end)
+    for _,event in ipairs({"enterdark","wicker_falling_debris"}) do
+        self.actor:ListenForEvent(event,function() self:WakeForDecision() end)
+    end
     self.actor:ListenForEvent("attacked",function(_,data)
         if data and data.attacker then self:WakeForDecision() end
     end)
@@ -157,7 +168,9 @@ end
 
 local function continuedAction(self,danger,home)
     local flight,m=self.flight,self.machine
-    if self.orderChanged or not flight or flight.containerReady or danger or m.current.tier>=5 or m.pending.ok~=nil then return false end
+    -- Smoke five steps behind her: the wake came, and the walk to the pit went
+    -- on for seven seconds without a second look. Four tufts burned (SV1).
+    if self.smokeSeen or self.orderChanged or not flight or flight.containerReady or danger or m.current.tier>=5 or m.pending.ok~=nil then return false end
     if (home==nil)~= (m.current.start.homeX==nil) then return false end
     if m.current.tier<4 and Meals.NeedsFood(self.actor,self.house) then return false end
     local hounds=TheWorld.components.hounded
@@ -215,8 +228,10 @@ function Brain:Step()
         -- one on this tile may already be holding the survival worker.
         require("wicker_command_hunt").Scan(actor,owner.playerOrder)
     end
-    require("wicker_boss_commitment").Update(actor)
-    require("wicker_mission").Update()
+    if Autonomy.enabled or owner.commitment or owner.playerOrder and owner.playerOrder.switched then
+        require("wicker_boss_commitment").Update(actor)
+    end
+    Autonomy.Update()
     local danger,threat,raid=Survival.Danger(actor,self.house,home)
     if danger=="pursuit" then require("wicker_boss_commitment").Offer(actor,threat) end
     local travel=TheWorld.components.wicker_shard_travel
@@ -230,7 +245,10 @@ function Brain:Step()
     local pond=danger=="pond_animals" and threat and require("wicker_pond_threat").Pressed(actor)
     local encounter,pressed=require("robot/encounter").Observe(actor,danger,threat,owner,m.current,caveOrder,pond)
     if encounter then
+        local kind=danger
         danger,threat=Survival.Exposure(actor),nil
+        local animal=not danger and not raid and require("robot/encounter").Beneath(actor,kind)
+        if animal then danger,threat,pressed,encounter="pond_animals",animal,true,nil end
     end
     local vitals,drives=Kernel.Sense(self,{danger=danger,threat=threat,homeSeconds=homeSeconds,pressed=pressed})
     local control=Arbitration.Resolve(vitals,drives,{
@@ -247,7 +265,7 @@ function Brain:Step()
     danger=danger or control.danger
     if directedAlive then danger,threat,raid=nil,nil,nil end
     if danger or raid then WorkTravel.Reset(actor) end
-    if (danger=="pond_animals" or danger=="brightshade") and self.flight and m.current and m.current.tier<5 and m.pending and m.pending.ok==nil then
+    if (danger=="pond_animals" or danger=="brightshade" or danger=="lureplant" or danger=="debris") and self.flight and m.current and m.current.tier<5 and m.pending and m.pending.ok==nil then
         -- Preserve the checkpoint before the old waypoint's safety check can
         -- misclassify the appearance of an animal as a failed native action.
         m:Finish("interrupted",danger,Observation.Snapshot(actor,home))
@@ -263,11 +281,10 @@ function Brain:Step()
             self:StopMovement()
         end
     end
-    local bird=danger=="mutant_bird"
+    local bird=danger=="mutant_bird" or danger=="pest"
     self.combatThreat=(danger=="pursuit" or danger=="pond_animals" or bird) and threat or nil
-    -- A bird interrupts one action, without abandoning the trip or marking
-    -- the interrupted supply source as guarded by a persistent attacker.
-    local tripDanger=not bird and danger or nil
+    -- Momentary threats interrupt the action, not the supply trip.
+    local tripDanger=not bird and danger~="debris" and danger~="lureplant" and danger or nil
     Resources.Remember(self.house,home,tripDanger)
     BulbExpedition.Remember(self.house,home,tripDanger or raid and raid.reason)
     Trade.Remember(self.house)
@@ -290,7 +307,7 @@ function Brain:Step()
     self.orderChanged=nil
     self.previousPhase=TheWorld.state.phase
     if self.governor and not self.governor:ShouldDeliberate(self,danger or raid or control.veto or control.remedies,drives) then return end
-    self.passRan=true
+    self.passRan,self.smokeSeen=true,nil
     control.encounter=encounter
     local s,now=Observation.Build(self,home,danger,threat,raid,control)
     self.snapshot=now
@@ -348,11 +365,16 @@ function Brain:Step()
         print(string.format("[Wickerbot] DECIDE preempt %s from=%s priority=%s reason=%s",best.id,m.current.id,tostring(best.priority),tostring(best.reason)))
         m:Finish("interrupted",Tasks.InterruptCause(best),now)
         self:StopMovement()
+    elseif self.flight and m.current and m.current.id=="flingomatic"
+        and require("wicker_flingomatic").Overtakes(s.flingomatic,self.flight.action) then
+        m:Finish("interrupted","smoke before the machine",now)
+        self:StopMovement()
     end
     if self.flight then self:CommitTransfer(); return end
     if actor:GetBufferedAction() or actor.sg:HasStateTag("busy") then return end
     if danger~="ghost" and (actor.components.health:IsDead() or not actor.components.playercontroller:IsEnabled()
         or actor.components.playercontroller:IsBusy()) then return end
+    if danger~="ghost" and require("wicker_unpin").Work(actor) then return end
 
     self.nextCrop=nil
     if m.current then
@@ -447,7 +469,9 @@ function Brain:Step()
                     return
                 end
             end
-            if acted=="continue" then return end
+            -- A worker can yield across ticks without a native action. Settle
+            -- the choice before another task preempts it, without a receipt.
+            if acted=="continue" then m:Commit() return end
             if acted=="completed" then
                 m:Finish(acted,reason,now)
                 return

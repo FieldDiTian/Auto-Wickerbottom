@@ -58,6 +58,7 @@ end
 -- Reconcile only after the actuator has verified the preceding native step.
 function Planning.Sequence(self,s,now,ranked,byID)
     local actor,m,home,danger=self.actor,self.machine,s.home,s.danger
+    s.wildfire=not danger and require("wicker_flingomatic").WildfireWatch(self.house,home) or nil
     -- What the task rules in robot/tasks may read this pass.
     local c={s=s,actor=actor,house=self.house,home=home,byID=byID,
         survivor=TheWorld.components.wicker_survivor,Survival=Survival,Retreat=Retreat}
@@ -117,15 +118,12 @@ function Planning.Sequence(self,s,now,ranked,byID)
         end
         if directed then return true end
         local held=holding()
+        -- First, or an idle-time chore that holds the worker bars itself along
+        -- with everything else: a bush half fertilized kept her out of the
+        -- garden for 25 days and the larder ran empty (E05).
+        if held and o.id==held.id then return true end
         if o.priority<0 and held then return false,"held_chore" end
         if o.priority>0 or o.continues or not held then return true end
-        -- The held chore itself always qualifies. A paused chore is kept
-        -- while a need stands; under one with no remedy on offer (low
-        -- sanity, no flower or cap in reach) its target was replaced
-        -- meanwhile, its option no longer counted as continuing, and
-        -- nothing else is its prerequisite, so she stood idle (E05 trial
-        -- 2026-12-18: a third of the daylight).
-        if o.id==held.id then return true end
         -- Keep only prerequisites of the committed autonomous chore.
         return Tasks.Prerequisite(s,o,held),"not_prerequisite"
     end

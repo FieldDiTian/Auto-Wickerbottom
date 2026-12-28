@@ -47,6 +47,10 @@ local list={
     -- more go to the group director (wicker_combat_group), which reads these.
     -- Hound: SGhound attack DoAttack at frame 16, period 2, runs 10.
     hound={class="rhythm",hit=16,hpw=2,leak=.05},
+    -- Warglet: leads later waves. The same SGhound bite at frame 16 and period
+    -- 2, for 40; 600 health, runs 6.7. Its howl calls hounds and does not hit.
+    -- Without an entry she only ran from it, and it is the faster (E05).
+    warglet={class="rhythm",hit=16,hpw=2,leak=.05,moves={attack={hit=16},howl={open=true}}},
     -- Frog: SGfrog attack DoAttack at frame 25, period 1, hit range 3. A
     -- landed tongue steals one item from her inventory (frog OnHitOther).
     -- chase: it runs 8 only in frames 5-20 of each aggressivehop, about 4 m a
@@ -59,8 +63,8 @@ local list={
     -- an ice hound adds 2 coldness to everything within 4 at once (hound.lua
     -- DoIceExplosion; her resistance is 4, so two kills close together freeze
     -- her); a fire hound drops 3 houndfire (DoFireExplosion).
-    -- groupOnly: a lone one keeps the flight it had; only the group
-    -- director, which handles the deaths, reads these.
+    -- groupOnly: never a duel. The group director handles the deaths, and
+    -- takes a lone one too.
     firehound={class="rhythm",hit=16,hpw=2,leak=.05,deathFire=true,groupOnly=true},
     icehound={class="rhythm",hit=16,hpw=2,leak=.05,deathCold=2,groupOnly=true},
     moonhound={class="rhythm",hit=20,hpw=1,leak=0},
@@ -110,7 +114,7 @@ local list={
 --            with the cane (user report, probe below). Pound (pound_pre, then
 --            ground slams at frames 2, 9, 20): rings 1.5, 3.5 + width 2.
 -- One leaked hit is 150-175: the estimate only lets her in with armour.
-list.bearger={class="rhythm",boss=true,cane=true,hit=33,hpw=4,leak=0,radius=7.5,
+list.bearger={class="rhythm",boss=true,snap=true,cane=true,hit=33,hpw=4,leak=0,radius=7.5,
     -- Shroomcake prevents sleep, not the yawn animation. Stand clear
     -- through its forced pause or the following swipe throws her weapon.
     moves={yawn={firstHit=50,hit=50,radius=9},attack={hit=33,radius=7.5},pound={hit=32,radius=7},
@@ -165,10 +169,12 @@ list.dragonfly={class="rhythm",boss=true,cane=true,slide=true,hit=15,hpw=4,leak=
 --            within reach every 35 frames: step to the side, not back. After
 --            the spin it is dizzy for 4.5 to 5.5 s (spin_pst_loop, busy, no
 --            attack): the opening of the fight.
-list.deerclops={class="rhythm",boss=true,cane=true,hit=40,hpw=4,leak=0,radius=9.5,
+-- One blow takes 75 of her 125. The ordinary line of 40% let her fight on at
+-- 69 health with the suit about to burst (E05): she eats at 65%.
+list.deerclops={class="rhythm",boss=true,healAt=.65,snap=true,cane=true,hit=40,hpw=4,leak=0,radius=9.5,
     -- Winter's Feast laserbeam is tagged busy only. Tracking ends at
     -- f18, pulses run from 1.25 to 8.75 ahead starting on f19.
-    moves={attack={firstHit=34,hit=40,radius=9.5},laserbeam={firstHit=19,hit=30,radius=10.15}}}
+    moves={attack={firstHit=34,hit=40,radius=9.5},laserbeam={firstHit=19,hit=30,radius=10.15,turn=18,fix=17,beam=1.2}}}
 list.moose={class="rhythm",boss=true,cane=true,hit=20,hpw=3,leak=0,
     moves={disarm={hit=15,disarm=true}}}
 list.mossling={class="rhythm",hit=20,hpw=2,leak=0,
@@ -215,7 +221,7 @@ list.mossling={class="rhythm",hit=20,hpw=2,leak=0,
 --            into the pst (trials: 9 of 14 hits on her came then). Howl
 --            calls ordinary hounds (seasonal kinds), at most every 15 s.
 local combo={hit=33,radius=10,arc=100,turn=10,back=1}
-list.mutatedbearger={class="rhythm",boss=true,healAt=.72,cane=true,turnStep=.32,hit=33,hpw=3,leak=0,radius=10,
+list.mutatedbearger={class="rhythm",boss=true,snap=true,healAt=.72,cane=true,turnStep=.32,hit=33,hpw=3,leak=0,radius=10,
     moves={attack=combo,attack_combo1=combo,attack_combo2={hit=29,radius=10,arc=100,back=1},
         attack_combo1a={hit=29,radius=10,arc=100,back=1},
         pound={hit=32,radius=7.5},butt_pre={hit=34,radius=11.5},butt={hit=9,radius=11.5},
@@ -230,7 +236,7 @@ list.mutatedbearger={class="rhythm",boss=true,healAt=.72,cane=true,turnStep=.32,
 -- After the stagger comes a frenzy: no eye ice and no aura (icegrow spawns
 -- the circle only when not frenzied), swings in combos of two or three
 -- (attack period 1 s then 4 s), until it has lost 1200 and 12 s have gone.
-list.mutateddeerclops={class="rhythm",boss=true,healAt=.76,cane=true,hit=40,hpw=3,leak=0,radius=9.5,orbit=true,
+list.mutateddeerclops={class="rhythm",boss=true,snap=true,healAt=.76,cane=true,hit=40,hpw=3,leak=0,radius=9.5,orbit=true,
     -- Fought while its freezing ring is down (staggered, the frenzy, before
     -- the first ring); otherwise kept 7.5 off, within a fire staff's 8:
     -- inside the ring the trials lost 105-125 health for 3-11 hits.
@@ -944,6 +950,14 @@ function Profiles.Own(boss,e)
     return OWN_RISEN[boss.prefab]==e.prefab and not (f and f.leader) and boss:IsNear(e,25)
 end
 
+-- The night sword drains her during a long duel. A horror then ended it: she
+-- stood beside Deerclops, "not isolated", and took the laser. A giant that is
+-- after her stays the fight; the horror is only avoided.
+function Profiles.SanityHorror(actor,boss,e)
+    return e:HasTag("shadowcreature") and boss.components.combat.target==actor
+        and require("wicker_raid").Destructive(boss) or false
+end
+
 -- A wild hound may enter the arena. Commander also releases mini
 -- eyes beyond 40 units even when they keep attacking their old target.
 -- These are self-defence targets only, never proof of boss ownership.
@@ -980,8 +994,13 @@ function Profiles.HoundRecovery(actor,boss,e)
         and c.lastattacker==actor and c.lastwasattackedtime and GetTime()-c.lastwasattackedtime<4
         and actor:IsNear(e,4.5)
 end
+-- An ice hound's death chills by half of what freezes her: beside the Lord of
+-- the Fruit Flies, who hardly hurts, it is struck down like any other hound.
+local function intruder(boss,e)
+    return e.prefab=="hound" or e.prefab=="icehound" and boss.prefab=="lordfruitfly"
+end
 function Profiles.PackIntruder(actor,boss,e,screen)
-    if not (boss and e and (e.prefab=="hound" or e.prefab=="eyeofterror_mini")
+    if not (boss and e and (intruder(boss,e) or e.prefab=="eyeofterror_mini")
         and e.components and e.components.combat and (e.components.combat.target==actor or Profiles.HoundRecovery(actor,boss,e))
         and e.components.health and not e.components.health:IsDead()) then return false end
     local f=e.components.follower
@@ -990,7 +1009,7 @@ function Profiles.PackIntruder(actor,boss,e,screen)
         if e.prefab~="hound" or require("wicker_combat_targets").HuntTarget()~=boss
             or not actor:IsNear(boss,15) then return false end
     elseif Profiles.SurfaceHound(boss) then
-        if e.prefab~="hound" or not actor:IsNear(boss,15) or not boss.components.combat
+        if not intruder(boss,e) or not actor:IsNear(boss,15) or not boss.components.combat
             or boss.components.combat.target~=actor then return false end
     elseif Profiles.Champion(boss) then
         if e.prefab~="hound" or not require("wicker_commitment_live").Bound(boss)
@@ -1053,6 +1072,9 @@ local formations={
     twinofterror1="twins",twinofterror2="twins",
     shadow_knight="chess",shadow_bishop="chess",shadow_rook="chess",
     vault_pillar_guard="towers",
+    -- Two treeguards woke in her camp. Each made the other "not isolated", so
+    -- she fought neither and they kept her off the fire until she froze (SV1).
+    leif="treeguards",leif_sparse="treeguards",
 }
 function Profiles.Formation(v) return v and formations[v.prefab] end
 

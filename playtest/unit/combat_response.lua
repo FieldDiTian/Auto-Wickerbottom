@@ -105,3 +105,89 @@ eye.components.combat.target={}
 Response.Boss(h,dog,eye)
 assert(not offered,"never bind someone else's Eye")
 print("PASS fight before escape: taken, waiting, declined, dark, raid boss and boss summons")
+
+-- Bare and two blows from death she leaves the giant. A worn or carried suit,
+-- or a giant nearly down, keeps her in the fight.
+do
+    local tuning,slots=TUNING,EQUIPSLOTS
+    TUNING={DEERCLOPS_DAMAGE=150,DEERCLOPS_DAMAGE_PLAYER_PERCENT=.5}
+    EQUIPSLOTS={BODY="body",HEAD="head",HANDS="hands"}
+    local function suit(absorb,slot,left)
+        return {components={equippable={equipslot=slot or "body",IsRestricted=function() return false end},
+            armor={absorb_percent=absorb,condition=left or 100}}}
+    end
+    local worn,pack
+    local actor={components={health={currenthealth=69},inventory={
+        GetEquippedItem=function() return worn end,
+        FindItems=function(_,fn) local out={} for _,v in ipairs(pack) do if fn(v) then out[#out+1]=v end end return out end}}}
+    local boss={prefab="deerclops",components={health={currenthealth=900}}}
+    local bare=require("wicker_combat_response").BareBreak
+    pack={suit(.9,"head")}
+    assert(bare(actor,boss),"a helmet is no suit")
+    pack={suit(.8)}
+    assert(not bare(actor,boss),"a carried suit goes on instead")
+    pack={}; worn=suit(.8)
+    assert(not bare(actor,boss)); worn=nil
+    boss.components.health.currenthealth=150
+    assert(not bare(actor,boss),"nearly down")
+    boss.components.health.currenthealth=900; actor.components.health.currenthealth=160
+    assert(not bare(actor,boss),"three blows left")
+    boss.prefab="bearger"; actor.components.health.currenthealth=69
+    assert(not bare(actor,boss))
+    TUNING,EQUIPSLOTS=tuning,slots
+end
+
+-- Neither side has lost health for twenty seconds: she goes home and leaves
+-- what cannot follow. A blow given or taken starts the count again.
+do
+    local gt,ba,ac=GetTime,BufferedAction,ACTIONS
+    local now,nav,prof=100,package.loaded.wicker_land_navigation,package.loaded.wicker_combat_profiles
+    GetTime=function() return now end
+    ACTIONS={WALKTO="walk"}
+    BufferedAction=function(_,_,action,_,at) return {action=action,at=at} end
+    package.loaded.wicker_land_navigation={Leg=function() return true end}
+    package.loaded.wicker_combat_profiles={Get=function() end}
+    local P={}
+    P.__index=P
+    P.__add=function(a,b) return setmetatable({x=a.x+b.x},P) end
+    P.__sub=function(a,b) return setmetatable({x=a.x-b.x},P) end
+    P.__mul=function(a,k) return setmetatable({x=a.x*k},P) end
+    function P:Dist(o) return math.abs(self.x-o.x) end
+    local at,home=setmetatable({x=42},P),setmetatable({x=0},P)
+    local health={currenthealth=125}
+    local foe={currenthealth=100,IsDead=function() return false end}
+    local actor={components={health=health},GetPosition=function() return at end}
+    local hound={components={health=foe},HasTag=function() return false end}
+    local sent
+    local h={actor=actor,submit=function(a) sent=a end}
+    local R=require("wicker_combat_response")
+    local function pass(seconds) local went for _=1,seconds do now=now+1 went=R.Stalemate(h,hound,home) end return went end
+    assert(not pass(20),"twenty seconds are not over yet")
+    foe.currenthealth=66
+    assert(not pass(20),"a blow landed starts it again")
+    assert(pass(2) and sent.wickerStep=="STALEMATE_HOME" and sent.at.x<12,"home she goes")
+    at.x=8; h.stale=nil
+    assert(not pass(40),"at home she stands her ground")
+    GetTime,BufferedAction,ACTIONS=gt,ba,ac
+    package.loaded.wicker_land_navigation,package.loaded.wicker_combat_profiles=nav,prof
+end
+
+-- What the fight has shown in the same light measures how long the rest takes.
+do
+    local gt,world=GetTime,TheWorld
+    local now=100
+    GetTime=function() return now end
+    TheWorld={state={isnight=false}}
+    local R=require("wicker_combat_response")
+    local actor={components={}}
+    local boss={components={health={currenthealth=2980}}}
+    local function fight(seconds,each) for _=1,seconds do now=now+1 boss.components.health.currenthealth=boss.components.health.currenthealth-each R.Pace(actor,boss) end return R.Pace(actor,boss) end
+    R.Pace(actor,boss)
+    assert(not fight(20,20),"too short to tell")
+    assert(math.abs(fight(20,20)-20)<1)
+    TheWorld.state.isnight=true
+    assert(not fight(5,10),"another light, another pace")
+    now=now+60
+    assert(not R.Pace(actor,boss),"another fight as well")
+    GetTime,TheWorld=gt,world
+end

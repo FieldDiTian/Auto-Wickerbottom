@@ -56,4 +56,14 @@ assert(why==Nav.NoRoute,"disconnected island has no walking route")
 shore=function(x,z)return x<0 end;require("robot/perception").TerrainChanged()
 here=pos(.1,2)
 assert(Nav.Leg(actor,here,pos(-2,2)) and not Nav.Leg(actor,here,pos(3,2)),"recover onto land from an overhang")
+-- Knocked two paces out on the drawn shore, a giant at its edge: the
+-- pathfinder refuses every line that starts on a sea tile.
+local near=function(_,x) return x<2.6 end
+map.IsPassableAtPoint=near;require("robot/perception").TerrainChanged()
+TheWorld.Pathfinder.IsClear=function(_,ax,_,az,bx,_,bz) return shore(ax,az) and shore(bx,bz) end
+local lip=pos(2,2)
+assert(not TheWorld.Pathfinder:IsClear(2,0,2,-4,0,2) and Nav.Clear(lip,pos(-4,2),{}),"a line inland is read from the land")
+assert(Nav.Clear(pos(-4,2),lip,{}),"and one out to her")
+assert(Nav.Leg(actor,lip,pos(-4,2),true),"she can walk off it")
+assert(not Nav.Clear(lip,pos(2,8),{}) and not Nav.Leg(actor,lip,pos(2,8),true),"along the lip stays closed")
 print("PASS walk around a bay, reject open water/island, reach aquatic target from a dry bank, escape a visual overhang")

@@ -25,6 +25,7 @@ from urllib.request import urlopen
 import behavior_audit
 from behavior_rules import FAULTS
 from training_stats import summarize, world_report
+from trial_lines import TrialLines
 
 from launch import (DEDICATED, PROJECT, command, dedicated_bundle, free_port, installed_game,
                     send_script, snapshot_inventory, stop_server, validate_snapshot, wait_for)
@@ -55,7 +56,7 @@ def mod_tree_hash(root=None):
 
 
 def expand_sets(names):
-    """@development and @acceptance name the E05 world sets."""
+    """@homes selects the established bases used in survival trials."""
     out = []
     for n in names:
         out.extend(SETS[n[1:]] if n.startswith("@") and n[1:] in SETS else [n])
@@ -149,6 +150,48 @@ def check_baseline(name, root=None):
         validate_snapshot(save, info["session"], info["generation"])
 
 
+def original_handover(base, replay):
+    # Imported snapshots predate the mod. A later dawn already has a
+    # resident. Neither kind of replay grants a new home or a pantry.
+    return bool(replay and replay.get("existing_home") and base in SETS["homes"] and
+                all(spec["generation"] == replay["generation"] for spec in WORLDS[base]["shards"].values()))
+
+
+def needs_spring_fridge(base, existing_home, fresh, replay):
+    return base == "spring" and existing_home and fresh and replay is None
+
+
+def spring_meat(data):
+    """Extract only numeric lot data and known meat names, never execute the save."""
+    spec = WORLDS["spring"]["shards"]["Master"]
+    key = f"session/{spec['session']}/{spec['generation']}"
+    if hashlib.sha256(data).hexdigest() != spec["sha256"][key]:
+        raise ValueError("Expected the original spring handover snapshot")
+    store = data.decode().split('tablefunctions["ents_storeroom_fn"] = function()\n', 1)[1].split('\nend', 1)[0]
+    if not store.startswith('return {{id=112622,x=-410,data={container={items='):
+        raise ValueError("Unexpected spring storeroom")
+    pattern = (r'\{data=\{perishable=\{time=([0-9.]+)\},stackable=\{stack=(\d+)\}\},'
+               r'x=-410,prefab="(meat|smallmeat_dried|meat_dried|plantmeat|monstermeat|meatballs|perogies)",z=-417\.5\}')
+    lots = [(name, int(n), float(t)) for t, n, name in re.findall(pattern, store)]
+    if len(lots) != 10 or sum(n for _, n, _ in lots) != 125:
+        raise ValueError("Missing original meat lots")
+    # Keep the eight raw/dried stacks together. Only one prepared dish needs overflow.
+    return sorted(lots, key=lambda row: row[0] == "perogies")
+
+
+def restore_spring_fridge(proc, root, log, snapshot):
+    wait_for(proc, log, r"^\[[\d:]+\]: SpawnSaveRecord \[112622, storeroom\] FAILED\s*$", 5)
+    lots = spring_meat(snapshot.read_bytes())
+    rows = [f'    {{"{name}",{n},{t}}},' for name, n, t in lots]
+    script = ("local function restore()\nlocal lots={\n" + "\n".join(rows) + "\n}\n"
+              + (ASSETS / "spring_fridge.lua").read_text() + "\nend\nlocal function summon(...)\n"
+              + (ASSETS / "resident.lua").read_text() + "\nend\nsummon(restore)")
+    send_script(proc, script)
+    wait_for(proc, log, r"^\[[\d:]+\]: \[Training\] SPRING_FRIDGE lots=10 units=125 new=9 existing=1\s*$", 15)
+    write_json(root / "spring_fridge.json", dict(source=112622, lots=lots, new_slots=9, existing_slots=1,
+                                               script_sha256=hashlib.sha256(script.encode()).hexdigest()))
+
+
 def configure(root, name, ports, steam_ports, link_port):
     cluster = root / CLUSTER
     key = secrets.token_hex(24)
@@ -192,6 +235,13 @@ def episode(run, name, binary, opts, stopping, startup):
     pointer = DATA / f"checkpoint-{base}.json"
     fresh = opts.fresh or not pointer.exists()
     source = DATA / "worlds" / base if fresh else DATA / "runs" / json.loads(pointer.read_text()) / base / CLUSTER
+    replay = getattr(opts, "replays", {}).get(name)
+    existing_home = getattr(opts, "existing_home", False) or bool(replay and replay.get("existing_home"))
+    if replay:
+        if not opts.trial or base not in SETS["development"] or opts.repeat or opts.solo:
+            raise ValueError("Death replays require a separate development trial")
+        fresh = replay.get("portal", False)
+        source = DATA / "worlds" / base if fresh else replay["source"]
     if opts.repeat:
         source = Path(json.loads((opts.repeat / name / "source.json").read_text())["source"])
         fresh = source == DATA / "worlds" / base
@@ -203,10 +253,26 @@ def episode(run, name, binary, opts, stopping, startup):
         dest = root / CLUSTER / shard / "save"
         shutil.copytree(source / shard / "save", dest,
                         ignore=shutil.ignore_patterns("wicker_report_*.json", "wicker_decisions.json", "wickerbot_debug.txt"))
+        if replay:
+            # Only the new private save copy is trimmed. Never edit a save body.
+            for item in (dest / "session").glob("*/*"):
+                if item.is_file() and re.fullmatch(r"\d{10}(?:\.meta)?", item.name) and item.stem > replay["generation"]:
+                    item.unlink()
         sid, gen, _ = snapshot_inventory(dest)
+        if replay and gen != replay["generation"]:
+            raise ValueError(f"Missing pinned snapshot in {shard}")
         if sid != WORLDS[base]["shards"][shard]["session"]:
             raise ValueError(f"Unexpected {shard} session {sid}")
         validate_snapshot(dest, sid, gen)
+        if replay and (fresh or original_handover(base, replay)):
+            snapshot = dest/"session"/sid/gen
+            digest = hashlib.sha256(snapshot.read_bytes()+snapshot.with_suffix(".meta").read_bytes()).hexdigest()
+            if digest != replay["snapshots"][shard]["digest"]:
+                raise ValueError("Start differs from the pinned pre-death snapshot")
+            if not fresh:
+                original = DATA / "worlds" / base / shard / "save/session" / sid / gen
+                if digest != hashlib.sha256(original.read_bytes()+original.with_suffix(".meta").read_bytes()).hexdigest():
+                    raise ValueError("Replay differs from the original home handover")
         snapshots[shard] = (sid, gen)
     cache = Path.home() / "Library/Caches/WickerbottomPlaytest"
     cache.mkdir(parents=True, exist_ok=True)
@@ -231,16 +297,19 @@ def episode(run, name, binary, opts, stopping, startup):
         configure(root, base, (master, cave), steam_ports, ephemeral_port(stack, cache))
         traces = {s: stack.enter_context((root / f"{s}.trace.jsonl").open("w")) for s in SHARDS}
         offsets = {s: 0 for s in SHARDS}
+        readers = {s: TrialLines() for s in SHARDS} if existing_home or replay else {}
+
+        def decode(shard, data, final=False):
+            return readers[shard].feed(data, final) if readers else data.decode(errors="replace")
 
         def drain_trace(shard):
             # Keep receipts emitted after the last sample, including on failure.
             with logs[shard].open("rb") as log:
                 log.seek(offsets[shard])
-                copy_traces(log.read().decode(errors="replace"), traces[shard], run.name, name, shard)
+                copy_traces(decode(shard, log.read(), True), traces[shard], run.name, name, shard)
 
         servers = {}
-        # Restore one pair at a time. Loading several large player maps at
-        # once can exhaust RAM before those worlds begin their first tick.
+        # Hold a restore slot until BOTH shards report a first sample.
         boot = stack.enter_context(ExitStack())
         boot.enter_context(startup)
         for shard in SHARDS:
@@ -259,23 +328,37 @@ def episode(run, name, binary, opts, stopping, startup):
             wait_for(servers[shard], logs[shard], rf"^\[[\d:]+\]: Loading world: session/{sid}/{gen}\s*$", 300, reject=reject)
         wait_for(servers["Master"], logs["Master"], r"World .*\(Caves\) is now connected", 300)
         for shard, proc in servers.items():
+            if readers:
+                send_script(proc, (ASSETS / "long_records.lua").read_text())
             if (run / "mod/scripts/wicker_recorder.lua").is_file():
                 command(proc, 'require("wicker_recorder").Trial(' + json.dumps(run.name) + ',' + json.dumps(name) + ')')
                 wait_for(proc, logs[shard], TRACE.pattern, 20)
             if opts.keep_world:
                 command(proc, 'require("worldsettings_overrides").Post.resettime("none"); assert(not GetResetTime()); print("[Training] RESET_DISABLED")')
                 wait_for(proc, logs[shard], r"^\[[\d:]+\]: \[Training\] RESET_DISABLED\s*$", 20)
+            # Set before resident setup or the first accelerated decision, on both shards.
+            command(proc, "local s=TheWorld.components.wicker_survivor; "
+                          "s._developmentTest=true; s._scriptedHolder=" + str(bool(opts.approve)).lower())
             command(proc, f"SetDefaultTimeScale({opts.speed!r}); TheSim:SetTimeScale({opts.speed!r})")
             command(proc, "WICKER_TRAINING_ORDERS = " + str(opts.orders).lower())
-            if opts.solo:
-                command(proc, "WICKER_TRAINING_SOLO = true")
-            if fresh:
+            command(proc, "WICKER_TRAINING_SOLO = " + str(bool(opts.solo or replay and not existing_home)).lower())
+            if replay and replay["solo"] and not fresh:
+                command(proc, "TheWorld.components.wicker_survivor.soloPlayer=true")
+            if shard == "Master" and needs_spring_fridge(base, existing_home, fresh, replay):
+                src = root / CLUSTER / shard / "save/session"
+                restore_spring_fridge(proc, root, logs[shard], src.joinpath(*snapshots[shard]))
+            elif fresh or original_handover(base, replay):
                 send_script(proc, (ASSETS / "resident.lua").read_text())
+            if shard == "Master" and (opts.solo or replay or existing_home):
+                if existing_home:
+                    command(proc, "WICKER_EXISTING_HOME = true")
+                command(proc, "WICKER_SV_TEMPLATE = " + str(bool(opts.solo or replay and fresh)).lower())
+                send_script(proc, (ASSETS / "sv_home.lua").read_text())
             send_script(proc, (ASSETS / "observe.lua").read_text())
             if opts.approve:
                 send_script(proc, (ASSETS / "holder.lua").read_text())
                 wait_for(proc, logs[shard], r"^\[[\d:]+\]: \[Training\] HOLDER ", 20)
-            wait_for(proc, logs[shard], SAMPLE.pattern, 35)
+            wait_for(proc, logs[shard], r"^\[[\d:]+\]: \[Training\] SAMPLE " if readers else SAMPLE.pattern, 35)
             if fault and shard == "Master":
                 command(proc, "WICKER_TRAINING_FAULT = " + json.dumps(fault))
                 send_script(proc, (run / "fault.lua").read_text())
@@ -292,15 +375,21 @@ def episode(run, name, binary, opts, stopping, startup):
         first = {}
         latest = {}
         heard = {s: time.monotonic() for s in SHARDS}
+        clocks = time.time() - time.monotonic()
         with (root / "samples.jsonl").open("w") as samples:
             while True:
+                # The Mac slept: the monotonic clock stood still, the wall clock did
+                # not, and the servers need a moment to come back. Not a hang.
+                if abs(time.time() - time.monotonic() - clocks) > 5:
+                    clocks = time.time() - time.monotonic()
+                    heard = {s: time.monotonic() for s in SHARDS}
                 for shard, proc in servers.items():
                     with logs[shard].open("rb") as log:
                         log.seek(offsets[shard])
                         data = log.read()
                         complete = data.rfind(b"\n") + 1
                         offsets[shard] += complete
-                    lines = data[:complete].decode(errors="replace")
+                    lines = decode(shard, data[:complete])
                     copy_traces(lines, traces[shard], run.name, name, shard)
                     if re.search(r"^\[[\d:]+\]: (?:.*running worldgen_main\.lua|Serializing world: session/(?!"
                                  + snapshots[shard][0] + r"/))", lines, re.M):
@@ -346,6 +435,8 @@ def episode(run, name, binary, opts, stopping, startup):
                     master_row = latest["Master"]
                     done = (master_row["sim"] - start_sim >= opts.days * master_row["daySeconds"]
                             if opts.days else now - started >= opts.minutes * 60)
+                    if replay:
+                        done = master_row["day"] >= replay["until"]
                 if done and opts.solo and opts.days:
                     done = solo_start is not None and solo_last - solo_start >= opts.days
                 if opts.until_death and (death_seen or any(r.get("ghost") or r.get("resident") and r.get("hp",1)<=0 for r in latest.values())):
@@ -384,6 +475,12 @@ def record_behavior(run, names):
     return audit["summary"]
 
 
+def restore_slots(opts):
+    # Loading large player maps concurrently can exhaust RAM before the
+    # first tick. Only the snapshot runner can opt into a second loader.
+    return min(opts.parallel, getattr(opts, "parallel_loads", 1))
+
+
 def worker(run, names, opts):
     interrupted = False
 
@@ -401,7 +498,8 @@ def worker(run, names, opts):
 
     def report(state):
         write_json(run / "status.json", dict(state=state, active=sorted(active), completed=completed,
-                   errors=errors, parallel=opts.parallel, speed=opts.speed, days=opts.days, minutes=opts.minutes,
+                   errors=errors, parallel=opts.parallel, parallel_loads=restore_slots(opts),
+                   speed=opts.speed, days=opts.days, minutes=opts.minutes,
                    trial=opts.trial, keep_world=opts.keep_world, until_death=opts.until_death,
                    orders=opts.orders, behavior=behavior, stopped=stopped,
                    replicas=getattr(opts, "instances", {})))
@@ -416,18 +514,21 @@ def worker(run, names, opts):
                 guard = resources.enter_context(subprocess.Popen([caffeinate, "-i", "-w", str(os.getpid())]))
                 resources.callback(guard.terminate)
             app = dedicated_bundle(installed_game(), Path(tmp))
-            shutil.copytree(opts.repeat / "mod" if opts.repeat else PROJECT / "autonomous_wickerbottom", run / "mod")
+            mod = opts.repeat / "mod" if opts.repeat else PROJECT / "autonomous_wickerbottom"
+            shutil.copytree(getattr(opts, "frozen_mod", mod), run / "mod")
             if any(mode for _, mode in getattr(opts, "instances", {}).values()):
                 shutil.copyfile((opts.repeat or ASSETS) / "fault.lua", run / "fault.lua")
             (app / "Contents/mods/autonomous_wickerbottom").symlink_to((run / "mod").resolve())
             # The servers load this frozen copy; acceptance.py rehashes it.
             write_json(run / "code.json", dict(mod_tree_sha256=mod_tree_hash(run / "mod"),
                                                acceptance=sorted(set(names) & set(SETS["acceptance"])),
+                                               development_permissions=not opts.approve,
                                                approve=bool(opts.approve), solo=bool(getattr(opts, "solo", False)),
+                                               existing_home=bool(getattr(opts, "existing_home", False)),
                                                started=datetime.now().isoformat(timespec="seconds")))
             binary = app / "Contents/MacOS" / DEDICATED
             pending = iter(names)
-            startup = threading.BoundedSemaphore(1)
+            startup = threading.BoundedSemaphore(restore_slots(opts))
             with ThreadPoolExecutor(max_workers=opts.parallel) as pool:
                 futures = {}
                 def submit():
@@ -484,13 +585,20 @@ def main():
     parser.add_argument("--fresh", action="store_true", help="start from the original world save, not the last checkpoint (implies --trial)")
     parser.add_argument("--orders", action="store_true", help="have a scripted Guide holder issue a queue of orders")
     parser.add_argument("--solo", action="store_true", help="cycle zero at the portal, autonomous crafting, no Guide or assistance")
+    parser.add_argument("--existing-home", action="store_true", help="observe an imported base and its stores without placing fixtures")
     parser.add_argument("--approve", action="store_true", help="have a scripted Guide holder answer every crafting question with 1 (always allow)")
     parser.add_argument("--run", type=Path, help=argparse.SUPPRESS)
     opts = parser.parse_args()
     opts.worlds = expand_sets(opts.worlds)
-    names = opts.worlds or list(WORLDS)
+    names = opts.worlds or (SETS["homes"] if opts.existing_home else
+                            [n for n in WORLDS if n not in SETS["retired"]])
+    if opts.action in ("start", "_worker") and set(names).intersection(SETS["retired"]):
+        parser.error("Retired world. Use @homes for established-home trials.")
     if len(set(names)) != len(names) or any(n not in WORLDS for n in names):
         parser.error("Choose distinct catalog worlds")
+    if opts.existing_home and (not opts.fresh or not opts.until_death or opts.solo or opts.fault
+                               or opts.repeat or not set(names).issubset(SETS["homes"])):
+        parser.error("--existing-home needs imported saves with --fresh --until-death")
     if opts.solo and (not opts.fresh or not opts.until_death or opts.orders or opts.approve or opts.repeat
                       or opts.keep_world or opts.fault or any(not n.startswith("wild-") for n in names)):
         parser.error("--solo requires wild worlds, --fresh --until-death and no interventions")
@@ -626,6 +734,7 @@ def main():
                               *(["--fresh"] if opts.fresh else []),
                               *(["--orders"] if opts.orders else []),
                               *(["--solo"] if opts.solo else []),
+                              *(["--existing-home"] if opts.existing_home else []),
                               *(["--approve"] if opts.approve else []),
                               *(["--until-death"] if opts.until_death else [])], stdin=subprocess.DEVNULL, stdout=out, stderr=out,
                              start_new_session=True, pass_fds=(lock.fileno(),))

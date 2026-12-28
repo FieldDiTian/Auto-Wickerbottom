@@ -24,9 +24,33 @@ local function fields(src,list)
     return out
 end
 
+-- Origins, checkpoints and proposals come from many tasks. Some carry a live
+-- entity, a table used as a key or a cycle: the game's encoder then throws
+-- or runs through the whole world. Name an entity and cut everything deep.
+local DEPTH=6
+local function plain(v,depth)
+    if type(v)~="table" then return scalar(v) end
+    if v.GUID and (v.prefab or v.entity) then return {prefab=scalar(v.prefab),guid=scalar(v.GUID)} end
+    if depth<=0 then return end
+    local out={}
+    local n=#v
+    for i=1,n do
+        local x=plain(v[i],depth-1)
+        out[i]=x==nil and "?" or x
+    end
+    for k,x in pairs(v) do
+        local list=type(k)=="number" and k>=1 and k<=n and k%1==0
+        if not list and type(k)~="table" and type(k)~="function" and type(k)~="userdata" then
+            -- A mixed table is written as an object, as before.
+            out[n>0 and type(k)=="number" and k or tostring(k)]=plain(x,depth-1)
+        end
+    end
+    return out
+end
+
 local function encode(row)
     local json=require("json")
-    return (json.encode_compliant or json.encode)(row)
+    return (json.encode_compliant or json.encode)(plain(row,DEPTH))
 end
 
 local function warn(err)

@@ -91,6 +91,12 @@ local function supplies(h)
         local n=0
         for _,r in ipairs(rows) do n=n+r.units end
         local spare=math.max(0,n-Spend.Hold(h,name))
+        -- With no twig, tuft or log in store she fed the field the goop she had
+        -- fetched for the fire (SV1).
+        if name=="glommerfuel" and h.counts then
+            local held=h:counts()
+            if (held.log or 0)+(held.charcoal or 0)+((held.twigs or 0)+(held.cutgrass or 0))/3<20 then spare=0 end
+        end
         -- Reserve whole items across their stacks. Use partly spent buckets first.
         for _,r in ipairs(rows) do
             local free=math.min(spare,r.units)

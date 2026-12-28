@@ -1,0 +1,11 @@
+{
+  "home_field_edge": {
+    "world": "winter",
+    "day": 233,
+    "source": "20261222-211747-o_4bgati/winter",
+    "account": "food",
+    "layer": "knowledge",
+    "mechanism": "Farm tiles at the edge of the home are missed, so seeds are eaten and harvested slots are never replanted.",
+    "unit": "playtest/unit/home_field_edge.lua"
+  }
+}

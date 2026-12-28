@@ -28,6 +28,7 @@ local function dark() return require("wicker_dark") end
 -- A walk that needs her light: until she reaches the target or point.
 function Control.Request(actor,target,point)
     if not target and not point then return end
+    actor._wickerLightFreeSince=nil
     actor._wickerLampWalk={target=target,point=point or target:GetPosition(),expires=GetTime()+Control.WALK_LIMIT}
 end
 

@@ -63,7 +63,7 @@ function Supply.Wood(h,s,options,goal)
             if space then state.q["facility:storage"]=1;break end
         end
     end
-    local sites,tools,seen,bills={},{},{},{}
+    local sites,tools,seen,bills,found={},{},{},{},{}
     local function bill(house,kind,name)
         local key=kind.."/"..(name or "")
         if not bills[key] then bills[key]={K.WoodTool(house,kind,name)} end
@@ -81,7 +81,7 @@ function Supply.Wood(h,s,options,goal)
             elseif kind=="CHOP" or kind=="DIG" then
                 for _,row in ipairs(K.Observe(v)) do
                     if row.product=="log" and row.action==kind and row.ready and row.minimum>0 and row.certainty=="certain" then
-                        site=require("robot/worksite").Observe(h,kind,v,state,row.tool,bill)
+                        site=require("robot/worksite").Observe(h,kind,v,state,row.tool,bill,found)
                         if site and not site.finish then site=nil end
                         if site then tools[site.tool]=site end
                         break
@@ -91,7 +91,7 @@ function Supply.Wood(h,s,options,goal)
             if site then
                 seen[v]=true
                 site.id,site.target,site.prefab,site.action=tostring(v.GUID),t,v.prefab,kind
-                site.slots=(s.world.bag.log or 0)>0 and 0 or 1
+                site.slots=((s.world.bag.log or 0)>0 or s.full and t.woodShort) and 0 or 1
                 local travel=(t.distance or 0)/math.max(1,s.speed)
                 local homeward=v:GetPosition():Dist(s.home)/math.max(1,s.speed)
                 site.seconds=math.max(t.seconds or 1,site.hits or 1)+travel+homeward

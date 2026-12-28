@@ -126,6 +126,15 @@ blossom.live=false; assert(not action.settled())
 blossom.live=true; stat.current=48
 assert(action.validfn()); blossom.live=false; stat.current=53
 assert(action.settled(),"confirm actual sanity relative to the instant of picking")
+-- Fifteen planted flowers in reach, and she died to the shadows.
+assert(not observe(),"a planted flower is left alone")
+local calm=stat.current;stat.current=(stat.max or 250)*.1
+card=observe();assert(card and card.entity==garden,"until her mind is about to go")
+assert(S.RecoverSanity(house,{},card) and action.validfn())
+TheWorld.state.israining=true
+assert(observe() and action.validfn(),"and then in the rain as well")
+stat.current=calm;assert(not observe(),"otherwise she waits for the sun")
+TheWorld.state.israining=false
 blossom.live=true
 TheWorld.Pathfinder.IsClear=no; assert(not observe()); TheWorld.Pathfinder.IsClear=yes
 TheWorld.state.isday=false; assert(not observe()); TheWorld.state.isday=true
@@ -160,6 +169,10 @@ local passive
 card,passive=observe(); assert(not card and passive,"do household work while the equipped hat restores sanity")
 stat.current=65; card,passive=observe(); assert(not card and not passive and S.SanityRecovered(actor))
 stat.current=60; assert(not observe(),"hysteresis after recovery")
+inv.equipslots.head=nil;stat.rate=-.04
+card=observe();assert(card.kind=="equip" and card.entity==top and card.mild,"the calming hat goes back on before her sanity is low")
+stat.current=90;assert(not observe(),"nearly full, no need to dress for it")
+stat.current=60;inv.equipslots.head=top
 stat.current=30; stat.rate=-.04; assert(observe().kind=="pick","wet/cold drain outweighs the outfit")
 stat.IsLunacyMode=yes; assert(not observe())
 stat.IsLunacyMode=no
@@ -245,3 +258,108 @@ entities={}
 assert(sanity.CanStowDraining(house,vest),"negative native rate on safe ground")
 vest.components.equippable.GetDapperness=function() return 0 end
 assert(not sanity.CanStowDraining(house,vest),"dry armor stays on")
+-- The crown calms whether it shines or not; a miner hat is only a lamp (E05).
+do
+    warned=false;items={};stat.current=50
+    TheWorld.state.isday=true
+    local crown=clothes("alterguardianhat","head",.2,actor)
+    crown.components.equippable.IsEquipped=no
+    local seen=observe()
+    assert(seen and seen.kind=="equip" and seen.entity==crown,"wear the crown from the pack by day")
+    assert(sanity.Calms(house,crown))
+    items={};clothes("minerhat","head",.2,actor).components.equippable.IsEquipped=no
+    seen=observe()
+    assert(not (seen and seen.kind=="equip"),"a lamp is not worn for her mind")
+end
+print("crown for sanity ok")
+-- The one pigskin her goggles lacked lay 39 from the hearth (E05).
+do
+    items={};entities={actor};stat.current=40
+    TheWorld.state.isday=true
+    local old,home,rounded=GetValidRecipe,house.materialHome,RoundBiasedUp
+    GetValidRecipe=function(name)
+        if name=="goggleshat" then return {name=name,ingredients={{type="goldnugget",amount=1},{type="pigskin",amount=1}}} end
+        return old(name)
+    end
+    RoundBiasedUp=math.ceil
+    actor.components.builder.ingredientmod=1
+    actor.components.builder.KnowsRecipe=yes
+    actor.Transform={}
+    house.materialHome=p(0)
+    local trip=package.loaded.wicker_field_trip
+    package.loaded.wicker_field_trip={Home=function() return 20 end}
+    local gold=supply("goldnugget",actor)
+    local skin=entity("pigskin",39,{_inventoryitem=true})
+    skin.HasOneOfTags=no
+    skin.components.inventoryitem={canbepickedup=true}
+    local seen=observe()
+    assert(seen and seen.kind=="material" and seen.entity==skin,"walk for the last piece")
+    gold.held=false;items={}
+    seen=observe()
+    assert(not (seen and seen.kind=="material"),"no trip for a hat she still could not make")
+    items={gold};gold.held=true;stat.current=52
+    seen=observe()
+    assert(not (seen and seen.kind=="material"),"a mind above half stays home")
+    GetValidRecipe,house.materialHome,RoundBiasedUp=old,home,rounded
+    package.loaded.wicker_field_trip=trip
+end
+print("loose calm material ok")
+
+-- Tomatoes and potatoes at home, ice 19 away, and four wet days took her mind
+-- to nothing (E05).
+do
+    items={};entities={actor};stat.current=40
+    TheWorld.state.isday=true
+    local home,trip,cook,counts=house.materialHome,package.loaded.wicker_field_trip,package.loaded.wicker_cooking,house.counts
+    house.materialHome=p(0)
+    actor.Transform={}
+    package.loaded.wicker_field_trip={Home=function() return 20 end}
+    local pots={{}}
+    package.loaded.wicker_cooking={FreePots=function() return pots end}
+    local stock={tomato=1,potato=2}
+    house.counts=function() return stock end
+    local rock=entity("rock_ice",19,{frozen=true})
+    rock.components.workable={CanBeWorked=yes}
+    local seen=observe()
+    assert(seen and seen.kind=="mine_ice" and seen.entity==rock,"go and break some ice for the pot")
+    local piece=entity("ice",22,{frozen=true})
+    piece.components.inventoryitem={canbepickedup=true}
+    seen=observe()
+    assert(seen and seen.kind=="ice" and seen.entity==piece,"what lies broken comes first")
+    stock.ice=1;seen=observe()
+    assert(not (seen and seen.kind:find("ice")),"one piece is enough")
+    stock.ice=nil;stock.potato=1;seen=observe()
+    assert(not (seen and seen.kind:find("ice")),"two greens make no pot")
+    stock.potato=4;pots={};seen=observe()
+    assert(not (seen and seen.kind:find("ice")),"no pot, no errand")
+    house.materialHome,house.counts=home,counts
+    package.loaded.wicker_field_trip,package.loaded.wicker_cooking=trip,cook
+end
+print("ice for a calming dish ok")
+
+-- A rabbit is a beardling to a troubled mind, and sat at her feet (E05).
+do
+    items={};entities={actor};stat.current=20;stat.rate=-.6
+    ACTIONS.ATTACK={}
+    actor.components.combat={CanTarget=yes,CanAttack=yes}
+    local rabbit=entity("rabbit",1,{rabbit=true,sanityaura=true})
+    rabbit.components.sanityaura={GetAura=function() return -.6 end}
+    rabbit.components.health={IsDead=no}
+    local seen=observe()
+    assert(seen and seen.kind=="beardling" and seen.entity==rabbit,"kill what drains her at her feet")
+    actor.IsNear=actor.IsNear or yes
+    local oldAction,oldSubmit,blow=BufferedAction,house.submit,nil
+    function BufferedAction(_,target,act) return {target=target,action=act,AddSuccessAction=function() end} end
+    house.submit=function(x) blow=x end
+    rabbit.components.combat=rabbit.components.combat or {}
+    assert(S.RecoverSanity(house,{},seen) and blow.wickerStep=="KILL_BEARDLING")
+    BufferedAction,house.submit=oldAction,oldSubmit
+    actor.components.combat.CanAttack=no
+    assert(blow.validfn(),"busy with the swing, the blow still stands")
+    actor.components.combat.CanAttack=yes
+    rabbit.components.sanityaura.GetAura=function() return 0 end
+    seen=observe()
+    assert(not (seen and seen.kind=="beardling"),"a plain rabbit is let be")
+    stat.rate=0;actor.components.combat=nil
+end
+print("beardling ok")

@@ -23,6 +23,20 @@ function Provisions.Camp(h,rows,packing)
         {source="survival",reason=key,exit="food received at camp"})
 end
 
+-- Pack only lots already verified to last the trip. Account for the
+-- eating actions needed to deliver that energy. For equal portions,
+-- prefer the lot that loses its remaining shelf life first in storage.
+local function servingCost(actor,r)
+    local p=r.item.components and r.item.components.perishable
+    if not (p and p.perishtime and p.perishremainingtime and r.seconds and r.seconds>0) then
+        return r.quantity-1+r.fresh
+    end
+    local rate=require("wicker_perish").PerishRate(actor,r.item,r.source)
+    if rate<=0 then return r.quantity end
+    local remaining=math.max(0,p.perishremainingtime-p.perishtime*TUNING.PERISH_STALE)/rate
+    return r.quantity-1+remaining/(remaining+r.seconds)
+end
+
 function Provisions.Pack(h,s,rows,need,cook)
     local origin=h.origin or {source="survival",reason="trip provisions",exit="remaining food budget covered"}
     local state=T.Project(s.world,s,{})
@@ -43,7 +57,7 @@ function Provisions.Pack(h,s,rows,need,cook)
         tree:Add(Rule.New("pack/"..r.item.GUID,name,"FETCH",{consume=use,
             produce={["bag:"..name]=n,["transit:rations"]=gain},
             seconds=1+math.sqrt(h.actor:GetDistanceSqToInst(r.source))/math.max(1,s.speed),
-            penalty=r.fresh,verify="selected stack transferred, recalculate edible units"}),r)
+            penalty=servingCost(h.actor,r),verify="selected stack transferred, recalculate edible units"}),r)
     end
     if cook and cook.gain and cook.gain>0 then
         local slot="facility:stove/"..cook.pot.GUID

@@ -91,11 +91,30 @@ local function betweenFieldSteps(s)
         and (not chore or chore=="farm")
 end
 
+-- Ripe grass and twigs keep. With 600 twigs in the chests, eighty saplings
+-- ripening by turns were picked before every step in the field: 27 of 34
+-- mounds lay open, ripe crops waited, and food fell from 112 to 39 (SV1).
+-- Weeding, watering and talking to the crops count too: an unhappy one gives
+-- back no more seed than it took, and 17 seeds lay beside 40 open mounds.
+Tasks.PLENTY=80
+local function fieldFirst(s,o)
+    local t=o.target
+    return t and t.product and not t.food and not t.crop and s.field and s.counts and (s.counts[t.product] or 0)>=Tasks.PLENTY or false
+end
+
 local function commandSurvival(s) return s.commandSurvival and true or false end
 local function survivalPrecedence(s) return s.commandSurvival and 5 or 3 end
 -- Urgent hunger never ranks below ordinary hunger: under commandSurvival
 -- both take 5 (before 2026-12 urgent hunger took 4, ordinary hunger 5).
 local function urgentHunger(s) return s.commandSurvival and 5 or 4 end
+
+-- Stone fruit to open at home. Without a precedence it stood outside every
+-- chore she had begun and behind every search for berries: she starved
+-- beside 1318 of them (E05).
+local function homeFruit(s)
+    local r=s.resources
+    return r and r.kind=="stone_fruit" and (r.starving or r.larder) and r or nil
+end
 
 local function gearInputs(o,s)
     local p=o.target
@@ -160,15 +179,16 @@ task("bulb_expedition",{proposalField="bulbGatePlan",
 -- A committed combat step (a sleep read on an enraged boss) finishes before
 -- a switch to another survive task cancels it.
 local function committed(s) return s.combatCommitted end
-task(FAMILY,{precedence=6,guide=true,stallExempt=true,retreating=true,
+-- A step out of danger that fails is followed by another at once. Among the
+-- vines two failed steps each cost her four seconds' rest, and 115 of her 125
+-- health (E05). Only a few dangers were spared that rest before.
+task(FAMILY,{precedence=6,guide=true,stallExempt=true,retreating=true,retreatRetry=true,
     goal="danger cleared",dangerExempt=committed})
 local function member(danger,spec)
     catalog[FAMILY..danger]=setmetatable(spec,{__index=catalog[FAMILY]})
 end
 member("ghost",{mode="ghost",goal=false})
-member("pursuit",{rerouteOnNewAttacker=true,retreatRetry=true})
-member("pond_animals",{retreatRetry=true})
-member("fire",{retreatRetry=true})
+member("pursuit",{rerouteOnNewAttacker=true})
 member("hot",{pursuitGuard=withdrawing})
 member("cold",{pursuitGuard=withdrawing})
 member("dark",{pursuitGuard=picking})
@@ -210,6 +230,7 @@ task("self_meal",{urgent=true,momentum=false,guide=commandSurvival,
 task("forage_supplies",{urgent=true,guide=commandSurvival,siteWithFocus=true,
     precedence=function(s,o)
         if remedy(s,"forage_supplies") and s.need=="hunger" then return 7.5 end
+        if homeFruit(s) then return 0 end
         local t=o.target
         if t and t.nativeHarvest and s.foodUrgent and not s.thermalDeadline
             and s.untilDark and s.untilDark>(t.roundTrip or 0)+6 then return 5 end
@@ -225,7 +246,7 @@ task("forage_supplies",{urgent=true,guide=commandSurvival,siteWithFocus=true,
 task("recover_sanity",{urgent=true,
     precedence=function(s)
         local welcomeMeal=s.need=="hunger" and not s.foodUrgent and not s.playerOrder and s.sanityRecovery
-        return (s.need=="sanity" or welcomeMeal) and survivalPrecedence(s) or 0
+        return (s.need=="sanity" or s.healParked and not s.playerOrder and s.sanityRecovery or welcomeMeal) and survivalPrecedence(s) or 0
     end,
     goal=function(_,c) if c.Survival.SanityRecovered(c.actor,c.house) then return "sanity restored" end end})
 task("prepare_survival",{shelterExempt=true,tripGearForAll=true,survivalSupplies=true,
@@ -237,16 +258,20 @@ task("prepare_survival",{shelterExempt=true,tripGearForAll=true,survivalSupplies
             or s.untilDark and s.untilDark<=8 and (s.lightSeconds or 0)<8 then return 3 end
         -- Taking off a lamp in daylight or gear she does not need is one
         -- quick step at the next step boundary.
-        if o.preparation=="stow" then return 3 end
+        -- The raid timer already limits this offer to a reachable
+        -- daytime loadout. Use the next free boundary, not a combat
+        -- interrupt, before routine picking can send her away again.
+        if o.preparation=="stow" or o.preparation=="raid_gear" and not (s.need or s.retreat
+            or s.playerOrder or s.bulbExpedition and s.bulbExpedition.tripActive) then return 3 end
         return 0
     end,
     guide=function(s)
         return s.requiredLight or s.requiredClimate or s.thermalDeadline or s.holdNightLight or s.localExposure
     end,
-    cutsIn=function(_,o) return o.preparation=="provision" end,
+    cutsIn=function(_,o) return o.preparation=="provision" or o.preparation=="raid_gear" end,
     -- Packing food, wood or a spare torch for later is preparation, not an
     -- emergency: it waits for the step under way like other work.
-    urgent=function(o) return not (o.preparation=="provision" or o.preparation=="stow") end,
+    urgent=function(o) return not (o.preparation=="provision" or o.preparation=="raid_gear" or o.preparation=="stow") end,
     -- Light or climate gear for the committed chore's trip.
     prerequisite=function(s) return s.requiredLight or s.requiredClimate end,
     estimateFields=function(s) return {preparation=s.preparation} end,
@@ -286,8 +311,21 @@ task("pack_rations",{momentum=false,
     goal=function(task,c)
         if not c.byID.pack_rations and c.byID[task.tripGoal or ""] then return "food for the trip and return is ready" end
     end})
-task("equip_backpack",{momentum=false})
-task("flingomatic",{proposalField="flingomaticPlan",})
+-- With her pack off for the spiky bushes she finishes them, and then puts it on,
+-- before she fetches supplies: with half her pockets on the ground she took the
+-- same flint out and put it back for a minute (SV1). Failing light comes first.
+local function packOff(s)
+    return (s.holdNightLight or s.holdShelter or s.localExposure or s.untilDark and s.untilDark<=8) and 3 or 3.5
+end
+task("equip_backpack",{momentum=false,
+    precedence=function(s,o) return o.target and o.target.mine and packOff(s) or 0 end,
+    cutsIn=function(_,o) return o.target and o.target.mine or false end})
+-- A dry machine or one off beside a fire goes ahead of the chore she is on.
+task("flingomatic",{proposalField="flingomaticPlan",
+    precedence=function(_,o)
+        local row=o.target
+        return row and row.urgent and (row.kind=="fuel" and 4 or 5) or 0
+    end})
 
 ---------------------------------------------------------------- Home
 task("farm",{proposalField="fieldPlan",harvest=true,garden=true,
@@ -332,15 +370,16 @@ task("farm",{proposalField="fieldPlan",harvest=true,garden=true,
     end,
     -- Likewise a field waiting for its pond, rain or growth.
     releaseOnPark=true})
-task("fertilize_field",{proposalField="fieldPlan",precedence=-1})
+task("fertilize_field",{proposalField="fieldPlan",precedence=function(s)
+    return s.field and s.field.action=="fertilize" and 0 or -1 end})
 task("fertilize_transplant",{proposalField="transplantFeedPlan",cutsIn=true,
     precedence=function(s,o)
         if betweenFieldSteps(s) or o.target and o.target.held and not s.foodUrgent then return 3 end
-        return -1
+        return o.target and o.target.wildfire and 0 or -1
     end})
 task("harvest",{proposalField="ripePlan",harvest=true,individual=true,farmScanYields=true,
     garden=function(target) return target and target.staple end,
-    precedence=function(s) return betweenFieldSteps(s) and 3 or 0 end,
+    precedence=function(s,o) return s.thornBatch and packOff(s) or betweenFieldSteps(s) and not fieldFirst(s,o) and 3 or 0 end,
     cutsIn=function(s,o) return not (s.need=="hunger" and o.target and o.target.food) end})
 task("tend",{proposalField="plantPlan",individual=true,whileAccessBlocked=true})
 task("gather",{proposalField="lootPlan",individual=true,farmScanYields=true,whileAccessBlocked=true})
@@ -365,11 +404,15 @@ task("care_beefalo",{proposalField="carePlan",individual=true,
     guide=function(_,o) return o.target and o.target.mounted end})
 task("close_pen",{proposalField="gatePlan",relevant=function(_,c) return c.house.openGate~=nil end})
 task("recover_pot",{proposalField="partialPotPlan",individual=true})
+task("burn_corpse",{urgent=true,momentum=false,precedence=function() return 6 end,
+    relevant=function(_,c) return c.s.corpse~=nil end})
+task("storm_cover",{momentum=false,stallExempt=true,relevant=function(_,c) return c.s.storm~=nil and c.s.storm.kind~=nil end})
 task("recover_stolen",{proposalField="stolenPlan",individual=true,momentum=false})
 task("collect_dishes",{momentum=false})
+task("cook_ahead",{momentum=false})
 task("spider_hunt",{trackWorkApproach=true,
     goal=function(_,c)
-        if not c.s.spiderHunt then return "spider hunt settled" end
+        if not c.s.spiderHunt then return "food hunt no longer offered" end
     end})
 -- Completion comes from the worker's matching build receipt. A hidden
 -- plan can mean no supplies or an order taking priority.
@@ -383,7 +426,21 @@ task("dragonpie",{
     end,
     transferCompletes=function(o) return o.target.kind=="deliver" end})
 task("return_home",{proposalField="homePlan",momentum=false,foodReserveExempt=true})
-task("resources",{trackWorkApproach=true,proposalField="resourcePlan",boundTarget=true,farmScanYields=true,siteWithFocus=true,
+-- With the wood under half its mark a tree takes its turn between the beds and the
+-- bushes. Behind them she reached the trees at dusk, every day (SV1).
+local function woodBare(s,o)
+    local t=o and o.target
+    return t and t.woodShort and not s.need and not s.hearthDeadline or false
+end
+task("resources",{cutsIn=woodBare,precedence=function(s,o)
+        if woodBare(s,o) then return 3 end
+        local fruit=homeFruit(s)
+        if not fruit then return 0 end
+        -- Just ahead of a meal there is nothing to make from.
+        if fruit.starving then return urgentHunger(s)+.5 end
+        return s.need=="hunger" and survivalPrecedence(s) or 0
+    end,
+    trackWorkApproach=true,proposalField="resourcePlan",boundTarget=true,farmScanYields=true,siteWithFocus=true,
     bind=function(entry,c)
         local plan=entry.target
         entry.subject=c.Resources.Subject(plan)
@@ -407,6 +464,11 @@ task("plow_field",{trackWorkApproach=true,
             and TheWorld.Map:GetTileAtPoint(p.x,0,p.z)==WORLD_TILES.FARMING_SOIL then
             return "farm tile opened"
         end
+    end})
+task("plant_trees",{trackWorkApproach=true,
+    goal=function(record)
+        local step=record.last
+        if step and step.action=="PLANT_TREE" and step.trace and step.trace.x then return "tree planted" end
     end})
 task("settle_base",{trackWorkApproach=true})
 task("explore_frontier",{trackWorkApproach=true,

@@ -78,6 +78,14 @@ function Encounter.Observe(actor,kind,v,owner,current,cave,pressed)
     return {kind=kind,x=p.x,z=p.z,radius=r.reach,active=targeting or false},false
 end
 
+-- A hound 15 away was the pursuer and nothing to fight yet, and with it went
+-- the frogs already on her: she took 34 damage picking up twigs between
+-- them (SV1). What bites her under a distant pursuer is still the danger.
+function Encounter.Beneath(actor,kind)
+    local Pond=require("wicker_pond_threat")
+    return kind=="pursuit" and Pond.Pressed(actor) and Pond.Observe(actor) or nil
+end
+
 function Encounter.Cost(row,a,b)
     if not row or not a or not b or not b.x or not a.x then return 0 end
     local dx,dz=b.x-a.x,b.z-a.z

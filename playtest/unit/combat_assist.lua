@@ -123,6 +123,40 @@ local worn,best,pick=Gear.BestArmor(bare,nil,{wood,brightshade},150,nil,30)
 assert(worn==0 and math.abs(best-(120+10))<1e-6 and pick==brightshade,"armor stops 80% of the physical part; planar defense 10 of the 30 planar")
 print("PASS planar damage taken and planar armor")
 
+-- Winter raid: battle helmet and wood armor stop the same share. The tie
+-- once cost her the winter hat, and she froze to death mid-fight.
+do
+    local prior=TheWorld
+    TheWorld={state={iswinter=true},HasTag=function() return false end}
+    local function warm(slot)
+        local i=piece(slot,0)
+        i.components.armor=nil
+        i.components.equippable.IsEquipped=function() return true end
+        i.components.equippable.ShouldPreventUnequipping=function() return false end
+        i.components.insulator={GetInsulation=function() return 120,"winter" end}
+        return i
+    end
+    local helm,hat,vest=piece("head",.8),warm("head"),warm("body")
+    local slots={head=hat}
+    local cold={components={inventory={equipslots=slots,GetEquippedItem=function(_,s) return slots[s] end}}}
+    EQUIPSLOTS.HEAD,EQUIPSLOTS.BODY=EQUIPSLOTS.HEAD or "head",EQUIPSLOTS.BODY or "body"
+    local _,_,pick=Gear.BestArmor(cold,nil,{helm,wood},150)
+    assert(pick==wood,"wear the armor that leaves the winter hat on")
+    local by=Gear.ArmorBySlot(cold,nil,{helm,wood},150)
+    assert(not by.head and by.body.item==wood,"slot by slot too")
+    slots.body=vest
+    _,_,pick=Gear.BestArmor(cold,nil,{wood},150)
+    assert(pick==wood,"a coat may go while the hat stays")
+    slots.head=nil
+    _,_,pick=Gear.BestArmor(cold,nil,{wood},150)
+    assert(pick==nil,"never her last warm piece")
+    TheWorld.state.iswinter=false
+    _,_,pick=Gear.BestArmor(cold,nil,{wood},150)
+    assert(pick==wood,"outside winter it is free to go")
+    TheWorld=prior
+end
+print("PASS warm clothing outlasts a fight")
+
 -- A brightshade sword (38 + 30 planar, hit sparks on attack) beats the
 -- walking cane (17) in a duel with a planar boss: its planar damage once
 -- ruled it out and she fought the moon bosses with the cane.

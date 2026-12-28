@@ -203,7 +203,7 @@ actor.components.hunger.current=1
 actor.components.sanity.current,actor.components.sanity.max=80,250
 raw=food("green_cap","green_cap_cooked",12.5,-50,.9)
 inv:GiveItem(raw)
-package.loaded.wicker_rations={EatCarried=no}
+package.loaded.wicker_rations={EatCarried=no,Saved=no}
 assert(Meals.EatCarriedInDanger(h) and pending.item==raw and pending.validfn(),
     "eat a carried green cap when starvation is imminent during a retreat")
 reserves.green_cap=1
@@ -252,3 +252,77 @@ Meals.Work(h)
 assert(not pending or pending.step~="ROAST_HARSH_FOOD","no fire, no cooking")
 lit=true
 print("PASS raw monster meat is cooked before it is eaten")
+
+-- Raw game can remain in a full resident's pack through several nights.
+reset()
+raw=food("meat","cookedmeat",25,-10,.9)
+inv.items={raw}
+actor.components.hunger.current=100
+assert(not Roast.Reserve(h),"a full pantry cannot source a processing action")
+h.strategyAgenda={pantry=225}
+h.pantryMemo={at=0,total=0}
+local plan=assert(Roast.Reserve(h),"use the fire while available, before the next meal")
+assert(plan.item==raw and Roast.Lessen(h,plan) and pending.item==raw and pending.valid())
+lit=false
+assert(not pending.valid() and not Roast.Reserve(h))
+lit=true;reserves.meat=1
+assert(not pending.valid() and not Roast.Reserve(h))
+reserves.meat=0;h.pantryMemo.total=225
+assert(not pending.valid())
+h.pantryMemo.total=0
+assert(pending.valid() and not pending.confirm())
+if native then assert(ACTIONS.COOK.fn({target=fire,doer=actor,invobject=raw}))
+else raw:Remove();inv:GiveItem(SpawnPrefab("cookedmeat")) end
+assert(pending.confirm() and Meals.SafeFood(actor,spawned))
+assert(not Roast.Reserve(h),"do not cook the same serving twice")
+
+-- home_chilled_roast. A vegetable that cannot be eaten raw is in a salt box.
+reset()
+VEGGIES.potato={cooked_health=20,cooked_hunger=25,cooked_perishtime=600}
+raw=food("potato","potato_cooked",12.5,0,.8)
+raw.components.edible.GetHealth=function()return -3 end
+local box={GUID=53,prefab="saltbox",IsValid=yes,GetPosition=function()return pos(3) end,components={}}
+local store={GetItemSlot=function(_,v)return v==raw and v.components.inventoryitem.owner==box and 1 end,
+    IsOpenedBy=yes,IsOpenedByOthers=no}
+box.components.container=store
+raw.components.inventoryitem.owner=box
+function store:MoveItemFromCountOfSlot(slot,who,n)
+    assert(slot==1 and who==actor and n==1)
+    inv:GiveItem(raw)
+end
+function inv:CanAcceptCount(_,n)return room and n or 0 end
+local each=h.eachStock
+function h:eachStock(fn)
+    each(self,fn)
+    if store:GetItemSlot(raw) then fn(raw,false) end
+end
+package.loaded.wicker_kitchen.Withdrawal=function() end
+function h:atContainer(src,move,valid,label)
+    assert(src==box and label=="WITHDRAW_potato" and valid())
+    pending={valid=valid,move=move}
+    return true
+end
+h.context={world={},speed=5}
+local function options()
+    local choices={}
+    Roast.Work(h,"hunger",40,nil,choices)
+    return choices
+end
+assert(not Meals.SafeFood(actor,raw))
+local choice=assert(options()[1],"stored potato must compete as a cooked serving")
+assert(choice.item==raw and choice.fire==fire and choice.source=="fetch" and choice.gain==25)
+room=false;assert(#options()==0);room=true
+reach=false;assert(#options()==0);reach=true
+fire.components.fueled.currentfuel=.1;assert(#options()==0);fire.components.fueled.currentfuel=50
+assert(Roast.Work(h,"hunger",40,choice))
+reserves.potato=1;assert(not pending.valid() and not pending.move());reserves.potato=0
+lit=false;assert(not pending.valid());lit=true
+actor.components.hunger.current=99;assert(not pending.valid());actor.components.hunger.current=35
+assert(pending.valid() and pending.move() and not pending.valid())
+assert(not Roast.Work(h,"hunger",40,choice),"a stale fetch cannot debit the box twice")
+local held=assert(options()[1])
+assert(not held.source and Roast.Work(h,"hunger",40,held) and pending.valid())
+if native then assert(ACTIONS.COOK.fn({target=fire,doer=actor,invobject=raw}))
+else raw:Remove();inv:GiveItem(SpawnPrefab("potato_cooked")) end
+assert(pending.confirm())
+print("PASS home_chilled_roast checks slot, reservations, light, heat, hunger and actual cooked yield")

@@ -1,6 +1,8 @@
 -- Packing should fetch a usable piece exactly once and replan if a teammate
 -- takes it. A full backpack remains equipped when preparing the armor slot.
 package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
+function GetTime() return 0 end
+TUNING=TUNING or {TOTAL_DAY_TIME=480}
 EQUIPSLOTS={BODY="body",HEAD="head",HANDS="hands"}
 local function value(key)
     return function(h,v) if not h.reserves[v.prefab] then return v[key] end end

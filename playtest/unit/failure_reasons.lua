@@ -40,8 +40,9 @@ assert(#Reasons.Close()==Reasons.LIMIT and Reasons.Close()==nil)
 local refusal,unsafe,workRoute,blocker,raidOK,hazard,lit,anchor,brightshade=nil,nil,true,nil,true,nil,true,nil,false
 local function stub(name,t) package.loaded[name]=t end
 stub("wicker_land_navigation",{NoRoute="no walkable land route",Searching="searching",Plan=function() return nil,refusal,unsafe end,Leg=yes})
-stub("wicker_route_hazards",{Crossing=function() return hazard end,At=noop})
-stub("wicker_dark",{WorkAccess=function() return lit end})
+stub("wicker_route_hazards",{Crossing=function() return hazard end,At=noop,InHand=noop})
+local checkedHouse
+stub("wicker_dark",{WorkAccess=function(_,_,_,_,_,house) checkedHouse=house;return lit end})
 stub("wicker_combat",{Awaiting=no,Replan=noop,Failed=noop,WatchHit=function() return noop end})
 stub("wicker_combat_gear",{CanAttack=function(w) return not w or not w.useless end,CanSpend=yes})
 stub("wicker_retreat",{Result=noop})
@@ -136,6 +137,27 @@ issued:IsValid();issued:Fail();brain:UpdateStep({},{})
 local a,text=expect(events[#events],NATIVE,"night_light")
 assert(text:find("light_here=0.02",1,true) and text:find("need=",1,true),text)
 
+TheWorld.state.isnight=true
+begin(1,"resources");lit=false
+brain:Submit(walk(20))
+assert(not issued,"a routine walk checks night coverage before shelter is selected")
+assert(checkedHouse==brain.house,"a routine survey leg must budget the charge reserved for resupply")
+for _,open in ipairs({false,true}) do
+    begin(3,"prepare_survival");lit=open
+    brain.approaches.Detour=function() return walk(20,nil,"CHANGE_APPROACH"),{tries=1} end
+    brain:Submit(walk(17))
+    assert((issued~=nil)==open,"a retry must recheck the replacement leg before leaving light")
+end
+begin(1,"force_move");lit=false
+brain:Submit(walk(20))
+assert(issued,"do not veto a forced move")
+begin(1,"resources");lit=false
+local escape=walk(20)
+escape.wickerRetreat=true
+brain:Submit(escape)
+assert(issued,"the retreat owns the escape route")
+TheWorld.state.isnight=nil
+
 begin();brain:Submit(walk(20))
 actor._wickerPondSight={rows={1}};workRoute,blocker=false,entity("frog",3)
 issued:IsValid();issued:Fail();brain:UpdateStep({},{})
@@ -197,6 +219,17 @@ rows1=Reasons.Close()
 assert(#rows1==Reasons.LIMIT and rows1[1].check=="no_light_supplies" and rows1[1].values.grass==2 and rows1[2].target=="o1")
 Reasons.Lead("late","torch");assert(Reasons.Close()==nil,"nothing is kept outside a dispatch")
 
+-- A point selected by a live search has no entity. Its rejection can
+-- remove that point before the next decision, leaving other points open.
+for _,reselect in ipairs({true,false}) do
+    begin(2,"bulb_expedition")
+    refusal="no walkable land route"
+    local leg=walk(18,nil,"BULB_SURVEY")
+    brain:Submit(leg,function() leg.wickerReselect=reselect end)
+    now=now+1
+    brain:UpdateStep({bulb_expedition={id="bulb_expedition"}},{bag={}})
+    assert((m.blocked.bulb_expedition==nil)==reselect,"only a rejected candidate frees the next search")
+end
 -- A refused route is told apart from a check and from a silent stop.
 begin();refusal="no walkable land route"
 local rock=entity("rock1",30)
@@ -249,3 +282,21 @@ assert(h:action(berry,ACTIONS.GIVE,nil,function() return wanted,"demand changed"
 assert(offered.validfn(offered));wanted=false
 assert(offered.validfn(offered)==false and Reasons.Text(Reasons.Hear())=="no_longer_wanted said=demand changed")
 print("failure reasons ok")
+-- An errand that fails while she is hunted holds its target, not the fight.
+do
+    begin(5,"survive_pursuit");lit=true
+    local held
+    brain.house.failed=function(_,v) held=v end
+    brain.selectedContext={survive_pursuit={id="survive_pursuit"}}
+    local pit={prefab="firepit",components={},IsValid=function() return true end,GetPosition=function() return Vector3(4,0,0) end}
+    local ok=true
+    local a=walk(4,function() return ok end,"FEED")
+    brain:Submit(a);a=issued or a
+    if brain.flight then
+        brain.flight.originalTarget=pit
+        ok=false;now=now+1;a:Fail();brain:UpdateStep({survive_pursuit={id="survive_pursuit"}},{bag={log=1},hunger=99})
+        assert(held==pit,"the pit rests")
+        assert(not m.blocked.survive_pursuit,"the pursuit does not")
+    else error("no flight") end
+end
+print("errand under attack ok")

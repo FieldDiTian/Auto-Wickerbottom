@@ -172,7 +172,7 @@ function Fuel.BulbGoal(h)
     return math.max(Fuel.BulbReserve(h),configured)
 end
 
-local function stockAge(h,counts)
+local function stockAge(h,counts,horizon)
     local total=counts and counts.lightbulb or 0
     local expiring=0
     h:eachStock(function(v)
@@ -183,7 +183,7 @@ local function stockAge(h,counts)
             if p and p.perishremainingtime then
                 local holder=v.components.inventoryitem.owner or h.actor
                 local rate=require("wicker_perish").PerishRate(h.actor,v,holder)
-                if rate>0 and p.perishremainingtime<=rate*TUNING.SEG_TIME then expiring=expiring+n end
+                if rate>0 and p.perishremainingtime<=rate*(horizon or TUNING.SEG_TIME) then expiring=expiring+n end
             end
         end
     end)
@@ -198,6 +198,30 @@ function Fuel.BulbGap(h,counts)
     -- Replace a nearly rotten stack once. Its visible units still cap the
     -- extra stock at the lighting reserve while waiting for native spoilage.
     return math.max(0,math.min(goal-total+expiring,goal+Fuel.BulbReserve(h)-total))
+end
+
+local function stacks(pack,cold,limit)
+    if math.min(pack,cold)<GROUP then return 0,pack,cold end
+    return math.min(pack,cold,limit)>=2*GROUP and 2*GROUP or GROUP,pack,cold
+end
+
+-- One recharge is the departure trigger, not the size of the harvest.
+function Fuel.LightingBatch(h,counts)
+    local target=h:target("lightbulb",2*GROUP)
+    if target==0 then return 0,0,0 end
+    local charge=0
+    for _,lamp in ipairs(refillables(h)) do
+        local f=lamp.components.fueled
+        local per=(TUNING.MED_LARGE_FUEL or 0)*(f.bonusmult or 1)
+        if per>0 then charge=math.max(charge,math.ceil(f.maxfuel/per)) end
+    end
+    if charge==0 then return 0,0,0 end
+    local total,expiring=stockAge(h,counts,TUNING.TOTAL_DAY_TIME)
+    local usable=total-expiring-h:reserved("lightbulb")
+    if usable>=charge then return 0,0,0 end
+    local sample=bulbSample(h)
+    local pack,cold=packRoom(h,sample),coldRoom(h,sample)
+    return stacks(pack,cold,target)
 end
 
 function Fuel.ExpeditionBatch(h,counts)
@@ -217,13 +241,12 @@ function Fuel.ExpeditionBatch(h,counts)
         local collect=math.max(0,deliver+reserve-carried)
         return math.min(80,pack,collect),pack,cold
     end
-    if math.min(pack,cold)<GROUP then return 0,pack,cold end
     target=math.max(target,Fuel.BulbReserve(h))
     local total,expiring=stockAge(h,counts)
     local deficit=target-(total-expiring)
     local trigger=math.min(GROUP,math.max(1,math.ceil(target/2)))
     if deficit<trigger then return 0,pack,cold end
-    return math.min(pack,cold,deficit)>=2*GROUP and 2*GROUP or GROUP,pack,cold
+    return stacks(pack,cold,deficit)
 end
 
 local function needed(h)

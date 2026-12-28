@@ -19,9 +19,26 @@ local function coolingStone(item,actor)
     return heat and mult>0 and c.heater:IsEndothermic() and heat<actor.components.temperature:GetCurrent()
 end
 
+-- In hot weather a low cold fire levels off above the target. She waited there
+-- through whole days, let the harvest go and starved. Twenty seconds without
+-- another degree is all this fire gives; warmCharge in wicker_climate does the
+-- same for a small winter fire.
+-- The measure holds while she steps off for more nitre: reset by every such
+-- walk, it kept her there for two days at 50 degrees until she starved.
+local function leveled(h)
+    local t=h.actor.components.temperature
+    if not h.summerCooling then h.summerLow=nil;return false end
+    local low,now=h.summerLow,t:GetCurrent()
+    -- The walk to the fire is no measure of it.
+    if not low and now>=t.overheattemp-15 then return false end
+    if not low or now<low.t-1 then h.summerLow={t=now,at=GetTime()};return false end
+    return GetTime()-low.at>20
+end
+
 local function campTarget(h)
     local actor=h.actor
     local t=actor.components.temperature
+    if leveled(h) and not t:IsOverheating() and t:GetCurrent()<t.overheattemp-15 then return t.overheattemp end
     -- A hungry resident may have to walk to a distant pantry and open it.
     -- Use the cooling still available from the lit pit before setting out.
     if h.summerCooling and h.summerPit and h.summerPit:IsValid() and actor:IsNear(h.summerPit,4)
@@ -261,6 +278,18 @@ function Summer.Work(h,home,plan,request,stillNeeded)
     local item,box=plan.item,plan.box
     local function valid()
         if not item:IsValid() or stillNeeded and not stillNeeded() then return false end
+        -- Planned anew at every step, another of five ice boxes came nearer as
+        -- she walked and the trip was off: six in a row on her last morning,
+        -- the stone never chilled (E05). Judge this transfer by itself.
+        if plan.kind=="chill" or plan.kind=="take" then
+            local ii,c=item.components.inventoryitem,box:IsValid() and box.components.container
+            if not c or ii.islockedinslot or not fridge(h,box) or not near(h,box) or not h:available(item) then return false end
+            if plan.kind=="take" then
+                local keep=h:reserved("heatrock")
+                return (keep<=0 or (h:counts().heatrock or 0)>keep) and c:GetItemSlot(item)~=nil and coolingStone(item,a) and inv:CanAcceptCount(item,1)>0
+            end
+            return ii:GetGrandOwner()==a and not coolingStone(item,a) and c:CanAcceptCount(item,1)>0
+        end
         local again=Summer.Plan(h,home,request)
         return again and again.kind==plan.kind and again.item==item and again.box==box
     end

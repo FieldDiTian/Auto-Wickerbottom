@@ -180,9 +180,15 @@ function Pond.Animals(actor)
     local rows={}
     local frogs=0
     for _,v in ipairs(TheSim:FindEntities(here.x,0,here.z,Pond.MaxRange()+12,nil,exclude,tags)) do
-        if Pond.Kind(v) and readyIn(v,false)==0 and reachable(v,here) then
-            local combat=v.components.combat
-            local bite=Pond.Burst(v) and Pond.Range(v) or combat and combat.CalcHitRangeSq and math.sqrt(combat:CalcHitRangeSq(actor))+1
+        local combat=v.components.combat
+        local bite=Pond.Kind(v) and (Pond.Burst(v) and Pond.Range(v) or combat and combat.CalcHitRangeSq and math.sqrt(combat:CalcHitRangeSq(actor))+1)
+        -- A tongue needs range, not a path. Judged unreachable, one frog bit
+        -- her from 125 health to nothing while she stood and waited for a
+        -- Bearger (SV1, day 284). What has just bitten her counts as well.
+        local near=bite and here:DistSq(v:GetPosition())<=bite^2
+        local struck=bite and v==actor._wickerLastAttacker and t-(actor._wickerHitTime or -math.huge)<3 and v:IsValid()
+            and v.components.health and not v.components.health:IsDead()
+        if struck or Pond.Kind(v) and readyIn(v,false)==0 and (near or reachable(v,here)) then
             if Pond.Kind(v)=="frog" and here:DistSq(v:GetPosition())<=16^2 then frogs=frogs+1 end
             rows[#rows+1]={entity=v,pos=v:GetPosition(),radius=Pond.Range(v),bite=bite}
         end
@@ -199,6 +205,11 @@ function Pond.Animals(actor)
     end
     actor._wickerPondSight={at=t,x=here.x,z=here.z,rows=rows}
     return rows
+end
+
+function Pond.Why(actor,v)
+    return string.format("ready=%s asleep=%s reach=%s rain=%s",tostring(readyIn(v,false)),tostring(v:IsAsleep()),
+        tostring(testReach(v,actor:GetPosition())),tostring(Pond.RainFrog(v)))
 end
 
 function Pond.Observe(actor)

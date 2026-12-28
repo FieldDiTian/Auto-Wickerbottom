@@ -2,6 +2,7 @@
 from collections import Counter
 import json
 import re
+from trial_lines import log_lines
 
 from trial_report import task_event
 
@@ -74,8 +75,8 @@ def world_report(root, target_days=None):
             continue
         last_step, count = None, 0
         day, living, first_death, last_alive_time = None, False, False, None
-        with log.open(errors="replace") as source:
-            for line in source:
+        with log.open("rb") as source:
+            for line in log_lines(source):
                 if SAMPLE_PREFIX in line and "RemoteCommandInput:" not in line and line.endswith("\n"):
                     state = json.loads(line.split(SAMPLE_PREFIX, 1)[1])
                     day = state["day"]

@@ -10,12 +10,13 @@
 local Movement=require("wicker_combat_movement")
 local Profiles=require("wicker_combat_profiles")
 local Gear=require("wicker_combat_gear")
-local Shadow=require("wicker_combat_shadow")
-local Queen=require("wicker_combat_queen")
-local Varg=require("wicker_combat_varg")
+local function Shadow() return require("wicker_combat_shadow") end
+local function Queen() return require("wicker_combat_queen") end
+local function Varg() return require("wicker_combat_varg") end
 local Duel={}
 
 local omit={"INLIMBO","FX","NOCLICK","playerghost"}
+Duel.DUE_SECONDS=.5 -- held after its cooldown is out, for the attack to begin
 local MARGIN=.6         -- clearance past the threat radius at the end of a dodge
 local EDGE=.6           -- closer than her reach minus this, she backs off to the edge
 local Targets=require("wicker_combat_targets")
@@ -36,7 +37,7 @@ local function contacts(actor,target)
         local own=Profiles.Own(target,v) or Profiles.PackIntruder(actor,target,v)
             or v.prefab=="antlion" and Profiles.FrozenHunt(actor,v,target)
         if v~=actor and not own and c.combat and c.health and not c.health:IsDead() and (v==target or c.combat.target==actor) then
-            n=n+1
+            if v==target or not Profiles.SanityHorror(actor,target,v) then n=n+1 end
             if v~=target then others[#others+1]=v end
         end
     end
@@ -47,8 +48,41 @@ local function passable(map,x,z)
     return map:IsAboveGroundAtPoint(x,0,z) and map:IsPassableAtPoint(x,0,z)
 end
 
+-- A storm she cannot see through leaves her two fifths of her speed. Backing
+-- away from a Deerclops into a moon storm, she took 15 of its blows there and
+-- died; three replays that stayed outside won the same fight almost unhurt (SV1).
+local function slowStorm(actor)
+    local storms=TheWorld.net and TheWorld.net.components and TheWorld.net.components.moonstorms
+    if not storms or not storms.GetMoonstormNodes or not next(storms:GetMoonstormNodes()) then return end
+    local c=actor.components
+    if c.playervision and (c.playervision:HasGoggleVision() or c.playervision:HasGhostVision())
+        or c.rider and c.rider:IsRiding() then return end
+    return storms
+end
+
+-- How far it is from here to the storm's edge. It slows her only well inside,
+-- so a fight at its rim still has full speed to lose.
+local function stormDepth(storms,q)
+    if not storms:IsPointInMoonstorm(q) then return 0 end
+    for r=3,30,3 do
+        for i=0,11 do
+            local t=i*math.pi/6
+            local x,z=q.x+math.cos(t)*r,q.z+math.sin(t)*r
+            if passable(TheWorld.Map,x,z) and not storms:IsPointInMoonstorm(Vector3(x,0,z)) then return r end
+        end
+    end
+    return 33
+end
+
+-- The slow ground, a little before the game's own line.
+local function slowGround(storms,q)
+    return stormDepth(storms,q)>(TUNING.SANDSTORM_FULLY_ENTERED_DEPTH or 20)*(TUNING.SANDSTORM_FULL_LEVEL or .7)-3
+end
+
 local function clearLeg(actor,a,b,avoid)
     if not Gear.BlastPath(actor,a,b) then return false end
+    local storms=slowStorm(actor)
+    if storms and slowGround(storms,b) and not slowGround(storms,a) then return false end
     local map=TheWorld.Map
     local fissures
     if map.IsPointInWagPunkArenaAndBarrierIsUp and map:IsPointInWagPunkArenaAndBarrierIsUp(a.x,0,a.z) then
@@ -63,7 +97,7 @@ local function clearLeg(actor,a,b,avoid)
         local x,z=map:GetCharlieBossArenaCenterXZ()
         if x and math.max(math.abs(b.x-x),math.abs(b.z-z))>14 then return false end
     end
-    if not TheWorld.Pathfinder:IsClear(a.x,0,a.z,b.x,0,b.z,{ignorewalls=false,ignorecreep=false,allowocean=false}) then return false end
+    if not require("wicker_land_navigation").Clear(a,b,{ignorewalls=false,ignorecreep=false,allowocean=false}) then return false end
     -- The actuator walks only legs its land navigation accepts (footing off
     -- the shore, marked ground): a refused dodge stood her still through
     -- four dragonfly swings (duel round c1), the refusal cached for 16 s.
@@ -255,6 +289,133 @@ function Duel.NearRod(actor)
     return best
 end
 
+-- Spend only the spare length of the original step on turning.
+-- Both ice-spike exits use the same registered site, never a world scan.
+local function fireExit(actor,v,here,away,d,clear,extra,avoid,spacing)
+    if v.prefab~="deerclops" or d<=.01 or d>=clear then return end
+    local s=TheWorld.components and TheWorld.components.wicker_survivor
+    local q=s and s._raidQuestions and s._raidQuestions.deerclops
+    if not q or q.actor~=actor or q.choice~="solo" or q.foe~=v
+        or s.moveOrder or s.playerOrder or s.follow or s.standby then return end
+    local post=require("wicker_raid").LitSite(q.site) and q.site:GetPosition() or q.rally
+    if not post then return end
+    local offset=post-here
+    local out=away:GetNormalized()
+    if out.x*offset.x+out.z*offset.z>=.94*offset:Length() then return end
+    local radial=clear-d
+    local side=math.sqrt(extra*(2*radial+extra))
+    if out.x*offset.z<out.z*offset.x then side=-side end
+    -- A spacing step must end inside weapon reach, unlike a dodge.
+    if spacing then
+        local tangent=math.sqrt(clear*clear-d*d)
+        side=math.max(-tangent,math.min(tangent,side))
+        radial=math.sqrt(clear*clear-side*side)-d
+    end
+    local goal=here+out*radial+Vector3(-out.z,0,out.x)*side
+    if clearLeg(actor,here,goal,avoid) then return goal end
+end
+
+-- With the straight way out blocked, the first open leg can run half round
+-- the attacker and never leave its reach in time (Deerclops: 7.9 away at the
+-- first spike, 9.5 needed). Then take the leg that is farthest off by then,
+-- even one that stops short of the obstacle.
+local function hastyExit(actor,v,p,here,there,goal,reach,avoid)
+    if not Profiles.Danger(v,p) then return end
+    local run=Movement.Speed(actor)*math.max(0,Profiles.Impact(v,p)-Profiles.TimeInState(v))
+    local function gap(pt)
+        local leg=pt-here
+        local length=leg:Length()
+        if length<.01 then return here:Dist(there) end
+        return (here+leg*(math.min(run,length)/length)):Dist(there)
+    end
+    local far=gap(goal)
+    if far>=reach then return end
+    local best
+    local away=here-there
+    local heading=away:LengthSq()>.0001 and math.atan2(away.z,away.x) or 0
+    for i=0,6 do
+        for _,sign in ipairs(i==0 and {1} or {1,-1}) do
+            local dir=heading+sign*i*.25
+            for _,part in ipairs({1,.8,.6}) do
+                local pt=here+Vector3(math.cos(dir),0,math.sin(dir))*(math.max(run,1.5)*part)
+                local d=gap(pt)
+                if d<=far+.2 then break end
+                if clearLeg(actor,here,pt,avoid) then
+                    if d>=reach then return pt end
+                    best,far=pt,d
+                    break
+                end
+            end
+        end
+    end
+    return best
+end
+
+-- No leg clears the whole reach of Deerclops: she used to stand still for it.
+-- Its spikes fill 35 degrees either side of its facing out to 8 and only 3 all
+-- round; its laser is a line. Take the reachable spot farthest from those.
+local function deerclopsGap(actor,v,p,here,there)
+    if v.prefab~="deerclops" or not Profiles.Danger(v,p) or Profiles.Recovering(v,p) then return end
+    local move=Profiles.Move(v,p)
+    if not move or not move.radius then return end
+    local left=Profiles.Impact(v,p)-Profiles.TimeInState(v)
+    local run=Movement.Speed(actor)*math.max(0,left)
+    if run<.5 then return end
+    local theta=-Profiles.Facing(actor,v,move)*math.pi/180
+    local fx,fz=math.cos(theta),math.sin(theta)
+    local function gap(pt)
+        local dx,dz=pt.x-there.x,pt.z-there.z
+        local r=math.sqrt(dx*dx+dz*dz)
+        local ahead,across=dx*fx+dz*fz,math.abs(dz*fx-dx*fz)
+        if move.beam then return math.max(r-move.radius,ahead>0 and across-move.beam or r-move.beam) end
+        local angle=math.atan2(across,ahead)-.61
+        local beside=angle>=math.pi/2 and r or r*math.sin(angle)
+        return math.max(r-move.radius,math.min(beside-1.2,r-4.2))
+    end
+    v._wickerCorneredAt=GetTime()
+    local best,far=nil,gap(here)+.3
+    for i=0,15 do
+        local dir=i*math.pi/8
+        for _,part in ipairs({1,.7,.4}) do
+            local pt=Vector3(here.x+math.cos(dir)*run*part,0,here.z+math.sin(dir)*run*part)
+            local d=math.min(gap(pt),1)
+            if d>far and clearLeg(actor,here,pt,{}) then best,far=pt,d end
+        end
+    end
+    return best
+end
+
+-- Where she must stand before the next swing begins, so that the rest of the
+-- way out fits in its windup. A winter laser reaches farther than the swipe.
+local function clearanceFor(actor,v,p,ready)
+    local attack=p.moves and p.moves.attack
+    if v.haslaserbeam and p.moves and p.moves.laserbeam then
+        local timer=v.components.timer
+        local remaining=timer and timer:GetTimeLeft("laserbeam_cd") or 0
+        if remaining<=math.max(0,ready)+2*FRAMES then attack=p.moves.laserbeam end
+    end
+    if not attack or attack.lanes or not attack.firstHit or not attack.radius then return end
+    return attack.radius+MARGIN-Movement.Speed(actor)*(attack.firstHit-3)*FRAMES,attack
+end
+
+-- The way to that distance: straight back, else the nearest open bearing,
+-- else as far as the ground allows.
+local function spaceLeg(actor,here,there,safe)
+    local away=here-there
+    local d=away:Length()
+    local heading=d>.01 and math.atan2(away.z,away.x) or 0
+    for _,r in ipairs({safe+.5,safe-1.5,safe-3}) do
+        if r<d+.8 then break end
+        for _,angle in ipairs({0,.4,-.4,.8,-.8,1.2,-1.2,1.6,-1.6}) do
+            local ux,uz=math.cos(heading+angle),math.sin(heading+angle)
+            local b=away.x*ux+away.z*uz
+            local t=-b+math.sqrt(b*b-d*d+r*r)
+            local goal=Vector3(here.x+ux*t,0,here.z+uz*t)
+            if clearLeg(actor,here,goal,{}) then return goal end
+        end
+    end
+end
+
 function Duel.DodgePoint(actor,v,p,others)
     local here,there=actor:GetPosition(),v:GetPosition()
     local away=here-there
@@ -262,11 +423,11 @@ function Duel.DodgePoint(actor,v,p,others)
     local heading=d>.01 and math.atan2(away.z,away.x) or 0
     local chase=Profiles.Move(v,p)
     if p.queen and chase and chase.lanes then
-        local exit=Shadow.QueenExit(actor,v,Duel.ClearLeg)
+        local exit=Shadow().QueenExit(actor,v,Duel.ClearLeg)
         if exit then return exit end
     end
     if v.prefab=="shrouden" and chase and chase.chase then
-        local lane=Shadow.Lane(actor,v,Duel.ClearLeg)
+        local lane=Shadow().Lane(actor,v,Duel.ClearLeg)
         if lane then return lane end
     end
     if chase and chase.sand and d>.01 then
@@ -431,6 +592,21 @@ function Duel.DodgePoint(actor,v,p,others)
         end
         return
     end
+    if move and move.beam and not Profiles.TracksHer(actor,v,move) and Profiles.TimeInState(v)<=move.hit*FRAMES then
+        -- Its line is fixed and runs outward faster than she does: cross
+        -- its edge by the nearer side. The walk outlasts the last pulse.
+        local theta=-Profiles.Facing(actor,v,move)*math.pi/180
+        local across=Vector3(-math.sin(theta),0,math.cos(theta))
+        local lateral=away:Dot(across)
+        local sign=lateral<0 and -1 or 1
+        for _,side in ipairs({sign,-sign}) do
+            for _,past in ipairs({2.4,MARGIN}) do
+                local step=math.max(.8,move.beam+past-side*lateral)
+                local goal=here+across*(side*step)
+                if clearLeg(actor,here,goal,{}) then return goal end
+            end
+        end
+    end
     local clear=Profiles.ThreatRadius(actor,v,p)+MARGIN
     if p.slide then
         -- It keeps sliding through its swing (dragonfly): aim past the radius
@@ -452,32 +628,43 @@ function Duel.DodgePoint(actor,v,p,others)
     -- dodge pushed her 50 units in one minute, until no safe leg remained.
     -- Bend successive steps in the same direction on clear ground.
     local turn=p.turnStep
+    local exit=fireExit(actor,v,here,away,d,clear,.2,avoid)
+    -- The bend toward her fire is longer than the straight way out. Late in a
+    -- swing it kept her among the spikes, and killed her twice.
+    if exit then return hastyExit(actor,v,p,here,there,exit,clear-MARGIN,avoid) or exit end
     if v.prefab=="moose" and d>.01 then
-        -- A long series of pecks can carry both combatants beyond the
-        -- rod before the first orphan spins. Bend the fast radial dodge
-        -- toward it while retaining the same clearance and extra-step cap.
         local rod=Duel.NearRod(actor)
-        if rod then
+        if rod and rod:DistSq(here)>12^2 then
             local offset=rod-here
-            if offset:LengthSq()>12^2 and away.x*offset.x+away.z*offset.z<.94*d*offset:Length() then
+            if away.x*offset.x+away.z*offset.z<.94*d*offset:Length() then
                 turn=away.x*offset.z-away.z*offset.x>=0 and .46 or -.46
             end
         end
     end
     if turn then table.insert(fan,1,turn) end
-    for _,angle in ipairs(fan) do
-        local dir=heading+angle
-        local ux,uz=math.cos(dir),math.sin(dir)
-        -- Solve |here + t*u - there| = clear for the step length t.
-        local bx,bz=away.x,away.z
-        local b=bx*ux+bz*uz
-        local disc=b*b-(d*d-clear*clear)
-        if disc>=0 then
-            local t=math.max(.8,-b+math.sqrt(disc))
-            local goal=Vector3(here.x+ux*t,0,here.z+uz*t)
-            if (angle~=turn or t<=clear-d+.2) and clearLeg(actor,here,goal,avoid) then return goal end
+    -- On a storm's slow ground, a way that leads no deeper comes first.
+    local storms=slowStorm(actor)
+    local depth=storms and slowGround(storms,here) and stormDepth(storms,here) or nil
+    for pass=depth and 1 or 2,2 do
+        if pass==2 then depth=nil end
+        for _,angle in ipairs(fan) do
+            local dir=heading+angle
+            local ux,uz=math.cos(dir),math.sin(dir)
+            -- Solve |here + t*u - there| = clear for the step length t.
+            local bx,bz=away.x,away.z
+            local b=bx*ux+bz*uz
+            local disc=b*b-(d*d-clear*clear)
+            if disc>=0 then
+                local t=math.max(.8,-b+math.sqrt(disc))
+                local goal=Vector3(here.x+ux*t,0,here.z+uz*t)
+                if (angle~=turn or t<=clear-d+.2) and (not depth or stormDepth(storms,goal)<=depth) and clearLeg(actor,here,goal,avoid) then
+                    return not turn and not p.slide and not (move and move.side)
+                        and hastyExit(actor,v,p,here,there,goal,clear-MARGIN,avoid) or goal
+                end
+            end
         end
     end
+    return deerclopsGap(actor,v,p,here,there)
 end
 
 -- Watch the creature's stategraph and decide in the same frame its windup
@@ -528,7 +715,7 @@ local function watch(h,v,p)
         if wake and v.prefab=="shrouden" and move==p.moves.attack_loop then
             -- The frame-zero portal decision may follow the newstate event.
             v:DoTaskInTime(2*FRAMES,function()
-                if h.duel==run and v:IsValid() and actor:IsValid() and Shadow.MouthVolley(actor,v) then wake() end
+                if h.duel==run and v:IsValid() and actor:IsValid() and Shadow().MouthVolley(actor,v) then wake() end
             end)
         end
         if wake and v.prefab=="shrouden" and move==p.moves.teleport_loop and v.IsInArena and v:IsInArena() then
@@ -536,7 +723,7 @@ local function watch(h,v,p)
             local function checkBrakes()
                 if h.duel~=run or not v:IsValid() or not actor:IsValid() or v.sg.statemem~=mem
                     or Profiles.Move(v,p)~=move or mem.targetpos then return end
-                if Shadow.Braking(actor,v) then
+                if Shadow().Braking(actor,v) then
                     h.brakeAt=GetTime()
                     wake()
                 elseif (mem.t or 0)<2.86 then
@@ -553,6 +740,12 @@ local function watch(h,v,p)
         if move and move.boostAfter and move.boostAfter>0 and wake then
             v:DoTaskInTime((move.boostAfter+1)*FRAMES,function()
                 if h.duel==run and v:IsValid() and Profiles.Move(v,p)==move then wake() end
+            end)
+        end
+        -- The swipe stops turning at f16. A cornered dodge picks its side then.
+        if wake and v.prefab=="deerclops" and move==p.moves.attack then
+            v:DoTaskInTime(17*FRAMES,function()
+                if h.duel==run and v:IsValid() and Profiles.Move(v,p)==move and GetTime()-(v._wickerCorneredAt or -9)<1 then wake() end
             end)
         end
         if move and move.fix and wake then
@@ -573,12 +766,35 @@ local function watch(h,v,p)
     function run.close()
         if h.duel~=run then return end
         if run.wake then run.wake:Cancel() run.wake=nil end
+        if run.snap then
+            run.snap:Cancel() run.snap=nil
+            if run.snaps then print(string.format("[Wickerbot] SNAP_ARMOR boss=%s count=%d seconds=%.0f",v.prefab,run.snaps,GetTime()-run.started)) end
+        end
+        if run.glow then
+            run.glow:Cancel() run.glow=nil
+            if run.glows then print(string.format("[Wickerbot] NIGHT_TORCH boss=%s count=%d",v.prefab,run.glows)) end
+        end
         v:RemoveEventCallback("newstate",changed)
         v:RemoveEventCallback("onremove",run.close)
         h.duel=nil
     end
     v:ListenForEvent("newstate",changed)
     v:ListenForEvent("onremove",run.close)
+    if p.snap and actor.DoPeriodicTask then
+        run.snap=actor:DoPeriodicTask(FRAMES,function()
+            if h.duel~=run or not v:IsValid() or v.components.health:IsDead() or actor.components.health:IsDead()
+                or GetTime()-run.touched>6 then run.snapping=false return end
+            Movement.Snap(h,v,p,run,Profiles)
+        end)
+    end
+    if actor.DoPeriodicTask then
+        run.glow=actor:DoPeriodicTask(FRAMES,function()
+            if h.duel~=run or not v:IsValid() or v.components.health:IsDead() or actor.components.health:IsDead()
+                or GetTime()-run.touched>6 then return end
+            Movement.Sight(h,v,p,Profiles)
+            Movement.Glow(h,v,p,run,Profiles)
+        end)
+    end
     return run
 end
 
@@ -586,6 +802,99 @@ end
 -- How long she leads a creature away from its idle herd before fighting
 -- where she stands.
 local LURE_SECONDS=20
+local YARD_SECONDS=30
+local BUILT={"structure","HAMMER_workable","DIG_workable"}
+-- Prefabs/deerclops_laser: eleven steps of .75 from 1.25 out, each 2 wide.
+local BEAM=13
+local NOT_BUILT={"INLIMBO","wall","burnt"}
+
+-- A Bearger's swing and pound reach 7 and it breaks all it walks through.
+-- Fought where it found her it took between 6 and 21 buildings (E05). The
+-- next step out of the yard, or nil once nothing stands in its reach.
+-- A crystal Deerclops fought ten paces off the bushes burned two of them with
+-- its beam: what she planted counts, and so does the beam's length (SV1).
+function Duel.YardExit(actor,here,there,v)
+    local reach=v and v.haslaserbeam and BEAM or 8
+    local built,x,z,close={},0,0,false
+    for _,b in ipairs(TheSim:FindEntities(here.x,0,here.z,30,BUILT,NOT_BUILT)) do
+        local own=b.components.pickable==nil and not b:HasTag("DIG_workable") or b.components.pickable and b.components.pickable.transplanted
+        local q=own and b:IsValid() and b.components.workable and b:GetPosition()
+        if q then
+            built[#built+1]=q
+            x,z=x+q.x,z+q.z
+            close=close or here:Dist(q)<10 or there:Dist(q)<reach
+        end
+    end
+    if not close then return end
+    local centre=Vector3(x/#built,0,z/#built)
+    local best,score
+    local glow=TheWorld.state and TheWorld.state.isnight and require("wicker_dark").WornLightSeconds(actor)>YARD_SECONDS
+    for i=0,15 do
+        local angle=i*math.pi/8
+        local goal=Vector3(here.x+6*math.cos(angle),0,here.z+6*math.sin(angle))
+        local gap=there:Dist(goal)
+        local lit=glow or not (TheWorld.state and TheWorld.state.isnight) or TheSim:GetLightAtPoint(goal.x,0,goal.z)>.1
+        if lit and gap>math.min(8,here:Dist(there)-.5) and clearLeg(actor,here,goal,{}) then
+            local n=goal:Dist(centre)-here:Dist(centre)
+            for _,q in ipairs(built) do
+                local dx,dz=goal.x-there.x,goal.z-there.z
+                local t=math.max(0,math.min(1,((q.x-there.x)*dx+(q.z-there.z)*dz)/math.max(.01,dx*dx+dz*dz)))
+                local pass=math.sqrt((there.x+dx*t-q.x)^2+(there.z+dz*t-q.z)^2)
+                if pass<3 then n=n-3 elseif goal:Dist(q)<8 then n=n-.5 end
+            end
+            if not score or n>score then best,score=goal,n end
+        end
+    end
+    return best
+end
+
+-- The player's set teeth traps hurt what follows her over them, 60 each, and
+-- never her. She fought Deerclops with a spear and a grass suit until the dark
+-- killed her, with 33 of them set 50 paces away (E05). The next step toward
+-- them, or nil once too few are left to be worth the walk.
+local TRAP_RANGE,TRAP_SECONDS,TRAP_MIN,TRAP_HEALTH=70,90,4,400
+-- The set traps around a point and the middle of them, or nil for too few.
+function Duel.TrapField(v,from,range)
+    if v.components.health.currenthealth<TRAP_HEALTH or v:HasTag("flying") or v:HasTag("notraptrigger") then return end
+    local set,x,z={},0,0
+    for _,b in ipairs(TheSim:FindEntities(from.x,0,from.z,range or TRAP_RANGE,{"mineactive"},{"INLIMBO"})) do
+        local mine=b.prefab=="trap_teeth" and b.components.mine
+        if mine and mine.alignment=="player" and not mine.inactive and not mine.issprung then
+            local q=b:GetPosition()
+            set[#set+1]=q
+            x,z=x+q.x,z+q.z
+        end
+    end
+    if #set<TRAP_MIN then return end
+    return Vector3(x/#set,0,z/#set),set
+end
+function Duel.TrapLead(actor,v,here,there,unarmed)
+    -- By day she strikes for ten times what the traps give: leading it to them
+    -- in full daylight took 70 from it in 100 s, and night caught her there. By
+    -- night too, while a torch lasts to change hands with the weapon: 68 steps
+    -- toward the traps and not one blow in 50 s (E05). Without one she cannot
+    -- strike, and those hours are for the traps.
+    if not (TheWorld.state and TheWorld.state.isnight) or not unarmed and Movement.Torch(actor) then return end
+    local to,set=Duel.TrapField(v,here)
+    if not to then return end
+    local carried=require("wicker_dark").WornLightSeconds(actor)>5
+    if here:Dist(to)<4 then
+        -- In among them: on to the set one farthest from it.
+        local far
+        for _,q in ipairs(set) do
+            local d=there:Dist(q)
+            if not far or d>far then to,far=q,d end
+        end
+    end
+    local heading=math.atan2(to.z-here.z,to.x-here.x)
+    local stride=math.min(6,here:Dist(to))
+    if stride<1 then return end
+    for _,turn in ipairs({0,.4,-.4,.8,-.8,1.2,-1.2}) do
+        local goal=Vector3(here.x+stride*math.cos(heading+turn),0,here.z+stride*math.sin(heading+turn))
+        local lit=carried or TheSim:GetLightAtPoint(goal.x,0,goal.z)>.1
+        if lit and there:Dist(goal)>math.min(8,here:Dist(there)-.5) and clearLeg(actor,here,goal,{}) then return goal end
+    end
+end
 
 local function threatening(v,p,actor)
     if not Profiles.Danger(v,p) or Profiles.Recovering(v,p) or actor and Profiles.AimedAway(actor,v,p) then return false end
@@ -671,6 +980,10 @@ function Duel.Outruns(actor,v)
     local mine=actor.components.locomotor:GetRunSpeed()
     local loco=v.components.locomotor
     local theirs=loco and math.max(loco:GetRunSpeed(),loco.walkspeed or 0) or 0
+    -- A spider queen only ever walks, at 1.75. Her prefab sets no run speed, so
+    -- the locomotor answers with its default 6, and she counted as too fast to
+    -- leave without a cane (SV1).
+    if v.prefab=="spiderqueen" and loco and loco.walkspeed then theirs=loco.walkspeed end
     return mine>theirs*1.1
 end
 
@@ -703,6 +1016,27 @@ function Duel.AfterSpin(actor,v)
     if (vx*dx.x+vz*dx.z)<distance*4 then return end
     local goal=here+dx:GetNormalized()*math.min(distance-5,4)
     if clearLeg(actor,here,goal,{}) then return goal end
+end
+
+-- Three or more of a spider queen's brood on her and a third of her health
+-- gone, or twice as many at any health. The queen is slow and the brood gives
+-- up the chase. Leaving is for good: judged afresh each tick, she turned back
+-- to the queen whenever one spider dropped behind, from 77 health to 9 (SV1).
+Duel.SWARM,Duel.SWARM_HEALTH,Duel.SWARM_AWAY=3,.67,40
+function Duel.Swarmed(actor,v)
+    if v.prefab~="spiderqueen" or not Duel.Outruns(actor,v) then return false end
+    local hp=actor.components.health
+    local left=actor._wickerSwarm
+    if left and left.v==v and GetTime()<left.untilTime and hp.currenthealth<hp.maxhealth*.9 then return true end
+    local hurt=hp.currenthealth<=hp.maxhealth*Duel.SWARM_HEALTH
+    local n=0
+    for _,f in ipairs(Profiles.Minions(v,actor)) do
+        local c=f:IsValid() and f.components.combat
+        if c and c.target==actor and not f.components.health:IsDead() and actor:IsNear(f,8) then n=n+1 end
+    end
+    if n<(hurt and Duel.SWARM or 2*Duel.SWARM) then return false end
+    actor._wickerSwarm={v=v,untilTime=GetTime()+Duel.SWARM_AWAY}
+    return true
 end
 
 function Duel.Assess(h,v,p,kit)
@@ -760,6 +1094,10 @@ function Duel.Assess(h,v,p,kit)
     -- Forecast risk only before an unsolicited fight. The same 20% floor
     -- applies to a Guide order, a defensive post and a fight in progress.
     if health.currenthealth<=floor then return nil,"health floor" end
+    -- The floor alone was too late: a queen's warriors and healers took her
+    -- from 87 to nothing in ten seconds, with the queen herself never
+    -- landing a blow (E05). Leave while there is health to leave with.
+    if Duel.Swarmed(actor,v) then return nil,"swarmed" end
     if not fighting and not Targets.Hunted(v) and health.currenthealth-loss<floor and Duel.Outruns(actor,v) then
         -- Hazard casters can require several healing windows. Only budget
         -- edible carried food, at most half its value, and never let meals
@@ -779,9 +1117,17 @@ function Duel.Assess(h,v,p,kit)
     local here,there=actor:GetPosition(),v:GetPosition()
     local distance=here:Dist(there)
     local radius=Profiles.ThreatRadius(actor,v,p)
+    -- Its attack is due the moment the cooldown is out, and starts a few
+    -- frames later, or right after the honk it is busy with. She slept until
+    -- exactly then, took that for safety and walked in: 15 pecks of a moose
+    -- landed on her last stride out (SV1).
+    local ran=v.components.combat.GetCooldown and v.components.combat:GetCooldown()
+    if ran and ran>0 then h.duelDue={v=v} end
+    ran=h.duelDue and h.duelDue.v==v and h.duelDue
     local danger=Profiles.Danger(v,p) and not Profiles.Recovering(v,p) and not Profiles.AimedAway(actor,v,p)
     local onHer=Profiles.OnHer(actor,v,p)
     local move=Profiles.Move(v,p)
+    if ran and (not ran.at or move and move.disarm) then ran.at=GetTime() end
     if move and move.disarm and danger then
         -- The disarm (moose honk) drops whatever she holds at its frame and
         -- deals no damage: empty the hands, close in meanwhile, and take the
@@ -830,7 +1176,7 @@ function Duel.Assess(h,v,p,kit)
         -- gained 0.5 m and every swing landed), none when it stood. Near its
         -- next attack she holds her ground at reach, so the windup starts
         -- standing and the cane walk clears its 5.5 hit range.
-        if actor.components.combat:GetWeapon()~=kit.weapon then return {stage="equip",item=kit.weapon} end
+        if not Movement.Ready(actor,v,kit) then return {stage="equip",item=kit.weapon} end
         if distance<kit.reach-EDGE and not actor.sg:HasStateTag("abouttoattack") then
             local away=here-there
             if away:LengthSq()<.01 then away=Vector3(1,0,0) end
@@ -844,24 +1190,21 @@ function Duel.Assess(h,v,p,kit)
     end
     -- Ice spikes start hitting before the last one has spawned. Budget
     -- the approach, swing and exit together. A stagger is a free opening.
-    local attack=p.moves and p.moves.attack
-    if v.haslaserbeam and p.moves and p.moves.laserbeam and not danger then
-        local timer=v.components.timer
-        local remaining=timer and timer:GetTimeLeft("laserbeam_cd") or 0
-        if remaining<=math.max(0,ready)+2*FRAMES then attack=p.moves.laserbeam end
-    end
-    if attack and not attack.lanes and attack.firstHit and attack.radius and not danger and v.components.combat.target==actor
+    local safe,attack
+    if not danger then safe,attack=clearanceFor(actor,v,p,ready) end
+    if attack and v.components.combat.target==actor
         and not Profiles.Open(v,p) and not v.sg:HasStateTag("staggered") then
         local speed=Movement.Speed(actor)
         local reach=kit.reach-.25
-        local safe=attack.radius+MARGIN-speed*(attack.firstHit-3)*FRAMES
         local close=math.max(0,distance-reach)/speed
         if safe>reach and ready<close+9*FRAMES+(safe-reach)/speed then
             if distance<safe then
                 local away=here-there
                 if away:LengthSq()<.01 then away=Vector3(1,0,0) end
-                local goal=there+away:GetNormalized()*(safe+.5)
-                if clearLeg(actor,here,goal,{}) then
+                local exit=fireExit(actor,v,here,away,distance,safe,.5,{})
+                -- A blocked way straight back left her swinging into the laser.
+                local goal=exit or spaceLeg(actor,here,there,safe)
+                if goal then
                     return {stage="dodge",early=true,point=goal,cane=Duel.NeedsCane(actor,v,p,kit,goal)}
                 end
             elseif distance<attack.radius+1 then
@@ -869,7 +1212,8 @@ function Duel.Assess(h,v,p,kit)
             end
         end
     end
-    if p.class~="lock" and not p.slide and onHer and not danger and ready>0 then
+    local due=ready>0 or ran and GetTime()-ran.at<Duel.DUE_SECONDS
+    if p.class~="lock" and not p.slide and onHer and not danger and due then
         local speed=Movement.Speed(actor)
         local out=math.max(0,radius+MARGIN-distance)/speed+2*FRAMES
         local next=p.orbit and p.moves and p.moves.attack
@@ -877,12 +1221,13 @@ function Duel.Assess(h,v,p,kit)
             local goal=Duel.OrbitPoint(actor,v,p,next,true)
             if goal then out=here:Dist(goal)/speed+2*FRAMES end
         end
-        if distance<radius+.2 and out>p.hit*FRAMES and ready<out-p.hit*FRAMES+.15 then
+        local lead=out>p.hit*FRAMES and out-p.hit*FRAMES+.15 or 0
+        if distance<radius+.2 and lead>0 and ready<lead then
             local goal=Duel.DodgePoint(actor,v,p,others)
             if goal then return {stage="dodge",point=goal,early=true,cane=Duel.NeedsCane(actor,v,p,kit,goal)} end
         end
         if ready<9*FRAMES and distance<radius+.2 and not actor.sg:HasStateTag("abouttoattack") then
-            return {stage="wait",why="its next attack is due before her swing lands",delay=math.max(FRAMES,ready)}
+            return {stage="wait",why="its next attack is due before her swing lands",delay=math.max(FRAMES,ready-lead)}
         end
     end
     -- Idle herd mates within call of it and no outrunning them (a beefalo
@@ -906,6 +1251,35 @@ function Duel.Assess(h,v,p,kit)
             end
         end
     end
+    if v.components.combat.target==actor and not danger and v:HasTag("epic") then
+        -- Only time spent leading counts. By the clock she turned back with
+        -- it six paces short of the traps (E05). A new bout starts afresh.
+        local lead,now=h.trapLead,GetTime()
+        if not lead or lead.v~=v or now-lead.at>60 then lead={v=v,at=now,used=0}; h.trapLead=lead end
+        local goal=lead.used<TRAP_SECONDS and Duel.TrapLead(actor,v,here,there,kit.unarmed)
+        if goal then
+            lead.used=lead.used+math.min(.6,now-lead.at)
+            lead.at=now
+            if not lead.said then lead.said=true;print("[Wickerbot] TRAP_LEAD "..v.prefab) end
+            local held=actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
+            return {stage="lure",point=goal,cane=kit.cane and held~=kit.cane and kit.cane or nil}
+        end
+    end
+    -- A giant that breaks what it runs into: no swing among the buildings.
+    if v.components.combat.target==actor and not danger and require("wicker_raid").Wrecks(v) then
+        local lure=h.duelLure
+        -- Only the time spent leading counts: thirty seconds into the fight by
+        -- the clock, it was free to beam the garden (SV1).
+        if not lure or lure.v~=v then lure={v=v,since=GetTime()}; h.duelLure=lure end
+        local now=GetTime()
+        local goal=(lure.yard or 0)<YARD_SECONDS and Duel.YardExit(actor,here,there,v)
+        if goal then
+            lure.yard=(lure.yard or 0)+math.min(.6,now-(lure.at or now))
+            lure.at=now
+            local held=actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
+            return {stage="lure",point=goal,cane=kit.cane and held~=kit.cane and kit.cane or nil}
+        end
+    end
     -- Beside an arc move she is out of its arc, not out of its reach all
     -- round: no closer until it has struck (trials: circling an armored
     -- deerclops, she walked back in during the swing and its spikes all
@@ -917,14 +1291,14 @@ function Duel.Assess(h,v,p,kit)
     end
     -- Gear changes are instant; inside its recovery they are safe too.
     local calm=not threatening(v,p,actor) or distance>radius+.5
-    if kit.armor and calm then return {stage="equip",item=kit.armor} end
+    if kit.armor and calm and not Movement.Snaps(h,v,kit.armor) then return {stage="equip",item=kit.armor} end
     if p.queen then
         local mode=Gear.QueenMode(v)
         if mode=="switch" or mode=="vine" and not (kit.pipe or kit.returning) then
             return {stage="wait",why="Queen changing stance or awaiting ranged repair",delay=.1}
         end
         if mode=="vine" then
-            local leg=Queen.Spacing(actor,v,p,kit,clearLeg)
+            local leg=Queen().Spacing(actor,v,p,kit,clearLeg)
             if leg then return leg end
             if not Gear.CanAttack(kit.weapon,v) then return {stage="wait",why="boomerang returning",delay=.1} end
         end
@@ -933,7 +1307,7 @@ function Duel.Assess(h,v,p,kit)
     -- Walk in only after the last damage frame, while the return swing
     -- still fits. Starting an attack on the inbound leg locks her in place.
     if p.class=="kite" and v.components.combat.target==actor then
-        if kit.weapon~=actor.components.combat:GetWeapon() then return {stage="equip",item=kit.weapon} end
+        if not Movement.Ready(actor,v,kit) then return {stage="equip",item=kit.weapon} end
         local travel=math.max(0,distance-kit.reach)/Movement.Speed(actor)
         local moving=v.sg:HasStateTag("moving")
         if ready<travel+.55 or distance>math.max(radius+.95,kit.reach+1.5)
@@ -957,10 +1331,10 @@ function Duel.Assess(h,v,p,kit)
             return {stage="approach",point=goal,cane=held~=kit.cane and kit.cane or nil}
         end
     end
-    if kit.bomb and v.prefab=="shrouden" and Shadow.DiveDue(actor,v) then
+    if kit.bomb and v.prefab=="shrouden" and Shadow().DiveDue(actor,v) then
         return {stage="wait",why="waiting for a stationary bomb target",delay=.1}
     end
-    if kit.weapon~=actor.components.combat:GetWeapon() and calm then return {stage="equip",item=kit.weapon} end
+    if not Movement.Ready(actor,v,kit) and calm then return {stage="equip",item=kit.weapon} end
     local combat=actor.components.combat
     -- (Against a slider the step stays inside its attack range: it does not
     -- set it moving. From 1.9 m, touching it, not even the cane clears 5.5.)
@@ -970,8 +1344,12 @@ function Duel.Assess(h,v,p,kit)
         -- apart at the windup) leaves no time to step out of a 3.5 m radius.
         local away=here-there
         if away:LengthSq()<.01 then away=Vector3(1,0,0) end
-        local goal=there+away:GetNormalized()*(kit.reach-.25)
-        if clearLeg(actor,here,goal,{}) then return {stage="space",point=goal} end
+        local edge=kit.reach-.25
+        local goal=fireExit(actor,v,here,away,distance,edge,.5,{},true) or there+away:GetNormalized()*edge
+        local raid=v.prefab=="deerclops" and h.context and h.context.raid
+        if (not raid or raid.boss~=v or raid.choice~="solo" or not raid.home
+            or require("wicker_raid").SegmentGap(here,goal,raid.home)>=math.min(here:Dist(raid.home),require("wicker_home_range").StorageRadius))
+            and clearLeg(actor,here,goal,{}) then return {stage="space",point=goal} end
     end
     if combat:InCooldown() then
         -- Re-plan often: the creature keeps moving while she waits.
@@ -999,7 +1377,7 @@ function Duel.Guard(h,v)
     watch(h,v,p)
     if (v.prefab=="alterguardian_phase3" or v.prefab=="alterguardian_phase2")
         and require("wicker_combat_champion").Blink(h,v) then return true end
-    if Varg.Dodge(h,v,clearLeg) then return true end
+    if v.prefab=="mutatedwarg" and Varg().Dodge(h,v,clearLeg) then return true end
     -- A sweep at someone else due soon: round to beyond its arc beforehand.
     local due=p.flank and p.flank(v) and p.moves[p.flankMove]
     local target=v.components.combat.target
@@ -1016,23 +1394,23 @@ function Duel.Guard(h,v)
             return true
         end
     end
-    if v.prefab=="shrouden" and Shadow.PunchBlink(h,v,Movement.Equip) then return true end
-    if v.prefab=="shrouden" and Shadow.MouthVolley(actor,v)
-        and Shadow.Blink(h,v,Movement.Equip,false,true,true) then return true end
+    if v.prefab=="shrouden" and Shadow().PunchBlink(h,v,Movement.Equip) then return true end
+    if v.prefab=="shrouden" and Shadow().MouthVolley(actor,v)
+        and Shadow().Blink(h,v,Movement.Equip,false,true,true) then return true end
     if not Profiles.Danger(v,p) or Profiles.Recovering(v,p) or Profiles.AimedAway(actor,v,p) then return false end
     if not actor:IsNear(v,Profiles.ThreatRadius(actor,v,p)+.4) then return false end
     local move=Profiles.Move(v,p)
     local burrow=move and v.prefab=="shrouden" and move==p.moves.teleport_loop
     local elapsed=burrow and Profiles.TimeInState(v)
-    local fixed=burrow and Shadow.FixedLane(actor,v,Duel.ClearLeg)
-    local runOut=burrow and not fixed and Shadow.BurrowLane(actor,v,Duel.ClearLeg)
+    local fixed=burrow and Shadow().FixedLane(actor,v,Duel.ClearLeg)
+    local runOut=burrow and not fixed and Shadow().BurrowLane(actor,v,Duel.ClearLeg)
     local beamRun=v.prefab=="shrouden" and move==p.moves.optic_blast_appear
-        and Shadow.BeamRun(actor,v,Duel.ClearLeg)
+        and Shadow().BeamRun(actor,v,Duel.ClearLeg)
     if v.prefab=="shrouden" and not beamRun and (move==p.moves.optic_blast_appear or move==p.moves.optic_blast_loop
         or burrow and not fixed and elapsed>=.59 and elapsed<2.85
-            and (Shadow.Braking(actor,v) and Shadow.SpareBlink(actor,v)
+            and (Shadow().Braking(actor,v) and Shadow().SpareBlink(actor,v)
                 or not runOut and elapsed>1.4 and actor:IsNear(v,5)))
-        and Shadow.Blink(h,v,Movement.Equip,burrow) then return true end
+        and Shadow().Blink(h,v,Movement.Equip,burrow) then return true end
     local backing=move and move.hold and Profiles.TimeInState(v)<move.hold
     local tracking=move and move.fix and Profiles.TracksHer(actor,v,move)
     local cane=Gear.Cane(h)
@@ -1043,8 +1421,8 @@ function Duel.Guard(h,v)
         -- A long detour around a pillar cannot clear the hitbox in time.
         -- A possible retreat at low health is worth the last cast.
         local trapped=not point or point:Dist(actor:GetPosition())>Movement.Speed(actor)*left+2
-            and (Shadow.AtEdge(actor,v) or actor.components.health:GetPercent()<.65)
-        if trapped and Shadow.PunchBlink(h,v,Movement.Equip,true) then return true end
+            and (Shadow().AtEdge(actor,v) or actor.components.health:GetPercent()<.65)
+        if trapped and Shadow().PunchBlink(h,v,Movement.Equip,true) then return true end
     end
     if not point then return false end
     if not tracking then Movement.Equip(h,runOut and cane or Duel.NeedsCane(actor,v,p,{cane=cane},point)) end
@@ -1060,7 +1438,7 @@ function Duel.Guard(h,v)
             and (not (fixed or beamRun) or Profiles.Move(v,p)==move) and not Profiles.Recovering(v,p)
             and (not runOut or Profiles.Move(v,p)==move and GetTime()-issued<.55)
             and not (move and move.lanes and Profiles.AimedAway(actor,v,p))
-            and not (v.prefab=="shrouden" and Shadow.RecheckWalk(h,v,p.moves,move,issued))
+            and not (v.prefab=="shrouden" and Shadow().RecheckWalk(h,v,p.moves,move,issued))
             and (not backing or Profiles.Move(v,p)==move and Profiles.TimeInState(v)<move.hold)
             and (not tracking or Profiles.TimeInState(v)<(move.fix+1)*FRAMES)
     end
@@ -1108,7 +1486,7 @@ function Duel.Flank(h,v,p,reach)
         -- for seconds before every flame (trials: 115-180 such steps, 17-34
         -- swings on it in 300 s). Only hugging it does she step off.
         local ready=p.flankReady and p.flankReady(v)
-        if v.prefab=="mutatedwarg" and Varg.Steer(h,v,ready and 3.6 or ring+.3,clearLeg) then return true end
+        if v.prefab=="mutatedwarg" and Varg().Steer(h,v,ready and 3.6 or ring+.3,clearLeg) then return true end
         if off:Length()<(ready and ring-1.5 or ring) then
             if off:LengthSq()<.01 then off=Vector3(1,0,0) end
             local goal=there+off:GetNormalized()*(ring+.3)
@@ -1159,6 +1537,22 @@ end
 -- to the warg). Only one already within her reach: they run in to bite,
 -- and a walk to one is often across its cold fire, which the route
 -- planner refuses (trial: 46 tries, one kill, "no walkable land route").
+-- A fruit fly stuck where she could not walk was tried 17000 times in ten
+-- minutes, while its lord went unhurt and she starved to 20 (SV1). Ordered
+-- again and again from the same spot, it is left alone for a while.
+Duel.MINION_TRIES,Duel.MINION_REST=12,30
+local function futile(actor,f)
+    local m,now=f._wickerTried,GetTime()
+    return m and m.actor==actor and m.rest and now<m.rest and now>=m.at or false
+end
+local function tried(actor,f)
+    local m,now,here=f._wickerTried,GetTime(),actor:GetPosition()
+    if not m or m.actor~=actor or now-m.at>1 or now<m.at or here:DistSq(m.here)>.5^2 then
+        m={actor=actor,here=here,count=0};f._wickerTried=m
+    end
+    m.at,m.count=now,m.count+1
+    if m.count>=Duel.MINION_TRIES then m.rest,m.count=now+Duel.MINION_REST,0 end
+end
 function Duel.Minion(h,v,kit)
     if v.prefab=="klaus" then return false end
     local actor=h.actor
@@ -1169,7 +1563,7 @@ function Duel.Minion(h,v,kit)
         local egg=v.prefab=="eyeofterror" and f.prefab=="eyeofterror_mini_grounded"
         local recent=c and Profiles.HoundRecovery(actor,v,f)
         local pack=varg and c and Profiles.VargHound(actor,v,f)
-        if c and f.components.health and not f.components.health:IsDead() and
+        if c and f.components.health and not f.components.health:IsDead() and not futile(actor,f) and
             (pack or not varg and (c.target or egg or recent)) then
             local d=math.sqrt(actor:GetDistanceSqToInst(f))
             local s
@@ -1199,7 +1593,7 @@ function Duel.Minion(h,v,kit)
     if not best then return false end
     local c=actor.components.combat
     local champion=Profiles.Champion(v)
-    local intruder=champion or Profiles.SurfaceHound(v) and best.prefab=="hound" and not Profiles.Own(v,best)
+    local intruder=champion or Profiles.SurfaceHound(v) and (best.prefab=="hound" or best.prefab=="icehound") and not Profiles.Own(v,best)
     local weapon=kit.weapon
     if not Gear.CanAttack(weapon,best) then return false end
     if intruder or varg then
@@ -1226,6 +1620,7 @@ function Duel.Minion(h,v,kit)
             and (not Profiles.Danger(v,p) or Profiles.AimedAway(actor,v,p)
                 or (intruder or varg) and Profiles.SurfaceHound(v) and Profiles.Recovering(v,p))
     end
+    tried(actor,best)
     h.submit(a)
     return true
 end
@@ -1245,11 +1640,11 @@ local HEAL_TIME=1.2
 local function queenStep(h,v,p,retreat)
     local actor=h.actor
     local approach=not retreat and Gear.QueenMode(v)~="vine" and not threatening(v,p,actor)
-    local pt,source,trapped=Queen.Route(actor,v,p,Duel.ClearLeg,approach)
+    local pt,source,trapped=Queen().Route(actor,v,p,Duel.ClearLeg,approach)
     -- A vine pin can last through the next volley. Keep two full
     -- staves for the successor and never blink onto a second volley.
-    if trapped and Shadow.SpareBlink(actor,v,40)
-        and Shadow.Blink(h,v,Movement.Equip,false,true,false,Queen.Landing(actor,v,p)) then return true end
+    if trapped and Shadow().SpareBlink(actor,v,40)
+        and Shadow().Blink(h,v,Movement.Equip,false,true,false,Queen().Landing(actor,v,p)) then return true end
     if not pt then return false,source end
     Movement.Equip(h,Gear.Cane(h))
     local issued,state=GetTime(),v.sg.currentstate
@@ -1454,9 +1849,10 @@ function Duel.Heal(h,v,p)
         if h.reserved and h:reserved(i.prefab)>0 then return false end
         if i.components.healer then return true end
         local e=i.components.edible
-        return low and e~=nil and (e.healthvalue or 0)>=15 and eater~=nil and eater:CanEat(i)
+        return low and e~=nil and ((e.healthvalue or 0)>=15 or i.prefab=="jellybean" and p.boss and actor.HasDebuff
+            and not actor:HasDebuff("healthregenbuff")) and eater~=nil and eater:CanEat(i)
     end)) do
-        local n=i.components.healer and i.components.healer.health or i.components.edible:GetHealth(actor) or 0
+        local n=i.components.healer and i.components.healer.health or i.prefab=="jellybean" and 60 or i.components.edible:GetHealth(actor) or 0
         -- The biggest that is not wasted, else the smallest.
         local s=n<=missing and n or -n
         -- Prefer a dish that also addresses the weather. If only the
@@ -1507,12 +1903,12 @@ function Duel.Heal(h,v,p)
     local loco=v.components.locomotor
     local speed=loco and loco:GetRunSpeed() or 0
     if vargMeal then
-        local moved,blocked=Varg.MealExit(h,v,clearLeg)
+        local moved,blocked=Varg().MealExit(h,v,clearLeg)
         if moved then return true end
         if blocked and health.currenthealth>health.maxhealth*.30 then return false end
     end
     local duration=quick and .58 or HEAL_TIME
-    if p.volley and Shadow.HandDanger(actor,v,duration) then return false end
+    if p.volley and Shadow().HandDanger(actor,v,duration) then return false end
     local reach=math.sqrt(combat:CalcHitRangeSq(actor))+speed*duration
     local function drinkWindow()
         local state=v.sg.currentstate.name
@@ -1753,6 +2149,77 @@ local function scionCover(actor,v)
     return best
 end
 
+-- Backed into a corner of the coast, every dodge is blocked and the only
+-- open ground lies past the attacker (love-lxx day 382: 46 s at full health
+-- without a step or a strike). Between its swings run out past its body.
+-- A declined fight closes its own watch on the attacker. Whoever then waits
+-- near it must open one again, or the next swing wakes nobody.
+function Duel.Watch(h,v)
+    local p=Duel.Profile(v)
+    if p and v:IsValid() and not v.components.health:IsDead() then watch(h,v,p) end
+end
+-- For whoever waits near an attacker without fighting it: get clear first.
+function Duel.Space(h,v)
+    local actor=h.actor
+    local p=Duel.Profile(v)
+    if not p or not v:IsValid() or v.components.health:IsDead() or Profiles.Danger(v,p) then return false end
+    local here,there=actor:GetPosition(),v:GetPosition()
+    local safe=clearanceFor(actor,v,p,v.components.combat.GetCooldown and v.components.combat:GetCooldown() or 0)
+    if not safe or here:Dist(there)>=safe then return false end
+    local goal=spaceLeg(actor,here,there,safe)
+    if not goal then return false end
+    local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,goal)
+    a.wickerStep="DUEL_SPACE"
+    a.wickerDuelTarget=v
+    local issued=GetTime()
+    a.validfn=function() return v:IsValid() and not Profiles.Danger(v,p) and GetTime()-issued<2 end
+    watch(h,v,p)
+    h.submit(a)
+    return true
+end
+function Duel.Cornered(actor,v)
+    local p=Duel.Profile(v)
+    return p and v:IsValid() and actor:IsNear(v,Profiles.ThreatRadius(actor,v,p)+.4)
+        and not Duel.DodgePoint(actor,v,p)
+end
+-- The watched attacker began a swing within reach after the given time.
+function Duel.SwingSince(h,since)
+    local v=h.duel and h.duel.v
+    local p=v and v:IsValid() and v.sg and Duel.Profile(v)
+    return p and not v.components.health:IsDead() and v.components.combat.target==h.actor
+        and Profiles.Danger(v,p) and not Profiles.Recovering(v,p)
+        and Profiles.TimeInState(v)<GetTime()-since
+        and h.actor:IsNear(v,Profiles.ThreatRadius(h.actor,v,p)+.4)
+end
+function Duel.BreakOut(h,v,safe)
+    local actor=h.actor
+    local p=Duel.Profile(v)
+    if not p or Profiles.Danger(v,p) and not Profiles.Recovering(v,p) or not Duel.Cornered(actor,v) then return false end
+    local here,there=actor:GetPosition(),v:GetPosition()
+    local body=v:GetPhysicsRadius(0)+actor:GetPhysicsRadius(.5)+.1
+    local best,far
+    for i=0,15 do
+        local dir=i*math.pi/8
+        local ux,uz=math.cos(dir),math.sin(dir)
+        for _,length in ipairs({14,10,6}) do
+            local goal=Vector3(here.x+ux*length,0,here.z+uz*length)
+            local t=math.max(0,math.min(length,(there.x-here.x)*ux+(there.z-here.z)*uz))
+            local pass=math.sqrt((here.x+ux*t-there.x)^2+(here.z+uz*t-there.z)^2)
+            local gap=goal:Dist(there)
+            if (not far or gap>far) and (pass>=body or t==0) and clearLeg(actor,here,goal,{}) and (not safe or safe(goal)) then
+                best,far=goal,gap
+            end
+        end
+    end
+    if not best or far<=here:Dist(there)+2 then return false end
+    local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,best)
+    a.wickerStep="DUEL_BREAK_OUT"
+    a.wickerDuelTarget=v
+    local issued=GetTime()
+    a.validfn=function() return v:IsValid() and GetTime()-issued<3 end
+    h.submit(a)
+    return true
+end
 function Duel.Escape(h,v,p)
     local goal=p.cover and scionCover(h.actor,v) or p.escape and p.escape(h.actor,v,Duel.ClearLeg)
     if not goal then return false end
@@ -1860,22 +2327,147 @@ function Duel.KeepOff(h,v,p,keep)
     return false,"waiting for its opening",.25,"combat_cooldown"
 end
 
--- Only use a torch beside an exposed weak spot.
+-- Her player's own way with a torch (2026-12-26): it throws two lances and
+-- then stops to grow them back; a torch blow just then sets the eye ice
+-- alight and staggers it. LIGHT never could: it cannot be lit by hand, only a
+-- blow carries the flame. A lance lands 6 or more ahead of it, so while the
+-- second one falls the safe place is right beside it, and from there the blow
+-- is in before the ice is back (frame 9 of icegrow puts fire out).
+-- Its ring (5.5) slows her to .6, so she sets out as the second throw begins:
+-- it turns only a degree a frame, and until frame 30.
+Duel.TORCH_BESIDE,Duel.TORCH_COLD,Duel.TORCH_KEEP=2.4,3,6
+function Duel.Torch(h)
+    local inv=h.actor.components.inventory
+    local function lit(i)
+        local f=i and i.prefab=="torch" and i.components.lighter and i.components.fueled
+        return f and f.currentfuel>6 or false
+    end
+    local held=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
+    return lit(held) and held or inv:FindItem(lit)
+end
+function Duel.TorchBlow(h,v,p)
+    if v.prefab~="mutateddeerclops" or Targets.AssistMode(v) then return false end
+    local sg,b,actor=v.sg,v.components.burnable,h.actor
+    if not sg or not b or b:IsBurning() or sg.mem.noeyeice or sg:HasStateTag("staggered") or sg:HasStateTag("struggle")
+        or actor.sg:HasStateTag("busy") then return false end
+    local c=actor.components
+    -- Its ring takes her warmth at once, a few health a visit: that is the
+    -- price of the blow, weighed before she goes in and not beside it.
+    if c.temperature and c.temperature:GetCurrent()<Duel.TORCH_COLD and not actor:IsNear(v,5.5) then
+        if TheWorld._wickerDuelTrace then print(string.format("[Wickerbot] TORCH cold T=%.1f",c.temperature:GetCurrent())) end
+        return false
+    end
+    local inv=c.inventory
+    local function charged(i) return Gear.Igniter(i,v) end
+    if charged(inv:GetEquippedItem(EQUIPSLOTS.HANDS)) or inv:FindItem(charged) then return false end
+    local torch=Duel.Torch(h)
+    if not torch then return false end
+    local state,t=sg.currentstate.name,Profiles.TimeInState(v)
+    local lance=state=="icelance"
+    local here,there=actor:GetPosition(),v:GetPosition()
+    local spot
+    if lance then
+        -- The first of the two leaves noice at 0 from about its frame 34 on,
+        -- so which throw this is gets settled before that. Asked again at
+        -- frame 35 the ice was not yet spent, and she walked off (trial).
+        local began=GetTime()-t
+        if sg.mem.noice==0 and t<30*FRAMES then v._wickerSecondLance=began end
+        local second=v._wickerSecondLance and math.abs(v._wickerSecondLance-began)<3*FRAMES
+        if TheWorld._wickerDuelTrace and t>=30*FRAMES then
+            print(string.format("[Wickerbot] TORCH throw f=%.0f noice=%s second=%s T=%.1f",t/FRAMES,tostring(sg.mem.noice),tostring(second),c.temperature and c.temperature:GetCurrent() or 99))
+        end
+        if sg.mem.noice~=1 and not second then return false end
+        if t>=30*FRAMES and t<62*FRAMES then
+            local x,z=Profiles.LancePoint(actor,v,Profiles.Move(v,p))
+            if not x then return false end
+            spot=Vector3(x,0,z)
+        end
+    elseif sg.mem.noice~=1 or sg:HasStateTag("attack") or state=="icegrow" and t>4*FRAMES then return false end
+    local speed=math.max(1,c.locomotor:GetRunSpeed())
+    local reach=math.sqrt(c.combat:CalcAttackRangeSq(v))
+    local clear=6.2
+    local facing=lance and t<30*FRAMES and -math.rad(v.Transform:GetRotation())
+    local near=here:Dist(there)<=reach-.1
+    if near and sg.mem.noice==1 and not facing and (not spot or here:Dist(spot)>=clear) then
+        if inv:GetEquippedItem(EQUIPSLOTS.HANDS)~=torch and not Movement.Equip(h,torch) then
+            if TheWorld._wickerDuelTrace then print("[Wickerbot] TORCH no equip") end
+            return false
+        end
+        local a=BufferedAction(actor,v,ACTIONS.ATTACK)
+        a.wickerStep,a.wickerDuelTarget="TORCH_BLOW",v
+        a.validfn=function() return v:IsValid() and not b:IsBurning() and v.sg.mem.noice==1 and not v.sg:HasStateTag("staggered") end
+        print(string.format("[Wickerbot] DUEL ignite %s step=TORCH_BLOW state=%s f=%.0f d=%.1f",v.prefab,state,t/FRAMES,here:Dist(there)))
+        h.submit(a)
+        return true
+    end
+    -- Where to stand: the nearest place beside it outside the marked circle,
+    -- reached before the lance is down, or before the ice starts to grow.
+    local left=(spot or facing) and 59*FRAMES-t or lance and 82*FRAMES-t or 4*FRAMES
+    local best,bd
+    local mine=math.atan2(here.z-there.z,here.x-there.x)
+    for i=0,11 do
+        local angle=mine+i*math.pi/6
+        local goal=there+Vector3(math.cos(angle),0,math.sin(angle))*Duel.TORCH_BESIDE
+        local d=goal:Dist(here)
+        local slow=math.max(0,math.min(d,5.5-Duel.TORCH_BESIDE))
+        local apart=facing and math.abs((angle-facing+math.pi)%(2*math.pi)-math.pi)
+        if (not spot or goal:Dist(spot)>=clear) and (not apart or apart>=math.rad(85)+math.max(0,30*FRAMES-t)*30*math.pi/180)
+            and (d-slow)/speed+slow/(speed*(actor:HasTag("groggy") and 1 or .6))<=left
+            and (not bd or d<bd) and clearLeg(actor,here,goal,{}) then best,bd=goal,d end
+    end
+    if TheWorld._wickerDuelTrace then
+        print(string.format("[Wickerbot] TORCH f=%.0f state=%s noice=%s d=%.2f reach=%.2f spot=%s left=%.2f go=%s",t/FRAMES,state,tostring(sg.mem.noice),here:Dist(there),reach,
+            spot and string.format("%.2f",here:Dist(spot)) or "-",left,bd and string.format("%.2f",bd) or "-"))
+    end
+    if not best then return false end
+    if bd<.35 then
+        local run=watch(h,v,p)
+        askTick(h,run,FRAMES)
+        return true,"beside it for the torch",FRAMES,"combat_cooldown"
+    end
+    local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,best)
+    a.wickerStep,a.wickerDuelTarget="TORCH_BESIDE",v
+    local issued=GetTime()
+    -- The walk ends the moment the blow can be struck: she stood beside it
+    -- until the walk's own second was over, and the ice was back (trial).
+    a.validfn=function()
+        if not v:IsValid() or GetTime()-issued>=1.2 or b:IsBurning() then return false end
+        local at=actor:GetPosition()
+        return not (v.sg.mem.noice==1 and at:Dist(v:GetPosition())<=reach-.1 and (not spot or at:Dist(spot)>=clear))
+    end
+    local run=watch(h,v,p)
+    if run.wake then run.wake:Cancel();run.wake=nil end
+    askTick(h,run,math.max(FRAMES,math.max((bd-(reach-Duel.TORCH_BESIDE))/speed,sg.mem.noice==1 and 0 or 34*FRAMES-t)+FRAMES))
+    h.submit(a)
+    return true
+end
+
+-- A fire staff from its range.
 function Duel.Ignite(h,v,p)
-    if not (p.ignite and p.ignite(v)) then return false end
+    if not (p.ignite and p.ignite(v)) or Targets.AssistMode(v) then return false end
     local actor=h.actor
     if threatening(v,p,actor) then return false end
     local inv=actor.components.inventory
     local a
-    do
-        local torch=inv:FindItem(function(i) return i.components.lighter~=nil end)
-            or inv:GetEquippedItem(EQUIPSLOTS.HANDS)
-        if not (torch and torch.components.lighter and Gear.Allowed(torch.prefab)) then return false end
-        -- A torch lights from beside it: not through a freezing ring (a
-        -- trial walked in, slowed, and froze to death there).
-        if p.keep and not actor:IsNear(v,3) and v.sg.mem.circle~=nil then return false end
-        a=BufferedAction(actor,v,ACTIONS.LIGHT,torch)
-        a.wickerStep="IGNITE_LIGHT"
+    local function charged(i) return Gear.Igniter(i,v) and not i.components.equippable:IsRestricted(actor) end
+    -- FindItem skips the hands: once equipped the staff is found there.
+    local held=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
+    local staff=charged(held) and held or inv:FindItem(charged)
+    if staff then
+        if held~=staff then
+            -- In this same frame: a separate step lost the staff to the
+            -- walking cane before the shot (trial: 19 equips, no shot).
+            local picker=actor.components.playeractionpicker
+            local equip=h.findAction(picker:GetInventoryActions(staff,false),ACTIONS.EQUIP)
+                or h.findAction(picker:GetInventoryActions(staff,true),ACTIONS.EQUIP)
+            if not equip then return false end
+            actor:PushBufferedAction(equip)
+        end
+        a=BufferedAction(actor,v,ACTIONS.ATTACK)
+        a.wickerStep="IGNITE_SHOT"
+    else
+        -- With a torch it is a blow from beside it, timed by Duel.TorchBlow.
+        return false
     end
     a.wickerDuelTarget=v
     a.validfn=function() return v:IsValid() and p.ignite(v) and not threatening(v,p,actor) end
@@ -1949,16 +2541,16 @@ function Duel.ShadowRetreat(h,v)
     if not TheWorld.Map:IsPointInCharlieBossArena(actor:GetPosition():Get()) then return false end
     local p=Duel.Profile(v)
     if not p then return false end
-    if p.queen and Shadow.QueenReturn(h,v,Duel.ClearLeg,Movement.Equip,Gear.Cane(h)) then return true end
+    if p.queen and Shadow().QueenReturn(h,v,Duel.ClearLeg,Movement.Equip,Gear.Cane(h)) then return true end
     if p.queen and queenStep(h,v,p,true) then return true end
     if Duel.Guard(h,v) then return true end
-    if p.volley and Shadow.HandEscape(h,v,Duel.ClearLeg,Movement.Equip,Gear.Cane(h)) then return true end
+    if p.volley and Shadow().HandEscape(h,v,Duel.ClearLeg,Movement.Equip,Gear.Cane(h)) then return true end
     if actor.components.health:GetPercent()<.75 then
-        if Shadow.Grab(actor,v) and Shadow.Blink(h,v,Movement.Equip,false,true) then return true end
-        if Shadow.Spikes(h,v,Duel.ClearLeg) then return true end
+        if Shadow().Grab(actor,v) and Shadow().Blink(h,v,Movement.Equip,false,true) then return true end
+        if Shadow().Spikes(h,v,Duel.ClearLeg) then return true end
         if Duel.Heal(h,v,p) then return true end
     end
-    return Shadow.AtEdge(actor,v) and Shadow.Blink(h,v,Movement.Equip,false,true) or false
+    return Shadow().AtEdge(actor,v) and Shadow().Blink(h,v,Movement.Equip,false,true) or false
 end
 
 -- Protect before yawn frame 50. The 14-second cooldown starts at frame
@@ -1996,7 +2588,7 @@ function Duel.AntlionLight(h,v,valid)
     end)
     if not goggles then return false end
     local function visible()
-        return not TheWorld.state.isnight or Shadow.Lit(a) or require("wicker_dark").Moonlit(a)
+        return not TheWorld.state.isnight or Shadow().Lit(a) or require("wicker_dark").Moonlit(a)
     end
     if not visible() then
         local berry=inv:FindItem(function(i)
@@ -2048,17 +2640,17 @@ function Duel.Work(h,v,kitFor)
     -- its 40-unit chase range. Do not keep dodging away from a distant cast.
     if v.prefab=="alterguardian_phase2" and not h.actor:IsNear(v,45)
         and require("wicker_combat_champion").Rejoin(h,v) then return true end
-    if p.queen and Shadow.QueenReturn(h,v,Duel.ClearLeg,Movement.Equip,Gear.Cane(h)) then return true end
+    if p.queen and Shadow().QueenReturn(h,v,Duel.ClearLeg,Movement.Equip,Gear.Cane(h)) then return true end
     if v.prefab=="shrouden" then
         local move=Profiles.Move(v,p)
         local actor=h.actor
-        if not threatening(v,p,actor) and Shadow.HandEscape(h,v,Duel.ClearLeg,Movement.Equip,Gear.Cane(h)) then return true end
-        if Shadow.AtEdge(actor,v) and Shadow.Blink(h,v,Movement.Equip,false,true) then return true end
-        if not threatening(v,p,actor) and Shadow.Spikes(h,v,Duel.ClearLeg) then return true end
+        if not threatening(v,p,actor) and Shadow().HandEscape(h,v,Duel.ClearLeg,Movement.Equip,Gear.Cane(h)) then return true end
+        if Shadow().AtEdge(actor,v) and Shadow().Blink(h,v,Movement.Equip,false,true) then return true end
+        if not threatening(v,p,actor) and Shadow().Spikes(h,v,Duel.ClearLeg) then return true end
         if not threatening(v,p,actor) and actor.components.health:GetPercent()<.75
-            and Shadow.Grab(actor,v) and Shadow.Blink(h,v,Movement.Equip,false,true) then return true end
+            and Shadow().Grab(actor,v) and Shadow().Blink(h,v,Movement.Equip,false,true) then return true end
         if not threatening(v,p,actor) then
-            local point=Shadow.Bite(actor,v,Duel.ClearLeg)
+            local point=Shadow().Bite(actor,v,Duel.ClearLeg)
             if point then
                 Movement.Equip(h,Gear.Cane(h))
                 local a=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,point)
@@ -2075,7 +2667,7 @@ function Duel.Work(h,v,kitFor)
         if actor.components.health:GetPercent()<.75 and Duel.Heal(h,v,p) then return true end
         if not threatening(v,p,actor) and v.IsInArena and v:IsInArena() and actor:IsNear(v,8)
             and Gear.Pipe(h,v)
-            and Shadow.Space(h,v,Duel.ClearLeg,Movement.Equip,Gear.Cane(h)) then return true end
+            and Shadow().Space(h,v,Duel.ClearLeg,Movement.Equip,Gear.Cane(h)) then return true end
         if move and (move.chase or move.box) and Duel.Guard(h,v) then return true end
     end
     if (v.prefab=="alterguardian_phase3" or v.prefab=="alterguardian_phase2")
@@ -2087,6 +2679,11 @@ function Duel.Work(h,v,kitFor)
             local acted,why,delay,signal=Duel.Escape(h,v,p)
             if acted or signal then return acted,why,delay,signal end
         end
+    end
+    do
+        local acted,why,delay,signal=Duel.TorchBlow(h,v,p)
+        if signal then return false,why,delay,signal end
+        if acted then return true end
     end
     local avoiding,blocked=Duel.Avoid(h,v,p)
     if avoiding then return true end
@@ -2100,8 +2697,8 @@ function Duel.Work(h,v,kitFor)
     if Duel.Heal(h,v,p) then return true end
     if p.commit and p.commit.key=="celestial_champion" and not threatening(v,p,h.actor)
         and require("wicker_combat_champion").Recover(h,v) then return true end
-    if p.queen and not threatening(v,p,h.actor) and Shadow.Ration(h,v,true) then return true end
-    if (p.volley or p.queen) and not threatening(v,p,h.actor) and (Shadow.Ration(h,v) or Shadow.Repair(h,v,Gear.CanSpend)) then return true end
+    if p.queen and not threatening(v,p,h.actor) and Shadow().Ration(h,v,true) then return true end
+    if (p.volley or p.queen) and not threatening(v,p,h.actor) and (Shadow().Ration(h,v) or Shadow().Repair(h,v,Gear.CanSpend)) then return true end
     if p.clear then
         if Duel.WeaverTools(h,v,p) then return true end
         local targets=p.clear(v) or {}
@@ -2124,7 +2721,8 @@ function Duel.Work(h,v,kitFor)
         -- is aimed at her (trials: waiting on the ring she took six lances
         -- in a row, each freezing her for the next, dead in 30 s).
         if Duel.Guard(h,v) then return true end
-        return Duel.KeepOff(h,v,p,p.keep)
+        return Duel.KeepOff(h,v,p,v.prefab=="mutateddeerclops" and not Gear.Igniter(h.actor.components.inventory:FindItem(function(i) return Gear.Igniter(i,v) end),v)
+            and Duel.Torch(h) and Duel.TORCH_KEEP or p.keep)
     end
     local kit,refusal=kitFor(h,v,p)
     if not kit then
@@ -2186,9 +2784,9 @@ function Duel.Work(h,v,kitFor)
         if h.duel and h.duel.v==v then h.duel.close() end
         return false,refusal or "no kit"
     end
-    if Varg.Dodge(h,v,clearLeg) then return true end
+    if v.prefab=="mutatedwarg" and Varg().Dodge(h,v,clearLeg) then return true end
     if v.prefab=="mutatedwarg" then
-        local acted,why,delay,signal=Varg.Howl(h,v,clearLeg)
+        local acted,why,delay,signal=Varg().Howl(h,v,clearLeg)
         if signal then askTick(h,watch(h,v,p),delay) end
         if acted or signal then return acted,why,delay,signal end
     end
@@ -2201,6 +2799,14 @@ function Duel.Work(h,v,kitFor)
         local due=p.flank and p.flank(v) and v.components.combat.target==actor
         local bite=due and math.sqrt(v.components.combat:CalcHitRangeSq(actor))+MARGIN
         if not kit.bomb and not (due and actor:IsNear(v,bite)) then
+            -- Against a spider queen the brood kept her swinging: for 14 s the two
+            -- log suits stayed in the pack, and spiders took 48 of her 95 health (SV1).
+            if kit.armor and not Movement.Snaps(h,v,kit.armor) then
+                for _,f in ipairs(Profiles.Minions(v,actor)) do
+                    local c=f:IsValid() and f.components.combat
+                    if c and c.target==actor and actor:IsNear(f,5) then Movement.Equip(h,kit.armor); break end
+                end
+            end
             local acted,incoming=Duel.Minion(h,v,kit)
             if acted then return true end
             if incoming then
@@ -2210,7 +2816,7 @@ function Duel.Work(h,v,kitFor)
         end
     end
     if not Profiles.Danger(v,p) then
-        if Varg.LeadWindow(actor,v) and Varg.Steer(h,v,nil,clearLeg) then return true end
+        if v.prefab=="mutatedwarg" and Varg().LeadWindow(actor,v) and Varg().Steer(h,v,nil,clearLeg) then return true end
         local flanked,why,delay,signal=Duel.Flank(h,v,p,kit.reach)
         if flanked or signal then return flanked,why,delay,signal end
     end
@@ -2232,6 +2838,14 @@ function Duel.Work(h,v,kitFor)
     h.duelDeclined=nil
     local run=watch(h,v,p)
     local actor=h.actor
+    if not Movement.LitApproach(actor,plan,v) then
+        plan={stage="wait",why="let the attacker enter the light",delay=FRAMES}
+    end
+    if plan.stage=="attack" and not (kit.bomb or kit.pipe or kit.returning or kit.unarmed) then
+        local how,point=Movement.Draw(h,run,v,kit)
+        if how=="walk" then plan={stage="approach",point=point}
+        elseif how then plan={stage="wait",why="her torch is not alight yet",delay=FRAMES} end
+    end
     if plan.stage=="wait" then
         -- A parked task only resumes on the next tick: ask for one when the
         -- wait ends, or the creature closes in during a whole brain period.
@@ -2283,7 +2897,7 @@ function Duel.Work(h,v,kitFor)
             if move and move.hold and elapsed<move.hold and (Profiles.Move(v,p)~=move or Profiles.TimeInState(v)>=move.hold) then return false end
             if move and move.laser and elapsed<21*FRAMES and Profiles.TimeInState(v)>=21*FRAMES then return false end
             if early then return not threatening(v,p,actor) end
-            if v.prefab=="shrouden" and Shadow.RecheckWalk(h,v,p.moves,move,issued) then return false end
+            if v.prefab=="shrouden" and Shadow().RecheckWalk(h,v,p.moves,move,issued) then return false end
             if tracked and Profiles.TimeInState(v)>=(move.fix+1)*FRAMES then return false end
             return Profiles.Danger(v,p) and not Profiles.Recovering(v,p)
         end
@@ -2336,19 +2950,22 @@ function Duel.Work(h,v,kitFor)
             or h.findAction(picker:GetInventoryActions(plan.item,true),ACTIONS.EQUIP)
         if not a then return false end
         a.wickerStep="DUEL_EQUIP"
+        if Movement.NightFoe(actor,v) then actor._wickerArming=GetTime() end
     else
         a=BufferedAction(actor,v,ACTIONS.ATTACK)
         a.wickerStep="DUEL_STRIKE"
         a.wickerEffect=false
-        a.wickerCombat={target=v,weapon=kit.weapon,pipe=kit.pipe,returning=kit.returning,boss=p.boss,bomb=kit.bomb}
+        a.wickerCombat={target=v,weapon=kit.weapon,unarmed=kit.unarmed,pipe=kit.pipe,returning=kit.returning,boss=p.boss,bomb=kit.bomb}
+        local assisting=Targets.AssistMode(v) and not Targets.Hunted(v)
         local native=a.validfn
         a.validfn=function(act)
+            if assisting and not Targets.Assisted(v) then return false end
             if native and not native(act) then return false end
             if not v:IsValid() or v.components.health:IsDead() then return false end
             if v.prefab=="warg" and Profiles.Get(v)~=p then return false end
             if (kit.pipe or kit.bomb) and not Gear.CanSpend(h,kit.weapon,v) then return false end
             if kit.bomb then return false end
-            if p.queen and (not Gear.QueenStrike(h,v,kit) or Queen.Unsafe(actor,v,p,not (kit.pipe or kit.returning))) then return false end
+            if p.queen and (not Gear.QueenStrike(h,v,kit) or Queen().Unsafe(actor,v,p,not (kit.pipe or kit.returning))) then return false end
             if kit.pipe and (not Gear.CanAttack(kit.weapon,v) or h:reserved("houndstooth")>0) then return false end
             -- A windup that starts while she walks in or swings cancels the
             -- strike; the reflex tick then replaces it with the dodge.

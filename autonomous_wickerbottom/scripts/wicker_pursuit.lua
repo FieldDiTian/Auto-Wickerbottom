@@ -49,6 +49,12 @@ function Pursuit.Active(actor,v)
     if d>limit then return false end
     local watch=actor._wickerPursuitWatch or setmetatable({},{__mode="k"})
     actor._wickerPursuitWatch=watch
+    return Pursuit.Progress(actor,v,watch,d,now,hit,knight)
+end
+
+-- Raid arrivals use their own per-wave history. A distant lock must not
+-- start or extend the close-range pursuit timer for the defender.
+function Pursuit.Progress(actor,v,watch,d,now,hit,knight)
     local w=watch[v]
     -- The Terrarium brings the very same entity back. Its previous
     -- night's closest approach and 30-second timer are no longer live.

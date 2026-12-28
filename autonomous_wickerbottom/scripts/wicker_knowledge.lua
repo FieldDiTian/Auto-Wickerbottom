@@ -413,6 +413,7 @@ local function planRecipe(house, name, onHandOnly, placement,request)
         end
         local planned, why = resolve(house, recipe, 1, state, {}, request and collect or complete, placement)
         if planned and (not onHandOnly or planned.first.kind=="craft" and planned.first.recipe==recipe) then return planned.first end
+        if planned then why="needs_"..tostring(planned.first.kind)..":"..tostring(planned.first.prefab or planned.first.recipe and planned.first.recipe.name) end
         reason = why or reason
     end
     if bills and #bills>0 then
@@ -429,10 +430,11 @@ Knowledge.GOLD_RESERVE=40
 local golden={axe="goldenaxe",pickaxe="goldenpickaxe",shovel="goldenshovel",
     farm_hoe="golden_farm_hoe",pitchfork="goldenpitchfork"}
 Knowledge.Golden=golden
+local LUNAR={pickaxe="pickaxe_lunarplant",shovel="shovel_lunarplant"}
 
 function Knowledge.Plan(house,name,onHandOnly,request)
     if type(request)~="table" then request=nil end
-    if name=="torch" and Recovery.Lamp(house,house.materialHome) then return nil,"use_existing_light" end
+    if name=="torch" and GetTime()>=(house.kindling or 0) and Recovery.Lamp(house,house.materialHome) then return nil,"use_existing_light" end
     if name=="eyebrellahat" then
         if house:held(name) or (house:counts()[name] or 0)>0 then return nil,"already_stocked" end
         if Recovery.Existing(house,name) then return nil,"recover_existing_gear" end
@@ -445,14 +447,25 @@ function Knowledge.Plan(house,name,onHandOnly,request)
             if plan or request and request.status=="budget" then return plan end
         end
     end
-    return planRecipe(house,name,onHandOnly,nil,request)
+    local plan,why,extra=planRecipe(house,name,onHandOnly,nil,request)
+    if plan or not better or request and request.status=="budget" then return plan,why,extra end
+    -- Without a flint in the house she had no pickaxe, and starved beside 492
+    -- stone fruit with husks and brilliance in the chest (E05). The last
+    -- gold, then the brightshade tool, before going without.
+    for _,other in ipairs({better,LUNAR[name]}) do
+        if GetValidRecipe(other) then
+            local instead=planRecipe(house,other,onHandOnly,nil,request)
+            if instead or request and request.status=="budget" then return instead end
+        end
+    end
+    return plan,why,extra
 end
 
 -- Only campfires are placed on her own initiative; the opening's first base
 -- (wicker_settle, opening=true) also places its five structures at its site.
 function Knowledge.PlanPlacement(house,recipe,request,opening)
     -- Check before buffered builds too, including kits from older saves.
-    local listed=false
+    local listed=opening and recipe.name=="lightning_rod"
     if opening then
         for _,b in ipairs(require("robot/site_survey").BUILD) do if b.name==recipe.name then listed=true end end
     end
@@ -503,11 +516,41 @@ local function runPlan(house,plan,place,shelf,product)
             local counts=stock(house,product,request)
             return (counts[name] or 0)>=total
         end
+        -- Out for this recipe, so not back into the chest for "a free slot":
+        -- flint for a hoe went out and in 11 times in a row (E05).
+        local held=house.craftHold
+        local needs=held and GetTime()-held.at<60 and held.name==step.recipe.name and held.needs or {}
+        needs[step.prefab]=step.total
+        for _,v in ipairs(also) do needs[v.prefab]=v.total end
+        house.craftHold={at=GetTime(),name=step.recipe.name,needs=needs}
         return house:fetch(step.prefab, step.total, needed, eligible, also, allowExtra)
     elseif step.kind == "station" then
         local position = step.station:GetPosition()
         local heading = step.station:GetAngleToPoint(house.actor.Transform:GetWorldPosition()) * DEGREES
         local offset = FindWalkableOffset(position, heading, math.min(1.5, TUNING.RESEARCH_MACHINE_DIST/2), 12, false, false)
+        -- The machine works from four paces. A Brightshade twelve off reaches
+        -- its near side only: she stands on the far one, or the sword that
+        -- would end it is never made. The game uses the machine nearest her:
+        -- beside a shrine she walked to one spot 204 times (SV1).
+        local Shade=require("wicker_brightshade")
+        if Shade.Present() and (not offset or Shade.Near(position+offset)) then
+            offset=nil
+            local others=TheSim:FindEntities(position.x,0,position.z,2*TUNING.RESEARCH_MACHINE_DIST,{"prototyper"},{"INLIMBO"})
+            local clearance=require("wicker_land_navigation").Clearance
+            local function good(p,r)
+                if Shade.Near(p) or not TheWorld.Map:IsPassableAtPoint(p:Get()) or not clearance(house.actor,p) then return false end
+                for _,v in ipairs(others) do
+                    if v~=step.station and p:Dist(v:GetPosition())<r+.6 then return false end
+                end
+                return true
+            end
+            for _,r in ipairs({1.5,2,2.5,3,3.4}) do
+                for i=0,23 do
+                    local o=Vector3(r*math.cos(i*math.pi/12),0,r*math.sin(i*math.pi/12))
+                    if not offset and good(position+o,r) then offset=o end
+                end
+            end
+        end
         return offset ~= nil and house:walkOut(step.station,position+offset,function()
             local fresh=plan(request)
             return fresh and (fresh.kind=="craft" or fresh.kind=="station" and fresh.station==step.station)

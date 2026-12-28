@@ -26,6 +26,13 @@ configuration_options = {
         default = false,
     },
     {
+        name = "autonomous_missions",
+        label = "Autonomous missions / 自主主线",
+        hover = "Allow mission progress, optional cave trips and boss hunts. Guide orders and home defense work with this off. / 开启自主任务、下洞和讨伐。关闭时照常听令和守家。",
+        options = {{description="Off / 关",data=false},{description="On / 开",data=true}},
+        default = false,
+    },
+    {
         name = "perf_sampling",
         label = "Isolated playtest performance log",
         options = {

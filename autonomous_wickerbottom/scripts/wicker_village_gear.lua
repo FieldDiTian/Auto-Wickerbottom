@@ -8,31 +8,30 @@ local Spare=require("wicker_spare_gear")
 local Gear={}
 local rank={equip=1,pickup=2,fetch=3,craft=4}
 
--- Combat gear never takes off the hat or vest that is keeping her warm in
--- winter or cool in summer: a battle helmet at winter dusk froze her.
-local function seasonalInsulation(worn)
-    local ins=worn and worn.components.insulator
-    local state=TheWorld and TheWorld.state
-    if not ins or not state or not ins.GetInsulation then return false end
-    local value,kind=ins:GetInsulation()
-    if not value or value<=0 then return false end
-    return state.iswinter and kind~="summer" or state.issummer and kind=="summer"
-end
+local seasonalInsulation=Kit.Seasonal
 
-local function choose(h,score,recipes,forecast,rows,role)
+Gear.ARMS_WALK=60
+local function choose(h,score,recipes,forecast,rows,role,home)
     local actor,inv=h.actor,h.actor.components.inventory
     local wornBest,carry,carryValue,store,storeValue=nil,nil,0,nil,0
     local speed=actor.components.locomotor and math.max(1,actor.components.locomotor:GetRunSpeed()) or 1
     local function travelTime(target)
         return target and 3+3*math.sqrt(actor:GetDistanceSqToInst(target))/speed or 3
     end
+    -- Carrying a spare and wearing it are different actions. The native
+    -- builder only auto-equips into an empty slot. A lamp or winter coat
+    -- must stay on now, but does not prevent packing for a later fight.
+    local function usableSlot(slot,item)
+        local worn=inv:GetEquippedItem(slot)
+        if not worn or worn==item then return true end
+        if worn.components.container or worn.components.equippable:ShouldPreventUnequipping() then return false end
+        return not forecast or not (Dark.NeedsEquippedLight(actor,worn,item) or seasonalInsulation(worn))
+    end
     local function available(item)
         local c=item.components
         local eq,ii=c.equippable,c.inventoryitem
         if not eq or not ii or ii.islockedinslot or c.curseditem or h.available and not h:available(item) then return end
-        local worn=inv:GetEquippedItem(eq.equipslot)
-        if worn and worn~=item and (worn.components.container or worn.components.equippable:ShouldPreventUnequipping()
-            or Dark.NeedsEquippedLight(actor,worn,item) or seasonalInsulation(worn)) then return end
+        if not usableSlot(eq.equipslot,item) then return end
         return score(h,item)
     end
     local carried,stored={},{}
@@ -59,15 +58,28 @@ local function choose(h,score,recipes,forecast,rows,role)
     for _,item in pairs(inv.equipslots or {}) do consider(item,true) end
     h:eachStock(consider)
     if wornBest then return end
-    if rows and carry then
+    if carry then
+        -- A warning pays for having a weapon ready, not for wielding a
+        -- draining blade while waiting. Combat equips it on contact.
         if forecast and forecast.seconds>=1 then
-            for item,value in pairs(carried) do add("equip",item,item.prefab,1,value) end
+            local function offer(item,value)
+                local eq=item.components.equippable
+                if forecast.hounds and item.components.weapon and eq.GetDapperness
+                    and eq:GetDapperness(actor,true)<0 then return end
+                return add("equip",item,item.prefab,1,value)
+            end
+            if not rows then return offer(carry,carryValue) end
+            for item,value in pairs(carried) do offer(item,value) end
         end
         return
     end
-    if carry then return forecast and forecast.seconds>=1 and {kind="equip",item=carry,name=carry.prefab,eta=1} or nil end
 
+    -- While provisioning at home, the same yard is available from
+    -- either side of the hearth. The walking leg still starts at the actor.
+    local yard=home and require("wicker_home_range").StorageRadius
+    local reach=home and actor:GetPosition():Dist(home)+yard
     local function evaluate(item)
+        if home and item:GetPosition():DistSq(home)>yard^2 then return end
         if not forecast or travelTime(item)<=forecast.errand then return available(item) end
     end
     if rows then
@@ -78,15 +90,17 @@ local function choose(h,score,recipes,forecast,rows,role)
         end
         if #rows>start then return end
     else
-        local loose=Spare.Find(h,evaluate)
-        if loose then return add("pickup",loose,loose.prefab,travelTime(loose)) end
+        local loose=Spare.Find(h,evaluate,reach)
+        if loose then
+            local step=add("pickup",loose,loose.prefab,travelTime(loose))
+            step.reach=reach
+            return step
+        end
         if store then return add("fetch",store,store.prefab,travelTime(store.components.inventoryitem.owner)) end
     end
     for _,name in ipairs(recipes) do
-        local slot=name=="armorwood" and EQUIPSLOTS.BODY or name=="footballhat" and EQUIPSLOTS.HEAD or EQUIPSLOTS.HANDS
-        local worn=inv:GetEquippedItem(slot)
-        if not (worn and (worn.components.container or worn.components.equippable:ShouldPreventUnequipping()
-            or Dark.NeedsEquippedLight(actor,worn,nil) or seasonalInsulation(worn))) and h:canReceive(name) then
+        local slot=(name=="armorwood" or name=="armorgrass") and EQUIPSLOTS.BODY or name=="footballhat" and EQUIPSLOTS.HEAD or EQUIPSLOTS.HANDS
+        if usableSlot(slot) and h:canReceive(name) then
             local keep=Spend.Hold(h,name)
             -- Redundant crafting of brand-new items immediately tied up by
             -- a team reservation cannot prepare this actor.
@@ -109,13 +123,34 @@ local function choose(h,score,recipes,forecast,rows,role)
             end
         end
     end
+    -- Eleven knight lances, new, lay 50 from the hearth while she fought
+    -- with a watering can (SV1). With nothing fit in the yard or the
+    -- chests, and nothing to make one of, a weapon is worth that walk by day.
+    if not rows and home and role=="hand" and TheWorld.state.isday then
+        yard=Gear.ARMS_WALK
+        local far=actor:GetPosition():Dist(home)+yard
+        local loose=Spare.Find(h,evaluate,far)
+        if loose then
+            local step=add("pickup",loose,loose.prefab,travelTime(loose))
+            step.reach=far
+            return step
+        end
+    end
 end
 
-local function kit(h,forecast,hp,n,impact,rows)
+local function kit(h,forecast,hp,n,impact,rows,raidWeapon,home,blades)
     local function weapon(h,item) return Kit.PreparationWeapon(h,item,hp,n) end
-    local function armor(h,item) return Kit.PreparationArmor(h,item,impact) end
-    local w=choose(h,forecast and weapon or Kit.HuntWeapon,{"spear"},forecast,rows,"hand")
-    local a=choose(h,forecast and armor or Kit.HuntArmor,{"armorwood","footballhat"},forecast,rows,"armor")
+    local function armor(h,item)
+        local stopped=Kit.PreparationArmor(h,item,impact)
+        if not stopped or not raidWeapon then return stopped end
+        -- A raid repeats the same approach and dodge. Rank usable
+        -- protection per travel time for that distance, at native speed.
+        local eq=item.components.equippable
+        local speed=eq.GetWalkSpeedMult and eq:GetWalkSpeedMult() or 1
+        return stopped*speed
+    end
+    local w=choose(h,forecast and weapon or raidWeapon or Kit.HuntWeapon,blades or {"spear"},forecast,rows,"hand",home)
+    local a=choose(h,impact and armor or Kit.HuntArmor,{"armorwood","footballhat"},forecast,rows,"armor",home)
     if a and (not w or rank[a.kind]<rank[w.kind] or forecast and rank[a.kind]==rank[w.kind]) then return a end
     return w
 end
@@ -155,7 +190,13 @@ local function execute(h,step,plan)
     end
     if not needed() then return false end
     if step.kind=="craft" then return Knowledge.Craft(h,step.name,step.onHand or false,needed,true) end
-    if step.kind=="pickup" then return Spare.Work(h,step.item,needed,"PICK_UP_COMBAT_GEAR") end
+    -- What she packs for a fight is not surplus. The spare grass suit was put
+    -- down to free a slot and picked up again, 274 times in a day (SV1).
+    if step.item and step.item.GUID then
+        h.packedFor=h.packedFor or {}
+        h.packedFor[step.item.GUID]=GetTime()+TUNING.TOTAL_DAY_TIME
+    end
+    if step.kind=="pickup" then return Spare.Work(h,step.item,needed,"PICK_UP_COMBAT_GEAR",step.reach) end
     if step.kind=="equip" then return h:inventoryAction(step.item,ACTIONS.EQUIP,needed,"EQUIP_COMBAT_GEAR") end
     local _,before=h.actor.components.inventory:Has(step.name,1)
     return h:fetch(step.name,before+1,needed,function(item)return item==step.item end)
@@ -221,6 +262,73 @@ function Gear.ReadyForCommand(h,o)
     return "failed","没有可用的武器或护甲，也缺少材料 / No weapon or armor available, and no materials to make them"
 end
 
+-- Enough left on one weapon for the two shadows that hunt her together.
+local SIDEARM_DAMAGE=800
+-- A shovel outlasts a shadow only on paper: at 17 a hit the duel ran on until
+-- she was down to 19 health. An axe (27) is the least that counts: with no
+-- flint left for a spear, gold and twigs still made one, and she never asked.
+function Gear.Sidearm(h,item)
+    local weapon=item.components.weapon
+    -- Tools wear out at their work, and a pickaxe in the pack was why she made
+    -- no spear (SV1). An axe counts where no spear can be made.
+    if item.components.tool and ((item.prefab~="goldenaxe" and item.prefab~="axe") or Knowledge.Plan(h,"spear",false,true)) then return end
+    if not weapon or type(weapon.damage)=="number" and weapon.damage<(TUNING.AXE_DAMAGE or TUNING.SPEAR_DAMAGE) then return end
+    return Kit.HuntWeapon(h,item,SIDEARM_DAMAGE)
+end
+
+-- Armor that stops at least half a hound's bite; a grass suit is enough.
+-- One about to break is no suit: a log suit with 59 left passed for one on the
+-- morning of a spider fight, broke in it, and four warriors killed her (E05).
+Gear.COAT_LEFT=100
+function Gear.Coat(h,item)
+    local armor=item.components.armor
+    if armor and armor.condition and armor.condition<Gear.COAT_LEFT then return end
+    return Kit.PreparationArmor(h,item,TUNING.HOUND_DAMAGE or 20)
+end
+
+-- A second body armor behind the one she will wear, or behind the first `behind`.
+function Gear.SpareSuit(h,item,behind)
+    local function suit(v)
+        local eq=v.components.equippable
+        if not eq or eq.equipslot~=EQUIPSLOTS.BODY then return end
+        local n=Kit.PreparationArmor(h,v,TUNING.DEERCLOPS_DAMAGE*TUNING.DEERCLOPS_DAMAGE_PLAYER_PERCENT)
+        return n and v.components.armor.condition>=150 and n or nil
+    end
+    local n=suit(item)
+    if not n then return end
+    local rows={}
+    local function look(v,held)
+        local k=held and suit(v)
+        if k then rows[#rows+1]={v=v,k=k} end
+    end
+    for _,v in pairs(h.actor.components.inventory.equipslots or {}) do look(v,true) end
+    h:eachStock(look)
+    table.sort(rows,function(a,b) if a.k~=b.k then return a.k>b.k end return a.v.GUID<b.v.GUID end)
+    for i=1,math.min(behind or 1,#rows) do if rows[i].v==item then return end end
+    return n
+end
+
+-- Match the raid approach test even if a durable farm tool is worn.
+function Gear.RaidStock(h,needed,score,weaponOnly,impact,preview,home,recipes)
+    local function plan()
+        if not needed() then return end
+        if weaponOnly then return choose(h,score,recipes or {},false,nil,"hand",recipes and home) end
+        local step=kit(h,false,nil,nil,impact,nil,score,home,recipes)
+        if step or not impact or Spend.Hold(h,"yellowstaff")>0 then return step end
+        -- Use the same pickup, storage and ownership checks as the
+        -- weapon. Only a usable staff can replace the campfire.
+        local function star(_,item)
+            local uses=item.prefab=="yellowstaff" and item.components.finiteuses
+            if uses and uses:GetUses()>0 then return uses:GetUses() end
+        end
+        return choose(h,star,{},false,nil,"star",home)
+    end
+    local step=plan()
+    if not step or step.kind=="craft" and not preview then return false end
+    if preview then return step,function() return execute(h,step,plan) end end
+    return execute(h,step,plan)
+end
+
 function Gear.Work(h,step,needed)
     local function plan(rows) if needed() then return kit(h,false,nil,nil,nil,rows) end end
     if not h.context or not h.context.world then return execute(h,step,plan) end
@@ -283,7 +391,7 @@ function Gear.Anticipate(h,intent,rows)
     budget=math.min(budget,intent.seconds or math.huge)
     if budget<1 then return end
     local nearHome=h.materialHome and h.actor:GetPosition():DistSq(h.materialHome)<=18^2
-    return kit(h,{seconds=budget,errand=math.min(budget,day),nearHome=nearHome},hp,n,damage,rows)
+    return kit(h,{seconds=budget,errand=math.min(budget,day),nearHome=nearHome,hounds=intent.kind=="hound"},hp,n,damage,rows)
 end
 
 function Gear.Prepare(h,intent,stillNeeded)

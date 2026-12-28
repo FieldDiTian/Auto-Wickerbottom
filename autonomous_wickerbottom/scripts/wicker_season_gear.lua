@@ -13,14 +13,15 @@ local Season={}
 
 local covers={eyebrellahat=4,umbrella=3,raincoat=2,grass_umbrella=1}
 local warmRecipes={"winterhat","earmuffshat"}
-local coverRecipes={"umbrella","grass_umbrella"}
+-- A flower parasol sheds half the rain and wilts in two days (user, 2026-12-26).
+local coverRecipes={"eyebrellahat","umbrella"}
 
 function Season.Phase()
     local s=TheWorld.state
     if TheWorld:HasTag("cave") then return false,false end
     local left=s.remainingdaysinseason or math.huge
     -- Get ready a day before the season turns.
-    return s.iswinter or s.isautumn and left<=1, s.isspring or s.iswinter and left<=2
+    return require("wicker_cold_season")() or s.isautumn and left<=1, s.isspring or s.iswinter and left<=2
 end
 
 local function warmth(item)
@@ -53,7 +54,13 @@ local function warmStone(item)
 end
 
 local function free(h,s)
-    if not s or s.need or s.danger or s.retreat or s.raid or s.hounds or s.thermalDeadline or s.holdShelter
+    -- A lean winter kept her half hungry for good, and the thermal stone lay in
+    -- its chest while she froze beside it twice (E05). Only hunger that cannot
+    -- wait, or a wound, goes before warm clothes.
+    local need=s and s.need
+    if need=="hunger" and require("wicker_cold_season")() and h.actor.components.hunger
+        and h.actor.components.hunger:GetPercent()>=.12 then need=nil end
+    if not s or need or s.danger or s.retreat or s.raid or s.hounds or s.thermalDeadline or s.holdShelter
         or s.holdNightLight or s.treatment or h.openGate then return false end
     if not s.home or (s.homeDistance or math.huge)>Storage.RADIUS then return false end
     local actor=h.actor
@@ -131,9 +138,9 @@ local function carriedCover(h)
     return equippedCover(inv) or inv:FindItem(function(v) return covers[v.prefab] and lasting(v) end)
 end
 
-local function craftable(h,names)
+local function craftable(h,names,makesRoom)
     for _,name in ipairs(names) do
-        if h:canReceive(name) and Knowledge.Plan(h,name,false) then return name end
+        if (makesRoom or h:canReceive(name)) and Knowledge.Plan(h,name,false) then return name end
     end
 end
 
@@ -141,30 +148,63 @@ end
 -- brightshade helmet, a pumpkin lantern hat: anything tagged "goggles")
 -- let her see and walk at full speed. Whatever she wears on the head comes
 -- off for them, except a light she needs in the dark.
-local stormRecipes={"deserthat","moonstorm_goggleshat"}
+-- Both pairs in the house were worn to seconds, no potato for a new one, and
+-- husks and brilliance enough for the helmet, which does not wear out in a
+-- storm, lay beside the forge (E05).
+local stormRecipes={"deserthat","lunarplanthat","moonstorm_goggleshat"}
+
+function Season.StormCraft(h) return craftable(h,stormRecipes,true) end
 
 function Season.InStorm(actor)
     local w=actor.components.stormwatcher
     return w and w.stormlevel and w.stormlevel>0 and w.currentstorm~=STORM_TYPES.NONE or false
 end
 
+-- A moon storm is up somewhere in this world.
+function Season.StormAbout()
+    local storms=TheWorld.net and TheWorld.net.components and TheWorld.net.components.moonstorms
+    return storms~=nil and storms.GetMoonstormNodes~=nil and next(storms:GetMoonstormNodes())~=nil
+end
+
 local function goggles(item) return item and item:HasTag("goggles") end
+
+-- Her only goggles wore out at dusk under a moon storm. At two fifths of her
+-- speed she met a Deerclops: 16 blows taken for 5 given, dead that night with
+-- a helmet's worth of husks and brilliance in the chests (SV1). A pair lasts
+-- a day; the next one is at hand before it is half gone.
+local FRESH=.5
+local function life(item)
+    local left=1
+    for _,name in ipairs({"fueled","perishable","armor"}) do
+        local c=item.components[name]
+        if c and c.GetPercent then left=math.min(left,c:GetPercent()) end
+    end
+    return left
+end
 
 local function stormGear(h,s)
     local actor=h.actor
-    if not Season.InStorm(actor) or not s or s.need or s.danger or actor:HasTag("playerghost") then return end
+    -- A little hungry, she left her goggles at home and went about the storm
+    -- at two fifths of her speed. A giant met her like that (E05).
+    local need=s and s.need
+    if need=="hunger" and actor.components.hunger and actor.components.hunger:GetPercent()>=.12 then need=nil end
+    if not Season.InStorm(actor) or not s or need or s.danger or actor:HasTag("playerghost") then return end
     local c=actor.components
     if c.rider and c.rider:IsRiding() or c.inventory:GetActiveItem() then return end
     local inv=c.inventory
     local head=inv:GetEquippedItem(EQUIPSLOTS.HEAD)
-    if goggles(head) and lasting(head) then return end
-    if head and (head.components.equippable.preventunequipping or Dark.NeedsEquippedLight(actor,head,nil)) then return end
-    local carried=inv:FindItem(function(v) return goggles(v) and wearable(h,v,EQUIPSLOTS.HEAD) end)
+    local worn=goggles(head) and lasting(head)
+    if worn and life(head)>=FRESH then return end
+    if not worn and head and (head.components.equippable.preventunequipping or Dark.NeedsEquippedLight(actor,head,nil)
+        or require("wicker_rain").OwnsHead(actor,head)) then return end
+    local function next(v) return v~=head and goggles(v) and wearable(h,v,EQUIPSLOTS.HEAD) and (not worn or life(v)>=FRESH) end
+    local carried=inv:FindItem(next)
+    if carried and worn then return end
     if carried then return {kind="equip",goal="storm",item=carried,eta=1,storm=true,reason="wear goggles in the storm"} end
     if s.home and (s.homeDistance or math.huge)<=Storage.RADIUS then
-        local c2=choose(h,s.home,function(v) return goggles(v) and wearable(h,v,EQUIPSLOTS.HEAD) end,function() return 1 end)
+        local c2=choose(h,s.home,next,function() return 1 end)
         if c2 then return plan(c2.kind,"storm",c2.item,c2.box,"fetch goggles for the storm",c2.choices) end
-        local name=craftable(h,stormRecipes)
+        local name=craftable(h,stormRecipes,true)
         if name then return {kind="craft",goal="storm",name=name,eta=4,storm=true,reason="make goggles for the storm"} end
     end
 end
@@ -201,7 +241,11 @@ function Season.Seasonal(h,s)
         if not (head and goggles(head) and Season.InStorm(actor))
             and not (head and Dark.NeedsEquippedLight(actor,head,nil)) and not (head and head.components.equippable.preventunequipping) then
             local worn=warmth(head)
-            local c=choose(h,home,function(v) return wearable(h,v,EQUIPSLOTS.HEAD) and warmth(v)>worn and v~=head end,warmth)
+            -- Her mind whole, a plain hat as warm spares the calming one.
+            local Sanity=require("wicker_sanity")
+            if worn>0 and Sanity.Rested(h,head) then worn=worn-1 end
+            local c=choose(h,home,function(v) return wearable(h,v,EQUIPSLOTS.HEAD) and warmth(v)>worn and v~=head
+                and not (worn<warmth(head) and Sanity.Rested(h,v)) end,warmth)
             if c then return plan(c.kind,"head",c.item,c.box,"wear a warm hat for winter",c.choices) end
         end
         -- A warm vest only on a free body slot: the backpack keeps its place.
@@ -215,13 +259,20 @@ function Season.Seasonal(h,s)
             -- The warmest stone first: one resting in a furnace is already hot.
             local c=choose(h,home,warmStone,function(v) return 1+math.max(0,v.components.temperature:GetCurrent())/100 end)
             if c and c.kind~="equip" then return plan(c.kind,"stone",c.item,c.box,"carry a thermal stone for winter",c.choices) end
+            -- None in reach (the only one lay in a furnace a Brightshade
+            -- guarded): make one. She lost 60 health to the cold in a
+            -- single deerclops fight without it (E05).
+            local name=not c and craftable(h,{"heatrock"})
+            if name then return {kind="craft",goal="stone",name=name,eta=6,reason="make a thermal stone for winter"} end
         end
         if warmth(inv:GetEquippedItem(EQUIPSLOTS.HEAD))==0 and not inv:FindItem(function(v) return warmth(v)>0 end) then
             local name=craftable(h,warmRecipes)
             if name then return {kind="craft",goal="head",name=name,eta=4,reason="make a warm hat for winter"} end
         end
     end
-    if spring and not carriedCover(h) then
+    -- With her pack nearly full the store task puts the cover straight back:
+    -- she fetched and returned one hat all day (E05).
+    if spring and (s.packSlots or math.huge)>3 and not carriedCover(h) then
         local c=choose(h,home,function(v) return covers[v.prefab] and lasting(v) and v.components.equippable
             and not v.components.equippable:IsRestricted(actor) end,function(v) return covers[v.prefab] end)
         if c and c.kind~="equip" then return plan(c.kind,"cover",c.item,c.box,"carry rain cover for spring",c.choices) end
@@ -230,6 +281,17 @@ function Season.Seasonal(h,s)
             if name then return {kind="craft",goal="cover",name=name,eta=4,reason="make rain cover for spring"} end
         end
     end
+end
+
+-- Free slots the step takes: one for a pair, or one for each material not
+-- yet in her pack.
+local function roomFor(h,p)
+    if p.kind~="craft" then return 1 end
+    local n=0
+    for _,ing in ipairs(GetValidRecipe(p.name).ingredients) do
+        if not h.actor.components.inventory:Has(ing.type,1) then n=n+1 end
+    end
+    return n
 end
 
 function Season.Work(h,s)
@@ -254,6 +316,11 @@ function Season.Work(h,s)
         end
         return fresh and fresh.kind==p.kind and fresh.goal==p.goal and fresh.item==p.item and fresh.name==p.name
     end
+    -- One free slot for two materials: the helmet was refused every time. With
+    -- both in hand the pack was full again, "no room for a helmet", and she put
+    -- them back in the chest. Making it empties the slots they lie in.
+    local slots=p.goal=="storm" and p.kind~="equip" and roomFor(h,p) or 0
+    if slots>0 and require("wicker_storage").ShedGear(h,needed,"goggles",slots) then return true end
     if p.kind=="craft" then return Knowledge.Craft(h,p.name,false,needed) end
     if p.kind=="equip" then return h:inventoryAction(p.item,ACTIONS.EQUIP,needed,"EQUIP_SEASON_GEAR") end
     if p.kind=="pickup" then return Spare.Work(h,p.item,needed,"PICK_UP_SEASON_GEAR",2*Storage.RADIUS) end

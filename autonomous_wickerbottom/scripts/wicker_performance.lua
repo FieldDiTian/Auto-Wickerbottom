@@ -18,7 +18,9 @@ function Performance:Flush()
     local row={kind="timing",scenario=self.scenario,clock_source=CLOCK,clock_basis="elapsed_wall",
         start_ms=self.start,finish_ms=at,
         sim_update_interval_ms=stats(self.intervals),brain_tick_elapsed_ms=stats(self.ticks),
+        lua_heap_kib=stats(self.heap),brain_tick_heap_delta_kib=stats(self.delta),
         task_ticks=self.tasks}
+    self.heap,self.delta={},{}
     self.start,self.intervals,self.ticks,self.tasks=at,{},{},{}
     self.emit(row)
 end
@@ -39,9 +41,15 @@ function Performance:Update()
 end
 
 function Performance:Tick(brain)
+    -- Heap is shared by the shard. A GC step can make the change
+    -- negative. Keep both reads outside the elapsed-time interval.
+    local before=collectgarbage("count")
     local entry=self.clock()
     brain:Tick()
     local elapsed=self.clock()-entry
+    local after=collectgarbage("count")
+    self.heap[#self.heap+1]=after
+    self.delta[#self.delta+1]=after-before
     if elapsed>=0 then self.ticks[#self.ticks+1]=elapsed end
     local m=brain.machine
     local task=m.current and m.current.id or m.mode
@@ -50,7 +58,7 @@ end
 
 function Performance.new(clock,emit)
     return setmetatable({clock=clock,emit=emit,start=clock(),scenario="default",
-        intervals={},ticks={},tasks={}},Performance)
+        intervals={},ticks={},heap={},delta={},tasks={}},Performance)
 end
 
 function Performance.Start(world)
@@ -60,6 +68,7 @@ function Performance.Start(world)
         -- Existing simulation/save callbacks and the actor's periodic Tick all
         -- capture this table. Upgrade it in place, without duplicate callbacks.
         setmetatable(p,Performance)
+        p.heap,p.delta=p.heap or {},p.delta or {}
         if p.clockSource~=CLOCK then
             p.clock,p.clockSource=now,CLOCK
             p.intervals,p.ticks,p.tasks={},{},{}

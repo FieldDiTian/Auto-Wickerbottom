@@ -158,6 +158,26 @@ end
 if ...=="fixture" then
     return {actor=actor,pot=pot,chest=chest,brain=brain,tick=tick,settle=settle,ingredient=f.ingredient,home=home}
 end
+-- A preempted task, a budget yield, then another choice before any native step.
+-- Insert the incumbent at selection so observation cannot retire the test job.
+local machine,dispatch=brain.machine,require("wicker_worker_dispatch")
+local consider,run=machine.Consider,dispatch.Run
+function machine:Consider(option,snapshot)
+    assert(option.id=="self_meal" and not self.current)
+    self.Consider=nil
+    consider(self,{id="prepare_survival",tier=3,priority=5,reason="return light"},snapshot)
+    consider(self,option,snapshot)
+end
+function dispatch.Run(_,option)
+    assert(option.id=="self_meal" and machine.choice)
+    dispatch.Run=run
+    return "continue"
+end
+tick()
+assert(not actor.buffered and not machine.pending and machine.current.confirmed==0)
+machine:Consider({id="prepare_survival",tier=3,priority=5,reason="return light"},machine.current.start)
+machine:Park("no supply",1,nil,nil,machine.current.start)
+assert(machine.current.id=="self_meal" and not machine.choice)
 tick()
 local interrupted=assert(actor.buffered)
 assert(interrupted.action==ACTIONS.RUMMAGE and interrupted.target==chest and brain.machine.current.id=="self_meal")

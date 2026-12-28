@@ -7,6 +7,8 @@ local function nilfn() end
 local V={};V.__index=V
 function Vector3(x,y,z)return setmetatable({x=x,y=y,z=z},V)end
 function V:Get()return self.x,self.y,self.z end
+function V:LengthSq() return self.x^2+self.z^2 end
+function V:GetNormalized() return self*(1/math.sqrt(self:LengthSq())) end
 function V:DistSq(p)return (self.x-p.x)^2+(self.z-p.z)^2 end
 function V:Dist(p)return math.sqrt(self:DistSq(p))end
 function V.__add(a,b)return Vector3(a.x+b.x,0,a.z+b.z)end
@@ -310,6 +312,15 @@ local function refuel(_,target,_,_,demand,inspect)
     assert(target==pit and inspect and demand()>0)
     return true
 end
+do
+    local nearby=h.nearby
+    local lost=entity("dragonflyfurnace",0)
+    lost.IsValid=no
+    lost.GetPosition=function() error("removed furnace has no transform") end
+    h.nearby={lost}
+    Climate.SeekSource(h,home,"cold",yes,no,true)
+    h.nearby=nearby
+end
 assert(Climate.SeekSource(h,home,"hot",yes,refuel,true) and h.summerPit==pit)
 pos=Vector3(54,0,0);clear=false
 assert(Climate.SeekSource(h,home,"hot",yes,refuel,true),
@@ -332,8 +343,116 @@ a.components.builder={
     HasIngredients=function(_,recipe) return recipe==campRecipe end,
     BufferBuild=function(_,name) assert(name=="campfire"); buffered=true;spent=spent+1 end,
 }
+do
+    -- The same furnace and tree used to win alternating decisions.
+    local rain,dark=require("wicker_rain"),require("wicker_dark")
+    local before={sources,bag,inv.equipslots,TheWorld.state}
+    local plan,window,climate=rain.Plan,Survival.NightWindow,Climate.Local
+    local fixed,at,near=dark.RainRefuge,dark.RefugeAt,dark.NearbyLamp
+    local walk,each,worldPos=h.walkOut,h.eachStock,a.Transform.GetWorldPosition
+    a.Transform.GetWorldPosition=function() return pos:Get() end
+    local tree,other=entity("evergreen",6),entity("evergreen",10)
+    tree.HasTag,other.HasTag,tree.HasOneOfTags,other.HasOneOfTags=yes,yes,no,no
+    rain.Plan=function() return "shelter" end
+    Climate.Local,dark.NearbyLamp,h.eachStock=nilfn,nilfn,nilfn
+    Survival.NightWindow=function()return 60,120 end
+    TheWorld.state={isdusk=true,israining=true,season="spring"}
+    sources,bag,inv.equipslots={tree,other},{},{}
+    dark.RainRefuge=function()return {here=true,point=home,seconds=math.huge} end
+    local function cover()
+        local rows={}
+        Survival.PrepareOptions(h,home,true,nil,rows)
+        for _,r in ipairs(rows)do if r.kind=="rain_shelter" then return r end end
+    end
+    dark.RefugeAt=nilfn
+    assert(not cover(),"a dark tree must not pull her straight back out of her only night refuge")
+    dark.RefugeAt=function(_,p,seconds) return p.x>8 and seconds>=180 and other or nil end
+    h.walkOut=function(_,v,p,valid) return {tree=v,valid=valid} end
+    local offered=assert(cover()).run()
+    assert(offered.tree==other and offered.valid(),"use the lit canopy even when another tree is closer")
+    dark.RefugeAt=nilfn
+    assert(not offered.valid(),"recheck a lost emitter before completing the walk")
+    dark.RainRefuge=nilfn
+    local known=a.components.builder.KnowsRecipe
+    a.components.builder.KnowsRecipe=no
+    assert(cover().run().tree==tree,"rain cover remains useful when no fixed alternative exists")
+    local spot=pos
+    pos=home+Vector3(90,0,0)
+    assert(Survival.LightBeforeRain(h,home) and not cover(),"far from home without a light, do not wait out the rain")
+    pos=spot
+    a.components.builder.KnowsRecipe=known
+    do
+        -- SV1: 150 grass at home, the fire low and the lamp empty at dusk.
+        local K=package.loaded.wicker_knowledge
+        local oldPlan,oldCraft=K.Plan,K.Craft
+        K.Plan=function(_,id) return id=="torch" and {kind="fetch"} end
+        local made
+        K.Craft=function(_,id,_,needed) made=id;return needed() end
+        rain.Plan,sources=nilfn,{}
+        local knows=a.components.builder.KnowsRecipe
+        a.components.builder.KnowsRecipe=no
+        pos=home
+        local left=60
+        Survival.NightWindow=function() return left,120 end
+        local function torch()
+            local rows={}
+            Survival.PrepareOptions(h,home,true,nil,rows)
+            for _,r in ipairs(rows) do if r.name=="torch" then return r end end
+        end
+        assert(not torch(),"at home there is still time for the fire")
+        left=40
+        assert(torch().run() and made=="torch","before dark, with no fire that lasts, she makes a torch")
+        K.Plan,K.Craft,pos=oldPlan,oldCraft,spot
+        a.components.builder.KnowsRecipe=knows
+    end
+    sources,bag,inv.equipslots,TheWorld.state=unpack(before)
+    rain.Plan,Survival.NightWindow,Climate.Local=plan,window,climate
+    dark.RainRefuge,dark.RefugeAt,dark.NearbyLamp=fixed,at,near
+    h.walkOut,h.eachStock,a.Transform.GetWorldPosition=walk,each,worldPos
+end
 local kitPlan={kind="fetch",prefab="log",total=2}
 package.loaded.wicker_knowledge.PlanPlacement=function(_,recipe) assert(recipe==campRecipe);return kitPlan end
+do
+    -- D162: the furnace was lost in a raid. There is light, grass and
+    -- a box of logs, but the stock campfire recipe cannot be paid yet.
+    local saveBag,saveSlots,previous=bag,slots,issued
+    local day,summer=TheWorld.state.isday,TheWorld.state.issummer
+    local temp,rate,delta=t.current,t.rate,t.delta
+    local oldHeld,oldIngredients=h.held,a.components.builder.HasIngredients
+    local freezing=t.IsFreezing
+    local oldSources=sources
+    TheWorld.state.isday,TheWorld.state.issummer=false,false
+    t.current,t.rate,t.delta=-1,-.1,-5
+    t.IsFreezing=function()return t.current<0 end
+    h.held=function() end
+    a.components.builder.HasIngredients=no
+    sources,bag,slots,issued={},{},{},nil
+    inv.equipslots=slots
+    kitPlan.recipe=campRecipe
+    sources={nearbyFurnace}
+    local prefab=nearbyFurnace.prefab
+    nearbyFurnace.prefab="dragonflyfurnace"
+    nearbyFurnace.components.propagator=nil
+    Survival.BaseEmergency(h,"cold",nil,home)
+    assert(not issued or not issued.name,"use the furnace instead of fetching logs")
+    sources,issued={},nil
+    assert(Survival.BaseEmergency(h,"cold",nil,home) and issued.name=="log" and issued.n==2 and issued.valid(),
+        "seek the missing recipe ingredients even when daylight is gone")
+    local taking=issued
+    t.current=24
+    assert(not taking.valid(),"a resolved emergency ends the withdrawal")
+    t.current=-1
+    pos=Vector3(60,0,0)
+    assert(not taking.valid() and not Survival.BaseEmergency(h,"cold",nil,home),"do not recall a distant fighter")
+    pos=home
+    nearbyFurnace.prefab=prefab
+    sources,bag,slots,issued=oldSources,saveBag,saveSlots,previous
+    inv.equipslots=slots
+    h.held,a.components.builder.HasIngredients=oldHeld,oldIngredients
+    t.IsFreezing=freezing
+    t.current,t.rate,t.delta=temp,rate,delta
+    TheWorld.state.isday,TheWorld.state.issummer=day,summer
+end
 assert(Survival.PackFireKit(h,home) and issued.name=="log" and issued.valid())
 kitPlan={kind="craft",recipe=campRecipe}
 assert(not issued.valid() and Survival.PackFireKit(h,home) and spent==1)
@@ -362,21 +481,66 @@ local held={}
 inv.Has=function(_,name,n) return (held[name] or 0)>=n,held[name] or 0 end
 bag={}
 local material,amount=Survival.TorchStock(h,home)
-assert(material=="cutgrass" and amount==3)
-held.cutgrass=3
+assert(material=="cutgrass" and amount==2)
+held.cutgrass=2
 material,amount=Survival.TorchStock(h,home)
-assert(material=="twigs" and amount==4)
-held.twigs=4
+assert(material=="twigs" and amount==2)
+held.twigs=2
 assert(not Survival.TorchStock(h,home))
 held.twigs=nil;TheWorld.state.isnight=true
 assert(not Survival.TorchStock(h,home),"at night the distant chest is no longer a safe place to get twigs")
-print("PASS carry ingredients for two emergency torches, preserve shared reserves, stop fetching at night")
+print("PASS carry ingredients for one emergency torch, preserve shared reserves, stop fetching at night")
 TheWorld.state.iswinter=true
 TUNING.MED_FUEL=60
 assert(Climate.WoodGoal()==18)
 TheWorld.state.iswinter=false
 assert(Climate.WoodGoal()==5)
 print("PASS budget two winter days of fuel using the native log fuel value")
+do
+    local state=TheWorld.state
+    local day,winter=state.isday,state.iswinter
+    state.isday,state.iswinter=true,true
+    local stock,held={log=5,charcoal=91,driftwood_log=75},{}
+    local near=setmetatable({DistSq=function() return 0 end},{})
+    local h={counts=function() return stock end,reserved=function() return 0 end,nearby={},
+        nightHearth={IsValid=function() return true end},
+        actor={GetPosition=function() return near end,components={hunger={GetPercent=function() return .8 end},
+            inventory={Has=function(_,name,n) return (held[name] or 0)>=n end}}}}
+    local n,name=Climate.CampWood(h,near)
+    assert(n==8 and name=="charcoal","a house short of logs packs the fuel it has most of")
+    assert(h.campFuel.name=="charcoal" and h.campFuel.count==8,"and keeps it out of the chests")
+    held.charcoal=8
+    assert(not Climate.CampWood(h,near),"one load is enough")
+    stock.log=40
+    n,name=Climate.CampWood(h,near)
+    assert(n==18 and name=="log" and not h.campFuel,"logs come first where there are any")
+    stock={log=5}
+    n,name=Climate.CampWood(h,near)
+    assert(n==5 and name=="log","the last logs still count")
+    -- A home warmed by a furnace alone has no pit to stock for.
+    local logs=GetValidRecipe
+    GetValidRecipe=function(id) return id=="campfire" and {ingredients={{type="cutgrass",amount=3},{type="log",amount=2}}} or logs and logs(id) end
+    h.nightHearth,stock=nil,{log=137}
+    h.actor.components.builder={ingredientmod=1}
+    n,name=Climate.CampWood(h,near)
+    assert(n==4 and name=="log","the campfire's logs go with its grass")
+    held.log=4
+    assert(not Climate.CampWood(h,near))
+    GetValidRecipe=logs
+    state.isday,state.iswinter=day,winter
+end
+do
+    local Supplies=require("wicker_provisions")
+    local api=setmetatable({NightFireReason=function() return "campfire fuel will run out" end,
+        BaseReason=function() error("asked for errands before the fire") end},{__index=function() return function() end end})
+    local Summer,climate=require("wicker_summer"),require("wicker_climate")
+    local cool,pit=Summer.CoolingNow,climate.RememberSummerPit
+    Summer.CoolingNow,climate.RememberSummerPit=function() end,function() end
+    local why,urgent=Supplies.Reason(api,{},{})
+    assert(why=="campfire fuel will run out" and urgent,"a dying night fire is not kept behind a lamp without fuel")
+    Summer.CoolingNow,climate.RememberSummerPit=cool,pit
+end
+print("PASS pack other fuel when logs run short, and feed the night fire before any errand")
 
 pos=Vector3(40,0,0);sources={};t.current=0;t.rate=-.5
 TheWorld.state.isday=true;TheWorld.state.isnight=false
@@ -396,20 +560,405 @@ TheWorld.Map.CanDeployRecipeAtPoint=function(_,point) return pos:DistSq(point)>=
 h.submit=function(action) assert(action==building) end
 assert(Survival.FieldWarmth(h,home) and placed and pos:Dist(placed)>=5,
     "use a real buffered campfire on reachable open ground outside a crowded placement ring")
+do
+    local raid=require("wicker_raid")
+    local radius=PLAYER_CAMERA_SEE_DISTANCE
+    PLAYER_CAMERA_SEE_DISTANCE=30
+    h.context={raid={center=Vector3(50,0,0)}}
+    a.components.grue={level=1,nextHitTime=5}
+    a.IsInLight=no
+    placed,building=nil,nil
+    assert(Survival.FieldWarmth(h,home) and placed and raid.AllowsApproach(h.context.raid,pos,placed),
+        "ordinary emergency placement must respect the same raid area as the executor")
+    local previous=assert(building.wickerLightKey)
+    h.available=function(_,key) return key~=previous end
+    assert(Survival.FieldWarmth(h,home) and building.wickerLightKey~=previous,
+        "move to another safe site after a failed emergency build")
+    TheWorld.Map.CanDeployRecipeAtPoint=yes
+    assert(Survival.FieldWarmth(h,home) and pos:Dist(placed)<2,"prefer a fire within reach during an alert")
+    TheWorld.Map.CanDeployRecipeAtPoint=function(_,point) return pos:DistSq(point)>=5^2 end
+    h.available,h.context,a.components.grue,a.IsInLight=yes,nil,nil,yes
+    PLAYER_CAMERA_SEE_DISTANCE=radius
+end
 TheWorld.state.iswinter=true
 campRecipe.ingredients={{type="cutgrass",amount=3},{type="log",amount=2}}
 assert(Survival.WinterCampGrass(a)==6,"carry grass for two extra field fires besides torch ingredients")
+do
+    local dark=require("wicker_dark")
+    local before,refuge,forecast=bag,dark.RefugeAt,Survival.NightWindow
+    Survival.NightWindow=function() return 120,60 end
+    dark.RefugeAt=function(_,pt,seconds) return pt==home and seconds==180 end
+    local hat=garment("minerhat","winter",0,60)
+    local lamp=garment("lantern","winter",0,200)
+    lamp.components.equippable.equipslot=EQUIPSLOTS.HANDS
+    bag={lamp}
+    assert(not Survival.WatchLit(a,pos),"hand lantern cannot keep a sword lit")
+    do
+        local leg,bright=dark.CoveredLeg,dark.BrightNightForecast
+        local state=TheWorld.state
+        local day,night=state.isday,state.isnight
+        local known,mask=builder.KnowsRecipe,h.held
+        local cost,floor,sanity=TUNING.SANITY_MEDLARGE,TUNING.SANITY_BECOME_SANE_THRESH,a.components.sanity
+        local point,block,origin=h.point,TheWorld.Map.IsGroundTargetBlocked,pos
+        local frames,get=FRAMES,V.Get
+        FRAMES=1/30
+        state.isday,state.isnight=false,true
+        pos=Vector3(80,0,0)
+        V.Get=function(p) return p.x,0,p.z end
+        dark.BrightNightForecast=no
+        local second,valid=false
+        local savedOwner=TheWorld.components.wicker_survivor; TheWorld.components.wicker_survivor={actor=a}
+        local worldPos=a.Transform.GetWorldPosition; a.Transform.GetWorldPosition=function() return pos:Get() end
+        dark.CoveredLeg=function(_,from,to,seconds,slot)
+            if slot==EQUIPSLOTS.HANDS then assert(seconds>=53*FRAMES);return second end
+            return true
+        end
+        Survival.NightWindow=function()return 0,60 end
+        builder.KnowsRecipe=no
+        TUNING.SANITY_MEDLARGE,TUNING.SANITY_BECOME_SANE_THRESH=20,.2
+        a.components.sanity={current=150,GetMaxWithPenalty=function() return 250 end}
+        TheWorld.Map.IsGroundTargetBlocked=no
+        local staff=entity("yellowstaff",80)
+        staff.components.finiteuses={GetUses=function()return 2 end}
+        h.held=function(_,name) if name=="yellowstaff" then return staff end end
+        h.point=function(_,pt,item,wanted,check) assert(item==staff and check());valid=check;return true end
+        local raid={kind="deerclops",choice="solo",home=home}
+        assert(Survival.PostAccess(a,pos))
+        assert(not Survival.StageFire(h,raid) and not valid,"do not drop the only light to cast")
+        second=true
+        assert(Survival.StageFire(h,raid) and valid())
+        local radius,chosen=PLAYER_CAMERA_SEE_DISTANCE
+        PLAYER_CAMERA_SEE_DISTANCE=40
+        pos=Vector3(-41,0,0)
+        raid.center=home
+        h.point=function(_,pt,item,wanted,check) chosen=pt;valid=check;return true end
+        assert(Survival.StageFire(h,raid) and chosen and valid())
+        assert(require("wicker_raid").AllowsApproach(raid,pos,chosen),"skip the blocked side of the post before casting")
+        raid.center=pos+(chosen-pos)*3
+        assert(not valid(),"recheck the actual cast corridor")
+        raid.center=home
+        assert(valid())
+        second=false
+        assert(not valid(),"independent coverage lost while preparing to cast")
+        PLAYER_CAMERA_SEE_DISTANCE=radius
+        FRAMES,V.Get=frames,get
+        TheWorld.components.wicker_survivor=savedOwner
+        a.Transform.GetWorldPosition=worldPos
+        h.point,TheWorld.Map.IsGroundTargetBlocked,pos=point,block,origin
+        TUNING.SANITY_MEDLARGE,TUNING.SANITY_BECOME_SANE_THRESH,a.components.sanity=cost,floor,sanity
+        builder.KnowsRecipe,h.held=known,mask
+        state.isday,state.isnight=day,night
+        dark.CoveredLeg,dark.BrightNightForecast=leg,bright
+        Survival.NightWindow=function() return 120,60 end
+    end
+    assert(Survival.WatchLit(a,home) and not Survival.WatchLit(a),"a home fixture covers only its own site")
+    bag={hat}
+    assert(Survival.WatchLit(a),"leave the miner hat off until dark")
+    hat.components.fueled.currentfuel=59
+    assert(not Survival.WatchLit(a),"budget all the way to dawn")
+    bag,dark.RefugeAt,Survival.NightWindow=before,refuge,forecast
+end
+do
+    local before,counts,window=pos,h.counts,Survival.NightWindow
+    pos=home
+    -- A working home light and no torch recipe must not veto camp supplies.
+    sources={entity("dragonflyfurnace",0)}
+    assert(not Survival.TorchStock(h,home))
+    local name,n=Survival.CampStock(h,home)
+    assert(name=="cutgrass" and n==3,"leave two grass in shared reserves")
+    h.counts=function() return {cutgrass=88} end
+    name,n=Survival.CampStock(h,home)
+    assert(name=="cutgrass" and n==6)
+    local prep,proposal=require("robot/preparation"),require("robot/proposal")
+    local selectRow,scene=prep.Select,proposal.Scene
+    local rations=require("wicker_rations")
+    local pack,wood,axe=rations.HomePack,Climate.CampWood,Climate.WinterAxe
+    local api={DayTorch=nilfn,HomeLampDue=nilfn,DuskTorch=no,TorchStock=function() return "twigs",2 end,
+        NeedsNightSupplies=no,FireKit=nilfn,CampStock=Survival.CampStock,PrepareOptions=nilfn}
+    rations.HomePack,Climate.CampWood,Climate.WinterAxe=nilfn,function() return 18,"log" end,nilfn
+    proposal.Scene=nilfn
+    prep.Select=function(_,_,rows)
+        local found
+        for _,row in ipairs(rows) do
+            assert(row.name~="twigs","only the emergency torch belongs in fallback")
+            if row.name=="cutgrass" then found=row end
+        end
+        assert(found and found.amount==6)
+        return found
+    end
+    assert(require("wicker_provisions").Work(api,h,home))
+    assert(issued.name=="cutgrass" and issued.n==6 and issued.valid())
+    h.counts=counts
+    assert(not issued.valid(),"reassess shared reserves while walking to storage")
+    h.counts=function() return {cutgrass=88} end
+    prep.Select,proposal.Scene=selectRow,scene
+    rations.HomePack,Climate.CampWood,Climate.WinterAxe=pack,wood,axe
+    held.cutgrass=6
+    assert(not Survival.CampStock(h,home))
+    held.cutgrass=2
+    Survival.NightWindow=function() return 10,120 end
+    assert(not Survival.CampStock(h,home),"do not start a late chest trip")
+    pos,h.counts,Survival.NightWindow=before,counts,window
+    sources={}
+    assert(not Survival.CampStock(h,home),"do not recall a fighter to storage")
+end
+do
+    local state=TheWorld.state
+    local day,dusk,ground=state.isday,state.isdusk,TheWorld.Map.CanDeployRecipeAtPoint
+    state.isday,state.isdusk=false,true
+    local worn=inv.equipslots
+    inv.equipslots={}
+    TheWorld.Map.CanDeployRecipeAtPoint=yes
+    placed,building=nil,nil
+    -- 60 seconds to nightfall. At this rate the post must be lit
+    -- before the ordinary last-segment placement time.
+    t.current,t.rate=4.2,-.2
+    builder.IsBuildBuffered=no
+    assert(not Survival.GuardLight(h) and not placed,"do not spend an unpaid kit ahead of time")
+    builder.IsBuildBuffered=yes
+    t.rate=0
+    assert(not Survival.GuardLight(h) and not placed,"do not light a stable post early")
+    local window,post,oldBag=Survival.NightWindow,Vector3(pos.x+25,0,pos.z),bag
+    local light=require("wicker_dark")
+    local refuge=light.RefugeAt
+    bag={}
+    Survival.NightWindow=function() return 5,120 end
+    assert(not Survival.PostLight(h,post,false),"a paid kit cannot light the last part of a walk and its own deployment")
+    Survival.NightWindow=function() return 9,120 end
+    assert(Survival.PostLight(h,post,false) and not placed,"leave early with time to deploy, without spending on inspection")
+    state.isnight,state.isdusk=true,false
+    Survival.NightWindow=function() return 0,120 end
+    light.RefugeAt=function(_,p) return p:Dist(post)<3 or p:Dist(pos)<3 end
+    assert(not Survival.PostLight(h,post,false),"disconnected light pools do not make a corridor")
+    light.RefugeAt=yes
+    assert(Survival.PostLight(h,post,false),"overlapping fixed lights reach the post")
+    state.isnight,state.isdusk=false,true
+    local radius=PLAYER_CAMERA_SEE_DISTANCE
+    PLAYER_CAMERA_SEE_DISTANCE=30
+    local hold={center=Vector3(pos.x+30,0,pos.z)}
+    TheWorld.Map.CanDeployRecipeAtPoint=function(_,point) return pos:DistSq(point)>=9^2 end
+    light.RefugeAt=no
+    Survival.NightWindow=function() return 9,120 end
+    assert(Survival.GuardLight(h,false,false,hold) and placed and pos:Dist(placed)>=9
+        and require("wicker_raid").AllowsApproach(hold,pos,placed),"start moving to open ground before dark")
+    placed,building=nil,nil
+    Survival.NightWindow=function() return 1,120 end
+    assert(not Survival.GuardLight(h,false,false,hold) and not placed,"do not walk into darkness")
+    PLAYER_CAMERA_SEE_DISTANCE=radius
+    TheWorld.Map.CanDeployRecipeAtPoint=yes
+    Survival.NightWindow,light.RefugeAt,bag=window,refuge,oldBag
+    t.rate=-.2
+    assert(Survival.GuardLight(h) and placed and pos:Dist(placed)<2,"light the paid post before freezing interrupts placement")
+    inv.equipslots=worn
+    state.isday,state.isdusk,TheWorld.Map.CanDeployRecipeAtPoint=day,dusk,ground
+    t.current,t.rate=0,-.5
+end
+do
+    local dark=require("wicker_dark")
+    local oldBag,oldSources,oldSlots,oldWindow=bag,sources,inv.equipslots,Survival.NightWindow
+    local state=TheWorld.state
+    local day,night=state.isday,state.isnight
+    state.isday,state.isnight=false,true
+    local dawn=90
+    Survival.NightWindow=function() return 0,dawn end
+    local fire=entity("campfire",pos.x)
+    local fx=entity("flame",pos.x)
+    fx.IsAsleep=no
+    fx.Light={IsEnabled=yes,GetCalculatedRadius=function() return 6 end}
+    local burning=true
+    fire.components.burnable={IsBurning=function() return burning end,fxchildren={fx}}
+    FUELTYPE={BURNABLE="burnable"}
+    local f={currentfuel=41,maxfuel=100,consuming=true,rate=3,rate_modifiers={Get=function() return 1 end},
+        fueltype=FUELTYPE.BURNABLE,CanAcceptFuelItem=yes,IsEmpty=no}
+    fire.components.fueled=f
+    local log=entity("log",pos.x)
+    log.components.inventoryitem={GetGrandOwner=function() return a end}
+    log.components.fuel={fuelvalue=60}
+    log.GetIsWet=no
+    local actionsBefore=h.action
+    local pending,confirmed
+    function h:action(target,action,item,valid,settled)
+        assert(target==fire and item==log and valid())
+        pending,confirmed=valid,settled
+        return true
+    end
+    sources,bag,inv.equipslots={fire},{log},{}
+    assert(not dark.FixedLightAt(a,pos),"the dying fire cannot support a new watch")
+    assert(Survival.GuardLight(h,true) and pending,"refuel at her feet even when no new post is viable")
+    assert(not confirmed(),"unconfirmed placement cannot count as a refill")
+    burning=false
+    assert(not pending() and not Survival.GuardLight(h,true),"burnt out cannot be refueled or replaced during maintenance")
+    burning=true
+    f.currentfuel=90
+    assert(confirmed() and not Survival.GuardLight(h,true),"a replenished fire needs no further action")
+    f.currentfuel,dawn=41,5
+    assert(Survival.GuardLight(h,true),"it draws in before it is out: a few seconds past dawn are not enough")
+    local spare=Survival.DAWN_SPARE
+    Survival.DAWN_SPARE=0
+    assert(not Survival.GuardLight(h,true),"do not add a log when the fire covers dawn")
+    -- A woodless camp still has rain-adjusted fuel. Fetch only the
+    -- outstanding load and retain it until dawn, not the entire stack.
+    -- Small fuel comes by the armful, as far as the reserve allows (E05).
+    TUNING.SMALL_FUEL=15
+    local fuel=require("wicker_fire_fuel")
+    local recipe,each,stock,protect=GetValidRecipe,h.eachStock,h.counts,h.reserved
+    local wet,free,needed=false,24,90
+    local pile=entity("twigs",pos.x)
+    pile.components.fuel={fuelvalue=15}
+    pile.components.inventoryitem={owner=box}
+    pile.components.stackable={StackSize=function() return 24 end}
+    pile.GetIsWet=function() return wet end
+    GetValidRecipe=function(name) if name=="torch" then return torchRecipe end end
+    local has=builder.HasIngredients
+    dawn=90
+    log.prefab="twigs"
+    builder.HasIngredients=yes
+    assert(not Survival.GuardLight(h,true),"reserve a complete emergency recipe")
+    builder.HasIngredients=no
+    assert(Survival.GuardLight(h,true),"a twig cannot light a torch alone, tend the dying fire")
+    builder.HasIngredients,log.prefab,dawn=has,"log",5
+    h.eachStock=function(_,visit) visit(pile,false) end
+    h.counts=function() return {twigs=24} end
+    h.reserved=function() return 24-free end
+    TUNING.WET_FUEL_PENALTY=.75
+    local function budget() return needed end
+    assert(fuel.PackNight(h,fire,budget,90) and issued.name=="twigs" and issued.n==24,
+        "an armful of dry twigs, no more than there are")
+    fuel.ARMFUL=0
+    assert(fuel.PackNight(h,fire,budget,90) and issued.n==8,"six dry twigs plus the emergency reserve")
+    assert(issued.valid() and issued.eligible(pile))
+    free=3
+    assert(not issued.valid(),"withdrawal cannot consume a new reserve")
+    free,wet=24,true
+    assert(fuel.PackNight(h,fire,budget,90) and issued.n==10,"wet fuel loses a quarter")
+    local keep
+    fuel.KeepNight(h,function(k,n) if k=="twigs" then keep=n end end)
+    assert(keep==10,"storage must not undo provisioning")
+    needed=nil
+    assert(not issued.valid() and not fuel.PackNight(h,fire,budget,90),"a teammate already supplied the fire")
+    keep=nil
+    fuel.KeepNight(h,function() keep=true end)
+    assert(not keep)
+    do
+        local paid=builder.IsBuildBuffered
+        local r={name="campfire",ingredients={{type="log",amount=2},{type="cutgrass",amount=3}}}
+        TUNING.CAMPFIRE_RAIN_RATE=2.5
+        TUNING.CAMPFIRE_FUEL_START=135
+        TUNING.CAMPFIRE_FUEL_MAX=270
+        local raining,intensity=state.israining,state.precipitationrate
+        state.israining,state.precipitationrate=true,.4
+        local count,allowed=3,true
+        local function wood(n)
+            local v=entity("log",pos.x)
+            v.components.fuel={fueltype=FUELTYPE.BURNABLE,fuelvalue=45}
+            v.components.inventoryitem={}
+            v.components.stackable={StackSize=n}
+            v.GetIsWet=function() return wet end
+            return v
+        end
+        local held,stored=wood(function() return count end),wood(function() return 8 end)
+        h.eachStock=function(_,visit) visit(held,true);visit(stored,false) end
+        h.counts=function() return {log=count+8} end
+        builder.IsBuildBuffered=no
+        wet=false
+        local function permitted() return allowed end
+        local function request()
+            return fuel.FieldLoad(h,r,120,permitted)
+        end
+        local ready,acted=request()
+        assert(not ready and acted and issued.name=="log" and issued.n==6,
+            "rain needs four extra logs after reserving two for the unpaid recipe")
+        assert(issued.valid() and issued.eligible(stored))
+        allowed=false
+        assert(not issued.valid(),"an interrupted trip cannot take the extra fuel")
+        allowed=true
+        builder.IsBuildBuffered=yes
+        assert(not request() and issued.n==4,"prepayment must not charge logs twice")
+        count=4
+        assert(request(),"carried logs are usable at the post")
+        wet=true
+        assert(not request() and issued.n==5,"wet stacks last less time")
+        allowed=false
+        assert(not request(),"the chest is not a portable reserve")
+        state.israining=false
+        assert(request(),"dry weather needs less fuel")
+        local dusk,summer=state.isdusk,state.issummer
+        local oldRecipe=GetValidRecipe
+        GetValidRecipe=function(name) if name=="campfire" then return r end return oldRecipe(name) end
+        state.isdusk,state.isnight,state.issummer,state.israining=true,false,false,true
+        wet,count,allowed=false,3,true
+        sources,bag={},{}
+        Survival.NightWindow=function() return 9,111 end
+        local post=Vector3(pos.x+25,0,pos.z)
+        local function leave()
+            return Survival.PostLight(h,post,true,permitted,pos)
+        end
+        issued=nil
+        ready,acted=leave()
+        assert(not ready and acted and issued.n==4,"fetch the missing fuel before leaving camp")
+        allowed=false
+        assert(not leave(),"inaccessible fuel cannot justify a voluntary departure")
+        assert(Survival.PostLight(h,pos,true,permitted,pos),"deploy what is available if already at the post")
+        count=4
+        assert(leave(),"sufficient carried fuel releases the trip")
+        state.isdusk,state.isnight,state.issummer=dusk,true,summer
+        GetValidRecipe=oldRecipe
+        state.israining,state.precipitationrate=raining,intensity
+        builder.IsBuildBuffered=paid
+    end
+    GetValidRecipe,h.eachStock,h.counts,h.reserved=recipe,each,stock,protect
+    h.action=actionsBefore
+    state.isday,state.isnight=day,night
+    bag,sources,inv.equipslots,Survival.NightWindow=oldBag,oldSources,oldSlots,oldWindow
+end
 local field=entity("campfire",60)
 field.components.burnable={IsBurning=yes}
 field.components.fueled={currentfuel=185,maxfuel=200}
-h.fieldFire=field
-sources={}
 function a:IsNear(v,r) return self:GetDistanceSqToInst(v)<=r*r end
 local forage=package.loaded.wicker_field_safety
 forage.SafeLeg=yes
 forage.FieldRoute=function() error("a clear field-fire approach needs no detour") end
+-- Seen only from the camp: she stood out a winter night with her own pit burning 69 away (E05).
+do
+    local find,was=TheSim.FindEntities,pos
+    local pit=entity("firepit",2)
+    pit.components.burnable,pit.components.fueled=field.components.burnable,field.components.fueled
+    TheSim.FindEntities=function(_,x,_,z) return x==home.x and z==home.z and {pit} or {} end
+    pos=Vector3(69,0,0)
+    issued=nil
+    assert(Survival.FieldWarmth(h,home) and issued.source==pit and issued.valid(),"freezing afield, she goes back to her own fire")
+    TheSim.FindEntities,pos=find,was
+end
+sources={field}
 assert(Survival.FieldWarmth(h,home) and issued.source==field and issued.valid(),
     "return to the still-burning field campfire on a clear direct leg")
+sources={}
+
+-- A Deerclops warning is the time to warm up beside the burning pit.
+do
+    local saved={t.current,t.rate,pos,TheWorld.components.wicker_survivor,field.components.fueled.currentfuel,TheWorld.state.season}
+    local q={}
+    TheWorld.components.wicker_survivor={_raidQuestions={deerclops=q}}
+    TheWorld.state.season="winter"
+    local raid={kind="deerclops",choice="solo",warning=true,center=Vector3(500,0,0)}
+    pos=field:GetPosition()+Vector3(1,0,0)
+    sources={field}
+    t.current,t.rate=25,1
+    assert(Survival.FieldWarmth(h,home,raid)=="continue","stay at the fire while it warms her")
+    t.current=45
+    assert(Survival.FieldWarmth(h,home,raid)=="continue","up to the full mark, not just past the start")
+    t.current=50
+    assert(not Survival.FieldWarmth(h,home,raid),"warm enough to leave")
+    t.current=38
+    assert(not Survival.FieldWarmth(h,home,raid),"a small loss does not call her back")
+    q.warmed=nil;t.current,t.rate=32,0
+    assert(not Survival.FieldWarmth(h,home,raid) and q.warmed==32,"a fire that no longer warms does not hold her")
+    q.warmed=nil;t.current,t.rate=32,1
+    raid.boss=field
+    assert(not Survival.FieldWarmth(h,home,raid),"never with the giant at hand")
+    t.current,t.rate,pos,TheWorld.components.wicker_survivor,field.components.fueled.currentfuel,TheWorld.state.season=unpack(saved,1,6)
+    sources={}
+end
 
 -- Warm up to a high temperature before returning to work, and treat the
 -- furnace's own heat as the goal rather than a heat exposure in winter.
@@ -436,6 +985,59 @@ do
     pos=Vector3(0,0,0);t.rate=0
     Climate.Local(h)
     assert(h.winterCharge==nil,"a fire that has stopped warming her ends the charge")
+    do
+        local w,mh,find,stationary,avail=TheWorld.state.iswinter,h.materialHome,TheSim.FindEntities,Climate.StationaryHeater,h.available
+        local fires={{IsValid=yes}}
+        TheSim.FindEntities=function() return fires end
+        Climate.StationaryHeater=function() return {IsExothermic=yes,GetHeat=function() return 70 end} end
+        h.available=yes
+        TheWorld.state.temperature,TheWorld.state.iswinter,TheWorld.state.isday=20,true,nil
+        h.materialHome,h.chargeStalled,h.winterCharge=Vector3(0,0,0),nil,nil
+        t.current,t.rate,t.delta=25,-.2,-10
+        risk=Climate.Local(h)
+        assert(risk and risk.direction=="cold","on a winter night she goes back to the burning pit")
+        TheWorld.state.isday=true
+        assert(not Climate.Local(h),"by day 25 degrees is enough to work on")
+        t.current=15
+        assert(Climate.Local(h),"and 15 is not")
+        fires={}
+        assert(not Climate.Local(h),"no fire burning, no waiting for one")
+        local nb,sf=h.nearby,h.strategyFuel
+        h.nearby={{prefab="firepit",IsValid=yes,components={fueled={}},GetPosition=function() return Vector3(3,0,0) end}}
+        assert(not Climate.Local(h),"little fuel stays for the nights")
+        h.strategyFuel=Climate.RESERVE_FUEL
+        assert(Climate.Local(h),"with plenty laid by she lights the pit")
+        h.nearby,h.strategyFuel=nb,sf
+        TheSim.FindEntities,Climate.StationaryHeater,h.available=find,stationary,avail
+        TheWorld.state.iswinter,TheWorld.state.isday,h.materialHome=w,nil,mh
+    end
     TheWorld.state.temperature,t.current,t.rate,t.delta,pos=saved[1],saved[2],saved[3],saved[4],saved[5]
+end
+do -- SV1 spring day 234: three logs for a five-minute fight in the cold.
+    local world,real,range=TheWorld,GetTime,package.loaded.wicker_home_range
+    -- World time 480100, server clock 100: the deadline is on the former.
+    local day=TUNING.TOTAL_DAY_TIME
+    TUNING.TOTAL_DAY_TIME=480
+    TheWorld={state={iswinter=true,cycles=1000,time=100/480}}
+    GetTime=function() return 100 end
+    package.loaded.wicker_home_range={StorageRadius=28}
+    local held,stock={log=1,cutgrass=2},{log=1,twigs=60,cutgrass=2}
+    local asked,want
+    local post=Vector3(3,0,0)
+    local h={actor={GetPosition=function() return post end,components={inventory={Has=function(_,n,k) return (held[n] or 0)>=k,held[n] or 0 end}}},
+        counts=function() return stock end,reserved=function() return 5 end,canReceive=function() return true end,
+        fetch=function(_,n,k) asked,want=n,k;return true end}
+    local plan={warning=true,kind="deerclops",home=Vector3(0,0,0),deadline=480190}
+    assert(Survival.RaidFuel(h,plan) and asked=="twigs" and want==15)
+    held.twigs,asked=15,nil
+    assert(not Survival.RaidFuel(h,plan) and not asked,"enough is enough")
+    held.twigs,plan.deadline=nil,480130
+    assert(not Survival.RaidFuel(h,plan),"no time left for it")
+    plan.deadline,post=480190,Vector3(60,0,0)
+    assert(not Survival.RaidFuel(h,plan),"nor once she is out")
+    post,stock.twigs=Vector3(3,0,0),20
+    assert(not Survival.RaidFuel(h,plan),"the house keeps its own")
+    TheWorld,GetTime,package.loaded.wicker_home_range=world,real,range
+    TUNING.TOTAL_DAY_TIME=day
 end
 print("climate trip ok")

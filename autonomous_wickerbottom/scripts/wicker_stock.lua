@@ -1,3 +1,4 @@
+local Autonomy=require("wicker_autonomy")
 -- Stock counts, item access, reserves and capacity share the house lifetime.
 local Storage=require("wicker_inventory")
 local Meals=require("wicker_food_policy")
@@ -156,7 +157,7 @@ function Stock:target(prefab, default)
     local function raise(extra)
         if extra and extra > (target or 0) then target = extra end
     end
-    raise(require("wicker_mission").Target(prefab))
+    raise(Autonomy.Target(prefab))
     raise(require("wicker_field_expand").Target(prefab))
     raise(require("wicker_night_fuel").Target(prefab))
     raise(require("wicker_settle").Target(prefab))
@@ -184,12 +185,31 @@ function Stock:available(target)
         local p=target:GetPosition()
         -- A solid spring is used from its rim. The water worker checks
         -- the actual bank and the last approach before accepting it.
-        if target.prefab~="hermithotspring" and target.prefab~="hotspring" and Hazard.At(p.x,p.z) then return false end
+        -- A chest is opened from its safe side too. The running margin around
+        -- a Brightshade does not close one its vines cannot reach: she froze
+        -- with two stacks of grass a step inside that margin (E05).
+        if target.prefab~="hermithotspring" and target.prefab~="hotspring"
+            and Hazard.At(p.x,p.z,((c.container or c.harvestable) and "box") or c.inventoryitem and true or nil)
+            and not (c.pickable and target:HasTag("pickable") and require("wicker_frost_harvest").Offers(self,target)) then return false end
     end
     return true
 end
 
+-- The job was called off, not refused: the fire had enough for a moment. Three
+-- of those held the pit for 45 seconds; it burned out ten steps from her with
+-- eleven twigs in her pack, and she stood 20 seconds in the dark (E05).
+function Stock:calledOff(target)
+    self.withdrawn=self.withdrawn or setmetatable({},{__mode="k"})
+    self.withdrawn[target]=GetTime()
+end
+
+function Stock:wasCalledOff(target)
+    local at=target and self.withdrawn and self.withdrawn[target]
+    return at~=nil and GetTime()-at<=.2
+end
+
 function Stock:failed(target,delay)
+    if self:wasCalledOff(target) then return end
     self.retry[target] = GetTime() + (delay or 12)
 end
 

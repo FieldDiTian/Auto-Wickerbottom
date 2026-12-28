@@ -98,11 +98,14 @@ assert(cave.components.wicker_survivor.preferredDishes[1]=="meatballs","replayed
 -- A disappearing exit yields a saved inbound record. It remains single-owner
 -- even when the destination process loads before its portal has registered.
 local cavedisk=checkpoint(dest)
+local parcel=wire.data
 assert(not dest:Receive(wire));done();assert(dest:Receive(wire))
+assert(wire.data.received and not wire.data.player and not wire.data.atlas,"the receipt goes back without the parcel")
+assert(dest:Receive({originshardid=wire.originshardid,data=parcel}),"sent again, it is answered again")
 local newer,reloaded=world("2");reloaded:OnLoad(cavedisk)
 assert(reloaded:OwnsPlayer() and not newer.components.wicker_survivor.actor)
 visible=true;reloaded:Land();local arrival=assert(newer.components.wicker_survivor.actor)
-assert(arrival==record and reloaded:Receive(wire) and reloaded.incoming==nil)
+assert(arrival==record and reloaded:Receive({originshardid=wire.originshardid,data=parcel}) and reloaded.incoming==nil)
 shard="1"
 local restored=Travel(ground);restored:OnLoad(disk)
 assert(not restored:OwnsPlayer() and restored.outbox)
@@ -418,3 +421,80 @@ assert(not oldTravel:HasSummoned() and spawnCount()==0 and oldTravel.vacancy==9)
 assert(oldTravel:TrySummon(point) and spawnCount()==1 and oldTravel.epoch==10)
 assert(not oldTravel:TrySummon(point) and oldWorld.components.wicker_survivor.actor:IsValid() and spawnCount()==1)
 print("PASS lost resident after travel, stale actor pointer, live and saved ghosts, unavailable peer, fresh census, single paid replacement")
+
+-- A full atlas can leave an old INITIATE queued but unseen by the peer.
+-- On reload use the very same transaction and never reissue it per poll.
+do
+    local w,t=world("1")
+    local b=w.components.shardtransactionsteps
+    local function envelope()
+        return {epoch=5,to="2",destSession="world2",player=record,trip=trip,
+            atlas={version=1,shard="1",session="world1",keys={"home/0/0/origin"},
+                cells={["home/0/0/origin"]={kind="home",x=0,z=0,name="origin",cost=0,day=1}}}}
+    end
+    SHARDTRANSACTIONSTEPS={INITIATE=0,ACCEPTED=1}
+    local row={data=envelope(),uniqueid=11,transactiontype=wire.transactiontype,
+        receivershardid="2",originshardid="1",status=1}
+    local rows=b:GetShardTransactions("2")
+    rows[11]=row
+    local sends=0
+    function b:OnShardTransactionSteps(r)
+        sends=sends+1
+        assert(r==row and r.uniqueid==11 and r.data.player==record and r.data.trip==trip)
+        assert(r.data.atlas.rows and not r.data.atlas.keys)
+    end
+    t:OnLoad({owner="2",epoch=5,outbox=envelope()})
+    peer(t,"2")
+    t:Poll()
+    assert(sends==0)
+    row.status=0
+    t:Poll();t:Poll()
+    assert(sends==1 and not w.transmitted)
+    assert(t.outbox.atlas.rows and not t.outbox.atlas.keys and not t:OwnsPlayer())
+    -- The engine's channel went silent both ways (SV1, day 410): repeats go
+    -- in pieces with the presence messages, and one count of them arrives.
+    local pieces={}
+    t.sendPiece=function(...) pieces[#pieces+1]={...} end
+    DataDumper=function() return ("x"):rep(2500) end
+    time=time+11
+    peer(t,"2")
+    t:Poll()
+    assert(sends==1 and #pieces==3 and pieces[3][1]=="2" and #pieces[3][5]==500,"the repeat leaves the silent channel")
+    local w2,t2=world("2")
+    local got=0
+    w2.components.shardtransactionsteps.OnShardTransactionSteps=function(_,r) assert(r.uniqueid==11);got=got+1 end
+    RunInSandboxSafe=function(text) assert(#text==2500)
+        return true,{uniqueid=11,transactiontype=wire.transactiontype,originshardid="1",receivershardid="2",data={epoch=5}} end
+    t2:Delivered(1,unpack(pieces[3],2));t2:Delivered(1,unpack(pieces[1],2))
+    assert(got==0,"never half a parcel")
+    t2:Delivered(1,unpack(pieces[2],2))
+    assert(got==1)
+    for i=1,3 do t2:Delivered(3,unpack(pieces[i],2)) end
+    assert(got==1,"only from the shard it names")
+    shard="1"
+    t:Hear("2","world2",true,6,"1","{}",true)
+    assert(not t.outbox,"a neighbour past this number has received it")
+end
+
+-- The presence message repeats every three seconds of game time, but no more
+-- than once a second on the wall; heard lately on the wall, a neighbour is there.
+do
+    local clock,wall=os.time,1000
+    os.time=function() return wall end
+    local w,t=world("2")
+    local tasks,sent={},0
+    w.DoPeriodicTask=function(_,every,fn) tasks[every]=fn end
+    t:Start(function() end,function() end)
+    t.Hello=function() sent=sent+1 end
+    for _=1,5 do time=time+3 tasks[3]() end
+    assert(sent==1,"five game periods in one second")
+    wall=wall+1 tasks[3]()
+    assert(sent==2)
+    t.peers["1"]={at=time,wall=wall,session="world1",cave=false,portals={}}
+    time=time+60 wall=wall+3
+    assert(t:Peer("1"),"a fast shard's clock does not make its neighbour stale")
+    wall=wall+3
+    assert(not t:Peer("1"))
+    os.time=clock
+    print("PASS presence is paced by the wall clock")
+end

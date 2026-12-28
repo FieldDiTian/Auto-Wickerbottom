@@ -1,3 +1,4 @@
+local Autonomy=require("wicker_autonomy")
 local History = require("wicker_history")
 local Survival = require("wicker_survival")
 local Retreat = require("wicker_retreat")
@@ -17,7 +18,7 @@ local Perception = require("robot/perception")
 local signature=require("robot/task_inputs")
 local Hunger=require("robot/homeostasis").Hunger
 
-local Observation={}
+local Observation={HUNGRY_WOUND=.5}
 
 local function snapshot(actor,home)
     local c=actor.components
@@ -42,7 +43,7 @@ function Observation.Build(self,home,danger,threat,raid,control)
         s.crisisHunger=(danger=="dark" or danger=="cold" or danger=="hot" or raid~=nil) and actor.components.hunger:GetPercent()<Hunger.CRISIS
         -- A combat step that must finish (a calm read) holds the task through
         -- a danger switch (robot/tasks dangerExempt).
-        s.combatCommitted=require("wicker_combat_duel").Committed(self.house) or nil
+        s.combatCommitted=self.house.duelCalm and require("wicker_combat_duel").Committed(self.house) or nil
     else
         local farm=m:Record("farm")
         local field=farm and farm.binding
@@ -94,8 +95,12 @@ function Observation.Build(self,home,danger,threat,raid,control)
         if night>0 and dusk<=homeward+40 then
             s.hearthDeadline,s.portableSeconds,s.lightGoal=Survival.NightBudget(self.house,home)
         end
-        if not s.hearthDeadline then
-            if not s.foodUrgent or actor.components.hunger:GetPercent()>=Hunger.CRITICAL then
+        -- The only fire going out comes before a meal, not after it.
+        if not s.hearthDeadline and night>0 and dusk<=0 and home then s.hearthDeadline=Survival.NightFireLow(self.house,home) end
+        -- A fire in the home with its machine off is worth a late meal.
+        local alarm=require("wicker_flingomatic").Urgent(self.house,home)
+        if not s.hearthDeadline or alarm then
+            if alarm or not s.foodUrgent or actor.components.hunger:GetPercent()>=Hunger.CRITICAL then
                 s.flingerOptions={}
                 s.flingomatic=require("wicker_flingomatic").Plan(self.house,home,Survival.UseFuel,s.flingerOptions,s.foodUrgent)
             end
@@ -110,6 +115,7 @@ function Observation.Build(self,home,danger,threat,raid,control)
                 -- Resolve existing tools and legal farm sites before opening
                 -- a material request. The shared bill includes this demand.
                 s.fieldExpansionPlan,s.fieldExpansionWhy=require("wicker_field_expand").Observe(self.house,s)
+                s.woodlotPlan=require("wicker_woodlot").Observe(self.house,s)
                 require("wicker_resource_plan").Observe(self.house,s,resident,m)
             end
             s.exchange=Trade.Observe(self.house,s)
@@ -142,7 +148,7 @@ function Observation.Build(self,home,danger,threat,raid,control)
                 s.settlePlan,s.settleWhy=require("wicker_settle").Observe(self.house,s)
                 -- E11: the next step of the current mission node. It may ask
                 -- for exploration, so it is read before the frontier.
-                s.missionStep,s.missionStepWhy=require("wicker_mission_steps").Observe(self.house,s)
+                s.missionStep,s.missionStepWhy=Autonomy.Observe(self.house,s)
                 -- E06: walk to unseen ground when something asked for it.
                 s.explore,s.exploreWhy=require("wicker_explore").Observe(self.house,s)
             else
@@ -156,6 +162,8 @@ function Observation.Build(self,home,danger,threat,raid,control)
             local travel=TheWorld.components.wicker_shard_travel
             s.orderedCaveTrip=not home and travel and travel.trip and travel.trip.orderId
             local meal=m:Record("self_meal")
+            -- Hurt, with nothing to heal her: her mind need not wait for it.
+            s.healParked=s.need=="health" and meal and meal.wait and true or nil
             local shortage=s.need=="hunger" and meal and meal.wait and meal.wait.signal=="meal_shortage"
             local stranded=home and s.homeDistance>60 and s.need=="hunger" and actor.components.hunger:GetPercent()<Hunger.CRITICAL
             if not home or stranded or shortage and not m:MayInterrupt("self_meal",signature(nil,s,"meal_shortage",self.house))
@@ -188,13 +196,15 @@ function Observation.Build(self,home,danger,threat,raid,control)
         s.prepare,s.localExposure,s.preparation=Survival.PreparationReason(self.house,home)
         local temp=actor.components.temperature
         if s.localExposure and temp.overheattemp and temp.rate then
-            s.thermalDeadline=TheWorld.state.issummer and (temp:GetCurrent()>=temp.overheattemp-10 and temp.rate>0
+            s.thermalDeadline=TheWorld.state.issummer and (temp:GetCurrent()>=temp.overheattemp-math.max(10,math.min(20,25*temp.rate)) and temp.rate>0
                 or self.house.summerCooling and temp:GetCurrent()>temp.overheattemp-25)
-                or self.house.rewarming and temp:GetCurrent()<16
+                -- Let go at 16 she cooled a degree a second, and was back at the
+                -- fire three seconds later, all night (SV1).
+                or self.house.rewarming and temp:GetCurrent()<require("wicker_wetcold").Goal(self.house)
         end
         s.holdNightLight=Survival.HoldNightLight(actor)
         s.keepDuskLight=s.holdNightLight or Survival.KeepDuskLight(actor,home)
-        s.holdShelter=Survival.HoldShelter(actor) or s.holdNightLight
+        s.holdShelter=Survival.HoldShelter(actor) and not Survival.LightBeforeRain(self.house,home) or s.holdNightLight
         if not s.retreat then
             s.gearRepair=Repair.Plan(self.house,home)
             s.walkingCane=Cane.Observe(self.house,s)
@@ -224,10 +234,12 @@ function Observation.Build(self,home,danger,threat,raid,control)
     -- E08: the facts the mission criteria read (rooms, sightings, sanity).
     -- A new cave resident may be attacked before the first safe scan.
     -- Subscribe to deaths now, even when the heavier survey must wait.
-    local facts=require("wicker_mission_facts")
-    if danger then facts.Attach(self.actor)
-    else facts.Observe(self.actor,self.house.nearby,self.actor:GetPosition()) end
-    if s.world and not s.retreat and s.need=="health" then
+    Autonomy.Facts(self.actor,self.house.nearby,danger)
+    -- Hungry as well, only the hunger was seen: with 98 glands in the chest she
+    -- went a day and a half at 22 health and starved that night (E05).
+    local life=self.actor.components.health
+    if s.world and not s.retreat and (s.need=="health" or s.need=="hunger"
+        and life:GetPercentWithPenalty()<Observation.HUNGRY_WOUND) then
         s.treatment=require("wicker_medicine").Plan(self.house,s)
     end
     return s,now

@@ -22,7 +22,7 @@ SpringCombatMod=function()return 16 end
 TheWorld.state={phase="day",time=.5,cycles=1}
 TheWorld.components={wicker_survivor={}}
 h.actor.Transform={GetWorldPosition=function()return 0,0,0 end}
-h.actor.components.moisture={GetMoisture=function() return 0 end}
+h.actor.components.moisture={GetMoisture=function() return 0 end,GetMoisturePercent=function() return 0 end}
 h.actor.components.temperature={GetCurrent=function()return 30 end}
 function h:observe() return {home=homesite,homeDistance=0,counts=h:counts(),speed=6} end
 local b={actor=h.actor,house=h,machine=require("wicker_task_state").new(GetTime,noop)}

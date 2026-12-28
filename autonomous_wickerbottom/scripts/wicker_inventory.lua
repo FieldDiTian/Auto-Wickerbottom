@@ -84,6 +84,9 @@ local function protect(h,rows)
     if work and work.world==TheWorld and work.actor==h.actor and work.home==h.materialHome and GetTime()<work.expires then
         for action in pairs(work.actions) do wanted[action]=true end
     end
+    for action,expires in pairs(h.toolLease or {}) do
+        if GetTime()<expires then wanted[action]=true end
+    end
     -- Equipment satisfies a capability first. Otherwise keep the best
     -- working copy in the pack and allow storage of redundant copies.
     local function fulfill(item)
@@ -111,9 +114,15 @@ local function protect(h,rows)
     for id,n in pairs(home or {}) do hold(id,n) end
     if h.nightHearth and h.nightHearth:IsValid() then
         hold("log",require("wicker_camp_stock").WoodGoal())
-        if h.campFuel and h.campFuel~="log" then hold(h.campFuel,8) end
+        if h.campFuel then hold(h.campFuel.name,h.campFuel.count) end
     end
+    if h.overnightFuel then require("wicker_fire_fuel").KeepNight(h,hold) end
     if h.fishedPond then hold("pondfish",6) end
+    -- What she has just taken out for the goal in hand stays out: the pack was
+    -- put away between every two withdrawals, and nothing was ever made (E05).
+    if h.craftHold and GetTime()-h.craftHold.at<60 then
+        for id,n in pairs(h.craftHold.needs or {}) do hold(id,n) end
+    end
     local state=TheWorld.components.wicker_survivor
     Delivery.Reserve(state,hold)
     local trade=state and state.exchange
@@ -138,6 +147,18 @@ local function protect(h,rows)
     end)
     local edible={}
     local stone,thermalValue
+    local calm,calmValue=nil,0
+    -- The lamp took the place of her winter hat at dusk and the hat was put
+    -- away. By morning the lamp was stowed too: she set off for bulbs with a
+    -- bare head and came home at -20 (SV1).
+    local cap,capValue=nil,0
+    local function capWarmth(item)
+        local eq,ins=item and item.components.equippable,item and item.components.insulator
+        if not eq or eq.equipslot~=EQUIPSLOTS.HEAD or not ins or not ins.GetInsulation then return 0 end
+        local n,kind=ins:GetInsulation()
+        return kind~="summer" and n or 0
+    end
+    if require("wicker_cold_season")() then capValue=capWarmth(h.actor.components.inventory.equipslots[EQUIPSLOTS.HEAD]) end
     for _,r in ipairs(rows) do
         local item,c=r.item,r.item.components
         observeLight(item)
@@ -147,8 +168,16 @@ local function protect(h,rows)
         if r.id=="heatrock" and c.temperature and h:reserved(r.id)==0 and not require("wicker_worn_out").Is(item) then
             local value=c.temperature:GetCurrent()
             if TheWorld.state.issummer then value=-value
-            elseif not TheWorld.state.iswinter then value=c.fueled and c.fueled:GetPercent() or 0 end
+            elseif not require("wicker_cold_season")() then value=c.fueled and c.fueled:GetPercent() or 0 end
             if not stone or value>thermalValue then stone,thermalValue=r,value end
+        end
+        if require("wicker_cold_season")() and c.equippable and not c.armor and not c.tool then
+            local value=require("wicker_sanity").KeepHat(h,item)
+            if value>calmValue then calm,calmValue=r,value end
+        end
+        if require("wicker_cold_season")() and c.insulator then
+            local value=capWarmth(item)
+            if value>capValue then cap,capValue=r,value end
         end
         local picked=needPick and c.tool and c.tool:CanDoAction(needPick) and not item:HasTag("usesdepleted")
         if fulfill(item) or picked then
@@ -160,7 +189,9 @@ local function protect(h,rows)
             -- One of each tool or piece of gear she is using now or uses
             -- often stays with her (wicker_item_use); the rest and spare
             -- copies go home.
-            if not toolKept[r.id] and Use.Keep(h,item) then r.keep=r.n; toolKept[r.id]=true end
+            local packed=h.packedFor and h.packedFor[item.GUID]
+            if packed and GetTime()<packed or require("wicker_sanity").KeepGarment(h,item) then r.keep=r.n
+            elseif not toolKept[r.id] and Use.Keep(h,item) then r.keep=r.n; toolKept[r.id]=true end
         elseif c.equippable or c.healer or c.container then r.keep=r.n end
         if r.id=="minerhat" or r.id=="lantern" then hold("lightbulb",2) end
         if c.edible and h.actor.components.eater:PrefersToEat(item) and c.edible:GetHealth(h.actor)>=0
@@ -170,8 +201,15 @@ local function protect(h,rows)
         end
     end
     if stone then stone.keep=1 end
+    if calm then calm.keep=calm.n end
+    if cap then cap.keep=1 end
     local settled=h.materialHome and TheWorld.state.season
-    if not otherLight and (settled or torches<2) and GetValidRecipe then
+    -- Another light does not help where only furnaces shine on a hot night: the
+    -- grass went back to the chest each time she had packed it (E05).
+    local Survival=package.loaded.wicker_survival
+    local kindling=torches==0 and require("wicker_corpse_fire").Kit() or torches<2 and Survival and Survival.Scorching
+        and Survival.Scorching(h)
+    if (not otherLight and (settled or torches<2) or kindling) and GetValidRecipe then
         local torch=GetValidRecipe("torch")
         for _,ingredient in ipairs(torch and torch.ingredients or {}) do
             local n=math.max(1,RoundBiasedUp(ingredient.amount*h.actor.components.builder.ingredientmod))
@@ -180,9 +218,11 @@ local function protect(h,rows)
             hold(ingredient.type,settled and 2*n or n)
         end
     end
-    if TheWorld.state.iswinter and GetValidRecipe then
+    if TheWorld.state.issummer and h.materialHome and h.summerPit then hold("nitre",require("wicker_fire_fuel").COOL_STOCK) end
+    if require("wicker_cold_season")() and GetValidRecipe then
         local grass=require("wicker_camp_stock").WinterCampGrass(h.actor)
         if grass>0 then hold("cutgrass",(need.cutgrass or 0)+grass) end
+        hold("log",require("wicker_camp_stock").WinterCampLogs(h.actor))
     end
     -- Protect travel rations by prefab and use the freshest carried units first.
     -- All items remaining in a shared chest still count toward the team's reserves.
@@ -270,6 +310,29 @@ local function preservedFood(item)
     return item:HasTag("saltbox_valid") or c.perishable and (c.edible~=nil or c.cookable~=nil)
 end
 
+-- Rot fits an ice box but gains nothing there. In spring 14 of the 18 cold
+-- slots at one home held it, 225 pieces, while 30 asparagus and 74 meat spoiled
+-- in the chests and she lived on raw berries until her mind was gone (E05).
+-- It goes to an ordinary chest first, and fresh food trades places with it.
+local ROT={spoiled_food=true,rottenegg=true,spoiled_fish=true,spoiled_fish_small=true}
+local function cold(store) return store.prefab=="icebox" or store:HasTag("fridge") end
+local function rotSlot(store,c,item,count)
+    if not cold(store) or not preservedFood(item) or seed(item) or count<units(item) or not c.SwapActiveItemWithSlot then return end
+    local best,least
+    for slot=1,c:GetNumSlots() do
+        local v=c:GetItemInSlot(slot)
+        if v and ROT[v.prefab] and c:CanTakeItemInSlot(item,slot) then
+            local n=units(v)
+            if not least or n<least then best,least=slot,n end
+        end
+    end
+    return best
+end
+local function space(store,c,item,count)
+    local n=room(c,item,count)
+    return n>0 and n or rotSlot(store,c,item,count) and count or 0
+end
+
 -- Home stores are grouped the way a player sorts them: seeds, food, gear,
 -- minerals, fuel and other materials. Only the destination order uses this.
 local minerals={rocks=true,flint=true,nitre=true,goldnugget=true,marble=true,moonrocknugget=true,
@@ -342,7 +405,7 @@ local function destination(h,item,count,filter,options)
         local allowed=not filter and not (isSeed and saltbox(store))
             or filter=="salt" and saltbox(store) or filter=="ordinary" and not saltbox(store)
             or filter=="icebox" and store.prefab=="icebox"
-        local n=c and allowed and room(c,item,count) or 0
+        local n=c and allowed and space(store,c,item,count) or 0
         -- Discard unlit routes before ranking storage classes. An already
         -- owned lamp remains a valid prerequisite for atContainer.
         local state=TheWorld and TheWorld.state
@@ -359,7 +422,8 @@ local function destination(h,item,count,filter,options)
             if (item.prefab=="lightbulb" or item.prefab=="ice" or isSeed) and store.prefab=="icebox" then priority=3
             elseif food and not isSeed then
                 if saltbox(store) then priority=2
-                elseif store.prefab=="icebox" or store:HasTag("fridge") then priority=1 end
+                elseif cold(store) then priority=1 end
+            elseif ROT[item.prefab] and cold(store) then priority=-.5
             end
             total=total+n
             local stack,same,kin=grouping(c,item,category)
@@ -413,7 +477,10 @@ function Storage.Put(h,src,slot,item,store,n)
     if not c or not item:IsValid() or src~=inv and src~=inv:GetOverflowContainer() or src:GetItemInSlot(slot)~=item then return 0 end
     local order
     n,order=Delivery.Begin(h,item,store,n)
-    n=room(c,item,math.min(n,units(item)))
+    local wanted=math.min(n,units(item))
+    n=room(c,item,wanted)
+    local swap=n<=0 and rotSlot(store,c,item,wanted)
+    if swap then n=wanted end
     if n<=0 then return 0 end
     local id=item.prefab
     local _,before=inv:Has(id,1)
@@ -424,7 +491,14 @@ function Storage.Put(h,src,slot,item,store,n)
         if not to then return 0 end
         n=math.min(n,space)
     end
-    if mixed then
+    if swap then
+        if inv:GetActiveItem() or not c:IsOpenedBy(h.actor) then return 0 end
+        src:TakeActiveItemFromAllOfSlot(slot,h.actor)
+        if inv:GetActiveItem()~=item then return 0 end
+        c:SwapActiveItemWithSlot(swap,h.actor)
+        if inv:GetActiveItem() then inv:ReturnActiveItem(src==inv and slot or nil) end
+        print(string.format("[Wickerbot] ROT_OUT %s x%d took a cold slot from rot",id,n))
+    elseif mixed then
         if inv:GetActiveItem() or not c:IsOpenedBy(h.actor) then return 0 end
         src:TakeActiveItemFromCountOfSlot(slot,math.min(n,space),h.actor)
         if inv:GetActiveItem() then

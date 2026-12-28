@@ -24,9 +24,10 @@ EXCLUDED = {"gunpowder", "mitegland", "firegland", "bomb_lunarplant", "boomerang
             "icestaff", "icestaff2", "icestaff3", "firepen", "firestaff2"}
 
 
-def forbidden(items, *, queen=False):
+def forbidden(items, *, queen=False, crystal=False):
+    # crystal: the user allows the fire staff against the crystal Deerclops only.
     return any(i in EXCLUDED or i.startswith(("blowdart", "slingshot")) for i in items
-               if not (queen and i == "voidcloth_boomerang"))
+               if not (queen and i == "voidcloth_boomerang" or crystal and i == "firestaff"))
 
 
 def code_id():
@@ -230,6 +231,7 @@ def main():
                         help="with --terrarium, --new-moon or surface --fossils, set the first night length in segments, then let the seasons adjust it")
     parser.add_argument("--crop-spawn", action="store_true", help="expire the farm timer, grow 15 carrots and verify the natural spawn and fruit")
     parser.add_argument("--moose-nest", action="store_true", help="hatch a linked egg and require the full brood after Moose/Goose")
+    parser.add_argument("--native-vitals", action="store_true", help="keep natural player health, hunger, sanity and temperature")
     parser.add_argument("--hunt", action="store_true", help="mark the Warg's tile through Guide hunt instead of forcing aggro")
     parser.add_argument("--books", nargs="*")
     parser.add_argument("--insert", type=float, help="Guide order in seconds (default 60 on original four, disabled elsewhere), negative disables")
@@ -277,6 +279,9 @@ def main():
     parser.add_argument("--fossils", action="store_true", help="build and summon the non-Atrium Stalker with inventory supplies")
     parser.add_argument("--stash", action="store_true", help="assign one locked Loot Stash, require both Klaus lives and native bundles")
     parser.add_argument("--garden", action="store_true", help="fight the naturally generated Ancient Guardian in linked Caves")
+    parser.add_argument("--pair", action="store_true", help="wake a second, sparse treeguard beside the first")
+    parser.add_argument("--torches", type=int, default=0, help="carry this many torches against the Crystal Deerclops")
+    parser.add_argument("--fire-staff", action="store_true", help="carry a fire staff against the Crystal Deerclops")
     parser.add_argument("--deer-warmth", action="store_true", help="add four dried fire nettles to the Deerclops loadout")
     parser.add_argument("--varg-warmth", action="store_true", help="pack four dried fire nettles for cold flame exposure")
     varg_kit = parser.add_mutually_exclusive_group()
@@ -448,6 +453,8 @@ def main():
         if opts.boss not in {"moose", "warg", "deerclops", "bearger", "spiderqueen", "lordfruitfly", "antlion", "mutateddeerclops", "mutatedbearger", "leif", "leif_sparse"}:
             parser.error("--field-light requires a supported surface encounter")
         opts.recorded_kit = True
+    if opts.fire_staff and opts.boss != "mutateddeerclops":
+        parser.error("--fire-staff is allowed against the Crystal Deerclops only")
     if opts.deer_warmth:
         if opts.boss not in {"deerclops", "mutateddeerclops"}:
             parser.error("--deer-warmth requires Deerclops or Crystal Deerclops")
@@ -532,6 +539,8 @@ def main():
                 settings["cropSpawn"] = True
             if opts.moose_nest:
                 settings.update(mooseNest=True, nestCalls=5, activeMosslings=True, nestRod=True, spinProof=True)
+            if opts.native_vitals:
+                settings["nativeVitals"] = True
             if opts.hunt:
                 settings["hunt"] = True
             if key == "fuelweaver":
@@ -654,6 +663,16 @@ def main():
                 settings["kit"] = ["orangestaff" if name == "cane" else name for name in settings["kit"]]
             if opts.deer_warmth or opts.varg_warmth:
                 settings["food"] = {**settings["food"], "firenettles_dried": 4}
+            if opts.pair:
+                if key != "leif":
+                    parser.error("--pair requires --boss leif")
+                settings["members"] = ["leif", "leif_sparse"]
+            if opts.torches:
+                if key != "mutateddeerclops":
+                    parser.error("--torches is for the Crystal Deerclops")
+                settings["kit"] = [*settings["kit"], *["torch"] * opts.torches]
+            if opts.fire_staff:
+                settings["kit"] = [*settings["kit"], "firestaff"]
             if opts.bear_cakes:
                 settings["bearCakes"] = True
                 settings["food"] = {**settings["food"], "shroomcake": 10, "firenettles_dried": 4}
@@ -721,7 +740,7 @@ def main():
                 settings["directCombat"]=True
             supplies = [*settings.get("kit", []), *settings.get("food", {}),
                         *settings.get("worn", []), *settings.get("books", [])]
-            if settings.get("bombs") or settings.get("darts") or forbidden(supplies, queen=key=="charlie_boss" and opts.recorded_kit):
+            if settings.get("bombs") or settings.get("darts") or forbidden(supplies, queen=key=="charlie_boss" and opts.recorded_kit, crystal=key=="mutateddeerclops" and opts.fire_staff):
                 parser.error("excluded item in combat loadout")
             if "houndstooth_blowpipe" in supplies or settings.get("pipeTeeth"):
                 if (key not in {"abomination","charlie_boss"} or supplies.count("houndstooth_blowpipe")!=1

@@ -6,16 +6,12 @@ local function fueled(item)
     return not item.components.fueled or not item.components.fueled:IsEmpty()
 end
 
-local function lightSeconds(item)
-    if not LIGHTS[item.prefab] or not fueled(item) then return 0 end
-    local f=item.components.fueled
-    return f and f.currentfuel/math.max(.01,f.rate*f.rate_modifiers:Get()) or math.huge
-end
+local lightSeconds=require("wicker_light_gear").Seconds
 
 function Survival.LightSupply(actor)
     local total,items=0,{}
     for _,v in ipairs(actor.components.inventory:FindItems(function(item) return LIGHTS[item.prefab] end)) do
-        local seconds=lightSeconds(v)
+        local seconds=lightSeconds(v,actor)
         if seconds==math.huge then return nil,"unlimited" end
         total=total+seconds
         items[#items+1]=v.prefab

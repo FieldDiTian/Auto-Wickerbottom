@@ -70,6 +70,12 @@ assert(not observe())
 position=Vector3(0,0,0); frog.asleep=false; frog.pos=Vector3(7,0,0)
 barrier=3.25
 assert(not observe(),"a fully fenced frog should not make her flee")
+frog.pos=Vector3(2.5,0,0); barrier=1
+assert(observe()==frog,"but its tongue reaches over the fence: standing there it bit her to death")
+frog.pos=Vector3(7,0,0)
+actor._wickerLastAttacker,actor._wickerHitTime=frog,t
+assert(observe()==frog,"and one that has just bitten her is no safer for being out of reach")
+actor._wickerLastAttacker,actor._wickerHitTime=nil,nil; barrier=3.25
 m.dead=false; m.pos=Vector3(10,0,1)
 assert(observe()==m,"a fence is not cover from a flying mosquito")
 m.dead=true

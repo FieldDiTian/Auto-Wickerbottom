@@ -9,6 +9,21 @@
 local Explored=require("robot/explored")
 local Explore={}
 Explore.RESERVE=30 -- seconds kept in hand beyond the estimate
+Explore.EARLY=.3   -- share of the day in which a search may start ahead of chores
+Explore.TRIP=150   -- a search under way goes on ahead of the day's chores
+-- In winter a search spends the body heat a fight or the way home needs. She
+-- came back from one at 14 degrees and met the Deerclops that had stood 50 from
+-- home all day, and froze on the way back from another (E05).
+Explore.WINTER_HEAT=30
+local function wintry(h,s)
+    if not TheWorld.state.iswinter then return end
+    local t=h.actor.components.temperature
+    if t and t:GetCurrent()<Explore.WINTER_HEAT then return "too cold for a trip" end
+    local p=s.home or h.actor:GetPosition()
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,160,{"epic","_combat","hostile"},{"INLIMBO"})) do
+        if v.components.health and not v.components.health:IsDead() then return "a giant is about" end
+    end
+end
 
 local function owner() return TheWorld and TheWorld.components and TheWorld.components.wicker_survivor end
 local function day() return (TheWorld.state.cycles or 0)+(TheWorld.state.time or 0) end
@@ -95,11 +110,28 @@ function Explore.FoodSecure(actor)
     return total/rate>=Explore.FOOD_DAYS*TUNING.TOTAL_DAY_TIME
 end
 
+-- Silk short and no den on her map: the nearest stood 116 from the spring
+-- home and she never learned of it (SV1). Two days in three she stays in.
+Explore.DEN_EVERY=3
+local function denScout(h,s,now)
+    local r=h.denScout
+    if not r or r.world~=TheWorld or r.home~=s.home or now>=r.expires or s.settlePlan or s.hounds or s.raid or s.retreat
+        or s.foodUrgent or s.thermalDeadline or s.hearthDeadline or s.playerOrder or s.moveOrder or s.danger
+        or not TheWorld.state.isday or TheWorld.state.israining or TheWorld.state.iswinter
+        or not require("wicker_strategy").WantsRain(h) then return end
+    local today=TheWorld.state.cycles or 0
+    if h.denScoutDay and today~=h.denScoutDay and today-h.denScoutDay<Explore.DEN_EVERY then return end
+    return "silk"
+end
+local function scoutRange(h,material)
+    return material=="silk" and h.denScout.range or material and h.materialScout.range or nil
+end
+
 function Explore.Material(h,s,now)
     local request,plan=h.materialScout,s.resourcePlanFacts
     if not request or request.world~=TheWorld or request.home~=s.home or now>=request.expires
         or not plan or s.settlePlan or s.hounds or s.foodUrgent or s.thermalDeadline or s.hearthDeadline
-        or s.playerOrder or s.moveOrder or s.danger or not TheWorld.state.isday then return end
+        or s.playerOrder or s.moveOrder or s.danger or not TheWorld.state.isday then return denScout(h,s,now) end
     for _,items in pairs(request.products) do
         for k in pairs(items) do
             if (plan.due[k] or 0)>(plan.available[k] or 0) and h:canReceive(k) then
@@ -107,6 +139,7 @@ function Explore.Material(h,s,now)
             end
         end
     end
+    return denScout(h,s,now)
 end
 
 function Explore.Observe(h,s)
@@ -117,6 +150,13 @@ function Explore.Observe(h,s)
     local stale=c and c.plan and Explore.Grid() and Explore.Grid().cells[Explored.Key(c.plan.cx,c.plan.cz)]
     if c and c.material==material and not stale and now-c.at<Explore.PERIOD and c.home==s.home then return c.plan,c.why end
     local plan,why=observe(h,s,material)
+    if not plan and h.scoutTrip and now<h.scoutTrip and now>=(h.scoutLog or 0) then
+        h.scoutLog=now+5
+        print(string.format("[Wickerbot] EXPLORE stop material=%s request=%s why=%s settle=%s day=%s food=%s thermal=%s hearth=%s",
+            tostring(material),tostring(h.materialScout and h.materialScout.expires-now),tostring(why),
+            tostring(h.settleCache and h.settleCache.why),tostring(TheWorld.state.isday),tostring(s.foodUrgent),
+            tostring(s.thermalDeadline),tostring(s.hearthDeadline)))
+    end
     h.exploreCache={material=material,at=now,home=s.home,plan=plan,why=why}
     return plan,why
 end
@@ -128,27 +168,50 @@ observe=function(h,s,material)
     local hearth=TheWorld.components.wicker_hearth
     if hearth and hearth.noExploration then return nil,"the Guide holder turned exploration off" end
     if s.danger or s.playerOrder or s.moveOrder then return nil,"busy" end
+    -- With 13 health left she set out at dawn for rocks (E05).
+    local life=h.actor.components.health
+    if life and life.GetPercentWithPenalty and life:GetPercentWithPenalty()<.5 then return nil,"too hurt to go exploring" end
+    local cold=wintry(h,s)
+    if cold then return nil,cold end
     -- During construction only an unmet, stalled input can reopen scouting.
     local o=owner()
     if o and o.settleBuilding and not material then return nil,"building the first base" end
     if not Explore.FoodSecure(h.actor) then return nil,"not enough food in hand for a trip" end
-    if material and require("robot/resource_kit").Carried(h,ACTIONS.MINE,nil,TUNING.ROCKS_MINE)<1 then
+    if material and material~="silk" and require("robot/resource_kit").Carried(h,ACTIONS.MINE,nil,TUNING.ROCKS_MINE)<1 then
         return nil,"insufficient mining capacity"
     end
     local grid=Explore.Grid()
     if not grid then return nil,"no atlas" end
     local pos=h.actor:GetPosition()
     if grid.count==0 then Explored.See(grid,pos.x,pos.z,day()) end
+    -- A lureplant's garden grew over the nearest unseen cell. She walked to
+    -- its edge and was turned back three days running (E05): on to the next.
+    local last=h.exploreLast
+    if last then
+        h.exploreLast=nil
+        local why=last.act.wickerRouteReason
+        if why then
+            Explored.Fail(grid,last.cx,last.cz,why,day())
+            print(string.format("[Wickerbot] EXPLORE fail %d,%d %s",last.cx,last.cz,why))
+        end
+    end
     local budget=Explore.Budget(h.actor)
     if budget and budget<=Explore.RESERVE then return nil,"no daylight or light to come back by" end
     local home=s.home or pos
     local speed=h.actor.components.locomotor and h.actor.components.locomotor:GetRunSpeed() or 6
     local target,why=Explored.Next(grid,{from=pos,home=home,speed=speed,day=day(),land=land,
-        range=material and h.materialScout.range,seconds=budget and budget-Explore.RESERVE or nil})
+        hazard=function(x,z) return require("wicker_route_hazards").At(x,z) end,
+        outward=material~=nil,range=scoutRange(h,material),seconds=budget and budget-Explore.RESERVE or nil})
     if not target then return nil,why end
     target.reason=want.reason
     target.point=Vector3(target.x,0,target.z)
     if material then
+        target.material=material
+        if material=="silk" then h.denScoutDay=TheWorld.state.cycles or 0 end
+        -- Chores took the morning, and by the time she set out two cells used
+        -- up the light (E05). Leave early or the far ground is never seen.
+        target.trip=h.scoutTrip~=nil and GetTime()<h.scoutTrip
+            or TheWorld.state.isday and (TheWorld.state.timeinphase or 1)<Explore.EARLY
         if s.foodSeconds and s.foodSeconds<=target.eta+Explore.RESERVE then return nil,"insufficient food" end
         if s.tripClimate and s.tripClimate(target.eta,{point=target.point,id="explore"}) then return nil,"unsafe temperature" end
     end
@@ -158,14 +221,28 @@ end
 -- Worker: walk toward the cell. The submitted walk goes through the land
 -- navigator, which plans the long leg (wicker_long_route); a walk that
 -- fails (no route, unsafe ground) marks the cell failed with its reason.
-function Explore.Work(h,t)
+function Explore.Work(h,t,s)
     Explore.Forget(h)
     local grid=Explore.Grid()
+    -- The survey is a moment old: the cell she has just seen was still its
+    -- target, the search counted as stuck and she walked the 170 home to the
+    -- farm, one cell a day (SV1). Look for the next from where she stands.
+    if s and grid and grid.cells[Explored.Key(t.cx,t.cz)] then
+        local nextCell=Explore.Observe(h,s)
+        Explore.Forget(h)
+        if nextCell then t=nextCell end
+    end
     local function open() return grid and not grid.cells[Explored.Key(t.cx,t.cz)] end
     if not open() then require("robot/reasons").Block("area_already_seen",nil,{x=t.x,z=t.z}); return false end
     local act=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,t.point)
     act.wickerStep,act.validfn="EXPLORE",open
-    act.wickerFrontierObserved=function() return not open() end
+    h.exploreLast={act=act,cx=t.cx,cz=t.cz}
+    if t.material then h.scoutTrip=GetTime()+Explore.TRIP end
+    act.wickerFrontierObserved=function()
+        if open() then return false end
+        if t.material then h.scoutTrip=GetTime()+Explore.TRIP end
+        return true
+    end
     h.submit(act,function()
         if not open() then return end
         Explored.Fail(grid,t.cx,t.cz,"walk failed",day())

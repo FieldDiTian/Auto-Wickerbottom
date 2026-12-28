@@ -50,6 +50,26 @@ local Dark=require("wicker_dark")
 local yes=function() return true end
 local no=function() return false end
 local glow={IsEnabled=yes,GetRadius=function() return 6 end,GetCalculatedRadius=function() return 6 end}
+-- pikrhhrw: ambient light in camp masked an inactive berry emitter.
+function GetTime() return 0 end
+local spell=node("wormlight_light",nil,false)
+spell.components={spell={active=true,lifetime=10,duration=240}}
+spell.fx=node("wormlight_light_fx",actor,true)
+spell.fx.Light=glow
+actor.wormlight=spell
+actor.IsInLight=yes
+slots.head=nil
+assert(not Light.Glow(actor))
+Light.Sync(actor)
+assert(Light.Glow(actor)==230)
+spell.fx.Light={IsEnabled=yes,GetRadius=function() return 0 end}
+assert(not Light.Glow(actor))
+spell.fx.Light=glow
+spell.components.spell.lifetime=240
+assert(not Light.Glow(actor))
+actor.wormlight=nil
+Light.Sync(actor)
+assert(spell.fx.toggles[2])
 local pit=node("firepit",nil,true)
 local flame=node("campfirefire",pit,true)
 local emission=node("firefx_light",pit,true)
@@ -194,7 +214,16 @@ assert(parent==actor and xoffset==1.25 and hat.components.fueled.currentfuel==36
 local count=calls
 Light.Sync(actor);assert(calls==count,"do not retry the same light every frame")
 lit=true;now=23;Light.Sync(actor);assert(calls==count and Light.Active(actor,hat))
-lit=false;Light.Sync(actor);owner=nil;slots.head=nil
+Light.Sync(actor,true)
+assert(calls==count,"a lit arrival keeps the existing lamp attached")
+local realField=TheSim.GetLightAtPoint
+TheSim.GetLightAtPoint=function() return 0 end
+Light.Sync(actor,true)
+assert(parent==nil and calls==count+1,"on arrival check the actual field before the watcher has updated")
+callback()
+assert(parent==actor and xoffset==1.25 and hat.components.fueled.currentfuel==361)
+TheSim.GetLightAtPoint=realField
+lit=false;now=26;Light.Sync(actor);owner=nil;slots.head=nil
 callback();assert(parent==nil,"an unequipped lamp must not be attached to its old owner")
 print("PASS awake but dark native lamp, registration delay, retry interval and ownership change")
 

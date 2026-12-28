@@ -21,7 +21,7 @@ function BufferedAction(doer,target,action,item,point)
     return {doer=doer,target=target,action=action,invobject=item,point=point}
 end
 package.loaded.wicker_amulet={Is=no}
-package.loaded.wicker_land_navigation={Leg=yes}
+package.loaded.wicker_land_navigation={Leg=yes,Inland=function(a) return a end,Clear=function(a,b,caps) return TheWorld.Pathfinder:IsClear(a.x,0,a.z,b.x,0,b.z,caps or {}) end}
 package.loaded.wicker_keepout={Contains=no}
 
 local Group=require("wicker_combat_group")
@@ -108,6 +108,25 @@ do
     creature("eyeofterror",4,1)
     assert(select(2,Group.Engaged(actor)),"sharing a profile does not confer membership")
     reset()
+end
+
+-- Two hounds beside her, ready and never striking: after two seconds of
+-- standing in place she opens the exchange.
+do
+    reset()
+    creature("hound",2.2,0);creature("hound",0,2.3)
+    local t0,clock=GetTime(),GetTime
+    local kit=kitFor()()
+    local first=Group.Assess(h,engaged(),kit)
+    local struck
+    for i=1,40 do
+        GetTime=function() return t0+i*.1 end
+        local plan=Group.Assess(h,engaged(),kit)
+        if plan and plan.stage=="attack" then struck=i*.1 break end
+    end
+    GetTime=clock
+    assert(struck and struck<=2.3,"a stand-off ends with her blow: "..tostring(struck).." first="..tostring(first and first.why or first and first.stage))
+    h.groupHold=nil;reset()
 end
 
 -- Even through armor, move across a spin. With one chick still
@@ -225,17 +244,31 @@ a.recharge(.1)
 plan=Group.Assess(h,engaged(),kitFor()())
 assert(plan.stage~="attack")
 
--- Armor goes on in a calm frame, before swings.
-reset()
-a=creature("hound",2,0) a.recharge(1.5)
-b=creature("hound",-8,0) b.recharge(1.5)
-local vest={components={equippable={IsEquipped=no}}}
-plan=Group.Assess(h,engaged(),kitFor({armor={vest}})())
-assert(plan.stage=="equip" and plan.item==vest)
--- Not while a windup reaches her: the dodge comes first.
-a.enter("attack",{attack=true},0)
-plan=Group.Assess(h,engaged(),kitFor({armor={vest}})())
-assert(plan.stage=="dodge")
+-- Armor is on before the group is assessed (Combat.Dress), windup or not: two
+-- grass suits stayed in the pack while twelve hounds took 90 health (SV1).
+do
+    reset()
+    a=creature("hound",2,0) b=creature("hound",-2,0)
+    a.enter("attack",{attack=true},0)
+    local worn={}
+    local function piece(slot) return {components={armor={},equippable={equipslot=slot}}} end
+    local vest,hat=piece("body"),piece("head")
+    local kept={}
+    for _,id in ipairs({"wicker_combat_gear","wicker_combat_movement"}) do kept[id]=package.loaded[id] end
+    local source=assert(io.open("autonomous_wickerbottom/scripts/wicker_combat.lua")):read("*a")
+    local body=source:match("(local function dress%(h,list%).-\nend)\nCombat%.Dress")
+    package.loaded.wicker_combat_movement={Equip=function(_,i) worn[i.components.equippable.equipslot]=i return true end}
+    local dress=assert(loadstring("local received,Gear,EQUIPSLOTS=... ;"..body.." return dress"))(
+        function(_,_,_,n) return n end,
+        {Items=function() return {vest,hat} end,ArmorBySlot=function() return {body={item=vest,n=12},head={item=hat,n=12}} end},
+        {BODY="body",HEAD="head"})
+    local list={{v={components={combat={GetWeapon=no,CalcDamage=function() return 20 end}}}}}
+    local d2=9
+    local who={actor={components={inventory={GetEquippedItem=function(_,slot) return worn[slot] end}},GetDistanceSqToInst=function() return d2 end}}
+    d2=400;dress(who,list);assert(not worn.body,"not for a pack still far off")
+    d2=9;dress(who,list);assert(worn.body==vest and worn.head==hat,"both pieces at once, with a bite on the way")
+    for id,v in pairs(kept) do package.loaded[id]=v end
+end
 
 -- Leaving: spiders (5) are outrun, hounds (10) are not.
 reset()
@@ -243,6 +276,15 @@ hp.currenthealth=40
 creature("spider",2,0,5) creature("spider",-2,0,5)
 local _,why=Group.Assess(h,engaged(),kitFor()())
 assert(why=="estimate","low health against a group she outruns")
+-- A suit about to break is priced as what it can still stop (E05).
+reset()
+hp.currenthealth=100
+for i=1,8 do local s=creature("spider",3+i*.1,(i-4.5)*.3,5) s.recharge(3) end
+local list=engaged()
+for _,e in ipairs(list) do e.speed=5 end
+local whole=Group.Estimate(h.actor,list,{hit=4,damage=34,absorbed=.8,armorLeft=1000})
+local worn=Group.Estimate(h.actor,list,{hit=4,damage=34,absorbed=.8,armorLeft=11})
+assert(worn>whole*3,"a worn-out suit does not discount the bites")
 -- Hit first, step after: a frog tongue that just started (25 frames) leaves
 -- room for her swing and the walk out; late in the windup it does not.
 reset()
@@ -375,6 +417,51 @@ actor.components.freezable.coldness=0
 plan=Group.Assess(h,engaged(),kitFor()())
 assert(plan.stage=="attack" and plan.target==ice)
 actor.components.freezable=nil
+
+-- Fire hounds: led off the grass, round the fence, and killed on bare ground.
+do
+    reset()
+    local T=require("wicker_combat_tinder")
+    local fire=creature("firehound",2,0) fire.recharge(1.5)
+    local stock=TheSim.FindEntities
+    local tufts,machine={Vector3(1,0,2),Vector3(-2,0,0)},nil
+    TheSim.FindEntities=function(_,x,y,z,r,must)
+        if must and must[1]=="canlight" then
+            local out={}
+            for _,p in ipairs(tufts) do if p:DistSq(Vector3(x,0,z))<=r*r then out[#out+1]={GetPosition=function() return p end} end end
+            return out
+        end
+        if machine and not must and r==12 then return {machine} end
+        return world
+    end
+    local fence=TheWorld.Pathfinder.IsClear
+    TheWorld.state={isnight=false}
+    h.tinderLead=nil
+    plan=Group.Assess(h,engaged(),kitFor()())
+    assert(plan.stage=="space" and plan.why:find("bare ground"),"not beside the grass")
+    local path=h.tinderLead.path
+    local goal=path[#path]
+    for _,p in ipairs(tufts) do assert(goal:Dist(p)>=T.CLEAR) end
+    actor.pos=goal;fire.pos=goal+Vector3(2,0,0)
+    plan=Group.Assess(h,engaged(),kitFor()())
+    assert(plan.stage=="attack" and plan.target==fire,"and killed there")
+    actor.pos,fire.pos,h.tinderLead=Vector3(0,0,0),Vector3(2,0,0),nil
+    TheWorld.Pathfinder.IsClear=no
+    plan=Group.Assess(h,engaged(),kitFor()())
+    assert(h.tinderLead.refused and not (plan.why or ""):find("bare ground"),"shut in: she fights where she is")
+    -- Every step of four shut by a fence near her; steps of two go round it.
+    TheWorld.Pathfinder.IsClear=function(_,x,_,z,x2,_,z2) return (x2-x)^2+(z2-z)^2<9 end
+    h.tinderLead=nil
+    plan=Group.Assess(h,engaged(),kitFor()())
+    assert(plan.stage=="space" and plan.why:find("bare ground") and not h.tinderLead.refused,"a finer look finds the way")
+    TheWorld.Pathfinder.IsClear=fence
+    h.tinderLead=nil
+    machine={prefab="firesuppressor",components={machine={IsOn=yes},fueled={IsEmpty=no}}}
+    plan=Group.Assess(h,engaged(),kitFor()())
+    assert(plan.stage~="attack","a running machine is no reason to burn a pot")
+    machine,h.tinderLead=nil,nil
+    TheSim.FindEntities=stock;TheWorld.state=nil
+end
 
 -- An unprofiled attacker leaves the group to the retreat.
 reset()

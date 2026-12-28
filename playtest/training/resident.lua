@@ -2,6 +2,7 @@
 -- would bring her home. Sent by train.py for --fresh trials and by
 -- launch.py --real-home. Safe to send to every shard: only the owner
 -- master summons, and a saved resident is brought back online instead.
+local prepareHome = ...
 local world = TheWorld
 local travel = world.components.wicker_shard_travel
 local survivor = world.components.wicker_survivor
@@ -64,6 +65,9 @@ local function startResident()
     local home = anchor:GetPosition()
     local offset = FindWalkableOffset(home, 0, 3, 16, true, false)
     local point = home + assert(offset, "No walkable spawn point next to camp")
+    -- Select the same camp and spawn as the unmodified source before a test
+    -- fixture adds a structure, but include it in the very first inventory.
+    if prepareHome then prepareHome() end
     assert(travel:TrySummon({x=point.x,z=point.z,origin={x=home.x,z=home.z}}))
     print("[Training] CAMP " .. anchor.prefab .. " " .. tostring(home))
 end

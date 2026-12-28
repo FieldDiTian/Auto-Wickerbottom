@@ -96,6 +96,16 @@ local function shines(actor,fx)
         and fx.Light and fx.Light:IsEnabled() and fx.Light:GetRadius()>0
 end
 
+-- The spell proxy owns a separate network light. A nearby mushroom lamp
+-- can satisfy the watcher even when the proxy's own emitter is asleep.
+function M.Glow(actor)
+    local light=actor.wormlight
+    local spell=light and light:IsValid() and light.components.spell
+    if spell and spell.active and spell.duration>spell.lifetime and shines(actor,light.fx) and actor:IsInLight() then
+        return spell.duration-spell.lifetime
+    end
+end
+
 function M.Active(actor,item)
     if not item then
         for _,v in pairs(actor.components.inventory.equipslots) do
@@ -128,8 +138,10 @@ end
 -- A native light can report awake and enabled while missing from the
 -- dedicated server's light field. Leave it at its actual world position
 -- for one simulation update so the engine registers it before reattaching.
-local function refreshDarkEmitter(actor,item,fx)
-    if not actor.LightWatcher or not shines(actor,fx) or actor:IsInLight()
+local function refreshDarkEmitter(actor,item,fx,arriving)
+    -- On the spawn tick the watcher still reports its initial value.
+    -- For this one sync, rely on the native field at the existing emitter.
+    if not actor.LightWatcher or not shines(actor,fx) or (not arriving and actor:IsInLight())
         or fx._wickerRefreshAfter and GetTime()<fx._wickerRefreshAfter then return end
     local x,y,z=fx.Transform:GetWorldPosition()
     if TheSim:GetLightAtPoint(x,y,z,.05)>=.05 then return end
@@ -140,7 +152,8 @@ local function refreshDarkEmitter(actor,item,fx)
     fx.Transform:SetPosition(x,y,z)
     fx:DoTaskInTime(2*FRAMES,function()
         if not fx.entity:GetParent() and actor:IsValid() and item:IsValid()
-            and item.components.inventoryitem:GetGrandOwner()==actor and item.components.equippable:IsEquipped() then
+            and (actor.wormlight==item and item.fx==fx or item.components.inventoryitem
+                and item.components.inventoryitem:GetGrandOwner()==actor and item.components.equippable:IsEquipped()) then
             fx.entity:SetParent(actor.entity)
             fx.Transform:SetPosition(lx,ly,lz)
         end
@@ -160,7 +173,7 @@ function M.Settling(actor)
         and (not g or not g.nextHitTime or g.nextHitTime>1)
 end
 
-function M.Sync(actor)
+function M.Sync(actor,arriving)
     local inv=actor.components.inventory
     local held=actor._wickerLightAwake
     local wanted
@@ -183,7 +196,7 @@ function M.Sync(actor)
             woke=wakeAttached(actor,v)
             if woke~=nil then wanted[v]=GetTime()+3 end
         end
-        refreshDarkEmitter(actor,item,v)
+        refreshDarkEmitter(actor,item,v,arriving)
         if asleep and (first or woke) and not v:IsAsleep() and shines(actor,v) then
             -- The native player's LightWatcher samples the refreshed emitter
             -- on a simulation update. Give that one update time to arrive.
@@ -193,6 +206,8 @@ function M.Sync(actor)
     if actor._wickerDarkFuel and actor:IsInLight() then actor._wickerDarkFuel=nil end
     if actor.Transform and TheSim and not actor:HasTag("playerghost")
         and not (actor.components.health and actor.components.health:IsDead()) then fixed(actor,watch,held) end
+    local light=actor.wormlight
+    if light and light:IsValid() then attached(light.fx,light) end
     for _,item in pairs(inv.equipslots or {}) do
         if Gear.Is(item) and item:IsValid() then
             if item.fires then

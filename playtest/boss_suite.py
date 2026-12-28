@@ -26,7 +26,7 @@ ROUTES = {
     "leif_sparse": ("--field-light", 520, -1),
     "lordfruitfly": ("--field-light", 350, -1),
     "antlion": ("--field-light", 850, -1),
-    "mutateddeerclops": ("--field-light --deer-warmth", 1200, -1),
+    "mutateddeerclops": ("--field-light --deer-warmth --fire-staff", 1200, -1),
     "mutatedwarg": ("--varg-blink --varg-warmth", 540, -1),
     "mutatedbearger": ("--field-light", 950, -1),
     "deerclops": ("--field-light --deer-warmth", 480, -1),

@@ -8,6 +8,8 @@ package.loaded.wicker_resources={Stock={log=true,rocks=true,flint=true}}
 package.loaded.wicker_farm={}
 package.loaded["prefabs/farm_plant_defs"]={PLANT_DEFS={potato={product="potato",seed="potato_seeds"}}}
 local House=require("wicker_housework")
+-- The larder is full here: she is not about to open any stone fruit.
+require("wicker_stone_fruit").Opening=function() return 0 end
 local Storage=require("wicker_storage")
 local Decision=require("wicker_decision")
 TUNING={PERISH_FRESH=.5,PERISH_STALE=.2,STACK_SIZE_SMALLITEM=20}

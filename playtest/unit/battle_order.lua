@@ -4,9 +4,11 @@
 package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
 local now=0
 function GetTime() return now end
+TUNING=TUNING or {TOTAL_DAY_TIME=480}
 EQUIPSLOTS={HANDS="hands",BODY="body",HEAD="head"}
 ACTIONS={EQUIP={id="EQUIP"}}
 package.loaded.wicker_combat_gear={
+    Seasonal=require("wicker_combat_gear").Seasonal,
     HuntWeapon=function(_,v) return v and v.weapon and 1 or nil end,
     HuntArmor=function(_,v) return v and v.armor and 1 or nil end}
 package.loaded.wicker_knowledge={Plan=function() return nil end}

@@ -39,9 +39,23 @@ function Work.Detour(h,s,v)
     return cost+access(s.world.actor)+access(s.home)
 end
 
-function Work.Observe(h,action,v,state,toolname,policy)
+-- found: one decision's lookups. The best tool depends on the work left on
+-- the target and its toughness, not on which of forty equal trees it is.
+local function findTool(h,act,action,v,found)
+    local work=found and v and v.components.workable
+    if not work then return Knowledge.FindTool(h,act,v) end
+    local key=action.."/"..tostring(work:GetWorkLeft()).."/"..tostring(work.tough)
+    local row=found[key]
+    if not row then
+        row={Knowledge.FindTool(h,act,v)}
+        found[key]=row
+    end
+    return row[1],row[2],row[3],row[4]
+end
+
+function Work.Observe(h,action,v,state,toolname,policy,found)
     local act=ACTIONS[action]
-    local item,held,ground,blocked=Knowledge.FindTool(h,act,v)
+    local item,held,ground,blocked=findTool(h,act,action,v,found)
     if item then
         local stats=Knowledge.ToolStats(h.actor,item,act,v)
         if not stats then return end
@@ -112,7 +126,7 @@ function Work.Timber(h,s)
     local state=T.FromWorld(s.world,s)
     local tree=HTN.New({source="local",reason="finish timber site",exit="recorded grove clear"},
         state,{["flag:cleared"]=1},s.world.reserved)
-    local targets,seen={},{}
+    local targets,seen,found={},{},{}
     for _,t in ipairs(s.timberOptions) do
         local v=t.entity
         if v:IsValid() and not seen[v] and h:available(v) then
@@ -125,7 +139,7 @@ function Work.Timber(h,s)
                 tree:Add(Rule.New(id,v.prefab,"PICKUP",{seconds=seconds,consume={[drop]=1},
                     produce={["bag:log"]=1,["flag:cleared"]=1},verify="pack or stack gained logs"}),t)
             else
-                local info=Work.Observe(h,t.method,v,state)
+                local info=Work.Observe(h,t.method,v,state,nil,nil,found)
                 if info then
                     local tool,hand=tree:Tool(info,t)
                     tree:Add(Rule.New(id,v.prefab,t.method,{seconds=seconds,penalty=t.method=="DIG" and 5 or 10,

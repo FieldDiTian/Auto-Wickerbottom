@@ -84,14 +84,22 @@ function Trip.Journey(h,s,dest,land,legs,oars)
         h.origin or {source="guide",reason="move",exit="marked destination reached"})
 end
 
+-- Prefer full plants over a nearer single within sight. In both the
+-- local picker and the planner, a plant that completes the load exactly
+-- beats an indivisible overshoot. Return feasibility is checked separately.
+function Trip.PickPenalty(t,gain)
+    if t.picked+gain>t.goal then return 100 end
+    return math.max(0,3-gain)*(t.lighting and 16 or 3)
+end
+
 -- Compare the whole surface leg. A remembered gate only authorizes a
 -- survey. Live travel and tool checks still guard every actual crossing.
-function Trip.Portal(h,s,rows,home,daylight,routes)
+function Trip.Portal(h,s,rows,home,visibility,routes)
     local scene=Proposal.Scene(h,s,routes)
     local order=h.playerOrder and h.playerOrder.kind=="bulbs" and h.playerOrder.id or nil
     local goal={source=order and "guide" or "local",order=order,reason="lightbulb",
-        exit="gate confirmed with daylight left to return"}
-    local tree=HTN.New(goal,T.Start({["actor:daylight"]=math.max(0,daylight)}),
+        exit="gate confirmed with light left to return"}
+    local tree=HTN.New(goal,T.Start({["actor:daylight"]=math.max(0,visibility)}),
         {["flag:approach"]=1},scene.world.reserved)
     local speed=math.max(1,scene.speed)
     for _,p in ipairs(rows) do
@@ -177,7 +185,7 @@ function Trip.Leg(h,s,t,exit,options,seconds,retreat,window,room)
             local plant="source:plant/"..id
             state.q[plant],use[plant]=1,1
         end
-        local penalty=gain>0 and (t.picked+gain>t.goal and 100 or math.max(0,3-gain)*3)
+        local penalty=gain>0 and Trip.PickPenalty(t,gain)
             or r.penalty or 0
         local leg=Rule.New("leg/"..id,r.entity and r.entity.prefab or "passage",r.entity and "PICK" or "WALKTO",{
             seconds=work,consume=use,requires={["actor:search"]=1},produce=produced,penalty=penalty,

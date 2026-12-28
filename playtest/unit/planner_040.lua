@@ -5,6 +5,7 @@ TUNING={TOTAL_DAY_TIME=480}
 TheWorld={state={cycles=1,time=0},meta={session_identifier="one"},components={wicker_survivor={}}}
 dofile(assert(os.getenv("DST_SCRIPTS")).."/class.lua")
 local Rule=require("robot/rule")
+require("wicker_autonomy").Configure(true,"planner-test")
 local K=require("robot/knowledge")
 local T=require("robot/transition")
 local World=require("robot/world")

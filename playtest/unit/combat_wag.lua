@@ -241,7 +241,7 @@ package.loaded["prefabs/wagboss_util"]={
     TileCoordsToId=function(tx) return tx end,
     HasFissure=function(id) return id==1 end,
 }
-package.loaded.wicker_land_navigation={Leg=yes}
+package.loaded.wicker_land_navigation={Leg=yes,Inland=function(a) return a end,Clear=function(a,b,caps) return TheWorld.Pathfinder:IsClear(a.x,0,a.z,b.x,0,b.z,caps or {}) end}
 package.loaded.wicker_keepout={Contains=no}
 local left,hot,right=Vector3(2,0,0),Vector3(6,0,0),Vector3(10,0,0)
 map.IsXZWithThicknessInWagPunkArena=no

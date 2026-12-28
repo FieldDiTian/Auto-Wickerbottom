@@ -2,6 +2,7 @@
 -- resumes the Pig King survey that recorded its waypoints.
 local Routes={}
 local Shade=require("wicker_brightshade")
+local Hazard=require("wicker_route_hazards")
 local STEP=16
 local function key(i,j) return i..","..j end
 local function clock() return (TheWorld.state.cycles+TheWorld.state.time)*TUNING.TOTAL_DAY_TIME end
@@ -14,7 +15,8 @@ local function localRoute(h,goal,sight)
     if not TheWorld.Pathfinder:IsClear(from.x,0,from.z,goal.x,0,goal.z,actor.components.locomotor.pathcaps or {}) then
         return false,"obstructed path"
     end
-    if not Shade.ClearLeg(actor,goal) then return false,"brightshade on approach" end
+    local crossing=Hazard.Crossing(from.x,from.z,goal.x,goal.z)
+    if crossing then return false,crossing.." on approach" end
     local delta=goal-from
     local hazards=TheSim:FindEntities(from.x,0,from.z,sight,nil,{"INLIMBO","FX","playerghost"},{"hostile","tentacle","fire","werepig","_combat"})
     for _,v in ipairs(hazards) do

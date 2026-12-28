@@ -1,12 +1,17 @@
+local Autonomy=require("wicker_autonomy")
 -- Guide entries are hints only. Production choices are resolved on the shard.
 local K={}
 function K.Guide(id)
-    local row=require("robot/guide_index")[id]
+    local row=Autonomy.index and Autonomy.index[id]
     if row then return {id=id,category=row[1],kind=row[2],parent=row[3],inputs=row[4],outputs=row[5],links=row[6] or {}} end
 end
 
 -- Hints are a ranking input after policy, access and trader checks.
+-- Only one household trade uses handbook order. Preserve its tie break
+-- without loading the entire mission index (checked against it offline).
+local birdRank={monstermeat=1,smallmeat=2,meat=3,drumstick=4,froglegs=5}
 function K.InputRank(id,name)
+    if not Autonomy.index and id=="side_play_bird_egg" then return birdRank[name] or math.huge end
     local guide=K.Guide(id)
     for _,input in ipairs(guide and guide.inputs or {}) do
         for rank,entry in ipairs(input[4] or {input}) do

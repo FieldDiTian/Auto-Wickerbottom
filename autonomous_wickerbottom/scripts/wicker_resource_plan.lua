@@ -95,7 +95,10 @@ local function recipeFor(h,name,free)
     local permission=require("wicker_craft_permission")
     local best,score
     for _,r in ipairs(choices) do
-        if not permission.Blocked(h,r) then
+        -- Wilson turns marble into cut stone. Counted as hers it was the
+        -- cheapest way, and everything of stone waited for marble (E05).
+        local builder=h.actor.components.builder
+        if not permission.Blocked(h,r) and (not r.name or not builder.CanLearn or builder:CanLearn(r.name)) then
             local bill=normalize(h.actor,r)
             local missing=0
             for _,ing in ipairs(bill.ingredients) do
@@ -180,7 +183,17 @@ local function allocate(h,plan,free,s,machine)
     Plan.ToolOrder(rows,free)
     for _,row in ipairs(plan.bills) do if not row.suspended then rows[#rows+1]=row end end
     plan.requests=rows
-    plan.claims=Plan.Assign(rows,free,plan.pending)
+    -- Seed goes into the ground first and comes back twofold; a recipe takes
+    -- what the beds leave. A growth book held the first five for thirty days,
+    -- nothing was sown, and she starved the next winter, twice (SV1).
+    local pending=plan.pending
+    if (free.seeds or 0)>0 and not (pending and pending.needs and pending.needs.seeds) then
+        local rest={}
+        for k,n in pairs(free) do rest[k]=n end
+        rest.seeds=0
+        free=rest
+    end
+    plan.claims=Plan.Assign(rows,free,pending)
 end
 
 function Runtime.Observe(h,s,resident,machine)

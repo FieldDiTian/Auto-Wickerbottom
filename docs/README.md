@@ -34,7 +34,7 @@
 | 报告 / Report | 记录内容 / Coverage |
 | --- | --- |
 | [架构复测 / Architecture audit](reports/ARCHITECTURE_AUDIT.md) | 以 0.3.20 为基线，复现读档、队列和物资预留问题。Reload, queue and reservation failures against 0.3.20. |
-| [生存试验 / Survival trials](reports/SURVIVAL_TRIALS.md) | 2026-12-09 的存档试验、死因和中断记录。Survival times, deaths and stalled tasks on the December 9 saves. |
+| [生存试验 / Survival trials](reports/SURVIVAL_TRIALS.md) | 2026-12-09 起各轮生存试验的存活时间、死因和中断记录，随 E05 持续更新。Survival times, deaths and stalled tasks from the December 9 saves onward, updated with each E05 round. |
 
 <a id="layout"></a>
 ## 目录怎么分 / Project layout

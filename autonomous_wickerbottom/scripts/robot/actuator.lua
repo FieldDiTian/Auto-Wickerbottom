@@ -21,6 +21,7 @@ local Spend=require("robot/resource_spend")
 local Reasons=require("robot/reasons")
 local Watch=require("wicker_stuck")
 
+local HAND_FIRE={SMOTHER_SMOKE=true,EQUIP_FIRE_WATER=true,DOUSE_FIRE=true}
 local function distance(actor,action)
     local target=action.target
     if target and target:IsValid() then
@@ -228,6 +229,7 @@ function Actuator:WaitAtContainer(flight)
     -- the contents after the pause and move the whole batch in that visit.
     local seconds=2+math.random()
     print(string.format("[Wickerbot] CONTAINER_OPEN %s wait=%.2fs",target.prefab,seconds))
+    actor._wickerLid={step=a.wickerStep,untilTime=GetTime()+seconds+.5}
     local timer=actor:DoTaskInTime(seconds,function()
         if self.flight~=flight then return end
         flight.containerReady=true
@@ -235,6 +237,7 @@ function Actuator:WaitAtContainer(flight)
     end)
     flight.release=function()
         timer:Cancel()
+        actor._wickerLid=nil
         if target:IsValid() and target.components.container==box and box:IsOpenedBy(actor) then box:Close(actor) end
     end
 end
@@ -276,11 +279,16 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     local m,actor=self.machine,self.actor
     local swing=self.swing
     self.swing=nil
+    if not alreadyQueued then require("wicker_storage").ClearCursor(actor,action.invobject) end
     if not alreadyQueued and not action.wickerRetreat and not action.wickerDuelTarget then
         local equip=Cane.ForWalk(self.house,self.observation,action,m.current)
         -- Confirm only the equipment change. The owning task replans its walk
         -- from the live goal on the next tick and keeps its own arrival receipt.
         if equip then action,onTimeout=equip,nil end
+    end
+    if not alreadyQueued and action.action~=ACTIONS.ATTACK then
+        local cut=require("wicker_crop_group").BreakSnare(actor)
+        if cut then action,onTimeout=cut,nil end
     end
     local original=action
     local detour,refusal,unsafePoint
@@ -306,11 +314,22 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
                 waypoint,refusal=nil,"land route makes no progress"
             end
         else self.routeStall=nil end
+        local halt=waypoint and not finding and original.wickerHalt
+        if halt and original.target then
+            local goal,here=original.target:GetPosition(),actor:GetPosition()
+            local far=here:Dist(waypoint)
+            if here:Dist(goal)>halt+1 and waypoint:Dist(goal)<halt then
+                for d=1,math.floor(far) do
+                    local p=here+(waypoint-here)*(d/far)
+                    if p:Dist(goal)<=halt then waypoint=p;break end
+                end
+            end
+        end
         if waypoint then
             action=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,waypoint)
             action.wickerStep=finding and "FIND_ROUTE" or "FOLLOW_COAST"
             detour={coast=true}
-            local checkedAt=-math.huge
+            local checkedAt,grazing=-math.huge,nil
             local targetAt=original.target and original.target:GetPosition()
             action.validfn=function()
                 if not original:IsValid() then return Reasons.Else("intended_action_invalid",{intended=original.wickerStep or original.action.id}) end
@@ -318,8 +337,20 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
                     return Reasons.Say("target_moved",{target=original.target,moved=math.sqrt(original.target:GetPosition():DistSq(targetAt))})
                 end
                 if GetTime()-checkedAt>=.25 then
-                    if not Nav.Leg(actor,actor:GetPosition(),waypoint,true) then
-                        return Reasons.Say("route_leg_blocked",{x=waypoint.x,z=waypoint.z,left=actor:GetPosition():Dist(waypoint)})
+                    if Nav.Leg(actor,actor:GetPosition(),waypoint,true) then grazing=nil
+                    else
+                        local here=actor:GetPosition()
+                        local by=Nav.Blocker and Nav.Blocker(actor,here,waypoint)
+                        -- A step to the side of the line she set out on, it clipped
+                        -- the corner of a wall or a wave beside solid ground, and the
+                        -- walk to the den was dropped seven paces short of it, four
+                        -- mornings running (SV1). With footing all the way she goes on.
+                        local grazes=type(by)=="string" and (by:sub(1,5)=="water" or by:sub(1,4)=="wall")
+                            and Nav.Leg(actor,here,waypoint,false)
+                        grazing=grazes and (grazing or GetTime()) or nil
+                        if not grazes or by:sub(1,4)=="wall" and GetTime()-grazing>2 then
+                            return Reasons.Say("route_leg_blocked",{x=waypoint.x,z=waypoint.z,left=here:Dist(waypoint),by=by})
+                        end
                     end
                     checkedAt=GetTime()
                 end
@@ -448,11 +479,22 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     local departingDuringRaid=self.observation.raid~=nil
     local forced=m.current.id=="force_move"
     local usesHome=m.current.tier<5 and not action.wickerRetreat
-    -- Personal meals and treatment can outrank routine sheltering. Validate
-    -- their actual destination as well, including a stove beyond the fire.
+    -- A routine walk can start before the next shelter observation. Check
+    -- that leg too. Rescue, combat and reaching light own their approaches.
+    local routine=action.action==ACTIONS.WALKTO and not action.wickerCombat
+        and not action.wickerDuelTarget and (detour~=nil or not Tasks.Flag(m.current.id,"survivalSupplies"))
     local function litForWork()
-        return forced or not usesHome or not self.observation.holdNightLight
-            or not (action.target or point) or Dark.WorkAccess(actor,action.target,point)
+        if forced or not (action.target or point) then return true end
+        -- A moving target may leave the lit attack radius between the
+        -- combat decision and native contact. Dodge and escape stay free.
+        if action.wickerCombat and action.target and (usesHome or action.wickerDuelTarget) then
+            return Dark.StrikeAccess(actor,action.target,not usesHome,
+                type(action.wickerCombat)=="table" and action.wickerCombat.bird)
+                or action.wickerDuelTarget~=nil and require("wicker_combat_movement").LitApproach(actor,{stage="attack",target=action.target})
+        end
+        if not usesHome then return true end
+        return not (self.observation.holdNightLight or routine and TheWorld.state.isnight)
+            or Dark.WorkAccess(actor,action.target,point,nil,routine,self.house)
     end
     local function darkness()
         local goal=action.target and action.target:IsValid() and action.target:GetPosition() or point
@@ -462,12 +504,19 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     -- ownership checks run each time; route, light and hazard checks (each a
     -- spatial query) run at most four times per second.
     local checkedAt,checkedValid=-math.huge,true
+    -- What she makes or puts down where she stands has no route. Beside the
+    -- Brightshade she was refused a torch six times and stood there for the whole
+    -- minute of the Bearger's warning; it came down on the house (SV1).
+    local function inPlace()
+        return not action.target and (action.action==ACTIONS.BUILD or action.action==ACTIONS.DROP)
+            and point~=nil and actor:GetPosition():DistSq(point)<=.25
+    end
     local function routeStillSafe(a)
         if not litForWork() then return Reasons.Deny(action,"night_light",darkness()) end
-        if not forced and usesHome and point then
+        if not forced and usesHome and point and not inPlace() and not Hazard.InHand(actor,action.target) then
             local here=actor:GetPosition()
-            local danger=Hazard.Crossing(here.x,here.z,point.x,point.z,a.wickerSpringBank,a.wickerShadeFight)
-                or Hazard.At(point.x,point.z,a.wickerSpringBank,a.wickerShadeFight)
+            local danger=Hazard.Crossing(here.x,here.z,point.x,point.z,a.wickerSpringBank or a.wickerBoxSide,a.wickerShadeFight)
+                or Hazard.At(point.x,point.z,a.wickerSpringBank or a.wickerBoxSide,a.wickerShadeFight)
             if danger then
                 action.wickerRouteReason="route blocked by "..danger
                 return Reasons.Deny(action,"route_hazard",{hazard=danger,x=point.x,z=point.z})
@@ -520,7 +569,7 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
             local combat=actor.components.combat
             local held=combat and combat.GetWeapon and combat:GetWeapon()
             if not gear.CanAttack(intended,a.target) or not gear.CanAttack(held,a.target) then return Reasons.Deny(action,"weapon_unfit",{weapon=held,planned=intended,target=a.target}) end
-            if held and self.house.reserved and not gear.CanSpend(self.house,held,a.target) then return Reasons.Deny(action,"weapon_reserved",{weapon=held}) end
+            if held and self.house.reserved and a.wickerStep~="FREEZE_KEPT_SHADE" and not gear.CanSpend(self.house,held,a.target) then return Reasons.Deny(action,"weapon_reserved",{weapon=held}) end
         end
         -- Other combat workers (e.g. an assist) must respect the same
         -- protection as the Brightshade worker, right up to the hit.
@@ -577,10 +626,21 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
         end
     end)
     action:AddFailAction(function()
-        if self.flight and self.flight.action==action then self.flight.failedIn=stateName(actor) end
+        if self.flight and self.flight.action==action then
+            self.flight.failedIn=stateName(actor)
+            -- Star casts in the dark fail at once with no reason from the game.
+            if action.action==ACTIONS.CASTSPELL and not action.reason and not self.flight.refused then
+                local staff=action.invobject
+                local caster=staff and staff:IsValid() and staff.components.spellcaster
+                local pt=action:GetActionPoint()
+                print("[Wickerbot] CAST failed in="..tostring(self.flight.failedIn).." valid="..tostring(action:IsValid())
+                    .." castable="..tostring(caster and caster:CanCast(actor,action.target,pt)).." held="..tostring(staff and staff.components.equippable and staff.components.equippable:IsEquipped()))
+            end
+        end
         result(false,failure(action,action.reason))
     end)
     if refusal then
+        if not denied and action.target then self.house.noWayTo={guid=action.target.GUID,at=GetTime()} end
         self.flight.refused={check=denied and "resource_claim" or "pathfinding",values=Reasons.Values({refusal=refusal,
             item=trace.item,x=trace.x,z=trace.z,hazard_x=unsafePoint and unsafePoint.x,hazard_z=unsafePoint and unsafePoint.z})}
         -- A zone can clear before the usual per-target retry expires.
@@ -724,7 +784,7 @@ function Actuator:UpdateStep(context,now)
         return
     end
     local nextPlan=context[id] and context[id].target
-    local alternative=nextPlan and nextPlan.entity and flight.originalTarget and nextPlan.entity~=flight.originalTarget
+    local alternative=a.wickerReselect or nextPlan and nextPlan.entity and flight.originalTarget and nextPlan.entity~=flight.originalTarget
         and (Tasks.Flag(id,"retargets") or changed)
     local route
     if not ok and flight.detour and flight.detour.coast then
@@ -733,7 +793,8 @@ function Actuator:UpdateStep(context,now)
     end
     Retreat.Result(self.house,a,ok,why)
     if not ok and not flight.denied and not a.wickerSpendDenied and not (flight.detour and flight.detour.coast) and not alternative and not changed and not a.wickerRetreat and not a.wickerDuelTarget
-        and m.current.tier<5 and (m.pending.reportedPhase or m.phase)=="travel" then
+        and m.current.tier<5 and (m.pending.reportedPhase or m.phase)=="travel"
+        and not (self.house.wasCalledOff and self.house:wasCalledOff(flight.originalTarget)) then
         route=self.approaches:Blocked(id,flight,why,distance(self.actor,a))
     end
     local replan=a.wickerDuelTarget and not flight.detour and Combat.Replan(self.house,a,ok,why)
@@ -800,8 +861,29 @@ function Actuator:UpdateStep(context,now)
         m:Confirm(false,why,now)
         -- A hit can cancel locomotion while the pursuer is still attacking.
         -- Retreat.Result owns per-route failures. Try another direction now.
-        if alternative or a.wickerCombat or a.wickerDuelTarget or a.wickerRetreat and Tasks.Flag(id,"retreatRetry") then
+        if a.wickerLightKey and Dark.Unsafe(self.actor) then
+            -- A refused leg may never reach the native fail callback.
+            -- Back off the destination, not the whole darkness response.
+            self.house:failed(a.wickerLightKey)
+            m:Unblock(id)
+        elseif alternative or a.wickerCombat or a.wickerDuelTarget or a.wickerRetreat and Tasks.Flag(id,"retreatRetry") then
             if a.wickerCombat and not alternative then Combat.Failed(self.house,a) end
+            m:Unblock(id)
+        elseif HAND_FIRE[a.wickerStep] then
+            -- The tuft caught as she reached for it. On a four-second rest she
+            -- walked off with the water in her pack and the patch burned (SV1).
+            m:Unblock(id)
+        elseif id=="survive_pursuit" and why~=Nav.NoRoute then
+            -- Fuel, a chest, a torch, a step to the light: the errand is
+            -- off, the hound is not. Four seconds' rest after each cost her
+            -- 80 health (E05).
+            local held=flight.originalTarget or a.wickerLightKey
+            if held then self.house:failed(held) end
+            m:Unblock(id)
+        elseif id=="giant_raid" and (flight.originalTarget or a.target) then
+            -- The same for the raid: a tuft of grass she no longer needed put
+            -- off the way out for 45 s, and the giant met her at home (SV1).
+            self.house:failed(flight.originalTarget or a.target)
             m:Unblock(id)
         elseif context[id] then
             m:Defer(id,signature(context[id],self.observation,nil,self.house),delay,why,not route and 20 or nil,flight.accessRestored)

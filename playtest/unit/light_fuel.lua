@@ -357,6 +357,32 @@ local function batch(n,p,c)
         ("wrong batch/dry bag/fridge: %d/%d/%d expected %d/%d/%d"):format(amount,pack,fridge,n,p,c))
 end
 assert(Fuel.BulbGoal(h)==80)
+do
+    assert(Fuel.LightingBatch(h,{})==0)
+    local f=hat.components.fueled
+    local old=f.currentfuel
+    main.equipslots={head=hat}
+    TUNING.MED_LARGE_FUEL=60
+    f.currentfuel=f.maxfuel
+    local refill=Fuel.LightingBatch(h,{})
+    assert(refill==80,"plan two stacks before draining a full lamp")
+    bag.slots[1]=loose("twigs",0,40)
+    assert(Fuel.LightingBatch(h,{lightbulb=1})==40,"reserve is not new harvest")
+    bag.slots={}
+    cold.slots={group(36),group(40)}
+    assert(Fuel.LightingBatch(h,{})==40)
+    cold.slots={}
+    assert(Fuel.LightingBatch(h,{lightbulb=refill})==0)
+    cold.slots={group(39),group(40),group(40)}
+    assert(Fuel.LightingBatch(h,{})==0,"no tiny outing for one empty space")
+    cold.slots={}
+    targets.lightbulb=0
+    assert(Fuel.LightingBatch(h,{})==0)
+    targets.lightbulb=nil
+    f.currentfuel=old
+    TUNING.MED_LARGE_FUEL=nil
+    main.equipslots={}
+end
 batch(80,80,120)
 bag.slots[1]=loose("twigs",0,40)
 batch(40,40,120)

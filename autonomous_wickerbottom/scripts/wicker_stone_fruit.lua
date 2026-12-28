@@ -28,7 +28,24 @@ end
 local function swinging(h,v)
     return h.actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS) or Knowledge.FindTool(h,ACTIONS.MINE,v)
 end
-local function safe(h,v) return require("wicker_field_safety").SafeAt(h.actor,v:GetPosition()) end
+local function hungering(h)
+    local hunger=h.actor.components.hunger
+    return hunger and hunger.GetPercent and hunger:GetPercent()<require("robot/homeostasis").Hunger.CRITICAL or false
+end
+local function safePoint(h,p) return require("wicker_field_safety").SafeAt(h.actor,p,hungering(h)) end
+local function safe(h,v) return safePoint(h,v:GetPosition()) end
+-- She starved with eight in her pack: a beast stood near and she would
+-- neither set them down there nor walk to clear ground (E05).
+local function clearGround(h,home)
+    local Nav=require("wicker_land_navigation")
+    local from=h.actor:GetPosition()
+    for r=6,18,4 do
+        for i=0,11 do
+            local q=from+Vector3(r*math.cos(i*math.pi/6),0,r*math.sin(i*math.pi/6))
+            if q:DistSq(home)<=22^2 and safePoint(h,q) and Nav.Clearance(h.actor,q) and Nav.Leg(h.actor,from,q) then return q end
+        end
+    end
+end
 local function groundAt(p,r)
     return TheSim:FindEntities(p.x,0,p.z,r,{"_inventoryitem"},excludes)
 end
@@ -104,19 +121,28 @@ local function watch(h)
     end)
 end
 
-local function immediateFood(h,stat)
-    if stat~="hunger" then return false end
+-- Hunger the safe food at home can still give, and whether none is left.
+local function ration() return (TUNING.WILSON_HUNGER_RATE or 75/480)*(TUNING.TOTAL_DAY_TIME or 480) end
+local function immediateFood(h,stat,larder)
+    if stat~="hunger" and not larder then return false end
     local meals=require("wicker_meals")
-    local available={}
+    local available,worth={},{}
     h:eachStock(function(v,held)
         local ii=v.components.inventoryitem
         if not ii or ii.islockedinslot or not h:available(v) or not (held or ii.owner and h:available(ii.owner)
             and h.actor.components.inventory:CanAcceptCount(v,1)>0) then return end
-        if v.prefab~=shell and meals.SafeFood(h.actor,v) and v.components.edible:GetHunger(h.actor)>0 then
+        -- Seed is for the beds. With 350 of them in the chests the larder
+        -- never looked empty, and she starved beside 465 stone fruit (E05).
+        if v.prefab~=shell and v.components.edible and v.components.edible.foodtype~=FOODTYPE.SEEDS
+            and meals.SafeFood(h.actor,v) and v.components.edible:GetHunger(h.actor)>0 then
             available[v.prefab]=(available[v.prefab] or 0)+size(v)
+            worth[v.prefab]=v.components.edible:GetHunger(h.actor)
         end
     end)
-    for name,n in pairs(available) do if n>h:reserved(name) then return false end end
+    local left=0
+    for name,n in pairs(available) do left=left+math.max(0,n-h:reserved(name))*worth[name] end
+    if larder then return left<2*ration() and left end
+    if left>0 then return false end
     for _,pot in ipairs(h.nearby or {}) do
         if meals.PendingServings(h,pot)>0 then
             local st=pot.components.stewer
@@ -131,10 +157,25 @@ local function shortage(h,s,pantry)
     local explicit=math.max(h:target(ripe,0),h:reserved(ripe))-have
     if not pantry.hasSalt and explicit>0 then return explicit,"requested fresh stone fruit" end
     if not pantry.hasSalt and (s.pigStoneBait or 0)>0 then return s.pigStoneBait,"fresh vegetable needed for the current werepig" end
-    if immediateFood(h,s.need) then return 1,"stone fruit for immediate hunger" end
+    if immediateFood(h,s.need) then
+        -- One at a time never kept up: a third of them hold flesh, 12.5 each.
+        local hunger=h.actor.components.hunger
+        local n=hunger and hunger.max and math.ceil((hunger.max*.6-hunger.current)/TUNING.CALORIES_SMALL) or 1
+        return math.max(1,math.min(12,n)),"stone fruit for immediate hunger",nil,true
+    end
     if s.need then
         local n=require("wicker_meals").StoneIngredientGap(h,s.need)
         if n>0 then return n,"missing fresh vegetable for a verified crock-pot meal" end
+    end
+    -- She only opened them once nothing else was left, mostly after dark, and
+    -- went hungry for days beside 233 of them (E05). A day's food is opened
+    -- by daylight, before the last of it is eaten.
+    if TheWorld.state.isday then
+        local left=immediateFood(h,nil,true)
+        -- Eight a day was two thirds of what she burns: she stayed at a third
+        -- of her hunger with 440 in the chests and went out into the frost
+        -- bareheaded for berries (E05). In the icebox the flesh lasts days.
+        if left then return math.max(1,math.min(16,math.ceil((2*ration()-left)/TUNING.CALORIES_SMALL))),"open a day's stone fruit before the larder is empty",nil,false,true end
     end
     if pantry.missing>0 then return pantry.missing,"replenish usable stone fruit in the salt box",true end
     return 0
@@ -156,6 +197,13 @@ end
 local function observe(h,s,live,preview,pieGap,rolls,pot,exact)
     local raw,byproduct,pile,single={},{},nil,nil
     local shells={}
+    -- An old pile lay 27 steps off in the dark. She was refused the walk all
+    -- night with a full chest beside the fire (E05).
+    local function reachable(v)
+        if not TheWorld.state or not TheWorld.state.isnight then return true end
+        local p=v:GetPosition()
+        return TheSim:GetLightAtPoint(p.x,0,p.z)>=.1
+    end
     local looseCount,looseFlesh=0,0
     local function nearer(v,previous)
         return not previous or h.actor:GetDistanceSqToInst(v)<h.actor:GetDistanceSqToInst(previous)
@@ -168,7 +216,7 @@ local function observe(h,s,live,preview,pieGap,rolls,pot,exact)
             if v.prefab==ripe and (not pieGap or require("wicker_pie_batch").LooseUsable(h,v,pot)) then
                 looseFlesh=looseFlesh+size(v)
                 raw[#raw+1]={entity=v,units=size(v)}
-            elseif v.prefab==shell then
+            elseif v.prefab==shell and reachable(v) then
                 looseCount=looseCount+size(v)
                 shells[#shells+1]=v
                 if size(v)==1 and nearer(v,single) then single=v
@@ -186,11 +234,21 @@ local function observe(h,s,live,preview,pieGap,rolls,pot,exact)
     local function add(p) plans[#plans+1]=p end
     local function decide() return Planner.Strategy(h,s,plans,exact) end
     if #raw>0 and h:canReceive(ripe) then
-        for _,r in ipairs(raw) do add(plan("pickup",r.entity,ripe,78,"collect opened stone fruit")) end
+        local hungry=not pieGap and immediateFood(h,s.need)
+        for _,r in ipairs(raw) do
+            local p=plan("pickup",r.entity,ripe,78,"collect opened stone fruit")
+            p.starving=hungry or nil
+            add(p)
+        end
     end
     local pantry
-    if not pieGap then
+    -- Tidying waits for the meal: one stone left from the last fruit, behind a
+    -- blocked path, was tried 136 times before the next fruit was opened (E05).
+    local function tidy()
+        if pieGap then return end
         for _,r in ipairs(byproduct) do add(plan("pickup",r.entity,r.entity.prefab,68,"store stone byproduct")) end
+    end
+    if not pieGap then
         pantry=Pantry.Inspect(h,s.home)
         local load=math.min(pantry.stack,pantry.room,math.max(0,pantry.target-pantry.usable))
         if pantry.row and pantry.usable<pantry.target then
@@ -216,17 +274,18 @@ local function observe(h,s,live,preview,pieGap,rolls,pot,exact)
             add(p)
         end)
     end
-    if stock+looseCount==0 or pieGap and ((rolls or math.huge)<=0 or whole<pieGap-looseFlesh) then return decide() end
-    local gap,reason,batch
+    if stock+looseCount==0 or pieGap and ((rolls or math.huge)<=0 or whole<pieGap-looseFlesh) then tidy();return decide() end
+    local gap,reason,batch,starving,larder
     if pieGap then gap,reason=pieGap,"fresh flesh for dragonpie"
-    else gap,reason,batch=shortage(h,s,pantry) end
+    else gap,reason,batch,starving,larder=shortage(h,s,pantry) end
+    if not (starving or larder) then tidy() end
     local limit=Planner.Limit(whole,extra,gap,looseFlesh,rolls,pantry,batch)
     local tool=limit>0 and Knowledge.FindTool(h,ACTIONS.MINE,single or pile)
     if limit>0 and h:canReceive(ripe) and TUNING.ROCK_FRUIT_LOOT.RIPE_CHANCE>0
         and (tool or Knowledge.Plan(h,"pickaxe")) then
         local function process(stage,v,count,hits,lot)
             local p=plan(stage,v,ripe,batch and 58 or 74,reason)
-            p.lot=lot
+            p.lot,p.starving,p.larder=lot,starving,larder
             p.batch,p.limit,p.count,p.whole,p.extra,p.hits=batch,limit,count,whole,extra,hits
             add(p)
         end
@@ -236,6 +295,10 @@ local function observe(h,s,live,preview,pieGap,rolls,pot,exact)
             elseif h.actor.components.inventory:CanAcceptCount(v,size(v))>=size(v) then process("take",v) end
         end
         if stock>Spend.Hold(h,shell) then
+            local inHand=0
+            if starving then h:eachStock(function(v,carried)
+                if carried and v.prefab==shell and not v.components.inventoryitem.islockedinslot then inHand=inHand+size(v) end
+            end) end
             h:eachStock(function(v,carried)
                 if v.prefab~=shell or v.components.inventoryitem.islockedinslot or not h:available(v) then return end
                 if carried then
@@ -243,7 +306,7 @@ local function observe(h,s,live,preview,pieGap,rolls,pot,exact)
                         local all=size(v)<=limit or limit>1 and opens(h,v,tool)<=limit
                         process("drop",v,all and size(v) or 1)
                     elseif not preview and #plans==0 then h:needRoom(pile) end
-                else
+                elseif inHand==0 then
                     local owner=v.components.inventoryitem.owner
                     local c=owner and h:available(owner) and owner.components.container
                     if not c or c.readonlycontainer or c.canbeopened==false or c:IsOpenedByOthers(h.actor) then return end
@@ -268,6 +331,22 @@ function Stone.Staging(h,incoming)
     if incoming or not job or not job.active or not home or job.x~=home.x or job.z~=home.z then return false end
     local p=observe(h,{home=home,counts=h:counts()},false,true)
     return p and (p.batch or p.stage=="move_raw" or p.stage=="pickup") or false
+end
+
+-- Fruit at home she can open now, for the forager: she searched the woods for
+-- an unknown bush while 388 of them lay in the yard, and starved (E05).
+function Stone.Openable(h,home)
+    if not home or not hungering(h) or (h:counts()[shell] or 0)<=Spend.Hold(h,shell) then return false end
+    return (Knowledge.FindTool(h,ACTIONS.MINE) or Knowledge.Plan(h,"pickaxe"))~=nil
+end
+
+-- Fruit fetched to be opened went straight back to its chest, up to twelve
+-- times a day, because tidying saw only a loose stack in the pack.
+function Stone.Opening(h,home)
+    if not home or h.actor:GetPosition():DistSq(home)>28^2 then return 0 end
+    local need=require("wicker_meals").NeedsFood(h.actor)=="hunger" and immediateFood(h,"hunger")
+        or TheWorld.state.isday and immediateFood(h,nil,true)
+    return need and 8 or 0
 end
 
 -- The resident opens, collects and salts a batch without leaving for routine
@@ -318,6 +397,7 @@ function Stone.Work(h,s,plan)
         job=Pantry.Start(h,s.home,Pantry.Inspect(h,s.home),plan.whole,plan.extra)
         if not job then return false end
     end
+    if plan.starving or plan.larder then h.coverWaived=GetTime()+8 end
     if plan.stage=="mine" then
         h.stonePile=v
         h.stonePie=plan.forPie and s.home or nil
@@ -362,9 +442,17 @@ function Stone.Work(h,s,plan)
         return needed() and v:IsValid() and v.components.inventoryitem:GetGrandOwner()==h.actor
             and (plan.count==1 or size(v)==plan.count) and not v.components.inventoryitem.islockedinslot
             and TheWorld.Map:IsPassableAtPoint(pt:Get())
-            and not require("wicker_land_navigation").NearHole(TheWorld.Map,pt) and require("wicker_field_safety").SafeAt(h.actor,pt)
+            and not require("wicker_land_navigation").NearHole(TheWorld.Map,pt) and safePoint(h,pt)
     end
-    if not canPlace() then return false end
+    if not canPlace() then
+        local spot=plan.starving and not safePoint(h,pt) and needed() and clearGround(h,s.home)
+        if not spot then return false end
+        local walk=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,spot)
+        walk.wickerStep="CLEAR_GROUND_FOR_STONE_FRUIT"
+        walk.validfn=function() return safePoint(h,spot) and needed()~=nil end
+        h.submit(walk)
+        return true
+    end
     local picker=h.actor.components.playeractionpicker
     local action=h.findAction(picker:GetPointActions(pt,v,false),ACTIONS.DROP)
         or h.findAction(picker:GetPointActions(pt,v,true),ACTIONS.DROP)

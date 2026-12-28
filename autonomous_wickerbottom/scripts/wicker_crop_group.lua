@@ -2,6 +2,56 @@ local Group={}
 local omit={"INLIMBO","weed","farm_plant_killjoy","rotten","burnt"}
 local tags={"farm_plant"}
 
+local defenders={"farm_plant_defender"}
+-- Native PICK and DIG call defenders around the plant, even across the
+-- field boundary. A weed drops its own defender tag before making the call.
+-- Several bindweeds guard one another, so waiting for an unguarded one leaves
+-- the whole field unharvested for good. Only one defender answers each time, for
+-- a single small hit. A healthy resident digs the guards out, and a
+-- starving one takes the crop.
+local STURDY=60
+local function worthIt(actor,plant)
+    local c=actor.components or {}
+    local health,hunger=c.health,c.hunger
+    if not health or not health.currenthealth or health.currenthealth<=STURDY then return false end
+    if c.combat and c.combat.target or TheWorld.state.isnight then return false end
+    return plant:HasTag("farm_plant_defender") or hunger and hunger:GetPercent()<.25 or false
+end
+
+function Group.SafeToDisturb(actor,plant)
+    if not (plant.plant_def or plant:HasTag("farm_plant")) or actor:HasTag("plantkin") then return true end
+    if worthIt(actor,plant) then return true end
+    local p=plant:GetPosition()
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,TUNING.FARM_PLANT_DEFENDER_SEARCH_DIST,defenders)) do
+        local burn=v.components.burnable
+        if v~=plant and not (burn and burn.burning) then return false end
+    end
+    return true
+end
+
+-- Two bindweeds kept a whole field shut for seventy days while she tended,
+-- watered and dug other weeds: the crops ripened and rotted beside them, and
+-- neither the ripe nor the rotten ones could be touched (SV1). A grown one is
+-- dug before anything else in the field.
+function Group.Guards(v)
+    return v:HasTag("farm_plant_defender") and v:HasTag("weed")
+end
+
+-- The answering bindweed rings her with spikes that never expire. Breaking
+-- one drops the whole ring, so do that before any walk or chore.
+function Group.BreakSnare(actor)
+    if not actor.GetPosition or not TheSim.FindEntities then return end
+    local p=actor:GetPosition()
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,2.5,{"groundspike"},{"INLIMBO","NOCLICK"})) do
+        local health=v.components.health
+        if v.prefab=="ivy_snare" and v.target==actor and health and not health:IsDead() then
+            local action=BufferedAction(actor,v,ACTIONS.ATTACK)
+            action.wickerStep="BREAK_SNARE"
+            return action
+        end
+    end
+end
+
 function Group.Growing(v)
     return v.plant_def and not v:HasTag("pickable") and not v:HasTag("weed")
         and not v:HasTag("farm_plant_killjoy") and not v:HasTag("rotten")
@@ -37,8 +87,9 @@ end
 -- crop would rot. Otherwise she picks it now: a neighbour sown later, or one
 -- a Friendly Fruit Fly or the dark left behind, never holds a ripe crop.
 -- Each connected group's wait is cached for this observation only.
-function Group.Ready(plant,cache)
+function Group.Ready(plant,cache,actor)
     if not plant.plant_def then return true end
+    if actor and not Group.SafeToDisturb(actor,plant) then return false end
     local wait=cache and cache[plant]
     if wait==nil then
         local queue,seen={plant},{[plant]=true}

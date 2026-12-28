@@ -3,6 +3,7 @@ from collections import Counter, deque
 import json
 import math
 import re
+from trial_lines import log_lines
 
 from trial_report import STAMP, TASK, seconds, task_event
 
@@ -348,7 +349,7 @@ class Observer:
 
 def scan(path):
     observer = Observer(path)
-    with path.open(encoding="utf-8", errors="replace") as stream:
-        for i, line in enumerate(stream, 1):
+    with path.open("rb") as stream:
+        for i, line in enumerate(log_lines(stream), 1):
             observer.feed(i, line)
     return observer.source

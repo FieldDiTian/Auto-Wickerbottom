@@ -33,7 +33,7 @@ local function active(h)
     return not Targets.AtFloor(c.health) and not c.health:IsDead()
         and c.hunger:GetPercent()>Hunger.CRISIS
         and not c.temperature:IsFreezing() and not c.temperature:IsOverheating()
-        and not (c.rider and c.rider:IsRiding()) and not require("wicker_dark").Unsafe(h.actor)
+        and not (c.rider and c.rider:IsRiding()) and require("wicker_dark").FightLight(h.actor)
         and not (h.shadeRetry and GetTime()<h.shadeRetry)
 end
 
@@ -41,8 +41,12 @@ end
 -- retreat. Every overlapping plant can send another vine in the next wave,
 -- including neighbors outside a Hunt tile. A short-lived blade can spend
 -- all its uses on vines without freeing a single crop.
-local function enough(h,v,plan,selected,home)
+-- The next blade in her pack takes over when this one breaks: with a sword
+-- at 36 uses and a sound axe beside it she left one standing in her camp for
+-- eight days, and it kept her from her food (E05).
+local function enough(h,v,plan,selected,home,spare)
     local uses=Gear.WearLeft(h.actor,plan.weapon)
+    if uses<math.huge then uses=uses+(spare or 0)/plan.damage end
     if uses==math.huge then return true end
     local hits,plants=0,0
     Shade.VisitNearby(v:GetPosition(),TUNING.LUNARTHRALL_PLANT_RANGE,function(root)
@@ -56,17 +60,29 @@ local function enough(h,v,plan,selected,home)
     return uses>=hits+math.ceil(hits/10)*plants*vineHits
 end
 
-local function kit(h,v,selected,home)
+-- `begun`: a fight under way is not dropped because the count of blows left no
+-- longer covers the whole field. She left and came back six times in a day,
+-- the plant healed in between, and the last time the vines had her (E05).
+local function kit(h,v,selected,home,why,begun)
     local items=Gear.Items(h)
     local plan
+    local rows,reserve={},0
     for _,item in ipairs(items) do
         if Gear.Melee(item,v) then
             local candidate=Gear.Weapon(h.actor,v,{item},true,true,false,nil,40)
-            if candidate and candidate.damage>=20 and (not plan or candidate.damage>plan.damage)
-                and enough(h,v,candidate,selected,home) then plan=candidate end
+            rows[#rows+1]={item=item,candidate=candidate}
+            if candidate and candidate.damage>=20 then reserve=reserve+candidate.damage*Gear.WearLeft(h.actor,item) end
         end
     end
-    if not plan then return end
+    for _,row in ipairs(rows) do
+        local item,candidate=row.item,row.candidate
+        do
+            if candidate and candidate.damage>=20 and (not plan or candidate.damage>plan.damage)
+                and (begun or enough(h,v,candidate,selected,home,reserve-candidate.damage*Gear.WearLeft(h.actor,item))) then plan=candidate end
+            if why then why[#why+1]=string.format("%s:%s/%s",tostring(item.prefab),candidate and candidate.damage or "no",tostring(Gear.WearLeft(h.actor,item))) end
+        end
+    end
+    if not plan and not why then return end
     local raw=TUNING.LUNARTHRALL_PLANT_END_DAMAGE
     local armor=Gear.ArmorBySlot(h.actor,v,items,raw)
     local stopped=0
@@ -74,7 +90,8 @@ local function kit(h,v,selected,home)
         local piece=armor[slot]
         if piece and not require("wicker_amulet").Is(piece.item) then
             stopped=math.max(stopped,piece.n)
-            if piece.n>0 and not plan.equip and not piece.item.components.equippable:IsEquipped() then plan.equip=piece.item end
+            if why then why[#why+1]=string.format("%s=%.0f",tostring(piece.item.prefab),piece.n) end
+            if piece.n>0 and plan and not plan.equip and not piece.item.components.equippable:IsEquipped() then plan.equip=piece.item end
         end
     end
     if stopped>=raw*.5 then return plan end
@@ -96,13 +113,69 @@ local function nearest(actor,home,radius)
     return best
 end
 
+-- One grew beside the Flingomatic. With no weapon in her pack she would not
+-- go near for twenty days, the machine ran dry, and the crops burned (SV1).
+-- True while such a plant stands and nothing she carries is enough for it.
+function Fight.Unarmed(h,home)
+    if not home then return false end
+    local best=nearest(h.actor,home,60)
+    return best~=nil and kit(h,best,nil,home)==nil
+end
+
+Fight.WARM=40
+-- The food boxes of the camp stand inside its reach.
+function Fight.ShutPantry(home)
+    if not home or not Shade.Present() then return false end
+    for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,Range.StorageRadius,nil,{"INLIMBO","burnt"})) do
+        local c=(v.prefab=="saltbox" or v.prefab=="icebox") and v.components.container
+        if c and not c:IsEmpty() and Shade.Near(v:GetPosition(),"box") then return true end
+    end
+    return false
+end
+
 -- A field may be completely fenced off by the avoidance radius. Notice
 -- the plants before asking a chore to find a route through that radius.
 function Fight.AtHome(h,home)
     local s=TheWorld.components.wicker_survivor
     if not s or s.moveOrder or s.playerOrder or s.standby or s.follow or not home then return end
     local best=nearest(h.actor,home,30)
-    if best and h.actor.components.hunger:GetPercent()>Hunger.URGENT and active(h) and kit(h,best,nil,home) then return best end
+    if best and require("wicker_survival").ShadeTorch(h,home) then return end
+    -- The dark sword took her mind from 250 to 0 over two days of this (SV1).
+    local mind=h.actor.components.sanity
+    if best and mind then
+        local left=mind:GetPercent()
+        if left<.15 then h.shadeMind=true elseif left>=.4 then h.shadeMind=nil end
+        if h.shadeMind then return end
+    end
+    -- Eat first, unless it is the plant that keeps her from the food: she
+    -- waited to be fed before fighting it, and starved (SV1).
+    -- And start warm: at a degree a second she went in at 28, was freezing
+    -- before the first vine was down, and did it again (SV1).
+    local body=h.actor.components.temperature
+    if best and require("wicker_cold_season")() and not (h.shadeFight and GetTime()-(h.shadeFight.last or 0)<2) and body.GetCurrent and body:GetCurrent()<Fight.WARM then return end
+    if best and active(h) and (h.actor.components.hunger:GetPercent()>Hunger.URGENT or Fight.ShutPantry(home))
+        and kit(h,best,nil,home) then return best end
+    -- One stood by her chests for nine days, and her hats, silk and pigskin
+    -- stayed shut in there while her mind went to 0 (E05). Say what it waits for.
+    if GetTime and GetTime()>=(h.shadeWhy or 0) then
+        h.shadeWhy=GetTime()+60
+        local c,p=h.actor.components,h.actor:GetPosition()
+        local near,d
+        Shade.VisitNearby(p,40,function(v)
+            local n=v.prefab==PLANT and v:GetPosition():Dist(p)
+            if n and (not d or n<d) then near,d=v,n end
+        end)
+        if near then
+            local health=near.components.health
+            local why={}
+            kit(h,near,nil,home,why)
+            print("[Wickerbot] SHADE_KIT "..table.concat(why," "))
+            print(string.format("[Wickerbot] SHADE_HOME left why=%s d=%.1f at_home=%s blocked=%s hp=%s hunger=%.2f active=%s kit=%s floor=%s retry=%.0f",Access.Why(h.actor,near),d,
+                tostring(Range.Contains(home,near:GetPosition(),Range.StorageRadius)),tostring(Access.Blocked(h.actor,near)),
+                tostring(health and health.currenthealth),c.hunger:GetPercent(),tostring(active(h)),tostring(kit(h,near,nil,home)~=nil),
+                tostring(Targets.AtFloor(c.health)),math.max(0,(h.shadeRetry or 0)-GetTime())))
+        end
+    end
 end
 
 local function state(v)
@@ -169,7 +242,7 @@ local function threatened(actor)
     return hit
 end
 
-local function submit(h,a,v,step,valid)
+local function submit(h,a,v,step,valid,cornered)
     a.wickerDuelTarget=v
     a.wickerStep=step
     a.wickerShadeFight=true
@@ -177,8 +250,8 @@ local function submit(h,a,v,step,valid)
     local order=Targets.Active()
     a.validfn=function(act)
         return (not native or native(act)) and alive(v) and not Shade.Frozen(v) and order==Targets.Active()
-            and not Targets.AtFloor(h.actor.components.health)
-            and (step=="SHADE_DODGE" or not Access.Blocked(h.actor,v)) and valid()
+            and (cornered or not Targets.AtFloor(h.actor.components.health)
+                and (step=="SHADE_DODGE" or not Access.Blocked(h.actor,v))) and valid()
     end
     h.submit(a)
     return true
@@ -220,7 +293,7 @@ local function dodge(h,origin)
         end
         if radius then threats[#threats+1]={offset=offset,radius=radius,impact=impact} end
     end)
-    local best,score
+    local best,score,rough,roughScore
     for i=0,15 do
         local a=i*math.pi/8
         local dx,dz=math.cos(a),math.sin(a)
@@ -244,9 +317,18 @@ local function dodge(h,origin)
             if t>0 and (d.x-t*dx)^2+(d.z-t*dz)^2<root.r^2 then cost=cost+20 end
         end
         if (not score or cost<score) and not Keep.Contains(q) and Nav.Leg(actor,p,q,true,nil,true)
-            and Nav.Clearance(actor,q) then best,score=q,cost end
+            and Nav.Clearance(actor,q) then best,score=q,cost
+        elseif (not roughScore or cost<roughScore) and not Keep.Contains(q)
+            and TheWorld.Map:IsPassableAtPoint(q.x,0,q.z) and Nav.Clear(p,q,{ignorewalls=false}) then rough,roughScore=q,cost end
     end
-    if best then return walk(h,origin,best,"SHADE_DODGE") end
+    -- A step that left her where she was is not worth a second try there.
+    local run=h.shadeFight
+    local stuck=run and run.dodgeFrom and GetTime()-run.dodgeAt<1.2 and p:DistSq(run.dodgeFrom)<.3^2
+    best=best or rough
+    if best and not stuck then
+        if run then run.dodgeFrom,run.dodgeAt=p,GetTime() end
+        return walk(h,origin,best,"SHADE_DODGE")
+    end
 end
 
 local function wait(h,run)
@@ -272,6 +354,37 @@ local function strike(h,run,v,weapon)
     end)
 end
 
+-- Hemmed in with no step left and her blades too worn for a whole plant, she
+-- stood fourteen seconds under one vine, from 125 health to nothing (E05).
+-- The vine has 200: with nowhere to go, hit it. A plant the player protects
+-- keeps its vines, whatever it costs her.
+function Fight.Cornered(h)
+    local actor=h.actor
+    local p=actor:GetPosition()
+    local vine,score
+    Shade.VisitNearby(p,4.5,function(v)
+        if v.prefab~=HEAD or v.components.combat.target~=actor or v:HasTag("noattack")
+            or not actor.components.combat:CanTarget(v) then return end
+        local root=plant(v)
+        if Shade.Frozen(v) or Keep.ProtectsPlant(v:GetPosition()) or root and (Shade.Frozen(root) or Keep.ProtectsPlant(root:GetPosition())) then return end
+        local n=p:Dist(v:GetPosition())
+        if not score or n<score then vine,score=v,n end
+    end)
+    if not vine then return false end
+    local best=Gear.Weapon(actor,vine,Gear.Items(h),true,true,false,nil,40)
+    local weapon=best and best.weapon or actor.components.combat:GetWeapon()
+    if not weapon then return false end
+    if actor.components.combat:GetWeapon()~=weapon and not Move.Equip(h,weapon) then return false end
+    if actor.components.combat:InCooldown() then return wait(h,h.shadeFight or h) end
+    local a=BufferedAction(actor,vine,ACTIONS.ATTACK)
+    a.wickerEffect=false
+    a.wickerCombat={target=vine,weapon=weapon,onConfirmed=function() if h.shadeFight then h.shadeFight.progress=GetTime() end end}
+    local start=GetTime()
+    return submit(h,a,vine,"SHADE_CORNERED",function()
+        return actor.components.combat:GetWeapon()==weapon and GetTime()-start<1.5 and actor:IsNear(vine,5)
+    end,true)
+end
+
 function Fight.Work(h,threat)
     local actor=h.actor
     local s=TheWorld.components.wicker_survivor
@@ -292,10 +405,10 @@ function Fight.Work(h,threat)
             if not root then return false,"no accessible plant" end
         end
     end
-    local plan=kit(h,root,selected,home)
-    if not plan then return false,"no kit" end
     local now=GetTime()
     local run=h.shadeFight
+    local plan=kit(h,root,selected,home,nil,run and now-run.last<=3 and run.order==order)
+    if not plan then return false,"no kit" end
     if not run or now-run.last>3 or run.order~=order then
         run={progress=now,bodyHit=now,order=order}
         h.shadeFight=run
@@ -332,7 +445,7 @@ function Fight.Work(h,threat)
             if not bscore or n<bscore then body,bscore=v,n end
         end
     end)
-    if urgent then return dodge(h,urgent) end
+    if urgent then return dodge(h,urgent) or Fight.Cornered(h) end
     -- A second tired plant may be on the far side of one that's waking.
     -- Don't turn back across the radius before the final impact frame.
     if hold then return wait(h,run) end

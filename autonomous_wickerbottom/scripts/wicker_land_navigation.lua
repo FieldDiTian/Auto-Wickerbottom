@@ -117,6 +117,52 @@ local function footing(map,x,z,r,deck)
     return hit
 end
 
+-- The drawn shore reaches past the last land tile. She can be knocked onto
+-- it, and from there the pathfinder, which reads tiles, calls every line
+-- blocked: no strike, no way off, and a moose pecked her to death in 25 s
+-- (E05). Lines are read from where they first touch land.
+local LIP=3
+function Nav.Inland(a,b)
+    local map=TheWorld.Map
+    if not map or not map.IsAboveGroundAtPoint or map:IsAboveGroundAtPoint(a.x,0,a.z) then return a end
+    if map.GetPlatformAtPoint and map:GetPlatformAtPoint(a.x,0,a.z) then return a end
+    local dx,dz=b.x-a.x,b.z-a.z
+    local length=math.sqrt(dx*dx+dz*dz)
+    for d=.25,math.min(LIP,length),.25 do
+        local x,z=a.x+dx*d/length,a.z+dz*d/length
+        if not map:IsPassableAtPoint(x,0,z) then return a end
+        if map:IsAboveGroundAtPoint(x,0,z) then return Vector3(x,0,z) end
+    end
+    return a
+end
+
+-- A den stands on its own web and web closed every road, so the third-stage den
+-- she was sent to break had "no walkable land route": two queens came out of it
+-- (SV1). Round the den she is breaking web is ground, and so is a way that
+-- starts on it.
+Nav.WEB=20
+function Nav.OpenWeb(p,seconds) Nav.web={x=p.x,z=p.z,till=GetTime()+seconds} end
+function Nav.WebOpened(x,z)
+    local w=Nav.web
+    return w~=nil and GetTime()<w.till and (x-w.x)^2+(z-w.z)^2<=Nav.WEB^2
+end
+local function webOpen(a,b)
+    if Nav.WebOpened(a.x,a.z) or Nav.WebOpened(b.x,b.z) then return true end
+    local creep=TheWorld.GroundCreep
+    return creep and creep.OnCreep and creep:OnCreep(a.x,0,a.z) or false
+end
+
+function Nav.Clear(a,b,caps)
+    if not (caps and caps.allowocean) then a,b=Nav.Inland(a,b),Nav.Inland(b,a) end
+    if not (caps and caps.ignorecreep) and webOpen(a,b) then
+        local open={}
+        for k,v in pairs(caps or {}) do open[k]=v end
+        open.ignorecreep=true
+        caps=open
+    end
+    return TheWorld.Pathfinder:IsClear(a.x,0,a.z,b.x,0,b.z,caps or {})
+end
+
 -- A segment may start on the wrong side of the graphics overhang when the
 -- actor is already stuck. Permit only a short, passable exit onto solid land.
 function Nav.Leg(actor,a,b,checkWalls,atBank,fightingShade)
@@ -127,7 +173,7 @@ function Nav.Leg(actor,a,b,checkWalls,atBank,fightingShade)
     local length=math.sqrt(dx*dx+dz*dz)
     -- Marked and freezing ground: walk around it.
     if Keep.Blocks(a,b) or Hazard.Crossing(a.x,a.z,b.x,b.z,atBank,fightingShade) then return false end
-    if checkWalls and not TheWorld.Pathfinder:IsClear(a.x,0,a.z,b.x,0,b.z,
+    if checkWalls and not Nav.Clear(a,b,
         deck and {allowocean=true,ignorewalls=false} or fightingShade and {ignorewalls=false}
             or actor.components.locomotor.pathcaps or {}) then return false end
     if not map.IsAboveGroundAtPoint then return map:IsPassableAtPoint(b.x,0,b.z) end
@@ -138,7 +184,7 @@ function Nav.Leg(actor,a,b,checkWalls,atBank,fightingShade)
         local x,z=a.x+t*dx,a.z+t*dz
         if footing(map,x,z,r,deck) then
             grounded,centerOnGround=true,true
-        elseif grounded or i==n or t*length>1.5 or not map:IsPassableAtPoint(x,0,z) then
+        elseif grounded or i==n or t*length>LIP or not map:IsPassableAtPoint(x,0,z) then
             return false
         else
             local land=onLand(map,x,z,deck)
@@ -147,6 +193,25 @@ function Nav.Leg(actor,a,b,checkWalls,atBank,fightingShade)
         end
     end
     return true
+end
+
+-- What Nav.Leg refused, for the log.
+function Nav.Blocker(actor,a,b)
+    if Keep.Blocks(a,b) then return "kept ground" end
+    local hazard=Hazard.Crossing(a.x,a.z,b.x,b.z)
+    if hazard then return tostring(hazard) end
+    local caps=actor.components.locomotor.pathcaps or {}
+    if not Nav.Clear(a,b,caps) then
+        local function with(name)
+            local c={}
+            for k,v in pairs(caps) do c[k]=v end
+            c[name]=true
+            return Nav.Clear(a,b,c)
+        end
+        local by=with("ignorewalls") and "wall" or with("ignorecreep") and "web" or with("allowocean") and "water" or "pathfinder"
+        return string.format("%s@%.1f_%.1f",by,a.x,a.z)
+    end
+    return "footing"
 end
 
 -- No solid body (pot, chest, fire pit, wall) occupies her footprint at p.
@@ -270,6 +335,9 @@ local function search(actor,start,goals,canWalk)
     canWalk=canWalk or visible
     local gx,gz=goals[1].x,goals[1].z
     local x0,_,z0=TheWorld.Map:GetTileCenterPoint(start.x,0,start.z)
+    -- Contact rings can leave a walkable strip between tile centres. Spend
+    -- the same bounded search on half tiles only when they block this leg.
+    local stride=Hazard.Crossing(start.x,start.z,gx,gz)=="contact hazard" and TILE/2 or TILE
     local function priority(x,z,g) return g+math.sqrt((x-gx)^2+(z-gz)^2) end
     local queue,best={},{}
     local function insert(ix,iz,p,g,parent)
@@ -279,7 +347,7 @@ local function search(actor,start,goals,canWalk)
         queue[#queue+1]={x=ix,z=iz,p=p,g=g,f=priority(p.x,p.z,g),parent=parent,key=k}
     end
     for ix=-1,1 do for iz=-1,1 do
-        local p=Vector3(x0+TILE*ix,0,z0+TILE*iz)
+        local p=Vector3(x0+stride*ix,0,z0+stride*iz)
         if canWalk(actor,start,p) then insert(ix,iz,p,math.sqrt(start:DistSq(p))) end
     end end
     for _=1,LIMIT do
@@ -299,10 +367,10 @@ local function search(actor,start,goals,canWalk)
             end
             for _,dir in ipairs(dirs) do
                 local ix,iz=node.x+dir[1],node.z+dir[2]
-                local cost=node.g+TILE
+                local cost=node.g+stride
                 local k=tileKey(ix,iz)
                 if not best[k] or cost<best[k] then
-                    local p=Vector3(x0+TILE*ix,0,z0+TILE*iz)
+                    local p=Vector3(x0+stride*ix,0,z0+stride*iz)
                     if canWalk(actor,node.p,p) then insert(ix,iz,p,cost,node) end
                 end
             end
@@ -383,13 +451,15 @@ function Nav.Plan(actor,a,cache,shortOnly)
     -- Rowing aims at the water beside her own boat.
     if id:match("^ROW") and actor:GetCurrentPlatform() then return end
     local from=actor:GetPosition()
+    -- A shot from where she stands takes no road to the target's foot.
+    if a.wickerStandoff and closeEnough(from,dest,a.wickerStandoff) then return end
     -- No work or walk ends inside ground she keeps out of (the player's own
     -- move or stand-by mark opens its circle).
     if Keep.Contains(dest) then return fails(cache,from,dest,a.wickerStep or id) end
-    -- Only the Brightshade worker can cross the plant's perimeter. Keep
+    -- Only a rooted-plant fight can cross that plant's perimeter. Keep
     -- checking the shoreline, player exclusions, walls and electric fences.
     if a.wickerShadeFight then
-        if Nav.Leg(actor,from,dest,true,nil,true) then return end
+        if Nav.Leg(actor,from,dest,true,nil,a.wickerShadeFight) then return end
         return nil,NO_ROUTE
     end
     if a.wickerSpringBank then
@@ -400,8 +470,18 @@ function Nav.Plan(actor,a,cache,shortOnly)
             and Nav.Leg(actor,from,bank,true,true) then return end
         return fails(cache,from,dest,a.wickerStep or id)
     end
+    -- What she lets go at her own feet takes no step. Her pack was full in a
+    -- Brightshade's margin by the chest, the drop that would free a slot for a
+    -- meal was refused for the ground she stood on, and she starved in 36
+    -- hours with 1440 fruit in store (SV1).
+    if id=="DROP" and not target and closeEnough(from,dest,1) then return end
     if not a.wickerRetreat and not a.wickerDuelTarget then
-        local danger=Hazard.At(dest.x,dest.z)
+        -- Same margin as Stock:available: a chest is opened from its safe
+        -- side. The actuator's per-frame checks read this mark as well.
+        -- So is a loose item picked up: three warm hats lay a step inside it.
+        local tc=target~=nil and target.components
+        a.wickerBoxSide=tc and ((tc.container~=nil or tc.harvestable~=nil or id=="SMOTHER") and "box" or id=="PICKUP" and tc.inventoryitem~=nil) or nil
+        local danger=Hazard.At(dest.x,dest.z,a.wickerBoxSide)
         if danger then return nil,"unsafe destination: "..danger,dest end
     end
     local reach=id=="WALKTO" and 0 or nativeReach(actor,a,target)
@@ -416,6 +496,21 @@ function Nav.Plan(actor,a,cache,shortOnly)
     local touch=reach>0 and contact(actor,target) or 0
     if touch>0 and closeEnough(from,dest,math.max(reach,touch+.15)+.5) and Nav.Leg(actor,from,from) then return end
     if Nav.Leg(actor,from,dest) then return end
+    -- The last steps to a chest just inside a Brightshade's running margin.
+    local edge=a.wickerBoxSide and reach>0 and Hazard.At(dest.x,dest.z)~=nil
+    -- Where she would stand is what counts. Only a side from which that spot
+    -- is clear will do: from any other she walked up and turned back until
+    -- she starved beside the seeds (E05).
+    local function lastStep(at)
+        local d=math.max(.001,at:Dist(dest))
+        local p=dest+(at-dest)*(math.min(reach,d)/d)
+        local box=a.wickerBoxSide=="box"
+        return not Hazard.At(p.x,p.z,box and "contact" or true) and Nav.Leg(actor,at,p,true,a.wickerBoxSide)
+    end
+    if edge and closeEnough(from,dest,4) and lastStep(from) then
+        if a.wickerBoxSide=="box" then actor._wickerBoxStand=GetTime()+4 end
+        return
+    end
 
     local key=a.wickerStep or id
     if map.GetPlatformAtPoint then
@@ -425,9 +520,16 @@ function Nav.Plan(actor,a,cache,shortOnly)
     local fail=cache.failure
     if fail and fail.revision==Hazard.Revision() and fail.task==key and fail.expires>GetTime() and closeEnough(fail.dest,dest,1)
         and closeEnough(fail.from,from,3) then return nil,NO_ROUTE end
-    local goals=usableGoals(actor,dest,reach,target)
+    local goals=usableGoals(actor,dest,edge and math.max(reach,3.3) or reach,target)
+    if edge then
+        for i=#goals,1,-1 do if not lastStep(goals[i]) then table.remove(goals,i) end end
+    end
     if #goals==0 then return fails(cache,from,dest,key) end
-    if a.wickerRetreat or a.wickerDuelTarget then
+    -- Walking home from the heat is no flight. A Brightshade held the yard, no
+    -- way round it was ever looked for, and she stood 57 from the hearth until
+    -- the heat had all 125 of her health (SV1).
+    local settled=a.wickerRetreat and a.wickerRetreat.mode=="thermal"
+    if a.wickerRetreat and not settled or a.wickerDuelTarget and not a.wickerLongWay then
         -- Their planners rank complete threat-checked legs. A waypoint
         -- around the bay might put the actor between the chaser and the sea.
         return fails(cache,from,dest,key)
@@ -437,6 +539,19 @@ function Nav.Plan(actor,a,cache,shortOnly)
         local p=nextPoint(actor,saved.path,from)
         if p then return p end
     end
+    -- Where she stands already is no step. Three from a bundle of twigs in a
+    -- Brightshade's margin she walked to her own feet for a day and a half
+    -- (SV1). From a cleared side the native action takes the last steps.
+    for i=#goals,1,-1 do
+        if closeEnough(from,goals[i],.2) then
+            if edge then
+                if a.wickerBoxSide=="box" then actor._wickerBoxStand=GetTime()+4 end
+                return
+            end
+            table.remove(goals,i)
+        end
+    end
+    if #goals==0 then return fails(cache,from,dest,key) end
     for _,p in ipairs(goals) do
         if visible(actor,from,p) then return p end
     end

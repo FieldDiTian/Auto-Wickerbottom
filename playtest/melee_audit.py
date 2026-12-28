@@ -292,7 +292,7 @@ def audit(row, log=None, *, previous=False):
     boom = "voidcloth_boomerang"
     if boom in supplies and (supplies.count(boom) != 1 or boom not in settings.get("kit", [])):
         raise ValueError("invalid boomerang supply")
-    if forbidden(supplies, queen=queen) or settings.get("bombs") or settings.get("darts"):
+    if forbidden(supplies, queen=queen, crystal=settings.get("boss")=="mutateddeerclops") or settings.get("bombs") or settings.get("darts"):
         raise ValueError("excluded combat supplies")
     for key in ("bomb_shots", "dart_shots", "staff_shots", "bombs", "darts"):
         if result.get(key) != "0":
@@ -351,7 +351,7 @@ def audit(row, log=None, *, previous=False):
                 if not key or key in weapons or not count.isdecimal() or int(count) < 1:
                     raise ValueError("invalid weapon counts")
                 weapons[key] = int(count)
-        if forbidden(weapons, queen=queen):
+        if forbidden(weapons, queen=queen, crystal=settings.get("boss")=="mutateddeerclops"):
             raise ValueError("excluded attack weapon")
 
     pipe = "houndstooth_blowpipe"

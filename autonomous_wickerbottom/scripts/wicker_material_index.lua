@@ -80,13 +80,32 @@ local function index(h)
     return groups,tools
 end
 
+-- Which loose tools she can reach does not depend on the tree she would use
+-- them on. The wood search asked again for every tree, routes included, and
+-- one decision took a second of real time (winter day 314, SV1).
+-- A tool left lying at home counts from anywhere in the yard. She used to see
+-- it only within 16: from the plot she set out to make a new shovel, noticed the
+-- old one on arriving, and dropped the whole chore (winter days 286-289, SV1).
+local YARD=32
 function Materials.EachGroundTool(h,action,visit)
     local _,tools=index(h)
+    local home=h.materialHome and h.currentHome and h.materialHome
+    local now=GetTime()
+    local seen=h.groundTools
+    if not seen or seen.at~=now or seen.tools~=tools then
+        seen={at=now,tools=tools,reach={}}
+        h.groundTools=seen
+    end
     for _,v in ipairs(tools) do
         if v:IsValid() and v.components.tool and v.components.tool:CanDoAction(action) then
             local kind,n=pickup(h,v,v.prefab,true)
-            if kind=="material_pickup" and n>0 and Forage.SafeAt(h.actor,v:GetPosition())
-                and require("wicker_spare_gear").Ground(h,v) then visit(v) end
+            if kind=="material_pickup" and n>0 then
+                if seen.reach[v]==nil then
+                    seen.reach[v]=Forage.SafeAt(h.actor,v:GetPosition()) and require("wicker_spare_gear").Ground(h,v,
+                        home and v:GetPosition():DistSq(home)<=YARD^2 and 2*YARD or nil) or false
+                end
+                if seen.reach[v] then visit(v) end
+            end
         end
     end
 end

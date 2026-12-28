@@ -77,11 +77,27 @@ local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOn
         local e=item.components.edible
         local gain=math.min(deficit,stat=="health" and e:GetHealth(actor) or stat=="sanity" and e:GetSanity(actor) or e:GetHunger(actor))
         if gain<=0 then return end
+        -- Six petals make a parasol. She ate the flowers she had picked for her
+        -- mind, one health each, and the rain took 75 sanity a day (E05).
+        -- Ice: 2 hunger a trip, and the trip cost as much. She walked to the
+        -- ice box all day (E05).
+        if stat=="hunger" and not own and not emergency and e:GetHunger(actor)<5
+            and actor.components.hunger:GetPercent()>=Hunger.CRITICAL then return end
+        if stat=="hunger" and not emergency and require("wicker_rations").Saved(house,item,e:GetHunger(actor)) then return end
         local fresh=Kitchen.fresh(item)
         local delivered=own and house.mealToEat==item.prefab
         local harm=emergency and math.max(0,-e:GetHealth(actor)) or 0
         if rows then
-            rows[#rows+1]={item=item,held=own,gain=gain,fresh=fresh,delivered=delivered}
+            -- Fresh jerky feeds her mind as well. It went stale in the ice
+            -- box while she lived on berries and lost her sanity (E05).
+            local calm=0
+            if stat=="hunger" then
+                local mind=actor.components.sanity
+                if mind and mind.GetPercentWithPenalty and mind:GetPercentWithPenalty()<.85 and not (mind.IsLunacyMode and mind:IsLunacyMode()) then
+                    calm=2*math.max(0,e:GetSanity(actor))
+                end
+            end
+            rows[#rows+1]={item=item,held=own,gain=gain,rank=gain+calm,calms=calm>=20,fresh=fresh,delivered=delivered}
             return
         end
         if not best or harm<bestHarm or harm==bestHarm and (delivered and not held or gain>bestGain
@@ -326,6 +342,25 @@ function Meals.EatDuringPursuit(h,threat)
     return Meals.EatCarriedInDanger(h)
 end
 
+-- Forty-eight seconds by the hearth with the Deerclops on its way, at 37% and
+-- with stone fruit in the pack: she warmed herself, met it hungry, and broke
+-- off at 17% while it took the mushroom planters (SV1).
+Meals.BEFORE_RAID=.75
+function Meals.BeforeRaid(h)
+    local hunger=h.actor.components.hunger
+    if hunger:GetPercent()>=Meals.BEFORE_RAID-.1 then return false end
+    local function edible(v)
+        return v:IsValid() and v.components.edible and unlocked(v) and safeFood(h.actor,v) and not promisedToFridge(h.actor,v.prefab)
+            and not Meals.IsReady(h.actor,v) and v.components.edible:GetHunger(h.actor)>=5
+            and v.components.edible:GetHunger(h.actor)<=hunger.max-hunger.current+5
+    end
+    local best
+    for _,v in ipairs(h.actor.components.inventory:FindItems(edible)) do
+        if not best or v.components.edible:GetHunger(h.actor)>best.components.edible:GetHunger(h.actor) then best=v end
+    end
+    return best and h:inventoryAction(best,ACTIONS.EAT,function() return edible(best) end,"EAT_BEFORE_RAID") or false
+end
+
 function Meals.CampRation(h)
     local a=h.actor
     if a.components.hunger:GetPercent()>=Hunger.CRITICAL then return false end
@@ -339,6 +374,18 @@ function Meals.CampRation(h)
         end
     end
     return false
+end
+-- Four suits, three weapons and four torches filled every slot, and the chests
+-- that took gear stood in a Brightshade's reach. No food fits a full pack: she
+-- starved beside a thousand stone fruit (SV1). A spare piece waits on the
+-- ground while she eats.
+function Meals.MakeRoom(house)
+    local Storage=require("wicker_storage")
+    local slots=Storage.PickRoom(house)
+    if Storage.Jettison(house,slots) then return true end
+    local hunger=house.actor.components.hunger
+    local function hungry() return hunger:GetPercent()<Storage.SPARE_AT end
+    return hungry() and Storage.ShedGear(house,hungry,"food",slots) or false
 end
 -- Her own meal: a ready menu dish, then cook from her menu, then any other
 -- food she may eat, roasted or raw.
@@ -359,6 +406,7 @@ function Meals.Work(house)
     end
     if not harmless and require("wicker_roasting").Lessen(house) then return true end
     if starving and direct(house,"hunger",.75*hunger.max-hunger.current,false,nil,true,true) then return true end
+    if not harmless and require("wicker_stolen").PantryRun(house,house.materialHome) then return true end
     local stat,deficit=needs(actor,house)
     if not stat then return false,"no meal needed",10,"meal_pot" end
     if house.context and house.context.world then
@@ -376,6 +424,7 @@ function Meals.Work(house)
         local reclaim=partial.Observe(house,house.materialHome)
         if reclaim and partial.Work(house,reclaim) then return true end
         if hunger:GetPercent()<Hunger.CRITICAL and campServing(house) then return true end
+        if stat=="hunger" and Meals.MakeRoom(house) then return true end
         Reasons.Lead("no_usable_food",stat,{lacking=deficit,choices=#alternatives,pot=type(reason)=="string" and reason or nil})
         return false,reason or "no meal available",15,stat=="hunger" and "meal_shortage" or "meal_pot"
     end
@@ -393,6 +442,7 @@ function Meals.Work(house)
     local reclaim=partial.Observe(house,house.materialHome)
     if reclaim and partial.Work(house,reclaim) then return true end
     if stat=="hunger" and hunger:GetPercent()<Hunger.CRITICAL and (direct(house,stat,deficit,false,nil,true) or campServing(house)) then return true end
+    if stat=="hunger" and Meals.MakeRoom(house) then return true end
     Reasons.Lead("no_usable_food",stat,{lacking=deficit,pot=type(blocked)=="string" and blocked or nil})
     return false,blocked or "no meal available",15,stat=="hunger" and "meal_shortage" or "meal_pot"
 end

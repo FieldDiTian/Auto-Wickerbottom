@@ -36,6 +36,9 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
         local travel = target and target.distance or 0
         if s.holdShelter and tier<4 and not Tasks.ShelterExempt(id,target)
             and (not target or travel>2) then return skip("shelter") end
+        -- In the storm a chore out of the rod's cover waits. A fire does not.
+        if s.storm and id~="storm_cover" and (tier<4 or id=="flingomatic" and target and (target.kind=="fuel" or target.kind=="on"))
+            and require("wicker_lightning").Exposes(s.storm,require("wicker_lightning").Where(target)) then return skip("lightning") end
         local trading=Tasks.Flag(id,"trade")
         local eta = trading and seconds or seconds + travel / math.max(s.speed, 1)
         local homeward = s.homeDistance / math.max(s.speed, 1)
@@ -114,6 +117,14 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
         end
         return rank(options,active)
     end
+    -- The raid watch goes on after the giant falls. The corpse cannot wait.
+    if s.corpse and (s.corpse.kind=="burn" or not s.raid) then
+        add("burn_corpse",4,96,s.corpse.eta,"a torch","keep a fallen giant from rising again",s.corpse.reason,s.corpse)
+        if s.raid then return rank(options,active) end
+    end
+    if s.storm and s.storm.kind then
+        add("storm_cover",s.storm.kind=="leave" and 4 or 3,90,3,"walking","keep lightning off the home","lightning can strike outside the rod's cover",s.storm)
+    end
     if s.raid then
         add("giant_raid",4,99,2,"safe escape route","keep the raid away from the base",s.raid.reason,s.raid)
         if s.crisisHunger then add("emergency_ration",4,95,1,"carried food","avoid starvation","eat from pack while sheltering") end
@@ -131,7 +142,9 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
         return rank(options,active)
     end
     if s.flingomatic then
-        add("flingomatic",3,84,3,"fuel or an existing machine","protect home from summer fires",s.flingomatic.kind,s.flingomatic)
+        local rest=s.flingomatic.kind=="off"
+        local urgent=s.flingomatic.urgent
+        add("flingomatic",urgent and 4 or rest and 2 or 3,urgent and 97 or rest and 72 or 84,3,"fuel or an existing machine","protect home from summer fires",s.flingomatic.kind,s.flingomatic)
     end
     if s.treatment and not s.danger and not s.retreat then
         local p=s.treatment
@@ -139,13 +152,17 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
     end
     if s.need and not (s.need=="sanity" and s.sanityPassive) then
         local alternate=s.need=="sanity" and s.sanityRecovery and s.sanityRecovery.preferred
-        add("self_meal",(alternate or s.playerOrder and not s.commandSurvival) and 3 or 4,alternate and 50 or 80,4,"edible food or four ingredients","recover "..s.need,s.need)
+        -- At 57% hunger and 16 degrees every step toward the fire ended in a step
+        -- toward the icebox, for forty seconds and four torches. The Deerclops
+        -- came in the dark and she had no light to draw it off by (SV1).
+        local chilled=s.need=="hunger" and not s.foodUrgent and s.preparation=="exposure"
+        add("self_meal",(alternate or chilled or s.playerOrder and not s.commandSurvival) and 3 or 4,(alternate or chilled) and 50 or 80,4,"edible food or four ingredients","recover "..s.need,s.need)
     end
     -- A blocked return must not send her back out to a chest or loose gear.
     -- The return worker can still dress and light the way from her pack.
     local r=s.retreat
     if r and s.playerOrder and Tasks.Flag(r.id,"yieldsToOrder") then r=nil end
-    if s.prepare and not (r and Tasks.Flag(r.id,"preparesFromPack")) then
+    if s.prepare and not (r and (Tasks.Flag(r.id,"preparesFromPack") or r.fieldLight and not s.requiredClimate)) then
         local dawn=s.preparation=="day_torch"
         local spare=s.preparation=="provision" and not (s.hearthDeadline or s.thermalDeadline
             or s.holdNightLight or s.holdShelter or s.untilDark and s.untilDark<=8)
@@ -162,9 +179,9 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
     -- caps carried past nine camp fires down to sanity 0). Under a Guide
     -- order the old rule stands.
     local welcomeMeal=s.need=="hunger" and not s.foodUrgent and not s.playerOrder
-    if s.sanityRecovery and (not s.need or s.need=="sanity" or welcomeMeal) and not s.sanityPassive then
+    if s.sanityRecovery and (not s.need or s.need=="sanity" or s.healParked and not s.playerOrder or welcomeMeal) and not s.sanityPassive then
         local plan=s.sanityRecovery
-        add("recover_sanity",3,68,3,"time or a clothing slot","restore sanity",plan.reason,plan)
+        add("recover_sanity",plan.mild and 2 or 3,plan.mild and 74 or 68,3,"time or a clothing slot","restore sanity",plan.reason,plan)
     end
     if s.gearRepair then
         local p=s.gearRepair
@@ -183,13 +200,19 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
     end
     if s.walkingCane then
         local p=s.walkingCane
-        local urgency=p.kind=="equip" and 80 or p.kind=="pickup" and 64 or p.kind=="fetch" and 59 or 45
-        add("prepare_walking_cane",1,urgency,p.eta or 2,"hand slot or crafting materials",
+        -- Behind every other chore it waited ten days with three tusks in the
+        -- chest. The Deerclops came first: with a cane she had beaten it unhurt,
+        -- without one it wore her down from full health and killed her (SV1).
+        local craft=p.kind=="craft"
+        local urgency=p.kind=="equip" and 80 or p.kind=="pickup" and 64 or p.kind=="fetch" and 59 or 84
+        add("prepare_walking_cane",craft and 2 or 1,urgency,p.eta or 2,"hand slot or crafting materials",
             "carry a walking cane for travel",p.reason or "free hand for travel",p)
     end
     if s.forage then
         local f=s.forage
-        add("forage_supplies",f.tier or 3,f.urgency or 62,f.eta or 3,
+        -- Fruit to open at home comes before a walk for berries.
+        local stone=s.resources and s.resources.kind=="stone_fruit" and (s.resources.starving or s.resources.larder)
+        add("forage_supplies",stone and math.min(f.tier or 3,2) or f.tier or 3,f.urgency or 62,f.eta or 3,
             "time and pack space",s.home and "find food near home" or "secure personal supplies",f.reason,f)
     end
     if not s.home and s.need and s.ripe then
@@ -197,7 +220,7 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
     end
     if s.bulbExpedition and not s.orderedCaveTrip then
         local p=s.bulbExpedition
-        add("bulb_expedition",p.tripActive and 3 or 1,p.tripActive and 83 or p.urgency,p.seconds,
+        add("bulb_expedition",(p.tripActive or p.draft and p.draft.lighting) and 3 or 1,p.tripActive and 83 or p.urgency,p.seconds,
             "return light and rations","bring cave lightbulbs back to the home ice box",p.reason,p)
     elseif s.bulbClimate and not s.bulbClimate.deferGear and not s.playerOrder then
         tripSupplies[#tripSupplies+1]={id="bulb_expedition",tier=1,urgency=66,climate=s.bulbClimate}
@@ -210,7 +233,7 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
     end
     -- Frogs knock items out of her pack wherever the fight was, home or not:
     -- her spear and books come back before twigs for a torch (tier 3, 74 > 62).
-    if s.stolen then add("recover_stolen",3,74,2,"free inventory space","take back what a creature knocked loose","items knocked out of her pack in a fight lie nearby",s.stolen) end
+    if s.stolen then add("recover_stolen",3,74,2,"free inventory space","take back what a creature knocked loose",s.stolen.heap and "a broken chest still holds its contents" or "items knocked out of her pack in a fight lie nearby",s.stolen) end
     if s.home then
         if s.pen and (not s.world or s.gateTarget) then
             add("close_pen", 2, 96, 2, "gate", "secure the open pen", "gate opened by bot",s.gateTarget)
@@ -226,8 +249,12 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
         if s.plant then add("tend", 2, 72 + (s.plant.stageLeft and 16/(1+s.plant.stageLeft/20) or 0), 2, "time", "tend this growth stage", "plant needs attention", s.plant) end
         if s.ripe then add("harvest", s.need=="hunger" and s.ripe.food and 3 or (s.ripe.crop or s.ripe.staple) and 2 or 1,
             s.ripe.staple and 73 or 69,3,"inventory space","collect a ripe plant","ripe harvest",s.ripe) end
-        if s.field then
-            local field=type(s.field)=="table" and s.field or {}
+        -- A live resupply trip can still see the farm from the road.
+        -- Keep planned mounds for the return instead of alternating the
+        -- lantern and hoe whenever the expedition yields after a step.
+        local field=type(s.field)=="table" and s.field or {}
+        local trip=s.bulbExpedition
+        if s.field and not (field.action=="sow" and trip and trip.tripActive and trip.lighting) then
             local fertilizing=field.action=="fertilize" or field.action=="fertilizer_supply"
             -- A ripe crop at home is food. While hungry, picking it ranks
             -- with foraging so the crop and its seeds do not rot in the bed.
@@ -245,7 +272,11 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
             local tier=r.kind=="withdraw" and 3 or (r.penTransit or r.following or r.observeHere) and 2 or 1
             if r.kind=="crystal_ice" and r.stage~="mine" then tier=2 end
             if r.opportunity and not s.foodUrgent then tier=2 end
-            if r.kind=="feed_transplant" and r.held then tier=2 end
+            if r.kind=="feed_transplant" and (r.held or r.wildfire) then tier=2 end
+            -- Nothing else in store is edible. Below the ration planner this
+            -- waited its turn while she starved beside 262 of them (E05).
+            if r.kind=="stone_fruit" and r.starving then tier=4
+            elseif r.kind=="stone_fruit" and r.larder then tier=s.foodUrgent and 4 or 3 end
             local urgency=r.kind=="feed_transplant" and r.held and 88 or r.urgency
             -- A configured deficit competes alongside local care. The old
             -- implicit stock thresholds do not carry this authority.
@@ -257,6 +288,14 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
                 and not s.foodUrgent and not s.hearthDeadline then
                 tier,urgency=math.max(2,tier),math.max(56,urgency)
             end
+            -- With forty-five trees at hand and none of the wood left she swung an
+            -- axe fifteen times in a hundred days: picking and putting away
+            -- always came first (SV1).
+            if r.woodShort and not s.foodUrgent and not s.hearthDeadline then
+                -- A bed of ripe crops is one long task: waiting for its end she
+                -- reached the trees at dusk, every day.
+                tier,urgency=math.max(3,tier),math.max(90,urgency)
+            end
             if r.item and (s.targets and (s.targets[r.item] or 0)>have or mission>have) then
                 tier,urgency=math.max(2,tier),math.max(70,urgency)
             end
@@ -267,7 +306,7 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
         if feed and not (s.resources and s.resources.kind=="feed_transplant") then
             -- With the fertilizer already in hand, feed the plants on the
             -- spot before carrying the harvest home.
-            add("fertilize_transplant",feed.held and 2 or 1,feed.held and 88 or feed.urgency,feed.seconds or 4,
+            add("fertilize_transplant",(feed.held or feed.wildfire) and 2 or 1,feed.held and 88 or feed.urgency,feed.seconds or 4,
                 "fertilizer","maintain home resources",feed.reason,feed)
         end
         if s.fieldExpansionPlan then
@@ -275,14 +314,24 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
             add("plow_field",2,58,8,"Garden Digamajig","open a farm tile at home",
                 string.format("%d of %d farm tiles",f.have,f.want),f)
         end
+        if s.woodlotPlan then
+            local w=s.woodlotPlan
+            local bed=w.kind=="bed"
+            add("plant_trees",2,(bed or w.have<6) and 70 or 56,5,bed and "a stone fruit sprout" or "a pinecone",
+                bed and "grow food at home" or "grow firewood near home",
+                string.format(bed and "%d of %d stone fruit bushes" or "%d of %d trees near home",w.have,w.want),w)
+        end
         if s.settlePlan then
             local b=s.settlePlan
-            add("settle_base",2,66,8,"materials and permission",b.kind=="place" and "build the first base" or "make the opening kit",
+            -- Out at the boulders, the asparagus at home called her back (SV1).
+            local out=b.kind~="place" and b.kind~="craft" and s.homeDistance>60
+            add("settle_base",2,out and 106 or b.early and 98 or 66,8,"materials and permission",b.name=="lightning_rod" and "guard the chests from lightning" or b.kind=="place" and "build the first base" or "make the opening kit",
                 b.name or (b.entity and b.entity.prefab) or b.kind,b)
         end
         if s.explore then
             local e=s.explore
-            add("explore_frontier",2,44,e.eta,"daylight or light","see new ground",e.reason or "frontier",e)
+            -- One new cell 170 out, and a ripe crop at home called her back (SV1).
+            add("explore_frontier",2,e.trip and s.homeDistance>60 and 106 or e.trip and 98 or e.material and 66 or 44,e.eta,"daylight or light","see new ground",e.reason or "frontier",e)
         end
         if s.missionStep then
             local p=s.missionStep
@@ -309,8 +358,8 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
         if s.partialPot then add("recover_pot",2,70,3,"free inventory space","return my crock pot ingredients","interrupted pot still holds my ingredients",s.partialPot) end
         if s.spiderHunt then
             local p=s.spiderHunt
-            add("spider_hunt",2,p.kind=="pickup" and 64 or 52,p.kind=="craft" and 4 or 6,"a weapon and health",
-                "spider supplies for food or clothing",p.reason,p)
+            add("spider_hunt",p.going and 4 or 2,p.going and 160 or p.cull and 95 or p.errand and 75 or p.kind=="pickup" and 64 or p.stray and 66 or p.silk and 90 or 52,p.kind=="craft" and 4 or 6,"a weapon and health",
+                p.cull and "keep spiders away from the home" or p.stray and "make the trees safe to fell" or "hunt for the pantry deficit",p.reason,p)
         end
         if s.craftGoalPlan then
             local p=s.craftGoalPlan
@@ -321,6 +370,7 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
             add("dragonpie",2,66,5,"dragonfruit, stone fruit and an available pot","cook and refrigerate the dragonfruit harvest",pie.reason,pie)
         end
         if s.kitchen then add("collect_dishes", 1, 61, 4, "a finished pot of hers", "collect a finished dish for the ice box", "her finished dish is waiting in a pot") end
+        if s.cookAhead then add("cook_ahead",2,60,5,"a free pot and four ingredients","put a dish by in the ice box","cook surplus food before it rots") end
         if s.foodStorage then
             local p=s.foodStorage
             local cold=p.mode=="icebox" or p.cold or p.name=="lightbulb"
@@ -339,7 +389,7 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
                 or s.ripe or field and field.action=="harvest"
             local spaceNeeded=s.spaceNeeded
             if spaceNeeded==nil then spaceNeeded=s.capacityBlocked and not s.full end
-            local bulbBatch=s.resources and s.resources.surfaceBatch and s.resources.method=="pick"
+            local bulbBatch=s.resources and s.resources.surfaceBatch and s.resources.method=="pick" or s.thornBatch
             local blocked=p and not p.stoneStaging and p.makesRoom
                 and (spaceNeeded or not bulbBatch and (s.full or (s.packSlots or math.huge)<=2))
             if p then
@@ -400,15 +450,20 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
         -- Exploring (E06) already budgets the way back.
         if s.homeDistance>8 and not s.inExtension and not s.hounds and not (s.resources and s.resources.stayAtSite) and not s.explore and not s.keepDuskLight then add("return_home", s.homePlan and 2 or 1, s.homePlan and 84 or 20, s.homeDistance/s.speed, "return trip", "reach the hearth", "outside home") end
     end
-    if s.backpack then
+    if s.backpack and not (s.backpack.mine and s.thornBatch) then
         local kind=s.backpack.kind
         add("equip_backpack",2,(kind=="wear" or kind=="equip") and 88 or 70,2,"body slot",
             kind=="empty" and "move her things into the new backpack" or kind=="swap" and "swap to a roomier backpack" or "wear a spare backpack",
             kind or "empty backpack slot",s.backpack)
     end
     -- Lowest of the chores: pick up loose materials on the home ground.
-    if s.litter and not s.loot and not s.full then
-        add("tidy_ground",1,16,2,"inventory space","put loose materials away","loose materials on the home ground",s.litter)
+    if s.litter and (s.litter.wildfire or not s.loot) and not s.full then
+        local w=s.litter.wildfire
+        -- What the scythe cut lies where it fell. Last of all chores, it was
+        -- never picked up: 224 twigs in forty days (SV1).
+        local many=not w and #(s.localSites and s.localSites.litter or {})>=12
+        add("tidy_ground",(w or many) and 2 or 1,w and 82 or many and 64 or 16,2,"inventory space","put loose materials away",
+            w and "wildfire: clear loose tinder" or many and "gather the harvest lying at home" or "loose materials on the home ground",s.litter)
     end
     if s.loot then
         -- Collect the husks before starting another round of routine harvesting.
@@ -467,6 +522,11 @@ function Decision.MayStart(s,option)
     if s.commandVeto and Tasks.Command(s,option) then return false end
     if Tasks.Authority(s) then
         return Tasks.DuringGuide(s,option)
+    end
+    if s.wildfire and option.tier<=2 and option.id~="return_home" and Tasks.Precedence(s,option)<=0 then
+        local v=option.target
+        local p=v and (v.entity and v.entity.IsValid and v.entity:IsValid() and v.entity:GetPosition() or v.point)
+        if p and p.DistSq and s.wildfire(p) then return false end
     end
     return not (s.resources and s.resources.observeHere and option.tier==1 and option.id~="resources" and not option.continues)
 end
@@ -536,6 +596,9 @@ function Decision.Sequence(s,options,chore,momentum,now,incumbent)
     end
     for index,o in ipairs(options) do
         o.priority=Decision.Precedence(s,o)
+        -- Armed and at the den she strikes and takes its silk; a full slot or
+        -- a dish at home called her off after the first piece (SV1).
+        if o.id=="spider_hunt" and o.target and o.target.going then o.priority=math.max(3,o.priority) end
         o.rank=index
         o.deferred=nil
         if committed and o.id~=committed.id and o.priority==3 and Decision.WorkInterrupt(s,o) then

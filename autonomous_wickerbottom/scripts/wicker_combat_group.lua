@@ -17,6 +17,7 @@
 local Movement=require("wicker_combat_movement")
 local Profiles=require("wicker_combat_profiles")
 local Duel=require("wicker_combat_duel")
+local Tinder=require("wicker_combat_tinder")
 local Group={}
 
 local omit={"INLIMBO","FX","NOCLICK","playerghost"}
@@ -302,13 +303,22 @@ function Group.Estimate(actor,list,kit)
     for _,e in ipairs(list) do
         local hit=kit.hits and kit.hits[e.v] or kit.hit or 20
         local openings=math.ceil(hitsToKill(actor,e,kit)/math.max(1,e.p.hpw or 1))
-        local leak=math.max(e.p.leak or 0,.05)*(1+.25*(#list-1))
+        -- Four spider warriors priced at half a bite each took 148 (E05): in
+        -- company one opening in four is answered by somebody else.
+        local leak=math.max(e.p.leak or 0,#list>1 and .25 or .05)*(1+.25*(#list-1))
         loss=loss+hit*(.5+openings*leak)
         local seeker=e.v.components.homeseeker
         -- Its pace over a whole chase (a frog hops): the profile's chase
         -- speed where the gait is not a steady run.
         local pace=e.p.chase or e.speed
         if not (seeker and seeker.home and seeker.home:IsValid()) and pace*1.1>=mine then outruns=false end
+    end
+    -- Armor stops only what it has left. A log suit with 11 priced nine
+    -- spiders at a fifth of their bites, and they took all 125 health (E05).
+    local absorbed=kit.absorbed or 0
+    if absorbed>0 and absorbed<1 and kit.armorLeft then
+        local stopped=loss*absorbed/(1-absorbed)
+        loss=loss+math.max(0,stopped-kit.armorLeft)
     end
     return loss,outruns
 end
@@ -348,6 +358,23 @@ function Group.Surrounded(actor,list)
     return gap<2*math.pi/3
 end
 
+local function segmentDistance(a,b,c)
+    local dx,dz=b.x-a.x,b.z-a.z
+    local len2=dx*dx+dz*dz
+    local t=len2>0 and math.max(0,math.min(1,((c.x-a.x)*dx+(c.z-a.z)*dz)/len2)) or 0
+    local px,pz=a.x+dx*t-c.x,a.z+dz*t-c.z
+    return math.sqrt(px*px+pz*pz)
+end
+
+-- She had just stepped out of a crawling horror's bite and walked straight
+-- back into it to face a hound, five times over (E05).
+local function intoWindup(list,here,goal)
+    for _,e in ipairs(list) do
+        local r=e.R+MARGIN
+        if e.danger and not e.cheap and goal:Dist(e.pos)<r+.4 and segmentDistance(here,goal,e.pos)<math.min(r,here:Dist(e.pos)-.05) then return true end
+    end
+end
+
 local function stand(actor,list,c,kit)
     -- The edge of her reach around the target, on the side with the least
     -- exposure to the rest of the group.
@@ -359,7 +386,7 @@ local function stand(actor,list,c,kit)
         local angle=base+(i%2==0 and 1 or -1)*math.floor((i+1)/2)*math.pi/6
         local goal=c.pos+Vector3(math.cos(angle),0,math.sin(angle))*(kit.reach-.25)
         local s=exposure(list,goal,c)*3+goal:Dist(here)*.15
-        if (not score or s<score) and Duel.ClearLeg(actor,here,goal,burning) then best,score=goal,s end
+        if (not score or s<score) and not intoWindup(list,here,goal) and Duel.ClearLeg(actor,here,goal,burning) then best,score=goal,s end
     end
     return best
 end
@@ -373,7 +400,9 @@ function Group.Assess(h,list,kit)
     local fighting=h.group~=nil
     local open=not Group.Surrounded(actor,list)
     if health.currenthealth<=floor then return nil,"health floor" end
-    if outruns and open and not fighting and not Targets.HuntedIn(list) and health.currenthealth-loss<floor then
+    -- Once in, she leaves only a fight that would cost all she has: the
+    -- armor gives out, or more of them come than she set out to meet.
+    if outruns and open and not Targets.HuntedIn(list) and health.currenthealth-loss<(fighting and 0 or floor) then
         return nil,"estimate"
     end
     -- A fight that recruits more of them is left while she can outpace them
@@ -389,6 +418,8 @@ function Group.Assess(h,list,kit)
     -- Hit first, step after: while every windup on her leaves room for the
     -- swing and the walk out, the swing goes in (her weapon in hand, her own
     -- cooldown over); the reflex and the landed swing re-plan the step.
+    -- Bare ground first: a fire hound sets alight what it dies beside.
+    local bare=Tinder.Lead(h,list)
     local room=math.huge
     for _,e in ipairs(list) do
         if e.danger and not e.cheap and e.d<e.R+.4 then room=math.min(room,slack(e,speed)) end
@@ -397,7 +428,7 @@ function Group.Assess(h,list,kit)
         if actor.sg and actor.sg:HasStateTag("abouttoattack") and room>=swingLeft(actor)+2*FRAMES then
             return {stage="wait",why="her swing lands before the step is due",delay=FRAMES}
         end
-        if room>=swing()+2*FRAMES and combat:GetWeapon()==kit.weapon and not combat:InCooldown() then
+        if not bare and room>=swing()+2*FRAMES and Movement.Ready(actor,list[1].v,kit) and not combat:InCooldown() then
             local first=pickTarget(actor,list,kit,function(e) return strikeable(actor,list,e,kit,speed) end)
             if first then return {stage="attack",target=first.v} end
         end
@@ -433,14 +464,11 @@ function Group.Assess(h,list,kit)
     local threatened=false
     for _,e in ipairs(list) do if e.danger and not e.cheap and e.d<e.R+.4 then threatened=true end end
     if threatened then return nil,"cornered" end
-    -- Gear: instant, so any frame without a windup on her will do.
-    for _,piece in ipairs(kit.armor or {}) do
-        if not piece.components.equippable:IsEquipped() then return {stage="equip",item=piece} end
-    end
     local swinging=actor.sg~=nil and actor.sg:HasStateTag("abouttoattack")
+    if bare and not swinging then return {stage="space",point=bare,cane=held~=kit.cane and kit.cane or nil,why="lead the fire hound to bare ground"} end
     local target=pickTarget(actor,list,kit,function(e) return strikeable(actor,list,e,kit,speed) end)
     if target then
-        if actor.components.combat:GetWeapon()~=kit.weapon then return {stage="equip",item=kit.weapon} end
+        if not Movement.Ready(actor,target.v,kit) then return {stage="equip",item=kit.weapon} end
         if actor.components.combat:InCooldown() then
             return {stage="wait",why="native attack cooldown",target=target.v,
                 delay=math.min(.1,math.max(FRAMES,actor.components.combat:GetCooldown()))}
@@ -483,11 +511,22 @@ function Group.Assess(h,list,kit)
     end
     -- Keep the cane through successive approach steps. Equipping
     -- the weapon here would swap it right back on every long step.
-    if not brood and actor.components.combat:GetWeapon()~=kit.weapon and next.d>next.R+1 then return {stage="equip",item=kit.weapon} end
+    if not brood and not Movement.Ready(actor,next.v,kit) and next.d>next.R+1 then return {stage="equip",item=kit.weapon} end
     local spot=stand(actor,list,next,kit)
     if spot and spot:Dist(actor:GetPosition())>.4 then
         local cane=kit.cane and held~=kit.cane and spot:Dist(actor:GetPosition())>kit.reach+2 and kit.cane or nil
         return {stage="space",point=spot,cane=cane,target=next.v}
+    end
+    -- In place, with every hound ready and none striking, she waited on them
+    -- and they on the giant nearby: two minutes at the end of her reach, from
+    -- 8 degrees to -13 (E05). After two seconds of that she strikes first.
+    local now,hold=GetTime(),h.groupHold
+    if not hold or now-hold.seen>1 then hold={since=now};h.groupHold=hold end
+    hold.seen=now
+    local chill=next.p.deathCold and next.v.components.health.currenthealth<=(kit.damage or 34)
+    if not brood and not chill and now-hold.since>=2 and next.d<=kit.reach+.2 then
+        if not Movement.Ready(actor,next.v,kit) then return {stage="equip",item=kit.weapon} end
+        if not actor.components.combat:InCooldown() then return {stage="attack",target=next.v} end
     end
     return {stage="wait",why="holding at the edge of her reach",delay=math.max(FRAMES,math.min(.1,next.ready))}
 end
@@ -531,7 +570,19 @@ local function watch(h,list)
             if h.group~=run then return end
             for v in pairs(run.watched) do release(v) end
             if run.wake then run.wake:Cancel() run.wake=nil end
+            if run.glow then run.glow:Cancel() run.glow=nil end
             h.group=nil
+        end
+        -- By night the torch comes back to her hand between blows, as in a duel.
+        if actor.DoPeriodicTask then
+            run.glow=actor:DoPeriodicTask(FRAMES,function()
+                if h.group~=run or GetTime()-run.touched>6 or actor.components.health:IsDead() then return end
+                local foe
+                for v in pairs(run.watched) do
+                    if v:IsValid() and Movement.NightFoe(actor,v) then foe=v break end
+                end
+                if foe then Movement.Glow(h,foe,Profiles.Get(foe),run,Profiles,false) end
+            end)
         end
     end
     run.touched=GetTime()
@@ -620,12 +671,33 @@ function Group.Work(h,list,kitFor)
         end
         return false,why or "group declined"
     end
+    -- By night the torch in her hand was all she saw by. The fight asked for the
+    -- weapon, the dark for the torch, ten times a second, and a treeguard stood
+    -- over her: 70 health (SV1). She takes the light and goes.
+    if plan.stage=="equip" and plan.item==kit.weapon and TheWorld.state and TheWorld.state.isnight then
+        local dark=require("wicker_dark")
+        local hand=actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
+        if hand and hand~=plan.item and dark.WornLightSeconds(actor)>0 and dark.WornLightSeconds(actor,EQUIPSLOTS.HANDS)<=0
+            and not dark.Moonlit(actor) and not dark.FixedLightAt(actor,actor:GetPosition())
+            and not (Movement.Torch(actor) and Movement.NightFoe(actor,plan.target or list[1].v)) then
+            if h.group then h.group.close() end
+            return false,"her light is in that hand"
+        end
+    end
     local run=watch(h,list)
     if plan.stage=="attack" then
         local current=actor.GetBufferedAction and actor:GetBufferedAction()
         if current and current.action==ACTIONS.ATTACK and current.target==plan.target then
             plan={stage="wait",why="swing in progress",delay=FRAMES}
         end
+    end
+    if not Movement.LitApproach(actor,plan) then
+        plan={stage="wait",why="let the attacker enter the light",delay=FRAMES}
+    end
+    if plan.stage=="attack" then
+        local how,point=Movement.Draw(h,run,plan.target,kit)
+        if how=="walk" then plan={stage="space",point=point,target=plan.target}
+        elseif how then plan={stage="wait",why="her torch is not alight yet",delay=FRAMES} end
     end
     if plan.stage=="wait" then
         Movement.Wait(h,run,"group",plan.delay)
@@ -674,6 +746,7 @@ function Group.Work(h,list,kitFor)
         a=equipAction(h,plan.item)
         if not a then return false end
         a.wickerStep="GROUP_EQUIP"
+        if plan.item==kit.weapon then actor._wickerArming=GetTime() end
     else
         local v=plan.target
         a=BufferedAction(actor,v,ACTIONS.ATTACK)
@@ -699,13 +772,6 @@ function Group.Work(h,list,kitFor)
 end
 
 -- Distance from c to the segment a-b.
-local function segmentDistance(a,b,c)
-    local dx,dz=b.x-a.x,b.z-a.z
-    local len2=dx*dx+dz*dz
-    local t=len2>0 and math.max(0,math.min(1,((c.x-a.x)*dx+(c.z-a.z)*dz)/len2)) or 0
-    local px,pz=a.x+dx*t-c.x,a.z+dz*t-c.z
-    return math.sqrt(px*px+pz*pz)
-end
 
 -- Walk out of a crowd of kin (a frog rain) when no lane is clear of all of
 -- them: the leg that passes fewest of them closely. An idle frog takes any

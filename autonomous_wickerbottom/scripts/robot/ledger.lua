@@ -45,6 +45,11 @@ function Ledger.FirePerNight(st,season)
     return seconds(st,season,"night")+(st.fireShare or .5)*seconds(st,season,"dusk")
 end
 
+-- With no thermal stone she keeps the fire all through a winter day.
+function Ledger.FirePerDay(st,season)
+    return seconds(st,season,"night")+seconds(st,season,"dusk")+seconds(st,season,"day")
+end
+
 -- Native surface sanity drains through dusk as well as the lit night.
 -- With low=true the day starts below her recovery threshold.
 function Ledger.SanityPerDay(st,season,low)

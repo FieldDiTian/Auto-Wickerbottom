@@ -101,10 +101,25 @@ assert(not builder:DoBuild("torch"),"explicit denial still applies")
 clients[1]=p
 assert(not builder:DoBuild("shovel") and s._craftQuestion)
 say("3")
+-- An empty live server is not a development run. The offline grant
+-- never edits the player's stored decision or spends a one-shot answer.
+s.soloPlayer=nil
+s._developmentTest=true
+assert(not builder:DoBuild("torch"))
+clients[1]=nil
+assert(builder:DoBuild("torch") and builder:DoBuild("campfire"))
+assert(not policy.Blocked(h,{name="torch"}) and not policy.Waiting(h,"torch"))
+assert(s.craftPermissions.torch==3 and not s._craftQuestion)
+TheNet.IsDedicatedOfflineCluster=no
+assert(not builder:DoBuild("torch"))
+TheNet.IsDedicatedOfflineCluster=yes
+s._developmentTest=nil
+assert(not builder:DoBuild("torch"))
+s._developmentTest=true
 local saved=s:OnSave()
 local restored=require("components/wicker_survivor")(TheWorld)
 restored:OnLoad(saved)
 assert(restored.craftPermissions.eyebrellahat==1 and restored.craftPermissions.torch==3)
-assert(not restored.soloPlayer)
+assert(not restored.soloPlayer and not restored._developmentTest)
 assert(not restored._craftQuestion and not restored._craftOnce and restored.craftSerial==s.craftSerial)
 print("PASS public chat, per-product permissions, single-use receipts, timers and world save round trip")

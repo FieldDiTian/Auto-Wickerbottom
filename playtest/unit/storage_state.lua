@@ -7,6 +7,8 @@ package.loaded.wicker_resources={Stock={log=true,poop=true,rocks=true,lightbulb=
 package.loaded.wicker_farm={}
 package.loaded["prefabs/farm_plant_defs"]={PLANT_DEFS={}}
 local House=require("wicker_housework")
+-- The larder is full here: she is not about to open any stone fruit.
+require("wicker_stone_fruit").Opening=function() return 0 end
 assert(type(House.materialSources)=="function" and House.materialSources==require("wicker_materials").Visible,
     "the real house must expose ground materials and tools to the workers")
 local Storage=require("wicker_storage")
@@ -98,6 +100,7 @@ local function store(id,n,accept)
     s.components.container=box(s,n,accept)
     return s
 end
+EQUIPSLOTS=EQUIPSLOTS or {HANDS="hands",HEAD="head",BODY="body"}
 local function setup(mainSlots,bagSlots)
     local actor=obj("wickerbottom")
     actor.IsNear=function() return true end
@@ -570,4 +573,63 @@ do
     assert(carried.count==3 and existing.count==16 and not house.crystalIce)
     assert(plan().stage=="mine","resume mining only after refrigerating this load")
     print("PASS crystalizer radius, full/busy fridge, extra ice merged into a stack, counted delivery before mining")
+end
+
+-- An ice box full of rot: fresh food trades places with the smallest rot stack,
+-- which then goes to an ordinary chest.
+do
+    local house,inv=setup(3)
+    local function food(id,n) return item(id,n,{perishable={},edible={}}) end
+    local fridge,chest=store("icebox",2),store("treasurechest",3)
+    fridge.components.container:put(item("spoiled_food",20,{edible={}}))
+    fridge.components.container:put(item("spoiled_food",3,{edible={}}))
+    house.stores={fridge,chest}
+    local crop=food("asparagus",12)
+    inv:put(crop)
+    local c=fridge.components.container
+    c.open=house.actor
+    function inv:GetActiveItem() return self.active end
+    function inv:TakeActiveItemFromAllOfSlot(slot) self.active,self.slots[slot]=self.slots[slot],nil end
+    function inv:ReturnActiveItem(slot) local v=self.active;self.active=nil;self:put(v,slot) end
+    function c:SwapActiveItemWithSlot(slot)
+        local out=self.slots[slot];self.slots[slot]=nil;self:put(inv.active,slot);inv.active=out
+    end
+    local Inv=require("wicker_inventory")
+    local best,n=Inv.Destination(house,crop,12)
+    assert(best==fridge and n==12,"rot does not close the ice box to fresh food")
+    assert(Inv.Put(house,inv,1,crop,fridge,12)==12)
+    assert(c.slots[2]==crop and c.slots[1].count==20 and inv.slots[1].prefab=="spoiled_food" and not inv.active)
+    best=Inv.Destination(house,inv.slots[1],3)
+    assert(best==chest,"rot goes to an ordinary chest although the ice box has a stack of it")
+    house.stores={fridge}
+    c.numslots=3
+    assert(Inv.Destination(house,inv.slots[1],3)==fridge,"with nowhere else, the ice box still takes it")
+    print("PASS fresh food takes a cold slot from rot; rot goes to a chest")
+end
+
+-- SV1: a lamp on her head, the winter hat goes with her all the same.
+do
+    EQUIPSLOTS=EQUIPSLOTS or {HANDS="hands",HEAD="head",BODY="body"}
+    local house,inv=setup(6)
+    local function hat(id,n)
+        return item(id,nil,{equippable={equipslot=EQUIPSLOTS.HEAD},insulator={GetInsulation=function() return n,"winter" end}})
+    end
+    TheWorld.state.iswinter=true
+    local warm,muffs=hat("winterhat",120),hat("earmuffshat",60)
+    inv:put(muffs);inv:put(warm)
+    house.stores={store("treasurechest",9)}
+    local Inv=require("wicker_inventory")
+    local Use=require("wicker_item_use")
+    local keep=Use.Keep
+    Use.Keep=function() return false end
+    local function kept(hatItem)
+        local _,rows=Inv.PackSurplus(house,hatItem.prefab)
+        for _,r in ipairs(rows) do if r.item==hatItem then return r.keep==1 end end
+    end
+    assert(kept(warm) and not kept(muffs),"the warmest hat stays in her pack, the other goes home")
+    inv.equipslots[EQUIPSLOTS.HEAD]=hat("beefalohat",240)
+    assert(not kept(warm),"a warmer hat on her head leaves no need for it")
+    Use.Keep=keep
+    TheWorld.state.iswinter=false
+    print("PASS the winter hat stays with her under a lamp")
 end

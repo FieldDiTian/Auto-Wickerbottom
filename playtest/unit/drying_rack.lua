@@ -56,7 +56,15 @@ function h:atContainer(_,fn,valid,label)validate,commit=valid,fn;return valid() 
 local function observe(need)return R.Observe(h,{need=need,counts=h:counts()}) end
 local meat=item("meat",3,"meat_dried")
 bag={meat,item("monstermeat",9,"monstermeat_dried")}
-h.reserve.meat=3; assert(not observe())
+h.reserve.meat=3
+do -- monster meat is dried for the pot, and the racks fill past two pieces
+    local m=observe(); assert(m.stage=="hang" and m.source.prefab=="monstermeat")
+    slots[1],slots[2]=item("meat_dried"),item("monstermeat_dried"); hunger=.9
+    assert(R.STOCK>2 and observe().stage=="collect")
+    slots[1],slots[2]=nil,nil
+end
+h.goal.monstermeat_dried,h.goal.driedfood=0,2
+assert(not observe())
 h.reserve.meat=0; h.goal.meat_dried=0;assert(not observe());h.goal.meat_dried=nil
 local p=observe();assert(p.stage=="hang" and p.source==meat)
 assert(R.Work(h,{},p)); slots[p.slot]=item("monstermeat",1,"monstermeat_dried"); assert(not validate())

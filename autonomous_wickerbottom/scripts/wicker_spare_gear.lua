@@ -10,8 +10,22 @@ function Spare.Ground(h,item,radius)
     local actor=h.actor
     local target=item:GetPosition()
     radius=radius or 16
-    if actor:GetDistanceSqToInst(item)>radius^2 or not Route.LocalRoute(h,target,math.max(radius,24))
-        or not require("wicker_dark").WorkAccess(actor,item) then return false end
+    if actor:GetDistanceSqToInst(item)>radius^2 or not require("wicker_dark").WorkAccess(actor,item) then return false end
+    if not Route.LocalRoute(h,target,math.max(radius,24)) then
+        -- Season gear is worth a walk around: a Brightshade in the yard stood
+        -- on the straight line to every warm hat, and she fought a deerclops
+        -- without one (E05).
+        local Field=require("wicker_field_safety")
+        local Shade=require("wicker_brightshade")
+        local plant=Shade.Near(target)
+        if plant and not Shade.Near(target,true) then
+            -- Stand on its far side from the plant, in arm's reach.
+            local away=target-plant:GetPosition()
+            target=target+away*(1.2/math.max(.001,away:Length()))
+        end
+        if radius<=24 or not TheWorld.state.isday or not Field.SafePoint(actor,target)
+            or not Field.FieldRoute(actor,actor:GetPosition(),target,false) then return false end
+    end
     local start=actor:GetPosition()
     local speed=math.max(1,actor.components.locomotor:GetRunSpeed())
     local reach={}

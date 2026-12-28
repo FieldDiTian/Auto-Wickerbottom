@@ -51,15 +51,18 @@ local function heatrockTech(h,home)
 end
 local function sanityGear(h)
     if not GetValidRecipe or not h.held or not h.counts or not h.reserved then return end
-    local r=GetValidRecipe("tophat")
+    -- In winter the warm hat keeps the head, so the silk goes to the vest.
+    local n=h:counts()
+    local name=TheWorld.state.iswinter and (n.houndstooth or 0)-h:reserved("houndstooth")>=8 and "sweatervest" or "tophat"
+    local r=GetValidRecipe(name)
     if not r or require("wicker_craft_permission").Blocked(h,r) then return end
     for _,ing in ipairs(r.ingredients or {}) do
         if ing.type=="silk" then
             local counts=h:counts()
             local b=h.actor.components.builder
-            return {silk=RoundBiasedUp(ing.amount*(b and b.ingredientmod or 1)),
+            return {name=name,silk=RoundBiasedUp(ing.amount*(b and b.ingredientmod or 1)),
                 stock=math.max(0,(counts.silk or 0)-h:reserved("silk")),
-                owned=h:held("tophat")~=nil or (counts.tophat or 0)>h:reserved("tophat")}
+                owned=h:held(name)~=nil or (counts[name] or 0)>h:reserved(name)}
         end
     end
 end
@@ -70,9 +73,19 @@ local function stockHunger(h,actor)
     local Policy=require("wicker_food_policy")
     local Perish=require("wicker_perish")
     local food,total={},0
+    local Knowledge=require("wicker_knowledge")
+    local mining=ACTIONS and ACTIONS.MINE and Knowledge.FindTool
+        -- The trial observer asks with stock and nothing else of a house.
+        and (not h.available or Knowledge.FindTool(h,ACTIONS.MINE) or Knowledge.Plan(h,"pickaxe"))
     h:eachStock(function(item)
         local e=item.components.edible
-        if e and Policy.SafeFood(actor,item) then
+        -- Whole stone fruit never spoils and two in three hold a small meal.
+        if item.prefab=="rock_avocado_fruit" and mining then
+            local n=item.components.stackable and item.components.stackable:StackSize() or 1
+            local hunger=n*TUNING.CALORIES_SMALL*TUNING.ROCK_FRUIT_LOOT.RIPE_CHANCE
+            food[#food+1]={hunger=hunger,days=99}
+            total=total+hunger
+        elseif e and e.foodtype~=(FOODTYPE and FOODTYPE.SEEDS or "SEEDS") and Policy.SafeFood(actor,item) then
             local n=item.components.stackable and item.components.stackable:StackSize() or 1
             local hunger=e:GetHunger(actor)*n
             if hunger>0 then
@@ -100,13 +113,16 @@ local function fuelAndGear(h,actor)
     local fuel,cold,heat=0,false,false
     owned(h,actor,function(item)
         local f=item.components.fuel
-        if f and (f.fueltype==FUELTYPE.BURNABLE or f.fueltype=="BURNABLE") then
+        if f and require("wicker_camp_stock").HEARTH[item.prefab] and (f.fueltype==FUELTYPE.BURNABLE or f.fueltype=="BURNABLE") then
             local n=item.components.stackable and item.components.stackable:StackSize() or 1
             fuel=fuel+(f.fuelvalue or 0)*n
         end
         local ins=item.components.insulator
         if ins and ins:GetInsulation()>=Strategy.READY_INSULATION then
-            if ins:IsType(SEASONS.WINTER) then cold=true else heat=true end
+            -- One winter hat still loses a degree every five seconds. Counted as
+            -- ready for winter, it kept her from ever making a thermal stone (E05).
+            if not ins:IsType(SEASONS.WINTER) then heat=true
+            elseif ins:GetInsulation()>=TUNING.INSULATION_LARGE then cold=true end
         end
         if item.prefab=="heatrock" then cold,heat=true,true end
     end)
@@ -136,6 +152,18 @@ local function homeSources(home)
     return rows
 end
 
+-- Bushes a growth book could ripen, wild ones by the camp included.
+local function bushes(h,home)
+    local r=GetValidRecipe and GetValidRecipe("book_horticulture")
+    local b=h.actor.components.builder
+    if not r or not b or r.builder_tag and not h.actor:HasTag(r.builder_tag) then return 0 end
+    local n=0
+    for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,Strategy.HOME_REACH,{"pickable"},{"INLIMBO","burnt","barren"})) do
+        if BERRIES[v.prefab] then n=n+1 end
+    end
+    return n+#TheSim:FindEntities(home.x,0,home.z,Strategy.HOME_REACH,{"bush"},{"INLIMBO","burnt","barren","pickable"})
+end
+
 local function lengths()
     local s=TheWorld.state
     return {autumn=s.autumnlength or TUNING.AUTUMN_LENGTH,winter=s.winterlength or TUNING.WINTER_LENGTH,
@@ -146,13 +174,15 @@ function Strategy.Read(h,home)
     local actor=h.actor
     local food,stock=stockHunger(h,actor)
     local fuel,cold,heat=fuelAndGear(h,actor)
+    local held=h.counts and h:counts()
+    local basics=held and {log=held.log,cutgrass=held.cutgrass,twigs=held.twigs,flint=held.flint}
     local hunger,sanity=actor.components.hunger,actor.components.sanity
     local rate=hunger.hungerrate*(hunger.burnrate or 1)*hunger.burnratemodifiers:Get()
     return {day=cycles()+1,season=TheWorld.state.season,seasonLeft=TheWorld.state.remainingdaysinseason or 0,
         lengths=lengths(),segs=Strategy.SEGS,segTime=TUNING.SEG_TIME,
-        hungerPerDay=rate*TUNING.TOTAL_DAY_TIME,stomach=hunger.current,
+        hungerPerDay=rate*TUNING.TOTAL_DAY_TIME,stomach=hunger.current,stomachMax=hunger.max,
         sanity=sanity.current,sanityMax=sanity.max,sanityLow=.15,
-        food=food,fuel=fuel,fireShare=.5,sanityNight=TUNING.SANITY_NIGHT_LIGHT,
+        food=food,fuel=fuel,basics=basics,fireShare=.5,sanityNight=TUNING.SANITY_NIGHT_LIGHT,
         coldReady=cold,heatReady=heat,sources=homeSources(home)},stock
 end
 
@@ -263,8 +293,9 @@ function Strategy.Observe(h,s)
     f.early=Ledger.Project(st,true)
     h.strategyForecast=f
     -- S2: today's investments, against the pessimistic projection.
-    h.strategyBase=Invest.Agenda(st,f,{logFuel=TUNING.MED_FUEL,heatrockTech=heatrockTech(h,home),hat=sanityGear(h)})
+    h.strategyBase=Invest.Agenda(st,f,{logFuel=TUNING.MED_FUEL,heatrockTech=heatrockTech(h,home),hat=sanityGear(h),rain=require("wicker_rain_kit").State(h),bushes=bushes(h,home)})
     h.strategyBurn=st.hungerPerDay
+    h.strategyFuel=st.fuel
     local agenda=Strategy.Compose(h)
     print(string.format("[Wickerbot] AGENDA day %d | %s | pantry=%.0f targets=%s",
         st.day,Invest.Describe(agenda),agenda.pantry or 0,describeTargets(agenda.targets)))
@@ -281,10 +312,27 @@ function Strategy.Target(prefab)
     return t and t[prefab] or nil
 end
 
--- The agenda wants spiders hunted for monster meat (wicker_spider_hunt).
+-- A forecast alone never authorizes attacking wildlife.
 function Strategy.WantsHunt(h)
     local a=h and h.strategyAgenda
-    return a and a.hunt or false
+    if not (a and a.hunt) then return false end
+    local o=owner()
+    local site=o and o.atlas and o.atlas.settle
+    return not (site and site.stage=="scout") and Strategy.Stocking(h)
+end
+
+-- Silk and pigskin for an umbrella and its sewing kit, however full the pantry is.
+function Strategy.WantsRain(h)
+    local a=h and h.strategyAgenda
+    if not (a and a.rain and h.counts) then return false end
+    local o=owner()
+    local site=o and o.atlas and o.atlas.settle
+    if site and site.stage=="scout" then return false end
+    local needs=require("wicker_rain_kit").State(h).needs
+    for _,name in ipairs({"silk","pigskin"}) do
+        if (h:counts()[name] or 0)-h:reserved(name)<(needs[name] or 0) then return true end
+    end
+    return false
 end
 
 -- The agenda wants a thermal stone made.
@@ -306,7 +354,17 @@ function Strategy.Stocking(h)
         m={at=now,total=total}
         h.pantryMemo=m
     end
-    return m.total<a.pantry
+    -- Once the travel ration is covered, only take food already in view
+    -- and only with the coming night covered by actual portable light.
+    local survivor=owner()
+    local site=survivor and survivor.atlas and survivor.atlas.settle
+    if m.total>=a.pantry then return false end
+    if site and site.stage=="scout" and m.total>=require("wicker_foraging").TravelTarget(h.actor) then
+        local budget=require("wicker_light_budget")
+        local _,night=budget.NightWindow(h.actor)
+        return (budget.LightSupply(h.actor) or math.huge)>=night,true
+    end
+    return true
 end
 
 return Strategy

@@ -12,7 +12,7 @@ function Vector3(x,y,z)
         DistSq=function(p,q)return (p.x-q.x)^2+(p.z-q.z)^2 end,
         Dist=function(p,q)return math.sqrt(p:DistSq(q)) end}
 end
-TUNING={FARM_PANT_OVERCROWDING_MAX_PLANTS=10,NIGHT_SEGS_DEFAULT=2,TOTAL_DAY_TIME=480}
+TUNING={FARM_PLANT_DEFENDER_SEARCH_DIST=10,FARM_PANT_OVERCROWDING_MAX_PLANTS=10,NIGHT_SEGS_DEFAULT=2,TOTAL_DAY_TIME=480}
 TILE_SCALE=4
 package.loaded.wicker_dark={WorkAccess=yes}
 WORLD_TILES={FARMING_SOIL=1}; EQUIPSLOTS={HANDS="hand"}
@@ -62,6 +62,30 @@ package.loaded.wicker_emergency_observation={Signal=function()return "cold" end}
 package.loaded.wicker_beefalo_feed={}
 package.loaded.wicker_books.Emergency=noop
 local Farm=require("wicker_farm")
+-- The plot can be reached with a lantern, but the actual till point
+-- needs the hand for the hoe. Changing light can invalidate a queued swap.
+do
+    local dark=package.loaded.wicker_dark
+    local hoe={prefab="golden_farm_hoe",components={farmtiller={},inventoryitem={},equippable={IsRestricted=no}}}
+    local hand,valid,lit=nil,nil,false
+    local worker={actor={components={inventory={GetEquippedItem=function() return hand end}}},
+        eachStock=function(_,visit) visit(hoe,true) end,available=yes,reserved=zero,
+        inventoryAction=function(_,item,_,check)
+            assert(item==hoe)
+            valid=check
+            return true
+        end}
+    dark.WorkAccess=function(_,_,p,slot)
+        assert(p==home and slot==EQUIPSLOTS.HANDS)
+        return lit
+    end
+    assert(not Farm.TillPoint(worker,home,yes,"TILL_SLOT") and not valid)
+    lit=true
+    assert(Farm.TillPoint(worker,home,yes,"TILL_SLOT") and valid())
+    lit=false
+    assert(not valid())
+    dark.WorkAccess=yes
+end
 -- These scenarios swap observer results between one-second ticks; use the
 -- short spread timings so each swap is seen on the next passes.
 do local Spread=require("wicker_observe_spread") Spread.TTL,Spread.MAX_AGE,Spread.VERSION_AGE,Spread.FRESH_AGE=1,3,0,0 end
@@ -420,6 +444,28 @@ local snapshot={home=home,field=f,pen=true,speed=6,homeDistance=0,foodSeconds=40
 local rank=require("wicker_decision").Rank
 local offered=rank(snapshot,"farm")
 assert(offered[1].id=="farm" and offered[2].id=="close_pen" and offered[2].score>offered[1].score)
+do
+    local function offers(id)
+        for _,row in ipairs(rank(snapshot,"farm")) do
+            if row.id==id then return true end
+        end
+        return false
+    end
+    snapshot.field={action="sow",distance=2,urgency=76,continuing=true}
+    snapshot.bulbExpedition={tripActive=true,lighting=true,seconds=4,stage="equip_lamp"}
+    assert(offers("bulb_expedition") and not offers("farm"),"the hoe must not interrupt a lighting trip")
+    snapshot.bulbExpedition.stage="survey"
+    assert(not offers("farm"))
+    snapshot.danger="cold"
+    assert(rank(snapshot,"bulb_expedition")[1].id=="survive_cold")
+    snapshot.danger=nil
+    snapshot.field=f
+    assert(offers("farm"),"still allow harvesting")
+    snapshot.field={action="sow",distance=2}
+    snapshot.bulbExpedition=nil
+    assert(offers("farm"),"resume after the trip")
+    snapshot.field=f
+end
 snapshot.danger="cold"
 assert(rank(snapshot,"farm")[1].id=="survive_cold")
 local captured,claimed

@@ -1,8 +1,10 @@
 -- The live boss bound to the open commitment (robot/commitment), and the
 -- event listeners that watch it. A leaf: combat, encounter and the Guide
 -- read it without depending on the commitment runtime.
-local Commitment=require("robot/commitment")
 local Live={}
+-- The dawn escape can outlive the commitment. Only actors that actually
+-- met the Twins need to consult their controller during a retreat.
+Live.twinEncounters=setmetatable({},{__mode="k"})
 local bound=setmetatable({},{__mode="k"})  -- commitment -> boss entity
 local hooks=setmetatable({},{__mode="k"})  -- commitment -> listener records
 
@@ -35,7 +37,7 @@ end
 -- The script's retreat floor for the committed boss, else nil.
 function Live.Floor(v)
     if not Live.Bound(v) then return end
-    return Commitment.Floor(current())
+    return require("robot/commitment").Floor(current())
 end
 
 function Live.Get(c) return bound[c] end

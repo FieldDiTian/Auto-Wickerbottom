@@ -32,12 +32,48 @@ local function primed(actor,root)
     return cold and left<=cold
 end
 
+-- An Ice Crystaleyezer holds the plant beside it near freezing. Players keep one
+-- there on purpose: one hit of an ice staff freezes it, and the crops around it
+-- are not taken by another (user, 2026-12-28). It is never cut down.
+local WARD=6
+function Access.Kept(root)
+    local p=root:GetPosition()
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,WARD,nil,omit)) do
+        if v.prefab=="deerclopseyeball_sentryward" then return v end
+    end
+end
+
+-- Diagnostic: which of the checks in Blocked turns her away.
+function Access.Why(actor,v)
+    local root=Access.Root(v)
+    if not root then return "no_root" end
+    if Shade.Frozen(v) or Shade.Frozen(root) then return "frozen" end
+    if primed(actor,root) then return "primed" end
+    if Access.Kept(root) then return "kept" end
+    local p,from=root:GetPosition(),actor:GetPosition()
+    if Keep.ProtectsPlant(p) then return string.format("keepout at=%.1f,%.1f",p.x,p.z) end
+    local out={}
+    if not Nav.Leg(actor,from,p,true,nil,true) then out[#out+1]="no_straight_leg" end
+    local reach=actor.components.combat.attackrange+root:GetPhysicsRadius(0)
+    for i=0,15 do
+        local q=p+Vector3(reach*math.cos(i*math.pi/8),0,reach*math.sin(i*math.pi/8))
+        if Nav.Clearance(actor,q,root) then
+            out[#out+1]="stand_free="..i
+            if Nav.Itinerary and Nav.Itinerary(actor,from,q,true) then out[#out+1]="route" end
+            break
+        end
+    end
+    local nearby=TheSim:FindEntities(p.x,0,p.z,2*TUNING.LUNARTHRALL_PLANT_RANGE,walls,omit)
+    if #nearby>0 and Pen.Enclosed(root,nearby) then out[#out+1]="enclosed" end
+    return table.concat(out,",")..string.format(" at=%.0f,%.0f",p.x,p.z)
+end
+
 -- Use the same path check as the combat leg, including land, marked
 -- areas, live electric fences and walls. Only the plant radius is waived.
 function Access.Blocked(actor,v)
     if not Access.IsShade(v) then return false end
     local root=Access.Root(v)
-    if not root or Shade.Frozen(v) or Shade.Frozen(root) or primed(actor,root) then return true end
+    if not root or Shade.Frozen(v) or Shade.Frozen(root) or primed(actor,root) or Access.Kept(root) then return true end
     local p,from=root:GetPosition(),actor:GetPosition()
     if Keep.ProtectsPlant(p) or not Nav.Leg(actor,from,p,true,nil,true) then return true end
     -- A solid prop can occupy the melee stop even on a clear map leg.

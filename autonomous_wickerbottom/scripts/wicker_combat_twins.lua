@@ -7,7 +7,7 @@ local Profiles=require("wicker_combat_profiles")
 local Live=require("wicker_commitment_live")
 local Movement=require("wicker_combat_movement")
 local pairsByFight=setmetatable({},{__mode="k"})
-local encounters=setmetatable({},{__mode="k"})
+local encounters=Live.twinEncounters
 local function alive(v)
     return v and v:IsValid() and not v:IsInLimbo() and not v.components.health:IsDead()
 end

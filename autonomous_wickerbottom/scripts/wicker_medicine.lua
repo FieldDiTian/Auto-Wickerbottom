@@ -4,13 +4,16 @@ local Meals=require("wicker_meals")
 local Hunger=require("robot/homeostasis").Hunger
 local Medicine={}
 local trigger=.55
+-- Below this share of health she treats a wound even with nothing in her
+-- stomach: glands keep her alive through a hungry night (E05).
+Medicine.STARVING=.5
 local function stack(v) return v:IsValid() and (v.components.stackable and v.components.stackable:StackSize() or 1) or 0 end
 
 local function needs(actor,goal)
     local c=actor.components
     return c.health.canheal and not c.health:IsDead()
         and (goal and c.health.currenthealth<goal or not goal and c.health:GetPercentWithPenalty()<=trigger)
-        and c.hunger:GetPercent()>=Hunger.CRISIS and not actor:HasTag("playerghost")
+        and (c.hunger:GetPercent()>=Hunger.CRISIS or c.health:GetPercentWithPenalty()<Medicine.STARVING) and not actor:HasTag("playerghost")
 end
 
 local function doseFor(actor,v)
@@ -125,9 +128,13 @@ function Medicine.Plan(h,s,goal,rows)
     end
     -- Let self_meal own the entire cook/harvest/eat sequence. A job
     -- already in progress must not race a separate gland treatment.
-    if not goal and best and best.name=="spidergland" and (food or s.home and not s.hounds
+    -- A meal eaten for hunger leaves the wound: both are wanted then.
+    local hungry=s.need=="hunger"
+    -- Near death with glands in hand, they come first.
+    local dying=best and best.held and health.currenthealth<health.maxhealth*.35
+    if not goal and not hungry and not dying and best and best.name=="spidergland" and (food or s.home and not s.hounds
         and require("wicker_cooking").CanHeal(h,health:GetMaxWithPenalty()*.75-health.currenthealth,s)) then return end
-    if not goal and food and (not best or food.gain>=math.min(best.gain,toSafety) and food.distance<=best.distance+2) then return end
+    if not goal and not hungry and not dying and food and (not best or food.gain>=math.min(best.gain,toSafety) and food.distance<=best.distance+2) then return end
     if best then return best end
     if blocked then h:needRoom(blocked);return end
     if not s.home or s.hounds then return end
@@ -162,6 +169,55 @@ local function watch(actor)
             tally.gain=tally.gain+(e.newpercent-e.oldpercent)*actor.components.health.maxhealth
         end
     end)
+end
+
+-- She met every giant with no remedy in her pack: worn down to 69 health in
+-- her suit, she died to the first blow after it burst with dragon pies and
+-- jellybeans still in the chests, five fights of nine (E05). Two doses come
+-- along while the giant is still only heard.
+local RAID_DOSES=2
+function Medicine.RaidDose(actor,v)
+    local dose=doseFor(actor,v)
+    if dose then return dose>=15 and dose or nil end
+    local edible=v.components.edible
+    if not edible or not v.components.inventoryitem or not Meals.IsReady(actor,v) then return end
+    if v.prefab=="jellybean" then return 60 end
+    local n=edible:GetHealth(actor)
+    return n>=15 and n or nil
+end
+
+-- A pack comes in dozens of small bites. She met a warglet with 98 glands in
+-- the chest and died after it with 13 health and none at hand (SV1).
+local WAVE_DOSES=6
+function Medicine.PackForRaid(h,raid)
+    local actor=h.actor
+    local home=h.currentHome and h.currentHome()
+    if not raid or not raid.warning or not home then return false end
+    local dose=raid.wave and doseFor or Medicine.RaidDose
+    local function short()
+        local n=0
+        for _,v in ipairs(actor.components.inventory:FindItems(function(v) return dose(actor,v)~=nil end)) do n=n+stack(v) end
+        return n<(raid.wave and WAVE_DOSES or RAID_DOSES) and (not raid.wave or raid.wave()) and not actor.components.health:IsDead()
+    end
+    if not short() then return false end
+    local counts=h:counts()
+    local function usable(v)
+        local gain=v:IsValid() and dose(actor,v)
+        local src=gain and shelf(h,v)
+        if not src or not h:available(v) or Meals.ForPlayer(actor,v) or (counts[v.prefab] or 0)<=Spend.Hold(h,v.prefab)
+            or actor.components.inventory:CanAcceptCount(v,1)<=0 or not safeTrip(h,home,src) then return end
+        return gain,src
+    end
+    local best,score
+    h:eachStock(function(v,held)
+        if held then return end
+        local gain,src=usable(v)
+        local n=gain and math.min(gain,60)-actor:GetPosition():Dist(src:GetPosition())
+        if n and (not score or n>score) then best,score=v,n end
+    end)
+    if not best then return false end
+    local _,held=actor.components.inventory:Has(best.prefab,1)
+    return h:fetch(best.prefab,held+(raid.wave and math.min(WAVE_DOSES,stack(best)) or 1),short,function(v) return v==best end)
 end
 
 function Medicine.Work(h,s,plan,goal)

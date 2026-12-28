@@ -1,3 +1,4 @@
+GetTime=GetTime or function() return 0 end
 -- lua playtest/unit/rain_loadout.lua, from the project root.
 package.path = "autonomous_wickerbottom/scripts/?.lua;" .. package.path
 
@@ -504,3 +505,36 @@ given=item("eyebrellahat")
 assert(not validBuild(),"a queued umbrella build must yield to the actual received head cover")
 K.Plan,K.Craft,GetValidRecipe=previousPlan,previousCraft,previousRecipe
 print("PASS rain cover sources, safe loose pickup and receipt of a substitute during fetch or build")
+-- Rain in a lunar storm: goggles and rain hat took turns on her head for good.
+do
+    reset(false)
+    STORM_TYPES={NONE=0,MOONSTORM=2}
+    slots.goggles_hat="head"
+    local Season=require("wicker_season_gear")
+    local glasses,hat=item("goggles_hat"),item("eyebrellahat")
+    glasses.HasTag=function(_,t) return t=="goggles" end
+    actor.components.stormwatcher={stormlevel=1,currentstorm=STORM_TYPES.MOONSTORM}
+    assert(Season.InStorm(actor))
+    equip(glasses)
+    local wet,cold=0,30
+    local moisture,temperature=actor.components.moisture,actor.components.temperature
+    actor.components.moisture=setmetatable({GetMoisturePercent=function() return wet end},{__index=moisture})
+    local k,v=Rain.Plan(house,nil,Dark.Portable,yes)
+    assert(not (k=="equip" and v==hat),"a little rain leaves the goggles on")
+    assert(not Rain.OwnsHead(actor,hat),"and gives the head back to them")
+    wet=.6
+    k,v=Rain.Plan(house,nil,Dark.Portable,yes)
+    assert(k=="equip" and v==hat,"soaked, she covers up")
+    assert(Rain.OwnsHead(actor,hat) and not Rain.OwnsHead(actor,glasses),"and the hat stays until she is dry")
+    wet=0
+    assert(Rain.StormHead(actor,"head",hat),"a warm hat does not displace the goggles either")
+    actor.components.temperature=setmetatable({GetCurrent=function() return cold end},{__index=temperature})
+    cold=8;assert(Rain.StormHead(actor,"head",hat),"nor at 8 degrees: slow is worse than cold")
+    cold=3;assert(not Rain.StormHead(actor,"head",hat),"about to freeze, it does")
+    actor.components.temperature=temperature
+    actor.components.stormwatcher.stormlevel=0;wet=0
+    k,v=Rain.Plan(house,nil,Dark.Portable,yes)
+    assert(k=="equip" and v==hat,"outside the storm nothing changes")
+    actor.components.moisture,actor.components.stormwatcher=moisture,nil
+    print("PASS goggles and rain hat do not take turns in a wet storm")
+end

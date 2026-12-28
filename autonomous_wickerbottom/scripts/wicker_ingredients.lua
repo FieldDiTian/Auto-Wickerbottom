@@ -1,3 +1,4 @@
+local GetTime=GetTime or function() return 0 end
 local Spend=require("robot/resource_spend")
 -- Shared stock predicate, evaluated again at the chest and at the pot.
 local Oracle=require("wicker_recipe_oracle")
@@ -13,10 +14,22 @@ local function fieldPlanned()
     local o=TheWorld and TheWorld.components and TheWorld.components.wicker_survivor
     return o~=nil and o.fieldExpansion~=nil
 end
+-- With 380 seeds put by she ate one, waited a minute for hunger to fall below
+-- a twentieth again, and ate the next, until she died (E05). A big stack
+-- leaves plenty to sow. The few she has taken from it stay food for a while.
+local function spareSeed(actor,item)
+    if actor.components.hunger:GetPercent()>=Hunger.CRITICAL then return false end
+    local stack=item.components and item.components.stackable
+    local spare=actor._wickerSpareSeeds or {}
+    actor._wickerSpareSeeds=spare
+    if stack and stack:StackSize()>=12 then spare[item.prefab]=GetTime()+120 end
+    return GetTime()<(spare[item.prefab] or 0)
+end
+
 local function plantingSeed(actor,item,packing)
     local p=item.prefab
     return p~=nil and (p=="seeds" or p:sub(-6)=="_seeds") and (actor._wickerHasFarmland~=false or fieldPlanned())
-        and (packing or actor.components.hunger:GetPercent()>=Hunger.EMPTY)
+        and (packing or actor.components.hunger:GetPercent()>=Hunger.EMPTY and not spareSeed(actor,item))
 end
 Ingredients.KeepsSeed=plantingSeed
 

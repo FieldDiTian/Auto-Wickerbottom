@@ -9,8 +9,11 @@ local function needs(actor,house)
     local c = actor.components
     if c.hunger:GetPercent()<Hunger.NEED then return "hunger",.75*c.hunger.max-c.hunger.current end
     if c.health:GetPercentWithPenalty()<Health.NEED then return "health",.75*c.health:GetMaxWithPenalty()-c.health.currenthealth end
-    if c.hunger:GetPercent()<Hunger.TOPUP then return "hunger",.75*c.hunger.max-c.hunger.current end
+    -- A real sanity deficit before a top-up: always a little hungry, she let
+    -- fifty pieces of jerky lie and sat at 0 for three days (E05).
     local deficit=SanityNeed.Deficit(actor,house)
+    if deficit>0 and actor.components.sanity:GetPercentWithPenalty()<.55 then return "sanity",deficit end
+    if c.hunger:GetPercent()<Hunger.TOPUP then return "hunger",.75*c.hunger.max-c.hunger.current end
     if deficit>0 then return "sanity",deficit end
     return nil,0
 end

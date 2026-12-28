@@ -4,6 +4,19 @@ local Rack={}
 -- The input-to-product mapping and dry time are read from each live dryable.
 Rack.Food={meat_dried=true,smallmeat_dried=true,fishmeat_dried=true,fishmeat_small_dried=true,kelp_dried=true}
 
+-- She will not eat it, but the pot takes it. Raw it rots in six days: 36 of a
+-- hound wave's went to waste in spring and she starved that winter (E05).
+Rack.Pot={monstermeat_dried=true}
+-- The racks used to stop at two pieces, whatever lay rotting in the icebox.
+Rack.STOCK=40
+
+-- Sixty pieces of jerky must not keep the monster meat off the racks.
+local function kin(rows,pot)
+    local n=0
+    for id,k in pairs(rows) do if (Rack.Pot[id]==true)==pot then n=n+k end end
+    return n
+end
+
 local function size(item)
     return item.components.stackable and item.components.stackable:StackSize() or 1
 end
@@ -11,10 +24,11 @@ end
 local function product(item)
     local dry=item.components.dryable
     local id=dry and dry:GetProduct()
-    if id and Rack.Food[id] and dry:GetDryTime() and dry:GetDryTime()>0 then return id end
+    if id and (Rack.Food[id] or Rack.Pot[id]) and dry:GetDryTime() and dry:GetDryTime()>0 then return id end
 end
 
 local function ready(actor,item)
+    if Rack.Pot[item.prefab] then return true end
     return Rack.Food[item.prefab] and require("wicker_food_policy").SafeFood(actor,item)
         and item.components.edible:GetHunger(actor)>0
 end
@@ -35,7 +49,7 @@ local function keep(h,counts,item)
 end
 
 local function supplies(h)
-    local finished,pending,raw,total={},{},{},0
+    local finished,pending,raw={},{},{}
     local racks={}
     for _,v in ipairs(h.nearby or {}) do
         if usable(v) then
@@ -44,7 +58,7 @@ local function supplies(h)
             for slot=1,c:GetNumSlots() do
                 local item=c:GetItemInSlot(slot)
                 local id=item and (product(item) or ready(h.actor,item) and item.prefab)
-                if id then pending[id]=(pending[id] or 0)+1; total=total+1 end
+                if id then pending[id]=(pending[id] or 0)+1 end
             end
         end
     end
@@ -54,23 +68,23 @@ local function supplies(h)
             if not ii or ii.islockedinslot or not h:available(item) then return end
             if ready(h.actor,item) then
                 finished[item.prefab]=(finished[item.prefab] or 0)+size(item)
-                total=total+size(item)
             elseif product(item) then
                 raw[#raw+1]={item=item,held=held}
             end
         end)
     end
-    return racks,finished,pending,raw,total
+    return racks,finished,pending,raw
 end
 
-local function wanted(h,id,finished,pending,total)
+local function wanted(h,id,finished,pending)
     local specific=h:target(id,nil)
     if specific~=nil then return (finished[id] or 0)+(pending[id] or 0)<specific end
-    return total<h:target("driedfood",2)
+    local pot=Rack.Pot[id]==true
+    return kin(finished,pot)+kin(pending,pot)<(pot and Rack.STOCK or h:target("driedfood",Rack.STOCK))
 end
 
 function Rack.Observe(h,s,rows)
-    local racks,finished,pending,raw,total=supplies(h)
+    local racks,finished,pending,raw=supplies(h)
     local inv=h.actor.components.inventory
     local best,score
     for _,v in ipairs(racks) do
@@ -91,7 +105,7 @@ function Rack.Observe(h,s,rows)
                     for _,row in ipairs(raw) do
                         local food=row.item
                         local id=product(food)
-                        if wanted(h,id,finished,pending,total) and (s.counts[food.prefab] or 0)>keep(h,s.counts,food)
+                        if wanted(h,id,finished,pending) and (s.counts[food.prefab] or 0)>keep(h,s.counts,food)
                             and c:CanTakeItemInSlot(food,slot) and (row.held or inv:CanAcceptCount(food,1)>0) then
                             local fresh=food.components.perishable and food.components.perishable:GetPercent() or 1
                             local days=food.components.dryable:GetDryTime()/TUNING.TOTAL_DAY_TIME
@@ -134,8 +148,8 @@ function Rack.Work(h,s,plan)
             or not c:CanTakeItemInSlot(item,plan.slot) or product(item)~=plan.product then return false end
         local counts=h:counts()
         if (counts[plan.item] or 0)<=keep(h,counts,item) then return false end
-        local _,finished,pending,_,total=supplies(h)
-        return wanted(h,plan.product,finished,pending,total)
+        local _,finished,pending=supplies(h)
+        return wanted(h,plan.product,finished,pending)
     end
     if plan.stage=="fetch" then
         local store=item.components.inventoryitem.owner

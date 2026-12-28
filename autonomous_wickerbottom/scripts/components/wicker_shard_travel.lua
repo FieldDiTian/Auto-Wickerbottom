@@ -5,6 +5,16 @@ local TRANSFER="autonomous_wickerbottom/player/1"
 local function here() return tostring(TheShard:GetShardId()) end
 local function cave(inst) return inst:HasTag("cave") end
 local function sid(inst) return inst.meta.session_identifier end
+-- The engine hands on the messages of one sender's tick per frame. At sixteen
+-- times speed an empty cave ran three times as fast as the surface and sent five
+-- presence messages a second: they queued up, each trip home waited longer (24
+-- seconds, then over 45) and she was in neither world (SV1, days 217 and 283).
+-- So the messages that repeat are also paced by the clock on the wall, and a
+-- neighbour heard from within five seconds of it is there, at any speed.
+local HELLO_WALL,RESEND_WALL,FRESH,FRESH_WALL=1,5,14,5
+local function fresh(peer)
+    return GetTime()-peer.at<=FRESH or peer.wall~=nil and os.time()-peer.wall<=FRESH_WALL
+end
 
 local Travel=Class(function(self,inst)
     self.inst=inst
@@ -67,7 +77,7 @@ function Travel:MissingResident()
     if self.durable<self.epoch then return false end
     for id in pairs(self.knownShards) do
         local peer=self.peers[id]
-        if id~=here() and (not Shard_IsWorldAvailable(id) or not peer or GetTime()-peer.at>14
+        if id~=here() and (not Shard_IsWorldAvailable(id) or not peer or not fresh(peer)
             or peer.clearProbe~=self.lossProbe) then return false end
     end
     return true
@@ -248,7 +258,7 @@ end
 
 function Travel:Peer(id)
     local p=self.peers[tostring(id)]
-    if p and GetTime()-p.at<=14 and Shard_IsWorldAvailable(tostring(id)) and
+    if p and fresh(p) and Shard_IsWorldAvailable(tostring(id)) and
         (cave(self.inst) and tostring(id)==SHARDID.MASTER and not p.cave or
         not cave(self.inst) and Shard_IsMaster() and p.cave) then return p end
 end
@@ -340,7 +350,7 @@ function Travel:Hear(id,session,isCave,epoch,owner,ports,summoned,x,z,recallId,d
     if checking and self.initialReady and self.durable>=self.epoch and self.epoch<=epoch and not self:OwnsPlayer() then
         reply=occupied(self) and "!"..probe or probe
     end
-    self.peers[id]={at=GetTime(),session=session,cave=isCave,portals=links,clearProbe=clearProbe,reply=reply,
+    self.peers[id]={at=GetTime(),wall=os.time(),session=session,cave=isCave,portals=links,clearProbe=clearProbe,reply=reply,
         probe=checking and probe or nil}
     if type(recallId)=="number" and destination==sid(self.inst) and owner==self.owner and epoch==self.epoch and self:Peer(id) then
         if cave(self.inst) and self:OwnsPlayer() and self.arrival and self.arrival.sessionid==session
@@ -374,8 +384,9 @@ function Travel:Hear(id,session,isCave,epoch,owner,ports,summoned,x,z,recallId,d
         end
     end
     local out=self.outbox
+    -- A neighbour already past this number took the parcel and moved on.
     if out and id==out.to and session==out.destSession and epoch>=out.epoch and
-        (owner==id or out.vacated and type(vacancy)=="number" and vacancy>=out.epoch) then
+        (owner==id or epoch>out.epoch or out.vacated and type(vacancy)=="number" and vacancy>=out.epoch) then
         self.outbox=nil
     end
 end
@@ -448,7 +459,17 @@ function Travel:UsePortal(actor,portal,trip)
     return true
 end
 
+-- The bus sends the whole parcel back as its receipt. The sender needs only
+-- the number, and a parcel-sized receipt is what got lost.
 function Travel:Receive(payload)
+    local d=payload.data
+    if type(d)=="table" and d.received then return true end
+    local done=self:Unpack(payload)
+    if done and type(d)=="table" then payload.data={epoch=d.epoch,received=true} end
+    return done
+end
+
+function Travel:Unpack(payload)
     local d=payload.data
     if not d or type(d.epoch)~="number" then return false end
     local origin=tostring(payload.originshardid)
@@ -494,6 +515,37 @@ function Travel:Receive(payload)
     self:Land()
     self:RequestCheckpoint()
     return false
+end
+
+local PIECE=1000
+function Travel:Mail(row)
+    if not self.sendPiece then return end
+    local text=DataDumper(row,nil,true)
+    local n=math.ceil(#text/PIECE)
+    for i=1,n do self.sendPiece(row.receivershardid,row.uniqueid,i,n,text:sub((i-1)*PIECE+1,i*PIECE)) end
+end
+
+-- Handled exactly as the engine's own message: its transfer number still
+-- makes sure that she arrives once.
+function Travel:Delivered(sender,id,i,n,piece)
+    sender=tostring(sender)
+    if type(id)~="number" or type(i)~="number" or type(n)~="number" or type(piece)~="string"
+        or n>200 or i<1 or i>n then return end
+    local mail=self.mail
+    if not mail or mail.sender~=sender or mail.id~=id or mail.n~=n then
+        mail={sender=sender,id=id,n=n,pieces={}}
+        self.mail=mail
+    end
+    mail.pieces[i]=piece
+    for k=1,n do if not mail.pieces[k] then return end end
+    self.mail=nil
+    local ok,row=RunInSandboxSafe(table.concat(mail.pieces))
+    local bus=self.inst.components.shardtransactionsteps
+    if ok and bus and type(row)=="table" and row.transactiontype==TRANSFER and row.originshardid==sender
+        and row.receivershardid==here() then
+        print("[Wickerbot] SHARD delivered",row.data and row.data.epoch,sender,here(),id)
+        bus:OnShardTransactionSteps(row)
+    end
 end
 
 function Travel:Land()
@@ -558,9 +610,33 @@ function Travel:Poll()
     if out.vacated and not out.destSession then out.destSession=peer.session end
     if peer.session~=out.destSession then return end
     local bus=self.inst.components.shardtransactionsteps
+    local atlas=require("robot/atlas")
+    out.atlas=atlas.Pack(out.atlas)
     local rows=bus:GetShardTransactions(out.to)
     for _,row in pairs(rows) do
-        if type(row)=="table" and row.transactiontype==TRANSFER and row.data and row.data.epoch==out.epoch then return end
+        if type(row)=="table" and row.transactiontype==TRANSFER and row.data and row.data.epoch==out.epoch then
+            -- A previous build may have saved an oversized INITIATE. Reuse
+            -- its native transaction ID once, never allocate another actor.
+            local old=row.data.atlas
+            if old and not old.rows and row.originshardid==here() and row.receivershardid==out.to
+                and row.data.destSession==peer.session and row.status==SHARDTRANSACTIONSTEPS.INITIATE then
+                row.data.atlas=atlas.Pack(old)
+                bus:OnShardTransactionSteps(row)
+                self.sentAt=GetTime()
+            elseif row.originshardid==here() and row.status==SHARDTRANSACTIONSTEPS.INITIATE
+                and GetTime()-(self.sentAt or 0)>=10 and os.time()-(self.mailWall or 0)>=RESEND_WALL then
+                -- The engine sends a transfer once per connection. A lost
+                -- message left her in neither world for good (E05). The bus
+                -- keeps one ID per transfer, so a repeat cannot copy her.
+                -- Repeats on the same channel all went missing too, 71 in a
+                -- row on both sides, while the presence messages came
+                -- through (SV1, day 410). They go that way, in pieces.
+                self.sentAt,self.mailWall=GetTime(),os.time()
+                print("[Wickerbot] SHARD resend",out.epoch,here(),out.to,row.uniqueid)
+                self:Mail(row)
+            end
+            return
+        end
     end
     if not self.sentAt or GetTime()-self.sentAt>=10 then
         self.sentAt=GetTime()
@@ -568,7 +644,8 @@ function Travel:Poll()
     end
 end
 
-function Travel:Start(spawn,sendHello,onDismiss,onSummonResult,onGroundBurn)
+function Travel:Start(spawn,sendHello,onDismiss,onSummonResult,onGroundBurn,sendPiece)
+    self.sendPiece=sendPiece
     self.spawn,self.sendHello,self.onDismiss,self.onSummonResult=spawn,sendHello,onDismiss,onSummonResult
     self.onGroundBurn=onGroundBurn
     if not self.inst.components.shardtransactionsteps then return end
@@ -602,7 +679,12 @@ function Travel:Start(spawn,sendHello,onDismiss,onSummonResult,onGroundBurn)
     self.inst:ListenForEvent("onremove",function()
         if ShardGameIndex.SaveCurrent==save then ShardGameIndex.SaveCurrent=original end
     end)
-    self.inst:DoPeriodicTask(3,function() self:Hello() end,0)
+    self.inst:DoPeriodicTask(3,function()
+        local wall=os.time()
+        if self.helloWall and wall>=self.helloWall and wall-self.helloWall<HELLO_WALL then return end
+        self.helloWall=wall
+        self:Hello()
+    end,0)
     self.inst:DoPeriodicTask(.5,function() self:Poll() end,0)
 end
 

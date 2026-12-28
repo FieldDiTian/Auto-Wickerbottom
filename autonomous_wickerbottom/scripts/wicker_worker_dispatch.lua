@@ -1,3 +1,4 @@
+local Autonomy=require("wicker_autonomy")
 -- Worker catalog: the execution facts of every scheduled task, one entry per
 -- task. Policy facts (precedence, Guide admission, interruption, wake
 -- signatures) live in robot/tasks under the same IDs.
@@ -11,6 +12,7 @@
 -- worker's own result or the planner's observed goal.
 local Survival = require("wicker_survival")
 local Response = require("wicker_combat_response")
+local Defense = require("wicker_raid_response")
 local Retreat = require("wicker_retreat")
 local Meals = require("wicker_meals")
 local Rations = require("wicker_rations")
@@ -37,6 +39,10 @@ local function def(id,spec) workers[id]=spec end
 ---------------------------------------------------------------- Shared runners
 -- Any survive_<danger> without its own entry.
 local function emergency(h,_,s)
+    -- Whichever step answers, once frozen she warms through. Soaked at home the
+    -- fire step answered first and this was never set: up to half a degree,
+    -- back to the pot, below zero again, for two minutes and 47 health (SV1).
+    if s.danger=="cold" and s.home and not s.raid and Survival.UseFuel then h.rewarming=true end
     local warmth=s.danger=="cold" and Survival.FieldWarmth(h,s.home,s.raid)
     if warmth then return warmth end
     local acted,reason,delay,signal=Survival.Emergency(h,s.danger,s.threat,s.home)
@@ -48,19 +54,56 @@ end
 
 local function raid(h,option,s)
     local actor=h.actor
+    -- Body heat comes before every way of fighting it. The home defence has its
+    -- own road to the duel and fought on from 20 degrees down to 8 (E05).
+    local boss=s.raid.boss
+    if boss and boss:IsValid() and Response.ColdBreak(actor,boss) then
+        local left,because,pause,wake=Response.Shake(h,boss)
+        if left or wake then return left,because,pause,wake end
+    end
+    if not s.danger and (Defense.AfterFight(h,s.raid) or Survival.RaidKit(h,s.raid) or Survival.RaidGoggles(h,s.raid) or Survival.RaidFuel(h,s.raid)) then return true end
     if Survival.RaidLight(h,s.raid) then return true end
+    if not s.danger and (Survival.PackRaidTorch(h,s.raid) or require("wicker_medicine").PackForRaid(h,s.raid)) then return true end
+    if not s.danger or s.danger=="pursuit" and s.threat==s.raid.boss then
+        local acted,why,delay,signal=Defense.Draw(h,s.raid)
+        if acted or signal then return acted,why,delay,signal end
+    end
     if not s.danger and actor.components.hunger:GetPercent()<Hunger.LOW and
         (not s.raid.boss or not s.raid.boss:IsValid() or not actor:IsNear(s.raid.boss,20))
         and Meals.EatCarriedInDanger(h) then return true end
-    local warmth=s.danger~="pursuit" and Survival.FieldWarmth(h,s.home,s.raid)
+    if not s.danger and Defense.Prepare(h,s.raid) then return true end
+    if s.raid.tarry and not s.danger and Meals.BeforeRaid(h) then return true end
+    if s.raid.tarry and not s.danger and actor.components.temperature then
+        local moved,resting=require("wicker_climate").SeekSource(h,s.home,"cold",function()
+            return actor.components.temperature:GetCurrent()<60
+        end,require("wicker_fire_fuel").UseFuel)
+        if moved then return true end
+        if resting then return false,"warming up before the giant comes",1,"retreat" end
+    end
+    if not s.danger and Defense.Illuminate(h,s.raid) then return true end
+    if not s.danger and s.raid.choice=="solo" and s.raid.kind=="deerclops" then
+        local acted,why,delay,signal=Survival.RaidPost(h,s.raid)
+        if acted or signal then return acted,why,delay,signal end
+    end
+    local warmth=not s.raid.site and s.danger~="pursuit" and Survival.FieldWarmth(h,s.home,s.raid)
     if warmth then return warmth end
+    if not s.danger then
+        if s.raid.choice=="follow" then return Defense.Join(h,s.raid) end
+        if s.raid.choice=="solo" and s.raid.boss then
+            local acted,why,delay,signal=Defense.Engage(h,s.raid)
+            if acted or signal then return acted,why,delay,signal end
+        end
+    end
     -- A giant asleep at the hearth can outlast her travel food (E05).
     if not s.danger and option.id=="giant_raid" and require("wicker_raid_food").Work(h,s.raid) then return true end
     -- A profiled boss that hunts her (bearger, dragonfly) is a duel when her
     -- kit allows it: the duel declines on its own estimate, and a declined
     -- duel falls through to the raid retreat below.
+    if s.raid and s.raid.boss and require("wicker_treeguard").Is(s.raid.boss) and require("wicker_treeguard").Calm(h) then return true end
     do
-        local acted,why,delay,signal=Response.Beside(h)
+        local acted,why,delay,signal=Response.QueenLead(h)
+        if acted or signal then return acted,why,delay,signal end
+        acted,why,delay,signal=Response.Beside(h)
         if acted or signal then return acted,why,delay,signal end
     end
     if option.id=="survive_pursuit" then
@@ -74,7 +117,22 @@ local function raid(h,option,s)
     return acted,why,delay,signal
 end
 
-local function retreat(h,_,s) return Retreat.Work(h,s.retreat,Survival.RaidSupplies,Survival.ReturnGear) end
+local function retreat(h,_,s)
+    if s.retreat and s.retreat.choice=="follow" then return Defense.Join(h,s.retreat) end
+    local shelter=s.retreat and s.retreat.id=="hound_shelter" and s.retreat
+    if s.retreat and (shelter or s.retreat.id=="retreat_recover") and not s.danger and not s.raid then
+        local function safe()
+            local a=h.actor
+            local owner=TheWorld.components.wicker_survivor
+            local target=a.components.combat.target
+            return not (owner.playerOrder or owner.moveOrder or owner.follow or owner.standby)
+                and (not target or not target:IsValid() or target.components.health and target.components.health:IsDead())
+                and require("wicker_field_safety").SafePoint(a,a:GetPosition())
+        end
+        if Defense.PackWeapon(h,safe,shelter) then return true end
+    end
+    return Retreat.Work(h,s.retreat,Survival.RaidSupplies,Survival.ReturnGear)
+end
 local function trade(h,option,s) return Trade.Work(h,s,option.target) end
 local function farm(h,_,s) return Farm.Work(h,s.home,s.field) end
 local function resources(h,option,s) return Resources.Work(h,s,option.target) end
@@ -162,6 +220,14 @@ def("harvest",{completedBy="PICK",run=function(h,option,s)
             or s.need=="hunger" and option.target.food
             or (h:counts()[product] or 0)<BookHarvest.Goal(h,product))
     end
+    local Thorns=require("wicker_thorns")
+    local shade=option.target.frost
+    if shade and shade:IsValid() then
+        local Frost=require("wicker_frost_harvest")
+        if Frost.Left(shade)<=0 then return Frost.Freeze(h,shade,v) end
+        return Frost.Reap(h,shade,v,function() return stillWanted() and Frost.Left(shade)>1 end)
+    end
+    if Thorns.Sharp(v) then return Thorns.Work(h,v,stillWanted) end
     -- Bring fertilizer for plants this round leaves barren, once per
     -- round, so feeding them needs no second trip home.
     if s.home and (option.target.garden or option.target.orchard)
@@ -194,7 +260,8 @@ def("tidy_ground",{run=function(h,option)
     h.tidiedLitter[v.prefab]=true
     return h:pickup(v,function()
         local item=v:IsValid() and v.components.inventoryitem
-        return item and not item.owner and item.canbepickedup and Storage.Destination(h,v,1)~=nil
+        return item and not item.owner and item.canbepickedup and (option.target.wildfire and require("wicker_garden").FertilizerSet[v.prefab]
+            or Storage.Destination(h,v,1)~=nil)
     end)
 end})
 def("store",{completedBy="RUMMAGE",
@@ -207,12 +274,20 @@ def("care_beefalo",{run=function(h,option,s) return require("wicker_beefalo_care
             or label=="DISMOUNT_HOME_BEEFALO" and action.wickerRideAdvanced==true
     end})
 def("close_pen",{completedBy="ACTIVATE",run=function(h) return Feed.CloseGate(h) end})
-def("recover_stolen",{completedBy="PICKUP",run=function(h,option) return require("wicker_stolen").Work(h,option.target) end})
+def("recover_stolen",{achieved=function(action,label,native)
+    return native=="PICKUP" or label=="RUMMAGE_BROKEN_CHEST" and action.wickerEffect==true
+end,run=function(h,option) return require("wicker_stolen").Work(h,option.target) end})
+def("burn_corpse",{run=function(h,option,s) return require("wicker_corpse_fire").Work(h,s,option.target) end,
+    achieved=function(action,label) return label=="BURN_CORPSE" and action.wickerEffect==true end})
+def("storm_cover",{run=function(h,option) return require("wicker_lightning").Shelter(h,option.target) end,
+    achieved=function(_,label) return label=="ROD_COVER" end})
 def("recover_pot",{run=function(h,option) return require("wicker_partial_pot").Work(h,option.target) end,
     achieved=function(action,label)
         return label=="RETURN_OWN_POT_INGREDIENTS" and action.wickerEffect==true and action.wickerPotReturned==true
     end})
 def("collect_dishes",{completedBy="HARVEST",run=function(h) return require("wicker_cooking").CollectLeftovers(h) end})
+def("cook_ahead",{achieved=function(_,label) return label=="COOK_AHEAD" end,
+    run=function(h,_,s) return require("wicker_cooking").WorkAhead(h,s) end})
 def("craft_goal",{achieved=function(action,_,native)
     local bill=action.wickerResourceBill
     return native=="BUILD" and action.wickerBuilt and bill and bill.product==action.wickerExpectedProduct
@@ -240,14 +315,18 @@ def("resources",{run=resources,
             (action.wickerStep and action.wickerStep:match("^STORE_")~=nil)
     end})
 def("plow_field",{run=function(h,option) return require("wicker_field_expand").Work(h,option.target) end})
+def("plant_trees",{run=function(h,option) return require("wicker_woodlot").Work(h,option.target) end})
 def("settle_base",{achieved=function(action,_,native)
     -- The kit and intermediates have their own build events.
     return native=="BUILD" and action.wickerBuilt and action.wickerPlacement
 end,run=function(h,option) return require("wicker_settle").Work(h,option.target) end})
-def("explore_frontier",{run=function(h,option) return require("wicker_explore").Work(h,option.target) end})
+def("explore_frontier",{run=function(h,option,s) return require("wicker_explore").Work(h,option.target,s) end})
 -- E11: a mission step ends on its own confirmed action; the walk to a
 -- remembered place and the fetch from a store are approach steps.
-def("mission_step",{run=function(h,option) return require("wicker_mission_steps").Work(h,option.target) end,
+def("mission_step",{run=function(h,option)
+        if not Autonomy.Work then return false,"autonomous missions disabled" end
+        return Autonomy.Work(h,option.target)
+    end,
     achieved=function(action,label)
         return label~=nil and label:match("^STEP_")~=nil and label~="STEP_WALK" and action.wickerEffect==true
     end})

@@ -142,6 +142,9 @@ class BossSuiteTests(unittest.TestCase):
             self.assertNotIn("blowdart",str(cfg))
             for name in ("gunpowder","mitegland","bomb_lunarplant","firegland","boomerang","firestaff","icestaff","staff_lunarplant","staff_tornado","slingshot"):
                 supplies = [*cfg.get("kit", []), *cfg.get("books", []), *cfg.get("worn", []), *cfg.get("food", {})]
+                if name=="firestaff" and cfg.get("boss")=="mutateddeerclops":
+                    self.assertEqual(supplies.count(name),1)
+                    continue
                 self.assertNotIn(name, supplies)
                 if cfg.get("boss") != "charlie_boss":
                     self.assertNotIn("voidcloth_boomerang", supplies)

@@ -177,6 +177,123 @@ actor.components.moisture.GetWaterproofness=function() return 0 end
 assert(not action.validfn(),"stop the search when rain exposure threatens the return")
 actor.components.temperature,actor.components.moisture=nil,nil
 reset();world={};need=nil;assert(not observe(),"an established home with no personal food deficit does not forage")
+house.strategyAgenda={pantry=225,foodAlert=true}
+house.eachStock=function() end
+plan=assert(observe(),"a measured pantry deficit needs a safe local search after visible food is exhausted")
+assert(plan.kind=="explore" and plan.tier==2 and plan.point:Dist(base)<=48)
+assert(Forage.Work(house,nil,plan) and action.validfn())
+house.strategyAgenda=nil
+assert(not action.validfn(),"cancel the walk when the deficit is gone")
+house.strategyAgenda={pantry=225,foodAlert=true}
+local roomForStack=false
+function inv:FindItem(fn)
+    local stack={prefab="carrot",components={stackable={},inventoryitem={}}}
+    if fn(stack) then return stack end
+end
+local accept=inv.CanAcceptCount
+function inv:CanAcceptCount(item,n)
+    return roomForStack and item.prefab=="carrot" and 1 or accept(self,item,n)
+end
+function house:freeSlots() return space and 1 or 0 end
+space=false;assert(not observe(),"no blind search with a full pack and no stack space")
+roomForStack=true
+plan=assert(observe(),"a partial carrot stack can still accept a harvest with no free slots")
+assert(plan.kind=="explore" and Forage.Work(house,nil,plan) and action.validfn())
+roomForStack=false
+assert(not action.validfn(),"cancel the search when the last usable stack fills")
+inv.CanAcceptCount,inv.FindItem,house.freeSlots=accept,nil,nil
+space=true;hunger.current=1;assert(not observe(),"never finance a return with unseen food")
+house.strategyAgenda,house.eachStock,house.pantryMemo=nil,nil,nil
+reset()
+do
+    local strategy=require("wicker_strategy")
+    local stage={stage="scout"}
+    TheWorld.components.wicker_survivor={atlas={settle=stage}}
+    house.eachStock=function() end
+    house.strategyAgenda={pantry=360}
+    house.pantryMemo={at=clock,total=60}
+    local budget=package.loaded.wicker_light_budget
+    local light=0
+    budget.LightSupply=function() return light end
+    need=nil
+    local near=bush(6)
+    assert(not strategy.Stocking(house),"protect a scout's light before optional gathering")
+    light=daylight
+    local carried=assert(observe(),"with a night of light, bring in food passed while scouting")
+    assert(carried.entity==near and Forage.Work(house,nil,carried) and action.valid())
+    light=0
+    assert(not action.valid(),"recheck night cover before a discretionary harvest")
+    light=daylight
+    near.valid=false
+    assert(not observe(),"a provisioned scout must not search blindly for more food")
+    budget.LightSupply=nil
+    stage.stage="build"
+    assert(strategy.Stocking(house),"a chosen site needs safe reserves")
+    need=nil
+    local search=assert(observe())
+    local ripe=bush(6)
+    local stock=assert(observe())
+    need="hunger"
+    local meal=assert(observe())
+    assert(stock.entity==ripe and stock.tier==search.tier and stock.tier<meal.tier)
+    assert(stock.urgency==meal.urgency and stock.urgency>search.urgency,
+        "a safe harvest must not be demoted to a blind search")
+    need=nil
+    local better=drop(7)
+    assert(observe().entity==better,"more hunger per second beats the closest single berry")
+    better.valid=false
+    ripe.valid=false
+    local atlas=TheWorld.components.wicker_survivor.atlas
+    TheWorld.meta={session_identifier="food"}
+    atlas.session,atlas.version="food",1
+    atlas.survey={cells={["3,0"]={berries=4},["2,0"]={carrot=3}}}
+    local walk=assert(observe())
+    assert(walk.patch=="2,0","same yield, shorter round trip")
+    assert(Forage.Work(house,nil,walk))
+    action.wickerCancelled=true
+    action.fail()
+    assert(observe().patch==walk.patch,"interruption does not mark an unvisited patch harvested")
+    assert(Forage.Work(house,nil,walk))
+    action.fail()
+    assert(observe().patch=="3,0","actual route failure defers only the refused patch")
+    clock=61
+    house.pantryMemo.at=clock
+    assert(observe().patch==walk.patch and Forage.Work(house,nil,walk))
+    here=walk.point
+    action.succeed()
+    here=base
+    assert(observe().patch=="3,0","confirmed arrival holds until regrowth")
+    local ex=require("robot/explored")
+    atlas.explored=ex.New()
+    ex.See(atlas.explored,0,0,1)
+    atlas.survey.cells={["5,0"]={berries=4}}
+    local far=assert(observe())
+    assert(far.patch=="5,0" and far.roundTrip<daylight and Forage.Work(house,nil,far))
+    daylight=35
+    assert(not action.validfn(),"do not finish a trip the night would cut short")
+    daylight=120
+    here=far.point
+    local remote=bush(here.x+4,here.z)
+    assert(observe().entity==remote,"pick an actual serving once the survey brings it into view")
+    remote.valid=false
+    here=base
+    atlas.survey.cells={}
+    local frontier=assert(observe())
+    assert(frontier.frontier and not atlas.explored.cells[frontier.frontier])
+    assert(Forage.Work(house,nil,frontier))
+    TheWorld.components.wicker_hearth.noExploration=true
+    assert(not action.validfn() and not observe(),"the Guide can stop surveying")
+    TheWorld.components.wicker_hearth.noExploration=nil
+    TheWorld.meta=nil
+    house.patchVisits,house.patchRefused=nil,nil
+    warning=true;need=nil
+    assert(not observe(),"danger still bars pantry trips")
+    stage.stage="scout"
+    house.pantryMemo.total=0
+    assert(strategy.Stocking(house),"a scout still needs portable food")
+    house.eachStock,house.strategyAgenda,house.pantryMemo=nil,nil,nil
+    TheWorld.components.wicker_survivor=nil
+end
 print("PASS home foraging: reserved inventory, native harvest evidence, alternate sources, bounded search, hunger, night, return route and interruption")
 
 reset()

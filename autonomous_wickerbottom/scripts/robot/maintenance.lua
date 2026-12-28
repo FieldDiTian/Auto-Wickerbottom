@@ -31,7 +31,7 @@ local function choose(h,s,id,field,verb,rows)
                 consume["bag:"..item]=1
                 row.held=(state.q["bag:"..item] or 0)>0
             elseif id=="flingomatic" then
-                action=row.kind=="fuel" and "ADDFUEL" or "TURNON"
+                action=row.kind=="smother" and "SMOTHER" or row.kind=="douse" and "POUR_WATER" or row.kind=="fuel" and "ADDFUEL" or row.kind=="off" and "TURNOFF" or "TURNON"
                 penalty=row.kind=="fuel" and v.components.fueled:GetPercent()*12 or 0
             end
             state.q[site]=1

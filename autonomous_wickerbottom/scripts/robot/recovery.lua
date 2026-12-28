@@ -6,7 +6,7 @@ local Rule=require("robot/rule")
 local T=require("robot/transition")
 local Proposal=require("robot/proposal")
 local Recovery={}
-local take={pickup="PICKUP",fetch="FETCH",craft="BUILD"}
+local take={pickup="PICKUP",material="PICKUP",fetch="FETCH",craft="BUILD"}
 local function method(h,s,tree,p)
     local item,fire,kind=p.entity,p.fire,p.kind
     if not item:IsValid() or fire and not fire:IsValid() then return end

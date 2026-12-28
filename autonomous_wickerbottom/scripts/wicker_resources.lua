@@ -1,3 +1,4 @@
+local Autonomy=require("wicker_autonomy")
 local Spend=require("robot/resource_spend")
 -- Home resource chores use the same loaded tools, recipes and action picker as a player.
 local Knowledge = require("wicker_knowledge")
@@ -18,7 +19,9 @@ local Resources = {}
 local Plan=require("robot/resource_plan")
 local Delivery=require("robot/resource_delivery")
 
-local targets = {log=12, charcoal=4, flint=8, rocks=8, cutgrass=12, twigs=12,
+-- The user wants the stores to grow through the year. At twelve logs she never
+-- cut ahead of the winter, and went from 95 to 2 in forty-five days (SV1).
+local targets = {log=40, charcoal=4, flint=8, rocks=8, cutgrass=12, twigs=12,
     lightbulb=6, poop=4, fig=4, glommerfuel=1, dug_grass=1, dug_sapling=1,
     dug_berrybush=1, dug_berrybush2=1, dug_berrybush_juicy=1,
     -- No standing stock. A bill or a nearby opportunity can request it.
@@ -98,7 +101,7 @@ local function nearDanger(pos, actor, except)
         if v~=actor and v~=except and not (v.components.health and v.components.health:IsDead())
             and not require("wicker_brightshade").Frozen(v) and ((v:HasTag("werepig") or v:HasTag("hostile")) or
             v.components.combat and v.components.combat.target==actor or
-            v.prefab=="beefalo" and v:HasTag("scarytoprey")) then return true end
+            v.prefab=="beefalo" and v:HasTag("scarytoprey")) then return true,v.prefab end
     end
     return false
 end
@@ -495,6 +498,7 @@ function Resources.Observe(h,s)
     if not s.home then return end
     local best,score,bestCommitted,transplantPlan
     s.resourceOptions,s.transplantOptions={},{}
+    local woodOffer=false
     local function offer(v,kind,item,urgency,seconds,reason,extra)
         local distance=math.sqrt(h.actor:GetDistanceSqToInst(v))
         if (kind=="bird_harvest" or kind=="shore_fishing") and v.components.inventoryitem and v.components.inventoryitem:GetGrandOwner()==h.actor then
@@ -502,7 +506,11 @@ function Resources.Observe(h,s)
         end
         if kind=="lead_pig" or kind=="light_fuel" and extra.point then distance=h.actor:GetPosition():Dist(extra.point) end
         if kind=="feed_transplant" then
-            local row={entity=v,distance=distance,kind=kind,item=item,urgency=urgency,seconds=seconds,reason=reason}
+            local row={entity=v,distance=distance,kind=kind,item=item,urgency=urgency,seconds=seconds,reason=reason,wildfire=extra and extra.wildfire}
+            -- Dry tufts no machine covers go first. A picked-out bush by the
+            -- door is only a lean harvest.
+            if transplantPlan and transplantPlan.wildfire and not row.wildfire then return end
+            if row.wildfire and not (transplantPlan and transplantPlan.wildfire) then s.transplantOptions,transplantPlan={},nil end
             s.transplantOptions[#s.transplantOptions+1]=row
             if not transplantPlan or distance<transplantPlan.distance then transplantPlan=row end
             return
@@ -525,6 +533,7 @@ function Resources.Observe(h,s)
         candidate.observeHere,candidate.following=recent or candidate.fishingHere,following
         candidate.committed=committed
         s.resourceOptions[#s.resourceOptions+1]=candidate
+        if candidate.woodShort then woodOffer=true end
         if bestCommitted and not committed then return end
         if not score or committed and not bestCommitted or value>score or value==score and v.GUID<best.entity.GUID then
             score,bestCommitted,best=value,committed,candidate
@@ -568,6 +577,13 @@ function Resources.Observe(h,s)
         if craftable[name]==nil then craftable[name]=Knowledge.Plan(h,name)~=nil end
         return craftable[name]
     end
+    -- Wood under half its mark. As an errand of the lowest rank it lost to every
+    -- ripe bush: forty days, forty-five grown trees, 150 flint and not one log
+    -- in the chests at the door of winter (SV1).
+    h.woodShort=deficit(h,s,"log")>0 and (s.counts.log or 0)<h:target("log",targets.log)*.5
+    -- Only by day: after dark she stepped out to the tree and was called back
+    -- once a second for eighty seconds (SV1).
+    local woodShort=h.woodShort and TheWorld.state.isday
     local area=materialScan(h,s)
     local forecast=s.resourcePlanFacts
     local drops=Delivery.Survey(h,TheWorld,h.actor:GetPosition(),GetTime(),forecast,
@@ -624,11 +640,12 @@ function Resources.Observe(h,s)
                 and require("wicker_material_index").Pickup(h,v,name)
                 and require("wicker_field_safety").SafeAt(h.actor,pos) and not nearDanger(pos,h.actor)
                 and h.actor.components.inventory:CanAcceptCount(v,1)>0 then
-                offer(v,"pickup",name,96,2,"collect material at completed work site",{workToken=drops[v].token})
+                offer(v,"pickup",name,96,2,"collect material at completed work site",{workToken=drops[v].token,
+                    woodShort=name=="log" and h.woodShort or nil})
             elseif targets[name] and name~="poop" and name~="lightbulb" and gap>0 and isGroundItem(v)
                 and not v.components.wicker_harvest_drop and Materials.LocalDrop(h.actor,s.home,v) and h.actor.components.inventory:CanAcceptCount(v,1)>0
                 and not nearDanger(pos,h.actor) then
-                offer(v,"pickup",name,64,2,"collect "..name)
+                offer(v,"pickup",name,64,2,"collect "..name,{woodShort=name=="log" and h.woodShort or nil})
             elseif name=="pigman" then
                 if v~=seen or not h.actor:IsNear(v,24) then
                     local option=manurePlan(h,s,v)
@@ -638,10 +655,14 @@ function Resources.Observe(h,s)
                 local fertilizer=gardenFertilizer(h,s.counts)
                 if fertilizer then
                     if require("wicker_field_safety").SafePoint(h.actor,pos) then
-                        offer(v,"feed_transplant",fertilizer,60,4,"fertilize barren home "..name)
+                        local tinder=require("wicker_flingomatic").Tinder(h,s.home,v)
+                        offer(v,"feed_transplant",fertilizer,tinder and 84 or 60,4,(tinder and "wildfire: revive withered " or "fertilize barren home ")..name,
+                            {wildfire=tinder or nil})
                     end
                 end
-            elseif not s.full then
+            -- A tree needs no free slot to be felled: the logs lie where they
+            -- fall until the pack is emptied. On picking days it is always full.
+            elseif not s.full or woodShort and fuelTrees[name] then
                 local workable=v.components.workable
                 local work=workable and workable:CanBeWorked() and workable:GetWorkAction()
                 if not atBase and transplant[name] and pos:DistSq(s.home)<=Garden.Reach^2 and work==ACTIONS.DIG and not v:HasTag("withered")
@@ -649,9 +670,12 @@ function Resources.Observe(h,s)
                     offer(v,"DIG",transplant[name],41,6,"dig wild "..name.." for replanting")
                 elseif fuelTrees[name] and work==ACTIONS.CHOP and v:HasTag("burnt") and deficit(h,s,"charcoal")>0 and hasTool("CHOP",v) then
                     offer(v,"CHOP","charcoal",60,4,"collect charcoal from burnt tree")
-                elseif not atBase and fuelTrees[name] and not v:HasTag("fire") then
+                elseif not atBase and fuelTrees[name] and not v:HasTag("fire") and not require("wicker_woodlot").Growing(h,v) then
                     if work==ACTIONS.DIG and v:HasTag("stump") and deficit(h,s,"log")>0 and hasTool("DIG",v) then
-                        offer(v,"DIG","log",52,3,"dig stump for wood")
+                        -- The stump by the door was the cheaper log, and ranked as an
+                        -- idle errand it kept her from the trees as well (SV1).
+                        local near=woodShort and not nearDanger(pos,h.actor)
+                        offer(v,"DIG","log",near and 72 or 52,3,"dig stump for wood",{woodShort=near or nil})
                     -- A lone tree is burnt for charcoal even while wood is also
                     -- wanted: wood never runs short for long, so a log deficit
                     -- (fuel, a craft goal) kept the first base's crock pot
@@ -659,8 +683,12 @@ function Resources.Observe(h,s)
                     elseif work==ACTIONS.CHOP and deficit(h,s,"charcoal")>pendingCoal and coalWanted(s) and hasTool("CHOP",v) and canBurn(h,s,v)
                         and (h:held("torch") or (s.counts.torch or 0)>0 or Knowledge.Plan(h,"torch")) then
                         offer(v,"light","charcoal",42,8,"burn isolated tree for charcoal")
-                    elseif work==ACTIONS.CHOP and deficit(h,s,"log")>0 and hasTool("CHOP",v) then
-                        offer(v,"CHOP","log",45,8,"chop tree for wood")
+                    elseif work==ACTIONS.CHOP and TheWorld.state.isday and deficit(h,s,"log")>0 and hasTool("CHOP",v) then
+                        -- Hounds lie about in the lot; the work refuses a tree
+                        -- beside one, so the nearest was offered for ever.
+                        if not nearDanger(pos,h.actor) and not require("wicker_treeguard").Hears(pos) then
+                            offer(v,"CHOP","log",woodShort and 72 or 45,8,"chop tree for wood",{woodShort=woodShort or nil})
+                        end
                     end
                 elseif not atBase and v:HasTag("boulder") and work==ACTIONS.MINE then
                     local product=require("wicker_yields").Product(v,"MINE",function(k)
@@ -668,7 +696,7 @@ function Resources.Observe(h,s)
                         -- the resource survey, so use the live targets here.
                         local bill=forecast and forecast.due[k]
                         local due=bill and bill>(forecast.available[k] or 0)
-                        local mission=require("wicker_mission").Target(k)
+                        local mission=Autonomy.Target(k)
                         local have=s.counts[k] or 0
                         local gap=math.max(h:target(k,0),h:reserved(k))-have
                         if due then gap=math.max(gap,bill-(forecast.available[k] or -h:reserved(k))) end
@@ -680,12 +708,33 @@ function Resources.Observe(h,s)
                 elseif not atBase and v.components.pickable and v.components.pickable:CanBePicked() then
                     local product=v.components.pickable.product
                     if (product=="twigs" or product=="cutgrass") and deficit(h,s,product)>0
-                        and pos:DistSq(s.home)<=Garden.Reach^2 and h:target(product,0)>0 then
+                        and h:target(product,0)>0 and not nearDanger(pos,h.actor) then
+                        -- Anywhere the survey looks: the nearest wild tufts
+                        -- stood just past the old 40 (SV1).
                         offer(v,"pick",product,49,3,"harvest "..product)
                     end
                 end
             end
         end
+    end
+    -- Fifty-six trees planted, wood wanted for two weeks and not one felled
+    -- (SV1): say what stood in the way.
+    if deficit(h,s,"log")>0 and GetTime()-(h.noWoodSaid or -math.huge)>120 then
+        h.noWoodSaid=GetTime()
+        local n={all=0,young=0,away=0,danger=0,busy=0,home=0}
+        for _,v in ipairs(area) do
+            if v:IsValid() and fuelTrees[v.prefab] and not v:HasTag("stump") then
+                local pos=v:GetPosition()
+                n.all=n.all+1
+                if not h:available(v) then n.busy=n.busy+1 end
+                if require("wicker_home_range").Contains(s.home,pos,BASE_RADIUS) then n.home=n.home+1 end
+                if require("wicker_woodlot").Growing(h,v) then n.young=n.young+1 end
+                local bad,what=nearDanger(pos,h.actor)
+                if bad then n.danger,n.what=n.danger+1,what end
+            end
+        end
+        print(string.format("[Wickerbot] WOOD short=%d trees=%d young=%d inyard=%d danger=%d/%s busy=%d axe=%s full=%s lot=%s",deficit(h,s,"log"),
+            n.all,n.young,n.home,n.danger,tostring(n.what),n.busy,tostring(GetValidRecipe and Knowledge.Plan(h,"axe")~=nil),tostring(s.full),tostring((require("wicker_woodlot").Trees(h)))))
     end
     for _,item in pairs(h.actor.components.inventory.itemslots) do
         if string.sub(item.prefab,1,4)=="dug_" and Resources.Stock[item.prefab] then
@@ -702,6 +751,10 @@ function Resources.Observe(h,s)
     if s.deliveryBlocked then require("robot/resource_outcome").Note(h,"resources","resume",why) end
     if resume then s.resourceOptions[#s.resourceOptions+1]=resume end
     if village then s.resourceOptions[#s.resourceOptions+1]=village end
+    -- 157 walks to an old grazing ground in a hundred days, three trees felled,
+    -- and the wood stood at nothing throughout (SV1). No new walk for manure
+    -- while she could be felling a tree she needs.
+    if woodOffer and pasture and pasture.kind=="travel" then pasture=nil end
     if pasture then s.resourceOptions[#s.resourceOptions+1]=pasture end
     if village and not (pasture and (pasture.kind=="pickup" or pasture.penTransit)) and
         (not score or village.urgency-math.min(12,village.roundTrip/16)>score) then return village end
@@ -752,6 +805,7 @@ end
 function Resources.Work(h,s,plan)
     if not plan then return false end
     if plan.decision then h.proposal=plan.decision end
+    if plan.kind=="CHOP" and plan.item=="log" and require("wicker_treeguard").Pack(h) then return true end
     if plan.kind=="resume_drop" then
         local function needed()
             local o=TheWorld.components.wicker_survivor

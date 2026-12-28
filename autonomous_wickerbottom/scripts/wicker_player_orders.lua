@@ -657,8 +657,8 @@ function Orders.Standby(h)
         if acted~=nil then return acted,why,delay,signal end
     else
         local Assist=require("wicker_combat_assist")
-        if require("wicker_combat_response").BossGuard(h) then return true end
-        local acted,why,delay,signal=Assist.Work(h,Assist.Player(post.user),p)
+        local acted,why,delay,signal=Assist.Work(h,Assist.Player(post.user),p,nil,
+            require("wicker_combat_response").BossGuard)
         if acted then return true end
         if signal then return false,why,delay,signal end
         if h.actor:GetPosition():DistSq(p)<=2.25 then
@@ -684,17 +684,17 @@ end
 -- Follow: keep near the Guide holder who asked, and join their fights.
 -- Away from her shard, a ghost, or gone: she waits where she is.
 local FOLLOW_FAR=6
-function Orders.Follow(h)
+function Orders.Follow(h,escort,valid)
     local owner=state()
     local follow=owner.follow
-    if not follow then return "completed","跟随已停止 / Stopped following" end
+    if not follow and not escort then return "completed","跟随已停止 / Stopped following" end
     local Assist=require("wicker_combat_assist")
-    local player=Assist.Player(follow.user)
+    local player=escort or Assist.Player(follow.user)
     if not Assist.Usable(player) then return false,"等持书人回来 / Waiting for the Guide holder" end
     local actor=h.actor
     local there=player:GetPosition()
-    if require("wicker_combat_response").BossGuard(h) then return true end
-    local acted,why,delay,signal=Assist.Work(h,player,there)
+    local acted,why,delay,signal=Assist.Work(h,player,there,nil,
+        require("wicker_combat_response").BossGuard,valid)
     if acted then return true end
     if signal then return false,why,delay,signal end
     if actor:GetPosition():DistSq(there)<=FOLLOW_FAR*FOLLOW_FAR or player:GetCurrentPlatform() then
@@ -704,7 +704,7 @@ function Orders.Follow(h)
     local act=BufferedAction(actor,player,ACTIONS.WALKTO)
     act.wickerStep="FOLLOW_HOLDER"
     act.wickerBeside=true
-    act.validfn=function() return owner.follow==follow and Assist.Usable(player) end
+    act.validfn=function() return owner.follow==follow and Assist.Usable(player) and (not valid or valid()) end
     h.submit(act)
     return true
 end

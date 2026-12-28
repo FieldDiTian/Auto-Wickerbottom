@@ -104,10 +104,48 @@ local function plan(kind,item,distance)
             or kind=="fetch" and "take a spare walking cane from home" or "make a walking cane from available stock"}
 end
 
+-- The tusk in her pack makes way for the cane. Counted as a full pack, the tusk
+-- went back to its chest each time she had fetched it (SV1).
+local function room(h)
+    return h:canReceive("cane") or h.actor.components.inventory:Has("walrus_tusk",1) and true or false
+end
+
+-- Holding a cane takes a free hand and no other job. Making one does not. With
+-- three tusks in the chest those checks let it through five times in ten days,
+-- never when it could be done, and she met the Deerclops without it (SV1).
+Cane.RECHECK=5
+local function make(h,s,making)
+    local actor=h.actor
+    local c=actor and actor.components
+    if not s or s.need or s.danger or s.retreat or s.raid or s.hounds or s.holdShelter or s.treatment or h.openGate
+        or not nearHome(s) or not c or not c.builder or not c.inventory or not actor.IsInLight
+        or actor:HasTag("playerghost") or c.rider and c.rider:IsRiding() or c.inventory:IsHeavyLifting()
+        or c.combat and c.combat.target or Dark.Unsafe(actor) then return end
+    local now=GetTime()
+    local last=h.caneMake
+    local count=inventory(h)
+    if count>0 then return end
+    if not making and last and now>=last.at and now-last.at<Cane.RECHECK then return last.plan end
+    local p
+    if h:reserved("cane")==0 and not busyStoreHasCane(h) and Knowledge.Plan(h,"cane",false,true) then
+        if room(h) then p=plan("craft",nil,0)
+        elseif h.needRoom and now-(h.caneRoom or -math.huge)>60 then
+            -- Ask the storage chore for one slot, as other blocked jobs do.
+            h.caneRoom=now
+            local tusk
+            h:eachStock(function(v,held) if v.prefab=="walrus_tusk" and not held then tusk=tusk or v end end)
+            if tusk then h:needRoom(tusk) end
+        end
+    end
+    h.caneMake={at=now,plan=p}
+    return p
+end
+
 function Cane.Observe(h,s,rows)
     local m=machine()
     local active=m and m:Current()
-    if active and active.id~="prepare_walking_cane" or not freeHand(h,s) then return end
+    local making=active and active.id=="prepare_walking_cane"
+    if active and not making or not freeHand(h,s) then return make(h,s,making) end
     local hspeed=speed(h.actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS))
     local count,held,stored=inventory(h)
     local keep=h:reserved("cane")
@@ -136,7 +174,7 @@ function Cane.Observe(h,s,rows)
         return rows and rows[1]
     end
     if rows and rows[1] then return rows[1] end
-    if count~=keep or busyStoreHasCane(h) or not h.actor.components.builder or not h:canReceive("cane") then return end
+    if count~=keep or busyStoreHasCane(h) or not h.actor.components.builder or not room(h) then return end
     if Knowledge.Plan(h,"cane",not atHome,true) then return plan("craft",nil,0) end
 end
 

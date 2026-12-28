@@ -149,6 +149,16 @@ local function offer(h,s,recipient,id,place,outing,forFood,choices)
     return ready or prep,lots
 end
 
+-- Use the same destination veto as land navigation, including when
+-- recovering a meal across frames. No reservation or egg exists yet.
+function Trade.MealCage(h,v)
+    if not v or not v:IsValid() or v.prefab~="birdcage" or not h:available(v)
+        or require("robot/causes").Bird(v)~="bird_egg" then return false end
+    local p=v:GetPosition()
+    return not require("wicker_route_hazards").At(p.x,p.z)
+        and require("wicker_dark").WorkAccess(h.actor,v)
+end
+
 -- Remember a live caged bird while working around the camp. Only meat the
 -- native trader actually accepts can be counted as a source of meals.
 local function cages(h,home)
@@ -156,9 +166,7 @@ local function cages(h,home)
     local p=a:GetPosition()
     local rows,known={},{}
     local function add(v)
-        if not v or known[v] or not v:IsValid() or v.prefab~="birdcage"
-            or v:GetPosition():DistSq(home)>72^2 or not h:available(v) then return end
-        if require("robot/causes").Bird(v)=="bird_egg" and require("wicker_dark").WorkAccess(a,v) then
+        if v and not known[v] and Trade.MealCage(h,v) and v:GetPosition():DistSq(home)<=72^2 then
             rows[#rows+1]=v
             known[v]=true
         end
@@ -408,6 +416,7 @@ function Trade.Work(h,s,plan)
     if outing and outing.phase~="outbound" then return collect(h,s,state,outing) end
     local v,item=plan.entity,plan.item
     if not item or not item:IsValid() then return false end
+    if plan.forFood and not Trade.MealCage(h,v) then return false,"meal exchange inaccessible" end
     if not plan.carried then
         local function eligible(x)
             if plan.selected and x~=item or v and not canGive(h,v,x) then return false end
@@ -415,6 +424,7 @@ function Trade.Work(h,s,plan)
                 or plan.id=="gold_trade" and x.components.tradable and (x.components.tradable.goldvalue or 0)>0 and enoughTime(h.actor,x,plan.eta)
         end
         local function needed()
+            if plan.forFood and not Trade.MealCage(h,v) then return false end
             local totals=h:counts()
             local keep=Spend.Hold(h,item.prefab)
             if plan.id=="gold_trade" then keep=math.max(keep,h:target("bird_egg",2)) end
@@ -464,9 +474,8 @@ function Trade.Work(h,s,plan)
         if not item:IsValid() or item.components.inventoryitem:GetGrandOwner()~=h.actor then return false end
         if plan.id=="bird_trade" and ((h:counts()[item.prefab] or 0)<=Spend.Hold(h,item.prefab)
             or require("robot/causes").Bird(v)~="bird_egg") then return false end
-        if plan.needsMeal and (require("wicker_food_policy").NeedsFood(h.actor,h)~=plan.needsMeal
-            or require("robot/causes").Bird(v)~="bird_egg"
-            or (h:counts()[item.prefab] or 0)<=Spend.Hold(h,item.prefab)) then return false end
+        if plan.forFood and not Trade.MealCage(h,v) then return false end
+        if plan.needsMeal and require("wicker_food_policy").NeedsFood(h.actor,h)~=plan.needsMeal then return false end
         if plan.mealStock then
             local counts=h:counts()
             for name,n in pairs(plan.mealStock) do

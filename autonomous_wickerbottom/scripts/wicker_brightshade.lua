@@ -6,6 +6,7 @@ local function changed()
     revision=revision+1
     require("robot/perception").Bump()
 end
+function Shade.Present() return next(live)~=nil end
 function Shade.Revision() return revision end
 function Shade.FreezeRevision() return freezeRevision end
 local function freezeChanged()
@@ -47,15 +48,27 @@ function Shade.Frozen(v)
     return plant~=nil and plant:IsValid() and frozen(plant)
 end
 
+-- For the few seconds of the freezing shot its reach does not close the ground.
+-- The body itself and its vines still do.
+local waived=setmetatable({}, {__mode="k"})
+function Shade.Waive(v,seconds) waived[v]=GetTime()+seconds; changed() end
+function Shade.Waived(v) return waived[v]~=nil and GetTime()<waived[v] end
+
 function Shade.Radius(v,atBank)
     if v.components.health and v.components.health:IsDead() then return end
-    if Shade.Frozen(v) then return end
+    if waived[v] and Shade.Waived(v) then return 4+(atBank and 1 or 2) end
+    if Shade.Frozen(v) then
+        -- The body strikes everything within 4 for 130 on the fourth frame
+        -- after it thaws, sooner than she can step out. She walked past a
+        -- frozen one at full health and died at once (E05).
+        return v.prefab=="lunarthrall_plant" and 4+(atBank and 1 or 2) or nil
+    end
     -- Use the extra running clearance on ordinary paths. On the last
     -- measured step at a spring she stops against the solid rim.
     if v:HasTag(tags[1]) then
         -- Even after the locomotor stops, the body can settle half a unit
         -- inward against a spring. Never plan a route with this tolerance.
-        return TUNING.LUNARTHRALL_PLANT_RANGE+(atBank=="contact" and .65 or atBank and 1 or 2)
+        return TUNING.LUNARTHRALL_PLANT_RANGE+(atBank=="contact" and .65 or atBank=="box" and 0 or atBank and 1 or 2)
     end
     if v:HasTag(tags[2]) or v:HasTag(tags[3]) then return TUNING.LUNARTHRALL_PLANT_VINE_ATTACK_RANGE+2 end
 end
