@@ -43,10 +43,7 @@ end
 function Policy.Emergency(survival,h,why,threat,home)
     if why=="cold" then
         if survival.UseFuel then h.rewarming=true end
-        -- One stroke at the tree, 27 back to the broken pit, and one more: she
-        -- froze from 98 health with a single log missing (SV1).
-        if h.firewood and GetTime()-h.firewood<12 and survival.FirewoodRun(h,home) then return true end
-        local acted,reason,delay,signal,phase=Cold.Work(h,home,survival.UseFuel)
+        local acted,reason,delay,signal,phase=Cold.Work(h,home,survival.UseFuel,survival.FirewoodRun)
         if acted or phase=="warming" then return acted,reason,delay,signal end
     end
     if why=="hot" and home and TheWorld.state.issummer then h.summerCooling=true end

@@ -67,6 +67,16 @@ do -- a cell under a hazard is passed over and left alone for a while (E05)
     assert(g.failed[E.Key(first.cx,first.cz)].reason=="hazard")
 end
 do
+    local g=E.New();E.See(g,16,16,1)
+    local o={from={x=-15,z=16},home={x=16,z=16},day=1,preferred={cx=1,cz=0}}
+    assert(E.Next(g,o).cx==1,"a bend does not change the destination")
+    o.seconds=30
+    assert(E.Next(g,o).cx==-1,"leave time to return")
+    o.seconds=nil
+    E.Fail(g,1,0,"blocked",1)
+    assert(E.Next(g,o).cx==-1,"respect a failed route")
+end
+do
     -- A search for material keeps going out instead of circling the yard.
     local g=E.New()
     for x=-1,1 do for z=-1,1 do g.cells[E.Key(x,z)]=1 end end

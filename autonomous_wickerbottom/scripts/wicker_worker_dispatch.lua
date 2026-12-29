@@ -61,7 +61,7 @@ local function raid(h,option,s)
         local left,because,pause,wake=Response.Shake(h,boss)
         if left or wake then return left,because,pause,wake end
     end
-    if not s.danger and (Defense.AfterFight(h,s.raid) or Survival.RaidKit(h,s.raid) or Survival.RaidGoggles(h,s.raid) or Survival.RaidFuel(h,s.raid)) then return true end
+    if not s.danger and (Defense.AfterFight(h,s.raid) or Survival.RaidKit(h,s.raid) or Survival.RaidGoggles(h,s.raid)) then return true end
     if Survival.RaidLight(h,s.raid) then return true end
     if not s.danger and (Survival.PackRaidTorch(h,s.raid) or require("wicker_medicine").PackForRaid(h,s.raid)) then return true end
     if not s.danger or s.danger=="pursuit" and s.threat==s.raid.boss then
@@ -71,14 +71,17 @@ local function raid(h,option,s)
     if not s.danger and actor.components.hunger:GetPercent()<Hunger.LOW and
         (not s.raid.boss or not s.raid.boss:IsValid() or not actor:IsNear(s.raid.boss,20))
         and Meals.EatCarriedInDanger(h) then return true end
-    if not s.danger and Defense.Prepare(h,s.raid) then return true end
-    if s.raid.tarry and not s.danger and Meals.BeforeRaid(h) then return true end
+    -- Spend slots on the actual campfire before optional loose kindling.
+    if not s.danger and (Defense.Prepare(h,s.raid) or Survival.RaidFuel(h,s.raid)) then return true end
+    if s.raid.tarry and not s.danger and Meals.BeforeRaid(h,s.raid) then return true end
     if s.raid.tarry and not s.danger and actor.components.temperature then
-        local moved,resting=require("wicker_climate").SeekSource(h,s.home,"cold",function()
+        local moved,resting,source=require("wicker_climate").SeekSource(h,s.home,"cold",function()
             return actor.components.temperature:GetCurrent()<60
         end,require("wicker_fire_fuel").UseFuel)
         if moved then return true end
-        if resting then return false,"warming up before the giant comes",1,"retreat" end
+        if resting and require("wicker_raid").Warming(h,s.raid,source) then
+            return false,"warming up before the giant comes",1,"retreat"
+        end
     end
     if not s.danger and Defense.Illuminate(h,s.raid) then return true end
     if not s.danger and s.raid.choice=="solo" and s.raid.kind=="deerclops" then
@@ -174,7 +177,16 @@ def("emergency_ration",{completedBy="EAT",run=function(h) return Meals.EatCarrie
 def("treat_injury",{run=function(h,option,s) return require("wicker_medicine").Work(h,s,option.target) end})
 def("self_meal",{completedBy="EAT",run=function(h,_,s)
     if not s.home then return Meals.EatWithoutHome(h) end
-    if s.holdShelter or s.homeDistance>8 and not Meals.UseHomeMenu(h.actor,s.homeDistance) then
+    -- A trip between the fridge and pot is still part of the meal. In
+    -- winter she ate the ice after every withdrawal before reaching the pot.
+    local job=h.cookJob
+    local cooking=job and job.intent=="hunger" and s.need=="hunger"
+        and h.actor.components.hunger:GetPercent()>=Hunger.CRITICAL
+        and s.homeDistance<=require("wicker_home_range").StorageRadius
+    if s.holdShelter and cooking and job.fetched and not job.pots[1].done then
+        return false,"keeping meal ingredients under cover",5,"meal_pot"
+    end
+    if s.holdShelter or not cooking and s.homeDistance>8 and not Meals.UseHomeMenu(h.actor,s.homeDistance) then
         if s.need=="hunger" and not s.foodUrgent and not s.holdShelter then
             local hunger=h.actor.components.hunger
             local acted=require("wicker_roasting").Work(h,"hunger",hunger.max-hunger.current)
@@ -232,7 +244,7 @@ def("harvest",{completedBy="PICK",run=function(h,option,s)
     -- round, so feeding them needs no second trip home.
     if s.home and (option.target.garden or option.target.orchard)
         and (not h.fertilizerFetchFailed or GetTime()-h.fertilizerFetchFailed>120) then
-        local name,total=Resources.FertilizerToCarry(h)
+        local name,total=Resources.FertilizerToCarry(h,s)
         if name then
             if h:fetch(name,total,stillWanted) then return true end
             h.fertilizerFetchFailed=GetTime()

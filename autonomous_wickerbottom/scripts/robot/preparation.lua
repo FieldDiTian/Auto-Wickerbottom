@@ -5,7 +5,7 @@ local Rule=require("robot/rule")
 local T=require("robot/transition")
 local Proposal=require("robot/proposal")
 local Prep={}
-local summer={take="RUMMAGE",chill="RUMMAGE",stage="FETCH",fire_stone="FETCH",eat="EAT",
+local summer={take="RUMMAGE",chill="RUMMAGE",swap="RUMMAGE",eat="EAT",sustain="ADDFUEL",
     ground_stone="DROP",recover_stone="PICKUP",cool_stone="WAIT",return_pit="WALKTO",camp="WALKTO",recover="WAIT"}
 local function path(h,s,tree,row)
     local id,p=row.id or row.kind,row.plan
@@ -27,7 +27,13 @@ local function path(h,s,tree,row)
         if id=="cover" then edge("EQUIP",item.prefab,nil,1,"shade in requested slot") end
     elseif id=="summer" then
         local name=p.item and p.item.prefab or p.kind
-        if p.kind=="stage" or p.kind=="fire_stone" then
+        if p.kind=="pickup" then
+            edge("PICKUP",name,p.item,2,"spare thermal stone recovered")
+            edge("RUMMAGE",p.box.prefab,p.box,2,"spare stone in ice box")
+        elseif p.kind=="stone_space" and p.start then
+            edge("RUMMAGE","surplus",nil,2,"space for the cooled stone")
+            edge("RUMMAGE",p.box.prefab,p.box,2,p.reason)
+        elseif p.kind=="stage" or p.kind=="fire_stone" then
             edge("FETCH",name,p.item.components.inventoryitem.owner,2,"same stone withdrawn")
             if p.kind=="stage" then edge("RUMMAGE",p.box.prefab,p.box,2,"stone in ice box")
             else edge("WALKTO",p.box.prefab,p.box,2,"stone at cold fire") end
@@ -79,7 +85,17 @@ function Prep.Fuel(h,s,fire,rows,budget)
                 seconds=2+dist/math.max(1,s.speed),verify="spare fuel in pack"}),step={entity=r.store,row=r}}
         else tree.state.q[held]=1 end
         local waste=math.max(0,r.value-need)/need
-        local deficit=math.max(0,need-r.value)/need
+        -- For a machine the cost of walking back depends on how much
+        -- the selected stack can actually supply. Each native ADDFUEL
+        -- still consumes and confirms only one item.
+        local available=r.value
+        if r.store and fire.prefab=="firesuppressor" and type(budget)=="number" then
+            local stack=item.components.stackable
+            local units=stack and stack:StackSize() or 1
+            local space=h.actor.components.inventory:CanAcceptCount(item,units)
+            available=r.value*math.max(1,math.min(units,space))
+        end
+        local deficit=math.max(0,need-available)/need
         local penalty=20*deficit+math.min(5,waste)+(item.prefab=="glommerfuel" and 30 or 0)
         edges[#edges+1]={rule=Rule.New(id,fire.prefab,item:GetIsWet() and "ADDWETFUEL" or "ADDFUEL",
             {consume={[held]=1},produce=tree.goal,seconds=2,penalty=penalty,verify="actual fuel increased"}),

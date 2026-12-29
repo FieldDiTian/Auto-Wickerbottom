@@ -39,7 +39,12 @@ function Executive.Resources(h,s)
     -- other feasible deliveries. Arbitration still prefers cleanup.
     if woodGoal and not limited.supply then
         wood,woodReport=require("robot/supply").Wood(h,s,s.resourceOptions,woodGoal)
-        if woodReport.status=="limited" then limited.supply,limited.untilTime=true,GetTime()+3 end
+        -- A completed, fruitless multi-pass search also needs a new
+        -- observation before retrying. Stock changes clear this backoff.
+        if woodReport.status=="limited" or woodReport.status=="unavailable"
+            and woodReport.expanded and woodReport.expanded>require("robot/goap").expansions then
+            limited.supply,limited.untilTime=true,GetTime()+3
+        end
         if wood and (wood.kind=="return" or wood.kind=="deposit") then
             if wood.kind=="return" then s.homePlan=woodReport
             else s.deliveryPlan=woodReport end

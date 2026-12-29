@@ -38,6 +38,19 @@ for _,p in ipairs(s.steps) do
     north=math.max(north,p.z)
 end
 assert(north>=80 and north<=90,"the route crosses at the ford")
+-- A one-unit fence at x=9 falls between every grid and midpoint sample.
+do
+    local function gate(x,z,px,pz) return x>9 or px<9 or math.min(z,pz)>=12 end
+    local detour=solve(Vector3(0,0,0),Vector3(44,0,0),{
+        walkable=function() return true end,cost=function() return 1 end,edge=gate})
+    assert(detour.status==1)
+    local x,z=0,0
+    for _,p in ipairs(detour.steps) do
+        assert(gate(x,z,p.x,p.z))
+        x,z=p.x,p.z
+    end
+    assert(x==44)
+end
 -- No ford: no land route, and the search ends.
 s=solve(Vector3(0,0,0),Vector3(44,0,0),{walkable=function(x) return not (x>18 and x<26) end,cost=function() return 1 end})
 assert(s.status==2)
@@ -58,8 +71,8 @@ local holder={}
 local dest=Vector3(44,0,0)
 -- Pump slices are CPU-time limited. A full no-path search can take more
 -- than 100 slices, so check the engine fallback only once A* has settled.
-local function finishSearch()
-    local search=holder.longRoute.search
+local function finishSearch(route)
+    local search=(route or holder).longRoute.search
     for _=1,1000 do
         if search.status~=0 then return end
         Route.Pump()
@@ -123,5 +136,18 @@ end
 assert(Route.Blocked(actor,holder)==holder.longRoute.steps[holder.longRoute.index])
 local far={components=actor.components,GetPosition=function() return Vector3(0,0,400) end}
 assert(Route.Blocked(far,holder)==nil)
+do
+    local wall=Vector3(4,0,0)
+    local move={longRoute={status="found",steps={wall},index=1}}
+    assert(not Route.Next(actor,move,function() return false end))
+    assert(move.avoid and move.avoid[1].x==4)
+    move.longRoute=nil
+    local checks=0
+    TheWorld.Pathfinder.IsClear=function() checks=checks+1 return true end
+    assert(Route.Status(actor,move,dest)=="searching")
+    finishSearch(move)
+    assert(Route.Status(actor,move,dest)=="found" and checks>0)
+    for _,q in ipairs(move.longRoute.steps) do assert(q:DistSq(wall)>0) end
+end
 print("PASS her A* walks around rivers by the ford, follows roads, and falls back to the engine search")
 print("PASS a route starts where she can step and leaves out a node her footing refused")

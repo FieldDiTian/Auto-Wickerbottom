@@ -24,6 +24,19 @@ assert(not first("sanity",150,"stew"),"five is not worth a pot")
 assert(first("hunger",60,"stew")==1,"a calm mind eats what is cheapest")
 mind=.4
 assert(first("hunger",60,"tornado")==1 and first("hunger",60,"stew")==2,"a troubled mind eats the dish that calms, else any")
+do
+    local belly=actor.components.hunger
+    local before=belly.current
+    belly.current=belly.max
+    local function accepts()
+        return Cooking.SelfRequests(actor,"sanity",4,h)[1].accept({R.stew},{},0,1)
+    end
+    assert(not accepts(),"do not spend a pot for a small gain at full hunger")
+    h.bookSanityTarget=45
+    assert(accepts())
+    h.bookSanityTarget=nil
+    belly.current=before
+end
 local twigs={prefab="twigs",components={}}
 assert(Price.Unit(twigs,1,3)>10 and Price.Unit(twigs,1,40)<6,"plentiful twigs are cheap filler, the last few are not")
 

@@ -27,24 +27,35 @@ function Fuel.IsSupply(hat,item)
         not (item.components.inventoryitem and item.components.inventoryitem.islockedinslot) and f:CanAcceptFuelItem(item)
 end
 
-local function allowedFuel(target,item)
+-- Machine fuel only. Household orders and the native fuel component
+-- still veto a lot. No change to a fire pit's emergency supply.
+local flingerFuel={"spoiled_food","poop","boards","log"}
+-- A beefalo hat and one sheet of paper stay available. Only the
+-- uncovered part of an actual night at a hearth may use the surplus.
+local nightSpare={beefalowool=8,cutreeds=4}
+local function allowedFuel(target,item,night)
     local fuel=item.components.fuel or item.components.fueler
     if not fuel then return false end
     if target then
         if require("wicker_light_gear").Refillable(target) then return Fuel.IsSupply(target,item) end
         local f=target.components.fueled
         if not f or not f:CanAcceptFuelItem(item) then return false end
+        if target.prefab=="firesuppressor" then
+            for _,name in ipairs(flingerFuel) do if name==item.prefab then return true end end
+        end
         if f.fueltype~=FUELTYPE.BURNABLE or f.secondaryfueltype and f.secondaryfueltype==fuel.fueltype then return true end
     elseif fuel.fueltype~=FUELTYPE.BURNABLE then return false end
-    return Stock.HEARTH[item.prefab]==true or target~=nil and WARMTH[target.prefab]~=nil and Stock.LAST[item.prefab]~=nil
+    return Stock.HEARTH[item.prefab]==true or target~=nil and WARMTH[target.prefab]~=nil and (Stock.LAST[item.prefab]~=nil or night and nightSpare[item.prefab]~=nil)
 end
 
-local function torchAmount(actor,prefab)
-    local r=GetValidRecipe("torch")
+local function recipeAmount(actor,prefab,r)
     for _,ing in ipairs(r and r.ingredients or {}) do
         if ing.type==prefab then return math.max(1,RoundBiasedUp(ing.amount*actor.components.builder.ingredientmod)) end
     end
     return 0
+end
+local function torchAmount(actor,prefab)
+    return recipeAmount(actor,prefab,GetValidRecipe("torch"))
 end
 
 -- Twigs and grass burn alike, but a torch takes both. She fed the pit all her
@@ -62,6 +73,19 @@ function Fuel.Kindling(counts,name,held)
     local mine,theirs=counts[name] or 0,o and counts[o] or 0
     if not o or theirs<Fuel.PLENTY then return 0 end
     return not held and mine<Fuel.SCARCE and theirs>mine and math.max(mine,Fuel.KINDLING) or Fuel.KINDLING
+end
+
+local function freeKindling(h,counts,id)
+    return (counts[id] or 0)-math.max(h:reserved(id),Fuel.Kindling(counts,id))
+end
+
+function Fuel.KindlingLoad(h,counts,load)
+    local best,most
+    for id in pairs(other) do
+        local n=freeKindling(h,counts,id)
+        if n>=load and (not most or n>most or n==most and id<best) then best,most=id,n end
+    end
+    return best
 end
 
 -- Match Fueled:TakeFuelItem both at the chest and when selecting an item
@@ -92,12 +116,12 @@ Fuel.ARMFUL=30
 -- What she carries through a summer, so that a dead cold pit costs one step
 -- and no visit to a chest.
 Fuel.COOL_STOCK=4
-local function loadFor(h,fire,missing,cost)
+local function loadFor(h,fire,missing,cost,night)
     local actor=h.actor
     local counts,lots,stock=h:counts(),{},{}
     h:eachStock(function(v,held)
         local ii=v.components.inventoryitem
-        if not ii or ii.islockedinslot or not allowedFuel(fire,v)
+        if not ii or ii.islockedinslot or not allowedFuel(fire,v,night)
             or v.components.edible and actor.components.eater:PrefersToEat(v) then return end
         local name=v.prefab
         local row=stock[name]
@@ -128,24 +152,35 @@ local function loadFor(h,fire,missing,cost)
     for _,row in ipairs(lots) do
         row.reserve=torchAmount(actor,row.name)+(cost and cost[row.name] or 0)
         row.total=math.max(0,row.total-math.max(0,Fuel.Kindling(counts,row.name)-row.reserve))
-        row.total=math.min(row.total,(counts[row.name] or 0)-Spend.Hold(h,row.name))
+        local floor=nightSpare[row.name] or 0
+        row.total=math.min(row.total,(counts[row.name] or 0)-Spend.Hold(h,row.name)-floor)
         if Stock.LAST[row.name] then row.total=math.max(0,row.total-Stock.LastFloor(counts,row.name)) end
-        if row.value>0 then take(row,math.min(row.held,row.total)-row.reserve) end
     end
-    local first,carried=nil,missing<=0
-    for _,row in ipairs(lots) do
-        if missing<=0 then break end
-        if row.value>0 then
-            take(row,row.total-math.max(row.held,row.reserve))
-            if (keep[row.name] or 0)>row.held then first=first or row.name end
+    -- Ordinary stores also precede spare crafting materials in her pack.
+    local first
+    for _,spares in ipairs({false,true}) do
+        for _,row in ipairs(lots) do
+            if missing<=0 then break end
+            if row.value>0 and (nightSpare[row.name]~=nil)==spares then
+                take(row,math.min(row.held,row.total)-row.reserve)
+            end
         end
+        for _,row in ipairs(lots) do
+            if missing<=0 then break end
+            if row.value>0 and (nightSpare[row.name]~=nil)==spares then
+                take(row,row.total-math.max(row.held,row.reserve))
+                if (keep[row.name] or 0)>row.held then first=first or row.name end
+            end
+        end
+        if missing<=0 then break end
     end
+    local carried=not first and missing<=0
     -- In rain a wet tuft burns seven seconds and the walk for the next took
     -- six. One a trip, she went to and fro the whole dusk and met the night
     -- with none; a chest in the dark does not open, and she froze with 400
     -- tufts nine paces off (E05). Small fuel comes by the armful.
     local row=first and stock[first]
-    if row and fire and WARMTH[fire.prefab] and row.value<=2*TUNING.SMALL_FUEL then
+    if row and not nightSpare[first] and fire and WARMTH[fire.prefab] and row.value<=2*TUNING.SMALL_FUEL then
         keep[first]=math.max(keep[first],math.min(Fuel.ARMFUL,row.total))
     end
     return keep,first,carried
@@ -177,7 +212,16 @@ local function packLoad(h,fire,plan,seconds,canFetch)
         local current=plan()
         return (current[item] or 0)>=keep[item]
     end
-    return false,h:fetch(item,keep[item],valid,function(v) return allowedFuel(fire,v) end)
+    -- An armful of grass cannot light the walk away from the hearth.
+    -- Complete one torch recipe only if the other ingredient is in the
+    -- same open chest. This never selects a second trip or crafts it.
+    local partner=other[item]
+    local need=partner and torchAmount(h.actor,partner) or 0
+    local function unclaimed(name,total)
+        return (h:counts()[name] or 0)-h:reserved(name)>=total
+    end
+    local also=need>0 and {{prefab=partner,total=need}} or nil
+    return false,h:fetch(item,keep[item],valid,function(v) return allowedFuel(fire,v,fire~=nil) end,also,unclaimed)
 end
 
 -- A buffered fire has paid its recipe but has no burnable component yet.
@@ -201,14 +245,19 @@ function Fuel.FieldLoad(h,recipe,seconds,canFetch,untilDawn)
     return packLoad(h,nil,plan,untilDawn or seconds,canFetch)
 end
 
+function Fuel.CarriesNight(h,fire,missing)
+    if missing<=0 then return true end
+    return (select(3,loadFor(h,fire,missing)))
+end
+
 function Fuel.PackNight(h,fire,demand,seconds)
     local function plan()
         local remaining=demand()
         if not remaining then return {},nil,true end
-        return loadFor(h,fire,remaining)
+        return loadFor(h,fire,remaining,nil,true)
     end
-    local _,acted=packLoad(h,fire,plan,seconds,function() return fire:IsValid() end)
-    return acted or false
+    local ready,acted=packLoad(h,fire,plan,seconds,function() return fire:IsValid() end)
+    return acted or false,ready
 end
 
 -- Every slot held a weapon, a hat or a tool. Nineteen lumps of goop lay in the
@@ -222,27 +271,125 @@ local function makeRoom(house,item,needed)
     end,"fuel")
 end
 
-local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdded)
+-- A hearth can burn the logs that the travel kit still needs.
+-- Spare them only when the *other* carried fuel covers this demand
+-- after allowing for a torch and the grass in the same campfire recipes.
+local function carriedFuel(actor,target,held,budget)
+    local c=actor.components
+    -- The travel temperature is for walking away. At the hearth she
+    -- can feed it immediately. Keep emergency priority while freezing
+    -- or still cooling in the same danger zone as Cold.Risk.
+    local t=c.temperature
+    local winter=TheWorld and TheWorld.state.iswinter and c.builder and t
+        and (require("wicker_climate").AboveColdFloor(t) or (t.rate or 0)>0 and not t:IsFreezing())
+        and c.inventory:Has("log",1) and not c.inventory:Has("log",Stock.WinterCampLogs(actor)+1)
+    -- The second kit only ties up grass if its logs are also in the bag.
+    local reserve
+    if winter then
+        local grass=c.inventory:Has("log",Stock.WinterCampLogs(actor)) and Stock.WinterCampGrass(actor)
+            or recipeAmount(actor,"cutgrass",GetValidRecipe("campfire"))
+        reserve={cutgrass=grass+torchAmount(actor,"cutgrass"),twigs=torchAmount(actor,"twigs")}
+    end
+    local available=winter and {}
+    local total,spare=0,0
+    for _,v in ipairs(held) do
+        local name=v.prefab
+        local n=v.components.stackable and v.components.stackable:StackSize() or 1
+        local value=math.max(0,valueFor(actor,target,v,true))
+        total=total+n*value
+        if reserve and name~="log" and not nightSpare[name] then
+            local keep=math.min(n,reserve[name] or 0)
+            reserve[name]=(reserve[name] or 0)-keep
+            available[v]=n>keep
+            spare=spare+(n-keep)*value
+        end
+    end
+    if spare>0 and (type(budget)~="number" or spare>=budget) then return total,available end
+    return total
+end
+
+local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdded,preferred)
     local actor=house.actor
     -- A numeric demand is the fuel actually needed for the remaining night.
     -- Re-read it at the chest and at the fire: daylight or another player
     -- can remove the need during either native action.
-    local function demand() return target:IsValid() and (not required or required()) end
+    local detector=TUNING.FIRE_DETECTOR_RANGE and (WARMTH[target.prefab] or COOLING[target.prefab])
+        and require("wicker_flingomatic")
+    local function demand(fetching)
+        return target:IsValid() and (not detector or detector.CanFuel(house,target))
+            and (not required or required(fetching))
+    end
     local budget=demand()
     if not budget then return false end
-    local function spare(v,fromStock)
-        if not target:IsValid() or not v:IsValid() or not allowedFuel(target,v) then return false end
+    -- The same grass and nitre feed machines and pay for a field fire.
+    -- If a chest can supply the top-up, leave a build in the pack for
+    -- the walk out. A dry machine or immediate heat takes precedence.
+    local function keepForTrip(name)
+        local keep=saveTorch and torchAmount(actor,name) or 0
+        local state=TheWorld and TheWorld.state
+        local builder,temp=actor.components.builder,actor.components.temperature
+        if fromStores and state and state.issummer and state.isday and builder
+            and (COOLING[target.prefab] or target.prefab=="firesuppressor" and target.components.fueled:GetPercent()>=.05)
+            and not (temp and temp:IsOverheating())
+            and not builder:IsBuildBuffered("coldfire") then
+            local recipe=GetValidRecipe("coldfire")
+            -- A temporary fire cannot be rebuilt from nitre alone. In that
+            -- case the two carried units can keep this fire alive instead.
+            if target.prefab=="coldfire" and name=="nitre" and
+                (house:counts().cutgrass or 0)-house:reserved("cutgrass")<recipeAmount(actor,"cutgrass",recipe) then return keep end
+            local n=recipeAmount(actor,name,recipe)
+            if n>keep and builder:KnowsRecipe(recipe) and (house:counts()[name] or 0)>n+house:reserved(name) then return n end
+        end
+        return keep
+    end
+    local machine=target.prefab=="firesuppressor"
+    local frost=machine and fromStores and house.materialHome and require("wicker_brightshade").Present()
+        and require("wicker_frost_harvest")
+    -- Visible stock includes boxes she cannot currently open. Direct
+    -- refuelling and withdrawal use the actuator's accessible count.
+    -- A guarded box is reconsidered after the access action succeeds.
+    local function accessible(name)
+        local live=require("robot/resource_account").Live(house,nil,name)
+        return live[name] or 0
+    end
+    local function spare(v,fromStock,guarded)
+        if preferred and preferred~=v.prefab then return false end
+        if machine and v.components.inventoryitem and v.components.inventoryitem.islockedinslot then return false end
+        if not target:IsValid() or not v:IsValid() then return false end
+        local floor=nightSpare[v.prefab]
+        if floor and WARMTH[target.prefab] then
+            local load=house.overnightFuel
+            if fromStock or not load or load.fire~=target or GetTime()>=load.expires or not load.keep[v.prefab]
+                or (house:counts()[v.prefab] or 0)<=floor+Spend.Hold(house,v.prefab) then return false end
+            -- Pack early, burn late. In heavy rain the dusk alone can
+            -- consume a full pit. Replacing every tiny loss spent eleven
+            -- wool before sunset without adding eleven charges of light.
+            local f=target.components.fueled
+            local temp=actor.components.temperature
+            local cold=temp and temp:GetCurrent()<10 and f.currentfuel<15*f.rate*f.rate_modifiers:Get()
+            if not TheWorld.state.isnight and not cold then
+                if require("wicker_light_budget").NightWindow(actor)>TUNING.SEG_TIME
+                    or f.currentfuel+valueFor(actor,target,v,true)>f.maxfuel then return false end
+            end
+        end
+        if not allowedFuel(target,v,floor~=nil) then return false end
+        if machine and fromStock and house.materialHome then
+            local box=v.components.inventoryitem and v.components.inventoryitem.owner
+            local source=box or v
+            if source.GetPosition and not require("wicker_flingomatic").SupplySafe(house,house.materialHome,target,source:GetPosition()) then return false end
+            if frost and not guarded and box and box.components.container and not frost.StockAccess(house,box) then return false end
+        end
         if v.components.edible and actor.components.eater:PrefersToEat(v) and v.components.edible:GetHunger(actor)>0
             and actor.components.hunger:GetPercent()<Hunger.URGENT then return false end
-        if Stock.LAST[v.prefab] then
+        if not machine and Stock.LAST[v.prefab] then
             local counts=house.counts and house:counts() or {}
             if (counts[v.prefab] or 0)<=Stock.LastFloor(counts,v.prefab) then return false end
         end
         local temp=actor.components.temperature
         local freezingAtHearth=WARMTH[target.prefab] and temp and temp.IsFreezing
             and (temp:IsFreezing() or house.rewarming and temp:GetCurrent()<12)
-        if saveTorch and not fromStock and not freezingAtHearth then
-            local need=torchAmount(actor,v.prefab)
+        if not fromStock and not freezingAtHearth then
+            local need=keepForTrip(v.prefab)
             if need>0 and not actor.components.inventory:Has(v.prefab,need+1)
                 and (fromStores or not TheWorld.state.isnight or actor.components.builder:HasIngredients(GetValidRecipe("torch"))) then return false end
         end
@@ -267,7 +414,44 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
                 reserved=reserved+require("robot/craft_goal").Claimed(o,v.prefab,urgent)
             end
         end
-        return reserved==0 or (house:counts()[v.prefab] or 0)>reserved
+        if reserved==0 then return true end
+        if machine and not guarded then return accessible(v.prefab)>reserved end
+        return (house:counts()[v.prefab] or 0)>reserved
+    end
+    -- Prefer a safe source of the same material. Before downgrading, see
+    -- whether a kept Brightshade alone is denying access to the better fuel.
+    local function guardedFuel(name,onlySource)
+        if not frost or not house.eachStockOf or not require("wicker_flingomatic").CanWait(target,onlySource) then return false end
+        local acted,seen=nil,{}
+        house:eachStockOf(name,function(v,held)
+            if held or acted or not spare(v,true,true) or valueFor(actor,target,v,true)<=0 then return end
+            local ii=v.components.inventoryitem
+            local box=ii and ii.owner
+            if not box or seen[box] or not box.components.container or not house:available(v) then return end
+            seen[box]=true
+            local _,root=frost.StockAccess(house,box)
+            if not root then return end
+            local function needed()
+                return demand(true) and require("wicker_flingomatic").CanWait(target,onlySource)
+                    and v:IsValid() and ii.owner==box and house:available(v) and spare(v,true,true)
+            end
+            acted=frost.OpenStock(house,root,box,needed,inspect)
+        end)
+        return acted
+    end
+    if machine and fromStores and not inspect then
+        for _,name in ipairs(flingerFuel) do
+            local function check(v,held)
+                if preferred or v.prefab~=name or not spare(v,not held) then return end
+                if not held and house.available and not house:available(v) then return end
+                if valueFor(actor,target,v,true)>0 then preferred=name end
+            end
+            if house.eachStockOf then house:eachStockOf(name,check,true)
+            else house:eachStock(check,true) end
+            if preferred then break end
+            local acted=guardedFuel(name)
+            if acted then return acted end
+        end
     end
     local item,value=nil,0
     local s=house.context
@@ -280,7 +464,17 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
         if n>0 and (item and item.prefab=="glommerfuel" and v.prefab~="glommerfuel" or
             enough and n>=budget and n<value or not enough and n>value) then item,value=v,n end
     end
-    for _,v in ipairs(actor.components.inventory:FindItems(function(v) return spare(v,false) end)) do consider(v) end
+    local held=actor.components.inventory:FindItems(function(v) return spare(v,false) end)
+    local total,available
+    if WARMTH[target.prefab] then total,available=carriedFuel(actor,target,held,budget) end
+    for _,v in ipairs(held) do
+        if not nightSpare[v.prefab] and (not available or available[v]) then consider(v) end
+    end
+    if not item then
+        for _,v in ipairs(held) do
+            if nightSpare[v.prefab] then consider(v) end
+        end
+    end
     local function choose()
         if not rows or #rows==0 then return end
         local picked,status=require("robot/preparation").Fuel(house,s,target,rows,budget)
@@ -294,10 +488,6 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
     -- when it lasts; else the better fuel is fetched, and this is the rest.
     local weak,weakValue
     if item and fromStores and not inspect and type(budget)=="number" and WARMTH[target.prefab] and TheWorld.state.isnight then
-        local total=0
-        for _,v in ipairs(actor.components.inventory:FindItems(function(v) return spare(v,false) end)) do
-            total=total+math.max(0,valueFor(actor,target,v,true))*(v.components.stackable and v.components.stackable:StackSize() or 1)
-        end
         if total<budget then
             weak,weakValue,item,value=item,value,nil,0
             rows=rows and {}
@@ -313,7 +503,7 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
             local owner=v.components.inventoryitem and v.components.inventoryitem.owner
             if not held and (not owner or house:available(owner)) and spare(v,true)
                 and (not weak or valueFor(actor,target,v,true)>=2*weakValue) then consider(v,owner) end
-        end)
+        end,machine)
         if item and choose()=="budget" then return "continue" end
         if item then
             if inspect then return true end
@@ -325,25 +515,35 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
                     WARMTH[target.prefab] and Fuel.Kindling(counts,candidate) or 0)))
                 if candidate=="log" and (WARMTH[target.prefab] or COOLING[target.prefab]) then
                     qty=math.max(qty,math.min(Stock.WoodGoal(),(house:counts().log or 0)-house:reserved("log")))
-                elseif (candidate=="twigs" or candidate=="cutgrass") and WARMTH[target.prefab] then
+                elseif other[candidate] and WARMTH[target.prefab] then
                     -- Out of logs she fed the pit seven twigs and kept two. It
                     -- died in a raid at midnight, 196 more in the chest (E05).
-                    qty=math.max(qty,math.min(20,(counts[candidate] or 0)-math.max(house:reserved(candidate),Fuel.Kindling(counts,candidate))))
+                    qty=math.max(qty,math.min(20,freeKindling(house,counts,candidate)))
                 elseif candidate=="nitre" and COOLING[target.prefab] then
                     -- Keep enough nitre for two more visits before crossing the settlement again.
                     qty=math.max(qty,math.min(Fuel.COOL_STOCK+2,(house:counts().nitre or 0)-house:reserved("nitre")))
                 end
             end
             local function stillShort()
-                local missing=demand()
+                local missing=demand(true)
                 return missing and (type(missing)=="number" or target.components.fueled:GetPercent()<.4
                     or require("wicker_light_gear").Refillable(target))
             end
-            local keep=saveTorch and torchAmount(actor,candidate) or 0
+            local keep=keepForTrip(candidate)
             -- Not for a hearth alone: with 222 logs at home and no free slot a
             -- Flingomatic went unfed on the morning of a wildfire (SV1).
-            if (WARMTH[target.prefab] or COOLING[target.prefab] or target.prefab=="firesuppressor") and makeRoom(house,item,stillShort) then return true end
-            if house:fetch(candidate,qty+keep,stillShort,function(v) return (not rows or item==v) and spare(v,true) end) then return true end
+            if machine then
+                local urgent=not TheWorld.state.isday and target.components.fueled:GetPercent()<.25
+                qty=math.min(qty,accessible(candidate)-Spend.Hold(house,candidate,urgent))
+                if qty<1 then return false end
+            end
+            if (WARMTH[target.prefab] or COOLING[target.prefab] or machine) and makeRoom(house,item,stillShort) then return true end
+            if house:fetch(candidate,qty+keep,stillShort,function(v) return (not rows or item==v) and spare(v,true) end) then
+                if machine and preferred then
+                    house.flingerLoad={name=candidate,count=qty,fire=target,expires=GetTime()+TUNING.SEG_TIME}
+                end
+                return true
+            end
             item=nil
         end
         local drop=closest(actor,16,function(v)
@@ -353,6 +553,12 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
         end,{"_inventoryitem"})
         if drop and not inspect and WARMTH[target.prefab] and makeRoom(house,drop,demand) then return true end
         if drop and (inspect or house:pickup(drop,function() return demand() and spare(drop) and target.components.fueled:GetPercent()<.4 end)) then return true end
+    end
+    if frost and not item and not preferred then
+        for _,name in ipairs(flingerFuel) do
+            local acted=guardedFuel(name,true)
+            if acted then return acted end
+        end
     end
     if not item then item,value=weak,weakValue or 0 end
     if not item then
@@ -364,9 +570,13 @@ local function useFuel(house,target,fromStores,saveTorch,required,inspect,onAdde
         return false
     end
     if inspect then return true end
+    -- A planned standby is not a completed switch. Do not pay for a
+    -- fire inside any live detector, even if another one just stopped.
+    local function covered() return detector and detector.Covers(target:GetPosition()) end
+    if covered() then return detector.PauseForPit(house,target,false,true) end
     local before=target.components.fueled.currentfuel
     local function valid()
-        if not demand() then
+        if not demand() or covered() then
             if house.calledOff then house:calledOff(target) end
             return Reasons.Say("fire_needs_no_fuel",{fire=target,fuel=item})
         end
@@ -397,6 +607,30 @@ end
 
 Fuel.UseFuel=useFuel
 
+-- Unlike a permanent pit the temporary cold fire disappears at zero.
+-- Maintain one outside the detector ring when there is no spare build
+-- or chilled stone. Nitre can carry it through dawn without burning the
+-- grass and twigs for a torch. Ordinary heat emergencies use all fuels.
+function Fuel.KeepColdFire(h,fire,inspect)
+    local function demand()
+        if not TheWorld.state.issummer or not fire:IsValid() or fire.prefab~="coldfire"
+            or not h:available(fire) or not fire.components.burnable:IsBurning() then return end
+        local f=fire.components.fueled
+        if f:GetPercent()>=.5 then return end
+        local stock=h:counts()
+        if (stock.heatrock or 0)>0 or (stock.nitre or 0)<=h:reserved("nitre") then return end
+        local builder=h.actor.components.builder
+        if builder:IsBuildBuffered("coldfire")
+            or (stock.cutgrass or 0)-h:reserved("cutgrass")>=recipeAmount(h.actor,"cutgrass",GetValidRecipe("coldfire")) then return end
+        local detector=require("wicker_flingomatic")
+        if not detector.AllowsBuild("coldfire",fire:GetPosition()) then return end
+        if h.summerPit and h.summerPit:IsValid() and h:available(h.summerPit)
+            and detector.AllowsBuild("coldfirepit",h.summerPit:GetPosition()) then return end
+        return f.maxfuel*.5-f.currentfuel
+    end
+    return useFuel(h,fire,true,true,demand,inspect,nil,"nitre")
+end
+
 -- An empty pit and no fuel in reachable stock: make one short round
 -- trip for a real drop or a harvestable twig/grass tuft. The next census
 -- must see the fuel before the ordinary ADDFUEL worker may spend it.
@@ -407,6 +641,8 @@ function Fuel.Nearby(h,pit,needed)
     if not temp or not temp.IsFreezing or not temp:IsFreezing() or not temp.hurtrate
         or pit.prefab~="firepit" or not pit.components.fueled:IsEmpty()
         or c.builder and c.builder:IsBuildBuffered("campfire") then return false end
+    local detector=require("wicker_flingomatic")
+    if not detector.CanFuel(h,pit) then return false end
     local p=pit:GetPosition()
     local inv=c.inventory
     local function option(v)
@@ -437,7 +673,7 @@ function Fuel.Nearby(h,pit,needed)
         if k and (not time or t<time) then best,kind,name,time=v,k,id,t end
     end
     if not best then return false end
-    local function valid() return option(best)==kind end
+    local function valid() return detector.CanFuel(h,pit) and option(best)==kind end
     if kind=="pickup" then return h:pickup(best,valid,nil,"COLLECT_HEARTH_FUEL") end
     local _,before=inv:Has(name,1)
     return h:action(best,ACTIONS.PICK,nil,valid,function()

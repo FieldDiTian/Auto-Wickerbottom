@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import json
 import re
+import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -34,12 +35,30 @@ def handover_matches(base, code, generation, pinned):
     return True
 
 
+def evidence_root(root, metadata):
+    # A retained save may contain just the cluster and the original source
+    # record. Keep its exact generation, but read the event from its own run.
+    if (root.parent / "code.json").exists():
+        return root
+    batch, replica = metadata["batch"], metadata["replica"]
+    if any(not part or part in (".", "..") or Path(part).name != part for part in (batch, replica)):
+        raise ValueError("Invalid original run path")
+    original = train.DATA / "runs" / batch / replica
+    if json.loads((original / "source.json").read_text()) != metadata:
+        raise ValueError("Retained save does not match original source")
+    return original
+
+
 def resolve(case):
-    root = train.DATA / "runs" / case["case"]
-    base = json.loads((root/"source.json").read_text())["world"]
+    saved = train.DATA / "runs" / case["case"]
+    metadata = json.loads((saved/"source.json").read_text())
+    base = metadata["world"]
     if base not in train.SETS["development"]:
         raise ValueError("Not a development world")
-    source = root / train.CLUSTER
+    source = saved / train.CLUSTER
+    root = evidence_root(saved, metadata)
+    if root != saved and not case.get("pinned"):
+        raise ValueError("Retained saves require both shard digests")
     generation = f"{case['generation']:010}"
     code = json.loads((root.parent/"code.json").read_text())
     original = handover_matches(base, code, generation, case.get("pinned"))
@@ -65,8 +84,9 @@ def resolve(case):
     if case["avoid"] == "home":
         with (root/"samples.jsonl").open() as stream:
             rows = [json.loads(line) for line in stream if '"home"' in line]
+        evidence = survival_daily.home_harm(rows)
         if not any(i["day"] == case["day"] and i["cause"] == case["cause"]
-                   for i in survival_daily.home_harm(rows)["incidents"]):
+                   for i in evidence["incidents"] + evidence["meteors"]):
             raise ValueError("No harm to the home")
     else:
       with (root/(shard+".log")).open(errors="replace") as stream:
@@ -143,8 +163,14 @@ def verdict(case, rows, report, root=None):
     if living[0]["day"] != case["start"] or living[-1]["day"] < case["until"]:
         return False
     if case.get("defense"):
-        if linked or any(not r.get("home", {}).get("settled") or r["home"].get("losses") != 0 for r in living):
+        if linked or not survival_daily.home_harm(rows)["passed"]:
             return False
+        for row in living:
+            settlement = row.get("home", {})
+            losses = settlement.get("events") or []
+            if (not settlement.get("settled") or settlement.get("losses") != len(losses)
+                    or any(not survival_daily.meteor_damage(e) for e in losses)):
+                return False
         d = living[-1].get("defense") or {}
         stamps = [d.get(k) for k in ("targeted", "atPost", "killed")]
         if any(not isinstance(t, (int, float)) for t in stamps) or not (stamps[0] <= stamps[1] <= stamps[2]):
@@ -179,6 +205,21 @@ def selected(bank, name, snapshots_only):
             and Path(c.get("case","")).name not in train.SETS["retired"]}
 
 
+def check_sources(bank):
+    """Diagnose every unavailable source without admitting a partial replay."""
+    failures = 0
+    for name, case in bank.items():
+        try:
+            source = resolve(case)
+        except (OSError, ValueError, KeyError, RuntimeError) as exc:
+            failures += 1
+            print(f"{name} ({case.get('case')}): {exc}", file=sys.stderr, flush=True)
+            continue
+        print(name, source["snapshots"]["Master"]["day"], "through", case["until"], case["avoid"], flush=True)
+    print(f"Sources verified {len(bank)-failures}/{len(bank)}", file=sys.stderr)
+    return int(failures != 0)
+
+
 def main():
     bank = json.loads(BANK.read_text())
     parser = argparse.ArgumentParser(description=__doc__)
@@ -192,13 +233,13 @@ def main():
     bank = selected(bank, args.case, args.snapshots_only)
     if not bank:
         parser.error("No eligible saved snapshots (retired or excluded start)")
+    if args.check:
+        return check_sources(bank)
     sources = {name: resolve(case) for name, case in bank.items()}
     for name, case in bank.items():
         r = sources[name]
         case.update(start=r["snapshots"]["Master"]["day"], snapshots=r["snapshots"])
         print(name, case["start"], "through", case["until"], case["avoid"], flush=True)
-    if args.check:
-        return
     opts = SimpleNamespace(trial=True, fresh=False, replays=sources, until_death=True, solo=False,
         instances={name: (r["base"], None) for name,r in sources.items()}, repeat=None,
         parallel=min(args.parallel,len(bank)), parallel_loads=args.parallel_loads,

@@ -25,6 +25,7 @@
 -- Building candidates (wicker_decision.Rank)
 --   shelterExempt(target) may still be offered while she holds shelter
 --   trade=true          eta is the trade's own estimate, without walking time
+--   fieldSupply        gathering retains its climate check when promoted to tier 3
 --   tripSupplies=false  never asks for light, climate gear or rations for its trip
 --   foodReserveExempt=true offered even when her food would not last the trip
 --   optionFields(s)     extra fields copied onto the option
@@ -85,7 +86,27 @@ end
 -- or withered) fits between routine field steps. Only a growth deadline
 -- about to pass on the field goes first, and a chore that is using food
 -- (cooking, a meal) is never interrupted.
+-- Scouting and mining share one daylight window. A distant kitchen
+-- cannot use the bonus for a quick stop between beds. The live trip
+-- proposal disappears on danger, lost capacity or an unsafe return.
+local function surveying(p)
+    return p and p.trip and p.material and p.material~="silk"
+end
+local function mineralTrip(s)
+    local p=s.settlePlan
+    if p and (p.kind=="trip" or p.kind=="mine" or p.kind=="pickup" and p.material or p.kind=="prepare_mining") then
+        return p.early or (s.homeDistance or 0)>require("wicker_home_range").StorageRadius
+    end
+    return surveying(s.explore)
+end
+-- The last chest can be behind her by the next planning pass. A real
+-- departure gives a missing emergency torch the same window as the pick.
+function Tasks.PackTripLight(s)
+    return s and s.preparation=="provision" and not (s.need or s.retreat
+        or s.playerOrder or s.raid or s.hounds or s.spaceNeeded or s.wildfire) and mineralTrip(s)
+end
 local function betweenFieldSteps(s)
+    if mineralTrip(s) then return false end
     local chore=s.chore and s.chore.id
     return s.home and (s.field or chore=="farm") and not (type(s.field)=="table" and s.field.deadlineDue)
         and (not chore or chore=="farm")
@@ -200,7 +221,6 @@ task("emergency_ration",{precedence=5,guide=true,urgent=true,
 -- A fed pig turned werepig nearby: step out of its range before it targets her.
 task("werepig_withdraw",{precedence=5,guide=true,urgent=true,stallExempt=true,individual=true})
 task("retreat_recover",{precedence=3,guide=true,urgent=true,stallExempt=true,retreating=true,yieldsToOrder=true,
-    preparesFromPack=true,
     goal=function(_,c)
         if not c.s.retreat and c.Retreat.BackAtCamp(c.house,c.home) then return "reached home after retreat" end
     end})
@@ -227,11 +247,23 @@ task("self_meal",{urgent=true,momentum=false,guide=commandSurvival,
     wakeOnPark=function(signal,c)
         return signal=="meal_shortage" and c.home and not c.s.retreat and not c.s.forageChecked
     end})
-task("forage_supplies",{urgent=true,guide=commandSurvival,siteWithFocus=true,
+-- A blind search can take the next step, but finding another empty
+-- cell is not evidence of a meal and cannot abort a walk in progress.
+local function deferredForage(t)
+    return t and t.home and (t.nightReserve or t.kind=="explore" and not t.patch)
+end
+task("forage_supplies",{fieldSupply=true,urgent=function(o) return not deferredForage(o.target) end,guide=commandSurvival,siteWithFocus=true,
+    optionFields=function(s)
+        if s.forage and s.forage.pantryMeal and not (s.flingomatic or homeFruit(s)) then
+            return {pantryMeal=true}
+        end
+    end,
+    rankTier=function(o) return o.pantryMeal and 3.5 or o.tier end,
     precedence=function(s,o)
+        local t=o.target
+        if s.need=="hunger" and (deferredForage(t) or s.packMeal) then return homeFruit(s) and 0 or 3 end
         if remedy(s,"forage_supplies") and s.need=="hunger" then return 7.5 end
         if homeFruit(s) then return 0 end
-        local t=o.target
         if t and t.nativeHarvest and s.foodUrgent and not s.thermalDeadline
             and s.untilDark and s.untilDark>(t.roundTrip or 0)+6 then return 5 end
         if t and t.reserveFish then return 3 end
@@ -249,13 +281,15 @@ task("recover_sanity",{urgent=true,
         return (s.need=="sanity" or s.healParked and not s.playerOrder and s.sanityRecovery or welcomeMeal) and survivalPrecedence(s) or 0
     end,
     goal=function(_,c) if c.Survival.SanityRecovered(c.actor,c.house) then return "sanity restored" end end})
+local function needsCover(s)
+    return s.tripTorch or s.holdNightLight or s.holdShelter or s.localExposure
+        or s.untilDark and s.untilDark<=8 and (s.lightSeconds or 0)<8
+end
 task("prepare_survival",{shelterExempt=true,tripGearForAll=true,survivalSupplies=true,
     optionFields=function(s) return {preparation=s.preparation} end,
     precedence=function(s,o)
-        if s.thermalDeadline or s.hearthDeadline then return 5 end
-        if o.preparation=="day_torch" then return 3 end
-        if s.holdNightLight or s.holdShelter or s.localExposure
-            or s.untilDark and s.untilDark<=8 and (s.lightSeconds or 0)<8 then return 3 end
+        if s.hearthDeadline or s.thermalDeadline and not (s.treatment and s.treatment.atHand) then return 5 end
+        if o.preparation=="day_torch" or needsCover(s) then return 3 end
         -- Taking off a lamp in daylight or gear she does not need is one
         -- quick step at the next step boundary.
         -- The raid timer already limits this offer to a reachable
@@ -268,9 +302,10 @@ task("prepare_survival",{shelterExempt=true,tripGearForAll=true,survivalSupplies
     guide=function(s)
         return s.requiredLight or s.requiredClimate or s.thermalDeadline or s.holdNightLight or s.localExposure
     end,
-    cutsIn=function(_,o) return o.preparation=="provision" or o.preparation=="raid_gear" end,
-    -- Packing food, wood or a spare torch for later is preparation, not an
-    -- emergency: it waits for the step under way like other work.
+    cutsIn=function(s,o)
+        return o.preparation=="provision" or o.preparation=="raid_gear" or o.preparation=="stow"
+            and not (s.requiredLight or s.requiredClimate or needsCover(s))
+    end,
     urgent=function(o) return not (o.preparation=="provision" or o.preparation=="raid_gear" or o.preparation=="stow") end,
     -- Light or climate gear for the committed chore's trip.
     prerequisite=function(s) return s.requiredLight or s.requiredClimate end,
@@ -290,12 +325,12 @@ task("season_gear",{urgent=true,inputs=gearInputs,
         return 0
     end})
 task("repair_gear",{cutsIn=true,inputs=gearInputs,
-    -- Take a nearby summer stone kit when passing its chest on the way to the pond.
+    -- A spare for the next cycle waits for the current action to finish.
     precedence=function(s,o)
         local t=o.target
         if t and t.summerStone and not s.foodUrgent and not s.hearthDeadline and not s.thermalDeadline
             and not s.holdShelter and not s.playerOrder and not s.moveOrder then
-            return (t.kind=="sew" or (t.distance or math.huge)<=10) and 4 or 3
+            return (t.kind=="sew" or not t.packKit and (t.distance or math.huge)<=10) and 4 or 3
         end
         return 0
     end})
@@ -324,7 +359,9 @@ task("equip_backpack",{momentum=false,
 task("flingomatic",{proposalField="flingomaticPlan",
     precedence=function(_,o)
         local row=o.target
-        return row and row.urgent and (row.kind=="fuel" and 4 or 5) or 0
+        -- Smoke can ignite in five seconds. Finish a nearby rescue ahead
+        -- of a warning (5), but yield to a real pursuit (6).
+        return row and row.urgent and (row.kind=="fuel" and 4 or row.closeSmoke and 5.5 or 5) or 0
     end})
 
 ---------------------------------------------------------------- Home
@@ -377,17 +414,24 @@ task("fertilize_transplant",{proposalField="transplantFeedPlan",cutsIn=true,
         if betweenFieldSteps(s) or o.target and o.target.held and not s.foodUrgent then return 3 end
         return o.target and o.target.wildfire and 0 or -1
     end})
-task("harvest",{proposalField="ripePlan",harvest=true,individual=true,farmScanYields=true,
+task("harvest",{fieldSupply=true,proposalField="ripePlan",harvest=true,individual=true,farmScanYields=true,
     garden=function(target) return target and target.staple end,
     precedence=function(s,o) return s.thornBatch and packOff(s) or betweenFieldSteps(s) and not fieldFirst(s,o) and 3 or 0 end,
     cutsIn=function(s,o) return not (s.need=="hunger" and o.target and o.target.food) end})
 task("tend",{proposalField="plantPlan",individual=true,whileAccessBlocked=true})
-task("gather",{proposalField="lootPlan",individual=true,farmScanYields=true,whileAccessBlocked=true})
+task("gather",{fieldSupply=true,proposalField="lootPlan",individual=true,farmScanYields=true,whileAccessBlocked=true})
 task("tidy_ground",{proposalField="litterPlan",whileAccessBlocked=true})
 -- The fresh harvest goes into cold storage between field steps; it never
 -- interrupts a chore that is using food (cooking, a meal, a pie).
 task("store",{proposalField="deliveryPlan",cutsIn=true,retargets=true,transferCompletes=true,
     precedence=function(s,o)
+        if mineralTrip(s) and not s.spaceNeeded then
+            -- A full pack can still add to the stack she just mined.
+            -- Both the scout and miner recheck canReceive before offering.
+            local item=o.target and o.target.item
+            local product=s.settlePlan and s.settlePlan.material or s.explore and s.explore.material
+            if not s.full or item and item.prefab==product then return 0 end
+        end
         if o.target and o.target.clearPack and not s.foodUrgent and not s.hounds
             and (s.full or s.spaceNeeded or not (type(s.field)=="table" and s.field.deadlineDue)) then return 3 end
         if o.target and o.target.haulNow and not s.foodUrgent
@@ -406,10 +450,23 @@ task("close_pen",{proposalField="gatePlan",relevant=function(_,c) return c.house
 task("recover_pot",{proposalField="partialPotPlan",individual=true})
 task("burn_corpse",{urgent=true,momentum=false,precedence=function() return 6 end,
     relevant=function(_,c) return c.s.corpse~=nil end})
-task("storm_cover",{momentum=false,stallExempt=true,relevant=function(_,c) return c.s.storm~=nil and c.s.storm.kind~=nil end})
+task("storm_cover",{momentum=false,stallExempt=true,
+    precedence=function(s,o)
+        if not o.target or o.target.kind~="leave" or s.raid or s.retreat or s.hounds
+            or s.playerOrder or s.moveOrder or s.flingomatic and s.flingomatic.urgent
+            or require("wicker_lightning").Emergency(s) then return 0 end
+        return 5.5
+    end,
+    relevant=function(_,c) return c.s.storm~=nil and c.s.storm.kind~=nil end})
 task("recover_stolen",{proposalField="stolenPlan",individual=true,momentum=false})
-task("collect_dishes",{momentum=false})
-task("cook_ahead",{momentum=false})
+-- Between field steps the ripe harvest normally precedes other chores.
+-- Let preserving the previous harvest compete on its actual score.
+local function preserve(s,o)
+    return s.foodAtRisk and (o.id=="cook_ahead" or not s.cookAhead)
+        and betweenFieldSteps(s) and 3 or 0
+end
+task("collect_dishes",{momentum=false,precedence=preserve})
+task("cook_ahead",{momentum=false,precedence=preserve})
 task("spider_hunt",{trackWorkApproach=true,
     goal=function(_,c)
         if not c.s.spiderHunt then return "food hunt no longer offered" end
@@ -425,14 +482,17 @@ task("dragonpie",{
         end
     end,
     transferCompletes=function(o) return o.target.kind=="deliver" end})
-task("return_home",{proposalField="homePlan",momentum=false,foodReserveExempt=true})
+-- A bare tree edge should not turn a safe return into a low-priority
+-- walk one tick after departure. The priority belongs to this step only.
+task("return_home",{proposalField="homePlan",momentum=false,foodReserveExempt=true,
+    precedence=function(s) return s.rainReturn and 3 or 0 end})
 -- With the wood under half its mark a tree takes its turn between the beds and the
 -- bushes. Behind them she reached the trees at dusk, every day (SV1).
 local function woodBare(s,o)
     local t=o and o.target
-    return t and t.woodShort and not s.need and not s.hearthDeadline or false
+    return t and t.woodShort and not s.need and not s.hearthDeadline and not mineralTrip(s) or false
 end
-task("resources",{cutsIn=woodBare,precedence=function(s,o)
+task("resources",{fieldSupply=true,cutsIn=woodBare,precedence=function(s,o)
         if woodBare(s,o) then return 3 end
         local fruit=homeFruit(s)
         if not fruit then return 0 end
@@ -470,8 +530,16 @@ task("plant_trees",{trackWorkApproach=true,
         local step=record.last
         if step and step.action=="PLANT_TREE" and step.trace and step.trace.x then return "tree planted" end
     end})
-task("settle_base",{trackWorkApproach=true})
+-- A crop round can span the entire morning. The same departure window
+-- must cover retrieving a pick, surveying and walking to the deposit.
+-- Hunger, fire, weather and other survival work keep precedence.
+local function fieldTripPriority(s,o)
+    local p=o.target
+    return p and (p.early or surveying(p) or p==s.settlePlan and mineralTrip(s)) and 2.5 or 0
+end
+task("settle_base",{trackWorkApproach=true,precedence=fieldTripPriority})
 task("explore_frontier",{trackWorkApproach=true,
+    precedence=fieldTripPriority,
     goal=function(_,c)
         if not c.s.explore then return "frontier reached or no longer wanted" end
     end})
@@ -572,6 +640,12 @@ function Tasks.BoundTarget(id) return Tasks.Individual(id) or field(id,"boundTar
 function Tasks.StallExempt(id) return field(id,"stallExempt")==true end
 function Tasks.Proposal(s,id) return s[field(id,"proposalField")] end
 function Tasks.Flag(id,name) return field(id,name)==true end
+
+-- Use the same night reserve before spending a lamp and before walking.
+-- A supply errand can have survival provenance yet still be routine.
+function Tasks.ReserveLight(s,task)
+    return s and s.needsCover and not s.playerOrder and task and task.tier<4 and (task.priority or 0)<4
+end
 
 -- Work sourced by the current mission stage (E02) ranks above ordinary
 -- chores (tiers 1-2) and below survival needs, danger and the Guide (3+).

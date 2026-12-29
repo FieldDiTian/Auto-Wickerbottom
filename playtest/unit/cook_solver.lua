@@ -131,6 +131,43 @@ table.sort(found)
 assert(table.concat(found,",")=="berries,honey,honey,honey",table.concat(found,","))
 Solver.BUDGET=300
 
+-- A short success cannot truncate a longer query. Pots of the same type
+-- can reject different dishes, and the caller can sort the returned bill.
+do
+    now=now+1
+    local search=Solver.MenuSearch(rows,left)
+    local function compare(predicate,kind)
+        local function trace(run)
+            local path={}
+            local n,c,o=run(kind or "cookpot",{accept=function(outcomes,bill,cost)
+                path[#path+1]=table.concat(bill,",").."/"..outcomes[1].name.."/"..string.format("%.17g",cost)
+                return predicate(outcomes,bill,cost)
+            end})
+            if n then table.sort(n) end
+            return table.concat(path,"|"),n and table.concat(n,","),c,o
+        end
+        local a,b,c,d=trace(function(k,r)return Solver.Batch(rows,left,k,r) end)
+        local e,f,g,i=trace(search)
+        assert(a==e and b==f and c==g and d==i)
+    end
+    local function any()return true end
+    local function none()return false end
+    compare(any);compare(none);compare(taffy);compare(any);compare(none);compare(meatballs)
+    local direct=Solver.Batch
+    Solver.Batch=function()error("should replay the entire completed list")end
+    assert(search("cookpot",{accept=any}))
+    Solver.Batch=direct
+    local pinned={"honey","honey","honey","berries"}
+    assert(search("cookpot",{pins=pinned,accept=taffy}))
+    Oracle.Reset()
+    Solver.BUDGET=1;now=now+1
+    local limited=Solver.MenuSearch(rows,left)
+    local _,pending=limited("cookpot",{accept=none})
+    assert(pending=="pending")
+    Solver.BUDGET=300;now=now+1
+    assert(limited("cookpot",{accept=taffy}),"never reuse an incomplete traversal")
+end
+
 -- A change to one ingredient invalidates only combinations containing it.
 -- A new competitor changes the whole cooker, even for a cached miss.
 local sweet={"honey","honey","honey","berries"}
@@ -150,4 +187,12 @@ assert(Oracle.Outcomes("cookpot",bland)[1].name=="extra")
 recipes.cookpot.extra.test=function()return false end
 now=now+1
 assert(Oracle.Outcomes("cookpot",bland)[1].name=="wetgoop")
+do
+    local kitchen=require("robot/kitchen")
+    local w={free=1,room={ice=2},capacity={ice=40,berries=20}}
+    assert(kitchen.PackGap(w,{ice=2,berries=2})==0,"use the last slot and an existing stack")
+    assert(kitchen.PackGap(w,{ice=3,berries=1})==1,"one more stack spills over")
+    w.free=0
+    assert(kitchen.PackGap(w,{ice=2})==0 and kitchen.PackGap(w,{ice=2,berries=2})==1)
+end
 print("cook_solver ok")

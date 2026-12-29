@@ -26,15 +26,32 @@ local function left(v)
     return v.resttask and GetTaskRemaining(v.resttask)+TUNING.LUNARTHRALL_PLANT_WAKE_TIME or 0
 end
 
+-- Let the ordinary escape worker clear the vines while there is still
+-- enough time to reach the hearth or light a fire (SV1). A dodge can
+-- still finish if the warning arrives during an incoming strike.
+local function exposed(h)
+    local t=h.actor.components.temperature
+    return t:IsFreezing() or t:IsOverheating()
+        or t.rate and require("wicker_wetcold").Risk(h.actor,h.currentHome and h.currentHome(),true)
+end
+
 local function active(h)
     local c=h.actor.components
-    local other=h.actor._wickerLastAttacker
-    if other and not plant(other) and require("wicker_pursuit").Active(h.actor,other) then return false end
+    -- Do not start a new lure on entering vine range while a different
+    -- enemy is already chasing her. It need not have landed a hit yet.
+    local function chasing(other)
+        return other and not Access.IsShade(other) and require("wicker_pursuit").Active(h.actor,other)
+    end
+    if chasing(h.actor._wickerPursuer) or chasing(h.actor._wickerLastAttacker) then return false end
     return not Targets.AtFloor(c.health) and not c.health:IsDead()
         and c.hunger:GetPercent()>Hunger.CRISIS
-        and not c.temperature:IsFreezing() and not c.temperature:IsOverheating()
+        and not exposed(h)
         and not (c.rider and c.rider:IsRiding()) and require("wicker_dark").FightLight(h.actor)
         and not (h.shadeRetry and GetTime()<h.shadeRetry)
+end
+
+local function blocksMachine(h,home,v)
+    return h.blockedFlinger and require("wicker_flingomatic").BlockedBy(home,h.blockedFlinger,v)
 end
 
 -- Allow about ten landed body blows per opening after the approach and
@@ -52,7 +69,8 @@ local function enough(h,v,plan,selected,home,spare)
     Shade.VisitNearby(v:GetPosition(),TUNING.LUNARTHRALL_PLANT_RANGE,function(root)
         if root.prefab~=PLANT or Access.Blocked(h.actor,root) then return end
         plants=plants+1
-        if root==v or not selected and Range.Contains(home,root:GetPosition(),Range.StorageRadius) then
+        if root==v or not selected and (Range.Contains(home,root:GetPosition(),Range.StorageRadius)
+            or blocksMachine(h,home,root)) then
             hits=hits+math.ceil(root.components.health.currenthealth/plan.damage)
         end
     end)
@@ -64,6 +82,15 @@ end
 -- longer covers the whole field. She left and came back six times in a day,
 -- the plant healed in between, and the last time the vines had her (E05).
 local function kit(h,v,selected,home,why,begun)
+    -- At two fifths speed even an armored worker cannot leave the
+    -- vine's strike radius. Let the storm gear worker restore vision
+    -- before volunteering, and keep the goggles on with body armor.
+    local actor=h.actor
+    local c=actor.components
+    local storms=TheWorld.net and TheWorld.net.components and TheWorld.net.components.moonstorms
+    local storm=c.stormwatcher and require("wicker_season_gear").InStorm(actor)
+        or storms and storms:IsPointInMoonstorm(v:GetPosition())
+    if storm and not selected and not (c.playervision and c.playervision:HasGoggleVision()) then return end
     local items=Gear.Items(h)
     local plan
     local rows,reserve={},0
@@ -83,31 +110,41 @@ local function kit(h,v,selected,home,why,begun)
         end
     end
     if not plan and not why then return end
-    local raw=TUNING.LUNARTHRALL_PLANT_END_DAMAGE
+    local raw=TUNING.LUNARTHRALL_PLANT_DAMAGE
     local armor=Gear.ArmorBySlot(h.actor,v,items,raw)
     local stopped=0
     for _,slot in ipairs({EQUIPSLOTS.HEAD,EQUIPSLOTS.BODY}) do
         local piece=armor[slot]
+        if storm and slot==EQUIPSLOTS.HEAD and piece and not piece.item:HasTag("goggles") then piece=nil end
         if piece and not require("wicker_amulet").Is(piece.item) then
             stopped=math.max(stopped,piece.n)
             if why then why[#why+1]=string.format("%s=%.0f",tostring(piece.item.prefab),piece.n) end
             if piece.n>0 and plan and not plan.equip and not piece.item.components.equippable:IsEquipped() then plan.equip=piece.item end
         end
     end
-    if stopped>=raw*.5 then return plan end
+    if stopped>=raw*.5 and plan then
+        -- Closing with the root risks a much heavier blow than a vine.
+        -- Physical absorption does not stop the planar part.
+        local planar=math.max(0,TUNING.LUNARTHRALL_PLANT_PLANAR_DAMAGE-Gear.WornPlanar(actor,plan.equip))
+        if c.health.currenthealth>raw-stopped+planar then return plan end
+    end
 end
 
-local function atHome(actor,home,v)
-    return Range.Contains(home,v:GetPosition(),Range.StorageRadius) and not Access.Blocked(actor,v)
+local function atHome(h,home,v)
+    return (Range.Contains(home,v:GetPosition(),Range.StorageRadius) or blocksMachine(h,home,v))
+        and not Access.Blocked(h.actor,v)
 end
 
-local function nearest(actor,home,radius)
+local function nearest(h,home,radius)
+    local actor=h.actor
     local best,score
     local p=actor:GetPosition()
-    Shade.VisitNearby(p,radius,function(v)
+    local reach=h.blockedFlinger and math.max(radius,require("wicker_flingomatic").Range()) or radius
+    Shade.VisitNearby(p,reach,function(v)
         if v.prefab==PLANT then
             local d=v:GetPosition():DistSq(p)
-            if (not score or d<score) and atHome(actor,home,v) then best,score=v,d end
+            if (not score or d<score) and (d<=radius*radius or blocksMachine(h,home,v))
+                and atHome(h,home,v) then best,score=v,d end
         end
     end)
     return best
@@ -118,7 +155,7 @@ end
 -- True while such a plant stands and nothing she carries is enough for it.
 function Fight.Unarmed(h,home)
     if not home then return false end
-    local best=nearest(h.actor,home,60)
+    local best=nearest(h,home,60)
     return best~=nil and kit(h,best,nil,home)==nil
 end
 
@@ -135,11 +172,27 @@ end
 
 -- A field may be completely fenced off by the avoidance radius. Notice
 -- the plants before asking a chore to find a route through that radius.
-function Fight.AtHome(h,home)
+function Fight.AtHome(h,home,working)
+    -- Entry into reach, including an advancing vine, is checked before
+    -- this voluntary sortie. Let a safe native action finish first.
+    if working then return end
     local s=TheWorld.components.wicker_survivor
     if not s or s.moveOrder or s.playerOrder or s.standby or s.follow or not home then return end
-    local best=nearest(h.actor,home,30)
-    if best and require("wicker_survival").ShadeTorch(h,home) then return end
+    local best=nearest(h,home,30)
+    if best then
+        local survival=require("wicker_survival")
+        if survival.ShadeTorch(h,home) then return end
+        -- Only defer a voluntary sortie. Being inside the attack radius
+        -- already went through the immediate danger check. A blocked
+        -- machine or an empty pantry must not prevent clearing the root.
+        if TheWorld.state.issummer and TheWorld.state.isday then
+            local fire=require("wicker_flingomatic")
+            if fire.Urgent(h,home) then
+                local row=fire.Plan(h,home,survival.UseFuel,{},true)
+                if row and row.urgent then return end
+            end
+        end
+    end
     -- The dark sword took her mind from 250 to 0 over two days of this (SV1).
     local mind=h.actor.components.sanity
     if best and mind then
@@ -152,9 +205,23 @@ function Fight.AtHome(h,home)
     -- And start warm: at a degree a second she went in at 28, was freezing
     -- before the first vine was down, and did it again (SV1).
     local body=h.actor.components.temperature
-    if best and require("wicker_cold_season")() and not (h.shadeFight and GetTime()-(h.shadeFight.last or 0)<2) and body.GetCurrent and body:GetCurrent()<Fight.WARM then return end
+    if best and body.GetCurrent and body:GetCurrent()<Fight.WARM then
+        -- A flame can reverse the cooling rate well before she has enough
+        -- heat for another fight. Let recovery finish before volunteering.
+        local cold=require("wicker_wetcold")
+        if h.rewarming and body:GetCurrent()<cold.Goal(h) then return end
+        if not (h.shadeFight and GetTime()-(h.shadeFight.last or 0)<2)
+            and (cold.Season() or cold.Goal(h)>=cold.HOLD) then return end
+    end
     if best and active(h) and (h.actor.components.hunger:GetPercent()>Hunger.URGENT or Fight.ShutPantry(home))
-        and kit(h,best,nil,home) then return best end
+        and kit(h,best,nil,home) then
+        -- Returning to the lamp restores light here, not on the walk
+        -- to the root. Reserve the hand for the cane and weapon.
+        if not TheWorld.state.isnight or Move.LitApproach(h.actor,{stage="approach",point=best:GetPosition(),target=best}) then
+            return best
+        end
+        return
+    end
     -- One stood by her chests for nine days, and her hats, silk and pigskin
     -- stayed shut in there while her mind went to 0 (E05). Say what it waits for.
     if GetTime and GetTime()>=(h.shadeWhy or 0) then
@@ -251,7 +318,7 @@ local function submit(h,a,v,step,valid,cornered)
     a.validfn=function(act)
         return (not native or native(act)) and alive(v) and not Shade.Frozen(v) and order==Targets.Active()
             and (cornered or not Targets.AtFloor(h.actor.components.health)
-                and (step=="SHADE_DODGE" or not Access.Blocked(h.actor,v))) and valid()
+                and (step=="SHADE_DODGE" or not exposed(h) and not Access.Blocked(h.actor,v))) and valid()
     end
     h.submit(a)
     return true
@@ -265,6 +332,30 @@ local function walk(h,v,q,step)
     return submit(h,a,v,step,function()
         return GetTime()<untilTime and (step=="SHADE_DODGE" or not threatened(actor))
     end)
+end
+
+-- A vine drawn to the survivor can kill a sleeping fire hound. Count
+-- the distance at which it starts winding up as well as the splash.
+local function fireLane(h,p)
+    local home=h.currentHome and h.currentHome()
+    if not home then return end
+    local radius=TUNING.LUNARTHRALL_PLANT_VINE_INITIATE_ATTACK+TUNING.LUNARTHRALL_PLANT_VINE_ATTACK_RANGE
+    local dogs
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,TUNING.LUNARTHRALL_PLANT_RANGE+radius,{"hound"},{"INLIMBO"})) do
+        if v.prefab=="firehound" and alive(v) and require("wicker_combat_tinder").InHome(v:GetPosition(),nil,home) then
+            dogs=dogs or {}
+            dogs[#dogs+1]=v:GetPosition()
+        end
+    end
+    if not dogs then return end
+    local gap=require("wicker_raid").SegmentGap
+    return function(q)
+        for _,dog in ipairs(dogs) do
+            local start=math.min(radius,p:Dist(dog))
+            if gap(p,q,dog)<start or q:DistSq(dog)<radius*radius and q:Dist(dog)<=start then return true end
+        end
+        return false
+    end
 end
 
 -- When two vines come up on opposite sides, stepping straight away from
@@ -294,6 +385,7 @@ local function dodge(h,origin)
         if radius then threats[#threats+1]={offset=offset,radius=radius,impact=impact} end
     end)
     local best,score,rough,roughScore
+    local hazard=fireLane(h,p)
     for i=0,15 do
         local a=i*math.pi/8
         local dx,dz=math.cos(a),math.sin(a)
@@ -316,6 +408,9 @@ local function dodge(h,origin)
             local t=math.min(distance+.45,dx*d.x+dz*d.z)
             if t>0 and (d.x-t*dx)^2+(d.z-t*dz)^2<root.r^2 then cost=cost+20 end
         end
+        -- The first swing still has to miss. Preserve the shortest
+        -- escape when only the hound side can be reached in time.
+        if hazard and (margin<0 or hazard(q)) then cost=cost+20 end
         if (not score or cost<score) and not Keep.Contains(q) and Nav.Leg(actor,p,q,true,nil,true)
             and Nav.Clearance(actor,q) then best,score=q,cost
         elseif (not roughScore or cost<roughScore) and not Keep.Contains(q)
@@ -336,11 +431,33 @@ local function wait(h,run)
     return false,"等藤蔓露头或本体疲软 / Waiting for a vine or opening",2*FRAMES,"combat_cooldown"
 end
 
+local function approach(h,run,root,reach,step)
+    local actor=h.actor
+    local p,q=actor:GetPosition(),root:GetPosition()
+    local out=(p-q):GetNormalized()
+    local hazard=fireLane(h,p)
+    local goal=step=="SHADE_LURE" and q+out*reach or q
+    local function safe(point)
+        return (not hazard or not hazard(point)) and (not TheWorld.state.isnight
+            or Move.LitApproach(actor,{stage="approach",point=point,target=root}))
+    end
+    if safe(goal) then return walk(h,root,goal,step) end
+    if not hazard then return false,"approach outside fight light" end
+    local nav=require("wicker_land_navigation")
+    local across=Vector3(-out.z,0,out.x)
+    for _,turn in ipairs({0,.5,-.5,1,-1,1.5,-1.5}) do
+        local pt=q+(out*math.cos(turn)+across*math.sin(turn))*reach
+        if safe(pt) and not Keep.Contains(pt) and nav.Leg(actor,p,pt,true,nil,true)
+            and nav.Clearance(actor,pt) then return walk(h,root,pt,step) end
+    end
+    return wait(h,run)
+end
+
 local function strike(h,run,v,weapon)
     local actor=h.actor
     local c=actor.components
     if not Move.Equip(h,weapon) and c.combat:GetWeapon()~=weapon then return false,"cannot equip" end
-    if c.combat:InCooldown() then return wait(h,run) end
+    if c.combat:InCooldown() or Move.SameSwing(actor,v) then return wait(h,run) end
     local a=BufferedAction(actor,v,ACTIONS.ATTACK)
     a.wickerEffect=false
     a.wickerCombat={target=v,weapon=weapon,onConfirmed=function()
@@ -362,11 +479,15 @@ function Fight.Cornered(h)
     local actor=h.actor
     local p=actor:GetPosition()
     local vine,score
+    local function wild(v)
+        local root=plant(v)
+        return root and not Shade.Frozen(v) and not Shade.Frozen(root) and not Access.Kept(root)
+            and not Keep.ProtectsPlant(v:GetPosition()) and not Keep.ProtectsPlant(root:GetPosition())
+    end
     Shade.VisitNearby(p,4.5,function(v)
         if v.prefab~=HEAD or v.components.combat.target~=actor or v:HasTag("noattack")
             or not actor.components.combat:CanTarget(v) then return end
-        local root=plant(v)
-        if Shade.Frozen(v) or Keep.ProtectsPlant(v:GetPosition()) or root and (Shade.Frozen(root) or Keep.ProtectsPlant(root:GetPosition())) then return end
+        if not wild(v) then return end
         local n=p:Dist(v:GetPosition())
         if not score or n<score then vine,score=v,n end
     end)
@@ -375,13 +496,13 @@ function Fight.Cornered(h)
     local weapon=best and best.weapon or actor.components.combat:GetWeapon()
     if not weapon then return false end
     if actor.components.combat:GetWeapon()~=weapon and not Move.Equip(h,weapon) then return false end
-    if actor.components.combat:InCooldown() then return wait(h,h.shadeFight or h) end
+    if actor.components.combat:InCooldown() or Move.SameSwing(actor,vine) then return wait(h,h.shadeFight or h) end
     local a=BufferedAction(actor,vine,ACTIONS.ATTACK)
     a.wickerEffect=false
     a.wickerCombat={target=vine,weapon=weapon,onConfirmed=function() if h.shadeFight then h.shadeFight.progress=GetTime() end end}
     local start=GetTime()
     return submit(h,a,vine,"SHADE_CORNERED",function()
-        return actor.components.combat:GetWeapon()==weapon and GetTime()-start<1.5 and actor:IsNear(vine,5)
+        return wild(vine) and actor.components.combat:GetWeapon()==weapon and GetTime()-start<1.5 and actor:IsNear(vine,5)
     end,true)
 end
 
@@ -400,8 +521,8 @@ function Fight.Work(h,threat)
         if order or s.standby or s.playerOrder or s.follow then return false,"outside assignment" end
         -- The danger scan can return a protected neighbor first. It still
         -- threatens her, but must never become the target of this fight.
-        if not root or not atHome(actor,home,root) then
-            root=home and nearest(actor,home,TUNING.LUNARTHRALL_PLANT_RANGE+2)
+        if not root or not atHome(h,home,root) then
+            root=home and nearest(h,home,TUNING.LUNARTHRALL_PLANT_RANGE+2)
             if not root then return false,"no accessible plant" end
         end
     end
@@ -440,12 +561,22 @@ function Fight.Work(h,threat)
             local n=priority+dist+v.components.health:GetPercent()*4+(state(v)=="emerge" and -2 or 0)
             if not vscore or n<vscore then vine,vscore=v,n end
         elseif v.prefab==PLANT and left(v)>1.6+math.max(0,dist-plan.reach)/Move.Speed(actor)
-            and (selected and v==selected or not selected and atHome(actor,home,v)) then
+            and (selected and v==selected or not selected and atHome(h,home,v)) then
             local n=dist+v.components.health:GetPercent()*20
             if not bscore or n<bscore then body,bscore=v,n end
         end
     end)
     if urgent then return dodge(h,urgent) or Fight.Cornered(h) end
+    -- Stay out after a dodge. While drawing a wrecker away from home a
+    -- fresh lure walks back into the patch and keeps the spawn at the chests.
+    -- The emergency worker tries an escape, then a strike if trapped.
+    local raid=h.context and h.context.raid
+    if raid and not selected then
+        local Raid=require("wicker_raid")
+        if Raid.Wrecks(raid.boss) or raid.warning and Raid.Timed(raid.kind) then
+            return false,"leave the patch for the raid"
+        end
+    end
     -- A second tired plant may be on the far side of one that's waking.
     -- Don't turn back across the radius before the final impact frame.
     if hold then return wait(h,run) end
@@ -464,13 +595,12 @@ function Fight.Work(h,threat)
     -- A slow weapon can spend a whole opening on a neighboring vine.
     -- Take the opening first. An incoming swing still cancels the hit.
     if body then
-        if not actor:IsNear(body,plan.reach+.7) then return walk(h,body,body:GetPosition(),"SHADE_CLOSE") end
+        if not actor:IsNear(body,plan.reach+.7) then return approach(h,run,body,plan.reach,"SHADE_CLOSE") end
         return strike(h,run,body,plan.weapon)
     end
     if vine then return strike(h,run,vine,plan.weapon) end
     if not actor:IsNear(root,TUNING.LUNARTHRALL_PLANT_RANGE-2) then
-        local q=root:GetPosition()
-        return walk(h,root,q+(p-q):GetNormalized()*8,"SHADE_LURE")
+        return approach(h,run,root,8,"SHADE_LURE")
     end
     return wait(h,run)
 end

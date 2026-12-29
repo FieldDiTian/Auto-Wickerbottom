@@ -79,6 +79,7 @@ function Observation.Build(self,home,danger,threat,raid,control)
         s.tradeActive=resident.exchange or resident.kingSurvey and resident.kingSurvey.trip
         s.resourceTrip=resident.pigVillage and resident.pigVillage.trip or resident.pastures and resident.pastures.trip
         s.foodUrgent=actor.components.hunger:GetPercent()<Hunger.URGENT
+        s.criticalHunger=actor.components.hunger:GetPercent()<Hunger.CRITICAL
         if not s.need then self.house.foodSearchSince,self.house.foodSearchRange=nil,nil end
         s.chore=chore
         s.moveOrder=TheWorld.components.wicker_survivor.moveOrder
@@ -93,16 +94,28 @@ function Observation.Build(self,home,danger,threat,raid,control)
         local homeward=hearth and hearth:IsValid() and actor:GetPosition():Dist(hearth:GetPosition())/math.max(1,actor.components.locomotor:GetRunSpeed()) or 12
         s.hearthDeadline=false
         if night>0 and dusk<=homeward+40 then
-            s.hearthDeadline,s.portableSeconds,s.lightGoal=Survival.NightBudget(self.house,home)
+            s.hearthDeadline,s.portableSeconds,s.lightGoal,s.needsCover,s.returnLight=Survival.NightBudget(self.house,home)
         end
-        -- The only fire going out comes before a meal, not after it.
-        if not s.hearthDeadline and night>0 and dusk<=0 and home then s.hearthDeadline=Survival.NightFireLow(self.house,home) end
+        -- Nervous residents still tend the hearth for sanity. If carried
+        -- light alone covers the night this can wait for the current step.
+        if not s.hearthDeadline and night>0 and dusk<=0 and home and (s.portableSeconds or 0)<night then
+            s.hearthDeadline=Survival.NightFireLow(self.house,home)
+        end
+        -- Repeatedly opening a chest and retreating empty handed burns
+        -- the night reserve. A safe, ready transfer needs no more travel.
+        if s.hearthDeadline and self.flight and self.flight.containerReady
+            and require("wicker_dark").TransferLight(actor,s.returnLight) then
+            s.hearthDeadline=false
+        end
         -- A fire in the home with its machine off is worth a late meal.
-        local alarm=require("wicker_flingomatic").Urgent(self.house,home)
+        local fire=require("wicker_flingomatic")
+        local alarm=fire.Urgent(self.house,home)
+        s.fireReturn=not alarm and home and s.homeDistance>8 and not s.hounds
+            and fire.WildfireReturn(self.house,home,actor:GetPosition())
         if not s.hearthDeadline or alarm then
             if alarm or not s.foodUrgent or actor.components.hunger:GetPercent()>=Hunger.CRITICAL then
                 s.flingerOptions={}
-                s.flingomatic=require("wicker_flingomatic").Plan(self.house,home,Survival.UseFuel,s.flingerOptions,s.foodUrgent)
+                s.flingomatic=require("wicker_flingomatic").Plan(self.house,home,Survival.UseFuel,s.flingerOptions,s.foodUrgent,s.needsCover and not s.playerOrder)
             end
         end
         if home then
@@ -117,6 +130,12 @@ function Observation.Build(self,home,danger,threat,raid,control)
                 s.fieldExpansionPlan,s.fieldExpansionWhy=require("wicker_field_expand").Observe(self.house,s)
                 s.woodlotPlan=require("wicker_woodlot").Observe(self.house,s)
                 require("wicker_resource_plan").Observe(self.house,s,resident,m)
+                -- The early storage survey predates this frame's claims.
+                local stow=s.storage
+                if stow and stow.ground and not require("robot/resource_spend").Available(self.house,stow.item.prefab,1) then
+                    s.storage=self.house:storagePlan(stow.tidy and "tidy" or nil)
+                    s.surplus=s.storage~=nil
+                end
             end
             s.exchange=Trade.Observe(self.house,s)
             if home and s.need and not s.hounds and not s.playerOrder and not s.moveOrder and not resident.exchange
@@ -165,13 +184,14 @@ function Observation.Build(self,home,danger,threat,raid,control)
             -- Hurt, with nothing to heal her: her mind need not wait for it.
             s.healParked=s.need=="health" and meal and meal.wait and true or nil
             local shortage=s.need=="hunger" and meal and meal.wait and meal.wait.signal=="meal_shortage"
-            local stranded=home and s.homeDistance>60 and s.need=="hunger" and actor.components.hunger:GetPercent()<Hunger.CRITICAL
-            if not home or stranded or shortage and not m:MayInterrupt("self_meal",signature(nil,s,"meal_shortage",self.house))
+            if s.mealExchange then
+                s.exchange=Trade.AfterWithdrawal(self.house,s,m:Record("bird_trade")) or s.exchange
+            end
+            local stranded=home and s.homeDistance>60 and s.need=="hunger" and s.criticalHunger
+            if not home or stranded or shortage and not m:InputsChanged("self_meal",signature(nil,s,"meal_shortage",self.house))
                 or home and s.need=="hunger" and s.foodUrgent and shortage then
                 s.forageChecked=true
-                if home and not s.exchange and ((s.counts.monstermeat or 0)>0 or (s.counts.cookedmonstermeat or 0)>0) then
-                    s.exchange=Trade.FoodExchange(self.house,s)
-                end
+                if home and not s.exchange then s.exchange=s.mealExchange end
                 s.forage=Survival.ObserveForage(self.house,s)
             elseif home and s.need=="hunger" and actor.components.hunger:GetPercent()<.5 and not s.danger and not s.hounds then
                 s.forage=require("wicker_foraging").NearMeal(self.house,s)
@@ -186,6 +206,11 @@ function Observation.Build(self,home,danger,threat,raid,control)
             elseif home and s.need~="hunger" and self.house.fishedPond then
                 s.forage=require("wicker_foraging").FishReserve(self.house,s)
             end
+            -- Once a pickup puts a usable portion in her pack, give
+            -- eating it the next turn ahead of gathering another one.
+            if home and s.forage and s.criticalHunger and s.need=="hunger" then
+                s.packMeal=Meals.PackMeal(self.house,true)
+            end
             -- Hungry at home with no forage plan: name the reason in the trace.
             if home and s.need=="hunger" and not s.forage then
                 s.forageBlocked=s.forageChecked and (self.house.forageBlocked or "nothing found")
@@ -194,17 +219,28 @@ function Observation.Build(self,home,danger,threat,raid,control)
             end
         end
         s.prepare,s.localExposure,s.preparation=Survival.PreparationReason(self.house,home)
+        -- Camp wood or rations can be offered first. Check the actual torch
+        -- bill independently before a field trip takes us past the chests.
+        if require("robot/tasks").PackTripLight(s) and Survival.TorchStock(self.house,home) then
+            s.tripTorch=true
+            s.prepare="pack torch ingredients for the night"
+        end
         local temp=actor.components.temperature
         if s.localExposure and temp.overheattemp and temp.rate then
-            s.thermalDeadline=TheWorld.state.issummer and (temp:GetCurrent()>=temp.overheattemp-math.max(10,math.min(20,25*temp.rate)) and temp.rate>0
+            s.thermalDeadline=TheWorld.state.issummer and (temp:GetCurrent()>=temp.overheattemp-math.max(10,math.min(require("wicker_summer").WORK_MARGIN,25*temp.rate)) and temp.rate>0
                 or self.house.summerCooling and temp:GetCurrent()>temp.overheattemp-25)
                 -- Let go at 16 she cooled a degree a second, and was back at the
                 -- fire three seconds later, all night (SV1).
                 or self.house.rewarming and temp:GetCurrent()<require("wicker_wetcold").Goal(self.house)
         end
+        -- At dusk the time left to cook and the heat/light deadlines
+        -- are known only after the household census and preparation pass.
+        s.cookAhead=home and not s.retreat and require("wicker_cooking").AheadDue(self.house,s) or nil
         s.holdNightLight=Survival.HoldNightLight(actor)
         s.keepDuskLight=s.holdNightLight or Survival.KeepDuskLight(actor,home)
-        s.holdShelter=Survival.HoldShelter(actor) and not Survival.LightBeforeRain(self.house,home) or s.holdNightLight
+        s.holdShelter=Survival.HoldShelter(actor) and not Survival.LightBeforeRain(self.house,home) or s.holdNightLight or s.needsCover
+        s.rainReturn=s.holdShelter and not s.holdNightLight and not s.needsCover
+            and home and s.homeDistance>8 and require("wicker_rain").SoakedThrough(actor)
         if not s.retreat then
             s.gearRepair=Repair.Plan(self.house,home)
             s.walkingCane=Cane.Observe(self.house,s)
@@ -216,9 +252,15 @@ function Observation.Build(self,home,danger,threat,raid,control)
     Spread.End(self.house)
     self.house.pendingTrade=s.exchange
     s.provenance=require("robot/goals").For
+    -- Bound action callbacks outlive the dispatch-only house.context.
+    self.house.needsCover=s.needsCover
+    self.house.pantryReturn=not s.playerOrder and (s.needsCover or s.hearthDeadline) and s.returnLight or nil
     self.observation=s
     local now=snapshot(actor,home)
     s.lightSeconds=now.light
+    if self.house.stormGuard then
+        self.house.stormGuard.urgent=require("wicker_lightning").Emergency(s) and true or false
+    end
     if danger then s.emergencyBag=now.bag end
     now.threat=danger
     now.raid=raid and raid.reason
@@ -241,6 +283,13 @@ function Observation.Build(self,home,danger,threat,raid,control)
     if s.world and not s.retreat and (s.need=="health" or s.need=="hunger"
         and life:GetPercentWithPenalty()<Observation.HUNGRY_WOUND) then
         s.treatment=require("wicker_medicine").Plan(self.house,s)
+        -- A local cooling forecast interrupted four withdrawals with
+        -- the chest already in reach. Leave actual danger to Survival.
+        local dose=s.treatment
+        if dose and dose.distance and dose.distance<=4 and life:GetPercentWithPenalty()<.35
+            and TheWorld.state.issummer and not s.danger then
+            dose.atHand=true
+        end
     end
     return s,now
 end

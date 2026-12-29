@@ -7,7 +7,7 @@ local heaters={hot={coldfire=true,coldfirepit=true,staffcoldlight=true},cold={ca
 local lamps=setmetatable({},{__index=function(_,prefab) return require("wicker_light_gear").IsPrefab(prefab) end})
 local reserveDegrees=3
 local localHorizon=24
-local summerGearSight=60
+Climate.SUMMER_GEAR_SIGHT=60
 
 local function life(actor,item)
     local c=item.components
@@ -51,6 +51,49 @@ function Climate.BareHands(h)
     return h.bareHands==true
 end
 
+-- The same live forecast must admit the alarm, the trip to storage and
+-- the charge. At 58.7 C a mismatched threshold sent her to a distant tree.
+function Climate.Hot(actor,pursuer)
+    local t=actor.components.temperature
+    if t:IsOverheating() then return true end
+    if pursuer and not Climate.Barking(actor,pursuer) then return false end
+    return t.rate and t.delta and TheWorld.state.issummer and require("wicker_summer").Risk(actor)
+end
+
+function Climate.FitsBeforeHeat(t,seconds)
+    local rate=math.max(t.rate or 0,TUNING.WARM_DEGREES_PER_SEC)
+    return not t:IsOverheating() and t:GetCurrent()+rate*(seconds+2)<t.overheattemp
+end
+
+-- Only bounded work with an actual destination and a live return source.
+-- Re-evaluate from the actor's current position as the path and fire change.
+function Climate.CanFinishBeforeHeat(h,action,daylight)
+    if not action or not action.target or not action.target:IsValid()
+        or not (TheWorld.state.issummer and TheWorld.state.isday) then return false end
+    local verb=action.action.id
+    local lid=verb=="RUMMAGE" or verb=="STORE"
+    if not (lid or verb=="ADDFUEL" or verb=="HARVEST" or verb=="PICK" or verb=="PICKUP") then return false end
+    local a=h.actor
+    local t=a.components.temperature
+    local speed=a.components.locomotor:GetRunSpeed()
+    if speed<=0 or Climate.Hot(a) then return false end
+    local dest=action.target:GetPosition()
+    local walk=a:GetPosition():Dist(dest)
+    local rate=math.max(TUNING.WARM_DEGREES_PER_SEC,t.rate or 0)
+    local function fits(v)
+        if not v or not v:IsValid() or not v.components.burnable or not v.components.burnable:IsBurning() then return false end
+        local eta=1.4*(walk+dest:Dist(v:GetPosition()))/speed+(lid and 5 or 2)
+        return (not daylight or daylight>eta) and t:GetCurrent()+rate*eta<reference(t,true)
+            and life(a,v)>eta
+    end
+    return fits(h.summerFire) or fits(h.summerPit)
+end
+
+function Climate.Barking(actor,v)
+    return v.sg and v.sg.currentstate and v.sg.currentstate.name=="taunt" and v:HasTag("hound")
+        and (actor._wickerLastAttacker~=v or GetTime()-(actor._wickerHitTime or -math.huge)>=2)
+end
+
 -- Overheating beside a creature that outruns her, she fetched fuel one second
 -- and fled it the next until both had killed her, armed and armored (E05).
 -- With no cold fire burning in reach she fights it first; refused the duel,
@@ -59,6 +102,9 @@ function Climate.HeatFight(actor,v)
     local c=v and v.components
     local legs=c and c.locomotor
     if not legs or not c.combat or v:HasTag("epic") or GetTime()<(actor._wickerHeatRefused or 0) or not actor:IsNear(v,14) then return false end
+    -- A stationary barking hound may hold aggro across the entire
+    -- withdrawal. Walking into its range is not evidence it pursued her.
+    if Climate.Barking(actor,v) then return false end
     if math.max(legs.runspeed or 0,legs.walkspeed or 0)<=actor.components.locomotor:GetRunSpeed() then return false end
     local x,_,z=actor.Transform:GetWorldPosition()
     for _,fire in ipairs(TheSim:FindEntities(x,0,z,24,{"HASHEATER"},{"INLIMBO"})) do
@@ -73,11 +119,13 @@ function Climate.NeedsCover(h,item)
     local t=a.components.temperature
     if not t or not t.overheattemp or not GetTemperatureAtXZ or not item.components.insulator
         or not item.components.insulator:IsType(SEASONS.SUMMER) then return false end
-    if Climate.BareHands(h) then return false end
+    local eq=item.components.equippable
+    if eq and eq.equipslot==EQUIPSLOTS.HANDS and Climate.BareHands(h) then return false end
     local p=a:GetPosition()
     local outside=GetTemperatureAtXZ(p.x,p.z)
     if outside>=reference(t,true) or TheWorld.state.issummer and TheWorld.state.isday
-        and outside>t:GetCurrent() and t:GetCurrent()>=t.overheattemp-20 then return true end
+        and (item.prefab=="eyebrellahat" and outside>reference(t,false)
+            or outside>t:GetCurrent() and t:GetCurrent()>=t.overheattemp-20) then return true end
     local trip=h.climateCover
     return trip and trip.item==item and trip.untilTime>GetTime() and (not trip.entity or trip.entity:IsValid())
 end
@@ -241,7 +289,7 @@ local function departing(h,direction)
         and h.actor:GetPosition():DistSq(d.origin)<1
 end
 
-function Climate.Trip(h,home,seconds,target,skipCold)
+function Climate.Trip(h,home,seconds,target,skipCold,removed)
     local a=h.actor
     local t=a.components.temperature
     if not t or not t.GetInsulation or not TUNING.SEG_TIME or type(TheWorld.state.temperature)~="number" then return end
@@ -289,7 +337,7 @@ function Climate.Trip(h,home,seconds,target,skipCold)
         local env=hot and upper or lower
         local limit=reference(t,hot)
         if hot and env+offset>=limit or not hot and not skipCold and env+offset<=limit then
-            local endTemp=projected(a,env,hot,hot and seconds or brief,hot and hotTime or coldTime)
+            local endTemp=projected(a,env,hot,hot and seconds or brief,hot and hotTime or coldTime,removed)
             if hot and endTemp>=limit or not hot and endTemp<=limit then
                 return {direction=direction,seconds=seconds,destination=dest,entity=target and target.entity,
                     deferGear=(home or target) and departing(h,direction) or nil,
@@ -300,6 +348,22 @@ function Climate.Trip(h,home,seconds,target,skipCold)
     end
 end
 
+-- A route approved with an umbrella can become unsafe the moment the
+-- tool comes out. Recheck the actual return budget without crediting
+-- the umbrella at all, including when the queued equip is committed.
+function Climate.ToolWindow(h,shade,tool,machine)
+    local work=h.workTool
+    local target=work and work.target
+    if not target or work.item~=tool or not work.roundTrip or not target:IsValid()
+        or not machine or not machine:OwnsTool(work.task) then return false end
+    local a,home=h.actor,h.materialHome
+    local t=a.components.temperature
+    if not home or not t or not t.GetInsulation or not TUNING.SEG_TIME
+        or type(TheWorld.state.temperature)~="number" or not TheWorld.state.issummer
+        or not TheWorld.state.isday or t:GetCurrent()>=t.overheattemp-28 then return false end
+    return not Climate.Trip(h,home,math.max(work.roundTrip,localHorizon),{entity=target},false,shade)
+end
+
 -- Warm up at the fire to a high body temperature, then go to work: away
 -- from the heat she cools, so leaving at the bare minimum would bring her
 -- straight back. Keep warming until the target unless she has left the spot.
@@ -307,16 +371,40 @@ Climate.WarmTarget=function(t) return t.overheattemp-25 end
 -- Forecasting a long stay by a cooling device can predict freezing in
 -- midsummer. Keep the raw forecast, but dress for cold only when the
 -- resident herself is cold. Native freezing and wet-cold rescue still run.
+function Climate.AboveColdFloor(t,loss)
+    return t and t:GetCurrent()-(loss or 0)>9
+end
 local function summerComfort(t)
-    return TheWorld.state.issummer and t and t:GetCurrent()>9
+    return TheWorld.state.issummer and Climate.AboveColdFloor(t)
 end
 function Climate.UnneededWinterHat(actor,v)
     local c=v.components
     return summerComfort(actor.components.temperature) and c.equippable and c.equippable.equipslot==EQUIPSLOTS.HEAD
         and c.insulator and c.insulator:IsType(SEASONS.WINTER)
 end
+local function atHeatSpot(p,spot)
+    return p:DistSq(spot)<=.25
+end
+
+-- In a locally chilled yard a heater can be enough for the current
+-- spot but not for a trip. Reject the trip without immediately starting
+-- the same failed warm-up again. Recheck on movement or heat loss.
+local function atPlateau(h,t)
+    if not h.chargeSpot then return false end
+    local p=h.actor:GetPosition()
+    if not atHeatSpot(p,h.chargeSpot) then h.chargeSpot=nil;return false end
+    return Climate.AboveColdFloor(t) and t.delta and t:GetCurrent()+t.delta>reference(t,false)
+        and GetTemperatureAtXZ(p.x,p.z)<TheWorld.state.temperature
+end
+
 function Climate.WorkTrip(h,home,seconds,target)
-    return Climate.Trip(h,home,seconds,target,summerComfort(h.actor.components.temperature))
+    local t=h.actor.components.temperature
+    local risk=Climate.Trip(h,home,seconds,target,summerComfort(t))
+    if risk and risk.direction=="cold" and atPlateau(h,t) then
+        if not home and not target then return end
+        risk.deferGear=true
+    end
+    return risk
 end
 
 local function warmCharge(h)
@@ -329,7 +417,7 @@ local function warmCharge(h)
     local stalled=GetTime()-c.start>20 and (t.rate or 0)<.05
     if TheWorld.state.issummer or t:GetCurrent()>=Climate.WarmTarget(t) or GetTime()>c.expires or stalled
         or a:GetPosition():DistSq(c.spot)>12^2 then
-        if stalled then h.chargeStalled=GetTime() end
+        if stalled then h.chargeStalled,h.chargeSpot=GetTime(),c.spot end
         h.winterCharge=nil
         return
     end
@@ -465,7 +553,8 @@ local function stock(h,request,home,carriedOnly,options)
     end
     local function benefit(v,held,loose)
         if require("wicker_worn_out").Is(v) then return end
-        if request.coverOnly and v.prefab~="umbrella" and v.prefab~="eyebrellahat" and v.prefab~="grass_umbrella" then return end
+        if request.coverOnly and v.prefab~="eyebrellahat"
+            and (request.keepHands or v.prefab~="umbrella" and v.prefab~="grass_umbrella") then return end
         local c=v.components
         local ii,eq=c.inventoryitem,c.equippable
         if not ii or ii.islockedinslot or not h:available(v) or (counts[v.prefab] or 0)+(loose and 1 or 0)<=h:reserved(v.prefab) then return end
@@ -488,6 +577,9 @@ local function stock(h,request,home,carriedOnly,options)
             gain=value(v)-value(worn)
             if life(a,v)<5 or gain>0 and losesProtection(a,request,worn) then return end
         elseif not held and v.prefab=="heatrock" and c.heater and c.temperature then
+            -- Summer.Plan owns fridge exchanges, including a completely
+            -- full pack. Taking a second stone here defeats the rotation.
+            if hot and TheWorld.state.issummer and ii.owner and ii.owner:HasTag("fridge") then return end
             local heat,mult=c.heater:GetCarriedHeat(a)
             local temp=a.components.temperature:GetCurrent()
             if heat and mult>0 and (hot and c.heater:IsEndothermic() and heat<temp or not hot and c.heater:IsExothermic() and heat>temp) then
@@ -524,9 +616,9 @@ local function stock(h,request,home,carriedOnly,options)
     h:eachStock(consider)
     if options and not carriedOnly then
         Spare.Each(h,function(v) return benefit(v,false,true) end,function(v) consider(v,false,true) end,
-            hot and summerGearSight or nil)
+            hot and Climate.SUMMER_GEAR_SIGHT or nil)
     elseif not carriedOnly and (not best or best.source>1) then
-        local loose=Spare.Find(h,function(v) return benefit(v,false,true) end,hot and summerGearSight or nil)
+        local loose=Spare.Find(h,function(v) return benefit(v,false,true) end,hot and Climate.SUMMER_GEAR_SIGHT or nil)
         if loose then consider(loose,false,true) end
     end
     return best
@@ -576,11 +668,31 @@ end
 -- there is daylight, she waits out of the furnaces' heat.
 Climate.FURNACE_HOT=56
 -- unlit: ask even though she has no light in hand to walk away by.
+-- A furnace can stand inside a working cooling field. Only trust the
+-- field while the native body update actually carries her out of danger.
+function Climate.CoolingGround(a)
+    local t=a.components.temperature
+    if not GetTemperatureAtXZ or not t.overheattemp or (t.rate or 0)>=-.05
+        or t:GetCurrent()+(t.delta or 0)>=t.overheattemp-2 then return false end
+    local p=a:GetPosition()
+    return GetTemperatureAtXZ(p.x,p.z)<t:GetCurrent()
+end
+
 function Climate.FurnaceHeat(h,unlit)
     local a=h.actor
     local t=a.components.temperature
-    if not t or t:GetCurrent()<Climate.FURNACE_HOT or TheWorld.state.iswinter or TheWorld:HasTag("cave") then return false end
+    if not t or t:GetCurrent()<Climate.FURNACE_HOT or TheWorld.state.iswinter or TheWorld:HasTag("cave")
+        or Climate.CoolingGround(a) then return false end
     if not unlit and TheWorld.state.isnight and require("wicker_dark").WornLightSeconds(a)<10 then return false end
+    -- A furnace alarm at the open chest used to restart its full delay
+    -- after each step away. Budget only this transfer and the exit leg
+    -- used by LeaveExposure. A trip to a closed chest has no such grant.
+    local lid=not unlit and a._wickerLid
+    if lid and lid.step and lid.step:match("^WITHDRAW_") then
+        local wait=lid.untilTime-GetTime()
+        local speed=a.components.locomotor:GetRunSpeed()
+        if wait>0 and speed>0 and Climate.FitsBeforeHeat(t,wait+11/speed) then return false end
+    end
     local p=a:GetPosition()
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,10,{"HASHEATER"},{"INLIMBO","burnt"})) do
         if v.prefab=="dragonflyfurnace" then return true end
@@ -588,19 +700,10 @@ function Climate.FurnaceHeat(h,unlit)
     return false
 end
 
-function Climate.LeaveExposure(h,hot,always)
-    local a=h.actor
-    local t=a.components.temperature
-    local function exposed()
-        if always then return t:GetCurrent()>=Climate.FURNACE_HOT-6 end
-        if not t.rate then return false end
-        if hot then return t.rate>0 or t.overheattemp and t:GetCurrent()>=t.overheattemp end
-        return t.rate<0 or t:GetCurrent()<=0
-    end
-    if not exposed() then return end
+local function heatSources(a,t,hot,radius)
     local p=a:GetPosition()
     local hazards,closest,nearest={},nil,math.huge
-    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,22,{"HASHEATER"},{"INLIMBO","burnt"})) do
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,radius or 22,{"HASHEATER"},{"INLIMBO","burnt"})) do
         -- A lava pond is unsafe to approach as shelter, but its heater can
         -- still kill a survivor well outside its direct fire damage radius.
         local heater=v~=a and v.components.heater
@@ -614,20 +717,66 @@ function Climate.LeaveExposure(h,hot,always)
             if d<radius*radius and d<nearest then closest,nearest=v,d end
         end
     end
+    return hazards,closest
+end
+
+local function outsideHeat(hazards,q,reach)
+    for _,v in ipairs(hazards) do
+        if q:DistSq(v.point)<=(v.radius+reach)^2 then return false end
+    end
+    return true
+end
+
+-- Crossing a furnace on the way to a plot can already be the way out.
+-- Keep only the current point interaction, with its native stopping range.
+-- Never restart the progress timer or grant a second leg to the job.
+function Climate.ExitingHeat(h,action,daylight,pending)
+    if not pending or pending.ok~=nil or not pending.best or not action or action.target
+        or action.action~=ACTIONS.TILL or not (TheWorld.state.issummer and TheWorld.state.isday)
+        or not daylight or GetTime()-pending.progressTime>=1 then return false end
+    local a=h.actor
+    local t=a.components.temperature
+    local q=action:GetActionPoint()
+    local speed=a.components.locomotor:GetRunSpeed()
+    if not q or speed<=0 or not t.overheattemp or (t.rate or 0)<=0 then return false end
+    local walk=a:GetPosition():Dist(q)
+    local eta=1.4*walk/speed+2
+    if walk>20 or walk>pending.best+.5 or daylight<=eta or GetTime()+eta>=pending.deadline
+        or not Climate.FitsBeforeHeat(t,eta) or not Climate.FurnaceHeat(h) then return false end
+    local reach=require("wicker_land_navigation").NativeReach(a,action)
+    local hazards,nearest=heatSources(a,t,true,walk+reach+10)
+    return nearest and nearest.prefab=="dragonflyfurnace" and outsideHeat(hazards,q,reach) and safeLeg(a,q)
+end
+
+function Climate.LeaveExposure(h,hot,always)
+    local a=h.actor
+    local t=a.components.temperature
+    local function exposed()
+        if hot and Climate.CoolingGround(a) then return false end
+        if always then return t:GetCurrent()>=Climate.FURNACE_HOT-6 end
+        if not t.rate then return false end
+        if hot then return t.rate>0 or t.overheattemp and t:GetCurrent()>=t.overheattemp end
+        return t.rate<0 or t:GetCurrent()<=0
+    end
+    if not exposed() then return end
+    local p=a:GetPosition()
+    local hazards,closest=heatSources(a,t,hot)
     if not closest then return end
     local source=closest:GetPosition()
     local heading=math.atan2(p.z-source.z,p.x-source.x)
+    local best,air
     for _,offset in ipairs({0,1,-1,2,-2,3,-3,4}) do
         local angle=heading+offset*math.pi/4
         local q=Vector3(p.x+11*math.cos(angle),0,p.z+11*math.sin(angle))
-        local outside=true
-        for _,v in ipairs(hazards) do
-            if q:DistSq(v.point)<=(v.radius+.5)^2 then outside=false;break end
-        end
-        if outside and safeLeg(a,q) then
-            return h:walkOut(closest,q,function() return exposed() and safeLeg(a,q) end)
+        if outsideHeat(hazards,q,.5) then
+            local value=hot and GetTemperatureAtXZ and GetTemperatureAtXZ(q.x,q.z) or 0
+            if (not best or value<air) and safeLeg(a,q) then
+                best,air=q,value
+                if not hot or air<t:GetCurrent() then break end
+            end
         end
     end
+    if best then return h:walkOut(closest,best,function() return exposed() and safeLeg(a,best) end) end
 end
 
 -- Remember only a pit actually seen on this shard. Check the route, fuel
@@ -642,11 +791,15 @@ local function summerFires(h,p)
     else
         h.summerPit=nil
     end
+    local temporary
     for _,v in ipairs(fires) do
         if v.prefab=="coldfirepit" and (not h.summerPit or p:DistSq(v:GetPosition())<p:DistSq(h.summerPit:GetPosition())) then
             h.summerPit=v
+        elseif v.prefab=="coldfire" and (not temporary or p:DistSq(v:GetPosition())<p:DistSq(temporary:GetPosition())) then
+            temporary=v
         end
     end
+    h.summerFire=temporary
     return fires
 end
 
@@ -753,6 +906,10 @@ function Climate.SeekSource(h,home,direction,active,refuel,inspect,options,selec
         -- Vanilla pits hold fuel on the structure and heat on the fire FX.
         -- At zero fuel there is no heater entity to discover or query.
         local pit=v:IsValid() and heaters[direction][v.prefab] and v.components.fueled
+        -- An active machine defending the yard extinguishes every new
+        -- flame. Keep using residual cold, but do not spend fuel on it.
+        local flinger=pit and require("wicker_flingomatic")
+        local suppressed=flinger and not flinger.CanFuel(h,v)
         if (heater or pit) and h:available(v) and (not selected or selected==v) then
             local radius=math.min(2.2,(heater and heater:GetHeatRadiusCutoff() or 5)*.7)
             local point=fireApproach(a,v,radius,hot)
@@ -780,22 +937,22 @@ function Climate.SeekSource(h,home,direction,active,refuel,inspect,options,selec
                 local fraction=t:GetCurrent()>=t.overheattemp-5 and .76 or .51
                 fuelNeeded=math.max(fuelNeeded,f.maxfuel*fraction)
             end
-            if point and useful() and (not f or f.currentfuel>=fuelNeeded) then
+            if point and useful() and (suppressed or not f or f.currentfuel>=fuelNeeded) then
                 if options then
-                    options[#options+1]={kind="heat",entity=v,action="WALKTO",resting=p:DistSq(point)<=.25}
+                    options[#options+1]={kind="heat",entity=v,action="WALKTO",resting=atHeatSpot(p,point)}
                 else
                 if hot and require("wicker_flingomatic").PauseForPit(h,v,inspect,TheWorld.state.isnight) then return true end
                 if inspect then return true end
-                if p:DistSq(point)>.25 then
+                if not atHeatSpot(p,point) then
                     return h:walkOut(v,point,function()return active() and useful() and safeLeg(a,point) end)
                 end
-                return false,true
+                return false,true,v
                 end
             -- An unlit pit in reach is fed even when no walk to its rim is
             -- clear from here: the way opens as she moves between the chest
             -- and the pit. Dropping the need mid-walk left a pit cold beside
             -- 110 charcoal all day (E05).
-            elseif (point or p:DistSq(v:GetPosition())<=(hot and 30 or 2.2)^2) and f and heaters[direction][v.prefab]
+            elseif not suppressed and (point or p:DistSq(v:GetPosition())<=(hot and 30 or 2.2)^2) and f and heaters[direction][v.prefab]
                 and (f.currentfuel<fuelNeeded or f:IsEmpty()) and not coldPit then
                 if options then
                     if refuel(h,v,home~=nil,true,function() return fuelNeeded-f.currentfuel end,true) then
@@ -807,8 +964,11 @@ function Climate.SeekSource(h,home,direction,active,refuel,inspect,options,selec
     end
     if coldPit then
         local v=coldPit.entity
-        local function demand()
-            if active() and v:IsValid() and (hot or a:GetPosition():DistSq(v:GetPosition())<=2.2^2
+        local function demand(fetching)
+            -- Walking to the chest changes the route back to the pit. Replan
+            -- that leg with fuel in hand, not halfway through a withdrawal.
+            if active() and v:IsValid()
+                and (fetching or hot or a:GetPosition():DistSq(v:GetPosition())<=2.2^2
                 or fireApproach(a,v,coldPit.radius,hot)) then
                 local missing=coldPit.needed-coldPit.fuel.currentfuel
                 if missing>0 then return missing end
@@ -817,7 +977,7 @@ function Climate.SeekSource(h,home,direction,active,refuel,inspect,options,selec
         if hot and refuel(h,v,home~=nil,true,demand,true) and require("wicker_flingomatic").PauseForPit(h,v,inspect,TheWorld.state.isnight) then return true end
         if not inspect and coldPit.point and p:DistSq(v:GetPosition())>3.5^2 and refuel(h,v,false,true,demand,true) then
             return h:walkOut(v,coldPit.point,function()
-                return v:IsValid() and active() and safeLeg(a,coldPit.point,true)
+                return v:IsValid() and active() and require("wicker_flingomatic").CanFuel(h,v) and safeLeg(a,coldPit.point,true)
             end)
         end
         local fed=refuel(h,v,home~=nil,true,demand,inspect)
@@ -825,7 +985,7 @@ function Climate.SeekSource(h,home,direction,active,refuel,inspect,options,selec
         if not hot and not inspect and not options and home and v:GetPosition():Dist(home)<=20
             and require("wicker_fire_fuel").Nearby(h,v,demand) then return true end
         if hot and coldPit.point and v.components.burnable and v.components.burnable:IsBurning() then
-            if p:DistSq(coldPit.point)>.25 then
+            if not atHeatSpot(p,coldPit.point) then
                 if inspect then return true end
                 return h:walkOut(v,coldPit.point,function()
                     return active() and v:IsValid() and v.components.burnable:IsBurning() and safeLeg(a,coldPit.point,true)
@@ -880,17 +1040,16 @@ function Climate.CampWood(h,home)
                 local n=(counts[id] or 0)-h:reserved(id)
                 if n>=NIGHT_LOAD and (not most or n>most) then name,most=id,n end
             end
-            -- 213 twigs at home and none in the pack: her pit went out eight
-            -- steps away, and the dark killed her (E05).
-            local bundle=NIGHT_LOAD*math.ceil((TUNING.MED_FUEL or 90)/(TUNING.SMALL_FUEL or 45))
-            if not name and (counts.twigs or 0)-h:reserved("twigs")>=bundle then
-                h.campFuel={name="twigs",count=bundle}
-                if not h.actor.components.inventory:Has("twigs",bundle) then return bundle,"twigs" end
-                return
+            -- Both burn for SMALL_FUEL. Pack the surplus the fire will
+            -- actually accept, without spending the emergency torch reserve.
+            local load=NIGHT_LOAD
+            if not name then
+                load=load*math.ceil((TUNING.MED_FUEL or 90)/(TUNING.SMALL_FUEL or 45))
+                name=require("wicker_fire_fuel").KindlingLoad(h,counts,load)
             end
             if name then
-                h.campFuel={name=name,count=NIGHT_LOAD}
-                if not h.actor.components.inventory:Has(name,NIGHT_LOAD) then return NIGHT_LOAD,name end
+                h.campFuel={name=name,count=load}
+                if not h.actor.components.inventory:Has(name,load) then return load,name end
                 return
             end
         end
@@ -939,10 +1098,15 @@ function Climate.CampNightFire(h,home,survival)
             or heaters.cold[fire.prefab] and temp<math.min(60,(a.components.temperature.overheattemp or 70)-10)
         if comfortable and f and h:available(fire) then
             local point=fireApproach(a,fire,1.6,cool)
-            if point then
-                h.nightHearth=fire
+            -- A pit at the edge of cover may still be used from the safe
+            -- side. Revalidate the service point as well as the fuel box.
+            local function accessible()
+                return not h.stormGuard or require("wicker_lightning").Allows(h,point)
+            end
+            if point and accessible() then
                 local function demand(pack)
-                    if not fire:IsValid() or not survival.NeedsNightSupplies(h,home) then return end
+                    if not fire:IsValid() or not accessible() or not survival.NeedsNightSupplies(h,home)
+                        or require("wicker_flingomatic").Suppresses(fire) then return end
                     local dusk,night=survival.NightWindow()
                     local rate=math.max(.01,f.rate*f.rate_modifiers:Get())
                     -- The last embers still burn after their light has shrunk inside the pit collider.
@@ -968,6 +1132,25 @@ function Climate.CampNightFire(h,home,survival)
                 -- Camp stores can be on the far side of the hearth marker.
                 -- Count the journey to storage and back to this particular fire.
                 local storeRadius=require("wicker_home_range").StorageRadius
+                -- A wayside fire drew her away from the return route. Five
+                -- twigs kept it lit until 58 seconds before dawn. Only give
+                -- up a safe walk home for a fire she can sustain herself.
+                if untilDark>p:Dist(home)/speed+12 and p:DistSq(home)>storeRadius^2
+                    and fire:GetPosition():DistSq(home)>storeRadius^2 and temp>=10 then
+                    local fuel=require("wicker_fire_fuel")
+                    local rate=math.max(.01,f.rate*f.rate_modifiers:Get())
+                    local missing=fuel.NightGoal(f.maxfuel,rate,night)-math.max(0,f.currentfuel-untilDark*rate)
+                    if not fuel.CarriesNight(h,fire,missing) then
+                        local edge=home+(p-home)*(3.5/p:Dist(home))
+                        local route=require("wicker_field_trip").Distance(a,p,edge,false)
+                        if route and untilDark>route/speed+12 and not Climate.Trip(h,home,route/speed+4)
+                            and h:homeward(home) then
+                            h.nightHearth=nil
+                            return true
+                        end
+                    end
+                end
+                h.nightHearth=fire
                 local supplyTrip=(p:Dist(home)+2*storeRadius+home:Dist(fire:GetPosition()))/speed
                 local canFetch=not TheWorld.state.isnight and untilDark>supplyTrip+20
                 if canFetch and p:DistSq(home)<=storeRadius^2 then
@@ -979,7 +1162,11 @@ function Climate.CampNightFire(h,home,survival)
                             return demand(true)
                         end
                     end
-                    if require("wicker_fire_fuel").PackNight(h,fire,load,untilDark+night) then return true end
+                    local acted,ready=require("wicker_fire_fuel").PackNight(h,fire,load,untilDark+night)
+                    if acted then return true end
+                    -- Keep this load while waiting to light the pit. Packing
+                    -- a second hearth would release the first load to tidy.
+                    if ready and not burning() and temp>=10 and untilDark>eta+18 then return end
                 end
                 local getThere=dist>2.8 and burning() and seconds>eta+5 and untilDark<=eta+25
                 -- Bring fuel back before dusk, but don't spend a night's
@@ -1033,7 +1220,7 @@ local function useGear(h,request,nextGear,same)
         return submitted
     end
     if nextGear.kind=="pickup" then
-        return Spare.Work(h,v,same,"PICK_UP_CLIMATE_GEAR",request.direction=="hot" and summerGearSight or nil)
+        return Spare.Work(h,v,same,"PICK_UP_CLIMATE_GEAR",request.direction=="hot" and Climate.SUMMER_GEAR_SIGHT or nil)
     end
     local _,n=h.actor.components.inventory:Has(v.prefab,1)
     return h:fetch(v.prefab,n+1,same,function(item)return item==v end)
@@ -1066,12 +1253,11 @@ function Climate.SummerCover(h,home,walkingToCool)
     local inv=a.components.inventory
     local hand,head=inv:GetEquippedItem(EQUIPSLOTS.HANDS),inv:GetEquippedItem(EQUIPSLOTS.HEAD)
     if head and head.prefab=="eyebrellahat" then return end
-    -- Whatever she holds: with empty hands she fetched the parasol, put it in
-    -- the pack and dropped it for room, over a hundred times in a day (E05).
-    if not walkingToCool and Climate.BareHands(h) then return end
-    -- Her hand is on the spear for a stray hound (Hunt.Stray).
+    -- A cold stone frees the hand for tools. The eyebrella occupies the
+    -- head, so crossing into the work area must not cancel its pickup.
     if not walkingToCool and h.bladeOut and GetTime()<h.bladeOut then return end
-    local request={direction="hot",seconds=TUNING.SEG_TIME*2,coverOnly=true}
+    local request={direction="hot",seconds=TUNING.SEG_TIME*2,coverOnly=true,
+        keepHands=not walkingToCool and Climate.BareHands(h)}
     local choice=stock(h,request,home)
     if walkingToCool and choice and choice.kind~="equip" then return end
     if not walkingToCool and choice and choice.item.components.equippable.equipslot==EQUIPSLOTS.HANDS and hand and hand.components.fishingrod
@@ -1125,7 +1311,7 @@ function Climate.Work(h,home,request,refuel,fallback,summer)
     for _,r in ipairs(options) do if r.resting then resting=true end end
     if hot and home and summer then
         local ice=summer.Plan(h,home,request)
-        if ice and (ice.kind=="chill" or ice.kind=="eat" or ice.kind=="take" or ice.kind=="stage") then
+        if ice and (ice.kind=="swap" or ice.kind=="chill" or ice.kind=="eat" or ice.kind=="take" or ice.kind=="stage") then
             options[#options+1]={kind="ice",plan=ice,action=ice.kind=="eat" and "EAT" or "RUMMAGE",
                 entity=ice.box,name=ice.item.prefab}
         end
@@ -1136,14 +1322,14 @@ function Climate.Work(h,home,request,refuel,fallback,summer)
         local recipes=hot and {"eyebrellahat","umbrella",pattern} or {pattern}
         if not hot then recipes[#recipes+1]="earmuffshat" end
         local charge=resting
-        if hot and not charge then
-            for _,v in ipairs(h.stores or {}) do
-                if v:IsValid() and v:HasTag("fridge") and not v:HasTag("nocool") and h:available(v)
-                    and not v.components.container:IsFull() and approach(a,v,2) then charge=true;break end
-            end
+        if hot and summer and summer.NeedsStone then
+            charge=summer.NeedsStone(h,counts,resting)
         end
         if charge then recipes[#recipes+1]="heatrock" end
         local function usefulRecipe(name,stock)
+            if name=="heatrock" and hot and summer and summer.NeedsStone then
+                return summer.NeedsStone(h,stock,resting)
+            end
             if (stock[name] or 0)>0 then return false end
             if name=="heatrock" then return true end
             local slot=name=="umbrella" and EQUIPSLOTS.HANDS or EQUIPSLOTS.HEAD

@@ -73,7 +73,11 @@ function Governor:Done(brain,idle)
     local now=self.clock()
     self.dirty=nil
     self.passes=self.passes+1
-    if idle then self.backoff=math.min(Governor.MaxBackoff,self.backoff*2)
+    -- After preemption a native animation may still be busy. A pending
+    -- firefighting action needs a fresh observation on the next heartbeat.
+    local fire=brain.observation and brain.observation.flingomatic
+    if idle and not (fire and (fire.kind=="smother" or fire.kind=="douse")) then
+        self.backoff=math.min(Governor.MaxBackoff,self.backoff*2)
     else self.backoff=1 end
     local nextAt=now+self.backoff
     local retry=brain.machine and brain.machine:NextRetry(now)

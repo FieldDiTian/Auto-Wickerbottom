@@ -116,8 +116,11 @@ function Solver.Cheapest(kinds,cooker,accept,opts)
     local slots=4-#fixed
     -- nil,true when this frame's budget is spent before a new evaluation.
     local function test(names,cost)
-        if not Oracle.Known(cooker,names) and not charge() then return nil,true end
-        local outcomes=Oracle.Outcomes(cooker,names)
+        local outcomes=Oracle.Known(cooker,names)
+        if not outcomes then
+            if not charge() then return nil,true end
+            outcomes=Oracle.Outcomes(cooker,names)
+        end
         if #outcomes==0 then return nil end
         if opts.waste and cost>Price.Limit(outcomes) then return nil end
         if accept(outcomes,names,cost) then return outcomes end
@@ -214,6 +217,35 @@ function Solver.Batch(rows,left,cooker,request)
     return names,cost,outcomes
 end
 
+-- Private to one synchronous menu comparison and one projected pantry.
+-- Only a fully traversed search supplies a list for other pots of the
+-- same type. Each pot still checks its own travel, expiry and dish.
+function Solver.MenuSearch(rows,left)
+    local complete={}
+    return function(cooker,request)
+        if request.pins then return Solver.Batch(rows,left,cooker,request) end
+        local list=complete[cooker]
+        if list then
+            if exhausted() then return nil,"pending" end
+            for _,v in ipairs(list) do
+                if request.accept(v.outcomes,v.names,v.cost) then
+                    return Solver.Copy(v.names),v.cost,v.outcomes
+                end
+            end
+            return nil
+        end
+        list={}
+        local function visit(outcomes,names,cost)
+            if request.accept(outcomes,names,cost) then return true end
+            list[#list+1]={outcomes=outcomes,names=names,cost=cost}
+            return false
+        end
+        local names,cost,outcomes=Solver.Batch(rows,left,cooker,{accept=visit})
+        if not names and cost~="pending" then complete[cooker]=list end
+        return names,cost,outcomes
+    end
+end
+
 -- Enumerate legal bills up to the shared recipe visit budget. Each can
 -- free different ingredients for the rest of the round.
 function Solver.Options(rows,left,cooker,request,uniform)
@@ -222,12 +254,24 @@ function Solver.Options(rows,left,cooker,request,uniform)
     if pins and not enough(work,pins) then return {} end
     if pins then take(work,pins) end
     local options,opts={},{fixed=pins,waste=not pins}
+    local kinds=Solver.Kinds(rows,work)
+    -- Only rank accepted pots by the value she can keep. Test waste at full
+    -- price, then credit the raw hunger she cannot use before staling.
+    local credit={}
+    if request.surplus then
+        for _,kind in ipairs(kinds) do
+            credit[kind.name]=math.min(kind.price,request.surplus[kind.name] or 0)
+        end
+    end
     local function accept(outcomes,names,cost)
         if not request.accept(outcomes,names,cost) then return false end
+        if request.surplus then
+            for _,name in ipairs(names) do cost=math.max(0,cost-(credit[name] or 0)) end
+        end
         options[#options+1]={names=names,price=cost,need=need(names),outcomes=outcomes}
         return uniform or pins and #pins==4
     end
-    local _,status=Solver.Cheapest(Solver.Kinds(rows,work),cooker,accept,opts)
+    local _,status=Solver.Cheapest(kinds,cooker,accept,opts)
     if status=="pending" then return nil,status end
     return options
 end

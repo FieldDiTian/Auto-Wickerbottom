@@ -26,7 +26,46 @@ assert(G.Pack(h) and fetched[1]=="pinecone" and fetched[2]==6)
 cones=4;assert(not G.Pack(h),"enough with her")
 cones,stored=0,0;assert(not G.Pack(h),"none at home: the axe goes without")
 assert(not G.Calm(h),"no cone, no trick")
+do
+    local find,nav,field=TheSim.FindEntities,package.loaded.wicker_land_navigation,package.loaded.wicker_field_safety
+    local log,safe,slots,picked=false,true,2
+    local inv=actor.components.inventory
+    local drop={prefab="pinecone",pos=Vector3(2,0,0),components={inventoryitem={}},GetPosition=actor.GetPosition}
+    TheSim.FindEntities=function() return {drop} end
+    package.loaded.wicker_land_navigation={Leg=function() return true end}
+    package.loaded.wicker_field_safety={SafeLeg=function() return safe end}
+    inv.Has=function() return log end
+    inv.CanAcceptCount=function() return 1 end
+    h.felling={tree=item}
+    h.available=function() return true end
+    h.freeSlots=function() return slots end
+    h.pickup=function(_,v,check,_,label)
+        assert(v==drop and label=="PACK_FELLING_CONE")
+        picked=check
+        return check()
+    end
+    assert(not G.Pack(h),"first wood before an optional pickup")
+    log=true
+    assert(G.Pack(h) and picked())
+    safe=false
+    assert(not picked() and not G.Pack(h),"unsafe ground")
+    safe,slots=true,1
+    assert(not G.Pack(h),"keep the slot when the log stack is full")
+    TheSim.FindEntities,package.loaded.wicker_land_navigation,package.loaded.wicker_field_safety=find,nav,field
+    h.felling=nil
+end
 cones=4;assert(G.Calm(h) and put.a==ACTIONS.DEPLOY and put.i==item and put.q:Dist(leif.pos)<5,"close beside it")
+do
+    local point=h.point
+    local attempts=0
+    h.context={raid={boss=leif,guardHome=false}}
+    h.point=function(...) attempts=attempts+1;return point(...) end
+    leif.pos=Vector3(7.6,0,0)
+    assert(not G.Calm(h) and attempts==0,"no submission when the raid would block every planting point")
+    leif.pos=Vector3(6.6,0,0)
+    assert(G.Calm(h) and attempts==1 and put.q:Dist(actor.pos)<=2 and put.q:Dist(leif.pos)<5)
+    h.context,h.point=nil,point
+end
 attack,leif.pos,put=true,Vector3(4,0,0),nil;assert(not G.Calm(h),"not under its arm")
 attack,asleep=false,true;assert(not G.Calm(h) and G.Asleep(leif))
 assert(G.Hears(Vector3(20,0,0)) and not G.Hears(Vector3(40,0,0)))

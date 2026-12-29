@@ -26,6 +26,22 @@ assert(Meals.EmergencyFood(actor,food(20,-10),false),"a fair trade stays allowed
 assert(Meals.EmergencyFood(actor,food(12.5,0),false),"safe food stays allowed")
 print("PASS emergency food rejects ruinous sanity trades unless starving")
 
+do
+    local raw=food(18.75,-15,-20)
+    local h,hp=actor.components.hunger,actor.components.health
+    h.hungerrate=75/480
+    for _,remaining in ipairs({16.375,13.56,7.5}) do
+        h.current,hunger=remaining,remaining/h.max
+        assert(not Meals.EmergencyFood(actor,raw),"leave time for the harvest before picking harmful food")
+    end
+    h.current,hunger=6,.04
+    assert(Meals.EmergencyFood(actor,raw) and not Meals.EmergencyFood(actor,raw,true))
+    assert(not Meals.EmergencyFood(actor,food(2,-15,-20)),"less benefit than the damage")
+    hp.currenthealth=40
+    assert(not Meals.EmergencyFood(actor,raw),"leave room for another hit")
+    hp.currenthealth,h.current,hunger,h.hungerrate=125,30,.2,1
+end
+
 -- Crop seed is kept for replanting until she is truly starving.
 do
     local seed=food(4.6875,0,0);seed.prefab="corn_seeds"

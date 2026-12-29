@@ -18,9 +18,15 @@ local g=L.Guard(h,s)
 assert(g and g.kind=="leave","39 from the rod among the bushes: out of cover")
 assert(L.Shelter(h,g)==true and sent.wickerStep=="ROD_COVER" and sent.validfn())
 assert(not L.Exposes(g,sent.pos),"she stops where the rod takes every strike")
-here=sent.pos
+assert(not L.Allows(h,Vector3(-1,0,0)) and L.Allows(h,Vector3(1,0,0)),"check the side she works from")
+here=Vector3(0,0,0)
 g=L.Guard(h,s)
-assert(g.kind=="hold" and not sent.validfn())
+assert(g.kind=="hold" and sent.validfn(),"crossing into cover must not cancel the walk")
+here=sent.pos
+assert(sent.validfn(),"the final native WALKTO check must pass")
+h.stormGuard={rods={Vector3(-40,0,0)}}
+assert(not sent.validfn(),"a replacement rod too far away cannot protect the destination")
+h.stormGuard=g
 local acted,why=L.Shelter(h,g)
 assert(acted==false and why)
 now=now+L.HOLD+1

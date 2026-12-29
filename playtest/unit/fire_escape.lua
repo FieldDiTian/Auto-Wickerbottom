@@ -88,10 +88,38 @@ require("wicker_combat_gear").Cane=function() end
 TheWorld.Pathfinder.IsClear=function(_,x,_,z)return x==here.x and z==here.z end
 local acted,reason,_,signal=S.Emergency(h,"fire")
 assert(acted and leg.wickerStep=="RETREAT_BREAKOUT" and leg.point:Dist(tree:GetPosition())>here:Dist(tree:GetPosition()))
-TheWorld.Pathfinder.IsClear=function() return false end
-leg=nil
-acted,reason,_,signal=S.Emergency(h,"fire")
-assert(acted and leg.wickerStep=="RETREAT_BREAKOUT","no straight way out: she still does not stand in the flames")
+-- The pathfinder accepts a straight line, but the final WALKTO also
+-- checks every step for solid footing and walls, including the shoreline.
+do
+    local nav=require("wicker_land_navigation")
+    local rejected=leg.point
+    local function executable(a)
+        a.GetActionPoint=function(self) return self.point end
+        local _,why=nav.Plan(actor,a)
+        return why==nil
+    end
+    local map=TheWorld.Map
+    map.GetTileCenterPoint=yes
+    map.IsAboveGroundAtPoint=function(_,x,_,z)
+        return (x-rejected.x)^2+(z-rejected.z)^2>.5
+    end
+    assert(not executable(leg))
+    assert(S.Emergency(h,"fire") and leg.wickerStep=="RETREAT_BREAKOUT"
+        and leg.point:Dist(rejected)>.5 and executable(leg),"change direction before submitting a blocked escape")
+    local previous=leg.point
+    require("wicker_retreat").Result(h,leg,false,nav.NoRoute)
+    assert(S.Emergency(h,"fire") and leg.point:Dist(previous)>.1 and executable(leg),
+        "an actual refusal should retire that exit, not all fire exits")
+    TheWorld.Pathfinder.IsClear=function(_,x,_,z,u,_,w)
+        return x==here.x and z==here.z and (u-x)^2+(w-z)^2<4
+    end
+    assert(S.Emergency(h,"fire") and leg.point:Dist(here)<2 and executable(leg),
+        "use a short exit if there is no long straight route")
+    TheWorld.Pathfinder.IsClear=no
+    leg=nil
+    assert(not S.Emergency(h,"fire") and not leg,"do not dispatch a known impossible action")
+    map.IsAboveGroundAtPoint,map.GetTileCenterPoint=nil,nil
+end
 -- A narrow sand ring permits two short lateral legs but no long exit.
 actor.IsValid=yes
 actor.HasTag=function(_,tag)return tag=="player" end
@@ -162,6 +190,23 @@ local guard=item("pigguard",8,0,{_combat=true},nil)
 -- distant-only case is covered by the same-world priority fixture.
 health.GetPercentWithPenalty=function() return 1 end
 guard.components.combat={target=actor,GetAttackRange=function()return 3 end}
+do
+    local vine=item("lunarthrall_plant_vine_end",5,0,{_combat=true},nil)
+    vine.components.combat={target=actor}
+    local danger,foe=S.Danger(actor)
+    assert(danger=="pursuit" and foe==guard,"a closer vine does not hide an independent pursuer")
+    guard.components.combat.target=nil
+    danger,foe=S.Danger(actor)
+    assert(danger=="brightshade" and foe==vine,"a pursuing vine has the same task as its body")
+    local shade=require("wicker_brightshade")
+    local near=shade.Near
+    shade.Near=function() return vine end
+    assert(S.Danger(actor,nil,nil,true)=="brightshade","contact must interrupt even a pending transfer")
+    shade.Near=near
+    guard.components.combat.target=actor
+    vine.components.combat.target=nil
+    table.remove(entities)
+end
 assert(S.Danger(actor)=="pursuit","a targeting creature is a chase at first")
 t=t+20
 assert(S.Danger(actor)=="pursuit")

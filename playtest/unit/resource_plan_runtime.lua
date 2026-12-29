@@ -71,6 +71,36 @@ assert(not read().tools.MINE)
 h.reserve={rocks=2}
 assert(read().tools.MINE,"the protected stock cannot complete the bill")
 h.reserve=nil
+do
+    TheWorld.state.isspring=true
+    h.strategyAgenda={cooling=2,coolingTarget=2,items={{id="heatrock",due=15}}}
+    recipe("heatrock",{pickaxe=1,rocks=10,flint=3})
+    recipe("rod",{cutstone=1})
+    recipe("cutstone",{rocks=3})
+    stages={{name="rod"}}
+    stock.rocks=23
+    local bill=read()
+    assert(bill.due.rocks==23 and bill.due.flint==10 and bill.due.twigs==4)
+    assert(bill.bills[1].name=="rod" and bill.bills[2].source=="prepare_survival")
+    assert(bill.bills[2].deadline==15 and not resident.craftGoal)
+    stages={}
+    stock.pickaxe=1
+    assert(read().due.flint==8)
+    stock.heatrock=1
+    assert(read().due.rocks==10 and read().due.flint==3)
+    stock.heatrock=2
+    assert(not read().due.rocks)
+    stock.heatrock,stock.pickaxe,stock.rocks=nil,nil,8
+    for _,key in ipairs({"playerOrder","hounds","danger","foodUrgent","hearthDeadline","fireReturn"}) do
+        Runtime.Observe(h,{counts=stock,[key]={}},resident)
+        assert(not h.resourcePlanFacts.due.rocks)
+    end
+    TheWorld.state.isspring=nil
+    TheWorld.state.issummer=true
+    assert(read().due.rocks==20,"the unpaid bill survives the first day of summer")
+    TheWorld.state.issummer=nil
+    assert(not read().due.rocks)
+end
 stages={}
 resident.fieldExpansion={source="missing"}
 h.strategyAgenda={goals={"rainkit","coldkit"},items={{id="coldkit",due=5},{id="rainkit",due=8}}}

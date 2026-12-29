@@ -145,6 +145,19 @@ stoneChest.components.container:put(item("flint",3))
 h.stores={empty,grassChest,stoneChest}
 inv:put(item("cutgrass",9)); inv:put(item("rocks",4)); inv:put(item("log",5,{fuel={}}))
 grassChest.components.container.slots[1].components.fuel={}
+do
+    local batch={intent="team",total={cutgrass=2,rocks=1}}
+    h.cookJob=batch
+    local candidate=assert(h:storagePlan(batch))
+    assert(candidate.item.prefab=="log" and candidate.freesSlot,"protect ingredients even with a partial pack")
+    batch.intent="sanity"
+    assert(h:storagePlan(batch).item.prefab=="log","a personal recovery meal protects its bill as well")
+    batch.total.log=1
+    assert(not h:storagePlan(batch),"do not unload a batch to make room for itself")
+    batch.total.log=nil
+    h.cookJob=nil
+    assert(not h:storagePlan(batch),"an interrupted job cannot keep clearing slots")
+end
 local plan=assert(h:storagePlan())
 assert(plan.haul.units==18 and plan.haul.slots==3,"the haul counts every carried surplus unit")
 -- One opening also stores the rest that belongs in the same chest.

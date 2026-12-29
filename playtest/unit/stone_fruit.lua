@@ -87,9 +87,57 @@ local stack=item(whole,11);h.chest.components.container:put(stack)
 assert(not plan(),"whole pantry remains intact without a real use for the raw vegetable")
 want=1
 local p,s=plan(); assert(p.stage=="fetch" and Stone.Work(h,s,p))
+do
+    local gear=require("wicker_equipped_light")
+    local control=require("wicker_light_control")
+    local k=package.loaded.wicker_knowledge
+    local find,craft,active,walking=k.FindTool,k.Plan,gear.Active,control.Walking
+    local torch={prefab="torch",components={}}
+    local miner={prefab="minerhat",components={}}
+    local pick={prefab="pickaxe",components={}}
+    k.FindTool=function() return pick end
+    control.Walking=function()return true end
+    gear.Active=function(_,v)return v==miner and miner.lit end
+    inv.equipslots.hands=torch
+    assert(not plan() and not valid(),"do not dispatch or continue a withdrawal when mining costs the only light")
+    inv.equipslots.head=miner
+    local hunger=h.actor.components.hunger
+    local current=hunger.current
+    hunger.current=1
+    assert(not Stone.Openable(h,homesite),"a dark headlamp cannot keep a starving worker from seeking food")
+    miner.lit=true
+    assert(Stone.Openable(h,homesite) and plan().stage=="fetch","an active headlamp frees the hand")
+    miner.lit=false
+    k.FindTool=function()end
+    k.Plan=function()return {kind="craft"} end
+    assert(not Stone.Openable(h,homesite) and not plan(),"a craftable pickaxe still needs the hand")
+    hunger.current=current
+    k.FindTool,k.Plan=find,craft
+    inv.equipslots.head=nil
+    local loose=item(raw,1)
+    ground[#ground+1]=loose
+    local pickup=plan()
+    assert(pickup and pickup.stage=="pickup","opened fruit needs no hand tool")
+    ground[#ground]=nil
+    gear.Active,control.Walking=active,walking
+    inv.equipslots.hands=nil
+    assert(valid(),"once the light conflict clears the same request is feasible")
+end
 h.reserves[whole]=11;assert(not valid(),"a new whole fruit reservation cancels withdrawal")
 h.reserves[whole]=0
 local portion=item(whole,1);stack.count=10;inv:put(portion)
+-- A withdrawal occupying the last slot only needs it back after DROP.
+local receiveBefore=h.canReceive
+h.canReceive=function()return false end
+portion.count=3
+assert(not plan(),"splitting one shell would leave a full pack")
+want=3
+p,s=plan();assert(p and p.stage=="drop" and p.count==3 and Stone.Work(h,s,p) and dropped.options.wholestack)
+portion.count=4
+assert(not dropped.validfn(dropped),"a merge must not turn the release into a partial drop")
+portion.count=1;want=1
+p,s=plan();assert(p and p.stage=="drop" and Stone.Work(h,s,p),"one last shell also releases a slot")
+h.canReceive=receiveBefore
 p,s=plan();assert(p.stage=="drop" and Stone.Work(h,s,p) and dropped.options.wholestack==false)
 want=0;assert(not dropped.validfn(dropped))
 want=1;assert(dropped.validfn(dropped));inv.slots[1]=nil;portion.components.inventoryitem.owner=nil
@@ -449,3 +497,21 @@ bush.components.pickable.product=whole
 TheWorld.components.wicker_survivor.stonePantry=nil
 assert(not plan() or plan().stage~="pick","without an open batch the bush is left to ordinary harvesting")
 print("PASS ripe bushes feed an open salt-box batch; a session continues while its stock site offers another step")
+
+-- A winter pantry may run out of shells without a salt-box job.
+TheWorld.state.isday=true
+TUNING.CALORIES_SMALL=12.5
+p,s=plan()
+assert(p and p.stage=="pick" and p.larder and not p.batch,"pick the ripe bush for a depleted larder")
+local litter=item(seed,1)
+ground[#ground+1]=litter
+bush.GetPosition=function()return Vector3(22,0,0) end
+assert(plan().stage=="pick","a nearby sprout cannot displace food on the bush")
+litter.valid=false
+assert(Stone.Work(h,s,p) and picking.valid())
+bush.components.pickable.product=nil
+assert(not picking.valid() and (not plan() or plan().stage~="pick"),"the bush crumbled before the pick")
+bush.components.pickable.product=whole
+know.FindTool=function()return nil end
+know.Plan=function()return nil end
+assert(not plan() or plan().stage~="pick","do not count fruit she cannot crack")

@@ -98,6 +98,7 @@ function Menu.Round(solver,rows,available,pots,requests,h,origin,limit)
     local finished,cache={},{}
     for depth=1,count do
         local children,seen={},{}
+        local gap
         for _,node in ipairs(frontier) do
             local added=false
             for offset=0,#requests-1 do
@@ -115,6 +116,10 @@ function Menu.Round(solver,rows,available,pots,requests,h,origin,limit)
                         if child then
                             added=true
                             local k=signature(child).."/"..child.pots[1].guid.."/"..table.concat(child.pots[1].batch,",")
+                            if count==1 and request.preferFit then
+                                child.gap=require("robot/kitchen").PackGap(s.world,child.pots[1].fetch)
+                                gap=math.min(gap or math.huge,child.gap)
+                            end
                             if not seen[k] or better(child,seen[k]) then seen[k]=child end
                         end
                     end
@@ -123,7 +128,9 @@ function Menu.Round(solver,rows,available,pots,requests,h,origin,limit)
             end
             if not added and #node.pots>0 then finished[#finished+1]=node end
         end
-        for _,child in pairs(seen) do children[#children+1]=child end
+        for _,child in pairs(seen) do
+            if not child.gap or child.gap==gap then children[#children+1]=child end
+        end
         table.sort(children,better)
         frontier={}
         -- Equivalent permutations must not crowd out a different initial

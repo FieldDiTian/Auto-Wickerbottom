@@ -40,7 +40,7 @@ local function liveEnemy(actor,v,hunting,pond,recentHound,bird,boss,queenGap)
     return c.health and not c.health:IsDead() and not c.health:IsInvincible() and c.combat and
         (bird or queenGap or c.combat.target==actor or Targets.Hunted(v) or Targets.Assisted(v)
             or not c.combat.target and (hunting and v.prefab=="pigman" and v:HasTag("werepig")
-            or pond and (v.prefab=="frog" or v.prefab=="mosquito") or recentHound and v.prefab=="hound"))
+            or pond and (v.prefab=="frog" or v.prefab=="mosquito") or recentHound))
         and not (c.sleeper and c.sleeper:IsAsleep()) and not (c.freezable and c.freezable:IsFrozen())
         -- A profiled boss's splash (the Fuelweaver's 2-radius hit) is in its
         -- profile: refused for it, she never struck it once.
@@ -133,18 +133,93 @@ local function birdDash(actor,v)
     return not close and require("wicker_land_navigation").Leg(actor,p,stand,true,nil,true)
 end
 
+-- The bird brain works a player skeleton on contact even without a
+-- combat target. Only defend hammerable remains in the actual home.
+local function remains(p,r,goal)
+    local hearth=TheWorld.components and TheWorld.components.wicker_hearth
+    local home=hearth and hearth:GetHome()
+    if not home then return end
+    local range=require("wicker_home_range")
+    local best,dist
+    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,goal and r+p:Dist(goal) or r,{"playerskeleton","HAMMER_workable"},omit)) do
+        local q=v:GetPosition()
+        local d=q:DistSq(p)
+        if (not dist or d<dist) and range.Contains(home,q,range.StorageRadius)
+            and (not goal or require("wicker_raid").SegmentGap(p,goal,q)<r) then best,dist=v,d end
+    end
+    return best,dist
+end
+
+-- The initial hail wave and subsequent drops are centred on the player.
+-- Allow for the native 12-unit spawn radius, sliding and the first hop.
+-- Keep an exit through the far side of the ring open to other emergencies.
+local buffer=22
+function Combat.HailGuard(actor)
+    if not TheWorld.state.islunarhailing or actor.components.hunger.current<20 then return end
+    local bone=remains(actor:GetPosition(),buffer+4)
+    return bone
+end
+
+function Combat.DrawFlock(h,bone,warmth)
+    local actor=h.actor
+    local p,q=actor:GetPosition(),bone:GetPosition()
+    local dist=p:Dist(q)
+    if dist>=buffer then
+        -- Keep the whole approach outside the drop ring, even when both
+        -- endpoints are safe. Otherwise the next wave can land on a grave.
+        if warmth and actor.components.temperature and require("wicker_wetcold").Risk(actor,p,true) then
+            local moved,why,delay,cue=warmth(h,nil,function(from,stand)
+                return TheWorld.state.islunarhailing and bone:IsValid() and not remains(from,buffer,stand)
+                    and require("wicker_dark").WorkAccess(actor,nil,stand)
+            end)
+            if moved~=nil then return moved,why,delay,cue end
+        end
+        return false,"waiting out lunar hail",.5,"combat_cooldown"
+    end
+    local nav=require("wicker_land_navigation")
+    local dark=require("wicker_dark")
+    local angle=math.atan2(p.z-q.z,p.x-q.x)
+    for _,turn in ipairs({0,1,-1,2,-2,3,-3,4,-4}) do
+        local a=angle+turn*math.pi/8
+        local step=math.min(12,buffer+2-dist)
+        local goal=p+Vector3(math.cos(a)*step,0,math.sin(a)*step)
+        local function safe()
+            local current=actor:GetPosition()
+            return TheWorld.state.islunarhailing and bone:IsValid()
+                and nav.Leg(actor,current,goal,true) and dark.WorkAccess(actor,nil,goal)
+        end
+        if not remains(goal,dist+.5) and safe() then
+            local walk=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,goal)
+            walk.wickerStep="DRAW_FLOCK"
+            walk.validfn=safe
+            h.submit(walk)
+            return true
+        end
+    end
+    return false,"no safe step away from remains",.5,"combat_cooldown"
+end
+
 -- A Moonblind Crow or Misshapen Bird has only 10 native health. Let the
 -- stock ATTACK close the gap, including with empty hands. Never follow a
 -- distant combat lock or start a separate trip for gear.
 function Combat.BirdTarget(actor,v)
     if not Pursuit.Bird(v) or not v:IsValid() or not v.components.combat
-        or not actor:IsNear(v,v.components.combat.target==actor and Pursuit.range or 8)
+        or not actor:IsNear(v,Pursuit.range)
         or v.components.inventoryitem and v.components.inventoryitem.owner
         or actor.components.rider and actor.components.rider:IsRiding() then return false end
     local skip=actor._wickerBirdRetry
     if skip and skip[v] and GetTime()<skip[v] then return false end
+    local bone=remains(v:GetPosition(),8)
+    local locked=v.components.combat.target==actor
+    local spitter=v.prefab=="bird_mutant_spitter"
+    -- A distant melee bird can keep its lock while she reaches medicine.
+    -- Only close contact, a shooter or a threatened grave justifies leaving
+    -- recovery at the health floor.
+    if not bone and not actor:IsNear(v,8) and (not locked or not spitter and Targets.AtFloor(actor.components.health)) then return false end
+    local firing=locked and spitter and actor:IsNear(v,TUNING.MUTANT_BIRD_SPIT_RANGE or 10)
+        and not (v.components.timer and v.components.timer:TimerExists("spit_cooldown"))
     return liveEnemy(actor,v,nil,nil,nil,true) and clearLine(actor,v) and (birdStep(actor,v) or birdDash(actor,v))
-        and require("wicker_dark").WorkAccess(actor,v)
+        and require("wicker_dark").WorkAccess(actor,v),bone,bone and 2 or firing and 1 or 0
 end
 
 local function skipBird(actor,v)
@@ -286,8 +361,9 @@ local function groupKit(h,list)
     if c.rider and c.rider:IsRiding() or c.health.takingfiredamage then return nil,"her condition" end
     local near,nd
     for _,e in ipairs(list) do
-        -- Group.Engaged has already rejected mixed formations.
-        if not liveEnemy(actor,e.v,nil,nil,nil,nil,e.p and e.p.boss) then return nil,"not a live enemy" end
+        -- The group still tracks a recent barker while SGhound clears
+        -- its target. Keep the kit, without granting a new attack.
+        if not liveEnemy(actor,e.v,nil,nil,Pursuit.Taunting(actor,e.v),nil,e.p and e.p.boss) then return nil,"not a live enemy" end
         local d=actor:GetDistanceSqToInst(e.v)
         if not nd or d<nd then near,nd=e.v,d end
     end
@@ -350,6 +426,13 @@ local function dress(h,list)
     for _,slot in ipairs({EQUIPSLOTS.BODY,EQUIPSLOTS.HEAD}) do
         local b=best[slot]
         if b and b.n>0 and inv:GetEquippedItem(slot)~=b.item then require("wicker_combat_movement").Equip(h,b.item) end
+    end
+    -- A weapon will displace the umbrella. Use a free head slot after
+    -- armor selection, never replacing protection or an equipped light.
+    local t=actor.components.temperature
+    if t and t.rate and t.rate>0 and TheWorld.state.issummer and not inv:GetEquippedItem(EQUIPSLOTS.HEAD) then
+        local hat=Gear.SummerHat(h)
+        if hat then require("wicker_combat_movement").Equip(h,hat) end
     end
 end
 Combat.Dress=dress
@@ -685,6 +768,12 @@ end
 -- path failures and repeated attempts without progress to normal recovery.
 function Combat.Replan(h,a,ok,why)
     local target=a.wickerDuelTarget
+    -- A rejected route normally parks a duel. In a flock that holds up
+    -- every other target behind a single inaccessible bird.
+    if not ok and a.wickerCombat and a.wickerCombat.bird and why==require("wicker_land_navigation").NoRoute then
+        skipBird(h.actor,target)
+        return "bird route blocked"
+    end
     -- SGwilson.mine_recoil clears the buffered action before DoToolWork
     -- calls WorkedBy_Internal. Replan only on an actual vibration made
     -- by this actor. A missed hit still follows normal failure handling.
@@ -826,6 +915,11 @@ end
 
 function Combat.Awaiting(actor,a,threat)
     local plan=a.wickerCombat
+    if plan and plan.freezeUntil then
+        local f=plan.target:IsValid() and plan.target.components.freezable
+        a.wickerEffect=f and f:IsFrozen() or false
+        return f and not a.wickerEffect and GetTime()<plan.freezeUntil
+    end
     if plan and (plan.pipe or plan.returning or plan.bomb) then
         return plan.deadline and GetTime()<plan.deadline and not a.wickerEffect and plan.target==threat
             and plan.target:IsValid() and not plan.target.components.health:IsDead()

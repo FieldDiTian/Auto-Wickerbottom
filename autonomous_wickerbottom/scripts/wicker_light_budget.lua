@@ -38,6 +38,23 @@ function Survival.NightWindow(actor)
     return state.isdusk and dusk*left or TUNING.SEG_TIME*TUNING.DAY_SEGS_DEFAULT*left+dusk,night
 end
 
+-- Withdrawal and deposit must agree even after the last ingredient arrives.
+local nightMargin=15
+function Survival.CoversNight(seconds,night)
+    return seconds>=night+nightMargin
+end
+
+-- Unbuilt torches have no fueled component to query. Use the stock
+-- burn rate in the open, without counting shelter at the chest.
+function Survival.TorchKits(seconds,night)
+    local gap=night+nightMargin-seconds
+    if gap<=0 then return 0 end
+    local fuel=TUNING.TORCH_FUEL
+    if not fuel or fuel<=0 then return 1 end
+    local rain=TheWorld.state.israining and TheWorld.state.precipitationrate or 0
+    return math.ceil(gap*(1+rain*(TUNING.TORCH_RAIN_RATE or 0))/fuel)
+end
+
 Survival.Fueled=fueled
 Survival.Seconds=lightSeconds
 return Survival

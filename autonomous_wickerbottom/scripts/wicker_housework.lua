@@ -433,7 +433,6 @@ function House:observe(home)
     s.corpse=require("wicker_corpse_fire").Observe(self,s)
     s.storm=require("wicker_lightning").Guard(self,s)
     s.kitchen=home and require("wicker_cooking").Leftover(self,need)~=nil
-    s.cookAhead=home and require("wicker_cooking").AheadDue(self,s) or nil
     if home then
         s.foodStorage=Spread.Run(self,"food_storage",fresh.food_storage,function() return require("wicker_food_storage").Observe(self) end)
         -- The storage plan takes its turn with the other costly observers;

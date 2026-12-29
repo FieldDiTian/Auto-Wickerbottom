@@ -212,11 +212,12 @@ function Rations.CookRation(house,missingHunger,seconds,stillNeeded,cargo)
         perishRate=Rations.PerishRate(house.actor,nil)})
 end
 
-function Rations.Work(house,plan)
+function Rations.Work(house,plan,canPack)
     if not plan then return false end
     local s=house.context
     local options=s and s.world and {}
     plan=Rations.Plan(house,plan.seconds,plan.trip,options)
+    local selectedCook
     if plan.kind=="fetch" and options then
         local cook,why=require("wicker_cooking").Ration(house,{preview=true,missing=plan.missing,
             seconds=plan.seconds,cargo=cargoReserve(house,plan.trip),perishRate=Rations.PerishRate(house.actor,nil)})
@@ -225,7 +226,10 @@ function Rations.Work(house,plan)
         if cook and cook.active then nextPlan=plan;nextPlan.kind="cook"
         else
             nextPlan,status=require("robot/provisions").Pack(house,s,options,plan.missing,cook)
-            if nextPlan and nextPlan.kind=="cook" then nextPlan.trip,nextPlan.seconds,nextPlan.missing=plan.trip,plan.seconds,plan.missing end
+            if nextPlan and nextPlan.kind=="cook" then
+                nextPlan.trip,nextPlan.seconds,nextPlan.missing=plan.trip,plan.seconds,plan.missing
+                if cook and nextPlan.pot==cook.pot then selectedCook=cook.start end
+            end
         end
         if not nextPlan then
             if status=="budget" then return "continue" end
@@ -237,17 +241,19 @@ function Rations.Work(house,plan)
     if plan.kind=="cook" then
         local protected=cargoReserve(house,plan.trip)
         local function stillNeeded()
+            if canPack and not canPack() then return false end
             local fresh=cargoReserve(house,plan.trip)
             if protected and (not fresh or fresh.prefab~=protected.prefab or fresh.keep~=protected.keep) then return false end
             local current=updated(house,plan)
             return current.kind=="cook" or current.kind=="fetch" and current.missing>0
         end
+        if selectedCook then return selectedCook(stillNeeded) end
         return Rations.CookRation(house,plan.missing,plan.seconds,stillNeeded,protected)
     end
     if plan.kind=="wait" then return false,plan.reason or "waiting for usable travel food or a cooker",5,"rations" end
     local source,inv=plan.source,house.actor.components.inventory
     local function nextStack()
-        if not source:IsValid() then return end
+        if not source:IsValid() or canPack and not canPack() then return end
         local rows={}
         local fresh=Rations.Plan(house,plan.seconds,plan.trip,rows)
         if fresh.kind~="fetch" then return end
@@ -272,11 +278,13 @@ function Rations.Work(house,plan)
         local _,before=inv:Has(fresh.prefab,1)
         source.components.container:MoveItemFromCountOfSlot(slot,house.actor,fresh.quantity,house.actor)
         local _,after=inv:Has(fresh.prefab,1)
-        if after>before and plan.trip and plan.trip.id=="home_rations" then
+        if after<=before then return false end
+        require("wicker_stock").Fetched(house,fresh.prefab,before,after-before)
+        if plan.trip and plan.trip.id=="home_rations" then
             house.homeRations=plan.carried or {}
             house.homeRations[fresh.prefab]=(house.homeRations[fresh.prefab] or 0)+after-before
         end
-        return after>before
+        return true
     end,function() return nextStack()~=nil end,"WITHDRAW_"..plan.prefab)
 end
 
@@ -287,16 +295,21 @@ function Rations.EatCarried(house,trip)
     local function carried(usePigFeed)
         local rows,spare,teamFoods=pantry(house,0,trip,usePigFeed)
         local menu=require("wicker_cooking").Menu()
-        local fallback
+        local fallback,preferred
         for _,r in ipairs(rows) do
             if r.carried and spare[r.item.prefab]>0 and (not r.prepared or teamFoods>0)
                 and not Diet.PromisedToFridge(actor,r.item.prefab) then
-                if not menu then return r.item end
-                for _,dish in ipairs(menu) do if dish==r.item.prefab then return r.item end end
+                -- Finish the confirmed meal even if the uncooked stack
+                -- is older. The same reservations still apply at the bite.
+                if r.item.prefab==house.mealToEat then return r.item end
+                if menu and not preferred then
+                    for _,dish in ipairs(menu) do if dish==r.item.prefab then preferred=r.item;break end end
+                end
                 fallback=fallback or r.item
+                if not menu and not house.mealToEat then break end
             end
         end
-        return fallback
+        return preferred or fallback
     end
     local function selectItem()
         local item=carried(false)
@@ -313,6 +326,10 @@ function Rations.EatCarried(house,trip)
     a.wickerStep="EAT_TRAVEL_FOOD"
     a.validfn=function() return item:IsValid() and Diet.NeedsFood(actor)=="hunger" and selectItem()==item end
     require("wicker_kitchen").Eating(house,item)
+    local planned=house.mealToEat
+    a:AddSuccessAction(function()
+        if not a.wickerCancelled and planned==house.mealToEat then house.mealToEat=nil end
+    end)
     a:AddFailAction(function()
         if house.mealEating and house.mealEating.item==item then house.mealEating=nil end
     end)

@@ -117,12 +117,12 @@ local function wildPile(h,store,v)
     return false
 end
 
-local function nextPoint(h,to)
+local function nextPoint(h,to,limit)
     local from=h.actor:GetPosition()
     local dx,dz=to.x-from.x,to.z-from.z
     local distance=math.sqrt(dx*dx+dz*dz)
     if distance<.1 then return end
-    local length=math.min(LEG,distance)
+    local length=math.min(limit or LEG,distance)
     local bearing=math.atan2(dz,dx)
     for _,offset in ipairs({0,.48,-.48,.9,-.9}) do
         local dir=bearing+offset
@@ -422,7 +422,10 @@ function Pasture.Observe(h,s,gap,order)
     local best,score,choices=nil,nil,{}
     for _,site in ipairs(store.sites) do
         local goal=destination(site)
+        -- Grass alone is a lead for daylight scouting. A sighted pile,
+        -- known herd or explicit order can still justify a night trip.
         local wanted=order and grassland(site) or not order and s.home:DistSq(goal)>30^2
+            and (not TheWorld.state.isnight or site.herd or site.droppings)
         if wanted and (not site.retry or site.retry<=clock()) and here:DistSq(goal)>ARRIVAL^2
             and not blockedApproach(store,s.home,here,goal,site.key) then
             choices[#choices+1]=make(h,s,site,"travel",goal,nil,"revisit observed grazing site")
@@ -518,9 +521,25 @@ function Pasture.Work(h,s,plan,order)
         failApproach(store,trip,from,dest,"no clear or safe approach")
         return false,"no clear or safe approach",4,"pasture"
     end
+    local function current()
+        return store.trip==trip and (plan.stage=="return" or not order or not order.cancel)
+    end
+    if TheWorld.state.isnight or s.holdNightLight then
+        -- A refused ten-unit return woke again after every ordinary
+        -- homeward step. Keep the trip and try a lit, shorter leg here.
+        local function shorter()
+            if plan.stage~="return" or from:DistSq(pt)<=4^2 then return end
+            local leg=nextPoint(h,pt,4)
+            if leg and leg:DistSq(s.home)<from:DistSq(s.home) then return leg end
+        end
+        local point,equipped=require("wicker_native_actions").LitWalk(h,pt,current,shorter)
+        if equipped then return true end
+        if not point then return false,"wait for a lit pasture route",5,"work_light" end
+        pt=point
+    end
     local a=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,pt)
     a.wickerStep=plan.stage=="return" and "PASTURE_RETURN" or "PASTURE_OUTBOUND"
-    a.validfn=function() return store.trip==trip and (plan.stage=="return" or not order or not order.cancel) and clearance(h,pt) end
+    a.validfn=function() return current() and clearance(h,pt) end
     a:AddFailAction(function()
         if not a.wickerCancelled then failApproach(store,trip,from,dest,"pasture path failed") end
     end)

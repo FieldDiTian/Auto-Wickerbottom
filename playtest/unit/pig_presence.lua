@@ -60,6 +60,31 @@ ghost.Physics={GetMass=function() return 1 end,SetActive=function() end,Teleport
 around={ghost,pig}
 now=now+1;Presence.Update(actor)
 assert(ghost.woken=="corpse_gestalt" and pig.woken==nil)
+-- Same camera and physics rules for hostile creatures on outlying plots.
+do
+    local world=TheWorld
+    TheWorld={components={wicker_hearth={origin={x=0,z=0},areas={{x=38,z=0,r=4}}}}}
+    local function intruder(x)
+        local mob=entity("hound")
+        mob.tag="hostile"
+        mob.Transform.GetWorldPosition=function() return x,0,0 end
+        mob.Physics={GetMass=function() return 50 end,
+            SetActive=function(_,active) mob.active=active end,
+            Teleport=function(_,px,_,pz) assert(mob.active and px==x and pz==0);mob.restored=true end}
+        return mob
+    end
+    local yard,road,plot=intruder(28),intruder(31),intruder(35)
+    around={yard,road,plot,pig}
+    now=now+1;Presence.Update(actor)
+    assert(yard.restored and plot.restored and not road.woken and not pig.woken)
+    plot.asleep,plot.restored=false,false
+    now=now+1;Presence.Update(actor)
+    assert(not plot.restored,"do not disturb an already active intruder")
+    around={}
+    now=now+1;Presence.Update(actor)
+    assert(plot.canSleep,"leaving camera range releases the plot")
+    TheWorld=world
+end
 -- Left behind beyond a client's radius, a giant sleeps like the ground it
 -- stands on, and in spring its own rule then takes it away (E05).
 steps={}

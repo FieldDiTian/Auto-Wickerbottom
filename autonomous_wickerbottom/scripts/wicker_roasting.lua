@@ -38,9 +38,10 @@ local function cookedFreshness(fresh)
     return .5+.5*fresh
 end
 
-local function amount(actor,item,stat)
+local function amount(actor,item,stat,h)
     local meals=require("wicker_food_policy")
-    if not (stat=="sanity" and meals.SanityFood(actor,item) or meals.SafeFood(actor,item)) then return 0 end
+    local allowed=stat=="sanity" and meals.SanityFood or meals.SafeFood
+    if not allowed(actor,item,h) then return 0 end
     local e=item.components.edible
     return stat=="health" and e:GetHealth(actor) or stat=="sanity" and e:GetSanity(actor) or e:GetHunger(actor)
 end
@@ -74,13 +75,13 @@ local function pickIngredient(h,stat,deficit,rows,stores)
         local box=stored[item]
         if counts[item.prefab]>Spend.Hold(h,item.prefab)
             and not (box and actor.components.inventory:Has(item.prefab,1)) then
-            local raw=amount(actor,item,stat)
+            local raw=amount(actor,item,stat,h)
             if raw>0 and not item.components.cookable then return end -- eat a usable ready item first
             if not box then direct=math.max(direct,math.min(deficit,raw)) end
             local id,recipe=projected(item)
             if id and ((counts[id] or 0)+1)>h:reserved(id) then
                 local fresh=freshness(item)
-                local g=meals.PredictedGain(actor,recipe,stat,cookedFreshness(fresh)) or 0
+                local g=meals.PredictedGain(actor,recipe,stat,cookedFreshness(fresh),h) or 0
                 local refused=h.refusedRoast and h.refusedRoast[id.."/"..stat]
                 if fresh>0 and g>raw and (not refused or refused<=GetTime()) then
                     candidates[#candidates+1]={item=item,box=box,product=id,gain=math.min(deficit,g),fresh=fresh}
@@ -380,7 +381,9 @@ function Roast.Work(h,stat,deficit,preferred,collect)
         local _,cookedNow=inv:Has(row.product,1)
         if rawNow>=beforeRaw or cookedNow<=beforeProduct then return false end
         local edible=inv:FindItem(function(v) return v.prefab==row.product and amount(actor,v,stat)>0 end)
-        if not edible then
+        if edible and stat=="hunger" then
+            h.mealToEat=edible.prefab
+        elseif not edible then
             h.refusedRoast=h.refusedRoast or {}
             h.refusedRoast[row.product.."/"..stat]=GetTime()+60
         end

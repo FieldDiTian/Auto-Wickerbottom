@@ -101,6 +101,24 @@ local h={actor=actor,submit=function(a) proposed=a end,reserved=zero,counts=func
 function h:eachStock(fn)
     for _,v in ipairs(items) do if not v.components.equippable:IsEquipped() then fn(v,true) end end
 end
+do
+    local saved,available,season,constants=items,h.available,TheWorld.state.issummer,SEASONS
+    h.available,TheWorld.state.issummer,SEASONS=yes,true,{SUMMER="summer"}
+    local gear=require("wicker_combat_gear")
+    local shade=entity("strawhat")
+    shade.components.equippable={equipslot=EQUIPSLOTS.HEAD,IsRestricted=no,IsEquipped=no}
+    shade.components.insulator={IsType=yes,GetInsulation=function() return 60,"summer" end}
+    shade.components.inventoryitem={}
+    items={shade}
+    assert(gear.SummerHat(h)==shade)
+    shade.components.inventoryitem.islockedinslot=true
+    assert(not gear.SummerHat(h))
+    shade.components.inventoryitem.islockedinslot=false
+    h.reserved=function() return 1 end
+    assert(not gear.SummerHat(h),"protect the player's last hat")
+    h.reserved=zero
+    items,h.available,TheWorld.state.issummer,SEASONS=saved,available,season,constants
+end
 local retreat=0
 package.loaded.wicker_retreat={Escape=function() retreat=retreat+1; return true end}
 local Survival=require("wicker_survival")
@@ -538,6 +556,24 @@ local dog=plain("hound",150,20)
 dog.sg.currentstate.name="attack";dog.sg.time=15*FRAMES
 visible={dog}
 assert(Combat.Work(h,dog) and proposed.wickerStep=="DODGE_HOUND")
+do
+    local hazard,keep=require("wicker_route_hazards"),require("wicker_keepout")
+    local crossing,contains=hazard.Crossing,keep.Contains
+    local clear=assert(Combat.Assess(h,dog)).point
+    hazard.Crossing=function(x,z,u,w)
+        if math.abs(w-clear.z)<.1 then return "brightshade" end
+    end
+    assert(not proposed.validfn(),"a new danger invalidates a queued dodge")
+    local side=assert(Combat.Assess(h,dog)).point
+    assert(math.abs(side.z-clear.z)>.1,"step sideways instead of repeating an illegal retreat")
+    hazard.Crossing=function() return "electric fence" end
+    assert(not Combat.Assess(h,dog),"no timed duel through the wire")
+    hazard.Crossing=crossing
+    keep.Contains=function() return true end
+    assert(not Combat.Assess(h,dog),"no landing inside a player exclusion")
+    keep.Contains=contains
+    assert(Combat.Assess(h,dog).point:DistSq(clear)<.01,"the original direction reopens once safe")
+end
 dog.sg.time=17*FRAMES
 do
     local m=plain("mossling",525,50)
@@ -574,6 +610,21 @@ actor.x=proposed.point.x
 assert(actor.x>x+1.6 and Combat.Assess(h,dog).stage~="dodge")
 actor.x=x
 dog.prefab="firehound"
+do
+    local c,old=dog.components.combat,actor._wickerPursuitWatch
+    local recent=c.IsRecentTarget
+    c.target,c.IsRecentTarget,dog.sg.currentstate.name=nil,yes,"taunt"
+    actor._wickerPursuitWatch={[dog]={focus=GetTime()}}
+    local row={{v=dog}}
+    assert(Combat.GroupKit(h,row),"recent elemental hound still needs the group kit")
+    c.target=teammate
+    assert(not Combat.GroupKit(h,row),"retargeted hound must not be pursued")
+    c.target=nil
+    actor._wickerPursuitWatch[dog].focus=GetTime()-3
+    assert(not Combat.GroupKit(h,row),"barking cannot renew pursuit")
+    actor._wickerPursuitWatch=old
+    c.target,c.IsRecentTarget,dog.sg.currentstate.name=actor,recent,"attack"
+end
 do -- One on its own goes to the pack's director. Refused, it chased her for half a day (E05).
     local real,asked=Combat.Group,{}
     function Combat.Group(_,min) asked[#asked+1]=min or 2; if min==1 then return true,true end return false end
@@ -638,6 +689,21 @@ do
         return proposed
     end
     local a=attack(crow)
+    do
+        local hp,aggro,lock=c.health.currenthealth,crow.components.combat.target,spitter.components.combat.target
+        crow.components.combat.target,spitter.components.combat.target=actor,actor
+        local _,_,melee=Combat.BirdTarget(actor,crow)
+        local _,_,ranged=Combat.BirdTarget(actor,spitter)
+        assert(ranged>melee,"an active shooter before an idle melee bird")
+        crow.x,c.health.currenthealth=14,5
+        assert(not Combat.BirdTarget(actor,crow) and Combat.BirdTarget(actor,spitter),"do not abandon treatment for distant melee aggro")
+        crow.x,c.health.currenthealth=5,hp
+        assert(Combat.Replan(h,a,false,require("wicker_land_navigation").NoRoute))
+        assert(not Combat.BirdTarget(actor,crow) and Combat.BirdTarget(actor,spitter),"a route refusal releases the other targets")
+        now=now+4
+        crow.components.combat.target,spitter.components.combat.target=aggro,lock
+        assert(Combat.BirdTarget(actor,crow),"retry a previously blocked bird")
+    end
     local release=Combat.WatchHit(actor,a)
     actor.listeners.onhitother(actor,{target=spitter,from_doattack=true,damageresolved=10})
     assert(not a.wickerEffect)
@@ -672,6 +738,77 @@ do
     now=now+4
     assert(Combat.BirdTarget(actor,spitter))
     assert(not Combat.BirdTarget(actor,enemy("crow",1,25,0)) and retreat==before)
+    do
+        local world,find,hunger=TheWorld.components,TheSim.FindEntities,c.hunger
+        local heaters={}
+        local bone=entity("skeleton_player",10)
+        bone.GetPosition=pig.GetPosition
+        local home=Vector3(0,0,0)
+        TheWorld.components={wicker_hearth={GetHome=function() return home end}}
+        TheSim.FindEntities=function(_,x,_,z,r,tags)
+            if tags and tags[1]=="HASHEATER" then return heaters end
+            if tags and tags[1]=="playerskeleton" and tags[2]=="HAMMER_workable"
+                and (x-bone.x)^2+z^2<=r*r then return {bone} end
+            return {}
+        end
+        c.hunger={current=90}
+        spitter.x,spitter.components.combat.target=12,nil
+        local reachable,guard=Combat.BirdTarget(actor,spitter)
+        assert(reachable and guard==bone and not Combat.HailGuard(actor))
+        assert(Survival.Emergency(h,"guard_flock",spitter) and proposed.target==spitter)
+        TheWorld.state.islunarhailing=true
+        assert(Combat.HailGuard(actor)==bone and Survival.Emergency(h,"lunar_hail",bone))
+        assert(proposed.action==ACTIONS.WALKTO and proposed.point.x<0 and proposed.validfn())
+        actor.x=-13
+        assert(not Combat.DrawFlock(h,bone),"do not walk back into the drop ring")
+        do
+            local field,dark=require("wicker_field_safety"),require("wicker_dark")
+            local leg,point,access=field.SafeLeg,field.SafePoint,dark.WorkAccess
+            local temp,available,walk=c.temperature,h.available,h.walkOut
+            local function furnace(x,z)
+                local v=entity("dragonflyfurnace",x)
+                v.components.heater={}
+                function v:GetPosition() return Vector3(x,0,z) end
+                return v
+            end
+            local outer=furnace(-14,-10.5)
+            heaters={furnace(-5,3.5),outer}
+            field.SafeLeg,field.SafePoint,dark.WorkAccess=yes,yes,yes
+            actor.x=-14
+            c.temperature={GetCurrent=function() return 6 end,rate=-1,delta=-16}
+            local valid
+            h.available=yes
+            h.walkOut=function(_,v,stand,check)
+                assert(v==outer and stand:Dist(v:GetPosition())<3.5 and stand:Dist(bone:GetPosition())>=22)
+                valid=check
+                return true
+            end
+            assert(Survival.Emergency(h,"lunar_hail",bone) and valid())
+            dark.WorkAccess=no
+            assert(not valid() and not Survival.Emergency(h,"lunar_hail",bone))
+            dark.WorkAccess=yes
+            heaters={furnace(10,23),furnace(34,0)}
+            assert(not Survival.Emergency(h,"lunar_hail",bone),"reject an inner stand or a path crossing the ring")
+            heaters={outer}
+            c.temperature.rate=1
+            assert(not Survival.Emergency(h,"lunar_hail",bone),"stay still when warming")
+            TheWorld.state.islunarhailing=false
+            assert(not valid())
+            TheWorld.state.islunarhailing=true
+            c.temperature,h.available,h.walkOut=temp,available,walk
+            field.SafeLeg,field.SafePoint,dark.WorkAccess=leg,point,access
+        end
+        actor.x=0
+        c.hunger.current=5
+        assert(not Combat.HailGuard(actor))
+        c.hunger.current=90
+        home=Vector3(100,0,0)
+        assert(not Combat.HailGuard(actor) and not Combat.BirdTarget(actor,spitter))
+        TheWorld.state.islunarhailing=nil
+        assert(not proposed.validfn())
+        spitter.x,spitter.components.combat.target=5,actor
+        TheWorld.components,TheSim.FindEntities,c.hunger=world,find,hunger
+    end
     do -- beside the player's own Brightshade: in and out, never past the plant (E05)
         local V={}
         V.__index=V

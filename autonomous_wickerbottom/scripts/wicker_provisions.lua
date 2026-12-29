@@ -25,10 +25,26 @@ local function coolingNow(survival,h,home)
     return cooling
 end
 
+local function activeCast(h)
+    return h.summerCast and h.summerCast==h.actor._wickerFrostDash and GetTime()<h.summerCast
+end
+
 function Supplies.Reason(survival,h,home)
     -- Beside the kept Brightshade with the ice staff up is no time to pack.
     local dash=h.actor and h.actor._wickerFrostDash
-    if dash and GetTime()<dash then return end
+    if dash and GetTime()<dash then
+        -- A supply request can itself own the staff approach. Keep only
+        -- that request alive until the shot, not unrelated packing.
+        if activeCast(h) then
+            local recipe,guard=Summer.Recipe(h,home)
+            if guard and guard.root==h.actor._wickerFrostRoot then
+                -- In vine range defer a routine top-up, as on the last
+                -- steps to a heat source. An urgent meal still wins.
+                return "prepare "..recipe.." for summer heat",true,"exposure"
+            end
+        end
+        return
+    end
     require("wicker_climate").RememberSummerPit(h,home)
     local cooling=coolingNow(survival,h,home)
     if cooling and sidearm(h,home) then return "arm herself before the shadows come",true end
@@ -40,6 +56,10 @@ function Supplies.Reason(survival,h,home)
     if survival.NeedsNightSupplies(h,home) then return "insufficient light for the return trip",true end
     local fire=survival.NightFireReason and survival.NightFireReason(h,home)
     if fire then return fire,true end
+    -- An open freezer or a spare weapon can wait for a fuel delivery.
+    -- Immediate cooling, combat and nightfall are handled above.
+    if h.flingerLoad and TheWorld.state.isday and comfortable(h)
+        and require("wicker_inventory").FlingerLoad(h) then return end
     if require("wicker_climate").SummerCover(h,home) then return "prepare summer shade",true end
     local plan=Summer.Plan(h,home)
     if plan then return plan.reason,true,plan.preparation end
@@ -57,7 +77,7 @@ function Supplies.Reason(survival,h,home)
         -- Nor in winter: a Deerclops came at dusk to a pack with twigs and no
         -- grass, and without a torch she could not leave its fight to get warm.
         local due=survival.Scorching and survival.Scorching(h) or TheWorld.state.iswinter and TheWorld.state.isdusk or nil
-        return "pack grass and twigs for one emergency torch",due,not due and "provision" or nil
+        return "pack torch ingredients for the night",due,not due and "provision" or nil
     end
     return survival.BaseReason(h,home)
 end
@@ -93,8 +113,9 @@ local function options(api,h,home,lighting)
     if gear then add("cover",gear,nil,nil,1);rows[#rows].request=request end
     local plan=Summer.Plan(h,home)
     if plan then add("summer",plan,nil,nil,1) end
-    local recipe=Summer.Recipe(h,home)
-    if recipe then add("recipe",nil,"BUILD",recipe,4) end
+    local recipe,guard=Summer.Recipe(h,home)
+    if guard then add("guarded_recipe",guard,"ATTACK","icestaff",4,guard.root)
+    elseif recipe then add("recipe",nil,"BUILD",recipe,4) end
     local ration=require("wicker_rations").HomePack(h,home)
     if ration then add("ration",ration,"FETCH",ration.prefab,6,ration.source) end
     local wood,fuel=climate.CampWood(h,home)
@@ -120,8 +141,22 @@ local function submit(api,h,home,r)
     end) end
     if kind=="cover" then return climate.WearSummerCover(h,home,p,r.request) end
     if kind=="summer" then return Summer.Work(h,home,p) end
+    if kind=="guarded_recipe" then
+        local function needed()
+            local _,guard=Summer.Recipe(h,home)
+            return guard and guard.root==p.root and guard.box==p.box and guard.item==p.item
+        end
+        local acted=require("wicker_frost_harvest").OpenStock(h,p.root,p.box,needed)
+        h.summerCast=acted and h.actor._wickerFrostRoot==p.root and h.actor._wickerFrostDash or nil
+        return acted
+    end
     if kind=="recipe" then
-        return require("wicker_knowledge").Craft(h,name,false,function() return Summer.Recipe(h,home)==name end)
+        local function needed()
+            local recipe,guard=Summer.Recipe(h,home)
+            return recipe==name and not guard
+        end
+        if require("wicker_season_gear").RoomForRecipe(h,name,needed) then return true end
+        return require("wicker_knowledge").Craft(h,name,false,needed)
     end
     if kind=="ration" then return require("wicker_rations").Work(h,p) end
     if kind=="wood" then return h:fetch(name,r.amount,function()
@@ -155,15 +190,47 @@ function Supplies.Work(api,h,home,requiredLight,requiredClimate)
     -- Costs rank comparable alternatives. Never let a cheap torch edge
     -- out a walk to a safe refuge or an available lamp.
     local fallback={}
+    -- Buffering a complete field fire releases its own ingredient slots.
+    -- Making room for a future weapon first discarded the same two nitre
+    -- 29 times. Keep the weapon option if the native build is denied.
+    local hotTorch=(night or requiredLight or not TheWorld.state.isday) and api.Scorching and api.Scorching(h)
+    local tripLight=not (night or requiredLight or requiredClimate or needs or hotTorch) and s and s.tripTorch
+    local stockLight=false
+    local ready,summer,stone=false,false,false
+    for _,r in ipairs(rows) do
+        -- A walk to the centre is no substitute for a second torch when
+        -- the first will run out before dawn. Prefer an actual lamp or fire
+        -- as before, then try the stock before a generic return home.
+        if r.kind=="stock" and night and not hotTorch then stockLight=true end
+        if r.kind=="kit" and r.plan.kind=="craft" then ready=true end
+        if r.kind=="recipe" or r.kind=="guarded_recipe" then summer=true end
+        if r.kind=="summer" and r.plan and (r.plan.kind=="take" or r.plan.kind=="swap" or r.plan.start) then stone=true end
+    end
+    -- Do not refill a slot with the spare spear or hat just put away
+    -- for the bill. Actual exposure, lighting and raid alarms still win.
     for i=#rows,1,-1 do
         local r=rows[i]
-        if r.name=="torch" or r.name=="torch_material" or r.kind=="stock" then
+        if summer and r.kind=="raid_gear" then
+            -- A refused withdrawal does not cancel the bill. The fallback
+            -- dropped its ingredients and spent the flint on a second spear.
+            -- Active threats already preempt routine preparation.
+            table.remove(rows,i)
+        elseif r.name=="torch" or r.name=="torch_material" or r.kind=="stock" and not (tripLight or stockLight)
+            or stockLight and r.kind=="home" or ready and r.kind=="raid_gear"
+            -- The recipe cost omits clearing pockets and collecting parts.
+            -- First try the actual fridge transfer, then retry ordinary crafting.
+            or stone and r.kind=="recipe"
+            or summer and r.kind=="cover" and r.plan.kind~="equip" and comfortable(h) then
             table.insert(fallback,1,table.remove(rows,i))
         end
     end
     -- Where the only refuge is a furnace on a hot night it is no refuge. She
     -- sheltered at one all dusk, 363 grass in the chests, and burned (E05).
-    if api.Scorching and api.Scorching(h) then rows,fallback=fallback,rows end
+    -- A furnace is a poor night refuge. In daylight it need not send
+    -- her for spare torch materials before a cold stone in the fridge.
+    if hotTorch then
+        rows,fallback=fallback,rows
+    end
     -- If permission was denied or the physical slot changed, reconsider
     -- remaining methods in this pass. A submitted action always ends it.
     while #rows>0 or #fallback>0 do

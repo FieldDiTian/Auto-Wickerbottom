@@ -238,13 +238,18 @@ local function plan(stage,reason,target,point,t)
         urgency=t and 74 or 48,tripActive=t~=nil,lighting=t and t.lighting,
         returning=t and (t.stop~=nil or t.phase=="returning") or false}
 end
-local function supplies(h,t,seconds,equipForDescent,rows)
-    local arg={id="bulb_expedition",home=vec(t.home)}
-    local r=Rations.Plan(h,seconds,arg)
-    if r.kind~="ready" then return "rations",r end
+local function departureLight(h,t,seconds)
     local total,best,active,life=lamps(h,t.lighting)
     local required=t.lighting and DEPARTURE or seconds
-    if total<required or not best or lampTime(best)<15 then
+    return total>=required and lampTime(best)>=15,best,active,life
+end
+local function supplies(h,t,seconds,equipForDescent,rows,r)
+    r=r or Rations.Plan(h,seconds,{id="bulb_expedition",home=vec(t.home)})
+    -- A lighting run cannot fall back to crafting torches. Prove its
+    -- charge first, or the very next observation retires the food job.
+    if not t.lighting and r.kind~="ready" then return "rations",r end
+    local ready,best,active,life=departureLight(h,t,seconds)
+    if not ready then
         -- The Crown stops glowing at low sanity. Budget a fuelled light
         -- for the return trip, including loose base lamps and spare fuel.
         local gear=require("wicker_light_gear")
@@ -284,6 +289,7 @@ local function supplies(h,t,seconds,equipForDescent,rows)
         if loose and (not stored or lampTime(loose)>=lampTime(stored)) then return "pick_lamp",loose end
         return stored and "fetch_lamp" or "craft_lamp",stored
     end
+    if r.kind~="ready" then return "rations",r end
     if equipForDescent and (not active or life<15) then return "equip_lamp",best end
 end
 local function atSurfacePortal(h,s,home,daylight)
@@ -340,7 +346,13 @@ local function finish(h,t,reason)
     state().trip=nil
     return "completed",reason
 end
-local function nearHome(h,t) return distance(h,vec(t.home))<=7 end
+local function nearHome(h,t)
+    local home=vec(t.home)
+    -- A retreat can already have brought the scout to a home chest.
+    -- Drop the stale outward trail, never the harvest or a delivery.
+    return distance(h,home)<=7 or t.lighting and not t.orderId and not t.mission
+        and require("wicker_retreat").BackAtCamp(h,home)
+end
 local function returning(h,trail,point)
     trail=trail or {}
     local from=h.actor:GetPosition()
@@ -348,7 +360,18 @@ local function returning(h,trail,point)
     for i=#trail,1,-1 do
         if from:DistSq(vec(trail[i]))<4^2 then for j=#trail,i,-1 do trail[j]=nil end end
     end
-    return trail[#trail] and vec(trail[#trail]) or point
+    local tail=trail[#trail] and vec(trail[#trail])
+    -- A chase can take her past the stairs and off the survey trail.
+    -- Rejoin an earlier visible leg if possible. Otherwise route toward
+    -- the real exit when even that is closer than the lost waypoint.
+    if tail and from:DistSq(tail)>SIGHT^2 then
+        for i=1,#trail-1 do
+            local p=vec(trail[i])
+            if from:DistSq(p)<=SIGHT^2 and openLeg(h,p) then return p end
+        end
+        if from:DistSq(point)<from:DistSq(tail) then return point end
+    end
+    return tail or point
 end
 local function retraceDistance(from,trail,goal)
     local length=0
@@ -673,13 +696,14 @@ function Exp.Observe(h,s)
             heading=last and ((last.heading or 0)+NEXT_BEARING)%8 or 0,visited={},path={},surfacePath={xy(h.actor:GetPosition())}}
         draft.surfaceRadius=radius
         if mission then draft.mission={line=mission.line,node=mission.node,index=mission.index} end
-        local prep,item=supplies(h,draft,seconds)
+        local food=Rations.Plan(h,seconds,{id="bulb_expedition",home=vec(draft.home)})
+        local prep,item=supplies(h,draft,seconds,nil,nil,food)
         if lighting and prep=="craft_lamp" then
             s.bulbWait="灯具续航不足以往返 / Insufficient lamp fuel for the round trip"
             return
         end
         local p=plan(prep or "start",prep and "pack food and light for a cave round trip" or "seek lightbulbs in the connected caves",v,pt)
-        p.draft,p.item,p.budget=draft,item,seconds
+        p.draft,p.item,p.budget,p.carried=draft,item,seconds,food.carried
         local stocked=(s.counts and s.counts.lightbulb or 0)-h:reserved("lightbulb")
         if stocked<=0 then p.urgency=pt and 82 or 72
         elseif (s.counts and s.counts.lightbulb or 0)<Fuel.BulbReserve(h) then p.urgency=pt and 73 or 66 end
@@ -813,25 +837,34 @@ end
 -- worker, never in the trip that is saved and transferred across shards.
 -- Both shorelines and cave rims can clip the next grid edge. Check
 -- continuous footing as well as local hazards, then shorten the stride.
+-- Share the actuator's raid constraint while choosing a waypoint. A
+-- rejected return leg cost six seconds per retry while a queen closed in.
+local function groundLeg(h,q)
+    local from=h.actor:GetPosition()
+    local raid=h.context and h.context.raid
+    return (not raid or require("wicker_raid").AllowsApproach(raid,from,q))
+        and require("wicker_land_navigation").Leg(h.actor,from,q,true)
+end
 local function solidLeg(h,q)
-    return require("wicker_land_navigation").Leg(h.actor,h.actor:GetPosition(),q,true) and openLeg(h,q)
+    return groundLeg(h,q) and openLeg(h,q)
 end
 -- A spider hole sat three paces off her only way back to the stairs. No leg
 -- past it was ever safe, and in winter she stood there 150 s and froze (SV1).
 -- A walk back held up this long, or in the cold, runs past what lives there.
 Exp.HELD_UP=8
-local function groundLeg(h,q)
-    return require("wicker_land_navigation").Leg(h.actor,h.actor:GetPosition(),q,true)
-end
-local function pressOn(h,t,refused)
+local function pressOn(h,t,goal)
     local held=h.bulbHeld
-    if not held or held.trip~=t then held={trip=t};h.bulbHeld=held end
-    if refused then
-        held.since=held.since or now()
-        if now()-held.since>=Exp.HELD_UP and now()>=(held.untilTime or 0) then
-            held.untilTime,held.since=now()+20,nil
-            print("[Wickerbot] BULB_PRESS_ON past whatever blocks the way back to the stairs")
-        end
+    local distance=h.actor:GetPosition():Dist(goal)
+    -- Measure progress toward this waypoint, not the number of accepted
+    -- walks. Returning to the same bend is not progress (SV1).
+    if not held or held.trip~=t or held.goal:DistSq(goal)>1 then
+        held={trip=t,goal=goal,best=distance,since=now()}
+        h.bulbHeld=held
+    elseif distance<=held.best-1 then
+        held.best,held.since=distance,now()
+    elseif now()-held.since>=Exp.HELD_UP and now()>=(held.untilTime or 0) then
+        held.untilTime,held.since=now()+20,now()
+        print("[Wickerbot] BULB_PRESS_ON past whatever blocks the way back to the stairs")
     end
     local body=h.actor.components.temperature
     local on=now()<(held.untilTime or 0) or body~=nil and body.IsFreezing~=nil and body:IsFreezing()
@@ -856,23 +889,27 @@ local function surfaceStep(h,t,goal,pricing,forced)
     local actor=h.actor
     if not TheWorld.Map.GetTileCenterPoint or actor:HasTag("playerghost") then return end
     local route=require("wicker_long_route")
-    local nav=require("wicker_land_navigation")
     local cache=h.bulbRoute
-    if not cache or cache.trip~=t then
+    if not cache or cache.trip~=t or not cache.goal or cache.goal:DistSq(goal)>.5^2 then
         if cache and cache.longRoute then route.Kill(cache.longRoute) end
-        cache={trip=t}
+        cache={trip=t,goal=goal}
         h.bulbRoute=cache
     end
     local status=route.Status(actor,cache,goal)
     if status=="searching" then return nil,true end
     if status~="found" then return end
-    local point=route.Next(actor,cache,function(a,from,to)
-        return from:DistSq(to)<=SIGHT^2 and nav.Leg(a,from,to,true) and (forced or openLeg(h,to))
+    local clear=forced and groundLeg or solidLeg
+    local point=route.Next(actor,cache,function(_,from,to)
+        return from:DistSq(to)<=SIGHT^2 and clear(h,to)
     end)
     if point and actor:GetPosition():DistSq(point)>1 then return point,false,cache.longRoute end
-    h.bulbRoute=nil
-    if pricing then return end
-    return shortStep(h,goal,nil,forced and groundLeg)
+    -- Next records unreachable nodes on the holder. Discard just the
+    -- path, so Status can check the next first step and exclude those
+    -- nodes. A greedy fallback here used to undo the last turn each time.
+    if cache.longRoute then route.Kill(cache.longRoute);cache.longRoute=nil end
+    if cave() and cache.avoid and #cache.avoid>0 and #cache.avoid<route.MAX_MISSES then return nil,true end
+    -- Underground, let the return worker apply its closer-only fallback.
+    if not pricing and not cave() then return shortStep(h,goal) end
 end
 -- Replace a winding survey trail only after the same planner used to
 -- walk home has a complete land route and a reachable first waypoint.
@@ -953,14 +990,13 @@ local function walk(h,t,stage,goal,stillNeeded)
         -- point can be blocked. Greedy sidesteps then pace between the same
         -- two spots until the lamp and the warmth run out. Plan the bend, and
         -- without a plan take only steps that end nearer.
-        forced=pressOn(h,t)
+        forced=pressOn(h,t,goal)
         local clear=forced and groundLeg or solidLeg
         if pos:Dist(goal)<=STEP and clear(h,goal) then point=goal
         else
             point,searching=surfaceStep(h,t,goal,nil,forced)
             if searching then return false,"finding a land route back to the stairs",.25,"expedition_route" end
             point=point or shortStep(h,goal,true,clear)
-            if not point then pressOn(h,t,true) elseif not forced then h.bulbHeld=nil end
         end
     elseif not point then point=stage=="survey" and goal or leg(h,goal) end
     if not point or pos:DistSq(point)<.5 then
@@ -969,6 +1005,17 @@ local function walk(h,t,stage,goal,stillNeeded)
     end
     local action=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,point)
     action.wickerStep="BULB_"..string.upper(stage)
+    if forced and returningOnFoot and cave() then
+        -- A blocked return already chose the walkable leg past a hazard.
+        -- A routine work check would reject the same hazard again. Only
+        -- count an active worn light with time for the remaining walk.
+        action.wickerReturnLit=function()
+            local speed=math.max(.01,h.actor.components.locomotor:GetRunSpeed())
+            local seconds=h.actor:GetPosition():Dist(point)/speed
+            return state().trip==t and groundLeg(h,point)
+                and require("wicker_dark").WornLightSeconds(h.actor)>seconds+2
+        end
+    end
     action.validfn=function()
         local clear=forced and groundLeg or (returningOnFoot or trail) and solidLeg or openLeg
         if state().trip~=t or not clear(h,point) or stillNeeded and not stillNeeded() then return false end
@@ -1070,6 +1117,34 @@ function Exp.GhostReturn(h,foundReviver)
     if distance(h,exit:GetPosition())<=5 then return portal(h,t,exit,false,seeking) end
     return walk(h,t,"return_path",returning(h,t.path,exit:GetPosition()),seeking)
 end
+-- Retreat can finish the lighting trip even if the pursuer is still
+-- nearby. Only the original paired stairs can end this leg.
+function Exp.ReturnExit()
+    local travel=state()
+    local trip=travel and travel.trip
+    if not trip or trip.kind~="bulbs" or not trip.lighting or not cave()
+        or not (trip.phase=="returning" or trip.stop) then return end
+    local v=travel:Portal()
+    if v and v:IsValid() and travel:CanEnter(v) then return v end
+end
+
+function Exp.AtExit(h,exit,approach)
+    if not exit or h.actor:HasTag("playerghost") then return end
+    local p,here=exit:GetPosition(),h.actor:GetPosition()
+    local d=here:Dist(p)
+    if d<=5 then
+        return portal(h,state().trip,exit,false,function() return Exp.ReturnExit()==exit end)
+    end
+    -- One clear stride can finish the escape when a stale raid warning
+    -- would send her away from the stairs. Only ENTER at native range.
+    if approach and d<=STEP then
+        local q=p+(here-p)*(3/d)
+        local function clear()
+            return Exp.ReturnExit()==exit and approach(q) and solidLeg(h,q)
+        end
+        if clear() then return walk(h,state().trip,"return_path",q,clear) end
+    end
+end
 -- Freezing underground with nothing to burn: the way to warmth is up.
 function Exp.ColdReturn(h)
     local travel=state()
@@ -1112,7 +1187,11 @@ function Exp.Work(h,s,p)
             end
             prep,item=r.stage,r.item
         end
-        if prep=="rations" then return Rations.Work(h,item) end
+        if prep=="rations" then
+            return Rations.Work(h,item,p.draft.lighting and function()
+                return not travel.trip and departureLight(h,p.draft,p.budget)
+            end)
+        end
         if prep=="pick_lamp" then
             return require("wicker_spare_gear").Work(h,item,function()
                 return not travel.trip and lampTime(item)>=15 and lamps(h,p.draft.lighting)<p.budget

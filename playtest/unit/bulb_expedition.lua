@@ -43,7 +43,7 @@ doer.components.locomotor={GetRunSpeed=function() return 6 end}
 local active=false
 package.loaded.wicker_equipped_light={Active=function(_,item) return active and (item==nil or item==light) end}
 package.loaded.wicker_survey_routes={LocalRoute=function()return safe end}
-package.loaded.wicker_rations={Plan=function() return {kind=rations and "ready" or "wait"} end,Work=function() return false end}
+package.loaded.wicker_rations={Plan=function() return {kind=rations and "ready" or "wait",carried=rations and {dragonpie=1} or nil} end,Work=function() return false end}
 package.loaded.wicker_light_fuel={IsBulbPlant=function(v) return v.prefab=="flower_cave" or v.prefab=="flower_cave_double" or v.prefab=="flower_cave_triple" end,
     Remember=function()return flowers end,BulbReserve=function() return 2 end,NearbyBulbs=function() return localBulbs end,
     BulbGap=function()return math.max(0,gap-stock.bulbs) end,
@@ -107,6 +107,21 @@ assert(auto.draft.lighting and not auto.draft.mission and auto.draft.goal==40)
 do
     local f=light.components.fueled
     local original=f.currentfuel
+    local spare=require("wicker_spare_gear")
+    local find=spare.Find
+    spare.Find=function() end
+    rations=false
+    f.currentfuel=4
+    assert(not Exp.Observe(h,surf) and surf.bulbWait:find("Insufficient lamp"),"do not pack for an impossible descent")
+    local backup=ent("lantern",1)
+    backup.components.equippable={}
+    backup.components.fueled={currentfuel=51,rate=1,rate_modifiers={Get=function() return 1 end},IsEmpty=no}
+    spare.Find=function() return backup end
+    assert(Exp.Observe(h,surf).stage=="pick_lamp","collect a real light before drawing food")
+    spare.Find=find
+    f.currentfuel=31
+    assert(Exp.Observe(h,surf).stage=="rations","resume packing when lit")
+    rations=true
     f.currentfuel=39.5
     assert(Exp.ProtectCharge(h,14),"a night outing must leave a viable descent")
     assert(Exp.ProtectCharge(h,8),"waiting for stable light before stowing uses the same charge")
@@ -292,6 +307,7 @@ localBulbs=true;assert(not Exp.Observe(h,surf),"use a locally accessible flower 
 localBulbs=false
 Exp.Remember(h,home);local p=Exp.Observe(h,surf);assert(p.stage=="rations" and not Exp.Work(h,surf,p) and not travel.trip)
 rations=true
+assert(Exp.Observe(h,surf).carried.dragonpie==1)
 do
     local spare=require("wicker_spare_gear")
     local fire=require("wicker_fire_fuel")
@@ -390,6 +406,27 @@ local function copy(t)local c={};for k,v in pairs(t) do c[k]=type(v)=="table" an
 travel.trip=copy(travel.trip)
 cave=true;local stairs=ent("cave_exit",100);stairs.tags.migrator=true;stairs.components.worldmigrator={id=7}
 doer.pt=stairs.pt;travel.entry=stairs;portals={}
+do
+    local trip,previous=travel.trip,h.pending
+    travel.trip={kind="bulbs",lighting=true,phase="collect"}
+    assert(not Exp.ReturnExit(),"let an undisturbed trip finish")
+    travel.trip.stop="pursuit"
+    local oldNav=package.loaded.wicker_land_navigation
+    package.loaded.wicker_land_navigation={Leg=yes}
+    doer.pt=stairs.pt+Vector3(6.77,0,0)
+    local clear=true
+    assert(not Exp.AtExit(h,stairs) and not Exp.AtExit(h,stairs,no),"no teleport or step through the queen")
+    assert(Exp.AtExit(h,stairs,function() return clear end) and h.pending.wickerStep=="BULB_RETURN_PATH"
+        and h.pending.pt:Dist(stairs.pt)<5 and h.pending.validfn(),"finish the last safe step to the paired stairs")
+    clear=false
+    assert(not h.pending.validfn(),"a new chaser cancels the approach")
+    doer.pt=stairs.pt
+    package.loaded.wicker_land_navigation=oldNav
+    assert(Exp.ReturnExit()==stairs and Exp.AtExit(h,stairs) and h.pending.validfn())
+    travel.entry=nil
+    assert(not h.pending.validfn(),"cancel migration when the original portal disappears")
+    travel.entry,travel.trip,h.pending=stairs,trip,previous
+end
 -- Each plant can be picked once, like a distinct native ripe flower.
 local flowerID=0
 local function patch(servings)
@@ -796,7 +833,7 @@ do
     local oldNav=package.loaded.wicker_land_navigation
     local status="searching"
     package.loaded.wicker_long_route={Status=function() return status end,Next=function() end}
-    package.loaded.wicker_land_navigation={Leg=function(_,from,to) return math.abs(to.z)>2 end}
+    package.loaded.wicker_land_navigation={NoRoute=oldNav.NoRoute or "no route",Leg=function(_,from,to) return math.abs(to.z)>2 end}
     local p={stage="home",point=Vector3(-10,0,0)}
     local t=travel.trip
     t.surfacePath={{x=100,z=0},{x=9,z=3}}
@@ -821,7 +858,15 @@ do
     doer.pt=Vector3(0,0,0)
     t.surfacePath={{x=100,z=0},{x=50,z=4},{x=3.5,z=0}}
     t.walked={{x=100,z=0},{x=-9,z=7}}
+    local stores=h.stores
+    h.stores={{IsValid=yes,GetPosition=function() return doer.pt end}}
+    t.lighting,t.goal=true,40
+    assert(Exp.Observe(h,{home=Vector3(16,0,0)}).stage=="finish","retreat already reached a home chest")
+    t.orderId=1
+    assert(Exp.Observe(h,{home=Vector3(16,0,0)}).stage=="home","preserve the ordered delivery")
+    t.orderId=nil
     local before=Exp.Observe(h,{home=Vector3(100,0,0)})
+    h.stores,t.lighting=stores,nil
     assert(before.stage=="home" and #t.surfacePath==3,"observing or preempting a route cannot consume it")
     t.surfacePath[3]={x=0,z=0}
     package.loaded.wicker_land_navigation.Leg=yes
@@ -888,12 +933,59 @@ do
     status,package.loaded.wicker_long_route.Next="found",function() return bend end
     assert(Exp.Work(h,underground,back) and h.pending.pt==bend and h.pending.validfn(),
         "walk the planned bend round the pit")
+    do -- Love D380: a completed bend with a clipped next node.
+        local route=package.loaded.wicker_long_route
+        local prev,step=route.Status,route.Next
+        local blocked={x=4,z=8}
+        local calls=0
+        route.MAX_MISSES=5
+        route.Kill=no
+        route.Status=function(_,holder,goal)
+            calls=calls+1
+            if calls==2 then
+                assert(holder.avoid[1]==blocked and not holder.longRoute,"keep a refused node when replanning")
+            elseif calls==3 then
+                assert(not holder.avoid,"the exclusion belongs to just this destination")
+            end
+            holder.longRoute={}
+            return "found"
+        end
+        route.Next=function(_,holder)
+            if calls==1 then holder.avoid={blocked};return end
+            return bend
+        end
+        h.pending=nil
+        assert(not Exp.Work(h,underground,back) and not h.pending,"replan before a greedy step can undo the bend")
+        assert(Exp.Work(h,underground,back) and h.pending.pt==bend)
+        assert(Exp.Work(h,underground,{stage="return_path",point=Vector3(30,0,0)}) and calls==3)
+        route.Status,route.Next=prev,step
+        h.bulbRoute=nil
+    end
     -- SV1 plant-demon day 237: a spider hole beside the only way back made
     -- every leg unsafe and she froze where she stood.
     local clock=GetTime()
     local oldTime,oldTemp=GetTime,h.actor.components.temperature
     GetTime=function() return clock end
     h.actor.components.temperature={IsFreezing=function() return false end,GetCurrent=function() return 10 end}
+    -- A completed search with no usable next waypoint used to take an
+    -- unchecked sidestep before the closer-only fallback was reached.
+    travel.trip={kind="bulbs",lighting=true,phase="returning",picked=2,home={x=0,z=0}}
+    status,h.pending="found",nil
+    package.loaded.wicker_long_route.Next=function() end
+    nav.Leg=function(_,from,to) return to.z>10 end
+    assert(not Exp.Work(h,underground,back) and not h.pending,"no unplanned backwards step")
+    -- Even successful walks can alternate between the same two points.
+    nav.Leg=yes
+    package.loaded.wicker_long_route.Next=function() return bend end
+    assert(Exp.Work(h,underground,back))
+    doer.pt=bend
+    clock=clock+4
+    package.loaded.wicker_long_route.Next=function() return Vector3(0,0,0) end
+    assert(Exp.Work(h,underground,back))
+    doer.pt=Vector3(0,0,0)
+    clock=clock+5
+    safe,status,h.pending=false,"none",nil
+    assert(Exp.Work(h,underground,back) and h.pending.validfn(),"pacing cannot reset the obstruction timer")
     travel.trip={kind="bulbs",lighting=true,phase="returning",picked=2,home={x=0,z=0}}
     safe,status,h.pending=false,"none",nil
     nav.Leg=function() return true end
@@ -901,8 +993,23 @@ do
     clock=clock+4;assert(not Exp.Work(h,underground,back))
     clock=clock+5;Exp.Work(h,underground,back)
     assert(Exp.Work(h,underground,back) and h.pending and h.pending.validfn(),"held up, she runs past it")
-    nav.Leg=no;assert(not h.pending.validfn(),"but never over an edge")
+    local oldDark,light=package.loaded.wicker_dark,60
+    package.loaded.wicker_dark={WornLightSeconds=function()return light end}
+    assert(h.pending.wickerReturnLit(),"a lit return past the hazard can proceed")
+    light=1
+    assert(not h.pending.wickerReturnLit(),"one second of light cannot cover the walk")
+    light=60
+    nav.Leg=no;assert(not h.pending.validfn() and not h.pending.wickerReturnLit(),"but never over an edge")
+    package.loaded.wicker_dark=oldDark
     nav.Leg=function() return true end
+    local raid,savedContext=package.loaded.wicker_raid,h.context
+    package.loaded.wicker_raid={AllowsApproach=function(_,_,q) return q.z>2 end}
+    h.context={raid={}}
+    assert(not h.pending.validfn(),"a moving giant closes even a forced return step")
+    h.pending=nil
+    assert(Exp.Work(h,underground,back) and h.pending.pt.z>2 and h.pending.validfn(),
+        "choose a permitted sidestep before asking the actuator")
+    package.loaded.wicker_raid,h.context=raid,savedContext
     travel.trip={kind="bulbs",lighting=true,phase="returning",picked=2,home={x=0,z=0}}
     h.pending=nil;h.actor.components.temperature.IsFreezing=function() return true end
     assert(Exp.Work(h,underground,back) and h.pending,"freezing, she does not wait at all")

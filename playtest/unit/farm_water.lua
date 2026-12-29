@@ -91,7 +91,7 @@ function BufferedAction(doer,target,action,item,pos)
 end
 function h.submit(action)
     assert(action.doer==actor and not action.target and action.action==ACTIONS.WALKTO)
-    pending={kind=action.action,step=action.wickerStep,point=action:GetActionPoint(),
+    pending={kind=action.action,step=action.wickerStep,point=action:GetActionPoint(),source=action.wickerRouteSource,
         valid=function()return not action.validfn or action.validfn(action) end}
 end
 function h:fetch(n,count,valid,exact)
@@ -156,6 +156,28 @@ assert(work())
 empty.components.finiteuses.n=8
 assert(pending.settled() and not pending.valid())
 assert(work() and pending.target==tile and pending.kind==ACTIONS.POUR_WATER_GROUNDTILE)
+do
+    local function auto() return Water.Work(h,tile,yes,nil,true) end
+    local level=empty.components.finiteuses
+    TheWorld.state.issummer,h.fireCan=true,empty
+    level.n=6
+    assert(auto() and pending.kind==ACTIONS.POUR_WATER_GROUNDTILE and pending.valid())
+    level.n=5
+    assert(not pending.valid(),"recheck the reserve before pouring")
+    assert(auto() and pending.kind==ACTIONS.FILL and pending.valid() and not pending.settled())
+    level.n=6
+    assert(pending.settled(),"confirm a partial refill by the real water level")
+    level.n=5
+    local other=can(3,"premiumwateringcan")
+    stock={{empty,true},{other,false}}
+    assert(auto() and pending.kind=="take" and pending.exact(other))
+    stock={{empty,true}}
+    assert(work() and pending.kind==ACTIONS.POUR_WATER_GROUNDTILE and pending.valid())
+    TheWorld.state.issummer=nil
+    assert(auto() and pending.kind==ACTIONS.POUR_WATER_GROUNDTILE)
+    h.fireCan,level.n=nil,8
+    assert(work())
+end
 assert(not pending.settled(),"no credited water without a charge spent and actually moist soil")
 empty.components.finiteuses.n=7
 assert(not pending.settled())
@@ -379,6 +401,7 @@ for step=1,20 do
         local outbound=fills==0
         local label=outbound and "WATER_TO_BANK" or "WATER_TO_FIELD"
         assert(pending.step==label)
+        assert(pending.source==(outbound and h.waterOutbound.source or nil),"only a bank approach owns the water source")
         if not interrupted[label] then threat(label,"frog",pending.point,9) end
         if pending.kind==ACTIONS.WALKTO then
             assert(pending.step==label and clear(actor.pos,pending.point),label.." cannot cross a wall or rock")

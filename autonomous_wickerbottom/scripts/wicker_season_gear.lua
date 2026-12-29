@@ -285,13 +285,53 @@ end
 
 -- Free slots the step takes: one for a pair, or one for each material not
 -- yet in her pack.
-local function roomFor(h,p)
-    if p.kind~="craft" then return 1 end
-    local n=0
-    for _,ing in ipairs(GetValidRecipe(p.name).ingredients) do
-        if not h.actor.components.inventory:Has(ing.type,1) then n=n+1 end
+-- A free slot for the result is not enough to assemble the bill. Make
+-- space for missing materials before asking the crafting planner to
+-- withdraw them, and never discard an ingredient already collected.
+function Season.RoomForRecipe(h,name,needed,label)
+    local keep={}
+    local product=GetValidRecipe(name)
+    -- Make room for the next native craft, which can be an intermediate
+    -- tool. Keep the final ingredients, but do not put away the twigs
+    -- just fetched for a pickaxe to make space for the finished pickaxe.
+    local step=not label and h.materialHome and require("wicker_knowledge").Plan(h,name)
+    local function room(recipe)
+        local missing,n={},0
+        for _,ing in ipairs(recipe.ingredients) do
+            keep[ing.type]=true
+            if not missing[ing.type] and not h.actor.components.inventory:Has(ing.type,1) then
+                missing[ing.type],n=true,n+1
+            end
+        end
+        return n
     end
-    return n
+    local nextRecipe=step and step.recipe or product
+    local n=room(nextRecipe)
+    if n==0 then return false end
+    -- Fabrication checks the whole bill. Two slots fit twigs and flint
+    -- but not the following pickaxe, flint and rocks. Reuse freed slots.
+    if nextRecipe~=product then n=math.max(n,room(product)) end
+    if not label and h.materialHome and h.deposit and h:freeSlots()<n then
+        local inv=h.actor.components.inventory
+        -- Armor in a pocket costs a material slot and protects nobody.
+        -- Use an empty slot only; never displace shade, a bag or a lamp.
+        local function fits(item)
+            local c=item.components
+            local slot=c.equippable and c.equippable.equipslot
+            return c.armor and slot and not inv:GetEquippedItem(slot) and wearable(h,item,slot)
+                and require("wicker_combat_gear").PreparationArmor(h,item,75)
+        end
+        local armor=inv:FindItem(fits)
+        if armor and h:inventoryAction(armor,ACTIONS.EQUIP,function()
+            return h:freeSlots()<n and fits(armor) and needed()
+        end,"EQUIP_SEASON_GEAR") then return true end
+        -- A stack dropped one unit at a time may never free a slot.
+        -- Stow complete surplus stacks before setting aside spare tools.
+        keep.heatrock=true
+        local acted=h:deposit({recipeParts=keep,slots=n,needed=needed})
+        if acted then return acted end
+    end
+    return require("wicker_storage").ShedGear(h,needed,label or name,n,nil,keep)
 end
 
 function Season.Work(h,s)
@@ -319,8 +359,11 @@ function Season.Work(h,s)
     -- One free slot for two materials: the helmet was refused every time. With
     -- both in hand the pack was full again, "no room for a helmet", and she put
     -- them back in the chest. Making it empties the slots they lie in.
-    local slots=p.goal=="storm" and p.kind~="equip" and roomFor(h,p) or 0
-    if slots>0 and require("wicker_storage").ShedGear(h,needed,"goggles",slots) then return true end
+    if p.goal=="storm" then
+        if p.kind=="craft" then
+            if Season.RoomForRecipe(h,p.name,needed,"goggles") then return true end
+        elseif p.kind~="equip" and require("wicker_storage").ShedGear(h,needed,"goggles",1) then return true end
+    end
     if p.kind=="craft" then return Knowledge.Craft(h,p.name,false,needed) end
     if p.kind=="equip" then return h:inventoryAction(p.item,ACTIONS.EQUIP,needed,"EQUIP_SEASON_GEAR") end
     if p.kind=="pickup" then return Spare.Work(h,p.item,needed,"PICK_UP_SEASON_GEAR",2*Storage.RADIUS) end

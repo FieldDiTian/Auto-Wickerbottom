@@ -6,6 +6,15 @@ function Movement.Speed(actor)
     return math.max(.01,actor.components.locomotor:GetRunSpeed())
 end
 
+-- Returning to the lamp restores the precondition for a short sortie,
+-- even when the same target is still beyond its reach. A rejected sortie
+-- loses only that exception. Native reach and covered approaches stay live.
+function Movement.RefusedDip(actor,target)
+    local missed=actor._wickerDarkApproach or setmetatable({},{__mode="k"})
+    actor._wickerDarkApproach=missed
+    missed[target]=TheWorld.state.cycles
+end
+
 -- Keep an active defense inside usable light. The combat planner still
 -- owns spacing away from danger, reactive dodges and escape.
 function Movement.LitApproach(actor,plan,foe)
@@ -15,12 +24,51 @@ function Movement.LitApproach(actor,plan,foe)
     local dark=require("wicker_dark")
     -- The torch in her other hand lights every step but the blow itself.
     if Movement.NightFoe(actor,target) and Movement.Torch(actor) then return true end
-    if plan.stage=="attack" then return dark.StrikeAccess(actor,target,true) or dark.Dip(actor,target) end
+    if plan.stage=="attack" then
+        local missed=actor._wickerDarkApproach
+        return dark.StrikeAccess(actor,target,true)
+            or not (missed and missed[target]==TheWorld.state.cycles) and dark.Dip(actor,target)
+    end
     if plan.stage~="approach" and plan.stage~="space" or dark.Moonlit(actor) then return true end
     local here,there=actor:GetPosition(),target:GetPosition()
     if plan.point:DistSq(there)>=here:DistSq(there) then return true end
     local seconds=here:Dist(plan.point)/Movement.Speed(actor)
     return dark.CoveredLeg(actor,here,plan.point,seconds+FRAMES,EQUIPSLOTS.HANDS)
+end
+
+-- A blocked approach is only a reason to wait if the light keeps her
+-- outside every attacker's reach. Otherwise let the caller choose an
+-- escape route. Even a cheap hit can steal the weapon or the light.
+local function leavesCooling(actor,plan,target,profile,group,post)
+    if not post or plan.stage~="attack" or not target or not target.components.combat
+        or target.components.combat.target~=actor or profile and profile.deathFire then return false end
+    if group then
+        for _,e in ipairs(group) do
+            if e.d<=e.R or e.p.deathFire then return false end
+        end
+    end
+    local p,q=actor:GetPosition(),target:GetPosition()
+    local distance=p:Dist(q)
+    local reach=math.sqrt(actor.components.combat:CalcAttackRangeSq(target))
+    if distance<=reach then return false end
+    -- Evaluate the point of contact, not the moving creature's centre.
+    local edge=q+(p-q)*(reach/distance)
+    return edge:DistSq(post:GetPosition())>7^2
+end
+
+function Movement.LitPlan(actor,plan,foe,profile,group,post)
+    local cooling=leavesCooling(actor,plan,plan.target or foe,profile,group,post)
+    if not cooling and Movement.LitApproach(actor,plan,foe) then return plan end
+    if group then
+        for _,e in ipairs(group) do
+            if e.d<=e.R then return nil,"attacker can reach the light" end
+        end
+    elseif actor:GetDistanceSqToInst(foe)<=require("wicker_combat_profiles").ThreatRadius(actor,foe,profile)^2 then
+        if cooling then return plan end
+        return nil,"attacker can reach the light"
+    end
+    return {stage="wait",why=cooling and "let the attacker approach while cooling"
+        or "let the attacker enter the light",delay=FRAMES}
 end
 
 function Movement.HoldingCane(actor)
@@ -106,6 +154,16 @@ end
 
 function Movement.Ready(actor,v,kit)
     return actor.components.combat:GetWeapon()==kit.weapon or Movement.ByTorch(actor,v)
+end
+
+-- The combat cooldown can finish before SGwilson accepts another ATTACK
+-- against the same target. A different target and a dodge remain legal.
+function Movement.SameSwing(actor,target)
+    local sg=actor.sg
+    if not (sg and sg.statemem and sg.statemem.attacktarget==target) then return false end
+    local controller=actor.components.playercontroller
+    local predicted=controller and controller.remote_authority and controller.remote_predicting
+    return sg:HasStateTag(predicted and "abouttoattack" or "attack")
 end
 
 -- The blow is due with the torch still in her hand. Out of reach she walks up

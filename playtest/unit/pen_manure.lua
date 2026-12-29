@@ -167,6 +167,13 @@ end
 local order={kind="fertilize",id=1,x=0,z=0}
 h.playerOrder=order
 soilManure=0
+do
+    local best,short,uses=Nutrients.Best(h,marked:GetPosition(),{marked})
+    assert(best.held and short and uses==1)
+    soilManure=8
+    assert(not Nutrients.Best(h,marked:GetPosition(),{marked}))
+    soilManure=0
+end
 assert(Command.Work(h,{home=home},order))
 marked.alive=false
 assert(not attempt.valid() and Command.Work(h,{home=home},order)=="done","outside crop cannot hold a stale deployment")

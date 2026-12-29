@@ -111,7 +111,21 @@ local pot=cook.entity
 pot.components.stewer.phase="done"
 -- New House object: checkpoints rediscover the real pot and cargo by observing it.
 h=setmetatable({actor=h.actor,nearby=h.nearby,reserves=h.reserves,chest=h.chest},{__index=h})
-assert(submit(stage("harvest")));assert(submit(stage("deliver")))
+assert(submit(stage("harvest")))
+do
+    local queued=stage("deliver")
+    local decision=require("wicker_decision")
+    local s={speed=6,homeDistance=0,foodSeconds=500,home=base,bulbExpedition={stage="start",seconds=4,urgency=74,carried={[name]=1}}}
+    local function refresh()
+        decision.Rank(s,nil,function(_,_,_,eta) return eta,0 end)
+        h.tripFood=s.tripFood
+    end
+    refresh()
+    assert(not submit(queued) and inv:Has(name,1) and not observe(),"do not undo a ration withdrawal, even with an older delivery proposal")
+    s.bulbExpedition=nil
+    refresh()
+end
+assert(submit(stage("deliver")))
 assert(box:Has(name,1) and not inv:Has(name,1) and not observe(),"restored bot puts the product in shared cold storage")
 h.reserves[fruit]=0
 assert(not observe(),"without three available flesh or enough spare shells, no new batch")

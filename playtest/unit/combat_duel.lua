@@ -321,6 +321,23 @@ reset()
 warrior=creature("spider_warrior",2.4)
 assert(Duel.Work(h,warrior,kit())==true and submitted.action==ACTIONS.ATTACK)
 local strike=submitted
+do
+    local combat=actor.components.combat
+    local old=combat.CalcAttackRangeSq
+    warrior.GUID=125
+    h.noWayTo={guid=125,at=GetTime()}
+    combat.CalcAttackRangeSq=function()return 1 end
+    submitted=nil
+    local worked,reason=Duel.Work(h,warrior,kit())
+    assert(not worked and reason=="no land approach" and not submitted)
+    h.noWayTo.at=GetTime()-2
+    assert(Duel.Work(h,warrior,kit()),"retry when the obstruction may have cleared")
+    h.noWayTo.at=GetTime()
+    combat.CalcAttackRangeSq=function()return 9 end
+    assert(Duel.Work(h,warrior,kit()),"strike if the target comes within reach")
+    h.noWayTo=nil
+    combat.CalcAttackRangeSq=old
+end
 assert(strike.validfn(strike),"strike valid while it idles")
 warrior.enter("attack",{attack=true},0)
 assert(not strike.validfn(strike),"windup cancels the strike")
@@ -2202,7 +2219,10 @@ do -- its beam reaches eleven paces: the garden is a yard too (SV1)
     Gear.BlastPath=yes
     local bush={IsValid=yes,HasTag=function(_,t) return t=="DIG_workable" or t=="bush" end,GetPosition=function() return Vector3(0,0,11) end,
         components={workable={},pickable={transplanted=true}}}
-    TheSim.FindEntities=function(_,x,y,z,r,must) return r==30 and {bush} or {} end
+    TheSim.FindEntities=function(_,x,y,z,r,must,omit,any)
+        if r==30 then assert(not must and any[3]=="DIG_workable");return {bush} end
+        return {}
+    end
     local here,there=Vector3(4,0,-3),Vector3(0,0,0)
     actor.pos=here
     assert(not Duel.YardExit(actor,here,there,{}),"a plain Deerclops at eleven paces breaks no bush")

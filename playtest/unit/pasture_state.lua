@@ -115,6 +115,39 @@ assert(house.pending and house.pending())
 manureTarget,teamReserve=2,0
 local owner=TheWorld.components.wicker_survivor
 assert(owner.pastures.trip.picked==2)
+do
+    local dark=require("wicker_dark")
+    local check=dark.WorkAccess
+    TheWorld.state.isnight=true
+    local trip=owner.pastures.trip
+    local p,s=decide()
+    assert(p.stage=="return")
+    local origin=actor.p
+    dark.WorkAccess=function(a,_,pt,_,departure,h)
+        assert(a==actor and departure and h==house)
+        return origin:Dist(pt)<=4.01
+    end
+    assert(step().stage=="return" and house.walk.wickerStep=="PASTURE_RETURN")
+    assert(actor.p:Dist(home)<origin:Dist(home) and math.abs(actor.p:Dist(origin)-4)<.01)
+    dark.WorkAccess=function() return false end
+    local plan,state=decide()
+    house.walk=nil
+    local sent,_,_,signal=Resources.Work(house,state,plan)
+    assert(not sent and not house.walk and signal=="work_light" and owner.pastures.trip==trip)
+    local light=require("wicker_light_control")
+    local equip,lamp=light.Equip,{}
+    dark.WorkAccess=function() return false,lamp end
+    local recheck
+    light.Equip=function(h,item,_,pt,valid,label)
+        assert(h==house and lamp==item and valid() and label=="EQUIP_FOR_DARK_ROUTE")
+        recheck=valid
+        return true
+    end
+    assert(Resources.Work(house,state,plan) and recheck and not house.walk)
+    dark.WorkAccess=function() return true end
+    assert(not recheck(),"cancel the lamp change when the route becomes lit")
+    dark.WorkAccess,light.Equip,TheWorld.state.isnight=check,equip,nil
+end
 for i=1,25 do local _,outcome=step(); if outcome=="completed" then break end end
 assert(not owner.pastures.trip and owner.pastures.last.brought==2 and actor.p:Dist(home)<=7 and house.picks==1)
 -- Simulate reload with a deserialized coordinate-only copy. A teammate has taken
@@ -125,6 +158,16 @@ local function copy(t)
 end
 local saved=copy(owner.pastures)
 bag=0; owner.pastures=saved
+do
+    local site=saved.sites[1]
+    local herd,pile=site.herd,site.droppings
+    TheWorld.state.isnight=true
+    site.herd,site.droppings=false,false
+    assert(not decide(),"grassland alone is not a reason to spend a torch")
+    site.herd=true
+    assert(decide().stage=="travel","known herds remain eligible")
+    site.herd,site.droppings,TheWorld.state.isnight=herd,pile,nil
+end
 local missed=false
 for i=1,35 do local plan,ok=step(); if ok=="failed" then assert(plan.stage=="return"); missed=true; break end end
 assert(missed and not owner.pastures.trip and owner.pastures.last.reason=="empty" and house.picks==1 and not decide())

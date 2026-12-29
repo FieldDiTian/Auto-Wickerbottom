@@ -38,6 +38,12 @@ local function eyes(root)
     return out
 end
 
+-- Remember the specific garden that refused a homeward action, not a
+-- larger hunting radius. A changed home or an abandoned leg drops it.
+function Fight.Blocked(h,home,root)
+    h.lureBlock={root=root,home=home,when=GetTime()}
+end
+
 -- A bulb somebody planted on purpose is not a pest. Its garden counts, not
 -- the bulb alone: one rooted 57 out had eyes 47 from the hearth, in the only way
 -- back from the far field. At full health, spear and grass coat in her pack, she
@@ -46,6 +52,12 @@ local function target(h,home,v)
     local p=v:GetPosition()
     if not alive(v) or v.prefab~="lureplant" or v:HasTag("planted") or Keep.Contains(p) then return false end
     if Range.Contains(home,p,Fight.REACH) then return true end
+    local block=h.lureBlock
+    if block and block.root==v and home:DistSq(block.home)<1 then
+        local run=h.lureFight
+        if run and run.root==v and GetTime()-run.last<=5 then return true end
+        if GetTime()-block.when<=16 and #eyes(v)>0 then return true end
+    end
     for _,eye in ipairs(eyes(v)) do
         if Range.Contains(home,eye:GetPosition(),Fight.REACH) then return true end
     end
@@ -75,11 +87,21 @@ local function choose(actor,root,list)
     return cover or root
 end
 
-local function kit(h,v,armed)
+-- OnAttackOther can drop a wet weapon directly into the bulb's reach.
+-- For voluntary clearing, wait for a secure grip. A wet weapon already
+-- owned is not a supply deficit. Emergency escape remains independent.
+local function secure(actor,item)
+    local c=actor.components
+    return not c.moisture or c.moisture:GetSegs()<4 or c.rainimmunity
+        or actor:HasTag("stronggrip") or not item:GetIsWet() or item:HasTag("stickygrip")
+        or TheWorld.state.wetness==0
+end
+
+local function kit(h,v,armed,stockOnly)
     local plan
     local items=Gear.Items(h)
     for _,item in ipairs(items) do
-        if Gear.Melee(item,v) then
+        if Gear.Melee(item,v) and (stockOnly or secure(h.actor,item)) then
             local candidate=Gear.Weapon(h.actor,v,{item},true,true,false,nil,40)
             if candidate and candidate.damage>=TUNING.EYEPLANT_HEALTH*.5
                 and (not plan or candidate.damage>plan.damage) then plan=candidate end
@@ -114,9 +136,9 @@ function Fight.Provision(h,home)
     local bulb=root()
     if not bulb then return end
     local eye=eyes(bulb)[1]
-    if kit(h,eye,true) then return end
+    if kit(h,eye,true,true) then return end
     local gear=require("wicker_village_gear")
-    if not kit(h,eye,false) then
+    if not kit(h,eye,false,true) then
         return gear.RaidStock(h,function() return root()~=nil end,gear.Sidearm,true,nil,true,home,{"spear","goldenaxe"})
     end
     local function coat(_,item)
@@ -237,7 +259,7 @@ function Fight.Work(h,root)
     end
     local combat=actor.components.combat
     if not Move.Equip(h,plan.weapon) and combat:GetWeapon()~=plan.weapon then return giveUp(h,"cannot equip",15) end
-    if combat:InCooldown() then
+    if combat:InCooldown() or Move.SameSwing(actor,v) then
         Move.Wait(h,run,"lureFight",2*FRAMES,true)
         return false,"waiting for native attack cooldown",2*FRAMES,"combat_cooldown"
     end
@@ -245,7 +267,7 @@ function Fight.Work(h,root)
     a.wickerEffect=false
     a.wickerCombat={target=v,weapon=plan.weapon,onConfirmed=function() run.progress=GetTime() end}
     return submit(h,a,v,v==root and "LURE_BULB" or "LURE_EYE",function()
-        return combat:GetWeapon()==plan.weapon and GetTime()-now<5
+        return combat:GetWeapon()==plan.weapon and secure(actor,plan.weapon) and GetTime()-now<5
     end)
 end
 

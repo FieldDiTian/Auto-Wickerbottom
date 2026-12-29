@@ -10,7 +10,7 @@ function Class(init)
     local c={}; c.__index=c
     return setmetatable(c,{__call=function(_,...) local x=setmetatable({},c); init(x,...); return x end})
 end
-TUNING={TOTAL_DAY_TIME=480,HOUND_TARGET_DIST=20}
+TUNING={TOTAL_DAY_TIME=480,HOUND_TARGET_DIST=20,SEG_TIME=30,NIGHT_SEGS_DEFAULT=2,DUSK_SEGS_DEFAULT=4,DAY_SEGS_DEFAULT=10}
 ACTIONS={WALKTO={}}
 function BufferedAction(actor,target,action,item,point) return {action=action,point=point} end
 local preparations=0
@@ -35,6 +35,19 @@ local here=home
 EQUIPSLOTS={HANDS="hands"}
 local actor={components={locomotor={GetRunSpeed=function() return 6 end},inventory={equipslots={},GetEquippedItem=function() end,FindItems=function() return {} end}},GetPosition=function() return here end}
 function actor:HasTag() return false end
+do
+    local foe={IsValid=function() return true end,GetPosition=function() return Vector3(-3,0,0) end}
+    local leg={mode="escape",point=Vector3(6,0,0)}
+    local act={wickerRetreat=leg,validfn=function() return true end}
+    assert(K.Covers(actor,act,foe),"same escape gains distance from a second threat")
+    leg.point=Vector3(-10,0,0)
+    assert(not K.Covers(actor,act,foe),"do not cross an enemy even if the endpoint is farther")
+    leg.point=Vector3(6,0,0)
+    act.validfn=function() return false end
+    assert(not K.Covers(actor,act,foe),"an unsafe corridor must still interrupt")
+    assert(not K.Covers(actor,{},foe),"an approach is not an escape")
+end
+function actor:IsInLight() return not TheWorld.state.isnight end
 local function ent(x,z,prefab,tags,c)
     return {prefab=prefab,components=c or {},IsValid=function() return true end,
         HasTag=function(_,tag) return tags[tag] end,GetPosition=function() return Vector3(x,0,z) end}
@@ -75,6 +88,15 @@ do -- SV1 spring day 248: at 7 degrees she went from the pit to the post and bac
     local degrees=7
     package.loaded.wicker_survival={UseFuel=function() end,PackRaidTorch=function() return false end}
     actor.components.temperature={GetCurrent=function() return degrees end}
+    local remaining=hounds.GetTimeToAttack
+    assert(not K.HoundArmorDue(actor))
+    hounds.GetTimeToAttack=function() return K.DRESS_TIME end
+    assert(K.HoundArmorDue(actor),"the armor window includes its first instant")
+    degrees=0
+    assert(not K.HoundArmorDue(actor),"allow a coat when actually freezing before contact")
+    attacking=true
+    assert(K.HoundArmorDue(actor),"keep defense during a live attack")
+    attacking,degrees,hounds.GetTimeToAttack=false,7,remaining
     Cold.Work=function() return false,"warming",1,"temperature","warming" end
     local function awaits() local _,why=K.Work(h,plan());return why=="awaiting the hounds beside the fire" end
     assert(awaits(),"cold, she awaits the hounds by the fire")
@@ -84,6 +106,22 @@ do -- SV1 spring day 248: at 7 degrees she went from the pit to the post and bac
     degrees=7;h.waveHeat=nil
     Cold.Work=function() return false,"no fire" end
     assert(not awaits(),"without a fire the post stands")
+    local before=here
+    here=Vector3(98,0,0)
+    local function fieldWait()
+        local _,why=K.Work(h,plan())
+        return why=="warming at the field post"
+    end
+    package.loaded.wicker_survival.GuardLight=function() return false end
+    package.loaded.wicker_survival.FieldWarmth=function(_,anchor,raid,post)
+        assert(anchor==home and not raid and post)
+        return "continue"
+    end
+    Cold.Work=function() error("no home trip from a field watch") end
+    degrees=11;assert(fieldWait())
+    degrees=21;assert(fieldWait(),"one positive temperature sample cannot end the field hold")
+    degrees=35;assert(not fieldWait() and not h.waveHeat)
+    here=before
     Cold.Work,package.loaded.wicker_survival,action=work,survival,submitted
     actor.components.temperature,h.waveHeat=nil,nil
     preparations=1
@@ -96,6 +134,28 @@ K.Result(h,action,true,"duplicate")
 assert(model.models[first].seconds.n==1 and model:Predict(first,"seconds",100)==4)
 local moved,reason,_,signal=K.Work(h,plan())
 assert(not moved and signal=="retreat" and reason:find("staging"))
+do -- The trap field is clear, but a pack can spawn on the far side of a fence.
+    local saved,prep,original=here,preparations,action
+    local owner=TheWorld.components.wicker_survivor
+    local post=owner.retreat
+    owner.retreat={shelterX=here.x,shelterZ=here.z}
+    local fence=ent(here.x-10,here.z,"fence",{wall=true,fence=true})
+    assets={trap,fence}
+    assert(K.Work(h,plan()) and action.wickerStep=="RETREAT_SHELTER")
+    assert(action.point:Dist(fence:GetPosition())>=35 and action.validfn())
+    local q=action.point
+    assets[3]=ent(q.x,q.z+18,"wall_stone",{wall=true})
+    advance(.5)
+    assert(not action.validfn(),"a newly exposed approach invalidates the post")
+    advance(-.5)
+    assets={trap,ent(here.x-8,here.z,"fence",{wall=true,fence=true})}
+    assert(K.Work(h,plan()) and action.wickerStep=="RETREAT_DEPART")
+    assert(action.point:Dist(assets[2]:GetPosition())>8)
+    here=action.point
+    assert(K.Work(h,plan()) and action.point:Dist(assets[2]:GetPosition())>=35)
+    here,preparations,action=saved,prep,original
+    assets,owner.retreat={trap},post
+end
 do -- bare at the post with 25 s to go, and grass at home (E05)
     local response=require("wicker_raid_response")
     local old,dressed=response.Sidearm,nil
@@ -139,6 +199,10 @@ do
     -- Twenty seconds by the fire with the makings in her pack, and no torch
     -- when the pack drove her out of its light (E05).
     local kit,packed=require("wicker_survival"),0
+    local oldGuard=kit.GuardLight
+    kit.GuardLight=function(_,_,_,watch) return watch.kind=="hound" and watch.event==123 end
+    assert(K.Work(h,plan()) and not action,"check light before waiting on a blocked leg")
+    kit.GuardLight=oldGuard
     local oldPack=kit.PackRaidTorch
     kit.PackRaidTorch=function(_,raid) assert(raid.warning);packed=packed+1;return true end
     TheWorld.state.isnight=true
@@ -148,11 +212,36 @@ do
     response.Intercept=function(_,_,tendOnly) assert(tendOnly);return true end
     assert(K.Work(h,plan()) and not action,"service the current night light before abandoning an unlit route")
     response.Intercept,TheWorld.state.isnight=before,false
-    kit.PackRaidTorch=function() assert(TheWorld.state.isdusk or TheWorld.state.isnight,"by day she needs none") end
+    kit.PackRaidTorch=function(_,raid) assert(raid.home==home and raid.kind=="hound") end
     response.PostLight=function() return true end
     assert(K.Work(h,plan()) and action.wickerRetreat.mode=="depart","a supplied first leg remains possible")
+    -- One short exit remains before a turn in the path. Neither the
+    -- main circle nor an overlapping plot may strand the watch here.
+    local oldHearth=TheWorld.components.wicker_hearth
+    TheWorld.state.isautumn=true
+    TheWorld.Map.IsPassableAtPoint=function(_,x,_,z) return (x-here.x)^2+z^2<=5^2 end
+    here,action=Vector3(38.56,0,0),nil
+    assert(K.Work(h,plan()) and action.wickerRetreat.mode=="depart" and action.point.x>39,
+        "accept the last fraction of a unit across the alarm boundary")
+    TheWorld.components.wicker_hearth={areas={{x=24,z=0,r=16}}}
+    here,action=Vector3(43,0,0),nil
+    assert(K.Work(h,plan()) and action.wickerRetreat.mode=="depart" and action.point.x>here.x,
+        "continue making progress out of a secondary plot")
+    -- This aisle leads sideways first. Going straight is impossible,
+    -- and no single legal first leg gains a whole unit of clearance.
+    TheWorld.components.wicker_hearth.areas={{x=30,z=0,r=16}}
+    here,action=Vector3(40,0,0),nil
+    local clear=TheWorld.Pathfinder.IsClear
+    TheWorld.Map.IsPassableAtPoint=open
+    TheWorld.Pathfinder.IsClear=function(_,x,_,z,qx,_,qz)
+        return (x-qx)^2+(z-qz)^2<=16 and (math.abs(z)>2 or math.abs(qx-x)<.01)
+    end
+    assert(K.Work(h,plan()) and action and action.wickerRetreat.mode=="depart" and math.abs(action.point.z)>2,
+        "take a verified side leg to a safer point before the hounds arrive")
+    TheWorld.Pathfinder.IsClear=clear
+    TheWorld.state.isautumn,TheWorld.components.wicker_hearth=nil,oldHearth
     here,TheWorld.Map.IsPassableAtPoint,action=oldHere,open,oldAction
-    assert(plan().fieldLight,"a paid post suppresses trips back to the pantry")
+    assert(plan().choice=="solo" and plan().event==123,"the same watch owns deployment and post supplies")
     -- The field starts lit. Prove the actual departure, then let the
     -- clock pass the point where BUILD could still complete safely.
     local sur=require("wicker_survival")
@@ -180,7 +269,7 @@ do
     sur.NightWindow,actor.components.builder,GetValidRecipe,dark.CoveredLeg=oldWindow,oldBuilder,oldRecipe,oldCover
     TheWorld.state.isdusk=nil
     owner._raidQuestions=nil
-    assert(not plan().fieldLight,"do not retain the post when the event changes")
+    assert(not plan().event and not plan().choice,"do not retain the post when the event changes")
     response.PostLight,dark.RefugeAt=saved,refuge
 end
 warning,attacking=false,true
@@ -215,6 +304,31 @@ assert(not action.validfn())
 K.Result(h,escape,false,"timeout")
 assert(not newModel.models[escape.wickerRetreat.key])
 blocked=false
+do
+    local origin=here
+    here=Vector3(36,0,0)
+    local ordinary=ent(36,-3,"hound",{hound=true,hostile=true},{combat={target=actor}})
+    local fire=ent(36,-6,"firehound",{hound=true,hostile=true},{combat={target=actor}})
+    assets={ordinary,fire}
+    assert(K.Escape(h,ordinary,home))
+    assert(action.point:Dist(home)>39,"a fire hound behind the current target also threatens the home")
+    local savedTemp,day,summer=actor.components.temperature,TheWorld.state.isday,TheWorld.state.issummer
+    TheWorld.state.isday,TheWorld.state.issummer=true,true
+    actor.components.temperature={GetCurrent=function()return 65 end,overheattemp=70,rate=.33,delta=20}
+    local pit=ent(55,0,"coldfire",{campfire=true},{burnable={IsBurning=function()return true end},
+        fueled={currentfuel=50,rate=1,rate_modifiers={Get=function()return 1 end}}})
+    assets={ordinary,pit}
+    assert(K.Escape(h,ordinary,home) and action.point.x>here.x and action.point:Dist(ordinary:GetPosition())>3,
+        "open a gap on the side of the burning cold fire")
+    pit.components.fueled.currentfuel=1
+    assert(K.Escape(h,ordinary,home) and action.point.x<=here.x,"ignore embers that expire on the way")
+    pit.components.fueled.currentfuel=50
+    pit.GetPosition=function() return home end
+    assets={ordinary,fire,pit}
+    assert(K.Escape(h,ordinary,home) and action.point:Dist(home)>39,"no lure through camp for cooling")
+    actor.components.temperature,TheWorld.state.isday,TheWorld.state.issummer=savedTemp,day,summer
+    here=origin
+end
 assets={trap}
 TheWorld.state.isnight=true
 local ok,why,_,watch=K.Work(h,{id="retreat_recover",home=home})
@@ -236,6 +350,24 @@ actor.IsInLight=function()return false end
 assert(not K.Work(h,{id="retreat_recover",home=home}),"a lit switch alone cannot prove coverage")
 actor.IsInLight=function()return true end
 assert(K.Work(h,{id="retreat_recover",home=home}))
+do
+    local dark=require("wicker_dark")
+    local fixed,one,net,forecast=dark.FixedLightAt,dark.OneWay,TheWorld.net,dark.BrightNightForecast
+    local remaining=72
+    TheWorld.net={components={clock={GetTimeUntilPhase=function() return remaining end}}}
+    dark.BrightNightForecast=function() return false end
+    dark.FixedLightAt=function(_,_,minimum) return minimum and minimum<=144 end
+    dark.OneWay=function(_,point,leaving)
+        assert(point==home and leaving)
+        return nil
+    end
+    actor.components.inventory.equipslots={lamp(true,17)}
+    local moved,reason=K.Work(h,{id="retreat_recover",home=home})
+    assert(not moved and reason:find("lasting light"),"keep the paid campfire")
+    remaining=8
+    assert(K.Work(h,{id="retreat_recover",home=home}),"dawn covers the rest")
+    dark.FixedLightAt,dark.OneWay,TheWorld.net,dark.BrightNightForecast=fixed,one,net,forecast
+end
 actor.IsInLight=previousLight
 actor.components.inventory.equipslots={}
 TheSim.GetLightAtPoint=function() return .8 end
@@ -300,6 +432,21 @@ assert(K.Work(h,plan()) and action.wickerStep=="RETREAT_RETURN" and action.valid
 actor._wickerLastAttacker,actor._wickerHitTime=assets[1],tick
 advance(1)
 assert(not action.validfn(),"a fresh hit stops the return immediately")
+do
+    local P=require("wicker_pursuit")
+    local watch,enemy={},ent(34,0,"leif",{hostile=true},{combat={target=actor}})
+    local at=Vector3(34,0,0)
+    enemy.GetPosition=function() return at end
+    assert(P.Progress(actor,enemy,watch,4,0,0))
+    here=Vector3(16,0,0)
+    assert(not P.Progress(actor,enemy,watch,18,32,0))
+    here=Vector3(30,0,0)
+    assert(not P.Progress(actor,enemy,watch,4,33,0),"walking back to an idle enemy is not renewed pursuit")
+    here=Vector3(16,0,0)
+    at=Vector3(29,0,0)
+    assert(P.Progress(actor,enemy,watch,13,34,0),"the pursuer closed five units after we broke away")
+    here=Vector3(30,0,0)
+end
 -- The return has no long route. When it stops closing on home the episode
 -- ends, so the ordinary trip home can take over (fresh trial 2026-12-18).
 here=Vector3(90,0,0)

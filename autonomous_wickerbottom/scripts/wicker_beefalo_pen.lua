@@ -16,8 +16,9 @@ local function boundary(nearby,target,needCow,allWalls)
     local loX,hiX,loZ,hiZ
     for _,v in ipairs(nearby) do
         if v:IsValid() then
-            if v.prefab=="fence" or v.prefab=="fence_gate" or allWalls and v:HasTag("wall")
-                and not (v.components.health and v.components.health:IsDead()) then
+            local post=v.prefab=="fence" or v.prefab=="fence_gate"
+            local solid=allWalls and (v:HasTag("wall") or v:HasTag("structure") and v.Physics and v:GetPhysicsRadius(0)>0)
+            if (post or solid) and not (v.components.health and v.components.health:IsDead()) then
                 local pos=v:GetPosition()
                 local i,j=math.floor(pos.x),math.floor(pos.z)
                 posts[key(i,j)]=v

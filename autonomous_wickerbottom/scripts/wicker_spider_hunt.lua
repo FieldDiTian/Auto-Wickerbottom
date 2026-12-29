@@ -95,7 +95,7 @@ local function lit()
 end
 
 -- Re-evaluated by the live attack guard as well as by the observer.
-function Hunt.Prey(h,v)
+function Hunt.Prey(h,v,swing)
     local product=products[v.prefab]
     if not product or not alive(v) or not h:available(v) or not h:canReceive(product) then return end
     local actor,c=h.actor,v.components
@@ -104,8 +104,13 @@ function Hunt.Prey(h,v)
     if product=="smallmeat" then
         -- The combat worker excludes harmless creatures. Never chase one.
         local combat=actor.components.combat
-        if not c.health:IsInvincible() and not combat:IsAlly(v) and combat:CanTarget(v)
-            and combat:CanAttack(v) then return product end
+        if c.health:IsInvincible() or combat:IsAlly(v) or not combat:CanTarget(v)
+            or not require("wicker_combat_gear").CanAttack(combat.GetWeapon and combat:GetWeapon(),v) then return end
+        -- SGwilson starts the cooldown on entry. The hit frame still
+        -- validates this same buffered attack, not readiness for a new one.
+        if swing and actor:GetBufferedAction()==swing and require("wicker_combat_movement").SameSwing(actor,v) then
+            if combat:IsValidTarget(v) and actor:GetDistanceSqToInst(v)<=combat:CalcAttackRangeSq(v) then return product end
+        elseif combat:CanAttack(v) then return product end
         return
     end
     if not require("wicker_combat").Huntable(actor,v) then return end
@@ -444,7 +449,9 @@ function Hunt.Stray(h,s,why)
             local crowd=p:Dist(s.home)<=Hunt.STRAY_YARD and crowded(h,s)
             local value=loss*4+here:Dist(p)
             if (not score or value<score) and (crowd or h.woodShort and #TheSim:FindEntities(p.x,0,p.z,20,{"tree"},{"INLIMBO","stump","burnt"})>=4) then
-                local seconds=window(h,s,p,n*8)
+                -- Check the hound itself. The shorter opening step can
+                -- end on a boat even when there is no land route to it.
+                local seconds=window(h,s,p,n*8,true)
                 if seconds then
                     best,score={kind="stray",entity=v,item="hound",work=n*8,count=n,reason=crowd and "thin out the stray hounds round the home" or "clear a stray hound off the trees"},value
                 end
@@ -586,7 +593,10 @@ function Hunt.Work(h,s,plan)
     end
     if plan.kind=="stray" then
         local v=plan.entity
-        local function guard() return strayAllowed(h,s) and not hungry(h,s) and strayPack(h,v,s.home)~=nil end
+        local function guard()
+            return strayAllowed(h,s) and not hungry(h,s) and strayPack(h,v,s.home)~=nil
+                and require("wicker_land_navigation").Leg(h.actor,h.actor:GetPosition(),v:GetPosition(),true)
+        end
         if not guard() then return false end
         h.bladeOut=GetTime()+Hunt.BLADE
         -- She opens the fight. Once it answers, the guard is off and the pack
@@ -664,14 +674,16 @@ function Hunt.Work(h,s,plan)
         end,nil,"PICK_UP_HUNT_LOOT")
     end
     local v=plan.entity
+    local swing
     local function guard()
-        return allowed(h,s) and not hungry(h,s) and alive(v) and Hunt.Prey(h,v)==plan.item
+        return allowed(h,s) and not hungry(h,s) and alive(v) and Hunt.Prey(h,v,swing)==plan.item
             and window(h,s,v:GetPosition(),plan.work,true)~=nil
     end
     if not guard() then return false end
     if plan.item=="smallmeat" then
         local a=BufferedAction(h.actor,v,ACTIONS.ATTACK)
         a.wickerStep="HUNT_RABBIT"
+        swing=a
         a.validfn=guard
         a:AddSuccessAction(function() a.wickerEffect=v:IsValid() and v.components.health:IsDead() end)
         h.submit(a)

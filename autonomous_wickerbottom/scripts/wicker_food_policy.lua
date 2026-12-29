@@ -28,10 +28,11 @@ local function safeFood(actor,item)
 end
 Meals.SafeFood=safeFood
 
-function Meals.SanityFood(actor,item)
+function Meals.SanityFood(actor,item,h)
     local e=item.components.edible
-    return e and actor.components.eater:PrefersToEat(item) and e:GetSanity(actor)>0
-        and e:GetHunger(actor)>=0 and SanityNeed.HealthBudget(actor,e:GetHealth(actor))
+    return e and actor.components.eater:PrefersToEat(item)
+        and SanityNeed.Serving(actor,h,e:GetSanity(actor),e:GetHunger(actor))
+        and SanityNeed.HealthBudget(actor,e:GetHealth(actor))
 end
 
 local function hungerSeconds(actor)
@@ -51,7 +52,7 @@ local function suitable(actor,r)
     return false
 end
 
-local function gain(actor,recipe,stat,fresh)
+local function gain(actor,recipe,stat,fresh,h)
     if not suitable(actor,recipe) then return end
     local health,hunger,sanity=recipe.health or 0,recipe.hunger or 0,recipe.sanity or 0
     if type(health)~="number" or type(hunger)~="number" or type(sanity)~="number"
@@ -65,7 +66,8 @@ local function gain(actor,recipe,stat,fresh)
             sanity=0
         end
     end
-    return stat=="health" and health or stat=="sanity" and sanity or hunger
+    if stat=="sanity" then return SanityNeed.Serving(actor,h,sanity,hunger) and sanity or 0 end
+    return stat=="health" and health or hunger
 end
 
 Meals.PredictedGain=gain
@@ -80,15 +82,19 @@ local function emergencyFood(actor,item,packing)
     local hunger,health,sanity=e:GetHunger(actor),e:GetHealth(actor),e:GetSanity(actor)
     if hunger<=0 then return false end
     if health<0 then
-        -- Use a costly mouthful only when starvation is imminent and she can
-        -- survive the native food damage with room for another hit.
+        -- The meal alarm can leave almost two minutes to harvest or cook.
+        -- Pay health only in the same last-resort window that releases
+        -- planting seed. Both ground pickup and the bite use this check.
+        if packing or c.hunger:GetPercent()>=Hunger.EMPTY or c.health.currenthealth+health<=20 then return false end
         local loss=c.hunger.hungerrate*(c.hunger.burnrate or 1)*c.hunger.burnratemodifiers:Get()
         local damageAvoided=hunger/math.max(.001,loss)*(c.hunger.hurtrate or 1)
-        return not packing and c.hunger:GetPercent()<Hunger.REMEDY and c.health.currenthealth+health>20 and damageAvoided>-health
+        return damageAvoided>-health
     end
     -- A poor trade (Glommer's Goop: 9 hunger for 50 sanity) is for real
     -- starvation only. Three in a row cost 150 sanity for a quarter meal.
-    if sanity<0 and hunger< -sanity*.5 and c.hunger:GetPercent()>=Hunger.EMPTY then return false end
+    if sanity<0 and hunger< -sanity*.5 and c.hunger:GetPercent()>=Hunger.EMPTY then
+        return packing=="night_reserve"
+    end
     return sanity>=0 or c.sanity.current<=c.sanity.max*.03 or c.sanity.current+sanity>c.sanity.max*.32 or packing or c.hunger.current<hunger*.75 or c.health.currenthealth<c.health:GetMaxWithPenalty()*.35 and c.hunger:GetPercent()<Hunger.REMEDY
 end
 

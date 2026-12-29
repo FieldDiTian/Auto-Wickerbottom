@@ -183,7 +183,7 @@ end
 
 local Claims=require("wicker_pig_claims")
 
--- Ripe home bushes feed an unfinished salt-box batch. A crumbled bush keeps
+-- Ripe home bushes feed the larder or an unfinished salt-box batch. A crumbled bush keeps
 -- its pickable flag without a product, so only a real stone-fruit yield counts.
 local function ripeBush(h,s,live,add)
     local area=live and TheSim:FindEntities(s.home.x,0,s.home.z,28,{"pickable"},excludes) or h.nearby or {}
@@ -192,6 +192,24 @@ local function ripeBush(h,s,live,add)
         if pick and pick:CanBePicked() and pick.product==shell and v:GetPosition():DistSq(s.home)<=28^2
             and h:available(v) and safe(h,v) then add(v) end
     end
+end
+
+-- A whole DROP frees its own ordinary slot before the first mining hit.
+-- Splits, the cursor and filtered containers cannot promise that space.
+local function freesSlot(h,v)
+    local inv=h.actor.components.inventory
+    if inv:GetItemSlot(v) then return true end
+    local bag=inv:GetOverflowContainer()
+    return bag and not bag.readonlycontainer and not bag.itemtestfn and bag:GetItemSlot(v)
+end
+
+-- Opening the shell needs a free hand even if the fruit itself is
+-- standing in light. Do not recall a food trip for an impossible swap.
+local function miningTool(h,target)
+    local tool=Knowledge.FindTool(h,ACTIONS.MINE,target)
+    local hand=h.actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
+    if hand and hand~=tool and require("wicker_dark").NeedsEquippedLight(h.actor,hand,tool) then return false end
+    if tool or Knowledge.Plan(h,"pickaxe") then return true,tool end
 end
 
 local function observe(h,s,live,preview,pieGap,rolls,pot,exact)
@@ -244,8 +262,9 @@ local function observe(h,s,live,preview,pieGap,rolls,pot,exact)
     local pantry
     -- Tidying waits for the meal: one stone left from the last fruit, behind a
     -- blocked path, was tried 136 times before the next fruit was opened (E05).
+    local mealPick
     local function tidy()
-        if pieGap then return end
+        if pieGap or mealPick then return end
         for _,r in ipairs(byproduct) do add(plan("pickup",r.entity,r.entity.prefab,68,"store stone byproduct")) end
     end
     if not pieGap then
@@ -267,10 +286,26 @@ local function observe(h,s,live,preview,pieGap,rolls,pot,exact)
     local stock=s.counts[shell] or 0
     local whole=math.max(0,stock+looseCount-Spend.Hold(h,shell))
     local extra=h:reserved(ripe)+(s.pigStoneBait or 0)
-    if pantry and pantry.active and pantry.missing>0 and whole==0 and h:canReceive(shell) then
+    local replenish=pantry and pantry.active and pantry.missing>0
+    if pantry and whole==0 and (replenish or s.need=="hunger" or TheWorld.state.isday) then
+        -- Evaluate the pantry once, only after seeing a real harvest.
+        local checked,ready,hungry,low
         ripeBush(h,s,live,function(v)
-            local p=plan("pick",v,shell,58,"harvest for the current batch")
-            p.batch,p.whole,p.extra=true,whole,extra
+            if not checked then
+                checked=true
+                if not replenish then
+                    hungry=immediateFood(h,s.need)
+                    low=not hungry and TheWorld.state.isday and immediateFood(h,nil,true)~=false
+                end
+                ready=(replenish or (hungry or low) and TUNING.ROCK_FRUIT_LOOT.RIPE_CHANCE>0
+                    and miningTool(h)) and h:canReceive(shell)
+            end
+            if not ready then return end
+            local p=plan("pick",v,shell,replenish and 58 or 74,
+                replenish and "harvest for the current batch" or "harvest stone fruit for meals")
+            p.batch,p.whole,p.extra=replenish or nil,whole,extra
+            p.starving,p.larder=hungry,low
+            mealPick=hungry or low
             add(p)
         end)
     end
@@ -280,16 +315,20 @@ local function observe(h,s,live,preview,pieGap,rolls,pot,exact)
     else gap,reason,batch,starving,larder=shortage(h,s,pantry) end
     if not (starving or larder) then tidy() end
     local limit=Planner.Limit(whole,extra,gap,looseFlesh,rolls,pantry,batch)
-    local tool=limit>0 and Knowledge.FindTool(h,ACTIONS.MINE,single or pile)
-    if limit>0 and h:canReceive(ripe) and TUNING.ROCK_FRUIT_LOOT.RIPE_CHANCE>0
-        and (tool or Knowledge.Plan(h,"pickaxe")) then
+    local possible,tool
+    if limit>0 and TUNING.ROCK_FRUIT_LOOT.RIPE_CHANCE>0 then
+        possible,tool=miningTool(h,single or pile)
+        if possible==false then return decide() end
+    end
+    local room=limit>0 and h:canReceive(ripe)
+    if possible then
         local function process(stage,v,count,hits,lot)
             local p=plan(stage,v,ripe,batch and 58 or 74,reason)
             p.lot,p.starving,p.larder=lot,starving,larder
             p.batch,p.limit,p.count,p.whole,p.extra,p.hits=batch,limit,count,whole,extra,hits
             add(p)
         end
-        for _,v in ipairs(shells) do
+        for _,v in ipairs(room and shells or {}) do
             local hit=opens(h,v,tool)
             if hit<=limit then process("mine",v,nil,hit)
             elseif h.actor.components.inventory:CanAcceptCount(v,size(v))>=size(v) then process("take",v) end
@@ -304,9 +343,9 @@ local function observe(h,s,live,preview,pieGap,rolls,pot,exact)
                 if carried then
                     if not pile then
                         local all=size(v)<=limit or limit>1 and opens(h,v,tool)<=limit
-                        process("drop",v,all and size(v) or 1)
+                        if room or all and freesSlot(h,v) then process("drop",v,all and size(v) or 1) end
                     elseif not preview and #plans==0 then h:needRoom(pile) end
-                elseif inHand==0 then
+                elseif room and inHand==0 then
                     local owner=v.components.inventoryitem.owner
                     local c=owner and h:available(owner) and owner.components.container
                     if not c or c.readonlycontainer or c.canbeopened==false or c:IsOpenedByOthers(h.actor) then return end
@@ -337,7 +376,7 @@ end
 -- an unknown bush while 388 of them lay in the yard, and starved (E05).
 function Stone.Openable(h,home)
     if not home or not hungering(h) or (h:counts()[shell] or 0)<=Spend.Hold(h,shell) then return false end
-    return (Knowledge.FindTool(h,ACTIONS.MINE) or Knowledge.Plan(h,"pickaxe"))~=nil
+    return miningTool(h)==true
 end
 
 -- Fruit fetched to be opened went straight back to its chest, up to twelve

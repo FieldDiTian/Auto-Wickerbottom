@@ -130,7 +130,13 @@ function Permission.Attach(s,actor)
     builder._wickerCraftGuard=true
     local function guard(fn,buffer)
         return function(self,name,...)
-            if s.actor~=actor or self:IsBuildBuffered(name) then return fn(self,name,...) end
+            if s.actor~=actor then return fn(self,name,...) end
+            -- DoBuild receives the live action point. A platform may have
+            -- moved or a new detector appeared after the kit was paid for.
+            if not buffer and not require("wicker_flingomatic").AllowsBuild(name,(...) or actor:GetPosition()) then
+                return false
+            end
+            if self:IsBuildBuffered(name) then return fn(self,name,...) end
             local recipe=GetValidRecipe(name)
             if not recipe or not Permission.Check({actor=actor},recipe) then return false end
             local item=product(recipe)

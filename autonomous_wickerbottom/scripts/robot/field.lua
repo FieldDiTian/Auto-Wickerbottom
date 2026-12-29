@@ -223,14 +223,20 @@ function Field.Plant(h,s,order,rows,wanted)
                 add(Rule.New("clear/"..key,"debris","PICKUP",{seconds=2,consume={[obstacle]=1},
                     produce={[slot]=1},verify="tile open for tilling"}),"clear")
             elseif r.hole then state.q[bed]=1 else state.q[slot]=1 end
+            -- With one free slot, taking the seeds can evict the materials
+            -- needed for a hoe. Make the mound first when planting at home.
+            -- The plan still requires available, unreserved seeds.
+            local tillFirst=not order and not r.hole and held<1 and s.packSlots==1
+            local function till(source)
+                add(Rule.New("till/"..key,"soil","TILL",{seconds=3,consume={[slot]=1},
+                    requires={[source]=1},produce={[bed]=1},verify="new soil mound at exact point"}),"till")
+            end
+            if tillFirst then till(stock) end
             if held<1 then
                 add(Rule.New("fetch/"..key,name,"FETCH",{seconds=2,consume={[stock]=n},
                     produce={[seed]=n},moveFrom=stock,verify="chosen seed count in pack"}),"fetch")
             end
-            if not r.hole then
-                add(Rule.New("till/"..key,"soil","TILL",{seconds=3,consume={[slot]=1},
-                    requires={[seed]=1},produce={[bed]=1},verify="new soil mound at exact point"}),"till")
-            end
+            if not r.hole and not tillFirst then till(seed) end
             add(Rule.New("plant/"..key,r.hole and r.hole.prefab or "farm_soil","PLANTSOIL",{
                 seconds=1+h.actor:GetPosition():Dist(p)/math.max(1,s.speed),
                 penalty=r.preference or 0,consume={[bed]=1,[seed]=1},produce=tree.goal,

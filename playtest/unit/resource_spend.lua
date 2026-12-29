@@ -33,6 +33,12 @@ drop.options.wholestack=false
 assert(S.Prepare(h,drop,task))
 assert(S.Prepare(h,{action={id="STORE"},target={components={occupiable=true}},invobject=item},{id="birds"}))
 local bill=assert(S.Prepare(h,a,task))
+local smoke={action={id="SMOTHER"},invobject=item}
+assert(S.Prepare(h,smoke,task).cost.material==1)
+assert(not S.Prepare(h,{action=smoke.action},task))
+floor=2
+assert(select(2,S.Prepare(h,smoke,task))=="reserved:material")
+floor=1
 assert(bill.cost.material==1)
 bill.ticket=P.Commit(machine,10,bill,plan)
 bill.active=function() return P.Pending(machine)==bill.ticket end

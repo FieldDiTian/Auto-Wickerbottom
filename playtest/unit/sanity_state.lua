@@ -115,6 +115,15 @@ flower("flower_evil",3)
 flower("flower",-5)
 entity("beebox",-31,{beebox=true})
 local blossom=flower("flower",6)
+do
+    local fire=require("wicker_flingomatic")
+    local original=fire.WildfireReturn
+    fire.WildfireReturn=function(h,home,goal,from)
+        return from and goal.x==blossom:GetPosition().x
+    end
+    assert(not S.ObserveSanity(house,{home=p(0)}),"skip a wildflower beyond an exposed animal")
+    fire.WildfireReturn=original
+end
 local card=observe()
 assert(card.kind=="pick" and card.entity==blossom and card.preferred)
 assert(S.RecoverSanity(house,{},card) and action.label=="PICK_SANITY_FLOWER" and action.validfn())
@@ -145,8 +154,80 @@ house.keep.petals=0
 function house:craft(name) return name=="flowerhat" end
 card=observe(); assert(card.kind=="craft" and S.RecoverSanity(house,{},card))
 local box=entity("treasurechest",2); box.components.container={IsOpenedByOthers=no}
+do
+    local state,season,t,moist=TheWorld.state,SEASONS,actor.components.temperature,actor.components.moisture
+    SEASONS={WINTER="winter"}
+    TheWorld.state={isspring=true,seasonprogress=.8,isday=true,temperature=30}
+    actor.components.temperature={GetCurrent=function() return 23 end,rate=-.2}
+    actor.components.moisture={GetMoisturePercent=function() return 1 end}
+    local worn=clothes("winterhat","head",-.05,actor)
+    worn.components.insulator={IsType=yes,GetInsulation=function() return 120 end}
+    inv.equipslots.head=worn
+    local flowers=clothes("flowerhat","head",.015,actor)
+    local plan=observe()
+    assert(not plan or plan.entity~=flowers,"soaked and cold, keep insulation even after the loss rate slows")
+    actor.components.moisture.GetMoisturePercent=function() return .29 end
+    assert(observe().entity==flowers,"once dry the garland can replace a draining hat")
+    inv.equipslots.head=nil
+    table.remove(items);table.remove(items)
+    TheWorld.state,SEASONS,actor.components.temperature,actor.components.moisture=state,season,t,moist
+end
+do
+    local state,season,t=TheWorld.state,SEASONS,actor.components.temperature
+    SEASONS={WINTER="winter"}
+    TheWorld.state={isspring=true,seasonprogress=.1,isday=true}
+    actor.components.temperature={GetCurrent=function() return 39 end,rate=0}
+    local worn=clothes("sweatervest","body",-.05,actor)
+    worn.components.insulator={IsType=yes}
+    inv.equipslots.body=worn
+    local dry=clothes("sweatervest","body",.1,box)
+    local plan=observe()
+    assert(not plan or plan.entity~=dry,"do not fetch a vest that cannot be worn or kept")
+    TheWorld.state.isday,TheWorld.state.isdusk=false,true
+    assert(observe().entity==dry,"swap a wet vest once warm by the fire")
+    inv.equipslots.body=nil
+    table.remove(items);table.remove(items)
+    TheWorld.state,SEASONS,actor.components.temperature=state,season,t
+end
+do
+    local calm=require("wicker_sanity")
+    local saved=stat.current
+    stat.current=72
+    local suit=clothes("armorwood","body",0,actor)
+    suit.components.armor={}
+    inv.equipslots.body=suit
+    local vest=clothes("sweatervest","body",.1,actor)
+    local wet=clothes("sweatervest","body",-.05,actor)
+    assert(not calm.KeepGarment(house,vest),"keep armor on the road")
+    house.materialHome=actor:GetPosition()
+    assert(calm.KeepGarment(house,vest) and not calm.KeepGarment(house,wet),"save the dry vest after a fight")
+    local swap=observe()
+    assert(swap and swap.entity==vest and S.RecoverSanity(house,{},swap) and action.validfn())
+    warned=true
+    assert(not action.validfn(),"hound alarm cancels before taking off armor")
+    warned=false
+    house.context={raid=true}
+    assert(not action.validfn(),"keep fighting gear against a giant")
+    house.context=nil
+    assert(action.validfn(),"swap after the all clear")
+    inv.equipslots.body=nil
+    house.materialHome=nil
+    stat.current=saved
+    table.remove(items);table.remove(items);table.remove(items)
+end
 local top=clothes("tophat","head",.1,box)
 card=observe(); assert(card.kind=="fetch" and card.entity==top)
+do
+    local batch={done=false}
+    local job={intent="sanity",pots={batch}}
+    house.cookJob=job
+    local alternate=observe()
+    assert(alternate.kind=="fetch" and not alternate.preferred,"the active meal owns its ingredient slots")
+    job.waitingLight=true;assert(observe().preferred)
+    job.waitingLight=nil;batch.done=true;assert(observe().preferred)
+    batch.done=false;job.intent="order";assert(observe().preferred)
+    house.cookJob=nil
+end
 local validate
 function house:fetch(name,total,valid,eligible)
     assert(name=="tophat" and total==1 and eligible(top) and valid()); validate=valid
@@ -158,6 +239,9 @@ top.held=true; top.components.inventoryitem.owner=actor
 local candy=supply("taffy",actor); candy.components.edible={GetSanity=function() return 15 end}
 card=observe(); assert(card.kind=="equip" and not card.preferred)
 house.keep.taffy=1; assert(observe().preferred)
+house.cookJob={intent="sanity",pots={{}}}
+assert(observe().preferred,"dressing from the pack still works")
+house.cookJob=nil
 assert(S.RecoverSanity(house,{},card) and action.validfn())
 local lamp=clothes("minerhat","head",0,actor)
 inv.equipslots.head=lamp
@@ -256,6 +340,11 @@ assert(not sanity.CanStowDraining(house,vest))
 house.context={}
 entities={}
 assert(sanity.CanStowDraining(house,vest),"negative native rate on safe ground")
+vest.components.armor={}
+stat.IsInsane=function() return true end
+assert(not sanity.CanStowDraining(house,vest),"keep armor between shadow attacks")
+stat.IsInsane=function() return false end
+assert(sanity.CanStowDraining(house,vest),"wet armor can come off after recovery")
 vest.components.equippable.GetDapperness=function() return 0 end
 assert(not sanity.CanStowDraining(house,vest),"dry armor stays on")
 -- The crown calms whether it shines or not; a miner hat is only a lamp (E05).
@@ -345,6 +434,11 @@ do
     local rabbit=entity("rabbit",1,{rabbit=true,sanityaura=true})
     rabbit.components.sanityaura={GetAura=function() return -.6 end}
     rabbit.components.health={IsDead=no}
+    local hand={prefab="torch",components={lighter={}}}
+    actor.components.combat.GetWeapon=function() return hand end
+    local skipped=observe()
+    assert(not skipped or skipped.kind~="beardling","leave the torch lit and do not interrupt another errand")
+    hand={prefab="spear",components={weapon={}}}
     local seen=observe()
     assert(seen and seen.kind=="beardling" and seen.entity==rabbit,"kill what drains her at her feet")
     actor.IsNear=actor.IsNear or yes
@@ -352,6 +446,10 @@ do
     function BufferedAction(_,target,act) return {target=target,action=act,AddSuccessAction=function() end} end
     house.submit=function(x) blow=x end
     rabbit.components.combat=rabbit.components.combat or {}
+    hand={prefab="torch",components={lighter={}}}
+    S.RecoverSanity(house,{},seen)
+    assert(not blow,"a stale target must not turn a newly equipped light into a weapon")
+    hand=nil
     assert(S.RecoverSanity(house,{},seen) and blow.wickerStep=="KILL_BEARDLING")
     BufferedAction,house.submit=oldAction,oldSubmit
     actor.components.combat.CanAttack=no

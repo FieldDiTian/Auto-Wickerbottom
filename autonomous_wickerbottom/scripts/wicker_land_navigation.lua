@@ -165,14 +165,19 @@ end
 
 -- A segment may start on the wrong side of the graphics overhang when the
 -- actor is already stuck. Permit only a short, passable exit onto solid land.
+-- Shared with timed combat, which needs its own wider, uncached
+-- shoreline checks but must respect the same moving hazard boundaries.
+function Nav.BlockedSegment(a,b,atBank,fightingShade)
+    return Keep.Blocks(a,b) or Hazard.Crossing(a.x,a.z,b.x,b.z,atBank,fightingShade)
+end
+
 function Nav.Leg(actor,a,b,checkWalls,atBank,fightingShade)
     local map=TheWorld.Map
     local deck=platform(actor)
     local r=math.min(.45,actor.GetPhysicsRadius and actor:GetPhysicsRadius(.45) or .45)
     local dx,dz=b.x-a.x,b.z-a.z
     local length=math.sqrt(dx*dx+dz*dz)
-    -- Marked and freezing ground: walk around it.
-    if Keep.Blocks(a,b) or Hazard.Crossing(a.x,a.z,b.x,b.z,atBank,fightingShade) then return false end
+    if Nav.BlockedSegment(a,b,atBank,fightingShade) then return false end
     if checkWalls and not Nav.Clear(a,b,
         deck and {allowocean=true,ignorewalls=false} or fightingShade and {ignorewalls=false}
             or actor.components.locomotor.pathcaps or {}) then return false end
@@ -272,7 +277,7 @@ function Nav.Connected(actor,p,to)
     return false
 end
 
-local function nativeReach(actor,action,target)
+function Nav.NativeReach(actor,action,target)
     if action.arrivedist then return action.arrivedist end
     local native=action.action
     local radius=target and actor:GetPhysicsRadius(0)+target:GetPhysicsRadius(0)+.15 or .15
@@ -287,6 +292,34 @@ local function nativeReach(actor,action,target)
         radius=radius+(extra(actor,dest,action,radius) or 0)
     end
     return math.max(radius,native.mindistance or 0)
+end
+
+local function stoppingPoint(at,dest,reach)
+    local d=at:Dist(dest)
+    if d<=reach then return at end
+    return dest+(at-dest)*(reach/d)
+end
+
+-- The interaction may reach over a wire. The actor may not. Recheck the
+-- live endpoint even when target movement is too small to replan the path.
+function Nav.ApproachHazard(actor,a,point)
+    local here=actor:GetPosition()
+    local side=a.wickerSpringBank or a.wickerBoxSide
+    if side=="box" and a.target and a.target:IsValid() then
+        local dest=a.target:GetPosition()
+        local danger,root=Hazard.At(dest.x,dest.z,side,a.wickerShadeFight)
+        if danger then return danger,root end
+        point=stoppingPoint(here,dest,Nav.NativeReach(actor,a,a.target))
+        -- The native last step can settle within the wire's running
+        -- margin. Once in range, a pour takes no step across the wire.
+        -- Re-evaluate on every check in case the target moves away.
+        if a.wickerStep=="DOUSE_FIRE" and rawequal(point,here) then
+            return Hazard.At(here.x,here.z,"contact","electric fence")
+        end
+    end
+    local danger,root=Hazard.Crossing(here.x,here.z,point.x,point.z,side,a.wickerShadeFight)
+    if danger then return danger,root end
+    return Hazard.At(point.x,point.z,side=="box" and "contact" or side,a.wickerShadeFight)
 end
 
 local function closeEnough(a,b,d) return a:DistSq(b)<=d*d end
@@ -480,11 +513,13 @@ function Nav.Plan(actor,a,cache,shortOnly)
         -- side. The actuator's per-frame checks read this mark as well.
         -- So is a loose item picked up: three warm hats lay a step inside it.
         local tc=target~=nil and target.components
-        a.wickerBoxSide=tc and ((tc.container~=nil or tc.harvestable~=nil or id=="SMOTHER") and "box" or id=="PICKUP" and tc.inventoryitem~=nil) or nil
+        local service=tc and target.prefab=="firesuppressor"
+            and (id=="ADDFUEL" or id=="ADDWETFUEL" or id=="TURNON" or id=="TURNOFF")
+        a.wickerBoxSide=tc and ((service or tc.container~=nil or tc.harvestable~=nil or id=="SMOTHER" or a.wickerStep=="DOUSE_FIRE") and "box" or id=="PICKUP" and tc.inventoryitem~=nil) or nil
         local danger=Hazard.At(dest.x,dest.z,a.wickerBoxSide)
         if danger then return nil,"unsafe destination: "..danger,dest end
     end
-    local reach=id=="WALKTO" and 0 or nativeReach(actor,a,target)
+    local reach=id=="WALKTO" and 0 or Nav.NativeReach(actor,a,target)
     -- A spin can pin her on a tile where even a zero-length walk is
     -- rejected. For a checked staff escape only the landing needs footing.
     if id=="BLINK" and a.wickerStep=="DUEL_MOON_BLINK" and a.wickerDuelTarget
@@ -495,15 +530,23 @@ function Nav.Plan(actor,a,cache,shortOnly)
     -- the last half step itself; a waypoint there would only repeat.
     local touch=reach>0 and contact(actor,target) or 0
     if touch>0 and closeEnough(from,dest,math.max(reach,touch+.15)+.5) and Nav.Leg(actor,from,from) then return end
-    if Nav.Leg(actor,from,dest) then return end
+    -- Land under the whole segment doesn't mean it is open. Dropping
+    -- a coastal route at a fence sent the native walk back through the
+    -- farm, away from the goal until the progress timer expired.
+    local longWalk=id=="WALKTO" and not a.wickerRetreat and not a.wickerDuelTarget
+        and not closeEnough(from,dest,28)
+    if Nav.Leg(actor,from,dest,longWalk) then return end
     -- The last steps to a chest just inside a Brightshade's running margin.
-    local edge=a.wickerBoxSide and reach>0 and Hazard.At(dest.x,dest.z)~=nil
+    -- A target just beyond the wire is outside its margin, yet the leg
+    -- to its centre crosses the wire. Approach the near side and let the
+    -- native action stop within reach, checking the actual stopping point.
+    local edge=a.wickerBoxSide and reach>0 and (Hazard.At(dest.x,dest.z)~=nil
+        or a.wickerBoxSide=="box" and Hazard.Crossing(from.x,from.z,dest.x,dest.z)=="electric fence")
     -- Where she would stand is what counts. Only a side from which that spot
     -- is clear will do: from any other she walked up and turned back until
     -- she starved beside the seeds (E05).
     local function lastStep(at)
-        local d=math.max(.001,at:Dist(dest))
-        local p=dest+(at-dest)*(math.min(reach,d)/d)
+        local p=stoppingPoint(at,dest,reach)
         local box=a.wickerBoxSide=="box"
         return not Hazard.At(p.x,p.z,box and "contact" or true) and Nav.Leg(actor,at,p,true,a.wickerBoxSide)
     end
@@ -589,10 +632,8 @@ function Nav.Plan(actor,a,cache,shortOnly)
         local blocked=Route.Blocked(actor,long)
         Route.Kill(long.longRoute);long.longRoute=nil
         if blocked then
-            long.avoid=long.avoid or {}
-            long.avoid[#long.avoid+1]={x=blocked.x,z=blocked.z}
             long.misses=(long.misses or 0)+1
-            if long.misses>Nav.ROUTE_MISSES then
+            if long.misses>Route.MAX_MISSES then
                 cache.long=nil
                 return fails(cache,from,dest,key)
             end
@@ -603,7 +644,6 @@ function Nav.Plan(actor,a,cache,shortOnly)
     return fails(cache,from,dest,key)
 end
 
-Nav.ROUTE_MISSES=5
 Nav.NoRoute=NO_ROUTE
 Nav.Searching=SEARCHING
 return Nav

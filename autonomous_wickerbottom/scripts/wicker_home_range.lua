@@ -32,6 +32,16 @@ function Range.Contains(home,p,radius,margin)
     return home and (p:DistSq(home)<=(radius+(margin or 0))^2 or Range.InExtension(p,false,margin))
 end
 
+-- Signed distance to the limiting home circle. A warning may need
+-- several short legs before the whole pack can be kept outside.
+function Range.Clearance(home,p)
+    local gap=home:Dist(p)-Range.StorageRadius
+    for _,a in ipairs(areas()) do
+        gap=math.min(gap,math.sqrt((p.x-a.x)^2+(p.z-a.z)^2)-reach(a))
+    end
+    return gap
+end
+
 function Range.Entities(home,radius,exclude,must,oneOf,margin)
     local list=TheSim:FindEntities(home.x,0,home.z,radius,must,exclude,oneOf)
     local extra=areas()

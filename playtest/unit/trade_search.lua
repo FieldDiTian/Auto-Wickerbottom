@@ -3,6 +3,29 @@
 package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
 local Trade=require("wicker_trade")
 local Decision=require("wicker_decision")
+do
+    local old=package.loaded.wicker_meals
+    local ready=0
+    package.loaded.wicker_meals={ReadyServings=function() return ready end}
+    local house={reserved=function() return 0 end}
+    local record={origin={source="survival"},last={action="WITHDRAW_cookedmonstermeat"}}
+    local lot={carried=true,item={prefab="cookedmonstermeat"},forFood=true}
+    local state={need="hunger",mealExchange={variants={{carried=false,item=lot.item},lot}}}
+    local nextOffer=assert(Trade.AfterWithdrawal(house,state,record))
+    assert(nextOffer.item==lot.item and #nextOffer.variants==1 and nextOffer.carried)
+    ready=1
+    assert(not Trade.AfterWithdrawal(house,state,record))
+    ready=0
+    state.hounds=true
+    assert(not Trade.AfterWithdrawal(house,state,record))
+    state.hounds=nil
+    record.last.action="WITHDRAW_monstermeat"
+    assert(not Trade.AfterWithdrawal(house,state,record))
+    record.last.action="WITHDRAW_cookedmonstermeat"
+    state.mealExchange=nil
+    assert(not Trade.AfterWithdrawal(house,state,record),"no live offer after the bird stops accepting")
+    package.loaded.wicker_meals=old
+end
 local function yes() return true end
 local function no() return false end
 local Vec={};Vec.__index=Vec

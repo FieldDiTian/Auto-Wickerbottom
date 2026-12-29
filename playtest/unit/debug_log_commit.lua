@@ -45,3 +45,35 @@ o={{id="fertilize_transplant",tier=2,score=60,target={}},{id="store",tier=2,scor
 D.Sequence({home=true,field=true},o,nil,nil,100,{id="store",committedAt=95})
 assert(o[1].id=="store","the haul under way is finished before fertilizing")
 print("PASS a task taken up keeps its turn for the commitment window")
+
+do
+    local tuning,summer,day=TUNING,TheWorld.state.issummer,TheWorld.state.isday
+    TUNING={WARM_DEGREES_PER_SEC=1}
+    TheWorld.state.issummer,TheWorld.state.isday=true,true
+    local function at(x)
+        return {IsValid=function() return true end,GetPosition=function() return {x=x,Dist=function(_,p) return math.abs(x-p.x) end} end}
+    end
+    local temp={rate=1,delta=22,overheattemp=70,GetCurrent=function() return 53.4 end,IsOverheating=function() return false end}
+    local source=at(0)
+    local fuel={currentfuel=60,rate=1,rate_modifiers={Get=function() return 1 end},IsEmpty=function() return false end}
+    source.components={burnable={IsBurning=function() return true end},fueled=fuel}
+    local h={actor=at(6),summerFire=source}
+    h.actor.components={temperature=temp,locomotor={GetRunSpeed=function() return 6 end}}
+    local s={preparation="cooling",thermalDeadline=true,untilDark=120}
+    local action={action={id="ADDFUEL"},target=at(18)}
+    local cur,heat={id="flingomatic",priority=4},{id="prepare_survival",priority=5}
+    local function cut() return D.Preempt(cur,heat,"travel",action,s,h) end
+    assert(not cut(),"finish one delivery with time to return")
+    fuel.currentfuel=4
+    assert(cut(),"no usable fire on return")
+    fuel.currentfuel=60
+    action.target=at(48)
+    assert(cut(),"long return")
+    action.target=at(18)
+    s.hearthDeadline=true
+    assert(cut(),"other emergencies still win")
+    s.hearthDeadline=nil
+    temp.GetCurrent=function() return 59 end
+    assert(cut(),"live heat warning")
+    TUNING,TheWorld.state.issummer,TheWorld.state.isday=tuning,summer,day
+end

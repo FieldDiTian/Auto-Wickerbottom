@@ -31,6 +31,17 @@ while true do
     assert(legs<10,"loop at a shoreline waypoint")
 end
 assert(legs>0)
+do
+    local origin,goal=pos(-10,22),pos(22,22)
+    here=origin
+    TheWorld.Pathfinder.IsClear=function(_,x,_,z,xx,_,zz)
+        return not (x<0 and xx>=0 and z<26 and zz<26)
+    end
+    local step=assert(Nav.Plan(actor,walk(goal),{}),"a long walk over land still needs a way past the fence")
+    assert(step:DistSq(goal)>0 and Nav.Leg(actor,here,step,true))
+    TheWorld.Pathfinder.IsClear=pass
+    assert(not Nav.Plan(actor,walk(goal),{}),"allow native movement when the gate is clear")
+end
 here=pos(-3,2);a=walk(pos(4,2))
 local _,why=Nav.Plan(actor,a,cache);assert(why==Nav.NoRoute)
 assert(select(2,Nav.Plan(actor,a,cache))==why,"the same shoreline does not immediately retry")

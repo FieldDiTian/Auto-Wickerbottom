@@ -1093,7 +1093,8 @@ local function access(h,entity,pt)
 end
 
 function Farm.Observe(house,home,stock,options)
-    house.tillDemand=0
+    house.tillDemand,house.fieldDoses=0,nil
+    local carried={}
     Farm.Attach(house)
     local preferred=house.farmSubject
     house.farmStatus=preferred and "invalid" or nil
@@ -1202,7 +1203,7 @@ function Farm.Observe(house,home,stock,options)
                 action=action,entity=plant,reason=reason,distance=distance,urgent=priority>=78,urgency=priority,
                 eta=5,continuing=continuing,deadlineDue=due,waterTrip=fetching and true or nil,
                 stageLeft=stageLeft,supply=supply,lamp=lamp,guard=guard}
-            return
+            return options[#options]
         end
         local weight=priority-distance/10
         if action=="sow" or action=="seed_supply" then
@@ -1279,8 +1280,10 @@ function Farm.Observe(house,home,stock,options)
             end
         end
         if #scene.plants>0 then
-            local fertilizer,deficient=Nutrients.Best(house,tile,scene.plants)
-            if fertilizer then candidate(tile,"fertilize","soil lacks nutrients for the next growth stage",80,nil,deadline)
+            local fertilizer,deficient,uses=Nutrients.Best(house,tile,scene.plants)
+            if fertilizer then
+                local option=candidate(tile,"fertilize","soil lacks nutrients for the next growth stage",80,nil,deadline)
+                if option and uses then carried[option]={name=fertilizer.item.prefab,uses=uses,each=fertilizer.each} end
             elseif deficient then
                 local step=Materials.FarmFertilizer(house,Nutrients.Shortfall(tile,scene.plants),stock)
                 if step then candidate(tile,"fertilizer_supply","collect available fertilizer for this soil",76,step.entity,deadline,step)
@@ -1352,6 +1355,17 @@ function Farm.Observe(house,home,stock,options)
             for i=#options,1,-1 do
                 local candidate=options[i]
                 if not candidate.continuing and candidate.action~="harvest" and not candidate.guard then table.remove(options,i) end
+            end
+        end
+        -- Protect only doses already in hand for reachable beds still
+        -- offered after the field filter. Recompute on the next census.
+        local used={}
+        for _,option in ipairs(options) do
+            local d=carried[option]
+            if d then
+                used[d.name]=(used[d.name] or 0)+d.uses
+                house.fieldDoses=house.fieldDoses or {}
+                house.fieldDoses[d.name]=math.ceil(used[d.name]/d.each)
             end
         end
         return options[1]

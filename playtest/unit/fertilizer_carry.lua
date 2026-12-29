@@ -29,7 +29,16 @@ local h={nearby={plant("bananabush",1),plant("bananabush",3),plant("rock_avocado
 h.actor={components={inventory={Has=function(_,name) local n=held[name] or 0;return n>0,n end}}}
 function h:counts() return stock end
 function h:reserved() return 0 end
-local name,total=R.FertilizerToCarry(h)
+local slots=0
+function h:freeSlots() return slots end
+for n=0,1 do
+    slots=n
+    assert(not R.FertilizerToCarry(h,{}),"keep room for the harvest")
+end
+slots=2
+assert(not R.FertilizerToCarry(h,{need="hunger"}),"pick food before fetching manure")
+assert(not R.FertilizerToCarry(h,{foodUrgent=true}),"skip the detour during a shortage")
+local name,total=R.FertilizerToCarry(h,{})
 assert(name=="poop" and total==2,"one for the last-cycle bush and one for the barren bush")
 held.poop=1
 assert(not R.FertilizerToCarry(h),"with some fertilizer in hand she does not walk back for more mid-round")

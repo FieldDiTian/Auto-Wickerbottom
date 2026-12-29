@@ -141,6 +141,9 @@ function Dark.TrackTorch(item)
 end
 
 local function reachable(actor,q,stayLit,pastDanger)
+    -- Running past a threat can be worth it. A landing rejected outright
+    -- by navigation just spends another second of the darkness deadline.
+    if pastDanger and require("wicker_route_hazards").At(q.x,q.z) then return false end
     local p=actor:GetPosition()
     if not TheWorld.Map:IsPassableAtPoint(q:Get()) or require("wicker_land_navigation").NearHole(TheWorld.Map,q)
         or not TheWorld.Pathfinder:IsClear(p.x,0,p.z,q.x,0,q.z,actor.components.locomotor.pathcaps or {}) then return false end
@@ -152,7 +155,7 @@ local function reachable(actor,q,stayLit,pastDanger)
     return true
 end
 
-function Dark.WalkToLight(house,within)
+function Dark.WalkToLight(house,within,unverifiedReach)
     local actor=house.actor
     local p=actor:GetPosition()
     local candidates,transient={},{}
@@ -210,6 +213,8 @@ function Dark.WalkToLight(house,within)
             and allowed(q) and house:available(keyAt(q)) and reachable(actor,q,false)
     end)
     if refuge and not refuge.here then return walk(keyAt(refuge.point),refuge.point,refuge.point) end
+    -- Below this point a measured glow has no guaranteed remaining fuel.
+    if unverifiedReach then within=math.min(within or math.huge,unverifiedReach) end
     local function add(q)
         local d=p:DistSq(q)
         if d>0.36 and (not within or d<=within*within) and lightAt(q) and allowed(q) then
@@ -586,15 +591,41 @@ end
 -- going home to the fuel does not need it. Shaken off by a Deerclops 137 from
 -- home she held a torch good for 45 seconds, called the route unlit, and
 -- stood there until it burned out (E05).
-function Dark.OneWay(actor,point)
-    if not TheWorld.state.isnight or Dark.FixedLightAt(actor,actor:GetPosition()) then return end
+local function returnLight(actor,need)
+    local left=Dark.WornLightSeconds(actor)
+    if left<=0 or left>=need then return left end
+    -- The emergency light worker already changes lamps on depletion. Several
+    -- partial torches can cover the walk even when none lasts the whole way.
+    -- Charge a second for each change and never count a worn light twice.
+    local inv=actor.components.inventory
+    for _,v in ipairs(inv:FindItems(workingLight)) do
+        local eq,ii=v.components.equippable,v.components.inventoryitem
+        if eq and not eq:IsEquipped() and not eq:IsRestricted(actor) and ii and not ii.islockedinslot then
+            local old=inv.equipslots[eq.equipslot]
+            if not old or not (old.components.container or old.components.equippable.preventunequipping) then
+                left=left+math.max(0,Gear.Seconds(v,actor)-1)
+            end
+        end
+    end
+    return left
+end
+
+function Dark.OneWay(actor,point,leavingRefuge)
+    if not TheWorld.state.isnight or not leavingRefuge and Dark.FixedLightAt(actor,actor:GetPosition()) then return end
     local from=actor:GetPosition()
-    local need=1.25*from:Dist(point)/require("wicker_combat_movement").Speed(actor)+4
-    if Dark.WornLightSeconds(actor)<need then return end
+    local cost=1.25/require("wicker_combat_movement").Speed(actor)
+    local need=cost*from:Dist(point)+4
+    if returnLight(actor,need)<need then return end
     if reachable(actor,point,false) then return point end
     local path=require("wicker_land_navigation").Itinerary(actor,from,point,true)
-    local leg=path and path[1]
-    return leg and reachable(actor,leg,false) and leg or nil
+    if not path or not path[1] or not reachable(actor,path[1],false) then return end
+    local distance=0
+    for _,leg in ipairs(path) do
+        distance=distance+from:Dist(leg)
+        from=leg
+    end
+    need=cost*distance+4
+    if returnLight(actor,need)>=need then return path[1] end
 end
 
 function Dark.CanReachWithLight(actor,point)
@@ -606,6 +637,12 @@ end
 -- and while dusk fades. Budget for the walk back as well as the action.
 local function workWindow(travel)
     return 2*travel+6
+end
+
+-- A pantry visit needs time to open the lid and get back under cover.
+-- At an already open lid only the return reserve is still outstanding.
+function Dark.TransferLight(actor,back)
+    return back~=nil and Dark.WornLightSeconds(actor)>=back
 end
 
 local function fadingWindow(actor,distance)
@@ -663,7 +700,7 @@ end
 
 -- A hungry actor in firelight may use a nearby fridge. Check the walk to
 -- its interaction side, including the dark space between two lit endpoints.
-function Dark.WorkAccess(actor,target,point,reservedSlot,checkDeparture,house)
+function Dark.WorkAccess(actor,target,point,reservedSlot,checkDeparture,house,needsCover)
     local vision=actor.components.playervision
     if vision and vision:HasNightVision() then return true end
     local origin=actor:GetPosition()
@@ -681,10 +718,14 @@ function Dark.WorkAccess(actor,target,point,reservedSlot,checkDeparture,house)
         end
     end
     local fading=fadingWindow(actor,math.sqrt(dx*dx+dz*dz))
+    if TheWorld.state.isdusk and not fading then needsCover=false end
     -- Tool actions must survive removing the light from the tool slot.
     -- A bright reading while carrying that lamp cannot prove coverage.
     -- A fire's outer glow can shrink during a routine round trip. A walk
     -- starting under dependable cover needs the same proof along the way.
+    -- A pantry trip can cross the dark gap between two hearths even when
+    -- every sample is momentarily lit. Check coverage before leaving.
+    checkDeparture=checkDeparture or house and house.cookJob and target
     local independent=reservedSlot and TheWorld:HasTag("cave") or
         (reservedSlot or checkDeparture) and TheWorld.state.isnight and not Dark.Moonlit(actor)
             and (reservedSlot or Dark.FixedLightAt(actor,origin))
@@ -692,14 +733,20 @@ function Dark.WorkAccess(actor,target,point,reservedSlot,checkDeparture,house)
     local task=owner and owner.machine and owner.machine.current
     local routine=task and task.origin and task.origin.source=="local" and not (owner.playerOrder or owner.moveOrder or house.playerOrder)
         and (TheWorld.state.isnight or fading) and not Dark.BrightNightForecast()
+    local pantry=house and house.pantryReturn and task and task.id=="self_meal" and target and target.components.container
     local lit=ambient and not fading and not independent
-    if lit and not routine then return true end
+    if lit and not routine and not needsCover and not pantry then return true end
     local distance=origin:Dist(point)
     local radius=target and target:GetPhysicsRadius(0)+actor:GetPhysicsRadius(0)+.2 or .1
     if distance<=radius and not (independent or reservedSlot and fading) then return actor:IsInLight() end
     local edge=distance<=radius and origin or point+(origin-point)*(radius/distance)
     local seconds=workWindow(math.max(0,distance-radius)/require("wicker_combat_movement").Speed(actor))
-    if routine and require("wicker_bulb_expedition").ProtectCharge(house,seconds) then
+    if pantry and distance>radius then
+        if fixedCoverage(actor,origin,edge,seconds) and reachable(actor,edge,false) then return true end
+        seconds=seconds+house.pantryReturn
+        lit,independent=false,true
+    end
+    if needsCover or routine and require("wicker_bulb_expedition").ProtectCharge(house,seconds) then
         return fixedCoverage(actor,origin,edge,seconds) and reachable(actor,edge,false)
     end
     -- A bright sample can include temporary light along the route.

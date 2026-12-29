@@ -199,6 +199,24 @@ inspect.unknown["bag:flint"]="expired"
 local probe={}
 local rejected,reason=Proposal.Solve(probe,s,"probe",inspect)
 assert(not rejected and reason.status=="unknown" and probe.pendingInspection=="bag:flint")
+do
+    local clock=GetTime
+    local other=HTN.New(origin,T.Start({}),{["ground:spoiled_food"]=1})
+    other.unknown["ground:spoiled_food"]="expired"
+    local wakes=0
+    probe.wakeForDecision=function() wakes=wakes+1 end
+    for frame=1,60 do
+        GetTime=function() return 1+frame/30 end
+        probe.pendingInspection=nil
+        Proposal.Solve(probe,s,"ground",other)
+        Proposal.Solve(probe,s,"probe",inspect)
+        assert(not probe.pendingInspection and wakes==0,"alternating unknown facts retriggered a full scan")
+    end
+    GetTime=function() return 3.1 end
+    Proposal.Solve(probe,s,"ground",other)
+    assert(probe.pendingInspection=="ground:spoiled_food" and wakes==1)
+    GetTime=clock
+end
 local held=HTN.New(origin,T.Start({["bag:twigs"]=1,["store:twigs"]=2}),{["bag:twigs"]=2})
 held:Acquire("twigs",2,{})
 assert(solve(held)=="FETCH/twigs/1")
@@ -217,3 +235,30 @@ local exchange={variants={{item={prefab="monstermeat"}},{item={prefab="cookedmon
 local dish={product="perogies",need={bird_egg=2,carrot=1,meat=1},seconds=20}
 local paid=solve(Nutrition.Tree(origin,mixed,{},exchange,{dish}))
 assert(paid:find("feed/monstermeat",1,true) and paid:find("feed/cookedmonstermeat",1,true))
+
+do
+    local original=Search.Plan
+    local wakes=0
+    local h={wakeForDecision=function() wakes=wakes+1 end}
+    local owner=TheWorld.components.wicker_survivor
+    owner.machine={pending={}}
+    Search.Plan=function() return {status="budget",expanded=2,path={}} end
+    local function retry(key,source)
+        Proposal.Solve(h,{},key,{rules={},byID={},origin=source and {source=source} or origin,goal={}})
+    end
+    retry("supply");retry("resources")
+    retry("field");retry("timber")
+    assert(wakes==0,"no background rerank during a native action")
+    retry("meal");assert(wakes==1,"immediate needs still wake")
+    owner.machine.pending.ok=false;retry("resources")
+    owner.machine.pending=nil;retry("supply")
+    assert(wakes==3,"receipts and idle searches still wake")
+    owner.machine.pending={}
+    retry("field","guide");retry("timber","safety");retry("kitchen","survival")
+    assert(wakes==6,"priority work still wakes during an unrelated walk")
+    owner.machine.pending.ok=true
+    retry("field")
+    assert(wakes==7,"resume field search on completion")
+    owner.machine.pending=nil
+    Search.Plan=original
+end

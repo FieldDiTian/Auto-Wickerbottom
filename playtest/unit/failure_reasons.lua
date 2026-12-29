@@ -10,7 +10,7 @@ function GetTime() return now end
 FRAMES=1/30
 EQUIPSLOTS={HANDS="hands"}
 ACTIONS={}
-for _,id in ipairs({"WALKTO","PICKUP","PICK","ATTACK","CHOP","MINE","DIG","RUMMAGE","HARVEST","EQUIP","INTERACT_WITH","GIVE"}) do ACTIONS[id]={id=id} end
+for _,id in ipairs({"WALKTO","PICKUP","PICK","ATTACK","CHOP","MINE","DIG","RUMMAGE","HARVEST","UNEQUIP","EQUIP","INTERACT_WITH","GIVE"}) do ACTIONS[id]={id=id} end
 local V={};V.__index=V
 function Vector3(x,y,z) return setmetatable({x=x,y=y,z=z},V) end
 function V:Get() return self.x,self.y,self.z end
@@ -36,13 +36,17 @@ for i=1,30 do Reasons.Block("retry_backoff","log"..i,{seconds=i}) end
 Reasons.Block("retry_backoff","log1")
 assert(#Reasons.Close()==Reasons.LIMIT and Reasons.Close()==nil)
 
+local realNav=require("wicker_land_navigation")
+local realHazards=require("wicker_route_hazards")
 -- The world the actuator sees.
+local root
 local refusal,unsafe,workRoute,blocker,raidOK,hazard,lit,anchor,brightshade=nil,nil,true,nil,true,nil,true,nil,false
 local function stub(name,t) package.loaded[name]=t end
-stub("wicker_land_navigation",{NoRoute="no walkable land route",Searching="searching",Plan=function() return nil,refusal,unsafe end,Leg=yes})
-stub("wicker_route_hazards",{Crossing=function() return hazard end,At=noop,InHand=noop})
-local checkedHouse
-stub("wicker_dark",{WorkAccess=function(_,_,_,_,_,house) checkedHouse=house;return lit end})
+stub("wicker_land_navigation",{NoRoute="no walkable land route",Searching="searching",ApproachHazard=function() return hazard,root end,Plan=function() return nil,refusal,unsafe end,Leg=yes})
+local revision=0
+stub("wicker_route_hazards",{Revision=function() return revision end,Crossing=function() return hazard end,At=noop,InHand=noop})
+local checkedHouse,checkedSlot,keepCover
+stub("wicker_dark",{WorkAccess=function(_,_,_,slot,_,house,reserve) checkedHouse,checkedSlot,keepCover=house,slot,reserve;return lit end})
 stub("wicker_combat",{Awaiting=no,Replan=noop,Failed=noop,WatchHit=function() return noop end})
 stub("wicker_combat_gear",{CanAttack=function(w) return not w or not w.useless end,CanSpend=yes})
 stub("wicker_retreat",{Result=noop})
@@ -113,6 +117,28 @@ local function walk(x,valid,step)
     a.validfn,a.wickerStep=valid,step
     return a
 end
+-- PICKUP in an empty hand can turn the next run into a structure hit.
+do
+    local axe,stick=hand,entity("yoth_knightstick",29)
+    function stick:HasTag(tag) return tag=="gallopstick" end
+    stick.components.equippable={equipslot="hands",ShouldPreventUnequipping=no}
+    stick.components.inventoryitem={GetGrandOwner=function() return actor end}
+    for _,retreat in ipairs({false,true}) do
+        begin()
+        hand=stick
+        actor.components.inventory.IsFull=retreat and yes or no
+        local move=walk()
+        move.wickerRetreat=retreat
+        brain:Submit(move)
+        assert(issued.action==ACTIONS.UNEQUIP and issued.invobject==stick and issued:IsValid())
+        hand=axe
+        assert(not issued:IsValid())
+        begin()
+        brain:Submit(walk())
+        assert(issued.action==ACTIONS.WALKTO)
+    end
+    actor.components.inventory.IsFull=nil
+end
 -- Submit, then let the locomotor find it invalid and drop it without a word.
 local function drop(a)
     brain:Submit(a)
@@ -133,7 +159,8 @@ end
 
 local NATIVE="native action failed"
 begin();brain:Submit(walk(20));lit=false;brain.observation.holdNightLight=true
-issued:IsValid();issued:Fail();brain:UpdateStep({},{})
+issued:IsValid();issued:Fail();brain:UpdateStep({farm={id="farm"}},{})
+assert(select(2,m:Blocked("farm"))=="work_light" and not m:AwaitingSignal("farm"))
 local a,text=expect(events[#events],NATIVE,"night_light")
 assert(text:find("light_here=0.02",1,true) and text:find("need=",1,true),text)
 
@@ -141,6 +168,32 @@ TheWorld.state.isnight=true
 begin(1,"resources");lit=false
 brain:Submit(walk(20))
 assert(not issued,"a routine walk checks night coverage before shelter is selected")
+brain:UpdateStep({resources={id="resources"}},{})
+assert(select(2,m:Blocked("resources"))=="work_light" and m.blocked.resources.delay==30)
+begin(4,"flingomatic");lit=false
+brain:Submit(walk(20))
+brain:UpdateStep({flingomatic={id="flingomatic"}},{})
+assert(select(2,m:Blocked("flingomatic"))~="work_light","live alarms keep their own handling")
+for _,override in ipairs({"priority","playerOrder"}) do
+    begin(3,"flingomatic")
+    brain.observation.needsCover=true
+    if override=="priority" then m.current.priority=4 else brain.observation.playerOrder={} end
+    brain:Submit(walk(17))
+    assert(issued and not keepCover,"the reserve does not delay alarms or orders")
+end
+for _,tier in ipairs({1,4,4.5}) do
+    begin(tier,tier==1 and "resources" or "flingomatic")
+    brain.observation.needsCover=true
+    brain:Submit(walk(17))
+    assert(issued and (not not keepCover)==(tier==1),"do not reserve the whole night against a live alarm or order")
+end
+for _,open in ipairs({false,true}) do
+    begin(1,"timber_cleanup");lit=open
+    local stump=entity("evergreen",46)
+    stump.components.workable={action=ACTIONS.DIG}
+    brain:Submit(BufferedAction(actor,stump,ACTIONS.DIG))
+    assert(checkedSlot=="hands" and (issued~=nil)==open,"a dig must cover its approach with the shovel equipped")
+end
 assert(checkedHouse==brain.house,"a routine survey leg must budget the charge reserved for resupply")
 for _,open in ipairs({false,true}) do
     begin(3,"prepare_survival");lit=open
@@ -151,6 +204,13 @@ end
 begin(1,"force_move");lit=false
 brain:Submit(walk(20))
 assert(issued,"do not veto a forced move")
+begin(4.5,"force_move")
+local crossing=walk(20)
+brain:Submit(crossing)
+root,hazard={},"contact hazard"
+now=now+1
+assert(not issued:IsValid() and not brain.house.lureBlock,"reroute the marked walk without starting a fight")
+root=nil
 begin(1,"resources");lit=false
 local escape=walk(20)
 escape.wickerRetreat=true
@@ -164,6 +224,34 @@ issued:IsValid();issued:Fail();brain:UpdateStep({},{})
 a,text=expect(events[#events],NATIVE,"creature_on_route")
 assert(text:find("creature=frog",1,true) and text:find("distance=3",1,true),text)
 actor._wickerPondSight=nil
+
+-- The locomotor drops the buffer without calling Fail. Changing jobs or
+-- confirming a waypoint must not send her back to the same blocked box.
+do
+    begin(3,"flingomatic")
+    local stock=require("wicker_stock")
+    local box,other=entity("icebox",3),entity("icebox",10)
+    box.components.container={IsOpenedByOthers=no}
+    local open=BufferedAction(actor,box,ACTIONS.RUMMAGE)
+    open.wickerStep="WITHDRAW_spoiled_food"
+    brain:Submit(open)
+    hazard="brightshade"
+    now=now+1
+    assert(not issued:IsValid())
+    brain:UpdateStep({},{})
+    now=now+6
+    local h=brain.house
+    assert(not stock.available(h,box) and stock.available(h,other))
+    now=now+6
+    assert(stock.available(h,box))
+    stock.Guard(h,box,"route")
+    now=now+20
+    assert(not stock.available(h,box))
+    revision=revision+1
+    assert(stock.available(h,box),"a freeze may reopen the route")
+    h.retry[box]=now+3
+    assert(not stock.available(h,box),"ordinary failures still apply")
+end
 
 begin();hazard="a meteor shower"
 a,text=expect(drop(walk(20)),"route blocked by a meteor shower","route_hazard")
@@ -230,11 +318,68 @@ for _,reselect in ipairs({true,false}) do
     brain:UpdateStep({bulb_expedition={id="bulb_expedition"}},{bag={}})
     assert((m.blocked.bulb_expedition==nil)==reselect,"only a rejected candidate frees the next search")
 end
+-- A search wait on the coast is not a walk into the water.
+do
+    local nav=package.loaded.wicker_land_navigation
+    local plan,leg=nav.Plan,nav.Leg
+    local wanted=true
+    nav.Leg=no
+    begin()
+    refusal=nav.Searching
+    brain:Submit(walk(120,function()return wanted end))
+    assert(issued.wickerStep=="FIND_ROUTE" and issued:IsValid())
+    wanted=false
+    assert(not issued:IsValid(),"a cancelled trip must not wait on a search")
+    wanted=true
+    local here=position
+    position=Vector3(1,0,0)
+    assert(not issued:IsValid(),"displacement makes the wait a real route leg")
+    position=here
+    begin()
+    nav.Plan=function()return Vector3(2,0,0) end
+    brain:Submit(walk(120))
+    assert(issued.wickerStep=="FOLLOW_COAST" and not issued:IsValid())
+    nav.Plan,nav.Leg=plan,leg
+end
 -- A refused route is told apart from a check and from a silent stop.
 begin();refusal="no walkable land route"
 local rock=entity("rock1",30)
 a,text=expect(drop(BufferedAction(actor,rock,ACTIONS.MINE)),"no walkable land route","pathfinding")
 assert(a.target=="rock1" and a.guid==30 and brain.house.noRoute[rock]==1)
+do
+    local stock=require("wicker_stock")
+    local source,other=entity("hotspring",31),entity("hotspring",32)
+    begin()
+    local trip=walk(60,yes,"WATER_TO_BANK")
+    trip.wickerRouteSource=source
+    refusal="no walkable land route"
+    expect(drop(trip),refusal,"pathfinding")
+    local h=brain.house
+    assert(not stock.available(h,source) and stock.available(h,other))
+    assert(h.guardedApproaches[source].bank.x==60 and not trip.target)
+    now=now+12
+    assert(stock.available(h,source))
+    begin()
+    trip=walk(60,no,"WATER_TO_BANK")
+    trip.wickerRouteSource=source
+    drop(trip)
+    assert(stock.available(brain.house,source),"an interrupted walk is no proof the bank is blocked")
+end
+do
+    for _,early in ipairs({false,true}) do
+        for _,x in ipairs({20,-20}) do
+            begin()
+            anchor=Vector3(70,0,0)
+            brain.observation.home=anchor
+            root,hazard={},"contact hazard"
+            if early then refusal="no walkable land route" end
+            drop(walk(x))
+            local block=brain.house.lureBlock
+            assert((block and block.root==root or false)==(x>0),"only a blocked homeward leg")
+        end
+    end
+    root=nil
+end
 begin();brain:Submit(walk(20));actor.sg.currentstate.name="hit";issued:Fail();actor.sg.currentstate.name="idle"
 brain:UpdateStep({},{})
 a,text=expect(events[#events],NATIVE,"interrupted")
@@ -281,6 +426,18 @@ local wanted=true
 assert(h:action(berry,ACTIONS.GIVE,nil,function() return wanted,"demand changed" end)==true)
 assert(offered.validfn(offered));wanted=false
 assert(offered.validfn(offered)==false and Reasons.Text(Reasons.Hear())=="no_longer_wanted said=demand changed")
+do
+    local box=entity("icebox",16)
+    box.components.container={IsOpenedByOthers=no}
+    lit=false
+    local acted,why=h:atContainer(box,noop,yes,"WITHDRAW_butter",true)
+    assert(not acted and why=="dark_route")
+    acted,why=h:atContainer(box,noop,yes,"GIVE")
+    assert(not acted and why==nil,"do not change unrelated order messages")
+    box.components.container.IsOpenedByOthers=yes
+    acted,why=h:atContainer(box,noop,yes,"WITHDRAW_butter",true)
+    assert(not acted and why==nil,"occupied is not a lighting problem")
+end
 print("failure reasons ok")
 -- An errand that fails while she is hunted holds its target, not the fight.
 do
@@ -300,3 +457,46 @@ do
     else error("no flight") end
 end
 print("errand under attack ok")
+
+-- Use live route checks for the last native step at a powered wire.
+do
+    for k,v in pairs(realNav) do package.loaded.wicker_land_navigation[k]=v end
+    for k,v in pairs(realHazards) do package.loaded.wicker_route_hazards[k]=v end
+    function V:__sub(p) return Vector3(self.x-p.x,0,self.z-p.z) end
+    function V:__add(p) return Vector3(self.x+p.x,0,self.z+p.z) end
+    function V:__mul(n) return Vector3(self.x*n,0,self.z*n) end
+    TheWorld.ismastersim=true
+    TheWorld.Pathfinder={IsClear=yes}
+    TheWorld.Map={IsAboveGroundAtPoint=yes,IsPassableAtPoint=yes,IsPointNearHole=no,
+        GetTileCenterPoint=function() return 2,0,2 end,GetPlatformAtPoint=noop}
+    local hooks={}
+    realHazards.Register(function(name,fn) hooks[name]=fn end)
+    local function post(z)
+        local v=entity("fence_electric",2.4)
+        v.here.z,v.GUID=z,z+4
+        v.components.electricconnector={fields={}}
+        v.ListenForEvent,v.IsInLimbo=noop,no
+        hooks.fence_electric(v)
+        return v
+    end
+    local l,r,field=post(-3),post(3),{IsValid=yes}
+    l.components.electricconnector.fields[r]=field
+    r.components.electricconnector.fields[l]=field
+    position=Vector3(0,0,0)
+    now=now+1
+    begin(4,"flingomatic")
+    local bee=entity("killerbee",3.2)
+    bee.components.locomotor={}
+    bee.components.inventoryitem={GetGrandOwner=noop,IsHeldBy=no}
+    actor.GetPhysicsRadius=function() return .5 end
+    bee.GetPhysicsRadius=actor.GetPhysicsRadius
+    ACTIONS.POUR_WATER={id="POUR_WATER",extra_arrive_dist=function() return 1.5 end}
+    local pour=BufferedAction(actor,bee,ACTIONS.POUR_WATER,entity("wateringcan",0))
+    pour.wickerStep="DOUSE_FIRE"
+    assert(realHazards.Crossing(0,0,3.2,0,"box")=="electric fence")
+    brain:Submit(pour)
+    assert(issued==pour and issued:IsValid(),"safe stopping point on the near side")
+    now=now+.3
+    bee.here=Vector3(3.9,0,0)
+    assert(not issued:IsValid(),"a small target move puts the stopping point on the wire")
+end

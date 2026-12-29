@@ -87,6 +87,7 @@ function Brain:ListenForDanger()
         local step=self.flight and self.flight.action.wickerStep
         if v and v:IsValid() and self.actor:IsNear(v,30) and step~="SMOTHER_SMOKE" and step~="DOUSE_FIRE" then
             self.smokeSeen=true
+            self.house.smokeAlarm={target=v,at=GetTime()}
             self:WakeForDecision()
         end
     end,TheWorld)
@@ -99,6 +100,16 @@ function Brain:ListenForDanger()
     end
     self.actor:ListenForEvent("attacked",function(_,data)
         if data and data.attacker then self:WakeForDecision() end
+    end)
+    -- Only a completed equip starts the wear interval. Combat gear
+    -- can go straight through the native controller, bypassing chores.
+    self.actor:ListenForEvent("equip",function(_,data)
+        if data and data.item then data.item._wickerEquippedAt=GetTime() end
+    end)
+    self.actor:ListenForEvent("unequip",function(_,data)
+        if data and data.slip and data.eslot==EQUIPSLOTS.HANDS then
+            require("wicker_combat_response").Slipped(self.house,data.item)
+        end
     end)
     local function equipmentArrived(_,data)
         local item=data and data.item
@@ -232,7 +243,20 @@ function Brain:Step()
         require("wicker_boss_commitment").Update(actor)
     end
     Autonomy.Update()
-    local danger,threat,raid=Survival.Danger(actor,self.house,home)
+    local danger,threat,raid=Survival.Danger(actor,self.house,home,self.flight and m.current and m.current.tier<5)
+    -- Kindling suppresses a fresh alarm while she reaches the pit. It cannot
+    -- clear an existing one. Keep polling the action until light actually
+    -- returns, it fails, or another danger takes precedence.
+    if not danger and self.flight and m.current then
+        if m.current.id=="survive_dark" and Dark.Unsafe(actor) then
+            danger="dark"
+        elseif not raid and m.current.id=="survive_cold" and self.flight.action.wickerStep=="SEEK_FIELD_HEAT"
+            and actor.components.temperature:GetCurrent()<Survival.COLD_DONE then
+            -- A shorter walk home lowers the forecast even as she cools.
+            -- Finish this validated leg to the fire before releasing it.
+            danger="cold"
+        end
+    end
     if danger=="pursuit" then require("wicker_boss_commitment").Offer(actor,threat) end
     local travel=TheWorld.components.wicker_shard_travel
     local caveOrder=not home and travel and travel.trip and travel.trip.orderId
@@ -342,28 +366,24 @@ function Brain:Step()
     if m.current and danger and m.current.id~="survive_"..danger
         and not Tasks.DangerExempt(m.current.id,s) then
         local action=self.flight and self.flight.action
+        if (danger=="pursuit" and m.current.id=="survive_brightshade"
+            or danger=="brightshade" and m.current.id=="survive_pursuit")
+            and require("wicker_retreat").Covers(actor,action,threat) then return end
         if danger=="pursuit" and action and action.target then
             -- robot/tasks `pursuitGuard`: back off a contested target, or give it up.
             local guard=Tasks.PursuitGuard(m.current.id,action)
             if guard=="watch" then
-                local now=GetTime()
-                local guarded=self.house.guardedApproaches or setmetatable({},{__mode="k"})
-                self.house.guardedApproaches=guarded
-                if guarded[action.target] and now-guarded[action.target]<60 then
-                    self.house:failed(action.target,45)
-                elseif Tasks.PursuitDrop(m.current.id,action) then
-                    self.house:failed(action.target)
-                end
-                guarded[action.target]=now
+                require("wicker_stock").Guard(self.house,action.target,Tasks.PursuitDrop(m.current.id,action) and "drop" or "watch")
             elseif guard=="drop" then
                 self.house:failed(action.target)
             end
         end
         m:Finish("interrupted",danger,now)
         self:StopMovement()
-    elseif self.flight and m.current and Decision.Preempt(m.current,best,m.phase) and m:MayInterrupt(best.id,readiness(best)) then
+    elseif self.flight and m.current and Decision.Preempt(m.current,best,m.phase,self.flight.action,s,self.house,m.pending)
+        and m:MayInterrupt(best.id,readiness(best),best.priority) then
         print(string.format("[Wickerbot] DECIDE preempt %s from=%s priority=%s reason=%s",best.id,m.current.id,tostring(best.priority),tostring(best.reason)))
-        m:Finish("interrupted",Tasks.InterruptCause(best),now)
+        m:Preempt(best,byID[m.current.id],now,function(o) return signature(o,s,nil,self.house) end)
         self:StopMovement()
     elseif self.flight and m.current and m.current.id=="flingomatic"
         and require("wicker_flingomatic").Overtakes(s.flingomatic,self.flight.action) then

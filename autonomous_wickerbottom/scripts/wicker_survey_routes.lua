@@ -3,6 +3,7 @@
 local Routes={}
 local Shade=require("wicker_brightshade")
 local Hazard=require("wicker_route_hazards")
+local PigField=require("wicker_pig_field")
 local STEP=16
 local function key(i,j) return i..","..j end
 local function clock() return (TheWorld.state.cycles+TheWorld.state.time)*TUNING.TOTAL_DAY_TIME end
@@ -28,9 +29,17 @@ local function localRoute(h,goal,sight)
             and not actor.components.combat:IsAlly(v)) then
             local q=v:GetPosition()-from
             local u=math.max(0,math.min(1,(q.x*delta.x+q.z*delta.z)/math.max(.01,delta:LengthSq())))
-            local radius=require("wicker_pursuit").Knight(v) and TUNING.YOTH_KNIGHT_TARGET_DIST+1 or 9
             local gap=(from+delta*u):DistSq(v:GetPosition())
-            if gap<math.min(radius^2,q:LengthSq()) or gap<9^2 then return false,"hazard on approach" end
+            if v:HasTag("werepig") then
+                -- Saved paths must respect the same range as withdrawal.
+                -- From inside it, keep the outward escape available.
+                if gap<=PigField.WithdrawRange()^2 and (u>0 or goal:DistSq(v:GetPosition())<=q:LengthSq()) then
+                    return false,"hazard on approach"
+                end
+            else
+                local radius=require("wicker_pursuit").Knight(v) and TUNING.YOTH_KNIGHT_TARGET_DIST+1 or 9
+                if gap<math.min(radius^2,q:LengthSq()) or gap<9^2 then return false,"hazard on approach" end
+            end
         end
     end
     local steps=math.max(4,math.ceil(math.sqrt(from:DistSq(goal))/6))

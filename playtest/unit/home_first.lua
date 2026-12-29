@@ -33,3 +33,38 @@ local fruit={kind="stone_fruit",entity=thing(3),urgency=74,distance=20,starving=
 s=scene(near,fruit);Executive.Resources(h,s)
 assert(s.resources==fruit,"starving, she opens stone fruit first")
 print("home_first ok")
+
+do
+    local runs=0
+    package.loaded["robot/goals"].Stock=function()return {quantity=3} end
+    package.loaded["robot/goap"]={expansions=32}
+    package.loaded["robot/supply"]={Wood=function()
+        runs=runs+1
+        return nil,{status="unavailable",expanded=881}
+    end}
+    h={};s=scene()
+    Executive.Resources(h,s);Executive.Resources(h,s)
+    assert(runs==1,"do not restart the same exhausted supply plan")
+    s.stockVersion=2;Executive.Resources(h,s)
+    assert(runs==2,"a change of stock can restore a route")
+    now=now+3;Executive.Resources(h,s)
+    assert(runs==3,"retry even if the stock did not change")
+end
+
+do
+    local Decision=require("wicker_decision")
+    local state={home=true,field={},foodAtRisk={berries=9},cookAhead=true}
+    local function first(task)
+        local ranked={{id=task,tier=2},{id="harvest",tier=2,target={product="cutgrass"}}}
+        Decision.Sequence(state,ranked)
+        return ranked[1].id
+    end
+    assert(first("cook_ahead")=="cook_ahead","a field break respects the higher preservation score")
+    assert(first("collect_dishes")=="harvest","no need to clear a pot if one is free")
+    state.cookAhead=false
+    assert(first("collect_dishes")=="collect_dishes","the last pot must be emptied first")
+    state.field.deadlineDue=true
+    assert(Decision.Precedence(state,{id="collect_dishes"})==0,"leave the farm deadline alone")
+    state.field.deadlineDue,state.foodAtRisk=false,nil
+    assert(first("cook_ahead")=="harvest","no surplus in danger")
+end

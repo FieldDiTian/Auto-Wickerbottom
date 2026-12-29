@@ -65,6 +65,20 @@ for _=1,40 do store[#store+1]=seed end
 later();plan=Lot.Observe(h,s)
 assert(plan and not plan.held and Lot.Work(h,plan) and fetched[1]=="pinecone" and fetched[2]==40)
 bag={seed}
+do
+    local start,prior=here,package.loaded.wicker_flingomatic
+    local exposed=false
+    package.loaded.wicker_flingomatic={WildfireWatch=function()
+        return function(p) return exposed and p==plan.point end
+    end}
+    here=Vector3(-12,0,0)
+    s.stockVersion=s.stockVersion+1
+    assert(Lot.Observe(h,s).point==plan.point,"crossing camp to collect the cone does not move the plot")
+    exposed=true
+    s.stockVersion=s.stockVersion+1
+    assert(Lot.Observe(h,s).point.x<0,"reselect when the old route risks a fire")
+    here,package.loaded.wicker_flingomatic=start,prior
+end
 
 -- Never on protected or hard ground, by night, hungry or in danger.
 later();keep=true;assert(not Lot.Observe(h,s));keep=false

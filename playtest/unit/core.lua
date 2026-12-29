@@ -33,6 +33,34 @@ local feeding=best()
 s.hounds,s.homeDistance=true,18
 s.retreat={id="hound_shelter",tier=4,urgency=93,eta=2,reason="stage during wave"}
 assert(best().id=="hound_shelter" and #Decision.Rank(s)==1)
+do
+    s.flingomatic={kind="on",urgent=true,distance=25}
+    local options=Decision.Rank(s,"hound_shelter")
+    Decision.Sequence(s,options)
+    assert(options[1].id=="flingomatic","switch before the outward walk if the whole trip fits")
+    assert(not Decision.Preempt(options[2],options[1],"travel"),"start first without cancelling an armor trip already in flight")
+    assert(Decision.Preempt(options[1],{id="survive_pursuit",priority=6}),"live attack still wins")
+    s.flingomatic=nil
+end
+for _,need in ipairs({"hunger","health","sanity"}) do
+    s.need=need
+    local options=Decision.Rank(s,"self_meal")
+    assert(#options==1 and options[1].id=="hound_shelter","a waiting post cannot dispatch a meal trip")
+end
+s.need=nil
+s.prepare="fetch a spear"
+assert(#Decision.Rank(s,"prepare_survival")==1,"a waiting post owns field equipment too")
+s.hearthDeadline,s.prepare,s.lightSeconds=true,"insufficient light for the return trip",98
+assert(#Decision.Rank(s,"prepare_survival")==1 and best().id=="hound_shelter",
+    "an overnight reserve shortage cannot recall a guard between escape legs")
+s.danger="dark"
+assert(best().id=="survive_dark","actual darkness interrupts the watch")
+s.danger,s.hearthDeadline,s.lightSeconds=nil,nil,nil
+s.thermalDeadline,s.prepare=true,"cool down before heat exposure"
+assert(#Decision.Rank(s)==1 and best().id=="hound_shelter","the guard owns pre-wave cooling")
+s.danger="hot"
+assert(best().id=="survive_hot","actual overheating interrupts the watch")
+s.danger,s.thermalDeadline,s.prepare=nil,nil,nil
 s.retreat={id="retreat_recover",tier=3,urgency=80,eta=2,reason="return home"}
 for _,hold in ipairs({true,false}) do
     s.retreat.hold=hold
@@ -107,6 +135,22 @@ assert(tiers.fertilize_transplant==1,"a barren home bush is fed with routine hou
 fallback.loot=nil
 assert(Decision.Rank(fallback)[1].id=="fertilize_transplant","feeding a barren bush ranks ahead of fetching field fertilizer")
 
+do
+    local guard={id="storm_cover",target={kind="leave"}}
+    local prep={id="prepare_survival",priority=5}
+    local dusk={hearthDeadline=true,untilDark=38,lightSeconds=0}
+    guard.priority=Decision.Precedence(dusk,guard)
+    assert(Decision.Preempt(prep,guard,"travel"),"leave the exposed chest before repeated night fuel trips")
+    dusk.untilDark=6
+    assert(Decision.Precedence(dusk,guard)==0,"rescue light before darkness")
+    dusk.untilDark,dusk.flingomatic=38,{urgent=true,kind="smother"}
+    assert(Decision.Precedence(dusk,guard)==0,"a smoldering structure still needs immediate help")
+    dusk.flingomatic,dusk.danger=nil,"pursuit"
+    assert(Decision.Precedence(dusk,guard)==0)
+    dusk.danger,guard.target.kind=nil,"hold"
+    assert(Decision.Precedence(dusk,guard)==0,"ordinary work under the rod can resume")
+end
+
 local wardrobe={home=true,speed=6,homeDistance=0,foodSeconds=200,
     walkingCane={kind="equip"},gearRepair={urgent=true,reason="low worn vest"}}
 assert(Decision.Rank(wardrobe)[1].id=="repair_gear")
@@ -122,6 +166,17 @@ assert(Decision.Precedence(wardrobe,kitJob)>0,"collect the summer stone kit befo
 kitJob.target.distance=4
 assert(Decision.Precedence(wardrobe,kitJob)>Decision.Precedence(wardrobe,{id="forage_supplies",target={reserveFish=true}}),
     "take the kit from a passing chest before continuing to the pond for reserve fish")
+local gathering={id="forage_supplies",priority=1}
+for _,kind in ipairs({"pickup_kit","fetch_kit"}) do
+    kitJob.target.kind,kitJob.target.packKit=kind,true
+    kitJob.priority=Decision.Precedence(wardrobe,kitJob)
+    assert(kitJob.priority==3 and not Decision.Preempt(gathering,kitJob,"travel")
+        and not Decision.Preempt(gathering,kitJob,"work"),"future stone repairs wait for grass collection")
+    kitJob.target.packKit=nil
+    kitJob.priority=Decision.Precedence(wardrobe,kitJob)
+    assert(Decision.Preempt(gathering,kitJob,"work"),"a nearby kit for current damage can interrupt")
+end
+kitJob.priority=nil
 wardrobe.thermalDeadline=true
 assert(Decision.Precedence(wardrobe,kitJob)==0,"reach cooling first when the thermal deadline is close")
 wardrobe.thermalDeadline=nil
@@ -223,6 +278,9 @@ assert(why=="timeout")
 m:Defer("feed_beefalo","empty chest",6)
 assert(not m:Available("feed_beefalo","empty chest"))
 assert(m:Available("feed_beefalo","twigs restocked"))
+assert(m:InputsChanged("feed_beefalo","twigs restocked") and not m:InputsChanged("feed_beefalo","empty chest"))
+assert(not m:MayInterrupt("feed_beefalo","twigs restocked",3))
+assert(m:MayInterrupt("feed_beefalo","twigs restocked",4))
 assert(m:Available("tend","empty chest"))
 t=t+8
 assert(m:Available("feed_beefalo","empty chest") and not m:MayInterrupt("feed_beefalo","empty chest"))
@@ -357,6 +415,28 @@ do
 end
 print("core ok")
 
+do
+    local s={home=true,need="hunger",foodUrgent=true,untilDark=80}
+    local search={id="forage_supplies",tier=3,target={home=true,kind="explore"}}
+    local prep={id="prepare_survival",priority=3}
+    local farm={id="farm",priority=0}
+    local walk={action=ACTIONS.WALKTO}
+    Decision.Sequence(s,{search})
+    assert(not Decision.Preempt(prep,search,"travel",walk) and not Decision.Preempt(farm,search,"travel",walk))
+    search.target.patch="known"
+    Decision.Sequence(s,{search})
+    assert(Decision.Preempt(farm,search,"travel",walk),"a known food patch is a real lead")
+    search.target={kind="pickup",food=true}
+    local meal={id="self_meal",tier=4}
+    local jobs={search,meal}
+    s.packMeal=true
+    Decision.Sequence(s,jobs)
+    assert(jobs[1]==meal,"eat before collecting another portion")
+    s.packMeal=false
+    search.target.nativeHarvest=true
+    Decision.Sequence(s,jobs)
+    assert(jobs[1]==search,"an accessible harvest can save the trip")
+end
 -- A hungrier resident never ranks her meal lower than a less hungry one.
 for _,id in ipairs({"self_meal","forage_supplies"}) do
     local calm={need="hunger",commandSurvival=true}
@@ -373,3 +453,60 @@ do
     assert(Decision.Precedence(s,{id="fertilize_field",target=s.field})==-1,"looking for more waits")
 end
 print("field feeding ok")
+
+do
+    local repair={home=true,homeDistance=5,speed=6,foodSeconds=400,world={free=0},
+        gearRepair={kind="craft_kit",name="sewing_kit",urgent=true,reason="repair rain cover"},
+        craftGoalPlan={kind="craft",name="sewing_kit",reason="make sewing kit"}}
+    local function jobs()
+        local choices={}
+        for _,o in ipairs(Decision.Rank(repair)) do choices[o.id]=true end
+        return choices
+    end
+    assert(not jobs().repair_gear and not jobs().craft_goal,"neither task starts the same blocked kit")
+    repair.world.free=1
+    assert(jobs().repair_gear and not jobs().craft_goal,"one owner for the sewing kit")
+    repair.craftGoalPlan.name="axe"
+    assert(jobs().repair_gear and jobs().craft_goal,"unrelated recipe stays available")
+    repair.world.free=0
+    repair.gearRepair={kind="sew",reason="use carried kit"}
+    assert(jobs().repair_gear,"use an existing kit with no spare slot")
+end
+
+-- Rain under a partial canopy cannot dry an already saturated worker.
+-- Release the existing trip home only. All other shelter rules survive.
+do
+    local wet={home=true,homeDistance=48,speed=6,foodSeconds=900,holdShelter=true,
+        cow={distance=8,hunger=.10},plant={distance=9,stageLeft=120},field=true}
+    local function offers()
+        local r={}
+        for _,o in ipairs(Decision.Rank(wet)) do r[o.id]=true end
+        return r
+    end
+    assert(not offers().return_home)
+    wet.rainReturn=true
+    local ready=offers()
+    assert(ready.return_home and not ready.feed_beefalo and not ready.tend,"only return, no optional errands")
+    local going={id="return_home"}
+    going.priority=Decision.Precedence(wet,going)
+    local flower={id="recover_sanity",priority=3}
+    assert(not Decision.Preempt(going,flower,"travel",nil,{need="sanity"}),"finish this leg after leaving the canopy")
+    assert(Decision.Preempt(going,{id="survive_cold",priority=7},"travel"),"real cold still interrupts")
+    assert(Decision.Preempt({id="return_home"},flower,"travel"),"ordinary trips still yield")
+    wet.hounds=true
+    assert(not offers().return_home,"never bring a pack home")
+    local old=TheWorld
+    TheWorld={state={isday=true,israining=true}}
+    local rain=require("wicker_rain")
+    local pct,incoming=1,.15
+    local actor={components={moisture={GetMoisturePercent=function() return pct end,
+        GetMoistureRate=function() return incoming end}}}
+    assert(rain.SoakedThrough(actor),"full wetness under partial protection")
+    incoming=0
+    assert(not rain.SoakedThrough(actor),"stay where drying is possible")
+    incoming,pct=.15,.9
+    assert(not rain.SoakedThrough(actor),"still gaining protection")
+    pct,TheWorld.state.isday=1,false
+    assert(not rain.SoakedThrough(actor),"do not leave the light at night")
+    TheWorld=old
+end

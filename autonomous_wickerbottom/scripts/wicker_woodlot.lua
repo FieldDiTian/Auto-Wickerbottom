@@ -115,7 +115,19 @@ local function open(p,item)
 end
 
 -- The lot grows outward from the side she is on, so one trip plants many.
-local function site(h,p,item,near,far)
+local function site(h,p,item,held,near,far)
+    local function usable(q)
+        return not (h.woodlotBad and h.woodlotBad[math.floor(q.x)..","..math.floor(q.z)])
+            and require("wicker_field_safety").SafePoint(h.actor,q) and open(q,item)
+    end
+    -- The chest is a stop on the way to a plot. Walking to the chest can
+    -- make a different, exposed plot closer. Recheck the intended plot first.
+    local trip=h.plantingTrip
+    if held and trip and trip.name==item.prefab and trip.home:DistSq(p)==0
+        and GetTime()<trip.expires and usable(trip.point) then
+        local watch=require("wicker_flingomatic").WildfireWatch(h,p)
+        if not watch or not watch(trip.point) then return trip.point end
+    end
     local here=h.actor:GetPosition()
     local best,score
     for r=near or Woodlot.NEAR,far or Woodlot.FAR,3.5 do
@@ -124,8 +136,7 @@ local function site(h,p,item,near,far)
             local a=i*2*math.pi/steps
             local q=Vector3(p.x+r*math.cos(a),0,p.z+r*math.sin(a))
             local d=here:DistSq(q)
-            if (not score or d<score) and not (h.woodlotBad and h.woodlotBad[math.floor(q.x)..","..math.floor(q.z)])
-                and require("wicker_field_safety").SafePoint(h.actor,q) and open(q,item) then best,score=q,d end
+            if (not score or d<score) and usable(q) then best,score=q,d end
         end
     end
     return best
@@ -145,7 +156,7 @@ function Woodlot.Observe(h,s)
     local c=h.woodlotPlan
     if c and now>=c.at and now-c.at<5 and c.version==s.stockVersion then return c.plan end
     local sprout,inHand,bushes=bed(h,s.home)
-    local spot=sprout and site(h,s.home,sprout,Woodlot.BED_NEAR,Woodlot.BED_FAR)
+    local spot=sprout and site(h,s.home,sprout,inHand,Woodlot.BED_NEAR,Woodlot.BED_FAR)
     if spot then
         local plan={kind="bed",point=spot,item=sprout,held=inHand,have=bushes,want=Woodlot.BUSHES}
         h.woodlotPlan={at=now,plan=plan,version=s.stockVersion}
@@ -154,7 +165,7 @@ function Woodlot.Observe(h,s)
     local n=Woodlot.Trees(h)
     if not n or n>=Woodlot.WANT then return end
     local item,held=cone(h)
-    local q=item and site(h,s.home,item)
+    local q=item and site(h,s.home,item,held)
     local plan=q and {kind="woodlot",point=q,item=item,held=held,have=n,want=Woodlot.WANT} or nil
     local loose=not item and fallen(h,s.home)
     if loose then plan={kind="cone",point=loose:GetPosition(),item=loose,held=false,have=n,want=Woodlot.WANT} end
@@ -177,8 +188,14 @@ function Woodlot.Work(h,plan)
         if plan.kind=="bed" then return h.strategyAgenda~=nil and h.strategyAgenda.lean==true end
         return Woodlot.Saving(h)
     end
+    h.plantingTrip=nil
     if not held then
-        return h:fetch(name,math.min(plan.want-plan.have,h:counts()[name] or 1),wanted)
+        local sent,why,delay,signal=h:fetch(name,math.min(plan.want-plan.have,h:counts()[name] or 1),wanted)
+        local base=home(h)
+        if sent and base then
+            h.plantingTrip={name=name,home=base,point=plan.point,expires=GetTime()+require("wicker_task_state").PATIENCE}
+        end
+        return sent,why,delay,signal
     end
     local p=plan.point
     local ok=h:point(p,item,ACTIONS.DEPLOY,function() return wanted() and item:IsValid() and open(p,item) end,function()

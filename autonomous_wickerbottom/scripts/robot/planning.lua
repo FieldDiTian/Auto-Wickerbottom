@@ -72,7 +72,7 @@ function Planning.Sequence(self,s,now,ranked,byID)
             return Tasks.Relevant(id,record,c)
         end,observedGoal,function(record)
             return record.chore and (directed or s.retreat or s.need)
-        end)
+        end,s)
     end
     local function readiness(option)
         local blocked,signal=m:Blocked(option.id)

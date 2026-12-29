@@ -119,6 +119,23 @@ local function enemy(kind)
     return {prefab=kind,IsAsleep=no,HasTag=no,IsValid=yes,components={combat={target=p},health={IsDead=no}},
         GetDistanceSqToPoint=function() return 4 end,GetPosition=function() return pos end}
 end
+do
+    local bear=enemy("bearger")
+    local d=70
+    bear.GetPosition=function() return {Dist=function() return d end} end
+    local s={actor=a,_raidDialog=function() end}
+    local raid={kind="bearger",boss=bear,home=pos}
+    Response.Observe(s,raid)
+    assert(not (s._raidQuestions and s._raidQuestions.bearger))
+    raid.approachingHome=true
+    Response.Observe(s,raid)
+    assert(s._raidQuestions.bearger)
+    Response.Observe(s,nil)
+    raid.approachingHome=nil
+    d=47
+    Response.Observe(s,raid)
+    assert(s._raidQuestions.bearger,"first sight inside the home scan")
+end
 foes={enemy("spider"),enemy("bearger")}
 assert(Response.Join(h,plan) and target==foes[2])
 local targets=require("wicker_combat_targets")
@@ -373,10 +390,32 @@ function h:fetch(prefab,total,valid)
     return true
 end
 assert(not Survival.RaidKit(h,plan,no))
+do -- A spare torch occupied the last slot. Don't discard it if the exit is due.
+    local storage=require("wicker_storage")
+    local shed,room,fetch,placement=storage.ShedGear,h.canReceive,h.fetch,knowledge.PlanPlacement
+    local open,deadline,guard=false,true
+    h.canReceive=function(_,name) assert(name=="log");return open end
+    knowledge.PlanPlacement=function() return {kind="fetch",prefab="log",total=2,recipe=recipe} end
+    storage.ShedGear=function(_,needed,why,slots,arming)
+        assert(arming and needed())
+        guard=needed
+        return true
+    end
+    h.fetch=function() error("do not attempt an impossible transfer") end
+    local function window() return deadline end
+    assert(Survival.RaidKit(h,plan,window) and guard() and paid==0)
+    deadline=false
+    assert(not guard() and not Survival.RaidKit(h,plan,window))
+    deadline,open=true,true
+    assert(not guard(),"cancel a pending drop when a slot opens")
+    storage.ShedGear,h.canReceive,h.fetch=shed,room,fetch
+    knowledge.PlanPlacement=placement
+end
+h.canReceive=yes
 assert(Survival.RaidKit(h,plan,yes) and pulled==1 and paid==0)
 assert(Survival.RaidKit(h,plan,yes) and paid==1)
 assert(not Survival.RaidKit(h,plan,yes) and paid==1)
-knowledge.PlanPlacement=old
+knowledge.PlanPlacement,h.canReceive=old,nil
 do
     local inv,pull,price,get=a.components.inventory,h.fetch,RoundBiasedUp,GetValidRecipe
     local watch,supply,window=Survival.WatchLit,Survival.LightSupply,Survival.NightWindow
@@ -446,6 +485,9 @@ do
     Response.Glow=function() return nil end
     package.loaded.wicker_village_gear={RaidStock=function(_,valid) check=valid; return valid() end}
     assert(Response.Prepare(h,plan) and check())
+    plan.leaveBy=(state.cycles+state.time)*TUNING.TOTAL_DAY_TIME
+    assert(not check() and not Response.Prepare(h,plan),"do not drop or withdraw after the last departure")
+    plan.leaveBy=nil
     remaining=11
     assert(not check() and not Response.Prepare(h,plan),"leave before shopping consumes the walk and build window")
     Survival.NightWindow=function() return 0,10 end
@@ -773,6 +815,19 @@ do
         assert(Response.Draw(h,plan) and not step.point,"on its way to one it is struck")
         boss.bufferedaction,gap=nil,9
         assert(Response.Draw(h,plan) and not step.point,"clear of them it is struck")
+        local original=a.components.combat
+        a.components.combat={CalcAttackRangeSq=function() return 4^2 end}
+        package.loaded.wicker_field_safety.InterceptLeg=function(_,_,to,_,foe)
+            return foe==boss and to.x>=25
+        end
+        assert(Response.Draw(h,plan) and not step.point,"the near edge is reachable even if the centre is blocked")
+        package.loaded.wicker_field_safety.InterceptLeg=function(_,_,to,_,foe)
+            return foe==boss and to.z<0
+        end
+        assert(Response.Draw(h,plan) and step.point and step.point.z<0 and step.point:Dist(at(22))<4,
+            "flank to the accessible side within striking range")
+        a.components.combat=original
+        package.loaded.wicker_field_safety.InterceptLeg=yes
         gap,t=3,t+9
         assert(Response.Draw(h,plan) and not step.point,"nor is it given for ever")
         Raid.BuildingGap,GetTime,plan.kind,questions.bearger=old,clock,kind,nil

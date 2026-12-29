@@ -43,7 +43,13 @@ assert(not cookRation(h,20,12,needed) and inv:Has("fruit",12),"cattle feed canno
 recipes.beefalofeed=nil;require("wicker_recipe_oracle").Reset()
 assert(not cookRation(h,20,12,needed,{prefab="fruit",keep=10}) and inv:Has("fruit",12),"preserve exchange cargo")
 h.delay=true
-assert(cookRation(h,20,12,needed))
+local preview=require("wicker_cooking").Ration(h,{preview=true,missing=20,seconds=12})
+assert(preview and not preview.start(function() return false end) and not h.cookJob)
+local solver=require("wicker_cook_solver")
+local original=solver.Round
+solver.Round=function() error("the winning ration was already planned this frame") end
+assert(preview.start(needed) and h.lastTarget==preview.pot)
+solver.Round=original
 current=false
 assert(not h.later() and inv:Has("fruit",12),"another serving met the need on the way to the pot")
 current=true

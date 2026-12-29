@@ -130,11 +130,13 @@ function Medicine.Plan(h,s,goal,rows)
     -- already in progress must not race a separate gland treatment.
     -- A meal eaten for hunger leaves the wound: both are wanted then.
     local hungry=s.need=="hunger"
-    -- Near death with glands in hand, they come first.
-    local dying=best and best.held and health.currenthealth<health.maxhealth*.35
-    if not goal and not hungry and not dying and best and best.name=="spidergland" and (food or s.home and not s.hounds
+    -- At ten health, a future recipe or three points from jam cannot
+    -- replace an accessible dose. A better ready dish can still win.
+    local immediate=best and (best.held or health.currenthealth<health:GetMaxWithPenalty()*.35
+        and (not food or food.gain<best.gain))
+    if not goal and not hungry and not immediate and best and best.name=="spidergland" and (food or s.home and not s.hounds
         and require("wicker_cooking").CanHeal(h,health:GetMaxWithPenalty()*.75-health.currenthealth,s)) then return end
-    if not goal and not hungry and not dying and food and (not best or food.gain>=math.min(best.gain,toSafety) and food.distance<=best.distance+2) then return end
+    if not goal and not hungry and not immediate and food and (not best or food.gain>=math.min(best.gain,toSafety) and food.distance<=best.distance+2) then return end
     if best then return best end
     if blocked then h:needRoom(blocked);return end
     if not s.home or s.hounds then return end
@@ -259,7 +261,16 @@ function Medicine.Work(h,s,plan,goal)
     end
     if plan.kind=="fetch" then
         local _,n=actor.components.inventory:Has(plan.name,1)
-        return h:fetch(plan.name,n+1,stillNeeded,function(v)return v==item end)
+        local hp=actor.components.health
+        -- A load that only gets her past the critical level leaves the
+        -- wound open during the next fight. Use the task's own exit.
+        local missing=hp:GetMaxWithPenalty()*trigger-hp.currenthealth
+        local doses=1
+        if not goal and plan.name=="spidergland" and hp:GetPercentWithPenalty()<.35 and plan.gain>0 then
+            doses=math.min(math.floor(missing/plan.gain)+1,stack(item),
+                math.max(1,(h:counts()[plan.name] or 0)-Spend.Hold(h,plan.name)))
+        end
+        return h:fetch(plan.name,n+doses,stillNeeded,function(v)return v==item end)
     end
     watch(actor)
     local picker=actor.components.playeractionpicker

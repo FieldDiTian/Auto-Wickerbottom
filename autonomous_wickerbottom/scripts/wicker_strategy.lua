@@ -293,7 +293,14 @@ function Strategy.Observe(h,s)
     f.early=Ledger.Project(st,true)
     h.strategyForecast=f
     -- S2: today's investments, against the pessimistic projection.
-    h.strategyBase=Invest.Agenda(st,f,{logFuel=TUNING.MED_FUEL,heatrockTech=heatrockTech(h,home),hat=sanityGear(h),rain=require("wicker_rain_kit").State(h),bushes=bushes(h,home)})
+    local tech=heatrockTech(h,home)
+    local cooling,materials
+    if tech and (st.season=="spring" or st.season=="summer") and h.counts and h.reserved then
+        materials=h:counts()
+        cooling=require("wicker_summer").StoneGap(h,materials,nil,true)
+    end
+    h.strategyBase=Invest.Agenda(st,f,{logFuel=TUNING.MED_FUEL,heatrockTech=tech,cooling=cooling,heatrocks=materials and materials.heatrock,
+        hat=sanityGear(h),rain=require("wicker_rain_kit").State(h),bushes=bushes(h,home)})
     h.strategyBurn=st.hungerPerDay
     h.strategyFuel=st.fuel
     local agenda=Strategy.Compose(h)

@@ -620,11 +620,14 @@ function Knowledge.Craft(house,name,onHandOnly,neededFor,shelf)
 end
 
 function Knowledge.Place(house,recipe,point,needed,opening)
+    local function usable()
+        return needed() and require("wicker_flingomatic").AllowsBuild(recipe.name,point)
+    end
     return runPlan(house,function(request)
-        if needed() then return Knowledge.PlanPlacement(house,recipe,request,opening) end
+        if usable() then return Knowledge.PlanPlacement(house,recipe,request,opening) end
     end,function(r,builder,canPay)
         local function valid()
-            return needed() and TheWorld.Map:CanDeployRecipeAtPoint(point,r,0,house.actor)
+            return usable() and TheWorld.Map:CanDeployRecipeAtPoint(point,r,0,house.actor)
         end
         if not valid() then return false end
         if not Permission.Buffer(house,r,canPay) then return false end

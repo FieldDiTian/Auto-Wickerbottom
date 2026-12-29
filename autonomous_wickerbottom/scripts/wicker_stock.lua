@@ -175,21 +175,80 @@ function Stock:target(prefab, default)
     return target
 end
 
-function Stock:available(target)
+-- A successful waypoint does not make the last step safe. Remember the
+-- source across jobs, but reopen a route when its hazard disappears.
+function Stock.Guard(h,target,mode)
+    local guarded=h.guardedApproaches or setmetatable({},{__mode="k"})
+    h.guardedApproaches=guarded
+    local now=GetTime()
+    local repeated=guarded[target] and now-guarded[target].at<60
+    local row={at=now}
+    guarded[target]=row
+    if mode=="route" then
+        row.wait=now+(repeated and 45 or 12)
+        row.revision=Hazard.Revision()
+    elseif repeated or mode=="drop" then
+        h:failed(target,repeated and 45 or nil)
+    end
+end
+
+-- A trip to the fire or an equipment change can take over between a
+-- withdrawal and its use. Only routine storage needs this receipt. Keep
+-- it with the live job, not with the chest or the whole prefab forever.
+function Stock.Fetched(h,name,before,taken)
+    local owner=TheWorld.components and TheWorld.components.wicker_survivor
+    local task=owner and owner.machine and owner.machine.current
+    local home=h.materialHome
+    if not task or not home or taken<=0 then return end
+    h.fetched=h.fetched or {}
+    local old=h.fetched[name]
+    local kept=old and old.task==task and old.expires>GetTime() and math.min(old.count,before) or 0
+    h.fetched[name]={task=task,count=kept+taken,x=home.x,z=home.z,
+        expires=GetTime()+require("wicker_task_state").PATIENCE}
+end
+
+function Stock.ForUnfinishedWork(h,keep,full)
+    local owner=TheWorld.components.wicker_survivor
+    local machine=owner and owner.machine
+    local home=h.materialHome
+    for name,row in pairs(h.fetched) do
+        if machine and machine:Record(row.task.id)==row.task and home and home.x==row.x and home.z==row.z
+            and GetTime()<row.expires then
+            local _,held=h.actor.components.inventory:Has(name,1)
+            row.count=math.min(held,row.count)
+            -- A withdrawal can fill the final slot. Its own next step
+            -- (planting, feeding, refuelling) can free that slot again.
+            local last=row.task.last
+            if not full or last and last.action=="WITHDRAW_"..name then
+                keep[name]=math.max(keep[name] or 0,row.count)
+            end
+        else
+            h.fetched[name]=nil
+        end
+    end
+end
+
+function Stock:available(target,step)
     if Storage.IsPlayerSupply(target.prefab) or (self.retry[target] or 0)>GetTime() then return false end
+    local guard=self.guardedApproaches and self.guardedApproaches[target]
+    if guard and guard.wait and guard.wait>GetTime() and guard.revision==Hazard.Revision() then return false end
     -- A dangerous chest still owns its stock. Skip the visit without making
     -- the planner think supplies have vanished and must be crafted again.
     local c=target.components
-    if c and (c.container or c.watersource or c.pickable or c.farmplanttendable or c.inventoryitem)
+    if c and (c.container or c.watersource or c.pickable or c.farmplanttendable or c.inventoryitem or target.prefab=="firesuppressor")
         and not (c.inventoryitem and c.inventoryitem.owner) and target.GetPosition then
         local p=target:GetPosition()
+        -- The planner can see a task without knowing which chest supplies
+        -- it. Recheck the real source before choosing it and at the lid.
+        if c.container and self.stormGuard and not require("wicker_lightning").Allows(self,p) then return false end
         -- A solid spring is used from its rim. The water worker checks
         -- the actual bank and the last approach before accepting it.
         -- A chest is opened from its safe side too. The running margin around
         -- a Brightshade does not close one its vines cannot reach: she froze
         -- with two stacks of grass a step inside that margin (E05).
         if target.prefab~="hermithotspring" and target.prefab~="hotspring"
-            and Hazard.At(p.x,p.z,((c.container or c.harvestable) and "box") or c.inventoryitem and true or nil)
+            and Hazard.At(p.x,p.z,((c.container or c.harvestable or target.prefab=="firesuppressor"
+                or step=="DOUSE_FIRE" or step=="SMOTHER_SMOKE") and "box") or c.inventoryitem and true or nil)
             and not (c.pickable and target:HasTag("pickable") and require("wicker_frost_harvest").Offers(self,target)) then return false end
     end
     return true

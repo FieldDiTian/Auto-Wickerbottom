@@ -211,8 +211,12 @@ def main():
         actions = w["actions"]
         light = w["linked_light"]
         harm = w["harm"]
-        if harm["passed"]:
-            print(f"{w['world']} HOME INTACT")
+        if harm["meteors"]:
+            print(f"{w['world']} EXEMPT METEOR IMPACTS {len(harm['meteors'])}")
+        if not harm["incidents"] and (harm["incomplete"] or not harm["recorded"]):
+            print(f"{w['world']} HOME UNVERIFIED")
+        elif harm["passed"]:
+            print(w["world"], "HOME PASS" if harm["meteors"] else "HOME INTACT")
         else:
             kinds = Counter((e["day"], e["cause"], e["name"], e["by"] or "?") for e in harm["incidents"])
             print(f"{w['world']} HOME FAILED " + "; ".join(

@@ -53,10 +53,11 @@ local function forPlayer(actor,item)
 end
 Meals.ForPlayer=forPlayer
 
-local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOnly,healGoal,collect,selected)
+local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOnly,healGoal,collect,selected,inspect)
     local actor=house.actor
     local menu=personalMenu()
-    local allowedFood=emergency and emergencyFood or stat=="sanity" and Meals.SanityFood or safeFood
+    local allowedFood=emergency and emergencyFood or stat=="sanity" and
+        function(a,item) return Meals.SanityFood(a,item,house) end or safeFood
     local counts={}
     local reserveServings=house:reserved("preparedfood")
     local servings=0
@@ -125,6 +126,7 @@ local function direct(house,stat,deficit,preparedOnly,wanted,emergency,carriedOn
         if row then best,held=row.item,row.held end
     end
     if not best then return false end
+    if inspect then return true end
     local function allowed()
         return personalMenu()==menu and best:IsValid() and unlocked(best) and allowedFood(actor,best) and availableUnits(house,best.prefab)>0
             and (house:reserved("preparedfood")==0 or not Meals.IsReady(actor,best) or Meals.ReadyServings(house)>house:reserved("preparedfood"))
@@ -240,26 +242,52 @@ local function needsCampPack(h)
     return energy<20
 end
 
+local function raidFood(actor,item)
+    return safeFood(actor,item) and item.components.edible:GetHunger(actor)>=5
+end
+
 -- Observe all reachable camp lots. The home stock model cannot see these
 -- chests. Recheck the same stack, current need and reserves at the chest.
-local function campServing(h,packing)
+local function campServing(h,packing,raid)
     local a,pit=h.actor,h.nightHearth
     if h.summerPit and h.summerPit:IsValid() and a:IsNear(h.summerPit,18) then pit=h.summerPit end
-    if not pit or not pit:IsValid() or not a:IsNear(pit,18) then return end
+    -- A guard already warming in the yard may take a serving on the
+    -- way out. Never recall one from the post, or spend the exit window.
+    local function inCamp(box)
+        if not raid then return pit and pit:IsValid() and a:IsNear(pit,18) end
+        if not raid.warning or raid.boss or not raid.leaveBy or not raid.home
+            or a.components.hunger:GetPercent()>=Hunger.CRITICAL then return false end
+        local p=a:GetPosition()
+        local yard=require("wicker_home_range").StorageRadius
+        if p:DistSq(raid.home)>(box and yard or 18)^2 then return false end
+        local state=TheWorld.state
+        local left=raid.leaveBy-(state.cycles+state.time)*TUNING.TOTAL_DAY_TIME
+        if not box then return left>3 end
+        local q=box:GetPosition()
+        return q:DistSq(raid.home)<=yard^2
+            and left>3+math.sqrt(p:DistSq(q))/math.max(1,a.components.locomotor:GetRunSpeed())
+    end
+    if not inCamp() then return end
     local inv=a.components.inventory
+    -- Pre-departure food has to be suitable for a normal meal. The
+    -- emergency diet still applies to a stranded worker at camp.
+    local acceptable=raid and raidFood or emergencyFood
     local function quantity(item)
-        if not (item and item:IsValid() and unlocked(item) and emergencyFood(a,item,packing)
+        if not (item and item:IsValid() and unlocked(item) and acceptable(a,item,packing)
             and h:available(item)) then return 0 end
-        return math.min(3,size(item)-Spend.Hold(h,item.prefab),inv:CanAcceptCount(item,3))
+        local stock=math.min(3,size(item)-Spend.Hold(h,item.prefab))
+        return math.min(stock,inv:CanAcceptCount(item,3)),stock>0
     end
     local p,rows=a:GetPosition(),{}
+    local blocked,source
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,12,{"structure"},{"INLIMBO","burnt","fire"})) do
         local c=v.components.container
-        if c and (v.prefab=="treasurechest" or v:HasTag("chest") or v:HasTag("fridge"))
-            and h:available(v) and not c:IsOpenedByOthers(a) and require("wicker_dark").WorkAccess(a,v) then
+        if c and (v.prefab=="treasurechest" or v.prefab=="saltbox" or v:HasTag("chest") or v:HasTag("fridge"))
+            and (not raid or inCamp(v)) and h:available(v) and not c:IsOpenedByOthers(a) and require("wicker_dark").WorkAccess(a,v) then
             for i=1,c:GetNumSlots() do
                 local item=c:GetItemInSlot(i)
-                local n=quantity(item)
+                local n,available=quantity(item)
+                if raid and available and n==0 then blocked,source=item,v end
                 if n>0 then
                     local e=item.components.edible
                     rows[#rows+1]={item=item,box=v,quantity=n,hunger=e:GetHunger(a),
@@ -268,12 +296,23 @@ local function campServing(h,packing)
             end
         end
     end
+    if blocked and #rows==0 then
+        local function needed()
+            if not source:IsValid() or not inCamp(source) or not blocked:IsValid()
+                or not source.components.container or not source.components.container:GetItemSlot(blocked)
+                or source.components.container:IsOpenedByOthers(a) or not h:available(source)
+                or not require("wicker_dark").WorkAccess(a,source) then return false end
+            local n,available=quantity(blocked)
+            return available and n==0
+        end
+        return require("wicker_storage").ShedGear(h,needed,"food")
+    end
     local plan,status=require("robot/provisions").Camp(h,rows,packing)
     if status=="budget" then return "continue" end
     if not plan then return end
     local item,box,n=plan.item,plan.entity,plan.quantity
     local function valid()
-        return pit:IsValid() and a:IsNear(pit,18) and box:IsValid() and box.components.container
+        return box:IsValid() and inCamp(box) and box.components.container
             and item:IsValid() and box.components.container:GetItemSlot(item) and quantity(item)>=n
             and (not packing or TheWorld.state.isday and needsCampPack(h))
     end
@@ -316,12 +355,18 @@ function Meals.HomeHealing(h,missing)
     return ready or Cooking().CanHeal(h,missing)
 end
 
+-- Use the bite's selection rules, including household reserves and
+-- locked slots. Exclude ingredients reserved for delivery.
+function Meals.PackMeal(h,inspect)
+    local hunger=h.actor.components.hunger
+    return direct(h,"hunger",.75*hunger.max-hunger.current,false,nil,true,true,nil,nil,nil,inspect)
+end
+
 function Meals.EatCarriedInDanger(h)
     local a=h.actor
     if require("wicker_rations").EatCarried(h) then return true end
     if a.components.hunger:GetPercent()>=Hunger.CRITICAL then return false end
-    local deficit=.75*a.components.hunger.max-a.components.hunger.current
-    return direct(h,"hunger",deficit,false,nil,true,true)
+    return Meals.PackMeal(h)
 end
 
 function Meals.EatDuringPursuit(h,threat)
@@ -346,19 +391,20 @@ end
 -- with stone fruit in the pack: she warmed herself, met it hungry, and broke
 -- off at 17% while it took the mushroom planters (SV1).
 Meals.BEFORE_RAID=.75
-function Meals.BeforeRaid(h)
+function Meals.BeforeRaid(h,raid)
     local hunger=h.actor.components.hunger
     if hunger:GetPercent()>=Meals.BEFORE_RAID-.1 then return false end
     local function edible(v)
-        return v:IsValid() and v.components.edible and unlocked(v) and safeFood(h.actor,v) and not promisedToFridge(h.actor,v.prefab)
-            and not Meals.IsReady(h.actor,v) and v.components.edible:GetHunger(h.actor)>=5
+        return v:IsValid() and unlocked(v) and raidFood(h.actor,v) and not promisedToFridge(h.actor,v.prefab)
+            and not Meals.IsReady(h.actor,v)
             and v.components.edible:GetHunger(h.actor)<=hunger.max-hunger.current+5
     end
     local best
     for _,v in ipairs(h.actor.components.inventory:FindItems(edible)) do
         if not best or v.components.edible:GetHunger(h.actor)>best.components.edible:GetHunger(h.actor) then best=v end
     end
-    return best and h:inventoryAction(best,ACTIONS.EAT,function() return edible(best) end,"EAT_BEFORE_RAID") or false
+    if best then return h:inventoryAction(best,ACTIONS.EAT,function() return edible(best) end,"EAT_BEFORE_RAID") end
+    return raid and hunger:GetPercent()<Hunger.CRITICAL and campServing(h,false,raid) or false
 end
 
 function Meals.CampRation(h)
@@ -405,7 +451,7 @@ function Meals.Work(house)
         end)
     end
     if not harmless and require("wicker_roasting").Lessen(house) then return true end
-    if starving and direct(house,"hunger",.75*hunger.max-hunger.current,false,nil,true,true) then return true end
+    if starving and Meals.PackMeal(house) then return true end
     if not harmless and require("wicker_stolen").PantryRun(house,house.materialHome) then return true end
     local stat,deficit=needs(actor,house)
     if not stat then return false,"no meal needed",10,"meal_pot" end
@@ -468,7 +514,10 @@ function Meals.Inputs(house)
         local where=held and "bag" or tostring(owner.GUID)
         local fresh=Kitchen.fresh(item)
         local grade=fresh>=TUNING.PERISH_FRESH and "fresh" or fresh>=TUNING.PERISH_STALE and "stale" or "spoiling"
-        local key=table.concat({item.prefab,where,grade,Spend.Hold(house,item.prefab),
+        -- Announce physical stock and the household floor. Debiting a
+        -- pending action and undoing it must not look like new food.
+        -- Actual meal selection still checks every resource claim.
+        local key=table.concat({item.prefab,where,grade,house:reserved(item.prefab),
             (held or inv:CanAcceptCount(item,1)>0) and "ready" or "full"},"/")
         rows[key]=(rows[key] or 0)+size(item)
     end)

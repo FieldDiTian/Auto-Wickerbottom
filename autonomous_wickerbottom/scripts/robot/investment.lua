@@ -167,9 +167,13 @@ function Inv.Agenda(st,f,ctx)
     end
     if bare then a.items[#a.items+1]={id="basics",account="fuel",due=st.day} end
 
-    -- Cold: a thermal stone before winter, when the home can make one.
-    -- All autumn, since the stone may lie days of looking away (E05).
-    if winterIn and not st.coldReady and ctx.heatrockTech then
+    -- Shade reduces warming, but cannot replace a cold stone in a fight.
+    -- Only the summer worker crafts this pair, one native receipt at a time.
+    if (st.season=="spring" or st.season=="summer") and ctx.heatrockTech and (ctx.cooling or 0)>0 then
+        a.cooling=ctx.cooling
+        a.coolingTarget=(ctx.heatrocks or 0)+ctx.cooling
+        a.items[#a.items+1]={id="heatrock",account="heat",due=st.day+(st.season=="spring" and st.seasonLeft or 0)}
+    elseif winterIn and not st.coldReady and ctx.heatrockTech then
         for k,n in pairs(Inv.HEATROCK) do a.targets[k]=math.max(a.targets[k] or 0,n) end
         a.craft.heatrock=true
         a.goals[#a.goals+1]="heatrock"

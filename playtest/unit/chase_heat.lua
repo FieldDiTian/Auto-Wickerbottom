@@ -28,6 +28,17 @@ t=20;h.chaseHeatFailed=now
 assert(not Cold.Reason(h,home),"no fire to be had: carry on")
 h.chaseHeatFailed=nil;at=Vector3(100,0,0)
 assert(not Cold.Reason(h,home),"only at home")
+do
+    local foe=giants[1]
+    foe.IsValid=function()return true end
+    foe.components.combat={}
+    actor._wickerColdBreak=foe
+    TheWorld.components={wicker_survivor={retreat={raid={truce=true}}}}
+    assert(Cold.Reason(h,home),"a break in an active raid is for warming up, even outside camp")
+    foe.components.combat.target=actor
+    assert(not Cold.Reason(h,home),"do not lead it home")
+    TheWorld.components,actor._wickerColdBreak=nil,nil
+end
 at=Vector3(0,0,0);TheWorld.state.iswinter=false
 assert(not Cold.Reason(h,home),"only in winter")
 -- A pit too low to reach the mark is fed, and with nothing to feed it she goes back to work (E05).

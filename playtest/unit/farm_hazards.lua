@@ -3,10 +3,10 @@ package.path="autonomous_wickerbottom/scripts/?.lua;"..package.path
 local time=0
 function GetTime() return time end
 TUNING={LUNARTHRALL_PLANT_RANGE=12,LUNARTHRALL_PLANT_VINE_ATTACK_RANGE=4}
-function Vector3(x,y,z)
-    return {x=x,y=y,z=z,Get=function(p) return p.x,0,p.z end,
-        DistSq=function(p,q) return (p.x-q.x)^2+(p.z-q.z)^2 end}
-end
+local native=assert(os.getenv("DST_SCRIPTS"))
+dofile(native.."/class.lua")
+package.loaded.class=true
+dofile(native.."/vector3.lua")
 local function pos(x,z) return Vector3(x,0,z) end
 local function yes() return true end
 local function no() return false end
@@ -98,7 +98,27 @@ assert(not nav.Leg(actor,here,garlic:GetPosition(),true),"the next ordinary job 
 local icebox=entity("icebox",9,-138,346.2,{container={}})
 assert(hazard.At(-138,346.2,true) and not hazard.At(-138,346.2,"box"))
 assert(stock.available(house,icebox),"a chest beyond the reach of the plant opens from its far side")
+local loose=entity("bee",12,-138,346.2,{inventoryitem={}})
+assert(not stock.available(house,loose) and stock.available(house,loose,"DOUSE_FIRE"),
+    "a watering can reaches from the safe side, ordinary pickup does not")
+assert(not stock.available(house,entity("bee",13,-138,345.8,{inventoryitem={}}),"DOUSE_FIRE"))
 assert(hazard.At(-138,345.8,"box"),"one within reach stays shut")
+do
+    local saved=here
+    local machine=entity("firesuppressor",14,-138,346.08)
+    assert(stock.available(house,machine))
+    assert(not stock.available(house,entity("firesuppressor",15,-138,343.62)))
+    for _,id in ipairs({"ADDFUEL","ADDWETFUEL","TURNON","TURNOFF"}) do
+        here=pos(-138,349)
+        local a={target=machine,action={id=id},arrivedist=1.25}
+        local leg,why=nav.Plan(actor,a,{})
+        assert(not leg and not why and a.wickerBoxSide=="box")
+        assert(not nav.ApproachHazard(actor,a,machine:GetPosition()))
+        here=pos(-138,346.4)
+        assert(nav.ApproachHazard(actor,a,machine:GetPosition()),"reject an unsafe final position")
+    end
+    here=saved
+end
 segment.remove()
 owner.moveOrder=garlic:GetPosition()
 assert(nav.Leg(actor,here,owner.moveOrder,true),"a direct player mark can open its own zone")

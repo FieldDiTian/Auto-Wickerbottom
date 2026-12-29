@@ -199,7 +199,8 @@ do
     for _,name in ipairs({"kitchen","recipe_oracle","ingredients","rations","food_transfer"}) do
         package.loaded["wicker_"..name]={}
     end
-    package.loaded.wicker_food_policy={Unlocked=yes,EmergencyFood=yes}
+    package.loaded.wicker_food_policy={Unlocked=yes,EmergencyFood=yes,
+        SafeFood=function(_,food) return not food.harmful end}
     package.loaded.wicker_dark={WorkAccess=yes}
     local meals=require("wicker_meals")
     local boxes={ent(110,8,"treasurechest"),ent(111,-11,"treasurechest")}
@@ -242,6 +243,32 @@ do
     assert(not worker.valid() and not worker.operate() and inv.count==0)
     c.food=food
     assert(worker.operate() and inv.count==1 and not worker.valid())
+    reset()
+    local box=worker.target
+    boxes={box}
+    box.prefab,c.food,inv.count="saltbox",food,0
+    worker.nightHearth=nil
+    worker.actor.components.hunger.GetPercent=function() return .17 end
+    worker.actor.components.locomotor={GetRunSpeed=function() return 6 end}
+    local raid={home=pt(0),warning=true,leaveBy=500}
+    local prior=package.loaded.wicker_storage
+    local canDrop
+    package.loaded.wicker_storage={ShedGear=function(_,needed) canDrop=needed; return needed() end}
+    inv.CanAcceptCount=function() return 0 end
+    food.harmful=true
+    assert(not meals.BeforeRaid(worker,raid) and not canDrop,"no slot for harmful emergency food during normal preparation")
+    food.harmful=nil
+    assert(meals.BeforeRaid(worker,raid) and canDrop())
+    raid.leaveBy=482
+    assert(not canDrop() and not meals.BeforeRaid(worker,raid),"leave before the warning ends")
+    raid.leaveBy=500
+    inv.CanAcceptCount=function() return 1 end
+    assert(not canDrop() and meals.BeforeRaid(worker,raid) and worker.valid())
+    raid.home=pt(30)
+    assert(not worker.valid() and not meals.BeforeRaid(worker,raid),"no recall from a post")
+    raid.home=pt(0)
+    assert(worker.operate() and inv.count==1)
+    package.loaded.wicker_storage=prior
     reset()
 end
 search.Resume=resume

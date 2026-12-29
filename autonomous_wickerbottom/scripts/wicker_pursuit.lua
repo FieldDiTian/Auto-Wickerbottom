@@ -29,6 +29,21 @@ function Pursuit.Landing(actor)
     return v
 end
 
+-- SGhound clears the target before barking. The two group-only variants
+-- must stay in both the danger scan and the combat roster for that window.
+-- A barking animation can't start an encounter or extend its own deadline.
+local function packHound(v)
+    return v.prefab=="firehound" or v.prefab=="icehound"
+end
+
+function Pursuit.Taunting(actor,v)
+    local w=actor._wickerPursuitWatch and actor._wickerPursuitWatch[v]
+    local c=v.components.combat
+    return w and w.focus and GetTime()-w.focus<3 and not c.target
+        and v.sg and v.sg.currentstate and v.sg.currentstate.name=="taunt"
+        and actor:IsNear(v,10) and c:IsRecentTarget(actor)
+end
+
 function Pursuit.Active(actor,v)
     if not v or not v:IsValid() or Pursuit.Bird(v) or Pond.Kind(v) or v:HasTag("brightmare_gestalt") then return false end
     local c=v.components
@@ -42,14 +57,17 @@ function Pursuit.Active(actor,v)
     -- turns on her until struck).
     local hunted=v==actor._wickerPursuer and require("wicker_combat_targets").Hunted(v)
     local inTransit=actor._wickerVargLanding and Pursuit.Landing(actor)==v
-    if c.combat.target~=actor and now-hit>=2 and not hunted and not inTransit then return false end
+    if c.combat.target~=actor and now-hit>=2 and not hunted and not inTransit
+        and not Pursuit.Taunting(actor,v) then return false end
     local d=actor:GetPosition():Dist(v:GetPosition())
     local knight=Pursuit.Knight(v)
     local limit=knight and TUNING.YOTH_KNIGHT_FLEE_RADIUS or v==actor._wickerPursuer and RETAIN or Pursuit.range
     if d>limit then return false end
     local watch=actor._wickerPursuitWatch or setmetatable({},{__mode="k"})
     actor._wickerPursuitWatch=watch
-    return Pursuit.Progress(actor,v,watch,d,now,hit,knight)
+    local active=Pursuit.Progress(actor,v,watch,d,now,hit,knight)
+    if active and packHound(v) and c.combat.target==actor then watch[v].focus=now end
+    return active
 end
 
 -- Raid arrivals use their own per-wave history. A distant lock must not
@@ -63,9 +81,16 @@ function Pursuit.Progress(actor,v,watch,d,now,hit,knight)
     -- A windup aimed at her is an attack even when the duel dodges it: a
     -- flawless bearger duel otherwise read as a stalemate after 30 s.
     local swing=v==actor._wickerWindupBy and actor._wickerWindupTime or -math.huge
-    if not w or hit>w.hit or swing>(w.swing or -math.huge) or d<w.closest-2
+    -- After a successful retreat the next approach need not beat the
+    -- closest distance of the first duel. Measure the pursuer's motion
+    -- toward her too, so walking back to a stationary enemy doesn't count.
+    if w and not knight and (not w.far or d>w.far) then
+        w.far,w.from=d,v:GetPosition()
+    end
+    local closing=w and not knight and d<w.far-2 and actor:GetPosition():DistSq(w.from)>(d+2)^2
+    if not w or hit>w.hit or swing>(w.swing or -math.huge) or d<w.closest-2 or closing
         or knight and (not w.pos or w.pos:DistSq(v:GetPosition())>4) then
-        watch[v]={since=now,closest=d,hit=hit,swing=swing,pos=knight and v:GetPosition() or nil}
+        watch[v]={since=now,focus=w and w.focus,closest=d,far=d,from=v:GetPosition(),hit=hit,swing=swing,pos=knight and v:GetPosition() or nil}
         return true
     end
     return now-w.since<STALEMATE

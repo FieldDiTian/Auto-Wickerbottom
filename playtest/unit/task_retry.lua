@@ -6,6 +6,7 @@ local function yes() return true end
 local function no() return false end
 local function zero() return 0 end
 local t,danger,bag,hunger=0,"dark",{},1
+function GetTime() return t end
 ACTIONS={PICK={id="PICK"},RUMMAGE={id="RUMMAGE"}}
 local pos={x=0,z=0}
 local actor={GetPosition=function() return pos end,Transform={GetWorldPosition=function() return 0,0,0 end},ListenForEvent=noop,
@@ -45,12 +46,13 @@ package.loaded.wicker_resources={Remember=noop}
 local attempts,books=0,0
 local approval
 local stalled=true
+local rescueAction="WALKTO"
 package.loaded.wicker_survival={
     Danger=function() return danger end,NightWindow=zero,LightSupply=zero,
     Emergency=function(h)
         attempts=attempts+1
         if approval then h.awaitCraft=approval end
-        if bag.torch or #sources>0 or danger=="pursuit" then return native("WALKTO") end
+        if bag.torch or #sources>0 or danger=="pursuit" then return native(rescueAction) end
         if not stalled then return false,"searching for light",1,"dark_light" end
         return false
     end,
@@ -94,9 +96,43 @@ assert(attempts==checks+5 and count("survive_dark","waiting")==1)
 assert(approval.waiters.survive_dark and m.blocked.survive_dark.signal=="dark_light")
 approval=nil
 local charged=attempts
+sources={fire}
+rescueAction="ADDFUEL"
+tick(.01)
+assert(attempts==charged+1 and m.current.id=="survive_dark" and m.pending.name=="ADDFUEL")
+-- The kindling grace suppresses new alarms for a buffered ADDFUEL.
+-- It does not mean an existing rescue has reached light.
+local kindle=m.pending.token
+rescueAction="WALKTO"
+actor.components.grue={level=0}
+actor.IsInLight=no
+danger=nil
+tick(.3)
+assert(m.current.id=="survive_dark" and m.pending.token==kindle and attempts==charged+1)
+-- A falling forecast is not a heat gain. A new attacker still takes over.
+danger="cold"
+package.loaded.wicker_survival.COLD_DONE=20
+package.loaded.wicker_survival.FieldWarmth=noop
 bag.torch=1
 tick(.01)
-assert(attempts==charged+1 and m.current.id=="survive_dark" and m.pending.name=="WALKTO")
+local warming=m.pending.token
+brain.flight.action.wickerStep="SEEK_FIELD_HEAT"
+danger=nil
+actor.components.temperature.GetCurrent=function() return 12 end
+tick(.1)
+assert(m.current.id=="survive_cold" and m.pending.token==warming)
+-- A retired action must not borrow the previous interruption's reason.
+local receipt=Machine.new(function() return t end,noop)
+local rescue={id="survive_dark",tier=5,reason="dark"}
+receipt:Begin(rescue,{})
+receipt:BeginStep("ADDFUEL","firepit",2)
+receipt:Finish("interrupted","pursuit",{})
+assert(receipt.interruptedBy=="pursuit")
+receipt:Begin(rescue,{})
+receipt:BeginStep("ADDFUEL","firepit",2)
+assert(receipt.interruptedBy==nil)
+receipt:Finish("retired","danger cleared",{})
+assert(receipt.interruptedBy=="danger cleared")
 -- An attacking spider interrupts the current retreat animation: only that
 -- route failed. The regular four-second action cooldown must not freeze her.
 danger="pursuit"

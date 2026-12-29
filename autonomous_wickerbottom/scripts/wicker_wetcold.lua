@@ -4,16 +4,25 @@ local Cold={}
 local lights=setmetatable({},{__index=function(_,prefab) return require("wicker_light_gear").IsPrefab(prefab) end})
 local heatSources={campfire=true,firepit=true,stafflight=true,dragonflyfurnace=true}
 local PATH={ignorewalls=false,ignorecreep=true,allowocean=false}
+local coldEquilibrium=2
 
 -- Temperature.rate is the native degrees/second after insulation and wetness.
 -- Temperature.delta is the equilibrium offset, including local heaters.
-function Cold.Risk(actor)
+function Cold.Risk(actor,home,moving)
     local temp=actor.components.temperature
     local current=temp:GetCurrent()
-    if current<=0 or current>9 or not temp.rate or temp.rate>=-.01 then return false end
+    -- With a known hearth, budget the walk AND lighting it. At a degree a
+    -- second the old nine-degree cap ran out during the first fuel action.
+    local urgent=current<=9
+    if current<=0 or not home and not urgent or not temp.rate or temp.rate>=-.01 then return false end
     local wet=actor.components.moisture
-    if not wet or wet:GetMoisturePercent()<.30 then return false end
-    if temp.delta and current+temp.delta>2 then return false end
+    -- During pursuit the actual cooling rate and a freezing equilibrium
+    -- matter even on dry ground. Ordinary chores retain the wet-weather test.
+    local freezing=moving and temp.delta and current+temp.delta<=0
+    if not freezing and (not wet or wet:GetMoisturePercent()<.30) then return false end
+    -- A chase or dodge can take her outside a heater's range in one step.
+    -- With little heat left, only trust a safe equilibrium if she can stay.
+    if not (moving and urgent) and temp.delta and current+temp.delta>coldEquilibrium then return false end
     return (current-1)/-temp.rate<=20
 end
 
@@ -24,13 +33,23 @@ local function insulation(item,actor)
     return c.insulator:GetInsulation()
 end
 
+-- The watch can warm at the fire or put on a hat while wearing armor.
+-- Replacing the suit with a vest would immediately restart the dress step.
+local function keepSuit(actor,slot,worn)
+    local armor=worn and worn.components.armor
+    if not armor or (armor.condition or 0)<=0 then return false end
+    local retreat=require("wicker_retreat")
+    return slot==EQUIPSLOTS.BODY and retreat.HoundArmorDue(actor) or retreat.Bracing(actor)
+end
+
 local function clothing(h)
     local a=h.actor
     local inv=a.components.inventory
     local best,gain=nil,0
     for _,v in ipairs(inv:FindItems(function(item) return insulation(item,a)>0 end)) do
-        local worn=inv:GetEquippedItem(v.components.equippable.equipslot)
-        if v~=worn and not v.components.inventoryitem.islockedinslot and not (worn and
+        local slot=v.components.equippable.equipslot
+        local worn=inv:GetEquippedItem(slot)
+        if v~=worn and not keepSuit(a,slot,worn) and not v.components.inventoryitem.islockedinslot and not (worn and
             (worn.components.container and worn.prefab~="alterguardianhat" or worn.components.equippable.preventunequipping or
             lights[worn.prefab] and require("wicker_light_gear").Working(worn,a) and not TheWorld.state.isday and not require("wicker_dark").Moonlit(a))) then
             local benefit=insulation(v,a)-insulation(worn,a)
@@ -51,10 +70,21 @@ function Cold.WarmerThan(actor,worn,item)
     if TheWorld.state.issummer or not worn or actor.components.temperature:GetCurrent()>=40 then return false end
     return insulation(worn,actor)>insulation(item,actor) and sheds(item)<Cold.COVER
 end
+-- Do not use the slower cooling rate *with* the winter hat to
+-- justify taking it off while soaked. The garland undid each change.
+local function wetCold(a)
+    local t,wet=a.components.temperature,a.components.moisture
+    return not TheWorld.state.issummer and t and t:GetCurrent()<30
+        and wet and wet:GetMoisturePercent()>=.3
+end
+
+function Cold.KeepWarm(actor,worn,replacement)
+    return wetCold(actor) and Cold.WarmerThan(actor,worn,replacement)
+end
+
 local function underdressed(h)
     local a=h.actor
-    local t,wet=a.components.temperature,a.components.moisture
-    if TheWorld.state.issummer or t:GetCurrent()>=30 or (t.rate or 0)>=-.3 or not wet or wet:GetMoisturePercent()<.3
+    if (a.components.temperature.rate or 0)>=-.3 or not wetCold(a)
         or h.coatRefused and GetTime()<h.coatRefused then return false end
     local coat=clothing(h)
     return coat and sheds(a.components.inventory:GetEquippedItem(coat.components.equippable.equipslot))<Cold.COVER or false
@@ -114,12 +144,20 @@ local function escapeCold(a,sources,home)
     end
     return best
 end
+local STRIDE=8
+-- The cold approach issues a new stride on a decision tick. Allow for
+-- rounding each leg up to that tick, plus the usual detours around threats.
+function Cold.ReturnSeconds(distance,speed)
+    speed=math.max(1,speed)
+    return 1.4*(math.floor(distance/STRIDE)*math.ceil(STRIDE/speed)
+        + math.ceil((distance%STRIDE)/speed))
+end
 local function approach(actor,target,stop,sources)
     local p=actor:GetPosition()
     local distance=p:Dist(target)
     if distance<=stop+.5 then return end
     local dx,dz=(target.x-p.x)/distance,(target.z-p.z)/distance
-    local stride=math.min(8,distance-stop)
+    local stride=math.min(STRIDE,distance-stop)
     for _,angle in ipairs({0,.52,-.52,1,-1}) do
         local c,s=math.cos(angle),math.sin(angle)
         local x,z=dx*c-dz*s,dz*c+dx*s
@@ -155,16 +193,52 @@ local function chaseHeat(h,home)
     end
     if not seen.near then return false end
     local here=h.actor:GetPosition()
+    -- A temporary break to recover heat can begin well outside the yard.
+    -- With the giant still at the walls she chopped wood until she reached
+    -- eight degrees. Resume the trip to warmth once it loses her.
+    local s=TheWorld.components and TheWorld.components.wicker_survivor
+    local raid=s and s.retreat and s.retreat.raid
+    local foe=h.actor._wickerColdBreak
+    if raid and raid.truce and foe and foe:IsValid() and not foe.components.health:IsDead() then
+        return foe.components.combat.target~=h.actor and here:DistSq(home)<=Cold.LOOSE_RANGE^2
+    end
     return here:DistSq(home)<=24^2 or Cold.PostFire(here)~=nil
 end
 -- The fire she lit to meet the giant by. Shaken off at 20 degrees she walked
 -- the 80 home past it, and the giant came after her to the chests (SV1).
 Cold.POST_REACH=45
-function Cold.PostFire(here)
+local function post(here)
     local s=TheWorld.components and TheWorld.components.wicker_survivor
     local q=s and s._raidQuestions and s._raidQuestions.deerclops
     local v=q and q.site
-    if v and require("wicker_raid").LitSite(v) and v.components.fueled and here:DistSq(v:GetPosition())<=Cold.POST_REACH^2 then return v end
+    if v and require("wicker_raid").LitSite(v) and here:DistSq(v:GetPosition())<=Cold.POST_REACH^2 then return v end
+end
+function Cold.PostFire(here)
+    local v=post(here)
+    if v and v.components.fueled then return v end
+end
+
+-- Leaving a star changes the measured rate from warming to cooling in
+-- one step. Budget the way back to the same verified post for both
+-- departure and interruption. The home remains the fallback at every tick.
+function Cold.BackSeconds(actor,here,home,speed,out)
+    local back=Cold.ReturnSeconds(here:Dist(home),speed)
+    local v=post(here)
+    if not v then return back end
+    local p=v:GetPosition()
+    local trip=Cold.ReturnSeconds(here:Dist(p),speed)
+    if trip>=back then return back end
+    local c=v.components
+    local life
+    if v.prefab=="stafflight" then
+        if not warm(v,actor) then return back end
+        life=c.timer:GetTimeLeft("extinguish")
+    elseif c.fueled and c.fueled.consuming then
+        local f=c.fueled
+        life=f.currentfuel/math.max(1,f.rate*f.rate_modifiers:Get())
+    end
+    if life and life>trip+(out or 0)+3 and Forage.SafeLeg(actor,here,p,false) then return trip end
+    return back
 end
 -- waveHeat: the hounds are announced and she waits for them by the fire.
 Cold.WAVE_START,Cold.WAVE_HEAT=20,35
@@ -179,37 +253,48 @@ local function goal(h)
     -- Starving, every second at the fire costs more than a degree.
     local food=h.actor.components.hunger
     if food and food.GetPercent and food:GetPercent()<Hunger.CRISIS then return 20 end
-    return h.chaseHeat and Cold.CHASE_HEAT or h.waveHeat and GetTime()<h.waveHeat and Cold.WAVE_HEAT or Cold.Season() and (require("wicker_brightshade").Present() and Cold.CHASE_HEAT or Cold.HOLD) or 16
+    if h.chaseHeat then return Cold.CHASE_HEAT end
+    if h.waveHeat and GetTime()<h.waveHeat then return Cold.WAVE_HEAT end
+    if Cold.Season() then return require("wicker_brightshade").Present() and Cold.CHASE_HEAT or Cold.HOLD end
+    -- Heat from the flame masks the outdoor equilibrium. A soaked actor
+    -- leaving it at 16 can already be inside the next return window.
+    local t=h.actor.components.temperature
+    local p=h.actor:GetPosition()
+    local air=GetTemperatureAtXZ and GetTemperatureAtXZ(p.x,p.z) or TheWorld.state.temperature
+    if air and t.GetMoisturePenalty and air+(t.totalmodifiers or 0)+t:GetMoisturePenalty()<=coldEquilibrium then return Cold.HOLD end
+    return 16
 end
 Cold.Goal=goal
+local function startWarming(h)
+    if h.rewarming or h.riskFailed and GetTime()-h.riskFailed<60 then return end
+    h.rewarming,h.riskHold=true,{at=GetTime(),t=h.actor.components.temperature:GetCurrent()}
+end
 function Cold.Reason(h,home)
     local t=h.actor.components.temperature:GetCurrent()
     -- Without fuel or a fire this must not hold her: the ordinary level stands.
     h.chaseHeat=t<Cold.CHASE_HEAT and chaseHeat(h,home) and not (h.chaseHeatFailed and GetTime()-h.chaseHeatFailed<60) or nil
     if h.rewarming then
-        -- Forty-five seconds without a degree gained: no fire to be had here.
+        -- A chest trip can erase the gain at the end of the window. Keep
+        -- the highest confirmed gain, so repeated identical peaks still time out.
         local try=h.riskHold or {at=GetTime(),t=t}
         h.riskHold=try
-        if GetTime()-try.at>45 then
-            if t<=try.t+1 then h.rewarming,h.riskHold,h.riskFailed=nil,nil,GetTime() else try.at,try.t=GetTime(),t end
-        end
+        if t>try.t+1 then try.at,try.t=GetTime(),t
+        elseif GetTime()-try.at>45 then h.rewarming,h.riskHold,h.riskFailed=nil,nil,GetTime() end
         if h.rewarming and t<goal(h) then return "recover body heat before leaving the fire" end
         h.rewarming,h.riskHold=nil,nil
     end
     if h.chaseHeat and t<Cold.CHASE_START then return "warm up while a giant is about" end
-    if Cold.Risk(h.actor) then
+    if Cold.Risk(h.actor,home) then
         -- A hat put on, or one step toward the pit, ended the risk for a second
         -- and she went back to the field in the rain: from 20 degrees to 6 in
         -- half a minute, then the hounds came and she froze (SV1). At home the
         -- first alarm holds until she is warm.
-        if home and h.actor:GetPosition():DistSq(home)<=24^2 and not (h.riskFailed and GetTime()-h.riskFailed<60) then
-            h.rewarming,h.riskHold=true,{at=GetTime(),t=t}
-        end
+        if home and h.actor:GetPosition():DistSq(home)<=24^2 then startWarming(h) end
         return "wet and cooling toward freezing"
     end
     if underdressed(h) then return "wet and cooling without her warm hat" end
 end
-function Cold.Work(h,home,refuel)
+function Cold.Work(h,home,refuel,gather)
     local a=h.actor
     local function warmUp(fire)
         h.rewarming=true
@@ -225,21 +310,35 @@ function Cold.Work(h,home,refuel)
         if f and refuel and refuel(h,fire,not home or a:GetPosition():DistSq(home)<=30^2,false,function()
             return f.currentfuel<f.maxfuel*.5 and f.maxfuel*.75-f.currentfuel or nil end) then return true end
         if h.chaseHeat and t:GetCurrent()>=16 then h.chaseHeatFailed,h.rewarming=GetTime(),nil end
+        -- Parking hands the rest of this tick to a chore, often a walk
+        -- out of reach. Keep the bounded recovery while the source holds
+        -- the temperature. Reason releases it on goal or stalled gains.
+        if h.rewarming and h.riskHold and t:GetCurrent()<goal(h) and (t.rate or 0)>=0
+            and a.components.hunger and a.components.hunger:GetPercent()>=Hunger.CRITICAL
+            and not (h.context and (h.context.requiredLight or h.context.foodUrgent)) then return "continue" end
         return false,"warming at the heat source",1,"temperature","warming"
     end
     local coat=clothing(h)
     -- A worn-out hat in the pack is refused every time. She stood 130 from home
     -- trying it until she froze (E05).
     if coat then
-        if h:inventoryAction(coat,ACTIONS.EQUIP) then return true end
+        local slot=coat.components.equippable.equipslot
+        if h:inventoryAction(coat,ACTIONS.EQUIP,function()
+            return not keepSuit(a,slot,a.components.inventory:GetEquippedItem(slot))
+        end) then return true end
         h.coatRefused=GetTime()+60
     end
     if TheWorld.state.israining and a.components.moisture:GetWaterproofness()<1 then
         local hand=a.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
-        local umbrella=h:held("umbrella") or h:held("grass_umbrella")
-        if umbrella and hand~=umbrella and not (hand and (hand.components.equippable.preventunequipping
-            or lights[hand.prefab] and not TheWorld.state.isday)) and not umbrella.components.equippable:IsRestricted(a) then
-            return h:inventoryAction(umbrella,ACTIONS.EQUIP)
+        if not (hand and (hand.components.equippable.preventunequipping or lights[hand.prefab] and not TheWorld.state.isday)) then
+            for _,name in ipairs({"umbrella","grass_umbrella"}) do
+                local umbrella=h:held(name)
+                if umbrella and hand==umbrella then break end
+                if umbrella and umbrella.components.equippable and not require("wicker_worn_out").Is(umbrella)
+                    and not umbrella.components.equippable:IsRestricted(a) then
+                    return h:inventoryAction(umbrella,ACTIONS.EQUIP)
+                end
+            end
         end
     end
     local origin=a:GetPosition()
@@ -327,17 +426,31 @@ function Cold.Work(h,home,refuel)
         return true,acted,why,delay,signal
     end
     local gap=home and origin:Dist(home) or 0
-    if not destination and gap>6 and h.coldRoute and GetTime()-h.coldRoute<20 then
+    -- Arrival ends the detour. The pit itself can be beyond the home
+    -- circle, so walking the final few steps must not renew the route.
+    if gap<=6 then
+        h.coldRoute,h.coldSteps=nil,nil
+    elseif not destination and h.coldRoute and GetTime()-h.coldRoute<20 then
         local done,acted,why,delay,signal=route(true)
         if done then return acted,why,delay,signal end
     end
     if not destination and home and refuel then
         local function needsHeat() return a.components.temperature:GetCurrent()<goal(h) end
-        local action,resting=require("wicker_climate").SeekSource(h,home,"cold",needsHeat,refuel)
+        local action,resting,source=require("wicker_climate").SeekSource(h,home,"cold",needsHeat,refuel)
+        if action or resting then h.firewood=nil end
         if action then return true end
         if resting then
-            return warmUp()
+            -- Rain can leave the lowest flame burning but too weak to warm
+            -- her. Feed that same pit when the temperature stops rising.
+            return warmUp(source)
         end
+    end
+    -- A confirmed source or an escape from cold wins over gathering.
+    -- If the pit is gone, finish the wood trip before a speculative walk
+    -- to the middle of camp. A failed dispatch cannot restart this window.
+    if gather and h.firewood then
+        if not destination and GetTime()-h.firewood<12 and gather(h,home) then return true end
+        h.firewood=nil
     end
     -- Home without a fire is no warmer in its middle.
     if not destination and home and gap>6 then
@@ -361,13 +474,20 @@ function Cold.Work(h,home,refuel)
     end
     -- Straight steps end at a bay. She stood there for a minute and froze with
     -- the hearth 90 units off by land: take the long route instead.
-    if not destination and home and a:GetPosition():DistSq(home)>6^2 then
+    if not destination and gap>6 then
         h.coldRoute=GetTime()
         return h:homeward(home)
     end
     if not destination then return false,"waiting for a safe route to warmth",1,"temperature",gap<=6 and "hearthless" or nil end
     local action=BufferedAction(a,nil,ACTIONS.WALKTO,nil,destination)
     action.wickerStep=label
+    -- The home radius is only a proxy while looking for heat. Once a
+    -- real heater is reached, keep the same warming goal outside it too.
+    if heater then
+        action:AddSuccessAction(function()
+            if warm(heater,a) and a:IsNear(heater,3.5) then startWarming(h) end
+        end)
+    end
     action.validfn=function()
         local t=a.components.temperature:GetCurrent()
         return t<goal(h)-4 and (not heater or warm(heater,a)) and Forage.SafePoint(a,destination)

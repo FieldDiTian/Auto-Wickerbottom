@@ -816,7 +816,7 @@ local NOT_BUILT={"INLIMBO","wall","burnt"}
 function Duel.YardExit(actor,here,there,v)
     local reach=v and v.haslaserbeam and BEAM or 8
     local built,x,z,close={},0,0,false
-    for _,b in ipairs(TheSim:FindEntities(here.x,0,here.z,30,BUILT,NOT_BUILT)) do
+    for _,b in ipairs(TheSim:FindEntities(here.x,0,here.z,30,nil,NOT_BUILT,BUILT)) do
         local own=b.components.pickable==nil and not b:HasTag("DIG_workable") or b.components.pickable and b.components.pickable.transplanted
         local q=own and b:IsValid() and b.components.workable and b:GetPosition()
         if q then
@@ -2835,13 +2835,14 @@ function Duel.Work(h,v,kitFor)
         h.duelDeclined=v
         return false,why or "duel declined"
     end
+    local actor=h.actor
+    plan,why=Movement.LitPlan(actor,plan,v,p,nil,h.coolingPost)
+    if not plan then Duel.Release(h,v) return false,why end
     h.duelDeclined=nil
     local run=watch(h,v,p)
-    local actor=h.actor
-    if not Movement.LitApproach(actor,plan,v) then
-        plan={stage="wait",why="let the attacker enter the light",delay=FRAMES}
-    end
-    if plan.stage=="attack" and not (kit.bomb or kit.pipe or kit.returning or kit.unarmed) then
+    if plan.stage=="attack" and Movement.SameSwing(actor,v) then
+        plan={stage="wait",why="finishing the previous swing",delay=FRAMES}
+    elseif plan.stage=="attack" and not (kit.bomb or kit.pipe or kit.returning or kit.unarmed) then
         local how,point=Movement.Draw(h,run,v,kit)
         if how=="walk" then plan={stage="approach",point=point}
         elseif how then plan={stage="wait",why="her torch is not alight yet",delay=FRAMES} end
@@ -2952,6 +2953,14 @@ function Duel.Work(h,v,kitFor)
         a.wickerStep="DUEL_EQUIP"
         if Movement.NightFoe(actor,v) then actor._wickerArming=GetTime() end
     else
+        -- The navigator already refused this approach. Return control to
+        -- escape instead of issuing the same unreachable strike every frame.
+        -- Dodge plans above and an enemy that moves into range still win.
+        local refused=h.noWayTo
+        if refused and refused.guid==v.GUID and GetTime()-refused.at<2
+            and actor:GetDistanceSqToInst(v)>actor.components.combat:CalcAttackRangeSq(v) then
+            return false,"no land approach"
+        end
         a=BufferedAction(actor,v,ACTIONS.ATTACK)
         a.wickerStep="DUEL_STRIKE"
         a.wickerEffect=false

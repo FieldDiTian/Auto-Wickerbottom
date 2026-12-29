@@ -87,9 +87,25 @@ function Lightning.Where(target)
 end
 
 function Lightning.Exposes(guard,p)
-    if not guard or not p or not p.x or not p.z then return false end
+    if not guard or #guard.rods==0 or not p or not p.x or not p.z then return false end
     local gap=math.sqrt((p.x-guard.home.x)^2+(p.z-guard.home.z)^2)
     return gap<=require("wicker_home_range").StorageRadius+EDGE and rodGap(guard,p)>Lightning.SAFE
+end
+
+-- Preparing the night reserve is not an immediate need for light.
+-- Keep life-saving supplies available at the actual deadline.
+function Lightning.Emergency(s)
+    return s and (s.danger or s.thermalDeadline or s.crisisHunger
+        or s.untilDark and s.untilDark<=8 and (s.lightSeconds or 0)<8)
+end
+
+-- The dispatcher clears house.context before the lid opens. Carry the
+-- latest urgency on the guard through the native action's final check.
+function Lightning.Allows(h,p)
+    local guard=h.stormGuard
+    if not Lightning.Exposes(guard,p) then return true end
+    if h.context then return Lightning.Emergency(h.context) end
+    return guard.urgent
 end
 
 function Lightning.Guard(h,s)
@@ -122,9 +138,15 @@ function Lightning.Shelter(h,guard)
     local gap,rod=rodGap(guard,here)
     if not rod then return false end
     local k=Lightning.STAND/math.max(gap,Lightning.STAND)
-    local act=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,Vector3(rod.x+(here.x-rod.x)*k,0,rod.z+(here.z-rod.z)*k))
+    local point=Vector3(rod.x+(here.x-rod.x)*k,0,rod.z+(here.z-rod.z)*k)
+    local act=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,point)
     act.wickerStep="ROD_COVER"
-    act.validfn=function() return Lightning.Exposes(guard,h.actor:GetPosition()) end
+    -- Crossing the safe radius is progress. Only a lost destination
+    -- invalidates this walk before the actuator confirms arrival.
+    act.validfn=function()
+        local current=h.stormGuard
+        return current and #current.rods>0 and rodGap(current,point)<=Lightning.SAFE
+    end
     h.submit(act)
     return true
 end

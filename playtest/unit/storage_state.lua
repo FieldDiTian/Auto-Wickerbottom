@@ -164,7 +164,14 @@ do
     end
     local warm,cold=stone(52),stone(6)
     pockets:put(warm);pockets:put(cold)
-    pockets:put(item("sewing_kit",nil,{sewing={}}))
+    local tape=item("sewing_tape",4,{sewing={}})
+    pockets:put(tape)
+    assert(Storage.PackSurplus(house,"sewing_tape")==3)
+    TheWorld.components.wicker_hearth.reserves.sewing_tape=4
+    assert(Storage.PackSurplus(house,"sewing_tape")==4)
+    TheWorld.components.wicker_hearth.reserves.sewing_tape=nil
+    pockets:put(item("sewing_kit",nil,{sewing={},finiteuses={GetUses=function()return 3 end,GetPercent=function()return .6 end}}))
+    assert(Storage.PackSurplus(house,"sewing_tape")==4)
     assert(Storage.PackSurplus(house,"sewing_kit")==0)
     for _,season in ipairs({"winter","summer"}) do
         TheWorld.state.iswinter,TheWorld.state.issummer=season=="winter",season=="summer"
@@ -178,6 +185,189 @@ do
     TheWorld.components.wicker_hearth.reserves.sewing_kit=1
     assert(Storage.PackSurplus(house,"sewing_kit")==1)
     TheWorld.components.wicker_hearth.reserves.sewing_kit=nil
+end
+do
+    local house,pockets=setup(4)
+    house.stores={store("treasurechest",3)}
+    TheWorld.state.issummer=true
+    pockets:put(item("umbrella",nil,{equippable={}}))
+    assert(Storage.PackSurplus(house,"umbrella")==0)
+    TheWorld.state.issummer,TheWorld.state.israining=false,true
+    assert(Storage.PackSurplus(house,"umbrella")==0,"keep the rain cover after drawing a torch")
+    TheWorld.state.issummer,TheWorld.state.israining=true,false
+    pockets:put(item("eyebrellahat",nil,{equippable={}}))
+    assert(Storage.PackSurplus(house,"eyebrellahat")==0 and Storage.PackSurplus(house,"umbrella")==1)
+    pockets:put(item("eyebrellahat",nil,{equippable={}}))
+    assert(Storage.PackSurplus(house,"eyebrellahat")==1)
+    TheWorld.state.issummer=false
+end
+do
+    local house,pockets=setup(4)
+    house.stores={store("treasurechest",3)}
+    local cover=item("voidcloth_umbrella",nil,{equippable={equipslot=EQUIPSLOTS.HANDS}})
+    pockets:put(cover)
+    pockets:put(item(cover.prefab,nil,{equippable={equipslot=EQUIPSLOTS.HANDS}}))
+    TheWorld.state.israining=true
+    house.rainObservation={cover=cover}
+    assert(Storage.PackSurplus(house,cover.prefab)==1,"protect just the rain planner's chosen umbrella")
+    TheWorld.state.israining=false
+    assert(Storage.PackSurplus(house,cover.prefab)==2,"a past shower cannot claim the hand slot")
+    TheWorld.state.isspring=true
+    TUNING.WATERPROOFNESS_HUGE=.9
+    cover.components.waterproofer={GetEffectiveness=function() return 1 end}
+    assert(Storage.PackSurplus(house,cover.prefab)==1,"retain one strong spring cover between showers")
+    TheWorld.components.wicker_hearth.reserves[cover.prefab]=1
+    assert(Storage.PackSurplus(house,cover.prefab)==1,"the existing gear reservation already keeps one copy")
+    TheWorld.components.wicker_hearth.reserves[cover.prefab]=nil
+    cover.components.equippable=nil
+    assert(Storage.PackSurplus(house,cover.prefab)==2,"a broken cover is not usable")
+    TheWorld.state.isspring=false
+end
+do
+    local house=setup(2)
+    local dark=require("wicker_dark")
+    local saved=dark.WorkAccess
+    local lamp,machine=item("torch"),obj("firesuppressor")
+    local route,issued,picked
+    TheWorld.state.isnight=true
+    dark.WorkAccess=function(a,v,_,_,check,h,reserve)
+        assert(a==house.actor and h==house and check and v==machine)
+        return route=="lit",not reserve and route=="pack" and lamp or nil
+    end
+    function house:inventoryAction(v,action,valid,label)
+        assert(v==lamp and label=="EQUIP_FOR_DARK_ROUTE" and valid())
+        issued=valid
+        return true
+    end
+    function house.actor.components.playeractionpicker:GetSceneActions(target)
+        return {{target=target,action=picked,AddFailAction=function()end,AddSuccessAction=function()end}}
+    end
+    for _,name in ipairs({"TURNON","TURNOFF","ADDFUEL","ADDWETFUEL"}) do
+        picked={id=name}
+        ACTIONS[name]=picked
+        local function submit() return house:action(machine,picked,nil,function()return true end) end
+        route="dark"
+        assert(not submit() and not house.actionInFlight)
+        route="pack"
+        local owner=TheWorld.components.wicker_survivor
+        local current={id="flingomatic",tier=3,priority=0,origin={source="survival"}}
+        owner.machine={current=current}
+        house.needsCover=true
+        machine.pos=point(23,0)
+        assert(not submit() and not issued,"do not equip a torch that cannot be spent on this service trip")
+        current.priority=4
+        assert(submit() and issued,"an alarm may use a lamp after validating the leg")
+        current.priority=0
+        assert(not issued(),"a pending equip rechecks the reserve")
+        issued=nil
+        route="lit"
+        assert(submit() and house.actionInFlight.validfn(),"fixed coverage still permits the trip")
+        house.actionInFlight=nil
+        route="pack"
+        machine.pos=point(2,0)
+        assert(submit() and issued,"short interaction keeps its ordinary light check")
+        issued,house.needsCover,owner.machine=nil,nil,nil
+        assert(submit() and issued and house.actor._wickerLampWalk.target==machine and not house.actionInFlight)
+        route="lit"
+        assert(not issued() and submit() and house.actionInFlight.validfn())
+        route="dark"
+        assert(not house.actionInFlight.validfn(),"recheck illumination while walking")
+        issued,house.actionInFlight,ACTIONS[name]=nil,nil,nil
+    end
+    local owner=TheWorld.components.wicker_survivor
+    local box=store("treasurechest",3)
+    house.stores={box}
+    local task={id="store",tier=2}
+    owner.machine={current=task}
+    local departure,reserved
+    dark.WorkAccess=function(actor,v,_,_,check,h,reserve)
+        assert(actor==house.actor and v==box and h==house)
+        departure,reserved=check,reserve
+        return not check or route=="lit",route=="pack" and not reserve and lamp or nil
+    end
+    box.pos=point(17,0)
+    local fruit=item("rock_avocado_fruit",3)
+    house.actor.components.inventory:put(fruit)
+    assert(not house:storagePlan("tidy") and departure,"reject an unlit route before selecting a box")
+    route="pack"
+    assert(house:storagePlan("tidy"),"a carried lamp can unlock storage")
+    local function valid() return true end
+    assert(house:atContainer(box,valid,valid,"STORE_rock_avocado_fruit") and issued and departure and not reserved)
+    house.needsCover=true
+    assert(not issued() and reserved,"do not spend a newly reserved lamp")
+    task.id="prepare_survival"
+    assert(Storage.ContainerAccess(house,box) and not departure,"preserve urgent supply access")
+    task.id="store"
+    box.pos=point(2,0)
+    assert(Storage.ContainerAccess(house,box) and not departure,"no journey for an adjacent box")
+    owner.machine,house.needsCover=nil,nil
+    dark.WorkAccess,TheWorld.state.isnight=saved,nil
+end
+do
+    local house,pockets=setup(1)
+    pockets:put(item("spoiled_food",3))
+    house.stores={store("treasurechest",3)}
+    house.fieldDoses={spoiled_food=2}
+    assert(round(house) and n(pockets,"spoiled_food")==2)
+    assert(not house:deposit() and house.fieldDoses.spoiled_food==2)
+    house.fieldDoses=nil
+    assert(round(house) and n(pockets,"spoiled_food")==0)
+end
+do
+    local house,pockets=setup(3)
+    pockets:put(item("twigs",19))
+    pockets:put(item("log",3))
+    local chest=store("treasurechest",3)
+    house.stores={chest}
+    local active=true
+    local bill={recipeParts={twigs=true},slots=2,needed=function()return active end}
+    assert(house:freeSlots()==1 and house:deposit(bill))
+    active=false
+    assert(not finish(house) and n(pockets,"log")==3,"abandoned recipe cannot unload the bag")
+    active=true
+    assert(house:deposit(bill) and finish(house))
+    assert(n(pockets,"twigs")==19 and house:freeSlots()==2 and n(pockets,"log")==0)
+    assert(not house:deposit(bill),"stop when the bill fits")
+end
+do
+    local house,pockets=setup(1)
+    local gear=require("wicker_combat_gear")
+    local test=gear.PreparationArmor
+    local function armor(name)
+        return item(name,nil,{equippable={equipslot=EQUIPSLOTS.BODY},armor={}})
+    end
+    local worn,spare=armor("armorwood"),armor("armor_bramble")
+    function pockets:GetEquippedItem(slot) if slot==EQUIPSLOTS.BODY then return worn end end
+    gear.PreparationArmor=function(_,v) return v==worn and 60 end
+    pockets:put(spare)
+    house.packedFor={[spare.GUID]=GetTime()+480}
+    house.stores={store("treasurechest",3)}
+    assert(not house:deposit(),"ordinary sorting must preserve packed armor")
+    local bill={recipeParts={rocks=true},slots=1,needed=function()return true end}
+    local plan=Storage.Plan(house,{},bill)
+    assert(plan and plan.item==spare and plan.ground,"set aside the spare behind working armor for the bill")
+    local oldTile,map,find=TILE_SCALE,TheWorld.Map,TheSim.FindEntities
+    TILE_SCALE=4
+    TheWorld.Map={IsPointNearHole=function()return false end,IsPassableAtPoint=function()return true end}
+    local far=armor(spare.prefab)
+    far.pos=point(34,0)
+    far.components.inventoryitem.canbepickedup=true
+    far.IsInLimbo=function() return false end
+    TheSim.FindEntities=function() return {far} end
+    local destination
+    function house:point(pt,v)
+        assert(v==spare)
+        destination=pt
+        return true
+    end
+    assert(house:deposit(bill) and destination:Dist(house.materialHome)<=12,"never detour to the remote armor pile to free a recipe slot")
+    assert(require("wicker_ground_storage").Drop(house,nil,spare) and destination==far.pos,"ordinary sorting still uses that pile")
+    TILE_SCALE,TheWorld.Map,TheSim.FindEntities=oldTile,map,find
+    house.resourcePlanFacts={due={[spare.prefab]=1},claims={held={[spare.prefab]=1},byID={}}}
+    assert(not Storage.Plan(house,{},bill),"a ground pile cannot take the only claimed tool")
+    house.resourcePlanFacts.claims.held={}
+    assert(Storage.Plan(house,{},bill).item==spare,"release it when the claim expires")
+    gear.PreparationArmor=test
 end
 -- A full primary inventory still has an available worn backpack. When both
 -- fill, an existing twig stack can merge, while a new prefab needs an empty slot.
@@ -250,6 +440,60 @@ end
 h.carryWork.expires=now
 assert(pack.PackSurplus(h,"axe")==2,"release unused work after expiry")
 h.carryWork=nil
+do
+    local oldMap,oldPick=TheWorld.Map,ACTIONS.PICKUP
+    TheWorld.Map={IsAboveGroundAtPoint=function() return true end}
+    ACTIONS.PICKUP={id="PICKUP"}
+    for _,lane in ipairs({"GET_TOOL","fetch","tidy"}) do
+        local house,pack=setup(2)
+        house.stores={store("treasurechest",3)}
+        local carried,chosen=axe(.9),axe(.4)
+        function pack:GetEquippedItem() return nil end
+        pack:put(carried)
+        chosen.IsInLimbo=function() return false end
+        chosen.Transform={GetWorldPosition=function() return 0,0,0 end}
+        function house:action(v,act,_,valid,confirm)
+            assert(v==chosen and act==ACTIONS.PICKUP and valid())
+            assert(not self.packedFor)
+            pack:put(v)
+            confirm({})
+            return true
+        end
+        local before=now
+        if lane=="fetch" then
+            local methods=require("robot/methods")
+            local select=methods.Select
+            methods.Select=function(_,_,name,rows)
+                assert(name=="fetch_axe" and #rows==1 and rows[1].item==chosen)
+                return rows[1]
+            end
+            house.nearby,house.context={chosen},{world={}}
+            assert(house:fetch("axe",2))
+            house.context,methods.Select=nil,select
+        elseif lane=="GET_TOOL" then
+            local knowledge=require("wicker_knowledge")
+            local find=knowledge.FindTool
+            knowledge.FindTool=function() return chosen,false,true end
+            local site=obj("tree")
+            site.components.workable={CanBeWorked=function() return true end,GetWorkAction=function() return ACTIONS.CHOP end}
+            assert(house:work(site,ACTIONS.CHOP,"axe"))
+            knowledge.FindTool=find
+        else
+            assert(house:pickup(chosen,function() return true end))
+        end
+        local surplus=Storage.PackSurplus(house,"axe")
+        if lane=="tidy" then assert(surplus==2,"ordinary collection is not tool preparation")
+        else
+            assert(surplus==1,"keep the actual fetched tool in a full pack")
+            local stow=Storage.Plan(house,{})
+            assert(stow and stow.item==carried,"only the other copy may be dropped")
+            now=now+31
+            assert(Storage.PackSurplus(house,"axe")==2,"release an abandoned tool")
+        end
+        now=before
+    end
+    TheWorld.Map,ACTIONS.PICKUP=oldMap,oldPick
+end
 require("wicker_item_use").Mark(h,best,"chop")
 TILE_SCALE=4
 ACTIONS.DROP={id="DROP"}
@@ -268,6 +512,31 @@ assert(h:deposit() and dropped==bad and n(inv,"axe")==1 and inv:GetItemInSlot(1)
 local payload=item("bird_egg",1)
 bag:put(payload); assert(h:deposit()); h.pendingTrade={item=payload}
 assert(not finish(h) and n(inv,"bird_egg")==1)
+do
+    local h,inv=setup(3)
+    local safe,exposed=store("treasurechest",4),store("treasurechest",4)
+    safe.pos,exposed.pos=point(2,0),point(-9,0)
+    h.stores={exposed,safe}
+    local guard={home=point(0,0),rods={point(26,0)}}
+    h.stormGuard=guard
+    exposed.components.container:put(item("twigs",4))
+    assert(not h:fetch("twigs",1),"a targetless fuel plan must not visit the exposed box")
+    safe.components.container:put(item("twigs",2))
+    assert(h:fetch("twigs",1) and h.actionInFlight.target==safe and finish(h))
+    assert(n(inv,"twigs")==1 and exposed.components.container:GetItemInSlot(1).count==4)
+    h.context={danger="dark"}
+    assert(h:available(exposed),"do not hide lifesaving supplies")
+    h.stores={exposed}
+    h.context={untilDark=6,lightSeconds=0}
+    assert(h:fetch("twigs",2))
+    guard.urgent=require("wicker_lightning").Emergency(h.context)
+    h.context=nil
+    assert(finish(h) and n(inv,"twigs")==2,"a last chance for light stays valid at the lid")
+    guard.urgent=false
+    assert(not h:available(exposed),"withdrawal rights end with the emergency")
+    guard.rods={}
+    assert(h:available(exposed),"a yard with no rod cannot offer a safer box")
+end
 -- A genuinely pocket-only target needs a free primary slot even with space
 -- in the backpack. Free a compatible primary slot and wake that blocked task.
 h,inv,bag=setup(1,2); newChest=store("treasurechest",2); h.stores={newChest}
@@ -299,6 +568,26 @@ for _,equipped in ipairs({false,true}) do
     inv:put(item("twigs",4))
     assert(round(h) and n(inv,"twigs")==2 and n(inv,"cutgrass")==1)
     assert(not h:deposit())
+end
+do
+    h,inv=setup(3)
+    h.actor.components.builder={ingredientmod=1}
+    local budget=require("wicker_light_budget")
+    local window=budget.NightWindow
+    budget.NightWindow=function() return 120,180 end
+    TheWorld.state.season="winter"
+    local tank={IsEmpty=function() return false end,accepting=true,currentfuel=1.5,rate=1}
+    inv.equipslots.head=item("minerhat",nil,{fueled=tank,equippable={}})
+    inv:put(item("twigs",4))
+    assert(Storage.PackSurplus(h,"twigs")==0,"keep torch supplies with an almost empty hat")
+    TUNING.TORCH_FUEL=75
+    inv:put(item("twigs",2))
+    assert(Storage.PackSurplus(h,"twigs")==0,"keep all three kits for a 180 second night")
+    tank.currentfuel=194
+    assert(Storage.PackSurplus(h,"twigs")==2,"keep the two-kit household reserve")
+    tank.currentfuel=195
+    assert(Storage.PackSurplus(h,"twigs")==6,"release the reserve when the lamp lasts")
+    budget.NightWindow,TheWorld.state.season=window,nil
 end
 -- Returning from an outing with a team-requested item and several free
 -- slots. The old store can remain a valid entity while somebody moves it.
@@ -632,4 +921,85 @@ do
     Use.Keep=keep
     TheWorld.state.iswinter=false
     print("PASS the winter hat stays with her under a lamp")
+end
+
+do
+    local h,inv=setup(3)
+    local tree=obj("evergreen")
+    local n=require("wicker_treeguard").CONES
+    inv:put(item("pinecone",n+1))
+    h.felling={tree=tree,expires=GetTime()+30}
+    assert(Storage.PackSurplus(h,"pinecone")==1,"leave the felling kit in hand")
+    tree.removed=true
+    assert(Storage.PackSurplus(h,"pinecone")==n+1 and not h.felling)
+    tree.removed=false
+    h.felling={tree=tree,expires=GetTime()}
+    assert(Storage.PackSurplus(h,"pinecone")==n+1,"release an interrupted trip")
+end
+
+-- A successful withdrawal belongs to the job which actually fetched it.
+-- A different job's preparation must not put it back before use.
+do
+    local machine=require("wicker_task_state")
+    local owner=TheWorld.components.wicker_survivor
+    local oldClock=now
+    for _,id in ipairs({"fertilize_field","dragonpie"}) do
+        local h,inv=setup(3)
+        local chest=store("treasurechest",5)
+        h.stores={chest}
+        local name=id=="dragonpie" and "rock_avocado_fruit" or "glommerfuel"
+        chest.components.container:put(item(name,5))
+        local m=machine.new(GetTime,function() end)
+        owner.machine=m
+        local anchor={homeX=0,homeZ=0}
+        m:Begin({id=id,tier=2},anchor)
+        assert(h:fetch(name,2) and finish(h) and n(inv,name)==2)
+        m:Finish("interrupted","warm up",anchor)
+        now=now+25
+        assert(not h:deposit("tidy"),"a paused job still owns the confirmed dose")
+        inv.slots[1].count=3
+        assert(h:deposit("tidy") and finish(h) and n(inv,name)==2,"only the surplus goes back")
+        inv.slots[1].count=1
+        assert(not h:deposit("tidy"))
+        inv.slots[1].count=2
+        assert(h:deposit("tidy") and finish(h) and n(inv,name)==1,"a spent unit cannot be reserved twice")
+        m:Reconcile({},anchor)
+        assert(h:deposit("tidy") and finish(h) and n(inv,name)==0,"retirement releases the rest")
+    end
+    do
+        local h,inv=setup(2)
+        local chest=store("treasurechest",5)
+        h.stores={chest}
+        chest.components.container:put(item("pinecone",4))
+        inv:put(item("silk",2))
+        local m=machine.new(GetTime,function() end)
+        owner.machine=m
+        local anchor={homeX=0,homeZ=0}
+        m:Begin({id="plant_trees",tier=2},anchor)
+        m:BeginStep("WITHDRAW_pinecone","treasurechest",1)
+        assert(h:fetch("pinecone",1) and finish(h) and h:freeSlots()==0)
+        m:Confirm(true,"container contents changed",anchor)
+        local plan=Storage.Plan(h,{silk=true},"tidy")
+        assert(plan and plan.item.prefab=="silk","unload unrelated stock first")
+        m:Finish("interrupted","make room",anchor)
+        assert(h:deposit("tidy") and finish(h) and n(inv,"pinecone")==1 and n(inv,"silk")==0)
+        inv:put(item("silk",1))
+        assert(h:needRoom(item("rocks",1)))
+        plan=Storage.Plan(h,{pinecone=true},"tidy")
+        assert(plan and plan.item.prefab=="pinecone","an actual blocked transfer may release a receipt")
+    end
+    for _,why in ipairs({"full","changedHome","timeout"}) do
+        local h,inv=setup(why=="full" and 1 or 4)
+        local chest=store("treasurechest",5)
+        h.stores={chest}
+        chest.components.container:put(item("rock_avocado_fruit",5))
+        local m=machine.new(GetTime,function() end)
+        owner.machine=m
+        m:Begin({id="dragonpie",tier=2},{homeX=0,homeZ=0})
+        assert(h:fetch("rock_avocado_fruit",2) and finish(h))
+        if why=="changedHome" then h.materialHome=point(1,0)
+        elseif why=="timeout" then now=now+machine.PATIENCE end
+        assert(h:deposit("tidy") and finish(h),why)
+    end
+    owner.machine,now=nil,oldClock
 end

@@ -34,7 +34,7 @@ ACTIONS={TURNON={}}
 local h={actor=robot,available=yes}
 local fuel={n=.1,GetPercent=function(c)return c.n end,IsEmpty=function(c)return c.n<=0 end}
 local machine={IsOn=function(m)return m.on end,CanInteract=yes}
-local inst={prefab="firesuppressor",components={fueled=fuel,machine=machine},IsValid=yes,HasOneOfTags=no,GetPosition=function()return origin end}
+local inst={prefab="firesuppressor",components={fueled=fuel,machine=machine},IsValid=yes,HasTag=no,HasOneOfTags=no,GetPosition=function()return origin end}
 local function refuel(_,v,stores,_,needed,inspect)
     assert(v==inst and stores)
     if inspect then return true end
@@ -52,6 +52,61 @@ p=F.Plan(h,origin,refuel);assert(p.kind=="fuel" and F.Work(h,origin,p,refuel) an
 assert(not F.Plan(h,origin,refuel));fuel.n=0
 p=F.Plan(h,origin,refuel);TheWorld.state.issummer=false
 assert(not F.Work(h,origin,p,refuel) and fuel.n==0)
+do
+    local w=TheWorld.state
+    w.isspring,w.remainingdaysinseason=true,1
+    local heat=48
+    robot.components={temperature={GetCurrent=function() return heat end}}
+    machine.on=false
+    local row=F.Plan(h,origin,refuel,{})
+    assert(row and row.kind=="fuel" and row.urgent and not F.Urgent(h,origin),"prepare the empty tank before chores without a fire alarm")
+    assert(not F.Plan(h,origin,refuel,{},true).urgent,"a meal is already urgent")
+    heat=9
+    assert(not F.Plan(h,origin,refuel,{}),"keep fuel and warmth for the cold first")
+    heat=48
+    w.isday,w.isdusk=false,true
+    local dark=require("wicker_dark")
+    dark.WorkAccess=function(a,v,_,_,check,house)
+        assert(a==robot and v==inst and check and house==h)
+        return false
+    end
+    assert(not F.Plan(h,origin,refuel,{}),"a dark outward leg without a lamp blocks the visit")
+    dark.WorkAccess=function()return false,{} end
+    assert(not F.Plan(h,origin,refuel,{}).urgent,"do not outrank evening light")
+    local at=inst.GetPosition
+    inst.GetPosition=function()return v3(23,0,0) end
+    local options={}
+    assert(not F.Plan(h,origin,refuel,options,false,true) and #options==0,
+        "do not leave the inaccessible tank in the maintenance candidates")
+    dark.WorkAccess=yes
+    assert(F.Plan(h,origin,refuel,{},false,true),"a covered route can still supply the machine")
+    inst.GetPosition=at
+    dark.WorkAccess=yes
+    w.isday,w.isdusk,w.remainingdaysinseason=true,nil,2
+    assert(not F.Plan(h,origin,refuel,{}),"no early spring fuel waste")
+    w.isspring,w.remainingdaysinseason,robot.components=nil,nil,nil
+end
+do
+    local storms={GetMoonstormNodes=function()return {1} end,IsPointInMoonstorm=yes}
+    TheWorld.net={components={moonstorms=storms}}
+    robot.components={}
+    machine.on=false
+    assert(not F.Plan(h,origin,refuel),"no infested plants in the storm")
+    TheWorld.ismastersim=true
+    local plantInYard=plant("lunarthrall_plant","lunarthrall_plant",20)
+    p=F.Plan(h,origin,refuel)
+    assert(p and p.kind=="fuel" and F.Urgent(h,origin),"dry machine before moonstorm sparks")
+    storms.IsPointInMoonstorm=no
+    assert(not F.Work(h,origin,p,refuel) and fuel.n==0,"storm moved away before refueling")
+    storms.IsPointInMoonstorm=yes
+    fuel.n=.6
+    p=F.Plan(h,origin,refuel)
+    assert(p and p.kind=="on" and F.Work(h,origin,p,refuel),"start a fueled machine before the first fire")
+    plantInYard.remove()
+    h.stormWatch=nil
+    TheWorld.net=nil
+    fuel.n=0
+end
 -- In autumn too, the machine that holds off a fire is filled while it runs.
 do
     local find=TheSim.FindEntities
@@ -79,12 +134,56 @@ inst.IsNear=yes
 inst.GetPosition=pit.GetPosition
 inst.components.firedetector={IsEmergency=no,range=15}
 machine.on,fuel.n=true,1
+TheWorld.state.isday,TheWorld.state.temperature=true,90
+assert(F.Suppresses(pit) and not F.PauseForPit(h,pit,true),"keep protection while wildfires can start")
+TheWorld.state.temperature=76
+assert(F.Suppresses(pit) and not F.PauseForPit(h,pit,true),"do not switch off inside the startup window")
+machine.on=false
+local startup=F.Plan(h,origin,refuel,{})
+assert(startup and startup.kind=="on" and startup.urgent,"restart before the next trip or fight")
+machine.on=true
+TheWorld.state.temperature=70
+assert(not F.Suppresses(pit),"a mild day still allows standby")
+inst.components.firedetector.IsEmergency=yes
+assert(F.Suppresses(pit) and not F.PauseForPit(h,pit,true),"an emergency machine cannot be stopped")
+inst.components.firedetector.IsEmergency=no
 function h:action(target,action,_,valid,settled)
     assert(target==inst and action==ACTIONS.TURNOFF and valid())
     machine.on=false
     return settled()
 end
+do
+    local dark=require("wicker_dark")
+    local worn,other,action=dark.WornLightSeconds,dark.OtherFixedLight,h.action
+    TheWorld.state.isnight=true
+    local seconds=0
+    dark.WornLightSeconds=function() return seconds end
+    dark.OtherFixedLight=function(_,except) assert(except==inst) return false end
+    assert(not F.PauseForPit(h,pit,true,true) and not F.PauseForPit(h,pit,false,true) and machine.on)
+    seconds=68
+    local net,day,kind=TheWorld.net,TheWorld.state.isday,pit.prefab
+    TheWorld.state.isday=false
+    pit.prefab="firepit"
+    TheWorld.net={components={clock={GetTimeUntilPhase=function(_,phase) assert(phase=="day");return 118 end}}}
+    assert(F.PauseForPit(h,pit,true,true),"a torch with 68 seconds cannot cover 118 seconds to dawn")
+    seconds=130
+    assert(not F.PauseForPit(h,pit,true,true),"do not switch off a machine for redundant light")
+    TheWorld.net,TheWorld.state.isday,pit.prefab=net,day,kind
+    seconds=15
+    assert(F.PauseForPit(h,pit,true,true))
+    function h:action(_,_,_,valid)
+        seconds=0
+        assert(not valid(),"lamp ran out en route")
+        return false
+    end
+    assert(not F.PauseForPit(h,pit,false,true) and machine.on and seconds==0)
+    dark.OtherFixedLight=yes
+    assert(F.PauseForPit(h,pit,true,true))
+    dark.WornLightSeconds,dark.OtherFixedLight,h.action=worn,other,action
+    TheWorld.state.isnight=nil
+end
 assert(F.PauseForPit(h,pit,true) and machine.on)
+assert(F.CanFuel(h,pit) and machine.on,"legal standby remains plannable and has no side effects")
 assert(F.PauseForPit(h,pit,false) and not machine.on and not F.Plan(h,origin,refuel))
 fires={pit,burningCrop}
 assert(F.Plan(h,origin,refuel).kind=="on","resume protecting a burning crop even during cooling")
@@ -103,9 +202,52 @@ h.summerPit=nil
 assert(F.Plan(h,origin,refuel).kind=="on","on again before anything can ignite")
 TheWorld.state.isday=false;TheWorld.components.hounded={GetWarning=yes,GetAttacking=no}
 assert(F.Plan(h,origin,refuel).kind=="on","fire hounds are coming")
+h.summerPit=pit
+assert(F.Plan(h,origin,refuel).kind=="on","the wave ends cooling standby")
+machine.on=true
+assert(not F.PauseForPit(h,pit,true) and not F.PauseForPit(h,pit,false) and machine.on,
+    "cooling cannot switch protection off during a warning")
+local wave=TheWorld.components.hounded
+wave.GetTimeToAttack=function()return 55 end
+assert(F.PauseForPit(h,pit,true),"time to cool before leaving for the shelter")
+wave.GetTimeToAttack=function()return 20 end
+assert(not F.PauseForPit(h,pit,true),"keep protection for the approaching pack")
+assert(not F.CanFuel(h,pit),"a live detector protecting against hounds rules out a refuel trip")
+do
+    local position=robot.GetPosition
+    h.summerPit=nil
+    machine.on=false
+    robot.components.locomotor={GetRunSpeed=function() return 6 end}
+    robot.GetPosition=function()return v3(54,0,0) end
+    TheWorld.components.wicker_survivor={retreat={shelterX=54,shelterZ=0}}
+    wave.GetTimeToAttack=function()return 45 end
+    local first=F.Plan(h,origin,refuel,{})
+    assert(first and first.kind=="on","switch on with time to return")
+    wave.GetTimeToAttack=function()return 16 end
+    assert(not F.Plan(h,origin,refuel,{}),"do not run home for another switch just before release")
+    assert(not F.Work(h,origin,first,refuel),"an old switch proposal is no longer safe")
+    local owner=TheWorld.components.wicker_survivor
+    owner._raidQuestions={hound={choice="solo"}}
+    wave.GetWarning=no
+    assert(not F.Plan(h,origin,refuel,{}),"the pack is still inbound after the last spawn")
+    fires={burningCrop}
+    assert(F.Plan(h,origin,refuel,{}).kind=="on","an actual fire is still an emergency")
+    fires={}
+    owner._raidQuestions=nil
+    wave.GetWarning=yes
+    robot.GetPosition=position
+    h.summerPit=pit
+    assert(F.Plan(h,origin,refuel,{}).kind=="on","a switch within reach still works")
+    TheWorld.components.wicker_survivor=nil
+    robot.components.locomotor=nil
+    machine.on=true
+    wave.GetTimeToAttack=function()return 20 end
+end
+machine.on=false
 do local r={};local q=F.Plan(h,origin,refuel,r);assert(q.kind=="on" and q.urgent,"the switch before the shelter") end
 do -- The last hound is sent; it still has to be killed.
     TheWorld.components.hounded={GetWarning=no,GetAttacking=no}
+    h.summerPit=nil
     assert(F.Plan(h,origin,refuel).kind=="on","stragglers are on the way")
     F.PACK_HOLD=0;assert(not F.Plan(h,origin,refuel),"and then it rests");F.PACK_HOLD=150
 end
@@ -117,6 +259,80 @@ machine.on=true;assert(not F.Urgent(h,origin))
 fires={};TheWorld.state.isday=true;fuel.n=.2
 assert(not F.Urgent(h,origin));fuel.n=0
 rows={};p=F.Plan(h,origin,refuel,rows);assert(p.kind=="fuel" and p.urgent,"dry in the fire season")
+do
+    local w=TheWorld.state
+    local net=TheWorld.net
+    TUNING.SEG_TIME,TUNING.TOTAL_DAY_TIME=30,480
+    do
+        local old=TheWorld.components.hounded
+        local wave={GetWarning=yes,GetAttacking=no,GetTimeToAttack=function() return 50 end}
+        fuel.n,fuel.maxfuel=253/2400,2400
+        local ordinary=F.Plan(h,origin,refuel,{})
+        assert(ordinary.urgent)
+        TheWorld.components.hounded=wave
+        assert(not F.Urgent(h,origin) and not F.Plan(h,origin,refuel,{}),"keep a running machine through the watch")
+        assert(not F.Work(h,origin,ordinary,refuel),"recheck a daytime withdrawal when the warning starts")
+        fuel.rate=2
+        assert(F.Plan(h,origin,refuel,{}).urgent,"effective burn rate no longer covers the warning")
+        fuel.rate=nil
+        fires={burningCrop}
+        assert(F.Plan(h,origin,refuel,{}).urgent,"a live fire still requires coverage")
+        fires={}
+        wave.GetWarning,wave.GetAttacking=no,yes
+        fuel.n=80/2400
+        assert(F.Plan(h,origin,refuel,{}).urgent,"do not wait to run dry during the pack")
+        fuel.n=253/2400
+        assert(not F.Plan(h,origin,refuel,{}),"a sustained tank does not recall her between bites")
+        TheWorld.components.hounded=old
+        assert(F.Plan(h,origin,refuel,{}).urgent,"resume daytime reserve after the pack")
+        fuel.maxfuel=nil
+    end
+    fuel.n=127/2400
+    assert(F.Plan(h,origin,refuel,{},true).urgent,"use the daytime reserve before a long fight")
+    do
+        local hand=F.ByHand
+        local smoke={kind="douse",closeSmoke=false}
+        F.ByHand=function()return smoke end
+        h.flingerLoad,h.held={name="spoiled_food",fire=inst},yes
+        fires={burningCrop,burningCrop}
+        fuel.n,fuel.maxfuel=40/2400,2400
+        assert(F.Plan(h,origin,yes,{}).kind=="fuel","keep coverage through a spreading perimeter fire")
+        assert(F.Plan(h,origin,no,{})==smoke,"no errand to storage during a blaze")
+        smoke.closeSmoke=true
+        assert(F.Plan(h,origin,yes,{})==smoke,"save nearby smoke first")
+        F.ByHand,fires,h.flingerLoad,h.held=hand,{},nil,nil
+        fuel.n,fuel.maxfuel=127/2400,nil
+    end
+    assert(not F.Plan(h,origin,no,{},true),"no trip without a usable fuel source")
+    fuel.n=F.RESERVE
+    assert(not F.Plan(h,origin,refuel,{},true),"release at the reserve")
+    TheWorld.net={components={clock={GetTimeUntilPhase=function(_,phase) assert(phase=="day");return 148 end}}}
+    w.isday,w.isdusk=false,true
+    fuel.n,fuel.maxfuel=133/2400,2400
+    local top=F.Plan(h,origin,refuel,{})
+    assert(top.kind=="fuel" and top.urgent,"an active unit cannot last through dusk and night")
+    local lower={n=88/2400,maxfuel=2400,GetPercent=fuel.GetPercent,IsEmpty=fuel.IsEmpty}
+    existing[2]=setmetatable({components={fueled=lower,machine=machine}},{__index=inst})
+    local choices={}
+    assert(F.Plan(h,origin,yes,choices).target==existing[2] and #choices==1,"first to run dry before the nearest")
+    existing[2].GetPosition=function()return v3(15,0,0) end
+    assert(F.Plan(h,origin,yes,{}).target==inst,"finish nearby tank before another walk")
+    lower.n=49/2400
+    assert(F.Plan(h,origin,yes,{}).target==existing[2],"switch when the remote tank is about to stop")
+    lower.n=163/2400
+    assert(F.Plan(h,origin,yes,{}).target==inst,"select again after an actual charge")
+    existing[2]=nil
+    machine.on=false
+    assert(not F.Work(h,origin,top,refuel) and not F.Plan(h,origin,refuel),"no wake-up from standby")
+    machine.on=true
+    fuel.n=180/2400
+    assert(not F.Work(h,origin,top,refuel) and not F.Urgent(h,origin),"already lasts through the first trip")
+    fuel.n=133/2400
+    assert(F.Work(h,origin,top,refuel))
+    w.isday,w.isdusk=true,nil
+    TheWorld.net=net
+    fuel.n,fuel.maxfuel=0,nil
+end
 -- The last day of spring: the hearth comes before the machine.
 TheWorld.state.issummer,TheWorld.state.isspring,TheWorld.state.remainingdaysinseason=false,true,1
 local stock,body={log=2,cutgrass=10},30
@@ -149,7 +365,11 @@ do
     flames={flame(),flame(),flame()}
     assert(F.Plan(h,origin,refuel),"a real blaze is worth the hearth")
     flames={};machine.on=true;w.isdusk,w.isnight=false,true
-    local Dark=require("wicker_dark");local ambient=Dark.AmbientLit;Dark.AmbientLit=yes
+    local Dark=require("wicker_dark")
+    local worn,other=Dark.WornLightSeconds,Dark.OtherFixedLight
+    Dark.WornLightSeconds,Dark.OtherFixedLight=function() return 0 end,no
+    assert(not F.Plan(h,origin,refuel),"a distant hearth cannot replace the glow here")
+    Dark.OtherFixedLight=yes
     assert(F.Plan(h,origin,refuel).kind=="off","off again at night while the hearth still burns")
     hearth.components.burnable.IsBurning=no
     assert(not F.Plan(h,origin,refuel),"with the hearth out she stands by its glow")
@@ -164,7 +384,8 @@ do
     fuel.n=0
     assert(not F.Urgent(h,origin),"an empty one is no alarm")
     fuel.n,w.iswinter=1,nil
-    TheSim.FindEntities,Dark.AmbientLit=all,ambient
+    Dark.WornLightSeconds,Dark.OtherFixedLight=worn,other
+    TheSim.FindEntities=all
     w.issummer,w.isspring,w.remainingdaysinseason,w.isday,w.isnight,w.israining=true,nil,nil,true,nil,nil
     robot.components=nil
 end

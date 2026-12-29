@@ -7,6 +7,11 @@ dofile(native.."/vector3.lua")
 TUNING={HOUND_HEALTH=150,SPIDER_HEALTH=100,SPIDER_DAMAGE=20}
 EQUIPSLOTS={BODY="body",HEAD="head",HANDS="hands"}
 local warning,armed,windowOpen=false,true,true
+local offshore
+package.loaded.wicker_land_navigation={Leg=function(actor,p,q,walls)
+    assert(walls and p:Dist(actor:GetPosition())==0)
+    return q~=offshore
+end}
 package.loaded.wicker_field_trip={HoundWarning=function() return warning end}
 package.loaded["robot/homeostasis"]={Hunger={URGENT=.2}}
 package.loaded.wicker_light_budget={NightWindow=function() return 300 end}
@@ -70,11 +75,18 @@ do
     all={};h.woodShort=true;h.strayCrowd=nil
     local one=hound("hound",40,0);trees(40,0,5)
     local go=H.Stray(h,s,why);assert(go and go.kind=="stray" and go.entity==one)
-    package.loaded.wicker_combat_targets={Assist=function() end}
+    local guard
+    package.loaded.wicker_combat_targets={Assist=function(_,_,_,fn) guard=fn end}
     package.loaded.wicker_combat={Work=function() return false,"waiting to open the fight",.5,"combat_cooldown" end}
     go.stray=true -- as Hunt.Plan marks it
     GetTime=function() return 0 end
     local acted,text,delay,signal=H.Work(h,s,go)
     assert(acted==false and text=="waiting to open the fight" and delay==.5 and signal=="combat_cooldown")
+    assert(guard())
+    offshore=one.pos
+    assert(not H.Stray(h,s,why),"do not clear a stray across a boat gap")
+    assert(not guard() and not H.Work(h,s,go),"a walking target can leave the bank after selection")
+    local other=hound("hound",-48,0);trees(-48,0,5)
+    assert(H.Stray(h,s,why).entity==other,"a nearer unreachable hound cannot hide a land target")
 end
 print("PASS stray hounds: need, health, hour, pack size, fire hounds, trees")

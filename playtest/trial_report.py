@@ -12,6 +12,7 @@ import json
 import re
 
 import survival_daily
+import task_conflicts
 from pathlib import Path
 
 STAMP = r"^\[(\d+):(\d+):(\d+)\]: "
@@ -132,6 +133,7 @@ def world(root, daily=False):
                 elif what == "CAMP":
                     report["camp"] = rest
     selected = sum(n for (t, e), n in tasks.items() if e == "selected")
+    report["conflict_review"] = task_conflicts.world(root)
     report["tasks"] = {
         "selected": selected,
         "completed": sum(n for (t, e), n in tasks.items() if e == "completed"),
@@ -168,6 +170,12 @@ def main():
               f"  ghost={w['ended_as_ghost']}")
         print(f"   tasks: {t['selected']} selected, {t['completed']} completed, {t['cancelled']} cancelled, "
               f"{t['failed']} failed, {t['interrupted']} interrupted")
+        for trace, review in w["conflict_review"].items():
+            if review["unreadable"]:
+                print(f"   {trace} unreadable attempts: {review['unreadable']}")
+            for row in review["series"][:5]:
+                print(f"   review {trace}:{row['first']}-{row['last']} {row['kind']} "
+                      f"{row['task']} {row['action']} ×{row['count']} with {row['other']}")
         for d in w.get("daily", []):
             print(survival_daily.render(d))
         for d in w["deaths"]:

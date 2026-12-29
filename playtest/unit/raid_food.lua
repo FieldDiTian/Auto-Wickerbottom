@@ -27,9 +27,12 @@ local carried={}
 local actor={components={hunger={GetPercent=function() return hunger end},
     inventory={FindItems=function(_,fn) local out={} for _,v in ipairs(carried) do if fn(v) then out[#out+1]=v end end return out end}},
     GetPosition=function() return Vector3(0,0,0) end}
-local picked
+local picked,check,settled,cursor
+local inv=actor.components.inventory
+function inv:Has() return cursor~=nil or #carried>0,#carried+(cursor and 1 or 0) end
+function inv:GetActiveItem() return cursor end
 local h={actor=actor,available=yes,canReceive=yes,
-    action=function(_,v,act,_,needed) picked=v; assert(needed()); return true end,
+    action=function(_,v,act,_,needed,receipt) picked,check,settled=v,needed,receipt; assert(needed()); return true end,
     pickup=function(_,v,needed) picked=v; assert(needed()); return true end}
 local function ent(prefab,x,c)
     local v={prefab=prefab,components=c or {},IsValid=yes,IsInLimbo=no}
@@ -45,10 +48,23 @@ local cactus=bush(3,"cactus_meat")   -- harmful product: not on the list
 local near=bush(8,"berries")
 assert(Food.Work(h,raid) and picked==near,"picks the nearest safe food plant")
 
+cursor={prefab="berries",components={}}
+assert(not settled(),"cursor overflow is not a packed meal")
+cursor=nil
+carried={{prefab="berries",components={}}}
+assert(settled())
+carried={}
+local drops=0
+package.loaded.wicker_meals.MakeRoom=function() drops=drops+1;return true end
+h.canReceive=no
+assert(not check(),"another item took the last slot on the walk")
 picked=nil
+assert(Food.Work(h,raid) and not picked and drops==1,"make room before picking")
 TheWorld.state.isnight=true
 assert(not Food.Work(h,raid),"no foraging walks at night")
+assert(drops==1,"no drop for inaccessible food")
 TheWorld.state.isnight=false
+h.canReceive=yes
 
 carried={{prefab="meat",components={edible={GetHunger=function() return 25 end}}}}
 assert(not Food.Wanted(h),"travel food comes first")
@@ -60,5 +76,6 @@ hunger=.3
 world={}
 local drop=ent("carrot",5,{inventoryitem={},edible={GetHunger=function() return 12.5 end}})
 ent("spoiled_food",2,{inventoryitem={},edible={GetHunger=function() return 1 end}})
-assert(Food.Work(h,raid) and picked==drop,"takes edible food from the ground, not spoiled food")
+h.canReceive=function(_,name) return name==drop.prefab end
+assert(Food.Work(h,raid) and drops==1 and picked==drop,"takes edible food from the ground, not spoiled food")
 print("PASS raid retreat forages nearby safe food when travel food runs out")

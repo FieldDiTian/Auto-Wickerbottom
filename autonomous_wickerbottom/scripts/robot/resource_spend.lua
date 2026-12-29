@@ -3,7 +3,7 @@
 local Account=require("robot/resource_account")
 local Spend={}
 local direct={DROP=true,USEITEMON=true,USEKLAUSSACKKEY=true,SADDLE=true,CONSTRUCT=true,EAT=true,COOK=true,HEAL=true,GIVE=true,BAIT=true,PLANTSOIL=true,
-    FERTILIZE=true,ADDFUEL=true,ADDWETFUEL=true,DEPLOY=true,DEPLOY_TILEARRIVE=true,
+    FERTILIZE=true,SMOTHER=true,ADDFUEL=true,ADDWETFUEL=true,DEPLOY=true,DEPLOY_TILEARRIVE=true,
     ADVANCE_TREE_GROWTH=true,SEW=true,MURDER=true,REPAIR=true,REPAIR_LEAK=true}
 local function priority(h)
     local source=h.origin and h.origin.source
@@ -63,6 +63,16 @@ local function cost(a,v)
     return 1
 end
 
+-- A proposed debit must pass the same physical-stock check as the
+-- buffered action. In particular, a full pack needs the entire slot.
+function Spend.Available(h,key,n,urgent)
+    local hold=Spend.Hold(h,key,urgent)
+    if hold<=0 then return true end
+    local stock=Account.Live(h,nil,key)
+    if (stock[key] or 0)<hold+n then return false,"reserved:"..key end
+    return true
+end
+
 local function permits(h,a,bill)
     local v=a.invobject
     if not v or not v:IsValid() or v~=bill.item or v.prefab~=bill.key then return false,"item no longer available" end
@@ -70,12 +80,7 @@ local function permits(h,a,bill)
     if not ii or ii.islockedinslot or ii:GetGrandOwner()~=h.actor then return false,"item no longer available" end
     local n=cost(a,v)
     if n<=0 or n~=bill.cost[bill.key] then return false,"allocation changed" end
-    local hold=Spend.Hold(h,bill.key,bill.override)
-    if hold>0 then
-        local stock=Account.Live(h,nil,bill.key)
-        if (stock[bill.key] or 0)<hold+n then return false,"reserved:"..bill.key end
-    end
-    return true
+    return Spend.Available(h,bill.key,n,bill.override)
 end
 
 function Spend.Prepare(h,a,task)

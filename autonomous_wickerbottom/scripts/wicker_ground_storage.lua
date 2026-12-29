@@ -30,7 +30,7 @@ local function category(v)
 end
 Ground.Category=category
 
-local function pile(h,o,item)
+local function pile(h,o,item,forRecipe)
     local home=h.materialHome
     local k=category(item)
     if not home or not Ground.Wants(item) then return end
@@ -57,7 +57,13 @@ local function pile(h,o,item)
         return true
     end
     table.sort(near,function(a,b) return a.score<b.score end)
-    for _,row in ipairs(near) do if safe(row.point) then return row.point end end
+    -- A sorting trip to a separate plot can abandon the craft halfway
+    -- across the gap. Reuse a local pile or make one by the work area.
+    for _,row in ipairs(near) do
+        if (not forRecipe or row.point:DistSq(home)<=Range.StorageRadius^2) and safe(row.point) then
+            return row.point
+        end
+    end
     local angle=angles[k]*math.pi/4
     for offset=0,7 do
         for _,r in ipairs({6,9,12}) do
@@ -72,8 +78,8 @@ function Ground.Owned(h,v)
     return v and v:IsValid() and v.components.inventoryitem and v.components.inventoryitem:GetGrandOwner()==h.actor
 end
 
-function Ground.Drop(h,o,v,needed)
-    local pt=pile(h,o,v)
+function Ground.Drop(h,o,v,needed,forRecipe)
+    local pt=pile(h,o,v,forRecipe)
     if not pt then return false end
     return h:point(pt,v,ACTIONS.DROP,function()
         return Ground.Owned(h,v) and Ground.Wants(v) and (not needed or needed())

@@ -102,10 +102,21 @@ for eta=1,420 do
 end
 assert(seconds,"a sufficiently long trip should require three servings")
 assert(Rations.Plan(h,1,trip).kind=="ready","a short trip needs no extra food")
-assert(prepare(h,seconds).quantity==3)
+local charged=true
+local job={id="bulb_expedition"}
+h.materialHome=home
+TheWorld.components.wicker_survivor={machine={current=job}}
+local plan=Rations.Plan(h,seconds,trip)
+assert(plan.quantity==3 and Rations.Work(h,plan,function() return charged end))
+charged=false
+assert(not h.later() and h.moves==0 and not h.fetched,"charge lost before opening the chest")
+charged=true
+assert(Rations.Work(h,plan,function() return charged end))
 inv:put(food("jerky",1,20))
 assert(h.later() and select(2,inv:Has("meatballs",1))==2)
 assert(h.moves==1 and Rations.Plan(h,seconds,trip).kind=="ready")
+assert(h.fetched.meatballs.task==job and h.fetched.meatballs.count==2,"retain only the amount actually taken")
+TheWorld.components.wicker_survivor=nil
 assert(h.later()~=true and h.moves==1,"a repeated completion must not withdraw more food")
 
 h,inv,chest=setup()
@@ -169,6 +180,20 @@ chest:put(shortlived)
 local shortPlan=Rations.Plan(h,seconds,trip)
 assert(shortPlan.kind~="ready" and shortPlan.prefab~="berries","currently fresh food must last the trip")
 inv:put(egg)
+-- A meal just roasted can be fresher than its remaining ingredients.
+do
+    local cook,bag=setup()
+    local raw,done=food("corn",3,8.3,40000),food("corn_cooked",1,12.5,90000)
+    raw.preparedfood,done.preparedfood=false,false
+    bag:put(raw)
+    bag:put(done)
+    cook.actor.components.hunger.current=8
+    cook.mealToEat=done.prefab
+    assert(Rations.EatCarried(cook) and cook.eatTarget==done)
+    cook.reserves[done.prefab]=1
+    assert(not cook.eatAction.validfn())
+    assert(Rations.EatCarried(cook) and cook.eatTarget==raw,"a new reservation still protects the serving")
+end
 -- Once on the road an urgent meal can only consume food actually in the pack.
 local serving=food("jerky",1,30)
 inv:put(serving)

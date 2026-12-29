@@ -6,6 +6,10 @@ local DROP_RADIUS=6
 local others={"player","structure","companion","beefalo","pig"}
 local omit={"INLIMBO","playerghost"}
 
+function Field.WithdrawRange()
+    return SpringCombatMod(TUNING.PIG_TARGET_DIST)+2
+end
+
 -- A native trader can accept food even when its eating AI is asleep.
 function Field.Active(pig)
     local sleeper=pig.components.sleeper

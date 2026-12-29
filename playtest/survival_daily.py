@@ -134,13 +134,20 @@ def home_history(rows):
     return events
 
 
+def meteor_damage(event):
+    if event["cause"] == "worked":  # legacy facility loss
+        return event.get("source") == "shadowmeteor"
+    return event["cause"] in ("hit", "smashed") and event.get("by") == "shadowmeteor"
+
+
 def home_harm(rows):
-    """Buildings smashed, and buildings or crops on fire. Any one fails the trial.
+    """Keep direct meteor impacts separate from damage that ends a trial.
 
     Older recordings have no harm list. Read their losses instead: a burnt
     thing was on fire, and a facility worked down by anyone but her was smashed.
     """
-    found, seen = [], set()
+    found, meteors, seen = [], [], set()
+    incomplete = False
     recorded = False
     # Every surface sample: a trip to the caves ends her first stay, not the trial.
     for row in rows:
@@ -152,15 +159,21 @@ def home_harm(rows):
                 cause = "fire"
             elif cause == "worked" and e.get("source") not in (None, "wickerbottom"):
                 cause = "smashed"
-            if cause not in ("fire", "smashed", "hit") or "harm" not in home and (cause, e["guid"]) in seen:
+            if cause not in ("fire", "smashed", "hit"):
                 continue
-            key = (cause, e["guid"], e["sim"])
+            exempt = meteor_damage(e)
+            key = (cause, e["guid"], e["sim"], exempt)
             if key in seen:
                 continue
-            seen.update((key, (cause, e["guid"])))
-            found.append(dict(day=row["day"], sim=e["sim"], name=e["name"], cause=cause,
-                              x=e.get("x"), z=e.get("z"), by=e.get("by") or e.get("source")))
-    return dict(passed=not found, recorded=recorded, incidents=found)
+            seen.add(key)
+            if exempt and home.get("guardVersion", 0) < 3:
+                # The old observer disarmed itself after the first impact.
+                incomplete = True
+            target = meteors if exempt else found
+            target.append(dict(guid=e["guid"], day=e.get("day",row["day"]), sim=e["sim"], name=e["name"], cause=cause,
+                               x=e.get("x"), z=e.get("z"), by=e.get("by") or e.get("source")))
+    return dict(passed=not found and not incomplete, recorded=recorded, incidents=found,
+                meteors=meteors, incomplete=incomplete)
 
 
 def food_progress(days):

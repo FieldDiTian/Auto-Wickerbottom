@@ -64,6 +64,9 @@ function h:eachStock(fn)
     for _,v in ipairs(inv:FindItems(yes)) do fn(v,true) end
     for _,v in ipairs(stores) do fn(v,false) end
 end
+function h:eachStockOf(name,fn)
+    self:eachStock(function(v,held) if v.prefab==name then fn(v,held) end end)
+end
 function h:counts()
     local counts={}
     self:eachStock(function(v) counts[v.prefab]=(counts[v.prefab] or 0)+(v.stack or 1) end)
@@ -163,6 +166,22 @@ local umbrella=garment("umbrella","hands",.12,2880)
 umbrella.components.waterproofer={}
 contents={hat2,umbrella};hat2.components.inventoryitem.owner=actor
 assert(begin().item==hat2 and finish(2400,1),"sew ordinary headwear without climate components")
+do
+    local spare=garment("featherhat","head",.1,1440)
+    local fresh=garment("umbrella","hands",.55,2880)
+    fresh.components.waterproofer={}
+    local one=sewing("sewing_kit",1,actor)
+    local old=contents
+    worn.head=spare;slots={one};contents={fresh}
+    assert(not plan(),"keep the final stitch even before the umbrella reaches its wear threshold")
+    stores={sewing("sewing_tape",1,chest)}
+    assert(begin().item==spare,"a spare use in home stock frees a charge")
+    stores={}
+    assert(not queued.validfn(queued),"losing the surplus cancels a queued repair")
+    fresh.components.fueled.currentfuel=100
+    assert(plan().item==fresh,"a worn secondary hat cannot displace the umbrella")
+    worn.head=nil;contents=old;slots={kit}
+end
 local new=garment("umbrella","hands",1,2880)
 new.components.waterproofer={}
 contents={umbrella,new};assert(not plan(),"healthy duplicate replaces an unworn one")
@@ -221,6 +240,13 @@ contents,slots,stores={stone},{},{sewing("sewing_kit",2,chest)}
 contents[2]=garment("heatrock",nil,1,100)
 assert(not plan(),"two usable stones can share the camp kit")
 contents[2]=nil
+local distant=sewing("sewing_kit",2,nil)
+distant.GetDistanceSqToPoint,chest.GetDistanceSqToPoint=actor.GetDistanceSqToPoint,actor.GetDistanceSqToPoint
+actor.x,distant.x,chest.x,ground=24,32,31,{distant}
+assert(not plan(),"a spare must remain wanted all the way to its source")
+distant.x=28
+assert(plan().kit==distant,"the home boundary itself is eligible")
+actor.x,chest.x,ground=0,10,{}
 local packing=begin()
 assert(packing.kind=="fetch_kit" and packing.packKit and packing.item==stone)
 local packed=stores[1]

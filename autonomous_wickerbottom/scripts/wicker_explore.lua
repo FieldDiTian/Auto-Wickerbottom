@@ -188,18 +188,22 @@ observe=function(h,s,material)
     -- its edge and was turned back three days running (E05): on to the next.
     local last=h.exploreLast
     if last then
-        h.exploreLast=nil
         local why=last.act.wickerRouteReason
         if why then
             Explored.Fail(grid,last.cx,last.cz,why,day())
             print(string.format("[Wickerbot] EXPLORE fail %d,%d %s",last.cx,last.cz,why))
         end
+        -- Re-ranking from each bend of a wall alternated two frontiers
+        -- and discarded the route before she reached the gate.
+        if why or not material or material~=last.material or grid~=last.grid
+            or s.home~=last.home or grid.cells[Explored.Key(last.cx,last.cz)]
+            or GetTime()>=last.untilTime then h.exploreLast,last=nil,nil end
     end
     local budget=Explore.Budget(h.actor)
     if budget and budget<=Explore.RESERVE then return nil,"no daylight or light to come back by" end
     local home=s.home or pos
     local speed=h.actor.components.locomotor and h.actor.components.locomotor:GetRunSpeed() or 6
-    local target,why=Explored.Next(grid,{from=pos,home=home,speed=speed,day=day(),land=land,
+    local target,why=Explored.Next(grid,{from=pos,home=home,speed=speed,day=day(),land=land,preferred=last,
         hazard=function(x,z) return require("wicker_route_hazards").At(x,z) end,
         outward=material~=nil,range=scoutRange(h,material),seconds=budget and budget-Explore.RESERVE or nil})
     if not target then return nil,why end
@@ -236,7 +240,10 @@ function Explore.Work(h,t,s)
     if not open() then require("robot/reasons").Block("area_already_seen",nil,{x=t.x,z=t.z}); return false end
     local act=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,t.point)
     act.wickerStep,act.validfn="EXPLORE",open
-    h.exploreLast={act=act,cx=t.cx,cz=t.cz}
+    local prior=h.exploreLast
+    local same=prior and prior.cx==t.cx and prior.cz==t.cz and prior.material==t.material and prior.grid==grid
+    h.exploreLast={act=act,cx=t.cx,cz=t.cz,grid=grid,home=s and s.home,material=t.material,
+        untilTime=same and prior.untilTime or GetTime()+Explore.TRIP}
     if t.material then h.scoutTrip=GetTime()+Explore.TRIP end
     act.wickerFrontierObserved=function()
         if open() then return false end

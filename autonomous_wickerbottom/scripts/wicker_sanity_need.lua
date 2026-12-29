@@ -1,4 +1,18 @@
 local Need={}
+Need.CALMS,Need.CRITICAL=12,.3
+
+-- Ordinary recovery must not spend the next day's meals for a few
+-- points of sanity. A book still short of its cost or a mind near
+-- collapse can justify that trade. No household means a safety query
+-- (for instance, a raid snack), not a self-meal decision.
+function Need.Serving(actor,h,sanity,hunger)
+    if sanity<=0 or hunger<0 then return false end
+    if not h or sanity>=Need.CALMS then return true end
+    local stomach,mind=actor.components.hunger,actor.components.sanity
+    return stomach.max-stomach.current>=hunger*.5
+        or mind:GetPercentWithPenalty()<Need.CRITICAL
+        or h.bookSanityTarget~=nil and mind.current<h.bookSanityTarget
+end
 
 function Need.Deficit(actor,h)
     local stat=actor.components.sanity

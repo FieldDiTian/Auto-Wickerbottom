@@ -124,7 +124,21 @@ for _,box in ipairs({ice,inventory}) do
     box.put=function(self,...) Perception.Bump() return put(self,...) end
 end
 ice:put(f.ingredient("ingredient",4,.4))
+-- DST delivers equip to all subscribers, including light observation.
+local listen=actor.ListenForEvent
+function actor:ListenForEvent(name,fn,source)
+    local prev=self[name]
+    if name=="equip" and prev then
+        return listen(self,name,function(inst,data) prev(inst,data);fn(inst,data) end,source)
+    end
+    return listen(self,name,fn,source)
+end
 local brain=require("wicker_brain").new(actor,home,selectAction)
+do
+    local coat={prefab="armorgrass",components={}}
+    actor:equip({item=coat,eslot=EQUIPSLOTS.BODY})
+    assert(coat._wickerEquippedAt==GetTime(),"combat gear shares the native equip receipt")
+end
 local function tick(dt)
     t=t+(dt or 1)
     TheWorld.state.time=t/TUNING.TOTAL_DAY_TIME
@@ -224,6 +238,12 @@ inventory:put(wood)
 assert(meals.Inputs(brain.house)==before,"carrying firewood alone cannot make a blocked meal feasible")
 local fruit=f.ingredient("berries",1,.7)
 ice:put(fruit)
+do
+    local after,plan=meals.Inputs(brain.house),brain.house.resourcePlanFacts
+    brain.house.resourcePlanFacts={pending={id="craft"},claims={held={berries=1},byID={craft={units={berries=1}}}}}
+    assert(meals.Inputs(brain.house)==after,"temporarily claiming a cooking ingredient does not wake the kitchen")
+    brain.house.resourcePlanFacts=plan
+end
 assert(meals.Inputs(brain.house)~=before,"new ingredients wake the kitchen")
 ice.slots={}
 Perception.Bump()
@@ -251,3 +271,40 @@ end
 assert(interruptedCount==1 and completed==1 and transferred==1)
 assert(not pot.components.stewer.product and pot.components.container:IsEmpty())
 print("PASS Brain:Tick near starvation, interrupted withdrawal, native retreat, taken stock, blocked pot, early wake and one confirmed meal")
+
+-- A fridge can be farther from the hearth than the field-snack cutoff.
+do
+    local route=dispatch.Get("self_meal").run
+    meals.UseHomeMenu=no
+    meals.Work=function() return "kitchen" end
+    require("wicker_rations").EatCarried=yes
+    require("wicker_roasting").Work=no
+    local job={intent="hunger",stat="hunger",pots={{pot=pot}},total={ice=3}}
+    local state={home=home,homeDistance=16,need="hunger"}
+    brain.house.cookJob=job
+    assert(route(brain.house,{},state)=="kitchen","resume a batch at the second fridge")
+    state.foodUrgent=true
+    c.hunger.current=.35*c.hunger.max
+    assert(route(brain.house,{},state)=="kitchen","urgent hunger still allows finishing the active meal")
+    c.hunger.current=.15*c.hunger.max
+    assert(route(brain.house,{},state)==true,"critical hunger permits an immediate bite")
+    c.hunger.current=.65*c.hunger.max
+    state.foodUrgent=nil
+    state.holdShelter=true
+    assert(route(brain.house,{},state)==true,"eat without leaving shelter")
+    job.fetched={ice=true}
+    local acted,why,wait=route(brain.house,{},state)
+    assert(not acted and wait>0,"wait under cover with the ingredients")
+    c.hunger.current=.15*c.hunger.max
+    assert(route(brain.house,{},state)==true,"eat in shelter before starvation")
+    c.hunger.current=.65*c.hunger.max
+    job.pots[1].done=true
+    assert(route(brain.house,{},state)==true,"a pot receipt no longer ties up the ingredients")
+    job.pots[1].done=nil
+    state.holdShelter=nil
+    state.homeDistance=60
+    assert(route(brain.house,{},state)==true,"eat away from home")
+    state.homeDistance=16
+    brain.house.cookJob=nil
+    assert(route(brain.house,{},state)==true,"no batch pending")
+end

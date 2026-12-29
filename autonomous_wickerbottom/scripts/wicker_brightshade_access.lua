@@ -4,10 +4,10 @@ local Shade=require("wicker_brightshade")
 local Keep=require("wicker_keepout")
 local Nav=require("wicker_land_navigation")
 local Pen=require("wicker_beefalo_pen")
-local Gear=require("wicker_combat_gear")
+local Range=require("wicker_home_range")
 local Access={}
 local PLANT="lunarthrall_plant"
-local walls={"wall"}
+local walls={"wall","structure","fence","gate"}
 local omit={"INLIMBO","FX"}
 
 function Access.IsShade(v)
@@ -22,25 +22,44 @@ function Access.Root(v)
     if v:IsValid() and v.prefab==PLANT and v.components.health and not v.components.health:IsDead() then return v end
 end
 
-local function primed(actor,root)
-    local f=root.components.freezable
-    if not f or (f.coldness or 0)<=0 then return false end
-    local left=f:ResolveResistance()-f.coldness
-    -- Reserve the player's last shot even when she carries no staff herself.
-    if left<=1 then return true end
-    local _,cold=Gear.IceStaff({actor=actor})
-    return cold and left<=cold
+local function atHome(p)
+    local hearth=TheWorld.components.wicker_hearth
+    local home=hearth and hearth:GetHome()
+    return home and (p:DistSq(home)<=Range.FieldRadius^2 or Range.InExtension(p,true))
 end
 
--- An Ice Crystaleyezer holds the plant beside it near freezing. Players keep one
--- there on purpose: one hit of an ice staff freezes it, and the crops around it
--- are not taken by another (user, 2026-12-28). It is never cut down.
-local WARD=6
+-- The live ice circle can be charging after a reload or thaw. Do not
+-- strike its occupant while the vine transfers coldness to the root.
+function Access.Ward(root)
+    local p=root:GetPosition()
+    return atHome(p) and Keep.IceAt(p) or nil
+end
+
+-- Coldness alone is not ownership. Remember a verified root only
+-- through this activation of the player's ice circle, including thaw.
+local primed=setmetatable({}, {__mode="kv"})
+local function enough(root,ward,amount)
+    local f=root.components.freezable
+    if ward and f and not f:IsFrozen() and (f.coldness or 0)>0
+        and f.coldness+amount>=f:ResolveResistance()
+        and not (root.sg and root.sg:HasStateTag("nofreeze")) then
+        primed[root]=ward.ice
+        return true
+    end
+    return false
+end
+
+function Access.OneShot(root,staff)
+    return enough(root,Access.Ward(root),staff.icestaff_coldness or 1)
+end
+
 function Access.Kept(root)
     local p=root:GetPosition()
-    for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,WARD,nil,omit)) do
-        if v.prefab=="deerclopseyeball_sentryward" then return v end
-    end
+    if not atHome(p) then return false end
+    local ward=Keep.IceAt(p)
+    if ward and (primed[root]==ward.ice or enough(root,ward,1)) then return true end
+    local nearby=TheSim:FindEntities(p.x,0,p.z,2*TUNING.LUNARTHRALL_PLANT_RANGE,nil,omit,walls)
+    return #nearby>=4 and Pen.Enclosed(root,nearby)
 end
 
 -- Diagnostic: which of the checks in Blocked turns her away.
@@ -48,7 +67,6 @@ function Access.Why(actor,v)
     local root=Access.Root(v)
     if not root then return "no_root" end
     if Shade.Frozen(v) or Shade.Frozen(root) then return "frozen" end
-    if primed(actor,root) then return "primed" end
     if Access.Kept(root) then return "kept" end
     local p,from=root:GetPosition(),actor:GetPosition()
     if Keep.ProtectsPlant(p) then return string.format("keepout at=%.1f,%.1f",p.x,p.z) end
@@ -63,8 +81,6 @@ function Access.Why(actor,v)
             break
         end
     end
-    local nearby=TheSim:FindEntities(p.x,0,p.z,2*TUNING.LUNARTHRALL_PLANT_RANGE,walls,omit)
-    if #nearby>0 and Pen.Enclosed(root,nearby) then out[#out+1]="enclosed" end
     return table.concat(out,",")..string.format(" at=%.0f,%.0f",p.x,p.z)
 end
 
@@ -73,7 +89,7 @@ end
 function Access.Blocked(actor,v)
     if not Access.IsShade(v) then return false end
     local root=Access.Root(v)
-    if not root or Shade.Frozen(v) or Shade.Frozen(root) or primed(actor,root) or Access.Kept(root) then return true end
+    if not root or Shade.Frozen(v) or Shade.Frozen(root) or Access.Kept(root) then return true end
     local p,from=root:GetPosition(),actor:GetPosition()
     if Keep.ProtectsPlant(p) or not Nav.Leg(actor,from,p,true,nil,true) then return true end
     -- A solid prop can occupy the melee stop even on a clear map leg.
@@ -82,8 +98,6 @@ function Access.Blocked(actor,v)
     if from:DistSq(p)>reach*reach and not Nav.Clearance(actor,p+(from-p):GetNormalized()*reach,root) then
         return true
     end
-    local nearby=TheSim:FindEntities(p.x,0,p.z,2*TUNING.LUNARTHRALL_PLANT_RANGE,walls,omit)
-    if #nearby>0 and Pen.Enclosed(root,nearby) then return true end
     if v~=root then
         local q=v:GetPosition()
         return Keep.ProtectsPlant(q) or not Nav.Leg(actor,from,q,true,nil,true)

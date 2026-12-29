@@ -77,7 +77,20 @@ w.reserved.x,w.reserved.y=0,4
 w.capacity.x=40
 step=assert(field.Plant(h,s,order,options,{x=4,y=3}))
 assert(step.kind=="fetch" and step.site.name=="x" and step.total==4 and h.proposal.order==40)
+s.packSlots=1
+assert(field.Plant(h,s,order,options,{x=4,y=3}).kind=="fetch","leave ordered planting unchanged")
 s.playerOrder=nil
+local row={name="x",point=point(1)}
+assert(field.Plant(h,s,nil,{row},{x=4}).kind=="till","leave space for the hoe first")
+row.hole={prefab="farm_soil"}
+assert(field.Plant(h,s,nil,{row},{x=4}).kind=="fetch","the mound is ready")
+row.hole=nil
+s.packSlots=2
+assert(field.Plant(h,s,nil,{row},{x=4}).kind=="fetch","room for both steps")
+s.packSlots=1
+w.reserved.x=4
+assert(not field.Plant(h,s,nil,{row},{x=4}),"do not till for unavailable seeds")
+w.reserved.x,s.packSlots=0,nil
 print("PASS soil, giant feasibility, learned yield and alternative seed routes")
 local book=entity(6,0,"book_light")
 book.components.finiteuses={GetUses=function()return 2 end}

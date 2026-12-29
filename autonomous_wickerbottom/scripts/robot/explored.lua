@@ -150,6 +150,12 @@ function Explored.Next(m,opts)
         elseif opts.hazard and opts.hazard(x,z) then
             Explored.Fail(m,c.cx,c.cz,"hazard",opts.day or 0)
         else
+            -- A detour can temporarily raise the cost of the active
+            -- destination. Keep it only while still eligible above.
+            local goal=opts.preferred
+            if goal and goal.cx==c.cx and goal.cz==c.cz then
+                return {cx=c.cx,cz=c.cz,x=x,z=z,eta=eta}
+            end
             local cost=opts.outward and out-back*Explored.OUTWARD or eta
             if not best or cost<rank then best,rank={cx=c.cx,cz=c.cz,x=x,z=z,eta=eta},cost end
         end

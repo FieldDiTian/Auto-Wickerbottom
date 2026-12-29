@@ -116,6 +116,17 @@ now=now+2; assert(gov:ShouldDeliberate(brain,nil,d),"a parked task's retry time 
 assert(gov:ShouldDeliberate(brain,"pursuit",d),"danger always runs the pass")
 gov:Done(brain,false); assert(gov.backoff==1,"work resets the back-off")
 brain.flight={}; now=now+.1; assert(gov:ShouldDeliberate(brain,nil,d)); brain.flight=nil
+-- An interrupted meal leaves no task but the native eat animation can
+-- still own the busy tag. Smoke has about five seconds before ignition.
+for _,kind in ipairs({"smother","douse"}) do
+    brain.observation={flingomatic={kind=kind,urgent=true}}
+    gov:Done(brain,true)
+    now=now+1
+    assert(gov:ShouldDeliberate(brain,nil,d),"recheck the fire on the next heartbeat")
+    brain.observation={flingomatic={kind="fuel",urgent=true}}
+    gov:Done(brain,true)
+    assert(gov.backoff==2,"maintenance alone does not keep the fire alarm active")
+end
 print("PASS governor back-off, event wake, stock wake, retry timer and danger")
 
 -- Learning: hazard map with decay and a bounded travel penalty.

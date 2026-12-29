@@ -14,6 +14,14 @@ function Storage.PickupGain(inv,item,before)
     return count-before
 end
 
+-- Cursor overflow can fall to the ground before the next task starts.
+function Storage.PackedCount(inv,prefab)
+    local _,n=inv:Has(prefab,1)
+    local cursor=inv:GetActiveItem()
+    if cursor and cursor.prefab==prefab then return n-units(cursor) end
+    return n
+end
+
 function Storage.IsPlayerSupply(prefab)
     return prefab=="wicker_summoning_papyrus"
 end
@@ -76,7 +84,31 @@ local function farmFood(item) return item:HasTag("weighable_OVERSIZEDVEGGIES") e
 Storage.IsFarmSeed=seed
 
 local Use=require("wicker_item_use")
-local function protect(h,rows)
+-- Leaving a load in the pack does not reserve it against ADDFUEL.
+function Storage.FlingerLoad(h)
+    local load=h.flingerLoad
+    if load and load.fire:IsValid() and load.fire.components.fueled
+        and require("wicker_flingomatic").Low(load.fire) then
+        -- A fight can outlast the trip timer. Keep actual cargo while a
+        -- summer machine is below reserve, even during a rescue.
+        if GetTime()>=load.expires then
+            if load.packed and TheWorld.state.issummer and require("wicker_flingomatic").Low(load.fire,true)
+                and h:held(load.name) then return load end
+            h.flingerLoad=nil
+            return
+        end
+        -- Allow one trip to the chest, then one trip from receipt to the
+        -- machine. A failed withdrawal cannot renew the reservation.
+        if not load.packed and h.held and h:held(load.name) then
+            load.packed=true
+            load.expires=GetTime()+TUNING.SEG_TIME
+        end
+        return load
+    end
+    h.flingerLoad=nil
+end
+
+local function protect(h,rows,bill)
     local need,toolKept={},{}
     local needPick=h.bulbNeedsPick and ACTIONS.MINE
     local work=h.carryWork
@@ -102,10 +134,12 @@ local function protect(h,rows)
         end
         return used
     end
-    local torches,otherLight=0,false
+    local torches,otherLight=0,0
+    local budget=require("wicker_light_budget")
     local function observeLight(item)
-        if lights[item.prefab] and (not item.components.fueled or not item.components.fueled:IsEmpty()) then
-            if require("wicker_light_gear").PackRank(item)==1 then torches=torches+1 else otherLight=true end
+        if lights[item.prefab] and require("wicker_light_gear").Working(item,h.actor) then
+            if require("wicker_light_gear").PackRank(item)==1 then torches=torches+1
+            else otherLight=otherLight+budget.Seconds(item,h.actor) end
         end
     end
     local function hold(id,n) if id then need[id]=math.max(need[id] or 0,n or 0) end end
@@ -117,6 +151,14 @@ local function protect(h,rows)
         if h.campFuel then hold(h.campFuel.name,h.campFuel.count) end
     end
     if h.overnightFuel then require("wicker_fire_fuel").KeepNight(h,hold) end
+    local load=Storage.FlingerLoad(h)
+    if load then hold(load.name,load.count) end
+    if h.fireCan and TheWorld.state.issummer then hold(h.fireCan.prefab,1) end
+    if h.felling then
+        if h.felling.tree:IsValid() and GetTime()<h.felling.expires and TheWorld.state.isday then
+            hold("pinecone",require("wicker_treeguard").CONES)
+        else h.felling=nil end
+    end
     if h.fishedPond then hold("pondfish",6) end
     -- What she has just taken out for the goal in hand stays out: the pack was
     -- put away between every two withdrawals, and nothing was ever made (E05).
@@ -134,19 +176,39 @@ local function protect(h,rows)
     if pending and pending.item then hold(pending.item.prefab,1) end
     for id,n in pairs(feeds) do if h.needsFodder then hold(id,n) end end
     for id,n in pairs(require("wicker_cook_job").Planned(h)) do if n>0 then hold(id,n) end end
+    -- Keep a single portable shade through helmet and tool changes.
+    -- Sorting a newly built Eyebrella on the ground interrupted its own
+    -- pickup twice before the afternoon heat arrived.
+    local shade,shadeRank=nil,0
+    local rainCover=TheWorld.state.israining and h.rainObservation and h.rainObservation.cover
+    local function weatherGear(item,row)
+        local w=TheWorld.state
+        local spring=w.isspring and item.components.waterproofer and require("wicker_rain").Strong(item)
+        if not (spring or w.issummer or w.israining or w.isacidraining) then return end
+        local rank=item==rainCover and 4 or item.prefab=="eyebrellahat" and 3
+            or spring and 2 or item.prefab=="umbrella" and 1 or 0
+        if rank>shadeRank and not require("wicker_worn_out").Is(item)
+            and (not row or h:reserved(item.prefab)==0) then shade,shadeRank=row,rank end
+    end
     for _,item in pairs(h.actor.components.inventory.equipslots) do
+        weatherGear(item)
         observeLight(item)
         fulfill(item)
         if item.components.tool then toolKept[item.prefab]=true end
         if needPick and item.components.tool and item.components.tool:CanDoAction(needPick) then needPick=nil end
         if require("wicker_light_gear").Refillable(item) then hold("lightbulb",2) end
     end
+    local now=GetTime()
+    local function prepared(r)
+        return r.item.components.tool~=nil and h.packedFor~=nil and (h.packedFor[r.item.GUID] or 0)>now
+    end
     table.sort(rows,function(a,b)
+        if prepared(a)~=prepared(b) then return prepared(a) end
         if a.quality~=b.quality then return a.quality>b.quality end
         return a.item.GUID<b.item.GUID
     end)
     local edible={}
-    local stone,thermalValue
+    local stone,thermalValue,kit
     local calm,calmValue=nil,0
     -- The lamp took the place of her winter hat at dusk and the hat was put
     -- away. By morning the lamp was stowed too: she set off for bulbs with a
@@ -161,10 +223,13 @@ local function protect(h,rows)
     if require("wicker_cold_season")() then capValue=capWarmth(h.actor.components.inventory.equipslots[EQUIPSLOTS.HEAD]) end
     for _,r in ipairs(rows) do
         local item,c=r.item,r.item.components
+        weatherGear(item,r)
         observeLight(item)
         if pending and pending.item==item then r.keep=1 end
-        if r.id=="sewing_kit" and c.sewing and (not c.finiteuses or c.finiteuses:GetUses()>0)
-            and h:reserved(r.id)==0 then hold(r.id,1) end
+        -- Pack one usable sewing tool. A stack of tape supplies one
+        -- charge just as well when no needle is available.
+        if c.sewing and (not kit or c.finiteuses and not kit.item.components.finiteuses)
+            and h:reserved(r.id)==0 and require("wicker_gear_repair").UsableKit(h,item) then kit=r end
         if r.id=="heatrock" and c.temperature and h:reserved(r.id)==0 and not require("wicker_worn_out").Is(item) then
             local value=c.temperature:GetCurrent()
             if TheWorld.state.issummer then value=-value
@@ -190,8 +255,13 @@ local function protect(h,rows)
             -- often stays with her (wicker_item_use); the rest and spare
             -- copies go home.
             local packed=h.packedFor and h.packedFor[item.GUID]
-            if packed and GetTime()<packed or require("wicker_sanity").KeepGarment(h,item) then r.keep=r.n
-            elseif not toolKept[r.id] and Use.Keep(h,item) then r.keep=r.n; toolKept[r.id]=true end
+            local worn=bill and c.armor and c.equippable and h.actor.components.inventory:GetEquippedItem(c.equippable.equipslot)
+            local spare=worn and worn.components.armor and h:reserved(r.id)==0
+                and require("wicker_combat_gear").PreparationArmor(h,worn,75)
+            if not spare and packed and now<packed or require("wicker_sanity").KeepGarment(h,item) then
+                r.keep=r.n
+                if c.tool then toolKept[r.id]=true end
+            elseif not spare and not toolKept[r.id] and Use.Keep(h,item) then r.keep=r.n; toolKept[r.id]=true end
         elseif c.equippable or c.healer or c.container then r.keep=r.n end
         if r.id=="minerhat" or r.id=="lantern" then hold("lightbulb",2) end
         if c.edible and h.actor.components.eater:PrefersToEat(item) and c.edible:GetHealth(h.actor)>=0
@@ -200,6 +270,7 @@ local function protect(h,rows)
             if r.gain>0 and not (h.materialHome and (seed(item) or farmFood(item))) then edible[#edible+1]=r end
         end
     end
+    if shade then shade.keep=1 end
     if stone then stone.keep=1 end
     if calm then calm.keep=calm.n end
     if cap then cap.keep=1 end
@@ -209,13 +280,18 @@ local function protect(h,rows)
     local Survival=package.loaded.wicker_survival
     local kindling=torches==0 and require("wicker_corpse_fire").Kit() or torches<2 and Survival and Survival.Scorching
         and Survival.Scorching(h)
-    if (not otherLight and (settled or torches<2) or kindling) and GetValidRecipe then
+    -- A miner hat with 1.5 seconds left put the makings of a second torch
+    -- straight back in the chest. Keep the campfire grass separately below.
+    local night=settled and select(2,budget.NightWindow())
+    local spare=otherLight>0 and (not settled or budget.CoversNight(otherLight,night))
+    if (not spare and (settled or torches<2) or kindling) and GetValidRecipe then
         local torch=GetValidRecipe("torch")
+        local kits=settled and math.max(2,budget.TorchKits(otherLight,night)) or 1
         for _,ingredient in ipairs(torch and torch.ingredients or {}) do
             local n=math.max(1,RoundBiasedUp(ingredient.amount*h.actor.components.builder.ingredientmod))
             -- Keep the grass already fetched while searching for the missing
             -- twigs. Native crafting may put the first torch directly in hand.
-            hold(ingredient.type,settled and 2*n or n)
+            hold(ingredient.type,kits*n)
         end
     end
     if TheWorld.state.issummer and h.materialHome and h.summerPit then hold("nitre",require("wicker_fire_fuel").COOL_STOCK) end
@@ -224,6 +300,7 @@ local function protect(h,rows)
         if grass>0 then hold("cutgrass",(need.cutgrass or 0)+grass) end
         hold("log",require("wicker_camp_stock").WinterCampLogs(h.actor))
     end
+    if kit then kit.keep=math.max(kit.keep,1) end
     -- Protect travel rations by prefab and use the freshest carried units first.
     -- All items remaining in a shared chest still count toward the team's reserves.
     for _,r in ipairs(rows) do need[r.id]=math.max(0,(need[r.id] or 0)-r.keep) end
@@ -284,10 +361,14 @@ function Storage.AtHome(h,store,expected)
     return Range.Contains(home,store:GetPosition(),Storage.RADIUS)
 end
 
-local function usable(h,store)
+function Storage.Openable(h,store)
     if not Storage.AtHome(h,store,h.materialHome) then return end
     local c=store:IsValid() and store.components.container
-    return c and c.canbeopened~=false and not c.readonlycontainer and h:available(store) and not c:IsOpenedByOthers(h.actor) and c
+    return c and c.canbeopened~=false and not c.readonlycontainer and not c:IsOpenedByOthers(h.actor) and c
+end
+local function usable(h,store)
+    local c=Storage.Openable(h,store)
+    return c and h:available(store) and c
 end
 local function room(c,item,n)
     if not c:CanTakeItemInSlot(item,nil) then return 0 end
@@ -393,7 +474,19 @@ end
 
 local function saltbox(store) return store.prefab=="saltbox" or store:HasTag("saltbox") end
 
-local function destination(h,item,count,filter,options)
+-- RUMMAGE includes a walk. A routine trip needs a lit route even
+-- when the pack has enough light to cover the rest of the night.
+function Storage.ContainerAccess(h,target,preview)
+    local owner=TheWorld.components and TheWorld.components.wicker_survivor
+    local task=not preview and owner and owner.machine and owner.machine.current
+    local tasks=require("robot/tasks")
+    local routine=(preview or task and task.tier<4 and not tasks.Flag(task.id,"survivalSupplies"))
+        and h.actor:GetPosition():DistSq(target:GetPosition())>4
+    local reserve=routine and task and tasks.ReserveLight(h,task)
+    return require("wicker_dark").WorkAccess(h.actor,target,nil,nil,routine,h,reserve)
+end
+
+local function destination(h,item,count,filter,options,access)
     if not filter and item.prefab=="ice" and h.crystalIce then filter="icebox" end
     local food,isSeed=preservedFood(item),seed(item)
     local category=Storage.Category(item)
@@ -409,9 +502,14 @@ local function destination(h,item,count,filter,options)
         -- Discard unlit routes before ranking storage classes. An already
         -- owned lamp remains a valid prerequisite for atContainer.
         local state=TheWorld and TheWorld.state
-        if n>0 and h.context and h.context.world and state and (state.isnight or state.isdusk) then
-            local access,lamp=require("wicker_dark").WorkAccess(h.actor,store)
-            if not access and not lamp then n=0 end
+        if n>0 and (access or h.context and h.context.world) and state and (state.isnight or state.isdusk) then
+            local available=access and access[store]
+            if available==nil then
+                local lit,lamp=Storage.ContainerAccess(h,store,not h.context)
+                available=not not (lit or lamp)
+                if access then access[store]=available end
+            end
+            if not available then n=0 end
         end
         if n>0 and item.prefab=="rock_avocado_fruit_ripe" and saltbox(store) then
             local _,space=require("wicker_saltbox").Slot(c,item)

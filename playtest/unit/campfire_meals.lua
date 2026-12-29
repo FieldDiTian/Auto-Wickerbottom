@@ -196,6 +196,25 @@ assert(pending.wickerEffect and Meals.NeedsFood(actor,h)=="sanity","a book can n
 assert(Meals.PredictedGain(actor,{sanity=15,health=-3,hunger=25,foodtype=FOODTYPE.VEGGIE},"sanity",1)==15)
 assert(not Meals.PredictedGain(actor,{sanity=15,health=-3,hunger=25,foodtype=FOODTYPE.VEGGIE},"hunger",1))
 h.bookSanityTarget=nil;assert(not Meals.NeedsFood(actor,h))
+do
+    local meal=food("meatballs",nil,62.5,5,1)
+    inv.items={meal}
+    sanity.current=130
+    local belly=actor.components.hunger
+    belly.current=belly.max-49
+    assert(Meals.SanityFood(actor,meal,h) and Meals.EatWithoutHome(h) and pending.validfn())
+    belly.current=belly.max-.5
+    assert(not pending.validfn() and not Meals.SanityFood(actor,meal,h),"full since planning the meal")
+    assert(Meals.SanityFood(actor,meal),"safe for a raid snack")
+    assert(Meals.SanityFood(actor,food("jerky",nil,25,15,1),h),"a substantial sanity recovery still counts")
+    h.bookSanityTarget=135
+    assert(Meals.SanityFood(actor,meal,h))
+    sanity.current=135
+    assert(not Meals.SanityFood(actor,meal,h),"book cost already covered")
+    h.bookSanityTarget=nil
+    sanity.current=50
+    assert(Meals.SanityFood(actor,meal,h),"emergency")
+end
 print(native and "PASS field meals with installed native COOK and cookable/cooker" or "PASS field meals and interrupted fire cooking")
 
 reset()
@@ -204,9 +223,15 @@ actor.components.sanity.current,actor.components.sanity.max=80,250
 raw=food("green_cap","green_cap_cooked",12.5,-50,.9)
 inv:GiveItem(raw)
 package.loaded.wicker_rations={EatCarried=no,Saved=no}
+assert(Meals.PackMeal(h,true) and not pending,"inspect the carried serving without submitting an action")
 assert(Meals.EatCarriedInDanger(h) and pending.item==raw and pending.validfn(),
     "eat a carried green cap when starvation is imminent during a retreat")
+actor.components.hunger.current=actor.components.hunger.max*.10
+assert(not Meals.EmergencyFood(actor,raw) and not Meals.EmergencyFood(actor,raw,true)
+    and Meals.EmergencyFood(actor,raw,"night_reserve"),"carry a last resort without eating it early")
+actor.components.hunger.current=1
 reserves.green_cap=1
+assert(not Meals.PackMeal(h,true),"a reserved serving must not defer gathering")
 assert(not pending.validfn(),"honor a newly reserved serving before the native bite")
 -- E05: raw monster meat is cooked at a fire in reach before she is hungry
 -- enough to eat it raw: 3 health instead of 20 for the same hunger.

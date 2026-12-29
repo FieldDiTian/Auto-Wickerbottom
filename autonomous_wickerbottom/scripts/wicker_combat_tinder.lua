@@ -17,23 +17,53 @@ Tinder.PATIENCE=20
 local OUT={"INLIMBO","FX","NOCLICK","burnt","fire","_combat","player"}
 local PATH={ignorewalls=false,ignorecreep=true,allowocean=false}
 
-local function tinder(p,r) return #TheSim:FindEntities(p.x,0,p.z,r,{"canlight"},OUT) end
+-- Loose flames are themselves a home fire, even on empty turf. The
+-- hound can still be on the kitchen side of the fighter at lance range.
+function Tinder.InHome(p,margin,home)
+    local hearth=TheWorld.components and TheWorld.components.wicker_hearth
+    home=home or hearth and hearth:GetHome()
+    if not home then return false end
+    local range=require("wicker_home_range")
+    return range.Contains(home,p,range.StorageRadius,margin or Tinder.NEAR)
+end
+local function tinder(p,r)
+    if Tinder.InHome(p,r) then return math.huge end
+    return #TheSim:FindEntities(p.x,0,p.z,r,{"canlight"},OUT)
+end
 function Tinder.Bare(p,r) return tinder(p,r or Tinder.NEAR)==0 end
+
+-- All candidate attack positions lie on one circle. Survey its whole
+-- footprint once per decision, including loose burnables just beyond it.
+function Tinder.SafeStance(center,reach)
+    local fuels=TheSim:FindEntities(center.x,0,center.z,Tinder.NEAR+reach,{"canlight"},OUT)
+    return function(p)
+        if Tinder.InHome(p) then return false end
+        for _,v in ipairs(fuels) do
+            if p:DistSq(v:GetPosition())<=Tinder.NEAR^2 then return false end
+        end
+        return true
+    end
+end
 
 -- A running machine is no reason to stay: it put them out, but two pots had
 -- burned by then (SV1).
-local function lit(q)
-    return not TheWorld.state.isnight or TheSim:GetLightAtPoint(q.x,0,q.z,.075)>=.075
+-- Ground ahead of a worn light is dark until she gets there. Budget
+-- the actual path out and back, leaving time to fight at the far end.
+local function mobileRange(actor)
+    if not TheWorld.state.isnight then return math.huge end
+    local light=require("wicker_dark").WornLightSeconds(actor)
+    return math.max(0,light-Tinder.PATIENCE)*actor.components.locomotor:GetRunSpeed()/2
 end
 
 -- The way there over the ground: fences and pens stand around a field, so the
--- nearest bare spot in a straight line is often behind one. At night only the
--- lit yard is open to her, and none of it is bare: the emptiest corner will do.
-function Tinder.Route(actor,fine)
+-- nearest bare spot in a straight line is often behind one. Without
+-- portable light the emptiest lit corner may be all she can reach.
+function Tinder.Route(actor,fine,reach)
+    reach=reach or mobileRange(actor)
     local here=actor:GetPosition()
     local Land=require("wicker_land_navigation")
     local step,range=fine and Tinder.FINE or Tinder.STEP,fine and Tinder.FINE_RANGE or Tinder.RANGE
-    local nodes={{p=here,i=0,j=0}}
+    local nodes={{p=here,i=0,j=0,dist=0}}
     local seen={["0,0"]=true}
     local at=1
     local function path(n)
@@ -51,10 +81,12 @@ function Tinder.Route(actor,fine)
             local i,j=n.i+d[1],n.j+d[2]
             local k=i..","..j
             local q=Vector3(here.x+i*step,0,here.z+j*step)
-            if not seen[k] and q:DistSq(here)<=range^2 and lit(q)
+            local dist=n.dist+(d[1]*d[2]==0 and step or step*math.sqrt(2))
+            if not seen[k] and q:DistSq(here)<=range^2
+                and (dist<=reach or TheSim:GetLightAtPoint(q.x,0,q.z,.075)>=.075)
                 and TheWorld.Pathfinder:IsClear(n.p.x,0,n.p.z,q.x,0,q.z,PATH) and Land.Leg(actor,n.p,q) then
                 seen[k]=true
-                nodes[#nodes+1]={p=q,i=i,j=j,from=n}
+                nodes[#nodes+1]={p=q,i=i,j=j,from=n,dist=dist}
             end
         end
     end
@@ -64,22 +96,37 @@ end
 -- The next leg toward bare ground while a fire hound is among them, or nil
 -- when she may fight here.
 function Tinder.Lead(h,list)
-    local fire
-    for _,e in ipairs(list) do if e.p.deathFire then fire=e break end end
+    -- One dog reaching bare ground says nothing about the one behind
+    -- it. A distant dog can close the gap while she holds her ground.
+    local fire,inside,close=false,false,false
+    for _,e in ipairs(list) do
+        if e.p.deathFire then
+            fire=true
+            local home=Tinder.InHome(e.pos)
+            inside=inside or home
+            if e.d<6 and (home or not Tinder.Bare(e.pos,Tinder.NEAR-1)) then close=true end
+        end
+    end
     if not fire then return end
     local actor,now=h.actor,GetTime()
     local here=actor:GetPosition()
     local lead=h.tinderLead
     if not lead or now-lead.seen>8 then lead={since=now,seen=now};h.tinderLead=lead end
     lead.seen=now
-    if lead.refused and now<lead.refused or now-lead.since>Tinder.PATIENCE then return end
-    if Tinder.Bare(here,Tinder.CLEAR-1)
-        or Tinder.Bare(here) and (fire.d>=6 or Tinder.Bare(fire.pos,Tinder.NEAR-1)) then
+    local reach=mobileRange(actor)
+    local mobile=reach>0 and TheWorld.state.isnight or false
+    if mobile~=lead.mobile or lead.night~=TheWorld.state.isnight then
+        lead.mobile,lead.night=mobile,TheWorld.state.isnight
+        lead.path,lead.refused=nil,nil
+    end
+    if lead.refused and now<lead.refused then return end
+    if not inside and now-lead.since>Tinder.PATIENCE then return end
+    if not close and Tinder.Bare(here) then
         lead.path,lead.since=nil,now
-        return
+        return nil,nil,true
     end
     if not lead.path or now-lead.at>4 then
-        lead.path,lead.at=Tinder.Route(actor) or Tinder.Route(actor,true),now
+        lead.path,lead.at=Tinder.Route(actor,false,reach) or Tinder.Route(actor,true,reach),now
         if not lead.path then
             lead.refused=now+Tinder.AGAIN
             print(string.format("[Wickerbot] TINDER no way to bare ground from %.1f,%.1f tinder=%d",here.x,here.z,tinder(here,Tinder.CLEAR)))
@@ -90,6 +137,6 @@ function Tinder.Lead(h,list)
     end
     while lead.path[2] and here:DistSq(lead.path[1])<1.5^2 do table.remove(lead.path,1) end
     if #lead.path==1 and here:DistSq(lead.path[1])<1 then lead.path=nil return end
-    return lead.path[1]
+    return lead.path[1],mobile
 end
 return Tinder

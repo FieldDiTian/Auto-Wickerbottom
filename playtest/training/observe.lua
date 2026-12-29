@@ -35,6 +35,58 @@ local totals, dusk, mind, shadowContacts
 local shardDark=0
 local observedOwner,pending,receipt
 local darkDamage=0
+-- Measurements belong to the offline observer. Record native results, never
+-- the planner's intention, and keep the clocks separate across shard changes.
+local wetBands={0,0,0}
+local function score(kind,v,extra)
+    print("[Training] SCORE "..json.encode({kind=kind,sim=GetTime(),tick=GetTick(),
+        guid=v and v.GUID,name=v and v.prefab,extra=extra}))
+end
+if rawget(_G,"WICKER_SV_HOME") and BufferedAction then
+    local perform=BufferedAction.Do
+    function BufferedAction:Do()
+        local actor,target,id=self.doer,self.target,self.action.id
+        if not actor or actor~=survivor.actor or not target then return perform(self) end
+        local crop=id=="PICK" and target:HasTag("farm_plant") and not target:HasTag("farm_plant_killjoy")
+        local picked=false
+        local function pickedBy(_,data) picked=data and data.picker==actor end
+        if crop then target:ListenForEvent("picked",pickedBy) end
+        local can=id=="FILL" and target.prefab and target.prefab:match("^pond") and self.invobject
+        local uses=can and can.components.finiteuses
+        local water=uses and uses:GetUses()
+        local pot=id=="COOK" and target.components.stewer
+        local ok,reason=perform(self)
+        if crop and target:IsValid() then target:RemoveEventCallback("picked",pickedBy) end
+        if ok then
+            if id=="PLANTSOIL" then score("plant",target)
+            elseif picked then score("harvest",target)
+            elseif water and can:IsValid() and uses:GetUses()>water then score("fill",target)
+            elseif pot and pot:IsCooking() then
+                -- The pot finishes before collection even if she is away.
+                local finished=pot.ondonecooking
+                pot.ondonecooking=function(inst)
+                    pot.ondonecooking=finished
+                    if finished then finished(inst) end
+                    if pot.product and pot.product~=pot.spoiledproduct then score("cook",inst,pot.product) end
+                end
+            end
+        end
+        return ok,reason
+    end
+    local Growable=require("components/growable")
+    local grow=Growable.DoGrowth
+    function Growable:DoGrowth(...)
+        local v=self.inst
+        local check=v:HasTag("farm_plant") and not v.is_oversized
+        local ok=grow(self,...)
+        if check and v.is_oversized then
+            local home=world.components.wicker_hearth:GetHome()
+            local range=require("wicker_home_range")
+            if home and range.Contains(home,v:GetPosition(),range.StorageRadius) then score("giant_crop",v) end
+        end
+        return ok
+    end
+end
 local defense,giant
 local function account(actor)
     defense,giant={},nil
@@ -59,6 +111,7 @@ local function account(actor)
     world:ListenForEvent("killed",function(_,data)
         local victim=data and data.victim
         contact(victim,true)
+        if actor==watched and victim then score("kill",victim,victim:HasTag("epic")) end
         if actor==watched and victim and victim==giant then
             local home=world.components.wicker_hearth:GetHome()
             if home and require("wicker_raid").Outside({home=home},victim:GetPosition()) then
@@ -66,9 +119,17 @@ local function account(actor)
             end
         end
     end,actor)
+    local fed
+    world:ListenForEvent("oneat",function(_,data)
+        if actor==watched and fed==GetTick() then
+            score("eat",data and data.food)
+            fed=nil
+        end
+    end,actor)
     world:ListenForEvent("hungerdelta", function(_, data)
         if actor~=watched then return end
         local d=data.delta
+        if d>0 then fed=GetTick() end
         totals.ate=totals.ate+math.max(0,d)
         totals.spent=totals.spent+math.max(0,-d)
     end,actor)
@@ -222,6 +283,11 @@ local function observeDamage(owner)
     local hit
     local function record(loss)
         if loss>0 then
+            if darkDamage==0 then
+                local p=owner:GetPosition()
+                print("[Training] DARK_HARM "..json.encode({cause="darkness",day=world.state.cycles+1,
+                    sim=GetTime(),x=p.x,z=p.z,name=owner.prefab,loss=loss}))
+            end
             darkDamage=darkDamage+loss
             print("[Training] DARK_DAMAGE "..tostring(darkDamage))
             pending=nil
@@ -318,6 +384,11 @@ world:DoPeriodicTask(FRAMES,function()
     local owner=survivor.actor
     if owner and owner:IsValid() and not owner:HasTag("playerghost") then
         local lit=owner:IsInLight()
+        local wet=owner.components.moisture and owner.components.moisture:GetMoisture()
+        if wet and wet>0 then
+            local band=wet<=30 and 1 or wet<=50 and 2 or 3
+            wetBands[band]=wetBands[band]+FRAMES
+        end
         if owner~=observedOwner then
             local travel=world.components.wicker_shard_travel
             darkEdge={epoch=travel and travel.epoch,head=0,tail=0,lit=false}
@@ -577,6 +648,8 @@ sample=function()
     row.maxDarkFrames=maxDarkFrames
     row.darkEdge=darkEdge
     row.shardDarkDamage=darkDamage
+    row.wetBands=wetBands
+    if rawget(_G,"WICKER_SV_HOME") then row.home=WICKER_SV_HOME() end
     if actor and actor==observedOwner then row.arrivalLight=receipt end
     if rawget(_G,"WICKER_EXISTING_HOME") or underground then row.spoiledBulbs=spoiled end
     if actor then
@@ -598,7 +671,7 @@ sample=function()
         end
         row.developmentPermissions=survivor._developmentTest and not survivor._scriptedHolder and row.clients==0
         if not actor:HasTag("playerghost") then row.stock=stocks(actor) end
-        if rawget(_G,"WICKER_SV_HOME") then row.home=WICKER_SV_HOME() end
+        row.maximum={hp=actor.components.health.maxhealth,hunger=actor.components.hunger.max,sanity=actor.components.sanity.max}
         if rawget(_G,"WICKER_EXISTING_HOME") or row.lightTrip then
             row.invincible=actor.components.health.invincible==true
             row.directed=survivor.playerOrder~=nil or survivor.moveOrder~=nil

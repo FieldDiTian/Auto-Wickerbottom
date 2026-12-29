@@ -183,6 +183,26 @@ function Trade.FoodCage(h,home)
     return h.foodCage
 end
 
+-- A withdrawal changes the kitchen signature. Revalidate the live offer
+-- before that change can retire the exchange and send the meat back.
+function Trade.AfterWithdrawal(h,s,record)
+    local step=record and not record.wait and record.last
+    local plan=s.mealExchange
+    if not step or not plan or s.need~="hunger" or s.hounds or s.playerOrder or s.moveOrder
+        or s.commandVeto or s.tradeActive or not record.origin or record.origin.source~="survival" then return end
+    local valid={}
+    for _,v in ipairs(plan.variants) do
+        if v.carried and step.action=="WITHDRAW_"..v.item.prefab then
+            valid[#valid+1]=v
+        end
+    end
+    if #valid==0 or require("wicker_meals").ReadyServings(h)>h:reserved("preparedfood") then return end
+    local nextOffer={}
+    for k,v in pairs(valid[1]) do nextOffer[k]=v end
+    nextOffer.variants=valid
+    return nextOffer
+end
+
 function Trade.FoodExchange(h,s)
     local retry=TheWorld.components.wicker_survivor.exchangeRetry
     if retry and (retry.bird_trade or 0)>time() then return end

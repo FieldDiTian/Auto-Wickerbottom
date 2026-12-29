@@ -259,12 +259,49 @@ end
 
 -- If both pairs are available, the higher waterproofness of an eyebrella
 -- alone is not a reason to spend its durability in place of a regular umbrella.
+do
+    reset(false)
+    local old,other=item("umbrella"),item("eyebrellahat")
+    old.components.fueled={maxfuel=100,fueltype="USAGE",GetPercent=function() return .02 end}
+    local kind,chosen=plan()
+    assert(kind=="equip" and chosen==other,"never request an umbrella the equip action refuses")
+    old.components.fueled.GetPercent=function() return .5 end
+    assert(select(2,plan())==old,"a mended umbrella is usable immediately")
+end
 reset(false)
 eye, umbrella = item("eyebrellahat"), item("umbrella")
 step(umbrella)
 assert(inv.equipslots.hands == umbrella)
 local k, v = plan()
 assert(v ~= eye, "ordinary umbrella should remain the preferred daylight cover")
+
+do
+    slots.strawhat,slots.winterhat,waterproof.strawhat="head","head",.2
+    SEASONS={WINTER="winter",SUMMER="summer"}
+    reset(false)
+    local warm=item("winterhat",true)
+    warm.components.insulator={IsType=yes,GetInsulation=function() return 120 end}
+    local hand=item("umbrella",true)
+    local straw=item("strawhat")
+    straw.components.inventoryitem.owner=store
+    assert(not nearHome(),"keep insulation while cold")
+    actor.components.temperature.GetCurrent=function() return 35 end
+    local action,piece=nearHome()
+    assert(action=="fetch" and piece==straw and Rain.Work(house,action,piece,Dark.Portable))
+    assert(settle())
+    queue(straw)
+    night(true)
+    assert(not settle(),"do not take a daylight loadout into darkness")
+    night(false)
+    step(straw)
+    assert(inv.equipslots.hands==hand and inv:GetWaterproofness()>=1 and not nearHome())
+    equip(warm)
+    house.rewarming=true
+    assert(not nearHome(),"finish rewarming before changing insulation")
+    house.rewarming=nil
+    reserves.strawhat=1
+    assert(not nearHome(),"keep reserved equipment for its owner")
+end
 
 reset(true)
 fire=firepit(15)
@@ -285,6 +322,16 @@ assert(k ~= "fetch" and v ~= eye and v ~= theirs, "do not spend a team's last re
 reserves.eyebrellahat = 0
 k, v = nearHome()
 assert(k == "fetch" and v == eye, "the spare from home is available if no umbrella can be used")
+do
+    local accepts=inv.CanAcceptCount
+    inv.CanAcceptCount=function() return 0 end
+    house.needRoom=yes
+    assert(nearHome()=="fetch","a full resident can request room for a usable spare")
+    reserves.eyebrellahat=1
+    assert(nearHome()~="fetch","full packs do not bypass reservations")
+    reserves.eyebrellahat=0
+    inv.CanAcceptCount,house.needRoom=accepts,nil
+end
 assert(Rain.Work(house, k, v, Dark.Portable))
 reserves.eyebrellahat = 1
 assert(not settle(), "a new reservation before opening the chest protects the last spare")
@@ -308,6 +355,17 @@ reset(true)
 torch, umbrella = item("torch", true), item("umbrella")
 fire = firepit(0)
 assert(Dark.AtRainRefuge(actor))
+do
+    local control=require("wicker_light_control")
+    queue(umbrella)
+    control.Request(actor,nil,Vector3(12,0,0))
+    assert(not settle() and Lights.Active(actor,torch),"a newly accepted route needs its hand light")
+    assert(not plan() and house.rainObservation.cover==umbrella,"carry the umbrella until the lit destination")
+    assert(not house:inventoryAction(umbrella,ACTIONS.EQUIP,yes,"EQUIP_RAIN_GEAR"),
+        "the furnace at departure cannot replace the torch on the road")
+    control.Request(actor,nil,here)
+    assert(not control.Walking(actor) and Rain.CanRetireLight(actor))
+end
 assert(not house:inventoryAction(umbrella, ACTIONS.EQUIP, yes, "UNRELATED_TOOL_ACTION"),
     "generic tool changes still preserve the only portable light")
 queue(umbrella)
@@ -491,6 +549,22 @@ homeUmbrella=item("umbrella");homeUmbrella.components.inventoryitem.owner=store
 k,v=nearHome();assert(k=="fetch" and Rain.Work(house,k,v,Dark.Portable))
 given=item("eyebrellahat")
 assert(not settle() and nearHome()=="equip","a suitable gift even of a different prefab cancels the chest trip")
+do
+    reset(false)
+    local spare=item("eyebrellahat")
+    spare.components.inventoryitem.owner=store
+    k,v=nearHome();assert(k=="fetch" and v==spare and Rain.Work(house,k,v,Dark.Portable))
+    local other=rainyGround("eyebrellahat")
+    assert(nearHome()=="pickup","a new search would prefer the loose hat")
+    assert(settle() and spare.components.inventoryitem.owner==actor and not other.components.inventoryitem.owner,
+        "a second equivalent source cannot interrupt a valid withdrawal")
+    reset(false)
+    spare=item("eyebrellahat");spare.components.inventoryitem.owner=store
+    k,v=nearHome();assert(k=="fetch" and Rain.Work(house,k,v,Dark.Portable))
+    TheWorld.state.israining=false
+    assert(not settle(),"dry weather cancels the rain errand")
+    TheWorld.state.israining=true
+end
 reset(false)
 local previousRecipe=GetValidRecipe
 GetValidRecipe=function(name)return name=="umbrella" and {name=name,ingredients={}} or nil end
@@ -501,6 +575,23 @@ K.Plan=yes;local validBuild
 K.Craft=function(_,_,_,check)validBuild=check;return check() end
 k,v=Rain.Plan(house,nil,Dark.Portable,yes)
 assert(k=="craft" and Rain.Work(house,k,v,Dark.Portable) and validBuild())
+do
+    local old,has,round,mod=GetValidRecipe,inv.Has,RoundBiasedUp,actor.components.builder.ingredientmod
+    local recipe={name="grass_umbrella",ingredients={{type="twigs",amount=4},{type="cutgrass",amount=3},{type="petals",amount=6}}}
+    GetValidRecipe=function(name)
+        if name=="grass_umbrella" then return recipe end
+        if name=="torch" then return {ingredients={{type="cutgrass",amount=2},{type="twigs",amount=2}}} end
+    end
+    RoundBiasedUp=math.ceil
+    actor.components.builder.ingredientmod=1
+    local grass=4
+    inv.Has=function(_,name,n) return n<=(name=="cutgrass" and grass or 6) end
+    assert(Rain.Plan(house,nil,Dark.Portable,yes)~="craft","keep emergency light ingredients")
+    grass=5
+    local job,cover=Rain.Plan(house,nil,Dark.Portable,yes)
+    assert(job=="craft" and cover=="grass_umbrella" and not validBuild(),"petals replace missing pig skin and silk")
+    GetValidRecipe,inv.Has,RoundBiasedUp,actor.components.builder.ingredientmod=old,has,round,mod
+end
 given=item("eyebrellahat")
 assert(not validBuild(),"a queued umbrella build must yield to the actual received head cover")
 K.Plan,K.Craft,GetValidRecipe=previousPlan,previousCraft,previousRecipe

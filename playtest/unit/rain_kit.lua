@@ -22,6 +22,14 @@ assert(not K.Spares(h,"silk",6),"twelve silk are not two top hats")
 stock.silk=14;assert(K.Spares(h,"silk",6))
 stock.silk=6;mind=.1;assert(K.Spares(h,"silk",6),"a failing mind comes first");mind=.6
 items={umbrella(.3)};assert(K.State(h).trip,"half worn and nothing to mend it with")
+TheWorld.state.isspring=true
+stock.pigskin=1
+assert(not K.Spares(h,"pigskin",1,true),"goggles must leave a replacement when silk runs short")
+assert(K.Spares(h,"pigskin",1),"the reservation does not block raid gear")
+mind=.1;assert(K.Spares(h,"pigskin",1,true));mind=.6
+stock.silk=8
+assert(K.Spares(h,"pigskin",1,true),"enough silk to mend the umbrella")
+TheWorld.state.isspring=nil
 items={umbrella(.02)};stock={silk=10,houndstooth=2,pigskin=0}
 st=K.State(h);assert(not st.cover and st.name=="umbrella" and st.silk==10 and st.goal=="sewing_kit" and st.needs.pigskin==1)
 assert(K.Owns(h,"umbrella")==false,"worn out is not owned")

@@ -33,7 +33,7 @@ Keep.Register(function(name,fn) hooks[name]=fn end)
 local ring={IsValid=function() return true end,IsInLimbo=function() return false end,
     Transform={GetWorldPosition=function() return -20,0,0 end}}
 hooks.deerclopseyeball_sentryward_fx(ring)
-assert(Keep.ProtectsPlant(pt(-16,0)))
+assert(not Keep.ProtectsPlant(pt(-16,0)),"the extra walking margin is not a player mark")
 assert(Keep.Contains(pt(-17,0)) and not Keep.Contains(pt(-15,0)))
 assert(Keep.Blocks(pt(-30,0),pt(-10,0)) and not Keep.Blocks(pt(-30,10),pt(-10,10)))
 local z=Keep.At(pt(-20,1))
@@ -43,7 +43,11 @@ assert(not Keep.Contains(pt(-20,0)),"a removed ring stops counting")
 local tower={IsValid=function()return true end,IsInLimbo=ring.IsInLimbo,
     GetPosition=function()return {DistSq=function(_,p)return p.x^2+p.z^2 end} end}
 hooks.deerclopseyeball_sentryward(tower)
-assert(Keep.ProtectsPlant(pt(4,0)) and not Keep.ProtectsPlant(pt(4.1,0)) and not Keep.Contains(pt(0,0)))
+assert(not Keep.IceAt(pt(1,0)) and not Keep.ProtectsPlant(pt(1,0)),"an empty tower is not a ward")
+tower.ice={_radius=3.5,IsValid=tower.IsValid}
+assert(Keep.IceAt(pt(3.5,0))==tower and not Keep.IceAt(pt(3.6,0)))
+tower.ice._radius=1
+assert(not Keep.IceAt(pt(1.5,0)),"the expanding ice circle has not reached this plant")
 tower.IsValid=function()return false end
 assert(not Keep.ProtectsPlant(pt(0,0)))
 

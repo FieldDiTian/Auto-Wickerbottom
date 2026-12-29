@@ -42,7 +42,11 @@ local function yardIntruder(v)
     local o=hearth and hearth.origin
     if not o then return false end
     local x,_,z=v.Transform:GetWorldPosition()
-    return (x-o.x)^2+(z-o.z)^2<=28^2
+    -- A hound in a registered plot stayed motionless through twelve
+    -- days of farm work until a wildfire selected it. The camera still
+    -- limits wake-up, and the roads between separate plots stay wild.
+    local range=require("wicker_home_range")
+    return (x-o.x)^2+(z-o.z)^2<=range.StorageRadius^2 or range.InExtension({x=x,z=z})
 end
 
 -- An entity takes over the state of the one it is attached to and keeps it.

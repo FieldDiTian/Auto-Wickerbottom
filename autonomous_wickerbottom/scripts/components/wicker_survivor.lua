@@ -79,7 +79,6 @@ function Survivor:Record(event,task,reason,observation)
         entry.elapsed=((entry.at.day-task.start.day)+(entry.at.time-task.start.time))*TUNING.TOTAL_DAY_TIME
     end
     local m=self.machine
-    if m and event=="interrupted" then m.interruptedBy=reason end
     -- What the actuator or the worker's checks added about this event. Kept
     -- out of the saved history and of the reason other modules compare.
     -- Taking a task up again says nothing about why it stops: the note stays

@@ -139,10 +139,10 @@ function Response.Observe(s,raid,threat)
     local q
     -- A distant wild animal encountered on a supply trip is not an incoming raid.
     local incoming=raid and (raid.deadline or raid.home and raid.boss and
-        -- Seen coming from 73 off, a Deerclops was no raid until it was 40 from the
-        -- hearth. She kept clear of it for a minute, armed and whole, and it
-        -- had four boxes before her first blow (SV1).
-        raid.boss:GetPosition():Dist(raid.home)<=(raid.kind=="deerclops" and require("wicker_raid").INBOUND or PLAYER_CAMERA_SEE_DISTANCE) or
+        -- A returning giant seen by the home scan must not trigger a
+        -- retreat while the response waits for a smaller radius.
+        (raid.approachingHome or raid.boss:GetPosition():Dist(raid.home)<=
+            (raid.kind=="deerclops" and require("wicker_raid").INBOUND or require("wicker_raid").HOME_SIGHT)) or
         raid.boss and raid.boss.components.combat and raid.boss.components.combat.target==s.actor or
         s._raidQuestions and s._raidQuestions[raid.kind])
     for _,kind in ipairs(giants) do
@@ -577,7 +577,9 @@ function Response.Prepare(h,plan)
         local state=TheWorld.state
         local distance=actor:GetPosition():Dist(plan.home)
         if distance>range or not current(s,plan) then return false end
-        local left=plan.deadline-(state.cycles+state.time)*TUNING.TOTAL_DAY_TIME
+        local now=(state.cycles+state.time)*TUNING.TOTAL_DAY_TIME
+        if plan.leaveBy and now>=plan.leaveBy then return false end
+        local left=plan.deadline-now
         -- A paid fire still needs a lit walk and the native build. Let
         -- the shorter deadline end optional packing, including a pending
         -- withdrawal. A light that reaches dawn imposes no extra limit.
@@ -646,10 +648,11 @@ function Response.Prepare(h,plan)
         end
         return false
     end
-    if q.packed then return false end
-    if not enoughTime() then return false end
+    local fire=not q.kit and Response.FireAllowed(s)
+    if (q.packed and not fire) or not enoughTime() then return false end
     h:scan(plan.home)
-    if Response.FireAllowed(s) and require("wicker_survival").RaidKit(h,plan,enoughTime) then return true end
+    if fire and require("wicker_survival").RaidKit(h,plan,enoughTime) then return true end
+    if q.packed then return false end
     local gear=require("wicker_village_gear")
     local impact=plan.kind=="deerclops" and TUNING.DEERCLOPS_DAMAGE*TUNING.DEERCLOPS_DAMAGE_PLAYER_PERCENT
     local function score(h,item) return raidWeapon(h,item,plan.boss,not impact) end
@@ -1153,12 +1156,29 @@ function Response.Draw(h,plan)
         end
     else
         if TheWorld.state.isnight and not striking and Response.Glow(a)==nil and require("wicker_survival").TravelLight(h) then return true end
-        if not clear(there) then
-            if here:Dist(there)<=v:GetPhysicsRadius(0) then return end
-            local edge=there+(here-there):GetNormalized()*(radius+v:GetPhysicsRadius(0))
-            if clear(edge) and here:Dist(edge)>a:GetPhysicsRadius(0) then
+        -- The centre can be blocked while the near side is in reach.
+        -- Check where the native ATTACK actually stops. If the line fails,
+        -- try a short flank without backing out of contact toward the post.
+        local combat=a.components.combat
+        local body=v:GetPhysicsRadius(0)
+        local reach=combat and combat.CalcAttackRangeSq and math.sqrt(combat:CalcAttackRangeSq(v)) or 0
+        local offset=math.max(0,math.min(gap,reach-.25))
+        local side=(here-there):GetNormalized()
+        local contact=offset>0 and there+side*offset or there
+        if not clear(contact) then
+            if gap<=body then return end
+            local edge=there+side*math.min(radius+body,gap)
+            if here:Dist(edge)>a:GetPhysicsRadius(0) and clear(edge) then
                 point=edge
-            else
+            elseif offset>body and gap<=radius+body+Response.DRAW_REACH then
+                for _,degrees in ipairs({30,-30,60,-60}) do
+                    local r=math.rad(degrees)
+                    local dx,dz=offset*math.cos(r),offset*math.sin(r)
+                    local flank=Vector3(there.x+side.x*dx-side.z*dz,0,there.z+side.z*dx+side.x*dz)
+                    if here:Dist(flank)>a:GetPhysicsRadius(0) and clear(flank) then point=flank;break end
+                end
+            end
+            if not point then
                 local path=field.FieldRoute(a,here,edge,TheWorld.state.isnight and unlitTrip(a))
                 point=path and path[1]
                 if not point or not clear(point) then
@@ -1294,6 +1314,17 @@ local function approach(h,v,plan,valid)
         point=path and path[1]
     end
     if not point or not outside(plan,point) or not covered(point) then return false end
+    -- Only an optional chase may wait. Never delay a dodge or a draw
+    -- away from the home. Account for losing the post's warmth en route.
+    if plan.home and v.prefab=="deerclops" and v.components.combat.target~=a
+        and point:Dist(plan.home)>24 and require("wicker_cold_season")() then
+        local speed=math.max(1,a.components.locomotor:GetRunSpeed())
+        local out=math.ceil(here:Dist(point)/speed)
+        local t=a.components.temperature
+        local rate=TUNING.SEG_TIME/(TUNING.SEG_TIME+t:GetInsulation())
+        local back=require("wicker_wetcold").BackSeconds(a,point,plan.home,speed,out)
+        if t:GetCurrent()-rate*out<math.max(8,3+rate*back) then return false end
+    end
     local act=BufferedAction(a,nil,ACTIONS.WALKTO,nil,point)
     act.wickerStep="APPROACH_RAIDER"
     act.wickerDuelTarget=v

@@ -13,12 +13,12 @@ local preservedFood=Inventory.PreservedFood
 local storageRoute=Inventory.StorageRoute
 local accessCost=Inventory.AccessCost
 local Ground=require("wicker_ground_storage")
-local function destination(h,item,count,options)
+local function destination(h,item,count,options,access)
     -- Gear lies in piles by the hearth, except what a summer wildfire could
     -- start on. A watering can went down to free a slot and was picked up again
     -- as tinder, 291 times over (SV1, winter day 269).
     if Ground.Wants(item) and not (TheWorld.state and TheWorld.state.issummer and item.components.burnable) then return end
-    return Inventory.Destination(h,item,count,nil,options)
+    return Inventory.Destination(h,item,count,nil,options,access)
 end
 
 local function tidyable(item,stored)
@@ -27,11 +27,24 @@ local function tidyable(item,stored)
     return c.stackable~=nil or preservedFood(item) or stored[item.prefab]==true
 end
 
+local function kitchenBatch(mode)
+    if type(mode)=="table" and require("robot/kitchen").CanUnload(mode) then return mode end
+end
+
 local function candidates(h,known,mode)
     local rows=locations(h)
-    protect(h,rows)
+    local bill=type(mode)=="table" and mode.recipeParts or nil
+    protect(h,rows,bill)
     local incoming=capacity(h)
-    local pressure=incoming~=nil or Storage.FreeSlots(h.actor)==0
+    local batch=kitchenBatch(mode)
+    local neededForWork={}
+    local pressure=batch~=nil or bill~=nil or incoming~=nil or Storage.FreeSlots(h.actor)==0
+    if not (incoming or batch or bill) then
+        for id,n in pairs(h.fieldDoses or {}) do neededForWork[id]=n end
+        if h.fetched and mode~="collect" then
+            require("wicker_stock").ForUnfinishedWork(h,neededForWork,pressure)
+        end
+    end
     local hearth=TheWorld.components.wicker_hearth
     local commitments=require("robot/field").SeedDemand(hearth and hearth.farmPlans,TheWorld.state and TheWorld.state.season)
     local state=TheWorld.components.wicker_survivor
@@ -79,8 +92,14 @@ local function candidates(h,known,mode)
         -- Tidying puts away whatever is beyond what she keeps, also the rest
         -- of a stack she keeps part of (4 twigs for torches, the other 15 go).
         local tidied=tidy and r.n>r.keep and (tidyable(item,stored) or duplicate)
-        -- Fertilizer carried for barren home plants is kept for them.
-        if (h.fertilizerNeed or 0)>0 and FERTILIZER[r.id] then r.keep=r.n end
+        -- This limits routine unloading only. A dose can still be spent
+        -- on an alarm, and an actual slot request can evict it.
+        if (h.fertilizerNeed or 0)>0 and FERTILIZER[r.id] then
+            r.keep=r.n
+        elseif (neededForWork[r.id] or 0)>0 then
+            r.keep=math.max(r.keep,math.min(r.n,neededForWork[r.id]))
+            neededForWork[r.id]=neededForWork[r.id]-r.n
+        end
         local needed=commitments[r.id] or 0
         if needed>0 and not incoming then
             r.keep=math.max(r.keep,math.min(needed,r.n))
@@ -98,6 +117,18 @@ local function candidates(h,known,mode)
             r.rank=(pressure and r.canFree and 10 or 0)+(knownStock and 3 or duplicate and 2 or tidied and 1 or 0)
             keep[#keep+1]=r
         end
+    end
+    if batch or bill then
+        -- Recheck at the lid and after each transfer. A partly filled
+        -- recipe must keep its ingredients, even across interruptions.
+        local surplus={}
+        if batch and h.cookJob==batch or bill and Storage.FreeSlots(h.actor)<mode.slots and mode.needed() then
+            local parts=bill or batch.total
+            for _,r in ipairs(keep) do
+                if r.canFree and not parts[r.id] then surplus[#surplus+1]=r end
+            end
+        end
+        keep=surplus
     end
     -- The Guide's collect order: only what she picked up at the mark,
     -- h.collectWant[prefab] units of each, whatever she would keep otherwise.
@@ -132,11 +163,13 @@ end
 
 function Storage.Plan(h,known,mode,choices)
     local rows,pressure,stagingStone,haul,all,incoming=candidates(h,known,mode)
+    -- One result per box for this scan only. Recheck at dispatch and in flight.
+    local access=TheWorld.state and (TheWorld.state.isnight or TheWorld.state.isdusk) and {} or nil
     local partial,produce,first,loose
     for _,r in ipairs(rows) do
         local count=r.n-r.keep
         local destinations=choices and {}
-        local best,bestCount,sum,rank=destination(h,r.item,count,destinations)
+        local best,bestCount,sum,rank=destination(h,r.item,count,destinations,access)
         if best then
             -- preserve: carried harvest food that a salt box or fridge will
             -- keep fresh. harvest: produce picked at home or in the field.
@@ -179,14 +212,17 @@ function Storage.Plan(h,known,mode,choices)
             else
                 first=first or plan
             end
-        elseif not loose and h.materialHome and Ground.Wants(r.item) and r.keep==0 then
+        -- Shelving a tool keeps it in shared stock. A ground pile
+        -- removes it from the bill just like an ordinary DROP.
+        elseif not loose and h.materialHome and Ground.Wants(r.item) and r.keep==0
+            and require("robot/resource_spend").Available(h,r.id,1) then
             loose={point=h.materialHome,item=r.item,ground=true,slot=r.slot,source=r.src,count=count,
                 freesSlot=r.canFree,makesRoom=r.canFree,haul=haul,tidy=mode=="tidy" or nil,
                 distance=math.sqrt(h.actor:GetPosition():DistSq(h.materialHome))}
         end
     end
     local choice=pressure and (first or loose or partial) or partial or produce or first or loose
-    if choice or mode=="collect" or not h.materialHome or not (pressure or mode=="tidy") then return choice end
+    if choice or kitchenBatch(mode) or type(mode)=="table" and mode.recipeParts or mode=="collect" or not h.materialHome or not (pressure or mode=="tidy") then return choice end
     -- Books never enter an ordinary chest or the equipment pile. Return
     -- unused copies through the same native shelf checks as a used loan.
     return require("wicker_book_shelf").Tidy(h,all,incoming)
@@ -276,6 +312,19 @@ end
 -- fruit each picked it up again at once, and the meal never came (SV1).
 local PUT_DOWN=120
 local function putDown(h,v) if h.retry then h.retry[v]=GetTime()+PUT_DOWN end end
+local function canRelease(h,v)
+    local stack=v.components.stackable
+    if stack and stack.forcedropsingle and units(v)>1 then return false end
+    return require("robot/resource_spend").Available(h,v.prefab,units(v))
+end
+
+local function releaseSlot(h,v,needed,label)
+    local sent=h:point(h.actor:GetPosition(),v,ACTIONS.DROP,function() return v:IsValid() and needed() end,
+        function() return not v:IsValid() or v.components.inventoryitem:GetGrandOwner()~=h.actor end,label,true)
+    if sent then putDown(h,v) end
+    return sent
+end
+
 function Storage.Jettison(h,slots)
     local actor=h.actor
     local inv=actor.components.inventory
@@ -287,12 +336,10 @@ function Storage.Jettison(h,slots)
     local parts=toolParts(actor,h)
     for _,v in pairs(inv.itemslots or {}) do
         local n=not parts[v.prefab] and (h:reserved(v.prefab)==0 and JUNK[v.prefab] or desperate and (SPARE[v.prefab] or material(actor,v)))
-        if n and not v.components.inventoryitem.islockedinslot and (not rank or n<rank) then worst,rank=v,n end
+        if n and not v.components.inventoryitem.islockedinslot and (not rank or n<rank) and canRelease(h,v) then worst,rank=v,n end
     end
     if not worst then return false end
-    putDown(h,worst)
-    return h:point(actor:GetPosition(),worst,ACTIONS.DROP,function() return worst:IsValid() and tight() end,
-        function() return not worst:IsValid() or worst.components.inventoryitem:GetGrandOwner()~=actor end,"DROP_JUNK")
+    return releaseSlot(h,worst,tight,"DROP_JUNK")
 end
 
 -- Three weapons, two suits, three hats and the garden tools, each held for its
@@ -307,9 +354,8 @@ local TONIGHT={minifan=1,deserthat=1,goggleshat=1,strawhat=1,watermelonhat=1,wat
 -- and stacks may lie by the hearth. Arms, suits and a fire's makings stay.
 local KEEP={log=true,cutgrass=true,twigs=true,boards=true,healingsalve=true,bandage=true}
 -- So do the parts of what is being made: `parts` names them.
-local function forArms(h,v,parts)
+local function forArms(h,v)
     local c=v.components
-    if type(parts)=="table" and parts[v.prefab] then return end
     if not c.stackable or c.equippable or c.healer or c.container or KEEP[v.prefab] then return end
     return 20+(c.edible and 5 or 0)+(h:reserved(v.prefab)>0 and 10 or 0)
 end
@@ -321,19 +367,28 @@ function Storage.ShedGear(h,needed,what,slots,arming,keep)
     if not h.point or not inv.IsFull or not tight() or not needed() then return false end
     local arms,suits,helms,torches={},{},{},{}
     local worst,rank
-    local function offer(v,n) if not rank or n<rank then worst,rank=v,n end end
+    local function offer(v,n) if (not rank or n<rank) and canRelease(h,v) then worst,rank=v,n end end
     local parts=toolParts(actor,h)
+    local load=Storage.FlingerLoad(h)
+    local can=TheWorld.state.issummer and h.fireCan
     for _,v in pairs(inv.itemslots or {}) do
         local c=v.components
-        if not c.inventoryitem.islockedinslot and not v:HasTag("irreplaceable") and not (keep and keep[v.prefab]) then
+        if v~=can and not (load and load.name==v.prefab) and not c.inventoryitem.islockedinslot
+            and not v:HasTag("irreplaceable") and not (keep and keep[v.prefab])
+            and not (type(arming)=="table" and arming[v.prefab]) then
             local junk=not parts[v.prefab] and h:reserved(v.prefab)==0 and JUNK[v.prefab]
             if junk then offer(v,junk/10) end
             if v.prefab=="torch" then torches[#torches+1]=v end
-            if arming and forArms(h,v,arming) then offer(v,forArms(h,v,arming)) end
+            if arming then
+                local priority=forArms(h,v)
+                if priority then offer(v,priority) end
+            end
             local n=TONIGHT[v.prefab] or (c.oar or v.prefab:find("^handpillow_")) and 2
             local eyes=v:HasTag("goggles") and (require("wicker_season_gear").InStorm(actor) or require("wicker_season_gear").StormAbout())
             if n and not eyes and not (n==1 and TheWorld.state.issummer) then offer(v,5+n)
-            elseif c.weapon and not c.tool and not c.fueled and not c.stackable and c.equippable then arms[#arms+1]=v
+            elseif c.weapon and not c.tool and not c.fueled and not c.stackable and c.equippable
+                and not v:HasTag("rangedweapon") and (c.equippable.walkspeedmult or 1)<=1 then
+                arms[#arms+1]=v
             elseif c.armor and c.equippable then
                 local pile=c.equippable.equipslot==EQUIPSLOTS.HEAD and helms or suits
                 pile[#pile+1]=v
@@ -353,30 +408,42 @@ function Storage.ShedGear(h,needed,what,slots,arming,keep)
         if #torches>2 then offer(torches[1],18) end
         spare(helms,function(v) return v.components.armor.condition or 0 end,19)
     else
-    spare(arms,function(v) return type(v.components.weapon.damage)=="number" and v.components.weapon.damage or 0 end,11)
+    -- Raid preparation immediately replaces a lost sidearm from the same
+    -- flint. Rank carried weapons by what can actually serve in that role.
+    spare(arms,function(v)
+        if h.materialHome then return require("wicker_village_gear").Sidearm(h,v) or 0 end
+        return type(v.components.weapon.damage)=="number" and v.components.weapon.damage or 0
+    end,11)
     spare(suits,function(v) return v.components.armor.condition or 0 end,12)
     spare(helms,function(v) return v.components.armor.condition or 0 end,12)
     end
     if not worst then return false end
     print(string.format("[Wickerbot] SHED_GEAR %s for %s",worst.prefab,what or "light"))
-    putDown(h,worst)
-    return h:point(actor:GetPosition(),worst,ACTIONS.DROP,function() return worst:IsValid() and tight() and needed() end,
-        function() return not worst:IsValid() or worst.components.inventoryitem:GetGrandOwner()~=actor end,"SHED_GEAR")
+    return releaseSlot(h,worst,function() return tight() and needed() end,"SHED_GEAR")
 end
 
 -- With a full pack the game leaves the last pickup on the cursor. It then
 -- rejects every action that uses a held tool, without giving a reason. Put the
 -- item away before the next action, trading the worst junk stack for it.
-function Storage.ClearCursor(actor,using)
+function Storage.ClearCursor(actor,using,h)
     local inv=actor.components.inventory
     local item=inv and inv.GetActiveItem and inv:GetActiveItem()
     if not item or item==using then return false end
     local dropped
-    if inv.IsFull and inv:IsFull() and not JUNK[item.prefab] then
+    if inv.IsFull and inv:IsFull() and not JUNK[item.prefab]
+        and (not inv.CanAcceptCount or inv:CanAcceptCount(item)<units(item)) then
+        -- The cursor held tomato seeds. Dropping all nine rocks from a
+        -- mining trip made the thermal stone impossible to build again.
+        local due=h and h.resourcePlanFacts and h.resourcePlanFacts.due
+        local function spare(v)
+            if not h then return true end
+            local hold=(due and due[v.prefab] or 0)+h:reserved(v.prefab)
+            return hold<=0 or (h:counts()[v.prefab] or 0)-units(v)>=hold
+        end
         local worst,rank
         for _,v in pairs(inv.itemslots or {}) do
             local n=JUNK[v.prefab]
-            if n and v~=using and not v.components.inventoryitem.islockedinslot and (not rank or n<rank) then worst,rank=v,n end
+            if n and v~=using and not v.components.inventoryitem.islockedinslot and (not rank or n<rank) and spare(v) then worst,rank=v,n end
         end
         if worst then dropped=worst.prefab;inv:DropItem(worst,true) end
     end
@@ -395,7 +462,7 @@ function Storage.Deposit(h,known,mode)
         if status=="budget" then return "continue" end
     end
     if not plan then
-        if Storage.Jettison(h) then return true end
+        if not kitchenBatch(mode) and not (type(mode)=="table" and mode.recipeParts) and Storage.Jettison(h) then return true end
         return false,"no shared storage can accept pack surplus",8,"storage"
     end
     local item,store,src,slot=plan.item,plan.entity,plan.source,plan.slot
@@ -411,7 +478,7 @@ function Storage.Deposit(h,known,mode)
                 if r.item==item then return r.keep==0 end
             end
             return false
-        end)
+        end,type(mode)=="table" and mode.recipeParts~=nil)
     end
     local id=item.prefab
     local model=TheWorld.components.wicker_experience

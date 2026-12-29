@@ -128,6 +128,14 @@ local function match(remaining,r)
     return gain,waste
 end
 
+local function doseCount(r,missing)
+    local need=0
+    for i=1,3 do
+        if r.nutrients[i]>0 and missing[i]>0 then need=math.max(need,math.ceil(missing[i]/r.nutrients[i])) end
+    end
+    return need
+end
+
 function Nutrients.Best(h,tile,crops,rows)
     local missing=Nutrients.Shortfall(tile,crops)
     if not nonempty(missing) then return nil,false end
@@ -143,7 +151,7 @@ function Nutrients.Best(h,tile,crops,rows)
             best,bestGain,bestWaste=r,gain,waste
         end
     end
-    return best,true
+    return best,true,best and best.held and doseCount(best,missing) or nil
 end
 
 -- Doses of one fertilizer that the listed beds still lack. One trip to the
@@ -152,11 +160,7 @@ local function doses(r,plots)
     local n=0
     for _,plot in ipairs(plots) do
         local missing=Nutrients.Shortfall(plot.tile,plot.crops)
-        local need=0
-        for i=1,3 do
-            if r.nutrients[i]>0 and missing[i]>0 then need=math.max(need,math.ceil(missing[i]/r.nutrients[i])) end
-        end
-        n=n+need
+        n=n+doseCount(r,missing)
     end
     return n
 end

@@ -16,7 +16,7 @@ end
 
 -- Resolve the actual chest slot again after walking. Auto Stack may have merged
 -- two stacks and another player may have taken some or all of the original.
-local function withdrawMany(house,store,requests,valid)
+local function withdrawMany(house,store,requests,valid,reportAccess)
     local actor=house.actor
     if not store or not store.components.container or not house:available(store) then return false end
     local container,inv=store.components.container,actor.components.inventory
@@ -51,7 +51,7 @@ local function withdrawMany(house,store,requests,valid)
             end
         end
         return moved
-    end,needed,"WITHDRAW_"..requests[1].id)
+    end,needed,"WITHDRAW_"..requests[1].id,reportAccess)
 end
 
 local function withdraw(house,item,quantity,valid,after)

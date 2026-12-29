@@ -318,6 +318,9 @@ function Machine:Finish(event, reason, snapshot)
     local current=self.current
     if not current then return end
     announceChoice(self,false)
+    -- StopMovement settles the attempt after Finish. A retired step needs
+    -- its own reason too, and a task without a step cannot cancel one.
+    self.interruptedBy=self.pending and reason or nil
     local done=event=="completed" or event=="retired"
     if done then
         forget(self,current.id)
@@ -343,11 +346,37 @@ function Machine:Finish(event, reason, snapshot)
     keepIncumbent(self)
 end
 
-function Machine:Reconcile(candidates, snapshot, stillRelevant, observedGoal, suspended)
+local function routine(o)
+    return o and (o.priority or 0)<4 and o.tier<4 and not Tasks.Urgent(o) and not Tasks.StallExempt(o.id)
+end
+
+-- A live need can always take over. If the exact same native step was
+-- restarted without progress and lost to the same need again, wait for
+-- changed inputs or a bounded retry before sending her right back.
+function Machine:Preempt(nextTask,offer,snapshot,inputs)
+    local job=self.current
+    local step=job.inProgress
+    local cause=Tasks.InterruptCause(nextTask)
+    if step and routine(job) and routine(offer) then
+        local prior=self.retries[job.id]
+        if step.retry and prior and prior.preemptor==nextTask.id and prior.cause==cause then
+            self:Defer(job.id,inputs(offer),STALL_FIRST,cause,STALL_CAP)
+            self.blocked[job.id].preempted=true
+        end
+        step.preemptor,step.cause=nextTask.id,cause
+    end
+    self:Finish("interrupted",cause,snapshot)
+end
+
+function Machine:Reconcile(candidates, snapshot, stillRelevant, observedGoal, suspended, scene)
     -- A failed attempt with no confirmed step may have no paused record.
     -- Drop retry state as soon as a new concrete subject is offered, before
     -- Available can exclude it. Preserve per-kind stalls for unbound tasks.
     for id,option in pairs(candidates) do
+        local block=self.blocked[id]
+        -- Reconciliation runs before Sequence has assigned priorities.
+        if block and block.preempted and (not routine(option)
+            or scene and Tasks.Precedence(scene,option)>=4) then self:Unblock(id) end
         if not self.paused[id] and replaced(self,id,option) then resetAttempts(self,id) end
     end
     for id,record in pairs(self.paused) do
@@ -379,6 +408,7 @@ function Machine:BeginStep(name, target, distance, trace, native)
         self.emit("resumed",self.current,self.waitProbe.reason,self.probeObservation)
         self.waitProbe,self.probeObservation=nil,nil
     end
+    self.interruptedBy=nil
     self.serial=self.serial+1
     local now=self.clock()
     self.pending={token=self.serial,native=native, name=name, target=target, best=distance,
@@ -389,8 +419,10 @@ function Machine:BeginStep(name, target, distance, trace, native)
     local step={action=name,target=target,trace=trace}
     local prior=self.retries[self.current.id]
     if prior and prior.action==name and prior.target==target and prior.trace and trace and prior.trace.item==trace.item then
-        local sameEntity=trace.guid and trace.guid==prior.trace.guid
-        local samePoint=not trace.guid and trace.x and prior.trace.x==trace.x and prior.trace.z==trace.z
+        -- An equipped tool's GUID identifies the tool, not its destination.
+        local sameEntity=not (trace.pointTarget or prior.trace.pointTarget) and trace.guid and trace.guid==prior.trace.guid
+        local samePoint=(trace.pointTarget and prior.trace.pointTarget or not trace.guid and not prior.trace.guid)
+            and trace.x and prior.trace.x==trace.x and prior.trace.z==trace.z
         step.retry=sameEntity or samePoint or nil
     end
     self.current.inProgress=step
@@ -445,13 +477,13 @@ end
 
 -- Back off only the task that failed and retry immediately if its relevant
 -- observation changes. Other work and all emergency observations stay live.
-function Machine:Defer(id, signature, delay, reason, cap, accessRestored)
+function Machine:Defer(id, signature, delay, reason, cap, accessRestored, retryInput)
     local old=self.blocked[id]
     local seconds=delay
     if cap and old and old.signature==signature and old.reason==reason and old.delay then
         seconds=math.max(delay,math.min(old.delay*2,cap))
     end
-    self.blocked[id]={signature=signature,reason=reason,delay=seconds,untilTime=self.clock()+seconds,accessRestored=accessRestored}
+    self.blocked[id]={signature=signature,reason=reason,delay=seconds,untilTime=self.clock()+seconds,accessRestored=accessRestored,retryInput=retryInput}
 end
 
 -- A pot, spell or trader can finish while another task is using the actor.
@@ -508,9 +540,15 @@ function Machine:WaitingFor()
     return result
 end
 
-function Machine:MayInterrupt(id,signature)
+function Machine:InputsChanged(id,signature)
     local previous=self.blocked[id]
     return not previous or previous.signature~=signature
+end
+
+function Machine:MayInterrupt(id,signature,priority)
+    -- Temporary stock reservations can change a parked worker's inputs.
+    -- Reconsider it between steps. Only an acute need can cut a step short.
+    return not self.blocked[id] or (priority or 0)>=4 and self:InputsChanged(id,signature)
 end
 
 function Machine:NextRetry(now)
@@ -526,7 +564,9 @@ end
 
 function Machine:Blocked(id)
     local b=self.blocked[id]
-    return b~=nil,b and b.signal
+    -- A failed prerequisite can have its own inputs without reserving a
+    -- chore slot like a pot or other pending game event.
+    return b~=nil,b and (b.signal or b.retryInput)
 end
 
 function Machine:Unblock(id)

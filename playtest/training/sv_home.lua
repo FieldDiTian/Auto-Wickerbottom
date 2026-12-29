@@ -11,29 +11,71 @@ local facilities={firepit=true,coldfirepit=true,cookpot=true,icebox=true,
     beebox=true,firesuppressor=true}
 local fixed={dragonflyfurnace=true,mushroom_light=true,mushroom_light2=true}
 local placements, watched, events={}, {}, {}
--- Any building at home smashed, or any building or crop on fire, fails the
--- trial (user, 2026-12-26). What she takes down herself does not count, nor
--- does a fire in a pit.
-local harm, guarded={}, {}
+-- Share the defender's home boundary, including additional marked areas.
+-- Keep the first injury even if the item is repaired before the next sample.
+local harm,guarded={},{}
+local failed=false
+local function atHome(v)
+    local hearth=TheWorld.components.wicker_hearth
+    local home=hearth and hearth:GetHome()
+    return home and not v:HasTag("INLIMBO") and range.Contains(home,v:GetPosition(),range.StorageRadius)
+end
+local function note(v,cause,by,reason)
+    if failed or not atHome(v) then return end
+    local p=v:GetPosition()
+    local row={sim=GetTime(),day=TheWorld.state.cycles+1,guid=v.GUID,name=v.prefab,cause=cause,
+        x=p.x,z=p.z,by=by and by.prefab,worker=by and by.GUID,reason=reason}
+    -- Keep each exempt impact as evidence and watch for later damage.
+    harm[#harm+1]=row
+    failed=not (row.by=="shadowmeteor" and (cause=="hit" or cause=="smashed"))
+    print("[Training] HOME_HARM "..json.encode(row))
+end
+local function property(v)
+    return v:HasTag("structure") or v:HasTag("wall") or v:HasTag("farm_plant")
+        or v:HasTag("boat") or v:HasTag("fence") or facilities[v.prefab] or fixed[v.prefab]
+        or v.components.pickable and v.components.pickable.transplanted
+end
 local function guard(v)
     if guarded[v.GUID] then return end
     guarded[v.GUID]=true
-    local hit
-    local function note(cause,by)
-        local p=v:GetPosition()
-        local row={sim=GetTime(),guid=v.GUID,name=v.prefab,cause=cause,x=p.x,z=p.z,by=by and by.prefab}
-        harm[#harm+1]=row
-        print("[Training] HOME_HARM "..json.encode(row))
-    end
-    v:ListenForEvent("worked",function(_,data)
-        local by=data and data.worker
-        if by and by:HasTag("player") or not v:HasTag("structure") then return end
-        if data and data.workleft and data.workleft<=0 then note("smashed",by)
-        elseif not hit then hit=true;note("hit",by) end
+    v:ListenForEvent("healthdelta",function(_,data)
+        if data and data.newpercent and data.oldpercent and data.newpercent<data.oldpercent then
+            note(v,"hit",data.afflicter,data.cause)
+        end
     end)
-    if not v:HasTag("campfire") then
-        v:ListenForEvent("onignite",function(_,data) note("fire",data and (data.doer or data.source)) end)
+end
+-- New walls can be damaged before the next inventory scan.
+local Health=require("components/health")
+local delta=Health.DoDelta
+function Health:DoDelta(amount,...)
+    if amount<0 and not guarded[self.inst.GUID] and property(self.inst) and atHome(self.inst) then
+        guard(self.inst)
     end
+    return delta(self,amount,...)
+end
+-- The native worked event can report zero work and can remove the entity
+-- immediately. Read actual durability before callbacks, including new builds.
+local Workable=require("components/workable")
+local work=Workable.WorkedBy_Internal
+function Workable:WorkedBy_Internal(worker,...)
+    local v=self.inst
+    local cleanup=worker and worker:HasTag("player") and (not property(v) or
+        (v:HasTag("farm_debris") or v:HasTag("farm_plant_killjoy")) and self:GetWorkAction()==ACTIONS.DIG)
+    if failed or cleanup or not atHome(v) then
+        return work(self,worker,...)
+    end
+    local before=self.workleft
+    local function changed(_,data)
+        if data and data.workleft<before then
+            note(v,data.workleft<=0 and "smashed" or "hit",worker,"worked")
+        end
+    end
+    v:ListenForEvent("worked",changed)
+    work(self,worker,...)
+    v:RemoveEventCallback("worked",changed)
+end
+local function ignition(v,by)
+    if not v:HasTag("campfire") then note(v,"fire",by,"ignite") end
 end
 local function monitor(v)
     if watched[v.GUID] then return end
@@ -94,7 +136,30 @@ local ignite,smoke=Burnable.Ignite,Burnable.StartWildfire
 function Burnable:Ignite(immediate,source,doer,...)
     local was=self.burning
     ignite(self,immediate,source,doer,...)
-    if not was and self.burning then record("IGNITE",self.inst,source,doer) end
+    if not was and self.burning then
+        local v=self.inst
+        -- houndfire ignites in its constructor at the world origin.
+        if not v.prefab or v.prefab=="houndfire" then
+            v:ListenForEvent("on_loot_dropped",function(_,data)
+                if self.burning then ignition(v,data and data.dropper) end
+                -- Burning loot starts at the throw point and can cross the
+                -- perimeter in flight. Follow it until extinguished/removed.
+                if v.prefab=="houndfire" and self.burning and not failed then
+                    local task
+                    task=v:DoPeriodicTask(FRAMES,function()
+                        if not self.burning or failed then task:Cancel()
+                        else ignition(v,data and data.dropper) end
+                    end)
+                end
+            end)
+            v:DoTaskInTime(0,function()
+                if self.burning then ignition(v,doer or source) end
+            end)
+        elseif v:IsValid() and v.Transform then
+            ignition(v,doer or source)
+        end
+        record("IGNITE",v,source,doer)
+    end
 end
 function Burnable:StartWildfire(...)
     local was=self.smoldering
@@ -126,6 +191,10 @@ local function place(pt)
     end
 end
 
+-- A trip to the caves removes the surface actor. Keep her dietary rules,
+-- then evaluate the actual contents and freshness anew on each scan.
+-- Observe the native hail event without changing its times or its targets.
+local diet,flockTrace
 function WICKER_SV_HOME()
     local atlas=TheWorld.components.wicker_survivor.atlas
     local st=atlas and atlas.settle
@@ -135,9 +204,37 @@ function WICKER_SV_HOME()
     end
     local sites, machines, points = {}, {}, {}
     local row={settled=true,counts={},burning=0,burnt=0,uncovered=0,flingers={},events=events,losses=#events,harm=harm}
+    local actor=TheWorld.components.wicker_survivor.actor
+    if actor and TheWorld.state.islunarhailing and not flockTrace then
+        flockTrace=TheWorld:DoPeriodicTask(.5,function()
+            local a=TheWorld.components.wicker_survivor.actor
+            if not a or not a:IsValid() or not TheWorld.state.islunarhailing then
+                flockTrace:Cancel()
+                flockTrace=nil
+                return
+            end
+            local p=a:GetPosition()
+            local birds={}
+            for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,40,nil,{"INLIMBO"},
+                    {"birdcorpse","bird_mutant","bird_mutant_spitter","playerskeleton"})) do
+                local q=v:GetPosition()
+                birds[#birds+1]={v.prefab,v.GUID,q.x,q.z,q.y}
+            end
+            if #birds>0 then
+                print("[Training] FLOCK "..json.encode({sim=GetTime(),x=p.x,z=p.z,near=birds}))
+            end
+        end)
+    end
+    if actor and actor.components.eater then
+        diet={components={eater=actor.components.eater,foodaffinity=actor.components.foodaffinity}}
+    end
+    local eater=diet and diet.components.eater
+    row.guardVersion=3
+    row.stores={}
+    row.storedHunger=eater and 0 or nil
     if imported then
         row.x,row.z=home.x,home.z
-        row.stores,row.ripe={},0
+        row.ripe=0
         row.lights={}
     end
     local function add(v)
@@ -160,17 +257,21 @@ function WICKER_SV_HOME()
         end
     end
     for _,v in ipairs(range.Entities(home,range.StorageRadius,{"INLIMBO","FX"})) do
-        if imported and v:HasTag("structure") and v.components.container then
+        if v:HasTag("structure") and v.components.container then
             local container=v.components.container
             for i=1,container:GetNumSlots() do
                 local item=container:GetItemInSlot(i)
                 if item then
                     local n=item.components.stackable and item.components.stackable:StackSize() or 1
+                    local edible,perish=item.components.edible,item.components.perishable
+                    if eater and edible and eater:CanEat(item) and not (perish and perish:IsSpoiled()) then
+                        row.storedHunger=row.storedHunger+n*math.max(0,edible:GetHunger(diet))
+                    end
                     row.stores[item.prefab]=(row.stores[item.prefab] or 0)+n
                 end
             end
         end
-        if v:HasTag("structure") or v:HasTag("farm_plant") or v.components.pickable and v.components.pickable.transplanted then guard(v) end
+        if property(v) and v.components.health then guard(v) end
         if facilities[v.prefab] or imported and (fixed[v.prefab] or v:HasTag("structure") and v:HasTag("chest"))
             or (v.components.pickable and v.components.pickable.transplanted) then
             add(v)

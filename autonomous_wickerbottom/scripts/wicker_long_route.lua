@@ -17,7 +17,7 @@ local MAX_WORK=15000
 local FRAME_BUDGET=.0015 -- seconds of search per frame
 local FRAME_NODES=250    -- when no wall clock is available
 local MAX_SECONDS=4
-local LOOKAHEAD=28
+local LOOKAHEAD=Hazard.LOOKAHEAD
 local ROAD_COST=.75      -- players walk faster on roads
 local TURN_COST=1.1      -- a small penalty smooths zigzags
 -- The distance estimate assumes road speed everywhere, so a road that
@@ -141,7 +141,7 @@ function Route.NewSearch(from,to,opts)
         end
         return v
     end
-    local s=setmetatable({from=from,to=to,walk=walk,cost=opts.cost or Route.Cost,
+    local s=setmetatable({from=from,to=to,walk=walk,cost=opts.cost or Route.Cost,edge=opts.edge,
         heap={},g={},closed={},work=0,status=CALCULATING,started=now()},Search)
     -- Start from a node she can actually step to (opts.reach), so the first
     -- leg of a found route is walkable; without one, the nearest open node.
@@ -195,7 +195,7 @@ function Search:Step(budget,nodes)
                         local step=(i>4 and math.sqrt(2) or 1)*NODE*self.cost(px,pz)
                         if node.dir and node.dir~=i then step=step*TURN_COST end
                         local cost=node.g+step
-                        if not g[nk] or cost<g[nk] then
+                        if (not g[nk] or cost<g[nk]) and (not self.edge or self.edge(x,z,px,pz)) then
                             g[nk]=cost
                             push(heap,{ix=nx,iz=nz,g=cost,f=cost+octile(nx,nz,goal.ix,goal.iz)*NODE*HEURISTIC,parent=node,dir=i})
                         end
@@ -290,9 +290,15 @@ function Route.Status(actor,holder,dest,clearLeg)
             return "none"
         end
         r={x=dest.x,z=dest.z,fromX=p.x,fromZ=p.z,status="searching",started=GetTime()}
-        r.search=Route.NewSearch(p,dest,{avoid=holder.avoid,
-            reach=clearLeg and function(x,z) return clearLeg(actor,p,Vector3(x,0,z),true) end or nil})
         local pf=TheWorld.Pathfinder
+        -- A thin wall between sampling points can reject a whole row
+        -- of approaches. After a refused waypoint check actual edges,
+        -- instead of moving along the same fence one grid node per retry.
+        if holder.avoid and not clearLeg then clearLeg=require("wicker_land_navigation").Leg end
+        local caps=holder.avoid and pf and pf.IsClear and pathcaps(actor)
+        local edge=caps and function(x,z,px,pz) return pf:IsClear(x,0,z,px,0,pz,caps) end
+        r.search=Route.NewSearch(p,dest,{avoid=holder.avoid,edge=edge,
+            reach=clearLeg and function(x,z) return clearLeg(actor,p,Vector3(x,0,z),true) end or nil})
         if pf and pf.SubmitSearch then r.handle=pf:SubmitSearch(p.x,0,p.z,dest.x,0,dest.z,pathcaps(actor)) end
         holder.longRoute=r
         if r.search.status==CALCULATING then run(r.search) end
@@ -334,7 +340,18 @@ function Route.Next(actor,holder,clearLeg)
         local p=r.steps[i]
         if here:DistSq(p)<=LOOKAHEAD^2 and clearLeg(actor,here,p,true) then r.index=i;return p end
     end
+    -- All callers need the same evidence on retry. A directed walk once
+    -- kept finding the same seven steps through a wall for two nights.
+    local blocked=Route.Blocked(actor,holder)
+    if blocked then
+        local avoid=holder.avoid or {}
+        holder.avoid=avoid
+        if #avoid>=Route.MAX_MISSES then table.remove(avoid,1) end
+        avoid[#avoid+1]={x=blocked.x,z=blocked.z}
+    end
 end
+
+Route.MAX_MISSES=5
 
 -- The step that Next could not offer although it is within reach: the grid
 -- joined two nodes her footing cannot. Nil when she is simply off the route.

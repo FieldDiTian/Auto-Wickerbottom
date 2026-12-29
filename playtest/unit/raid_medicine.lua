@@ -67,6 +67,12 @@ do
     local plan=Medicine.Plan(h,{home=home,need="hunger"})
     assert(plan and plan.name=="spidergland","an empty stomach does not hide the wound")
     assert(not Medicine.Plan(h,{home=home,need="health"}),"a meal that heals comes first when only hurt")
+    store[2]=item("jammypreserves",3,box(1))
+    assert(Medicine.Plan(h,{home=home,need="health"}).name=="spidergland",
+        "do not wait for a recipe when a dose heals more than the ready meal")
+    store[2]=nil
+    assert(Medicine.Plan(h,{home=home,need="health"}).name=="spidergland")
+    actor.components.health.currenthealth=60
     hp=.54
     assert(not Medicine.Plan(h,{home=home,need="hunger"}),"a lighter wound waits for food")
 end

@@ -89,6 +89,19 @@ fullness=.10
 assert(R.Work(house,plan,require("wicker_survival").RaidSupplies) and checked,"look for a permitted food run before starving near the defended base")
 forage.RaidRation,fullness=raidFood,1
 assert(R.Work(house,plan,require("wicker_survival").RaidSupplies) and action.action==ACTIONS.WALKTO and action.point:Dist(home)>15)
+do
+    local s=require("wicker_survival")
+    local access,leave,guard,light=s.PostAccess,s.LeaveGlow,s.GuardLight,s.TravelLight
+    local issued=false
+    TheWorld.state.isnight=true
+    s.PostAccess=function()return false end
+    s.TravelLight=function()return false end
+    s.LeaveGlow=function()issued=true;return true end
+    s.GuardLight=function()return false end
+    assert(R.Work(house,plan,s.RaidSupplies) and issued,"ambient light at departure cannot pay for the next retreat leg")
+    TheWorld.state.isnight=nil
+    s.PostAccess,s.LeaveGlow,s.GuardLight,s.TravelLight=access,leave,guard,light
+end
 for _,v in ipairs(assets) do assert(action.point:Dist(v.pos)>8) end
 passable=false
 assert(not action.validfn())
@@ -135,6 +148,32 @@ assets={boss}
 advance(40)
 plan=Raid.Observe(actor,nil)
 assert(plan.boss==boss and plan.center:DistSq(home)==0,"destruction of the firepit cannot erase an actual raid")
+do
+    local before,near=package.loaded.wicker_combat_duel,actor.IsNear
+    local guarded
+    package.loaded.wicker_combat_duel={Guard=function(h,v) guarded=v;return true end}
+    actor.IsNear=function() return true end
+    boss.components.combat.target=actor
+    assert(R.Work(house,plan,function()error("supplies before dodge")end) and guarded==boss)
+    package.loaded.wicker_combat_duel,actor.IsNear,boss.components.combat.target=before,near,nil
+end
+do
+    local from,to=Vector3(28,0,0),Vector3(20,0,0)
+    local queen=ent("spiderqueen",0,40,{epic=true})
+    local passage={center=home,boss=queen,guardHome=false}
+    assert(Raid.AllowsApproach(passage,from,to),"first contact in a cave is not a hearth")
+    passage.guardHome=true
+    assert(not Raid.AllowsApproach(passage,from,to),"the old hearth remains protected")
+    passage.guardHome=false
+    queen.pos=Vector3(17,0,0)
+    assert(not Raid.AllowsApproach(passage,from,to),"still respect the live queen")
+    local scene={encounter=true,protected={},inhabitants={},giants={Vector3(35,0,0)},cracks={}}
+    assert(Raid.Exposure(scene,to,home)>Raid.Exposure(scene,from,home),
+        "move away from the pursuer even if that means crossing the original point of contact")
+    scene.stairs=Vector3(20,0,15)
+    assert(Raid.Exposure(scene,Vector3(20,0,5),home)>Raid.Exposure(scene,Vector3(20,0,-5),home),
+        "when equally clear of the giant, favor the side toward the stairs")
+end
 -- A giant between the actor and base remains unsafe after leaving both direct scan circles.
 boss.pos=Vector3(45,0,0)
 pos=Vector3(95,0,0)
@@ -402,7 +441,10 @@ do
     bear.components.combat.target=actor
     Survival.FurnaceNear=function() end
     assert(Raid.Observe(actor,home),"chased, with no furnace to run to, it is still a raid")
-    Survival.FurnaceNear=function() return bear,10 end
+    local furnaceAt=ent("dragonflyfurnace",0,0,{})
+    Survival.FurnaceNear=function() return furnaceAt,pos:Dist(furnaceAt:GetPosition()) end
+    assert(Raid.Observe(actor,home),"the furnace at home cannot draw a pursuing giant through the yard")
+    furnaceAt.pos=Vector3(66,0,10)
     assert(not Raid.Observe(actor,home) and owner.retreat.raid.dying,"chased and unlit, she fights by the furnace")
     owner.retreat.raid.dying,Survival.FurnaceNear,bear.components.combat.target=nil,furnace,nil
     light=300
@@ -480,6 +522,24 @@ do
     assert(not Raid.Observe(actor,home),"a stopped clock warns of nothing")
     state.worldsettingstimer=clockwork
 end
+do
+    local a,b=Vector3(-51,0,54),Vector3(-27,0,54)
+    assert(Raid.ExitLeg(a,b,home),"follow the turning road instead of undoing it in short steps")
+    assert(not Raid.ExitLeg(Vector3(-12,0,49),Vector3(12,0,49),home),"the shortcut crosses the yard")
+    assert(Raid.ExitLeg(Vector3(49,0,0),Vector3(39,0,0),home),"inside a gate the way out may start inward")
+    local heat=43.5
+    local h={actor={components={temperature={GetCurrent=function() return heat end}},GetPosition=function() return home end}}
+    local fire,warning={},{deadline=clock+100}
+    assert(Raid.Warming(h,warning,fire))
+    heat=43.2;advance(5)
+    assert(not Raid.Warming(h,warning,fire),"a stalled preheat must release departure")
+    warning.deadline=clock+100
+    assert(Raid.Warming(h,warning,fire))
+    heat=44;advance(5)
+    assert(Raid.Warming(h,warning,fire),"useful heat before departure")
+    heat=18;advance(5)
+    assert(Raid.Warming(h,warning,fire),"cold safety takes priority")
+end
 -- The sea lies east of her: the road out goes round it, never across.
 do
     local Route=require("wicker_long_route")
@@ -544,6 +604,16 @@ do
     advance(3) far.pos=Vector3(71,0,0)
     local seen=Raid.Observe(actor,home)
     assert(seen and seen.boss==far,"on its way in")
+    state.wicker_survivor.retreat,state.wicker_survivor._wickerInbound=nil,nil
+    far.prefab="bearger"
+    advance(3)
+    assert(not Raid.Observe(actor,home),"a distant bear is not a raid")
+    advance(3) far.pos=Vector3(76,0,0)
+    assert(not Raid.Observe(actor,home),"moving away")
+    advance(3) far.pos=Vector3(68,0,0)
+    seen=Raid.Observe(actor,home)
+    assert(seen and seen.boss==far and seen.approachingHome,"intercept a returning bear before the yard")
+    far.prefab="deerclops"
     -- And one frozen past the waking ground, 65 off: out to a fire, then fetch it.
     state.wicker_survivor.retreat,state.wicker_survivor._wickerInbound=nil,nil
     far.pos=Vector3(65,0,0)
@@ -574,3 +644,46 @@ do
     state.worldsettingstimer,assets,state.wicker_survivor.retreat=timer,kept,raid
 end
 print("PASS she leaves before the growl, by land")
+
+-- The inventory counts the active cursor. A full pack cannot keep a
+-- picked ingredient through the next command.
+do
+    local survival=require("wicker_survival")
+    local grass=ent("grass",1,0,{pickable=true})
+    grass.components.pickable={product="cutgrass",caninteractwith=true,CanBePicked=function()return true end}
+    TheSim.FindEntities=function()return {grass} end
+    TheWorld.state={isday=true}
+    survival.NightWindow=function()return 60,120 end
+    survival.LightSupply=function()return 0 end
+    GetValidRecipe=function()return {ingredients={{type="cutgrass",amount=2},{type="twigs",amount=2}}} end
+    RoundBiasedUp=math.ceil
+    require("wicker_raid").AllowsApproach=function()return true end
+    require("wicker_field_safety").SafeLeg=function()return true end
+    pos=home
+    local full,cleared,picked=true,false,false
+    actor.components.builder={ingredientmod=1}
+    local count,cursor=0
+    actor.components.inventory.Has=function() return count>0,count end
+    actor.components.inventory.GetActiveItem=function()return cursor end
+    house.available=function()return true end
+    house.canReceive=function()return not full end
+    require("wicker_storage").ShedGear=function(_,valid,product)
+        assert(product=="cutgrass" and valid())
+        cleared=true
+        return true
+    end
+    house.action=function(_,v,_,_,valid,settled)
+        assert(v==grass and valid() and not full,"do not pick to cursor")
+        full=true
+        assert(not valid(),"the free slot must still exist at arrival")
+        count,cursor=1,{prefab="cutgrass",components={}}
+        assert(not settled(),"one item on the cursor is not a supply")
+        cursor=nil
+        assert(settled(),"confirm after it is in the pack")
+        picked=true
+        return true
+    end
+    assert(survival.RaidSupplies(house,{center=home}) and cleared and not picked)
+    full=false
+    assert(survival.RaidSupplies(house,{center=home}) and picked)
+end

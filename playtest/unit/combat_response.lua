@@ -34,6 +34,85 @@ fight={false,"waiting",.5,"combat_cooldown"}
 assert(run() and table.concat(calls,",")=="fight,light","a waiting fight in unsafe dark lights up first")
 unsafe=false
 
+do
+    local oldGear,oldClaims,clock=package.loaded.wicker_combat_gear,package.loaded.wicker_gear_claims,GetTime
+    local now,attack,open,near=7,false,true,true
+    GetTime=function() return now end
+    local function yes() return true end
+    local spear={IsValid=yes,components={weapon={},inventoryitem={owner=h.actor}}}
+    local foe={prefab="terrorbeak",IsValid=yes,sg={HasStateTag=function() return attack end},
+        components={combat={GetCooldown=function() return 1 end}}}
+    package.loaded.wicker_gear_claims={Unclaimed=function(_,i) return not i.components.inventoryitem.owner end}
+    package.loaded.wicker_combat_gear={Weapon=function(_,v,items) return v==foe and items[1]==spear end}
+    package.loaded.wicker_dark.WorkAccess=function() return open end
+    local close=h.actor.IsNear
+    h.actor.IsNear=function(_,v) return v~=spear or near end
+    h.available=yes
+    local valid,confirmed
+    h.pickup=function(_,v,check,gained,label)
+        assert(v==spear and check() and label=="RECOVER_SLIPPED_WEAPON")
+        valid,confirmed=check,gained
+        calls[#calls+1]="pickup"
+        return true
+    end
+    local function respond()
+        calls={}
+        assert(Response.Pursuit(h,foe,nil,light))
+        return table.concat(calls,",")
+    end
+    fight={false,"no weapon"}
+    assert(respond()=="fight,escape","an ordinary loss still leads to retreat")
+    Response.Slipped(h,spear)
+    spear.components.inventoryitem.owner=nil
+    attack=true
+    assert(respond()=="fight,escape","dodge before picking up")
+    attack=false
+    assert(respond()=="fight,pickup")
+    open=false
+    assert(not valid(),"lost light")
+    open,near=true,false
+    assert(not valid(),"no chase")
+    near=true
+    nearby={{components={combat={target=h.actor}},sg={HasStateTag=yes}}}
+    assert(not valid(),"second attacker")
+    nearby={}
+    spear.components.inventoryitem.owner={}
+    assert(not valid(),"another owner took it")
+    spear.components.inventoryitem.owner=nil
+    assert(valid())
+    confirmed(1)
+    assert(not h.slip and respond()=="fight,escape")
+    Response.Slipped(h,spear)
+    now=11
+    assert(respond()=="fight,escape","expired exchange")
+    local oldSpare=package.loaded.wicker_spare_gear
+    local spare={components={weapon={}}}
+    local ok,check=true,nil
+    package.loaded.wicker_spare_gear={
+        Find=function(_,score,radius,opponent) assert(radius==6 and opponent==foe);if score(spare) then return spare end end,
+        Work=function(_,item,valid,label,radius,opponent)
+            assert(opponent==foe and radius==6)
+            assert(label=="RECOVER_SPARE_WEAPON" and item==spare and valid())
+            check=valid;calls[#calls+1]="spare";return true
+        end}
+    h.actor.components={inventory={},locomotor={GetRunSpeed=function() return 6 end}}
+    h.actor.GetDistanceSqToInst=function() return 4 end
+    foe.components.health={currenthealth=300,IsDead=function() return false end}
+    local gear=package.loaded.wicker_combat_gear
+    gear.HuntWeapon=function(_,item,hp) return item==spare and hp==300 end
+    gear.Weapon=function() return ok end
+    assert(respond()=="fight,spare","recover a nearby replacement without a slip event")
+    attack=true
+    assert(not check(),"abort the detour on a windup")
+    attack,ok=false,false
+    now=12
+    assert(respond()=="fight,escape","an inadequate weapon cannot end the retreat")
+    package.loaded.wicker_spare_gear=oldSpare
+    h.actor.components,h.actor.GetDistanceSqToInst=nil,nil
+    h.actor.IsNear,h.pickup,h.available=close,nil,nil
+    package.loaded.wicker_combat_gear,package.loaded.wicker_gear_claims,GetTime=oldGear,oldClaims,clock
+    package.loaded.wicker_dark.WorkAccess=nil
+end
 local hound={prefab="mutatedhound"}
 local boss={profiled=true,IsValid=function() return true end,
     components={leader={IsFollower=function(_,f) return f==hound end}}}

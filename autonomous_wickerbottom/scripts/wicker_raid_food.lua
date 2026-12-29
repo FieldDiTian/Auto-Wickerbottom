@@ -38,7 +38,7 @@ function Food.Candidate(h,raid,v)
     if c.pickable and c.pickable.caninteractwith and c.pickable:CanBePicked() and Food.PICKED[c.pickable.product] then
         kind="pick"
     elseif c.inventoryitem and not c.inventoryitem.owner and c.edible and c.edible:GetHunger(a)>0
-        and require("wicker_meals").EmergencyFood(a,v,false) and h:canReceive(v.prefab) then
+        and require("wicker_meals").EmergencyFood(a,v,false) then
         kind="pickup"
     else return end
     local from,to=a:GetPosition(),v:GetPosition()
@@ -48,7 +48,9 @@ function Food.Candidate(h,raid,v)
     if TheWorld.state.isnight then return end
     local steps=math.max(1,math.ceil(from:Dist(to)/3))
     for i=1,steps do if not Field.SafePoint(a,from+(to-from)*(i/steps)) then return end end
-    return kind
+    local product=kind=="pick" and c.pickable.product or v.prefab
+    if not h:canReceive(product) then return nil,product end
+    return kind,product
 end
 
 function Food.Work(h,raid)
@@ -60,18 +62,29 @@ function Food.Work(h,raid)
         if left<require("wicker_raid").StagingDistance(raid.center or raid.home)/6+15 then return false end
     end
     local p=a:GetPosition()
-    local best,kind,score
+    local best,kind,score,product,needsRoom
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,RADIUS,nil,exclude,{"pickable","_inventoryitem"})) do
-        local k=Food.Candidate(h,raid,v)
+        local k,name=Food.Candidate(h,raid,v)
         if k then
             local d=p:DistSq(v:GetPosition())
-            if not score or d<score then best,kind,score=v,k,d end
-        end
+            if not score or d<score then best,kind,score,product=v,k,d,name end
+        elseif name then needsRoom=true end
     end
-    if not best then return false end
-    local function needed() return Food.Wanted(h) and Food.Candidate(h,raid,best)==kind end
+    -- Prefer a product that still stacks. Only clear a slot for safe food
+    -- inside the staging window, then reselect after the native drop.
+    if not best then return needsRoom and require("wicker_meals").MakeRoom(h) or false end
+    local function needed()
+        if not Food.Wanted(h) then return false end
+        local k,name=Food.Candidate(h,raid,best)
+        return k==kind and name==product
+    end
     if kind=="pickup" then return h:pickup(best,needed,nil,"GATHER_RAID_FOOD") end
-    return h:action(best,ACTIONS.PICK,nil,needed,nil,"PICK_RAID_FOOD")
+    local inv=a.components.inventory
+    local inventory=require("wicker_inventory")
+    local before=inventory.PackedCount(inv,product)
+    return h:action(best,ACTIONS.PICK,nil,needed,function()
+        return inventory.PackedCount(inv,product)>before
+    end,"PICK_RAID_FOOD")
 end
 
 return Food

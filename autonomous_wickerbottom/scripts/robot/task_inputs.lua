@@ -6,7 +6,27 @@ local Hunger=require("robot/homeostasis").Hunger
 
 -- Only observable state and stable task codes wake a parked task.
 local function signature(option,s,signal,house)
-    -- A task's own signature (robot/tasks `inputs`) comes first.
+    -- After a refused night leg, eating or sorting the pack does not
+    -- illuminate the path. WorkAccess still validates the actual round trip.
+    if signal=="work_light" then
+        if s.playerOrder or s.danger or (option.priority or 0)>=4 or (option.tier or 0)>=4 then return "urgent" end
+        local actor=house.actor
+        local vision=actor.components.playervision
+        local light=require("wicker_equipped_light")
+        local gear=actor.components.inventory.equipslots
+        local function lamp(slot)
+            local item=gear and gear[slot]
+            return item and light.Active(actor,item) and item.GUID or 0
+        end
+        local pos=actor:GetPosition()
+        local target=type(option.target)=="table" and option.target or {}
+        return table.concat({option.subject or "",target.entity and target.entity.GUID or target.plot or "",
+            TheWorld.state.phase or "",s.needsCover and 1 or 0,s.holdNightLight and 1 or 0,
+            vision and vision:HasNightVision() and 1 or 0,light.Glow(actor) and 1 or 0,
+            lamp(EQUIPSLOTS.HEAD),lamp(EQUIPSLOTS.HANDS),lamp(EQUIPSLOTS.BODY),
+            math.floor(pos.x/4),math.floor(pos.z/4)},"/")
+    end
+    -- Normal waits use the task's own signature first.
     local own=Tasks.Inputs(option,s,signal)
     if own~=nil then return own end
     local state=TheWorld.components.wicker_survivor

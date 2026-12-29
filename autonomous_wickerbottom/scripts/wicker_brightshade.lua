@@ -56,7 +56,9 @@ function Shade.Waived(v) return waived[v]~=nil and GetTime()<waived[v] end
 
 function Shade.Radius(v,atBank)
     if v.components.health and v.components.health:IsDead() then return end
-    if waived[v] and Shade.Waived(v) then return 4+(atBank and 1 or 2) end
+    -- Only the approach to staff range is waived. Counting the chest
+    -- as reachable here cancels the very cast that would unlock it.
+    if atBank~="box" and waived[v] and Shade.Waived(v) then return 4+(atBank and 1 or 2) end
     if Shade.Frozen(v) then
         -- The body strikes everything within 4 for 130 on the fourth frame
         -- after it thaws, sooner than she can step out. She walked past a

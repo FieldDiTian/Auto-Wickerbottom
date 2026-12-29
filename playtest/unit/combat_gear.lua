@@ -117,6 +117,11 @@ do
         local G=require("wicker_combat_gear")
         local staff=entity("firestaff",0,EQUIPSLOTS.HANDS,0,20)
         local crystal={prefab="mutateddeerclops",HasTag=yes}
+        local torch=entity("torch",0,EQUIPSLOTS.HANDS,17,1)
+        torch.components.lighter={}
+        assert(not G.CanAttack(torch,crystal) and G.CanAttack(torch,crystal,"TORCH_BLOW"))
+        assert(not G.CanAttack(torch,{prefab="rabbit"},"TORCH_BLOW"))
+        assert(not G.CanAttack({prefab="other",components={lighter={}}},{prefab="rabbit"}))
         assert(G.Allowed("firestaff",crystal) and G.CanAttack(staff,crystal) and G.Igniter(staff,crystal))
         for _,other in ipairs({"deerclops","mutatedbearger","mutatedwarg","hound"}) do
             local v={prefab=other,HasTag=yes}

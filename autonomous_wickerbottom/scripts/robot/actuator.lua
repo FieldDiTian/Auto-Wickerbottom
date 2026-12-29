@@ -21,7 +21,7 @@ local Spend=require("robot/resource_spend")
 local Reasons=require("robot/reasons")
 local Watch=require("wicker_stuck")
 
-local HAND_FIRE={SMOTHER_SMOKE=true,EQUIP_FIRE_WATER=true,DOUSE_FIRE=true}
+local HAND_FIRE=require("wicker_flingomatic").HandWork
 local function distance(actor,action)
     local target=action.target
     if target and target:IsValid() then
@@ -229,7 +229,8 @@ function Actuator:WaitAtContainer(flight)
     -- the contents after the pause and move the whole batch in that visit.
     local seconds=2+math.random()
     print(string.format("[Wickerbot] CONTAINER_OPEN %s wait=%.2fs",target.prefab,seconds))
-    actor._wickerLid={step=a.wickerStep,untilTime=GetTime()+seconds+.5}
+    local owner=self.machine.current
+    actor._wickerLid={step=a.wickerStep,owner=owner and owner.id,untilTime=GetTime()+seconds+.5}
     local timer=actor:DoTaskInTime(seconds,function()
         if self.flight~=flight then return end
         flight.containerReady=true
@@ -279,16 +280,30 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     local m,actor=self.machine,self.actor
     local swing=self.swing
     self.swing=nil
-    if not alreadyQueued then require("wicker_storage").ClearCursor(actor,action.invobject) end
-    if not alreadyQueued and not action.wickerRetreat and not action.wickerDuelTarget then
-        local equip=Cane.ForWalk(self.house,self.observation,action,m.current)
-        -- Confirm only the equipment change. The owning task replans its walk
-        -- from the live goal on the next tick and keeps its own arrival receipt.
-        if equip then action,onTimeout=equip,nil end
-    end
-    if not alreadyQueued and action.action~=ACTIONS.ATTACK then
-        local cut=require("wicker_crop_group").BreakSnare(actor)
-        if cut then action,onTimeout=cut,nil end
+    if not alreadyQueued then
+        require("wicker_storage").ClearCursor(actor,action.invobject,self.house)
+        local inv=actor.components.inventory
+        local hand=inv and inv.GetEquippedItem and inv:GetEquippedItem(EQUIPSLOTS.HANDS)
+        -- PICKUP can auto-equip a gallop stick. Even an ordinary run to
+        -- storage then works structures on contact (SGwilson). Stow before
+        -- routing, including retreat. GiveItem handles a full bag via cursor.
+        if hand and hand.HasTag and hand:HasTag("gallopstick")
+            and action.action~=ACTIONS.UNEQUIP and action.action~=ACTIONS.EQUIP then
+            action,onTimeout=BufferedAction(actor,nil,ACTIONS.UNEQUIP,hand),nil
+            action.wickerStep="STOW_GALLOP_STICK"
+            action.validfn=function()
+                return hand:IsValid() and inv:GetEquippedItem(EQUIPSLOTS.HANDS)==hand
+                    and not hand.components.equippable:ShouldPreventUnequipping()
+            end
+        else
+            -- Confirm only the preparation. Replan the original task from
+            -- the live goal, retaining its own arrival receipt.
+            local prep=action.action~=ACTIONS.ATTACK and require("wicker_crop_group").BreakSnare(actor)
+            if not prep and not action.wickerRetreat and not action.wickerDuelTarget then
+                prep=Cane.ForWalk(self.house,self.observation,action,m.current)
+            end
+            if prep then action,onTimeout=prep,nil end
+        end
     end
     local original=action
     local detour,refusal,unsafePoint
@@ -328,6 +343,7 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
         if waypoint then
             action=BufferedAction(actor,nil,ACTIONS.WALKTO,nil,waypoint)
             action.wickerStep=finding and "FIND_ROUTE" or "FOLLOW_COAST"
+            action.wickerIntent=original.wickerStep
             detour={coast=true}
             local checkedAt,grazing=-math.huge,nil
             local targetAt=original.target and original.target:GetPosition()
@@ -336,6 +352,10 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
                 if targetAt and original.target:GetPosition():DistSq(targetAt)>4 then
                     return Reasons.Say("target_moved",{target=original.target,moved=math.sqrt(original.target:GetPosition():DistSq(targetAt))})
                 end
+                -- Waiting for A* has no landing point. At a shore the
+                -- current footprint can be a valid start but not a valid
+                -- destination. Still check the leg if she was displaced.
+                if finding and actor:GetPosition():DistSq(waypoint)==0 then return true end
                 if GetTime()-checkedAt>=.25 then
                     if Nav.Leg(actor,actor:GetPosition(),waypoint,true) then grazing=nil
                     else
@@ -373,6 +393,7 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     local name=target and target.prefab or action.recipe
     local point=action.wickerSpringBank or action.target and action.target:GetPosition() or action:GetActionPoint()
     local trace={guid=action.target and action.target.GUID or action.invobject and action.invobject.GUID,
+        pointTarget=not action.target and point~=nil or nil,
         x=point and point.x,z=point and point.z,item=action.invobject and action.invobject.prefab}
     local actual=action.target or action.invobject
     local subject=actual and actual.prefab or action.wickerExpectedProduct or name
@@ -400,7 +421,8 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     WorkTravel.Begin(TheWorld.components.wicker_experience,actor,self.observation.home,self.selectedOption,original,detour)
     self.flight={action=action,token=token,debit=m.pending.debit,trace=trace,observe=evidence(actor,action),timeout=onTimeout,
         resourceKind=m.current.id=="resources" and self.observation.resources and self.observation.resources.kind,
-        detour=detour,denied=denied,startedPhase=m.phase,originalTarget=original.target}
+        detour=detour,denied=denied,startedPhase=m.phase,originalTarget=original.target,
+        routeSource=original.wickerRouteSource,bank=original.wickerRouteSource and original:GetActionPoint()}
     Watch.Start(self,self.flight,original)
     local selected=self.selectedOption and self.selectedOption.target
     local product=action.action==ACTIONS.PICKUP and name or type(selected)=="table" and (selected.material or selected.item)
@@ -479,9 +501,12 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
     local departingDuringRaid=self.observation.raid~=nil
     local forced=m.current.id=="force_move"
     local usesHome=m.current.tier<5 and not action.wickerRetreat
-    -- A routine walk can start before the next shelter observation. Check
-    -- that leg too. Rescue, combat and reaching light own their approaches.
-    local routine=action.action==ACTIONS.WALKTO and not action.wickerCombat
+    -- Native target actions include their own approach. A shovel or axe
+    -- occupies the slot that would otherwise carry a torch on that leg.
+    local tool=action.wickerStep=="DOUSE_FIRE" or action.target and action.target.components.workable
+        and action.target.components.workable.action==action.action
+    local approach=action.action==ACTIONS.WALKTO or tool or action.wickerStep=="SMOTHER_SMOKE" or point and actor:GetPosition():DistSq(point)>4 and m.current.tier<4
+    local routine=approach and not action.wickerCombat
         and not action.wickerDuelTarget and (detour~=nil or not Tasks.Flag(m.current.id,"survivalSupplies"))
     local function litForWork()
         if forced or not (action.target or point) then return true end
@@ -493,8 +518,12 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
                 or action.wickerDuelTarget~=nil and require("wicker_combat_movement").LitApproach(actor,{stage="attack",target=action.target})
         end
         if not usesHome then return true end
+        -- Orders and emergencies still check light on this leg. Only chores
+        -- keep the full night reserve when the actor depends on shelter.
+        local reserve=routine and Tasks.ReserveLight(self.observation,m.current)
         return not (self.observation.holdNightLight or routine and TheWorld.state.isnight)
-            or Dark.WorkAccess(actor,action.target,point,nil,routine,self.house)
+            or action.wickerReturnLit and action.wickerReturnLit()
+            or Dark.WorkAccess(actor,action.target,point,tool and EQUIPSLOTS.HANDS or nil,routine,self.house,reserve)
     end
     local function darkness()
         local goal=action.target and action.target:IsValid() and action.target:GetPosition() or point
@@ -511,13 +540,24 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
         return not action.target and (action.action==ACTIONS.BUILD or action.action==ACTIONS.DROP)
             and point~=nil and actor:GetPosition():DistSq(point)<=.25
     end
+    local function blockedGarden(root)
+        if root and home and point and point:DistSq(home)<actor:GetPosition():DistSq(home) then
+            require("wicker_combat_lureplant").Blocked(self.house,home,root)
+        end
+    end
     local function routeStillSafe(a)
-        if not litForWork() then return Reasons.Deny(action,"night_light",darkness()) end
-        if not forced and usesHome and point and not inPlace() and not Hazard.InHand(actor,action.target) then
-            local here=actor:GetPosition()
-            local danger=Hazard.Crossing(here.x,here.z,point.x,point.z,a.wickerSpringBank or a.wickerBoxSide,a.wickerShadeFight)
-                or Hazard.At(point.x,point.z,a.wickerSpringBank or a.wickerBoxSide,a.wickerShadeFight)
-            if danger then
+        if not litForWork() then
+            if action.action==ACTIONS.ATTACK and action.wickerCombat and action.wickerDuelTarget and action.target then
+                require("wicker_combat_movement").RefusedDip(actor,action.target)
+            end
+            return Reasons.Deny(action,"night_light",darkness())
+        end
+        if usesHome and point and not inPlace() and not Hazard.InHand(actor,action.target) then
+            local danger,root=Nav.ApproachHazard(actor,a,point)
+            -- A marked destination already waives its own garden. An eye
+            -- discovered en route can still invalidate a waypoint.
+            if danger and (not forced or root) then
+                if not forced then blockedGarden(root) end
                 action.wickerRouteReason="route blocked by "..danger
                 return Reasons.Deny(action,"route_hazard",{hazard=danger,x=point.x,z=point.z})
             end
@@ -568,7 +608,9 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
             local intended=a.wickerCombat and a.wickerCombat.weapon
             local combat=actor.components.combat
             local held=combat and combat.GetWeapon and combat:GetWeapon()
-            if not gear.CanAttack(intended,a.target) or not gear.CanAttack(held,a.target) then return Reasons.Deny(action,"weapon_unfit",{weapon=held,planned=intended,target=a.target}) end
+            if not gear.CanAttack(intended,a.target,a.wickerStep) or not gear.CanAttack(held,a.target,a.wickerStep) then
+                return Reasons.Deny(action,"weapon_unfit",{weapon=held,planned=intended,target=a.target})
+            end
             if held and self.house.reserved and a.wickerStep~="FREEZE_KEPT_SHADE" and not gear.CanSpend(self.house,held,a.target) then return Reasons.Deny(action,"weapon_reserved",{weapon=held}) end
         end
         -- Other combat workers (e.g. an assist) must respect the same
@@ -640,6 +682,13 @@ function Actuator:Submit(action,onTimeout,alreadyQueued)
         result(false,failure(action,action.reason))
     end)
     if refusal then
+        -- Planning can reject the whole route before a validfn ever runs.
+        -- A successful detour needs no clearing.
+        if not denied and not forced and usesHome and home and point
+            and (refusal==Nav.NoRoute or refusal=="land route makes no progress" or unsafePoint) then
+            local _,root=Nav.ApproachHazard(actor,action,point)
+            blockedGarden(root)
+        end
         if not denied and action.target then self.house.noWayTo={guid=action.target.GUID,at=GetTime()} end
         self.flight.refused={check=denied and "resource_claim" or "pathfinding",values=Reasons.Values({refusal=refusal,
             item=trace.item,x=trace.x,z=trace.z,hazard_x=unsafePoint and unsafePoint.x,hazard_z=unsafePoint and unsafePoint.z})}
@@ -786,13 +835,17 @@ function Actuator:UpdateStep(context,now)
     local nextPlan=context[id] and context[id].target
     local alternative=a.wickerReselect or nextPlan and nextPlan.entity and flight.originalTarget and nextPlan.entity~=flight.originalTarget
         and (Tasks.Flag(id,"retargets") or changed)
+    local refusal=flight.refused or a.wickerDenied
+    local waitLight=not ok and refusal and refusal.check=="night_light"
+        and m.current.tier<4 and (m.current.priority or 0)<4 and not self.observation.playerOrder
+        and not self.observation.danger and not a.wickerCombat and not a.wickerDuelTarget and not a.wickerRetreat
     local route
     if not ok and flight.detour and flight.detour.coast then
         self.landRoute.route=nil
         if why~="timeout" and flight.timeout then flight.timeout() end
     end
     Retreat.Result(self.house,a,ok,why)
-    if not ok and not flight.denied and not a.wickerSpendDenied and not (flight.detour and flight.detour.coast) and not alternative and not changed and not a.wickerRetreat and not a.wickerDuelTarget
+    if not ok and not waitLight and not flight.denied and not a.wickerSpendDenied and not (flight.detour and flight.detour.coast) and not alternative and not changed and not a.wickerRetreat and not a.wickerDuelTarget
         and m.current.tier<5 and (m.pending.reportedPhase or m.phase)=="travel"
         and not (self.house.wasCalledOff and self.house:wasCalledOff(flight.originalTarget)) then
         route=self.approaches:Blocked(id,flight,why,distance(self.actor,a))
@@ -822,7 +875,10 @@ function Actuator:UpdateStep(context,now)
             return
         end
         local delay=why==Nav.NoRoute and 16 or 4
-        if why==Nav.NoRoute and flight.originalTarget then
+        if why==Nav.NoRoute and flight.routeSource then
+            require("wicker_stock").Guard(self.house,flight.routeSource,"route")
+            self.house.guardedApproaches[flight.routeSource].bank=flight.bank
+        elseif why==Nav.NoRoute and flight.originalTarget then
             -- The same unreachable target waits twice as long each time, up
             -- to a game day (fresh trial 2026-12-17: four boulders across a
             -- gap took 113 tries over five days).
@@ -861,7 +917,12 @@ function Actuator:UpdateStep(context,now)
         m:Confirm(false,why,now)
         -- A hit can cancel locomotion while the pursuer is still attacking.
         -- Retreat.Result owns per-route failures. Try another direction now.
-        if a.wickerLightKey and Dark.Unsafe(self.actor) then
+        if a.action==ACTIONS.RUMMAGE and a.wickerRouteReason and a.target and not changed then
+            -- validfn can clear the native buffer without a Fail callback.
+            -- Try another source now, including fuel already in the pack.
+            require("wicker_stock").Guard(self.house,a.target,"route")
+            m:Unblock(id)
+        elseif a.wickerLightKey and Dark.Unsafe(self.actor) then
             -- A refused leg may never reach the native fail callback.
             -- Back off the destination, not the whole darkness response.
             self.house:failed(a.wickerLightKey)
@@ -886,7 +947,11 @@ function Actuator:UpdateStep(context,now)
             self.house:failed(flight.originalTarget or a.target)
             m:Unblock(id)
         elseif context[id] then
-            m:Defer(id,signature(context[id],self.observation,nil,self.house),delay,why,not route and 20 or nil,flight.accessRestored)
+            -- Fixed lights can also change without a new wearable or dawn.
+            -- Bound that polling interval and release the worker meanwhile.
+            local input=waitLight and "work_light" or nil
+            m:Defer(id,signature(context[id],self.observation,input,self.house),
+                waitLight and 30 or delay,why,waitLight and 60 or not route and 20 or nil,flight.accessRestored,input)
         end
     end
 end

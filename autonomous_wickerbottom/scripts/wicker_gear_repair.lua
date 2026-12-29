@@ -2,6 +2,7 @@ local Spend=require("robot/resource_spend")
 local Knowledge = require("wicker_knowledge")
 local Spare = require("wicker_spare_gear")
 local Repair = {}
+local HOME_RANGE_SQ=28^2
 
 local function subject(item)
     if not item:IsValid() then return false end
@@ -30,17 +31,51 @@ local function currentSeason(c)
         (require("wicker_cold_season")() and season==SEASONS.WINTER or s.issummer and season==SEASONS.SUMMER)
 end
 
+local function charges(item)
+    if not item:IsValid() then return 0 end
+    local c=item.components
+    return c.finiteuses and c.finiteuses:GetUses() or c.stackable and c.stackable:StackSize() or 0
+end
+
+function Repair.UsableKit(h,kit)
+    return kit:IsValid() and kit.components.sewing and usableBy(h.actor,kit) and charges(kit)>0 and h:available(kit)
+end
+
+-- Keep the last stitch for carried rain cover, thermal stones or a
+-- Tam o' Shanter. A spare hat used the final charge just before the
+-- umbrella wore through, with no pig skin available to make another.
+local function essential(item)
+    return item.prefab=="heatrock" or item.prefab=="walrushat"
+        or require("wicker_rain_kit").Covers[item.prefab]
+end
+
 local function gear(h,options)
     local actor=h.actor
     local inv=actor.components.inventory
     h.nextRepairCheck=nil
     if not inv or not inv.FindItems then return end
     local items=inv:FindItems(subject)
-    local healthy={}
+    local healthy,protect={},false
     for _,item in ipairs(items) do
+        if essential(item) and usableBy(actor,item) and h:available(item) then protect=true end
         if item.components.fueled:GetPercent()>=.5 and usableBy(actor,item) then
             healthy[item.prefab]=(healthy[item.prefab] or 0)+1
         end
+    end
+    local reserve
+    local function canSpend(item)
+        if not protect or essential(item) then return true end
+        if reserve==nil then
+            local uses=0
+            local function count(tool)
+                if tool.components.sewing and usableBy(actor,tool) and h:available(tool)
+                    and Spend.Hold(h,tool.prefab)<=0 then uses=uses+charges(tool) end
+            end
+            h:eachStockOf("sewing_kit",count,true)
+            if uses<2 then h:eachStockOf("sewing_tape",count,true) end
+            reserve=uses==1
+        end
+        return not reserve
     end
     local choice,priority,travelStone
     for _,item in ipairs(items) do
@@ -63,7 +98,7 @@ local function gear(h,options)
                 end
             end
             if left<=threshold and item:HasTag("needssewing") and h:available(item)
-                and (worn or not healthy[item.prefab]) then
+                and (worn or not healthy[item.prefab]) and canSpend(item) then
                 local urgent=worn or inSeason or left<=(stone and 1/TUNING.HEATROCK_NUMUSES or .10)
                 local score=(urgent and 4 or 0)+(worn and 2 or 0)+(inSeason and 1 or 0)+(1-left)
                 if stone and TheWorld.state.issummer and left<=1/TUNING.HEATROCK_NUMUSES then score=score+3 end
@@ -78,12 +113,6 @@ local function gear(h,options)
         end
     end
     return choice,travelStone
-end
-
-local function charges(item)
-    if not item:IsValid() then return 0 end
-    local c=item.components
-    return c.finiteuses and c.finiteuses:GetUses() or c.stackable and c.stackable:StackSize() or 0
 end
 
 local function unsafe(actor)
@@ -106,8 +135,7 @@ local function forItem(h,home,plan,choices)
         return (counts[name] or 0)+(extra or 0)>reserved
     end
     local function value(kit,ground)
-        if not kit:IsValid() or not kit.components.sewing or not usableBy(actor,kit) or charges(kit)<=0
-            or not h:available(kit) then return end
+        if not Repair.UsableKit(h,kit) then return end
         local c=kit.components
         if not availableUnits(kit.prefab,ground and (c.stackable and c.stackable:StackSize() or 1) or 0) then return end
         local perUse=c.sewing.repair_value
@@ -136,17 +164,23 @@ local function forItem(h,home,plan,choices)
         if plan.packKit then return end
         return step("sew",best)
     end
-    local loose=Spare.Find(h,function(kit) return value(kit,true) end)
+    -- A spare is only wanted near home. Reject sources that would cancel
+    -- their own pickup as soon as we cross the same boundary.
+    local function reachable(source)
+        return not plan.packKit or source and source:GetDistanceSqToPoint(home)<=HOME_RANGE_SQ
+    end
+    local loose=Spare.Find(h,function(kit) if reachable(kit) then return value(kit,true) end end)
     local pickup=loose and step("pickup_kit",loose,loose)
     if pickup and not choices then return pickup end
     -- A dead band between 28 and 40 keeps the plan (home stock or pocket
     -- only) from flipping as she walks across the edge of the home.
     local d2=home and actor:GetDistanceSqToPoint(home)
-    local atHome=home and (d2<=28^2 or h.repairAtHome and d2<=40^2) or false
+    local atHome=home and (d2<=HOME_RANGE_SQ or h.repairAtHome and d2<=40^2) or false
     h.repairAtHome=atHome
     if atHome then
         h:eachStock(function(kit,held)
             if not held and kit.components.sewing and inv:CanAcceptCount(kit,1)>0
+                and reachable(kit.components.inventoryitem.owner)
                 and require("wicker_dark").WorkAccess(actor,kit.components.inventoryitem.owner) then consider(kit) end
         end)
         if best then return step("fetch_kit",best,best.components.inventoryitem.owner) end
@@ -174,7 +208,7 @@ function Repair.Plan(h,home,rows)
     local options={}
     local plan,stone=gear(h,options)
     if not plan then
-        if not stone or not home or not TheWorld.state.isday or h.actor:GetDistanceSqToPoint(home)>28^2 then return end
+        if not stone or not home or not TheWorld.state.isday or h.actor:GetDistanceSqToPoint(home)>HOME_RANGE_SQ then return end
         plan={item=stone,packKit=true,summerStone=true,urgent=true,reason="pack a sewing kit for the next thermal-stone cycle"}
         options[1]=plan
     end

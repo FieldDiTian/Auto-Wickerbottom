@@ -45,4 +45,55 @@ for lap=1,12 do
     clock=clock+d/6
 end
 assert(first and at:Dist(there)>=24,"she runs until it is well behind")
+-- Reverse the chase. Straight away from the giant now means straight
+-- through the farm. A sideways escape must gain ground without doing so.
+at,there,step=Vector3(40,0,0),Vector3(50,0,0),nil
+h.shakeHeading,h.shakeRun=nil,nil
+assert(Response.Shake(h,boss) and step and step:Dist(there)>at:Dist(there))
+assert(step:Dist(home)>=at:Dist(home)-.5,"keep the giant out of the farm")
+local Raid=require("wicker_raid")
+at=Vector3(56,0,0)
+local across=Vector3(-55,0,0)
+assert(not Raid.SafeLead(actor,boss,home,at,across),"both endpoints are outside but the route crosses home")
+TheWorld.components={wicker_hearth={areas={{x=56,z=12,r=5}}}}
+assert(not Raid.SafeLead(actor,boss,home,at,Vector3(56,0,24)),"protect extensions as well")
+do
+    TheWorld.components={}
+    at,there=Vector3(113,0,0),Vector3(97.4,0,0)
+    local function stalled(heat)
+        actor.components.temperature.GetCurrent=function() return heat end
+        h.shakeRun={boss=boss,start=clock-26,best=20.3,seen=clock}
+        step=nil
+        return Response.Shake(h,boss)
+    end
+    assert(stalled(8.1) and step,"a lack of armor must not mask the cold")
+    assert(Response.ColdBreak(actor,boss))
+    assert(stalled(8.1) and step and Response.Shaking(actor),"do not lock out escape beyond freezing")
+    assert(not stalled(16) and actor._wickerShakeLost>clock and actor._wickerShakeLost<clock+40,
+        "leave time to lose the giant and reach the hearth")
+    actor._wickerShakeLost=nil
+end
+do
+    local find=TheSim.FindEntities
+    local fixture={components={workable={}},HasTag=function()return false end,GetPhysicsRadius=function()return .4 end,
+        GetPosition=function()return Vector3(26,0,5.5)end}
+    TheSim.FindEntities=function(_,x,y,z,r,must,omit,any)
+        if r==13 then assert(not must and any[1]=="structure");return {fixture} end
+        return {}
+    end
+    at,there=Vector3(25.57,0,.87),Vector3(27.98,0,.745)
+    boss.haslaserbeam=true
+    local through=at+Vector3(0,0,16)
+    assert(not Raid.SafeLead(actor,boss,home,at,through),"an outward run can still aim through the rainometer")
+    assert(Raid.SafeLead(actor,boss,home,at,at+Vector3(0,0,-16)))
+    h.shakeHeading,h.shakeRun,step=nil,nil,nil
+    assert(Response.Shake(h,boss) and step and Raid.SafeLead(actor,boss,home,at,step))
+    boss.sg.currentstate={name="laserbeam"}
+    boss.sg.statemem={}
+    assert(Raid.SafeLead(actor,boss,home,at,through),"movement no longer turns the locked beam")
+    boss.sg.currentstate,boss.haslaserbeam=nil,nil
+    TheSim.FindEntities=find
+end
+boss.components.combat.target=nil
+assert(Raid.SafeLead(actor,boss,home,at,across),"idle giants do not block the route")
 print("PASS straight run from the Deerclops")

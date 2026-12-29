@@ -7,6 +7,21 @@ local Proposal=require("robot/proposal")
 local World=require("robot/world")
 local Kitchen={}
 
+-- COOK releases slots only after the whole bill is in the pack.
+function Kitchen.CanUnload(job)
+    return job.intent=="team" or job.intent=="sanity"
+end
+
+function Kitchen.PackGap(world,fetch)
+    if not world.free then return 0 end
+    local slots=0
+    for id,n in pairs(fetch) do
+        local excess=math.max(0,n-(world.room[id] or 0))
+        slots=slots+math.ceil(excess/(world.capacity[id] or 1))
+    end
+    return math.max(0,slots-world.free)
+end
+
 local function seconds(h,s,entity)
     return 1+math.sqrt(h.actor:GetDistanceSqToInst(entity))/math.max(1,s.speed or 1)
 end
@@ -122,6 +137,12 @@ function Kitchen.Start(h,job,sources)
     T.Stacks(state,world,tree.rules)
     local step,report,plan=Proposal.Solve(h,s,"kitchen",tree)
     if step then h.proposal=report end
+    if not step and plan.status=="unavailable" and world.free and Kitchen.CanUnload(job) then
+        local fetch={}
+        for id in pairs(job.total) do fetch[id]=facts["store:"..id] or 0 end
+        local gap=Kitchen.PackGap(world,fetch)
+        if gap>0 then return nil,"full",world.free+gap end
+    end
     return step,plan.status
 end
 

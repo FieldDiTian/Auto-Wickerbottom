@@ -97,6 +97,10 @@ local function homeHungry(h,home)
         and not houndWarning()
 end
 
+local function burnRate(hunger)
+    return math.max(.001,hunger.hungerrate*hunger.burnrate*hunger.burnratemodifiers:Get())
+end
+
 -- Closely spaced planted bushes and mushroom planters can block the chosen
 -- approach side. The native PICK/HARVEST route can use another side.
 local function urgentHarvest(h,v,item,standing)
@@ -116,7 +120,7 @@ local function urgentHarvest(h,v,item,standing)
     if reserved>0 and (h:counts()[item] or 0)<reserved then return end
     local approach=distance/math.max(1,a.components.locomotor:GetRunSpeed())+3
     local hunger=a.components.hunger
-    local rate=math.max(.001,hunger.hungerrate*hunger.burnrate*hunger.burnratemodifiers:Get())
+    local rate=burnRate(hunger)
     if hunger.current/rate+a.components.health.currenthealth/math.max(.001,hunger.hurtrate)<=approach+1 then return end
     local seconds=2*approach+2
     if seconds<require("wicker_light_budget").NightWindow() and harmless(a,standing or v:GetPosition()) then return seconds end
@@ -158,10 +162,26 @@ local function torchTrip(h,v,refuge)
         <require("wicker_light_budget").NightWindow()
 end
 
+-- A first bite can end permission to eat a poor trade immediately.
+-- If the pantry failed, pack nearby portions for the dark hours before
+-- leaving for a survey. Never price them as food for this walk.
+local function nightReserve(h,v)
+    local actor=h.actor
+    local belly=actor.components.hunger
+    if belly:GetPercent()>=Hunger.CRITICAL or not (TheWorld.state.isday or TheWorld.state.isdusk)
+        or actor:GetDistanceSqToInst(v)>8^2 or not require("wicker_food_policy").EmergencyFood(actor,v,"night_reserve") then return false end
+    local _,night=require("wicker_light_budget").NightWindow(actor)
+    if not night or night<=0 then return false end
+    local stock=h:counts()
+    local units=math.max(0,(stock[v.prefab] or 0)-h:reserved(v.prefab))
+    local gain=v.components.edible:GetHunger(actor)*actor.components.eater.hungerabsorption
+    return belly.current+units*gain<night*burnRate(belly)+Forage.TravelTarget(actor)
+end
+
 local function source(h,food,materials,radius,s,torchRefuge,pantryShort,rows,stockRange)
     local actor=h.actor
     local pos=actor:GetPosition()
-    local best,bestScore,bestRate
+    local best,bestScore,bestRate,reserve
     local missing,room={},{}
     local recipe=materials and GetValidRecipe("torch")
     for _,ing in ipairs(recipe and recipe.ingredients or {}) do missing[ing.type]=lacks(actor,ing.type) end
@@ -180,6 +200,19 @@ local function source(h,food,materials,radius,s,torchRefuge,pantryShort,rows,sto
         local forEgg=s and food and not meal and action=="pickup" and (item=="monstermeat" or item=="cookedmonstermeat")
             and require("wicker_trade").FoodInput(h,s.home,v)
         meal=meal or forEgg
+        if not meal and not best and food and pantryShort and s and s.need=="hunger" and not stockRange
+            and action=="pickup" and v.components.edible and nightReserve(h,v)
+            and h:available(v) and actor.components.inventory:CanAcceptCount(v,1)>0 then
+            local q=v:GetPosition()
+            local d=pos:Dist(q)
+            if not reserve or d<reserve.distance then
+                local budget=homeTrip(h,s.home,q,item,0,s)
+                if budget then
+                    reserve={kind=action,entity=v,product=item,distance=d,home=s.home,roundTrip=budget,
+                        nightReserve=true,food=true,reason="pack emergency food for the night",urgency=49,tier=3,eta=2}
+                end
+            end
+        end
         if s and meal and action~="pickup" and room[item]==nil then room[item]=h:canReceive(item) end
         local eligible=(light or meal) and h:available(v) and (action~="pickup" or actor.components.inventory:CanAcceptCount(v,1)>0)
             and room[item]~=false
@@ -213,7 +246,7 @@ local function source(h,food,materials,radius,s,torchRefuge,pantryShort,rows,sto
                         improve=not bestRate or rate>bestRate or rate==bestRate and improve
                     end
                     local row={benefit=score+dist,kind=action,entity=v,product=item,food=meal,material=light,distance=dist,
-                        home=s and s.home,range=stockRange,roundTrip=budget,nativeHarvest=native,pickSide=side,torchRefuge=torchRefuge,pantryShort=pantryShort,
+                        home=s and s.home,range=stockRange,roundTrip=budget,foodRate=rate,nativeHarvest=native,pickSide=side,torchRefuge=torchRefuge,pantryShort=pantryShort,
                         forEgg=forEgg,roast=roast,reason=forEgg and "collect meat to exchange for fresh eggs" or light and "collect "..item.." for a torch" or s and "gather food near home" or "collect a safe travel ration",
                         urgency=native and 94 or light and 81 or 78,tier=native and 4 or 3,eta=2}
                     if improve then bestScore,best,bestRate=score,row,rate end
@@ -222,7 +255,8 @@ local function source(h,food,materials,radius,s,torchRefuge,pantryShort,rows,sto
             end
         end
     end
-    return best
+    if not best and reserve and rows then rows[#rows+1]=reserve end
+    return best or reserve
 end
 
 function Forage.NearMeal(h,s)
@@ -289,11 +323,16 @@ function Forage.RaidRation(h,raid)
         or actor.components.hunger:GetPercent()>=.58 or not needFood(actor) then return false end
     local p=actor:GetPosition()
     local speed=math.max(1,actor.components.locomotor:GetRunSpeed())
-    local dark=require("wicker_light_budget").NightWindow()
+    local window=require("wicker_light_budget").NightWindow()
     local allowed=require("wicker_raid").AllowsApproach
     local best,score
     local hungry=actor.components.hunger:GetPercent()<Hunger.CRITICAL
-    local radius=hungry and math.max(88,math.min(132,(dark-12)*speed/2)) or 88
+    -- A voluntary round trip must finish before the giant lands too.
+    if not hungry and raid.warning and raid.deadline and not raid.boss then
+        local state=TheWorld.state
+        window=math.min(window,raid.deadline-(state.cycles+state.time)*TUNING.TOTAL_DAY_TIME)
+    end
+    local radius=hungry and math.max(88,math.min(132,(window-12)*speed/2)) or 88
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,radius,nil,omit,{"_inventoryitem","pickable","harvestable"})) do
         local item,kind=isSource(v,hungry and actor or nil)
         local yield=kind and homeYield(actor,v,item,kind)
@@ -302,11 +341,11 @@ function Forage.RaidRation(h,raid)
             local q=v:GetPosition()
             local d=p:Dist(q)
             local merit=yield/(3+d/speed)
-            if (not score or merit>score) and 2*d/speed+12<dark and allowed(raid,p,q) and harmless(actor,q) then
+            if (not score or merit>score) and 2*d/speed+12<window and allowed(raid,p,q) and harmless(actor,q) then
                 local edge=d>1 and q+(p-q)*(1/d) or p
                 local dist=tripDistance(actor,p,edge,false)
                 local duration=dist and 2*dist/speed+12
-                if duration and duration<dark and not require("wicker_climate").Trip(h,p,duration,{point=q}) then
+                if duration and duration<window and not require("wicker_climate").Trip(h,p,duration,{point=q}) then
                     best,score={kind=kind,entity=v,product=item,food=true,raid=raid,pantryShort=hungry},merit
                 end
             end
@@ -366,6 +405,19 @@ local function explore(h,reason,s,rows)
             if not rows then return row end
             first=first or row
             rows[#rows+1]=row
+        end
+    end
+    -- At the edge of the search a recent return cell can be the only
+    -- clear leg. Retrace toward camp under the same round-trip checks
+    -- instead of starting unrelated chores just to reopen the search.
+    if not first and s and rows and h.searchBearing and p:DistSq(s.home)>16^2 then
+        local q=p+(s.home-p)*(16/p:Dist(s.home))
+        local budget=homeTrip(h,s.home,q,nil,nil,s)
+        if budget then
+            h.forageBlocked=nil
+            first={kind="explore",benefit=0,point=q,distance=16,reason="return toward home from a blocked food search",
+                urgency=49,tier=3,eta=1,home=s.home,roundTrip=budget}
+            rows[#rows+1]=first
         end
     end
     return first
@@ -441,7 +493,7 @@ local function reserveAtPond(h)
     if not p or not p:IsValid() or not TheWorld.state.isday or not h.actor:IsNear(p,28)
         or houndWarning() or require("wicker_summer").Risk(h.actor) then return false end
     local hunger=h.actor.components.hunger
-    local daily=hunger.hungerrate*hunger.burnrate*hunger.burnratemodifiers:Get()*TUNING.TOTAL_DAY_TIME
+    local daily=burnRate(hunger)*TUNING.TOTAL_DAY_TIME
     return packedFood(h.actor)<math.min(.7*hunger.max,daily)
 end
 
@@ -587,10 +639,15 @@ function Forage.Observe(h,s,hasLight)
                 if not plan and not mapped then plan=explore(h,"search locally for the pantry deficit",s) end
             end
             if plan then
-                -- A reachable serving keeps its gathering score within the
-                -- chore tier. Searching for an unconfirmed yield can wait.
+                -- Keep every discretionary trip's outing checks. Only a
+                -- visible serving that pays for the round trip can outrank
+                -- routine gathering below the pantry reserve.
                 plan.tier=2
-                if not plan.food then plan.urgency=40 end
+                if plan.foodRate and h.pantryMemo then
+                    local burn=burnRate(h.actor.components.hunger)
+                    local reserve=burn*TUNING.TOTAL_DAY_TIME*require("robot/investment").PANTRY_DAYS
+                    plan.pantryMeal=plan.foodRate>burn and h.pantryMemo.total<reserve
+                elseif not plan.food then plan.urgency=40 end
                 plan.reason="stock the pantry: "..tostring(plan.reason)
             end
             return plan
@@ -727,6 +784,10 @@ function Forage.Work(h,s,plan)
         if plan.home then
             if not homeHungry(h,plan.home) and not (plan.reserveFish and reserveAtPond(h)) then return no("pantry_no_longer_short") end
             local gain=homeYield(h.actor,v,plan.product,plan.kind)
+            if plan.nightReserve then
+                return nightReserve(h,v) and homeTrip(h,plan.home,v:GetPosition(),plan.product,0)~=nil
+                    or no("pantry_no_longer_short")
+            end
             -- The fire that will cook it is looked for within 20 of her. Asked again
             -- on the way, 67 out, it was gone: she turned back 30 times from the
             -- same morsel and starved (SV1).

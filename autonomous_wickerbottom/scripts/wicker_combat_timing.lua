@@ -77,7 +77,12 @@ local function nearCompany(h,v,profile)
     return false,second,hazards
 end
 
-local function safeLeg(actor,a,b,second,hazards)
+local function safeLeg(actor,a,b,second,hazards,walking)
+    -- A timed WALKTO cannot take a detour. Screen each landing and
+    -- segment before ranking directions, and recheck it during the step.
+    -- A melee swing can stop short of the creature's centre.
+    local nav=require("wicker_land_navigation")
+    if walking and (require("wicker_keepout").Contains(b) or nav.BlockedSegment(a,b)) then return end
     local map=TheWorld.Map
     if not TheWorld.Pathfinder:IsClear(a.x,0,a.z,b.x,0,b.z,{ignorewalls=false,ignorecreep=false,allowocean=false}) then return end
     local distance=a:Dist(b)
@@ -96,7 +101,7 @@ local function safeLeg(actor,a,b,second,hazards)
         if not map:IsAboveGroundAtPoint(x,0,z) or not map:IsAboveGroundAtPoint(x+r,0,z)
             or not map:IsAboveGroundAtPoint(x-r,0,z) or not map:IsAboveGroundAtPoint(x,0,z+r)
             or not map:IsAboveGroundAtPoint(x,0,z-r) or not map:IsPassableAtPoint(x,0,z)
-            or require("wicker_land_navigation").NearHole(map,Vector3(x,0,z)) then return end
+            or nav.NearHole(map,Vector3(x,0,z)) then return end
     end
     return require("wicker_dark").WorkAccess(actor,nil,b)
 end
@@ -121,7 +126,7 @@ local function retreatPoint(actor,v,profile,second,hazards)
         local length=math.max(profile.step or (profile.ally=="frog" and 1.8 or 2.6),math.min(6,radius+.45-distance))
         local pt=Vector3(a.x+length*math.cos(direction),0,a.z+length*math.sin(direction))
         local increase=math.min(pt:Dist(nose)-a:Dist(nose),pt:Dist(b)-distance)
-        if increase>1.1 and (not score or increase>score+.05) and safeLeg(actor,a,pt,second,hazards) then best,score=pt,increase end
+        if increase>1.1 and (not score or increase>score+.05) and safeLeg(actor,a,pt,second,hazards,true) then best,score=pt,increase end
     end
     return best,radius
 end
@@ -239,7 +244,7 @@ function Timing.Assess(h,v,intent,gear)
     elseif moving and distance<radius+(kind=="mosquito" and 0 or .4) then p.stage,p.point="dodge",exit
     elseif (not moving or kind=="frog") and distance>radius+.8 then
         local shadow=v:GetPosition()+(here-v:GetPosition()):GetNormalized()*radius
-        if not safeLeg(actor,here,shadow,second,hazards) then return end
+        if not safeLeg(actor,here,shadow,second,hazards,true) then return end
         p.stage,p.point="approach",shadow
     elseif kit.equip and not moving and v.components.combat.target~=actor and canEquip(actor,v,profile) then p.stage,p.item="equip",kit.equip
     elseif distance<radius-.5 and not moving then p.stage,p.point="dodge",exit
@@ -289,7 +294,7 @@ function Timing.Work(h,v,intent,gear)
         if plan.point then
             return (plan.stage=="dodge" or v.sg.currentstate.name~="attack" or profile.ally=="frog"
                 and plan.point:Dist(v:GetPosition())>math.sqrt(v.components.combat:CalcHitRangeSq(actor))+.3)
-                and safeLeg(actor,actor:GetPosition(),plan.point,second,hazards)
+                and safeLeg(actor,actor:GetPosition(),plan.point,second,hazards,true)
         end
         local live=gear(h,v,false,intent)
         if not live then return false end

@@ -79,15 +79,27 @@ function Proposal.Solve(h,s,key,tree)
         point=r and r.point,action=r and r.action}
     require("wicker_recorder").Note("search",report)
     if plan.status=="unknown" and plan.observe then
-        local last=h.lastInspection
+        -- Observation refreshes the whole resource census. Two missing
+        -- ingredients must share that refresh, even across different tasks.
         local now=GetTime()
-        if not last or last.fact~=plan.observe or now-last.at>2 then
+        if not h.lastInspectionAt or now-h.lastInspectionAt>2 then
             h.pendingInspection=plan.observe
-            h.lastInspection={fact=plan.observe,at=now}
+            h.lastInspectionAt=now
             if h.wakeForDecision then h.wakeForDecision() end
         end
     end
-    if plan.status=="budget" and not plan.capped and h.wakeForDecision then h.wakeForDecision() end
+    if plan.status=="budget" and not plan.capped and h.wakeForDecision then
+        -- Background work shares the heartbeat or the current action's
+        -- receipt. Retrying a field search every frame also rebuilt the
+        -- kitchen and timber plans during a walk back to the cold pit.
+        local owner=TheWorld and TheWorld.components and TheWorld.components.wicker_survivor
+        local pending=owner and owner.machine and owner.machine.pending
+        local background=origin.source=="local" and key~="meal"
+            or (key=="supply" or key=="resources") and origin.source~="guide" and origin.source~="safety"
+        if not (pending and pending.ok==nil and background) then
+            h.wakeForDecision()
+        end
+    end
     return step,report,plan
 end
 

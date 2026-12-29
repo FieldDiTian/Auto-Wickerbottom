@@ -1,7 +1,7 @@
 -- Native pathfinding sees the posts, but the live beam between them has
 -- collisions disabled. Read actual links so unconnected posts leave a gap.
 local Shade=require("wicker_brightshade")
-local Hazard={}
+local Hazard={LOOKAHEAD=28}
 Hazard.Revision=Shade.Revision
 local revision
 local posts=setmetatable({},{__mode="k"})
@@ -93,12 +93,12 @@ function Hazard.Register(post)
     end)
 end
 
-local function add(x,z,r,reason,bankRadius,contactRadius,boxRadius)
+local function add(x,z,r,reason,bankRadius,contactRadius,boxRadius,root)
     -- As with a keep-out mark, an explicit move into this one zone takes
     -- precedence. A move across it still has to go around.
     if mark and mark.x and (mark.x-x)^2+(mark.z-z)^2<=r*r then return end
     zones[#zones+1]={x=x,z=z,rr=r*r,bank=bankRadius and bankRadius^2,
-        contact=contactRadius and contactRadius^2,box=boxRadius and boxRadius^2,reason=reason}
+        contact=contactRadius and contactRadius^2,box=boxRadius and boxRadius^2,reason=reason,root=root}
 end
 
 local function plant(v,r)
@@ -115,14 +115,29 @@ function Hazard.EyeRadius(actor,v,working)
     return working and c.target==actor and math.max(r,TUNING.EYEPLANT_STOPATTACK_DIST) or r
 end
 
--- A bite costs 20 and the dark 100. With night on her and no light of her
--- own, the way to the fire or the torch chest goes past the eyeplants (E05).
-local function needsLight(a)
-    if not TheWorld.state or TheWorld.state.isday or not a.components or not a.components.health or a.components.health:GetPercent()<.4 then return false end
-    local ok,dark=pcall(function() return (require("wicker_light_budget").NightWindow(a)) end)
-    if not ok or not dark or dark>45 then return false end
-    local Dark=require("wicker_dark")
-    return Dark.WornLightSeconds(a)<20 and not Dark.FixedLightAt(a,a:GetPosition(),20)
+-- A detour can take her outside the local query. Remember only eyes she
+-- actually saw, long enough to go round a wall without replanning through
+-- the same gate. Dead and hidden eyes cease to block immediately.
+local knownEyes=setmetatable({},{__mode="k"})
+local observer
+local function gardens(a,now)
+    if not next(knownEyes) then return end
+    -- Save the emergency crossing for actual darkness. Dusk used to open
+    -- every garden even while a lit detour was still possible.
+    local through=not mark and TheWorld.state and TheWorld.state.isnight and a.components.health
+        and a.components.health:GetPercent()>=.4 and require("wicker_dark").Unsafe(a)
+    for v,seen in pairs(knownEyes) do
+        if now-seen>90 or not v:IsValid() or v:IsInLimbo() or not v.entity:IsVisible()
+            or v.components.health and v.components.health:IsDead() then
+            knownEyes[v]=nil
+        elseif not through then
+            local r=Hazard.EyeRadius(a,v)
+            if r then
+                local q=v:GetPosition()
+                add(q.x,q.z,r,"contact hazard",nil,nil,nil,v.minionlord)
+            end
+        end
+    end
 end
 
 -- Gel blobs came up all around her at a rift ground. Their rims only slow
@@ -163,17 +178,23 @@ local function refresh()
         local p=a:GetPosition()
         local cave=TheWorld:HasTag("cave") and not a:HasTag("nogelblob")
         local tags=cave and {"eyeplant","blocker","canbebottled"} or {"eyeplant"}
-        local through
-        for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,24,nil,{"INLIMBO"},tags)) do
-            if v.prefab=="eyeplant" and through==nil then through=needsLight(a) end
-            local r=v.prefab=="eyeplant" and through and 0 or v.prefab=="eyeplant" and Hazard.EyeRadius(a,v)
-                or cave and v._contact_radius and (v._uncontact_radius or v._contact_radius)+a:GetPhysicsRadius(0)
-            if r and v.prefab~="eyeplant" and Hazard.Pressing(a) then r=v._suspend_radius and math.min(r,BLOB_CORE) or 0 end
-            if r and r>0 and v.entity:IsVisible() and not (v.components.health and v.components.health:IsDead()) then
-                local q=v:GetPosition()
-                add(q.x,q.z,r,"contact hazard")
+        if observer~=a then observer,knownEyes=a,setmetatable({},{__mode="k"}) end
+        -- An eye outside the search circle still bites at the far end
+        -- of a waypoint. Cover the full leg and its contact margin.
+        local sight=cave and 24 or Hazard.LOOKAHEAD+(TUNING.EYEPLANT_STOPATTACK_DIST or 4)
+        for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,sight,nil,{"INLIMBO"},tags)) do
+            if v.prefab=="eyeplant" then
+                knownEyes[v]=now or 0
+            elseif cave and v._contact_radius then
+                local r=(v._uncontact_radius or v._contact_radius)+a:GetPhysicsRadius(0)
+                if Hazard.Pressing(a) then r=v._suspend_radius and math.min(r,BLOB_CORE) or 0 end
+                if r>0 and v.entity:IsVisible() and not (v.components.health and v.components.health:IsDead()) then
+                    local q=v:GetPosition()
+                    add(q.x,q.z,r,"contact hazard")
+                end
             end
         end
+        gardens(a,now or 0)
     end
     for post in pairs(posts) do
         local c=post:IsValid() and post.components.electricconnector
@@ -213,7 +234,7 @@ function Hazard.At(x,z,atBank,fightingShade)
     refresh()
     for _,v in ipairs(zones) do
         local rr=(atBank=="contact" and v.contact or atBank=="box" and (v.box or v.stands)) or atBank and v.bank or v.rr
-        if (x-v.x)^2+(z-v.z)^2<=rr and not waived(fightingShade,v.reason) then return v.reason end
+        if (x-v.x)^2+(z-v.z)^2<=rr and not waived(fightingShade,v.reason) then return v.reason,v.root end
     end
 end
 
@@ -230,16 +251,16 @@ function Hazard.Crossing(x,z,u,w,atBank,fightingShade)
         local toward=ox*dx+oz*dz
         if ox*ox+oz*oz<=rr then
             -- From inside the contact rim, only move away from the centre.
-            if v.reason=="contact hazard" and toward>0 and not waived(fightingShade,v.reason) then return v.reason end
+            if v.reason=="contact hazard" and toward>0 and not waived(fightingShade,v.reason) then return v.reason,v.root end
             -- From a Brightshade's margin, not on through its reach: a walk
             -- to twigs behind the plant started at a chest on its edge.
             if v.reason=="brightshade" and toward>0 and not waived(fightingShade,v.reason) then
                 local t=math.min(1,toward/len)
-                if (ox-t*dx)^2+(oz-t*dz)^2<(math.sqrt(ox*ox+oz*oz)-.75)^2 then return v.reason end
+                if (ox-t*dx)^2+(oz-t*dz)^2<(math.sqrt(ox*ox+oz*oz)-.75)^2 then return v.reason,v.root end
             end
         elseif not waived(fightingShade,v.reason) then
             local t=math.max(0,math.min(1,toward/len))
-            if (ox-t*dx)^2+(oz-t*dz)^2<=rr then return v.reason end
+            if (ox-t*dx)^2+(oz-t*dz)^2<=rr then return v.reason,v.root end
         end
     end
 end

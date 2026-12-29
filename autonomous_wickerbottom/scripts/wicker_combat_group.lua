@@ -18,6 +18,7 @@ local Movement=require("wicker_combat_movement")
 local Profiles=require("wicker_combat_profiles")
 local Duel=require("wicker_combat_duel")
 local Tinder=require("wicker_combat_tinder")
+local Pursuit=require("wicker_pursuit")
 local Group={}
 
 local omit={"INLIMBO","FX","NOCLICK","playerghost"}
@@ -39,7 +40,7 @@ local function engaged(actor,v)
     local c=v.components
     if v==actor or not alive(v) or not c.combat or c.sleeper and c.sleeper:IsAsleep()
         or c.freezable and c.freezable:IsFrozen() then return false end
-    if c.combat.target==actor then return true end
+    if c.combat.target==actor or Pursuit.Taunting(actor,v) then return true end
     return v==actor._wickerLastAttacker and GetTime()-(actor._wickerHitTime or -math.huge)<2
 end
 
@@ -243,12 +244,32 @@ local function canLeave(e,speed)
     return (e.p.hit or 0)*FRAMES-swing()>=exit
 end
 
+-- The kit was sized against the nearest foe. Another target can have a
+-- smaller collision radius. A melee opening cannot pay for a path around
+-- the shore, even if the straight-line gap is only a fraction of a tile.
+local function strikeRange(actor,v,kit)
+    local combat=actor.components.combat
+    if combat.CalcAttackRangeSq and combat:GetWeapon()==kit.weapon then
+        return math.sqrt(combat:CalcAttackRangeSq(v))
+    end
+    return kit.reach
+end
+local function opening(actor,e,kit)
+    local reach=strikeRange(actor,e.v,kit)
+    if e.d<=reach then return true end
+    if e.p.class~="kite" and e.d>reach+.2 then return false end
+    local here=actor:GetPosition()
+    local step=here+(e.pos-here):GetNormalized()*(e.d-reach+.2)
+    return Duel.ClearLeg(actor,here,step,hazards(actor))
+end
+
 -- Can she swing at c now without another creature landing first?
 local function strikeable(actor,list,c,kit,speed)
-    if c.spin then return false end
+    if c.spin or c.p.deathFire and Tinder.InHome(c.pos) then return false end
     if c.p.class=="kite" then
         if c.danger or c.ready<math.max(0,c.d-kit.reach)/speed+.55 or c.v.sg:HasStateTag("moving") or c.d>math.max(c.R+.95,kit.reach+1.5) then return false end
-    elseif c.d>kit.reach+.2 then return false end
+    end
+    if not opening(actor,c,kit) then return false end
     -- The killing blow on an ice hound chills everything within 4, her
     -- included: never while the last one's cold would add up to a freeze.
     if c.p.deathCold and c.v.components.health.currenthealth<=(kit.damage or 34) then
@@ -282,7 +303,7 @@ end
 local function pickTarget(actor,list,kit,filter)
     local best,score
     for _,e in ipairs(list) do
-        if not e.spin and (not filter or filter(e)) then
+        if not e.spin and not Pursuit.Taunting(actor,e.v) and (not filter or filter(e)) then
             local s=hitsToKill(actor,e,kit)*10+e.d+(e.stunned and -15 or 0)+(e.danger and 5 or 0)
             if e.v.prefab=="mossling" and Profiles.Open(e.v,e.p) then
                 -- The stun lasts a few seconds. Favor an opening close
@@ -336,6 +357,15 @@ local function quiet(list,t)
     return true
 end
 
+-- Count the whole pursuit before a stationary action. Unknown attackers
+-- have no reliable hit frame.
+function Group.CanPause(actor,seconds)
+    local list,unknown=Group.Engaged(actor)
+    if unknown then return false end
+    for _,e in ipairs(list) do read(actor,e) end
+    return quiet(list,seconds)
+end
+
 -- Idle kin a hit on e would call to her (frog ShareTarget: up to 5 within
 -- 30, 40 in spring). In a frog rain there always are: each swing grows the
 -- fight (group round g4: 5 frogs killed, 54 bites taken in 150 s).
@@ -371,22 +401,26 @@ end
 local function intoWindup(list,here,goal)
     for _,e in ipairs(list) do
         local r=e.R+MARGIN
-        if e.danger and not e.cheap and goal:Dist(e.pos)<r+.4 and segmentDistance(here,goal,e.pos)<math.min(r,here:Dist(e.pos)-.05) then return true end
+        if e.danger and not e.cheap and segmentDistance(here,goal,e.pos)<math.min(r,here:Dist(e.pos)-.05) then return true end
     end
 end
 
-local function stand(actor,list,c,kit)
+local function stand(actor,list,c,kit,keepBare)
     -- The edge of her reach around the target, on the side with the least
     -- exposure to the rest of the group.
     local here=actor:GetPosition()
     local best,score
     local burning=hazards(actor)
+    local safe=keepBare and Tinder.SafeStance(c.pos,kit.reach)
     local base=math.atan2(here.z-c.pos.z,here.x-c.pos.x)
     for i=0,11 do
         local angle=base+(i%2==0 and 1 or -1)*math.floor((i+1)/2)*math.pi/6
         local goal=c.pos+Vector3(math.cos(angle),0,math.sin(angle))*(kit.reach-.25)
         local s=exposure(list,goal,c)*3+goal:Dist(here)*.15
-        if (not score or s<score) and not intoWindup(list,here,goal) and Duel.ClearLeg(actor,here,goal,burning) then best,score=goal,s end
+        -- A mixed pack must not pull her off the safe ground just won.
+        -- This applies only to approach, never to the emergency dodge.
+        if (not score or s<score) and not intoWindup(list,here,goal)
+            and (not safe or safe(goal)) and Duel.ClearLeg(actor,here,goal,burning) then best,score=goal,s end
     end
     return best
 end
@@ -412,6 +446,11 @@ function Group.Assess(h,list,kit)
             if e.p.recruits and Group.Recruits(e.v,e.p)>0 then return nil,"recruits" end
         end
     end
+    -- One more spacing step during the bark loses contact and sends
+    -- the recovery worker home. Other attackers still get a full dodge.
+    if #list==1 and Pursuit.Taunting(actor,list[1].v) then
+        return {stage="wait",why="watch the hound through its bark",delay=FRAMES}
+    end
     local speed=Movement.Speed(actor)
     local held=actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
     local combat=actor.components.combat
@@ -419,7 +458,7 @@ function Group.Assess(h,list,kit)
     -- swing and the walk out, the swing goes in (her weapon in hand, her own
     -- cooldown over); the reflex and the landed swing re-plan the step.
     -- Bare ground first: a fire hound sets alight what it dies beside.
-    local bare=Tinder.Lead(h,list)
+    local bare,usingLight,keepBare=Tinder.Lead(h,list)
     local room=math.huge
     for _,e in ipairs(list) do
         if e.danger and not e.cheap and e.d<e.R+.4 then room=math.min(room,slack(e,speed)) end
@@ -465,7 +504,13 @@ function Group.Assess(h,list,kit)
     for _,e in ipairs(list) do if e.danger and not e.cheap and e.d<e.R+.4 then threatened=true end end
     if threatened then return nil,"cornered" end
     local swinging=actor.sg~=nil and actor.sg:HasStateTag("abouttoattack")
-    if bare and not swinging then return {stage="space",point=bare,cane=held~=kit.cane and kit.cane or nil,why="lead the fire hound to bare ground"} end
+    if bare and not swinging then
+        -- A long lead can cross a bite even if its endpoint is clear.
+        if intoWindup(list,actor:GetPosition(),bare) then
+            return {stage="wait",why="let the attack finish before crossing",delay=FRAMES}
+        end
+        return {stage="space",point=bare,cane=not usingLight and held~=kit.cane and kit.cane or nil,why="lead the fire hound to bare ground"}
+    end
     local target=pickTarget(actor,list,kit,function(e) return strikeable(actor,list,e,kit,speed) end)
     if target then
         if not Movement.Ready(actor,target.v,kit) then return {stage="equip",item=kit.weapon} end
@@ -509,10 +554,14 @@ function Group.Assess(h,list,kit)
     if next.p.class=="kite" then
         return {stage="wait",why="waiting for its approach",delay=.15}
     end
-    -- Keep the cane through successive approach steps. Equipping
-    -- the weapon here would swap it right back on every long step.
-    if not brood and not Movement.Ready(actor,next.v,kit) and next.d>next.R+1 then return {stage="equip",item=kit.weapon} end
-    local spot=stand(actor,list,next,kit)
+    -- Keep useful travel gear until a swing is possible. Swapping the
+    -- umbrella for a weapon here took away the only summer insulation
+    -- while the pack was still out of reach.
+    if not brood and next.d>next.R+1 and not Movement.Ready(actor,next.v,kit)
+        and not (held and held.components and require("wicker_combat_gear").Seasonal(held)) then
+        return {stage="equip",item=kit.weapon}
+    end
+    local spot=stand(actor,list,next,kit,keepBare)
     if spot and spot:Dist(actor:GetPosition())>.4 then
         local cane=kit.cane and held~=kit.cane and spot:Dist(actor:GetPosition())>kit.reach+2 and kit.cane or nil
         return {stage="space",point=spot,cane=cane,target=next.v}
@@ -524,7 +573,8 @@ function Group.Assess(h,list,kit)
     if not hold or now-hold.seen>1 then hold={since=now};h.groupHold=hold end
     hold.seen=now
     local chill=next.p.deathCold and next.v.components.health.currenthealth<=(kit.damage or 34)
-    if not brood and not chill and now-hold.since>=2 and next.d<=kit.reach+.2 then
+    if not brood and not chill and not (next.p.deathFire and Tinder.InHome(next.pos))
+        and now-hold.since>=2 and opening(actor,next,kit) then
         if not Movement.Ready(actor,next.v,kit) then return {stage="equip",item=kit.weapon} end
         if not actor.components.combat:InCooldown() then return {stage="attack",target=next.v} end
     end
@@ -630,13 +680,14 @@ end
 
 -- Is any engaged creature winding up with her inside its radius? With
 -- urgent set, only a windup that leaves no room for the swing in hand.
-local function underThreat(actor,list,except,urgent)
+local function underThreat(actor,list,except,urgent,goal)
     local speed=Movement.Speed(actor)
     for _,e in ipairs(list) do
         local v,p=e.v,e.p
         if v~=except and not e.cheap and v:IsValid() and Profiles.Danger(v,p) and not Profiles.Recovering(v,p) then
             local R=Profiles.ThreatRadius(actor,v,p)
             local d=math.sqrt(actor:GetDistanceSqToInst(v))
+            if goal and segmentDistance(actor:GetPosition(),goal,v:GetPosition())<math.min(R+MARGIN,d-.05) then return true end
             if d<R+.4 then
                 if not urgent or e.spin then return true end
                 local left=math.max(0,Profiles.Impact(v,p)-Profiles.TimeInState(v))
@@ -684,17 +735,18 @@ function Group.Work(h,list,kitFor)
             return false,"her light is in that hand"
         end
     end
-    local run=watch(h,list)
     if plan.stage=="attack" then
         local current=actor.GetBufferedAction and actor:GetBufferedAction()
         if current and current.action==ACTIONS.ATTACK and current.target==plan.target then
             plan={stage="wait",why="swing in progress",delay=FRAMES}
         end
     end
-    if not Movement.LitApproach(actor,plan) then
-        plan={stage="wait",why="let the attacker enter the light",delay=FRAMES}
-    end
-    if plan.stage=="attack" then
+    plan,why=Movement.LitPlan(actor,plan,nil,nil,list,h.coolingPost)
+    if not plan then Group.Release(h) return false,why end
+    local run=watch(h,list)
+    if plan.stage=="attack" and Movement.SameSwing(actor,plan.target) then
+        plan={stage="wait",why="finishing the previous swing",delay=FRAMES}
+    elseif plan.stage=="attack" then
         local how,point=Movement.Draw(h,run,plan.target,kit)
         if how=="walk" then plan={stage="space",point=point,target=plan.target}
         elseif how then plan={stage="wait",why="her torch is not alight yet",delay=FRAMES} end
@@ -730,7 +782,7 @@ function Group.Work(h,list,kitFor)
             a.wickerStep="GROUP_SPACE"
             a.validfn=function()
                 if plan.afterSpin and (not alive(plan.target) or not Duel.AfterSpin(actor,plan.target)) then return false end
-                return not underThreat(actor,list) and GetTime()-issued<.35
+                return not underThreat(actor,list,nil,nil,plan.point) and GetTime()-issued<.35
             end
         end
     elseif plan.stage=="read" then
@@ -753,13 +805,18 @@ function Group.Work(h,list,kitFor)
         a.wickerStep="GROUP_STRIKE"
         a.wickerEffect=false
         a.wickerCombat={target=v,weapon=kit.weapon}
+        local approach=math.max(strikeRange(actor,v,kit),actor:GetPosition():Dist(v:GetPosition()))+.2
         local native=a.validfn
         a.validfn=function(act)
             if native and not native(act) then return false end
             if not alive(v) then return false end
+            -- Stop the native approach when it starts leading away from
+            -- the target. Once the swing has begun, let the game resolve it.
+            if not actor.sg:HasStateTag("abouttoattack") and actor:GetDistanceSqToInst(v)>approach^2 then return false end
             -- A windup that can reach her cancels the swing; the reflex tick
             -- replaces it with the dodge. A stun-locked target cannot answer.
             local p=Profiles.Get(v)
+            if p and p.deathFire and Tinder.InHome(v:GetPosition()) then return false end
             if p and p.class=="kite" and v.sg:HasStateTag("moving") and not actor.sg:HasStateTag("abouttoattack") then return false end
             if underThreat(actor,list,p and p.class=="lock" and v or nil,true) then return false end
             return actor.components.combat:GetWeapon()==kit.weapon

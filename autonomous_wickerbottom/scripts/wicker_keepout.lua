@@ -83,15 +83,19 @@ end
 
 function Keep.Contains(p) return Keep.At(p) ~= nil end
 
--- A move or post can authorize walking into a mark, never harvesting the
--- player's defenses there. A tower still counts while its eye is out.
+-- The movement margin is not evidence of a cultivated Brightshade.
 function Keep.ProtectsPlant(p)
-    if each(function(z) return inside(z,p.x,p.z) end,true) then return true end
-    local r=iceRadius()
-    for v in pairs(towers) do
-        if v:IsValid() and not v:IsInLimbo() and v:GetPosition():DistSq(p)<=r*r then return true end
+    for _,m in ipairs(marks()) do
+        if (p.x-m.x)^2+(p.z-m.z)^2<=(m.r or Keep.RADIUS)^2 then return true end
     end
     return false
+end
+
+function Keep.IceAt(p)
+    for v in pairs(towers) do
+        local fx=v:IsValid() and not v:IsInLimbo() and v.ice
+        if fx and fx:IsValid() and (fx._radius or 0)>0 and v:GetPosition():DistSq(p)<=fx._radius^2 then return v end
+    end
 end
 
 -- Does the straight leg a->b pass through a circle that a is not already in?

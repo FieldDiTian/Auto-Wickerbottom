@@ -26,15 +26,28 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
     s.choreObserved=nil
     local tripSupplies={}
     local gardenReady,carriedPriority
+    -- This trip budgets the entire descent itself. Retain its packed food
+    -- even when a different outing also needs a share of the same stack.
+    local packed=s.bulbExpedition and s.bulbExpedition.carried
+    s.tripFood=packed
+    local r=s.retreat
+    if r and s.playerOrder and Tasks.Flag(r.id,"yieldsToOrder") then r=nil end
+    local guarding=r and (r.id=="hound_shelter" or r.hold)
     local function add(id, tier, urgency, seconds, cost, goal, reason, target)
         local function skip(why)
             if rejected then rejected[#rejected+1]={id=id,reason=why} end
+        end
+        -- A parked watch still owns the post. The retreat worker budgets
+        -- equipment and food itself. Allow live alarms, startup and orders.
+        if guarding and id~=r.id and tier<r.tier and not (id=="flingomatic" and target.kind=="on") then
+            return skip("guarding")
         end
         local origin=s.provenance and s.provenance(s,id,target,reason)
         if s.provenance and not origin then return skip("no_goal_source") end
         if s.chore and id==s.chore.id then s.choreObserved=true end
         local travel = target and target.distance or 0
         if s.holdShelter and tier<4 and not Tasks.ShelterExempt(id,target)
+            and not (s.rainReturn and id=="return_home")
             and (not target or travel>2) then return skip("shelter") end
         -- In the storm a chore out of the rod's cover waits. A fire does not.
         if s.storm and id~="storm_cover" and (tier<4 or id=="flingomatic" and target and (target.kind=="fuel" or target.kind=="on"))
@@ -46,11 +59,16 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
         if predict then eta,risk,estimateKey,lightUse=predict(id,target,reason,eta,tier) end
         if tier <= 2 and s.hounds and travel > 8 then return skip("hounds") end
         local returning=target and ((trading and not target.entity and target.stage~="outbound") or target.stage=="return")
-        local outing=tier>0 and tier<=2 and not returning and target and (travel>8 or target.roundTrip)
+        local outbound=not returning and target and (travel>8 or target.roundTrip)
+        local outing=outbound and tier>0 and tier<=2
+        -- A shortage can promote gathering above chores without shortening
+        -- the trip. Keep emergency food, the hearth and immediate transfers free.
+        local supply=outbound and tier==3 and s.home and Tasks.Flag(id,"fieldSupply")
+            and not (s.foodUrgent or s.hearthDeadline or target.kind=="withdraw")
         local roundTrip=target and target.roundTrip or eta+homeward+travel/math.max(1,s.speed)+8
         -- Bulb expeditions already budget the approach and a failed entry.
         -- Learned trip duration also includes time on another shard.
-        if outing and s.tripClimate and not Tasks.Flag(id,"surfaceClimateChecked") then
+        if (outing or supply) and s.tripClimate and not Tasks.Flag(id,"surfaceClimateChecked") then
             local risk=s.tripClimate(roundTrip,target)
             if risk then
                 -- A conflicting trip is still unsafe. Leave it out while
@@ -75,7 +93,10 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
         if outing and s.rationPlan then
             local plan=s.rationPlan(roundTrip,{id=id,target=target,home=s.home})
             if plan.carried and (not carriedPriority or urgency>carriedPriority) then
-                s.tripFood,carriedPriority=plan.carried,urgency
+                local keep={}
+                for name,n in pairs(plan.carried) do keep[name]=n end
+                for name,n in pairs(packed or {}) do keep[name]=math.max(keep[name] or 0,n) end
+                s.tripFood,carriedPriority=keep,urgency
             end
             if plan.kind~="ready" then
                 if not Tasks.TripSupplies(id) then return skip("food") end
@@ -150,7 +171,9 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
         local p=s.treatment
         add("treat_injury",s.playerOrder and not s.commandSurvival and 3 or 4,p.kind=="use" and 94 or 85,3,"medicine","restore injury health",p.kind.." "..p.name,p)
     end
-    if s.need and not (s.need=="sanity" and s.sanityPassive) then
+    -- A waiting shelter worker can yield this frame. Sending her back to
+    -- the fridge then pulls the pack into camp. Retreat owns field rations.
+    if s.need and (not guarding or r.hold and s.criticalHunger and s.need=="hunger") and not (s.need=="sanity" and s.sanityPassive) then
         local alternate=s.need=="sanity" and s.sanityRecovery and s.sanityRecovery.preferred
         -- At 57% hunger and 16 degrees every step toward the fire ended in a step
         -- toward the icebox, for forty seconds and four torches. The Deerclops
@@ -158,11 +181,10 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
         local chilled=s.need=="hunger" and not s.foodUrgent and s.preparation=="exposure"
         add("self_meal",(alternate or chilled or s.playerOrder and not s.commandSurvival) and 3 or 4,(alternate or chilled) and 50 or 80,4,"edible food or four ingredients","recover "..s.need,s.need)
     end
-    -- A blocked return must not send her back out to a chest or loose gear.
-    -- The return worker can still dress and light the way from her pack.
-    local r=s.retreat
-    if r and s.playerOrder and Tasks.Flag(r.id,"yieldsToOrder") then r=nil end
-    if s.prepare and not (r and (Tasks.Flag(r.id,"preparesFromPack") or r.fieldLight and not s.requiredClimate)) then
+    -- Retreat budgets the deployment, post and return, including time to
+    -- fetch a kit before the wave. A whole-night shortage must not recall
+    -- her between legs. Immediate dangers were handled above.
+    if s.prepare and not r then
         local dawn=s.preparation=="day_torch"
         local spare=s.preparation=="provision" and not (s.hearthDeadline or s.thermalDeadline
             or s.holdNightLight or s.holdShelter or s.untilDark and s.untilDark<=8)
@@ -183,7 +205,11 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
         local plan=s.sanityRecovery
         add("recover_sanity",plan.mild and 2 or 3,plan.mild and 74 or 68,3,"time or a clothing slot","restore sanity",plan.reason,plan)
     end
-    if s.gearRepair then
+    -- The repair route already builds its missing kit and consumes one
+    -- free slot in the equipment planner. Recheck after unloading. Do not
+    -- let a second proposal for the same kit bypass that prerequisite.
+    local repairKit=s.gearRepair and s.gearRepair.kind=="craft_kit" and s.gearRepair.name
+    if s.gearRepair and not (repairKit and s.world and s.world.free==0) then
         local p=s.gearRepair
         add("repair_gear",p.urgent and 3 or 2,p.urgent and 73 or 67,p.eta or 3,
             "one sewing use","restore durability before the item wears out",p.reason,p)
@@ -361,7 +387,7 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
             add("spider_hunt",p.going and 4 or 2,p.going and 160 or p.cull and 95 or p.errand and 75 or p.kind=="pickup" and 64 or p.stray and 66 or p.silk and 90 or 52,p.kind=="craft" and 4 or 6,"a weapon and health",
                 p.cull and "keep spiders away from the home" or p.stray and "make the trees safe to fell" or "hunt for the pantry deficit",p.reason,p)
         end
-        if s.craftGoalPlan then
+        if s.craftGoalPlan and s.craftGoalPlan.name~=repairKit then
             local p=s.craftGoalPlan
             add("craft_goal",2,54,4,"the gathered materials","own "..p.name,p.reason,p)
         end
@@ -369,8 +395,12 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
             local pie=s.dragonpie
             add("dragonpie",2,66,5,"dragonfruit, stone fruit and an available pot","cook and refrigerate the dragonfruit harvest",pie.reason,pie)
         end
-        if s.kitchen then add("collect_dishes", 1, 61, 4, "a finished pot of hers", "collect a finished dish for the ice box", "her finished dish is waiting in a pot") end
-        if s.cookAhead then add("cook_ahead",2,60,5,"a free pot and four ingredients","put a dish by in the ice box","cook surplus food before it rots") end
+        if s.kitchen then
+            local blocked=s.foodAtRisk and not s.cookAhead
+            add("collect_dishes",blocked and 2 or 1,blocked and 100 or 61,4,"a finished pot of hers",
+                "collect a finished dish for the ice box",blocked and "free a pot before ingredients spoil" or "her finished dish is waiting in a pot")
+        end
+        if s.cookAhead then add("cook_ahead",2,s.foodAtRisk and 100 or 60,5,"a free pot and four ingredients","put a dish by in the ice box","cook surplus food before it rots") end
         if s.foodStorage then
             local p=s.foodStorage
             local cold=p.mode=="icebox" or p.cold or p.name=="lightbulb"
@@ -448,7 +478,10 @@ function Decision.Rank(s, active, predict, travelCost, rejected)
             add("store",tier,urgency,4,"free storage","deposit surplus",reason,p)
         end
         -- Exploring (E06) already budgets the way back.
-        if s.homeDistance>8 and not s.inExtension and not s.hounds and not (s.resources and s.resources.stayAtSite) and not s.explore and not s.keepDuskLight then add("return_home", s.homePlan and 2 or 1, s.homePlan and 84 or 20, s.homeDistance/s.speed, "return trip", "reach the hearth", "outside home") end
+        if s.homeDistance>8 and (s.fireReturn or not s.inExtension) and not s.hounds and not (s.resources and s.resources.stayAtSite) and not s.explore and not s.keepDuskLight then
+            add("return_home",s.fireReturn and 3 or s.homePlan and 2 or 1,s.fireReturn and 96 or s.homePlan and 84 or 20,
+                s.homeDistance/s.speed,"return trip","reach the hearth",s.fireReturn and "move wildfires away from hostile animals" or "outside home")
+        end
     end
     if s.backpack and not (s.backpack.mine and s.thornBatch) then
         local kind=s.backpack.kind
@@ -594,8 +627,11 @@ function Decision.Sequence(s,options,chore,momentum,now,incumbent)
             if o.id==incumbent.id and bound(incumbent,o) then committed=incumbent break end
         end
     end
+    local switch,shelter
     for index,o in ipairs(options) do
         o.priority=Decision.Precedence(s,o)
+        if o.id=="hound_shelter" then shelter=o end
+        if o.id=="flingomatic" and o.target and o.target.kind=="on" then switch=o end
         -- Armed and at the den she strikes and takes its silk; a full slot or
         -- a dish at home called her off after the first piece (SV1).
         if o.id=="spider_hunt" and o.target and o.target.going then o.priority=math.max(3,o.priority) end
@@ -610,6 +646,11 @@ function Decision.Sequence(s,options,chore,momentum,now,incumbent)
         o.carriesOn=not o.continues and Decision.CarriesOn(s,o,momentum,now,topTier) or nil
         if o.carriesOn then o.continues=true end
     end
+    -- Order feasible startup before departure at a step boundary.
+    -- Raising its interrupt priority also cancelled armor withdrawals.
+    if switch and shelter and switch.priority==shelter.priority and switch.rank>shelter.rank then
+        switch.rank,shelter.rank=shelter.rank,switch.rank
+    end
     table.sort(options,function(a,b)
         local ap=a.priority>0 and a.priority or a.continues and 2 or 0
         local bp=b.priority>0 and b.priority or b.continues and 2 or 0
@@ -621,11 +662,28 @@ end
 -- precedence 3. Other work with precedence 3 (storing a haul, picking
 -- between field steps, fertilizing) waits until the step under way settles,
 -- so she does not turn around on the road to one job for another.
-function Decision.Preempt(current,nextTask)
+function Decision.Preempt(current,nextTask,phase,action,s,house,pending)
     if not current or not nextTask or current.id==nextTask.id then return false end
     local priority=nextTask.priority or Decision.Precedence({},nextTask)
     if not (priority>0 and priority>(current.priority or Decision.Precedence({},current))) then return false end
-    if priority>=4 then return true end
+    if priority>=4 then
+        -- Crossing the edge of a cold fire reverses the instantaneous rate.
+        -- Recheck one live interaction and its return, never the whole job.
+        if nextTask.id=="prepare_survival" and s and s.thermalDeadline
+            and not (s.danger or s.retreat or s.hearthDeadline or s.holdNightLight
+                or s.requiredLight or s.tripTorch or s.requiredClimate) then
+            local Climate=require("wicker_climate")
+            if s.preparation=="cooling" and Climate.CanFinishBeforeHeat(house,action,s.untilDark) then return false end
+            if s.preparation=="exposure" and not s.hounds and not s.needsCover
+                and Climate.ExitingHeat(house,action,s.untilDark,pending) then return false end
+        end
+        return true
+    end
+    -- Finish the native interaction before reconsidering routine needs.
+    -- A retry has already yielded once, even if it still has a walk left.
+    if phase and phase~="travel" or current.inProgress and current.inProgress.retry then return false end
+    -- The walk bundled with a targeted interaction belongs to that step.
+    if action and action.action~=ACTIONS.WALKTO then return false end
     return Tasks.Urgent(nextTask)
 end
 

@@ -4,6 +4,8 @@ local Plan=require("robot/resource_plan")
 local Craft=require("robot/craft_goal")
 local Account=require("robot/resource_account")
 local Runtime={}
+-- An existing pick can be consumed. Expand missing ones into flint and twigs.
+local coolingParts=setmetatable({pickaxe=true},{__index=Craft.INTERMEDIATE})
 -- Resource -> work capability. These are acquisition methods, independent
 -- of the product whose bill asked for the resource.
 local methods={
@@ -204,13 +206,21 @@ function Runtime.Observe(h,s,resident,machine)
     for _,entry in ipairs(h.strategyAgenda and h.strategyAgenda.items or {}) do
         if entry.due then deadlines[entry.id]=entry.due end
     end
-    local function push(source,name,future)
+    local function push(source,name,future,quantity)
         local task=machine and machine.Record and machine:Record(source)
         local run=task and task.run
         local id=source.."/"..name.."/"..tostring(run or "proposed")
-        jobs[#jobs+1]={id=id,name=name,source=source,forecast=future,deadline=deadlines[name]}
+        jobs[#jobs+1]={id=id,name=name,source=source,forecast=future,deadline=deadlines[name],quantity=quantity}
     end
     if base[1] then push("settle_base",base[1].name,false) end
+    -- Keep the rod first. Read the live stock against the dawn target,
+    -- without re-scanning the entire yard on every movement frame.
+    local cooling=h.strategyAgenda and h.strategyAgenda.cooling
+    if cooling and (TheWorld.state.isspring or TheWorld.state.issummer) and not (s.hounds or s.danger or s.foodUrgent
+            or s.playerOrder or s.moveOrder or s.follow or s.fireReturn or s.hearthDeadline) then
+        local gap=math.min(cooling,h.strategyAgenda.coolingTarget-(s.counts.heatrock or 0))
+        if gap>0 then push("prepare_survival","heatrock",false,gap) end
+    end
     local field=resident.fieldExpansion
     if field and (field.source=="missing" or field.source=="craft") then
         push("plow_field",require("wicker_field_expand").PLOW,false)
@@ -259,7 +269,8 @@ function Runtime.Observe(h,s,resident,machine)
     end
     delivery.Reconcile(h,TheWorld,held)
     local free=Account.Net(raw,held,function(k) return h:reserved(k) end)
-    local plan=Plan.Expand(jobs,free,function(name) return recipeFor(h,name,free) end,Craft.INTERMEDIATE,Plan.HORIZON*2)
+    local plan=Plan.Expand(jobs,free,function(name) return recipeFor(h,name,free) end,
+        cooling and coolingParts or Craft.INTERMEDIATE,Plan.HORIZON*2)
     plan.pending=pendingDebit
     -- Stalled autonomous work keeps its demand, but releases its stock
     -- for other consumers until the retry window opens.

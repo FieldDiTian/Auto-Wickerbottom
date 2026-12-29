@@ -7,6 +7,22 @@ local function base()
         segTime=30,hungerPerDay=75,stomach=100,sanity=200,sanityMax=200,sanityLow=.15,food={},fuel=0,fireShare=.5,
         sanityNight=0,sanityResidual=0,sources={{name="forage",perDay=80,keepDays=6,seasons={winter=.3}}},fuelPerDay=200}
 end
+do
+    local spring=base()
+    spring.season,spring.heatReady="spring",true
+    local function agenda(tech,n)
+        return I.Agenda(spring,L.Forecast(spring),{heatrockTech=tech,cooling=n,heatrocks=2-n})
+    end
+    local order=agenda(true,2)
+    local due=order.items[#order.items]
+    assert(order.cooling==2 and not order.craft.heatrock and due.account=="heat" and due.due==21)
+    assert(agenda(true,1).coolingTarget==2 and not agenda(true,0).cooling and not agenda(false,2).cooling)
+    spring.season="summer"
+    order=agenda(true,1)
+    assert(order.cooling==1 and order.items[#order.items].due==spring.day and not order.craft.heatrock)
+    spring.season="autumn"
+    assert(not agenda(true,2).cooling)
+end
 -- A normal meal must not take the last three days of reserves.
 local st=base()
 st.stomachMax=150
@@ -106,6 +122,7 @@ local function no() return false end
 local gearItem={components={inventoryitem={},equippable={}}}
 local uses=24
 package.loaded.wicker_combat_gear={
+    CanAttack=function(item) return not item or item.prefab~="torch" end,
     PreparationWeapon=function(_,v,hp) if hp<=6*34 then return 34 end end,
     WearLeft=function() return uses end,
 }
@@ -134,8 +151,24 @@ assert(not Hunt.Prey(h,foe),"a second beefalo within sharing distance rules out 
 nearby[2]=nil
 foe.prefab="rabbit"
 assert(Hunt.Prey(h,foe)=="smallmeat")
+actor.components.combat.GetWeapon=function() return {prefab="torch"} end
+assert(not Hunt.Prey(h,foe),"do not volunteer an incendiary rabbit strike")
+actor.components.combat.GetWeapon=nil
 actor.components.combat.CanAttack=no
 assert(not Hunt.Prey(h,foe),"never chase a fleeing rabbit")
+do
+    local a,c={},actor.components.combat
+    actor.sg={statemem={attacktarget=foe},HasStateTag=function(_,tag) return tag=="attack" end}
+    actor.GetBufferedAction=function() return a end
+    actor.GetDistanceSqToInst=function() return 1.75^2 end
+    c.IsValidTarget,c.CalcAttackRangeSq=yes,function()return 2^2 end
+    assert(Hunt.Prey(h,foe,a)=="smallmeat","hit frame during the cooldown it started")
+    assert(not Hunt.Prey(h,foe) and not Hunt.Prey(h,foe,{}),"no new strike during cooldown")
+    actor.GetDistanceSqToInst=function() return 2.1^2 end
+    assert(not Hunt.Prey(h,foe,a),"still in the attack state but no longer in reach")
+    actor.sg,actor.GetBufferedAction,actor.GetDistanceSqToInst=nil,nil,nil
+    c.IsValidTarget,c.CalcAttackRangeSq=nil,nil
+end
 foe.prefab="spider"
 TheWorld.state.isdusk=true
 do

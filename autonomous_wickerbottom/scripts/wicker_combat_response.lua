@@ -96,14 +96,63 @@ function Response.QueenLead(h)
     return true
 end
 
--- The machine by the cold pit was off to let her cool there. At noon a fruit fly
--- drew her away, a chest eleven steps from it smoked for the length of the fight,
--- and burned (SV1). The switch is one step: she takes it between two blows.
+-- Uncovered smoke can ignite before a duel ends. Budget the whole trip
+-- against the armor she is wearing, including its remaining durability.
+local function safeService(actor,threat,seconds)
+    local enemy=threat.components.combat
+    local profiles=require("wicker_combat_profiles")
+    local p=profiles.Get(threat)
+    if not p or not enemy or enemy.min_attack_period<=0
+        or profiles.Danger(threat,p) and not profiles.Recovering(threat,p) then return false end
+    local weapon=enemy:GetWeapon()
+    local damage,special=enemy:CalcDamage(actor,weapon)
+    if not damage or special then return false end
+    local gear=require("wicker_combat_gear")
+    local hp,inv=actor.components.health,actor.components.inventory
+    local total=gear.Received(actor,threat,weapon,damage)*math.ceil(seconds/enemy.min_attack_period)
+    local function cover(slot) return gear.Absorbs(inv:GetEquippedItem(slot),threat,weapon,total) end
+    if hp.currenthealth-total+math.max(cover(EQUIPSLOTS.HEAD),cover(EQUIPSLOTS.BODY))<=hp.maxhealth*.5 then return false end
+    local pos=actor:GetPosition()
+    for _,v in ipairs(TheSim:FindEntities(pos.x,0,pos.z,require("wicker_combat_group").SCAN,{"_combat"},{"INLIMBO","playerghost"})) do
+        if v~=threat and v.components.combat and v.components.combat.target==actor then return false end
+    end
+    return true
+end
 function Response.SwitchOn(h,threat,home)
     local actor=h.actor
     if not home or not threat or not threat.GetPosition or not TheWorld or not TheWorld.state or not TheWorld.state.issummer
-        or threat:HasTag("epic") and threat.prefab~="lordfruitfly" or actor:IsNear(threat,4) then return false end
-    return require("wicker_flingomatic").Alarm(h,home)
+        or threat:HasTag("epic") and threat.prefab~="lordfruitfly" then return false end
+    local fire=require("wicker_flingomatic")
+    if threat:HasTag("hound") then return false end
+    local checked,safe
+    local function guard()
+        if not threat:IsValid() or actor.components.health:GetPercent()<=.5 then return false end
+        local now=GetTime()
+        if not checked or now-checked>=.25 then
+            local targets=require("wicker_combat_targets")
+            checked=now
+            safe=not fire.Guarding() and not targets.Hunted(threat) and not targets.Assisted(threat)
+                and safeService(actor,threat,require("wicker_survival").SMOKE_SECONDS)
+        end
+        return safe
+    end
+    if not actor:IsNear(threat,4) and fire.Alarm(h,home,guard) then return true end
+    local alarm=h.smokeAlarm
+    if not alarm then return false end
+    local seconds=require("wicker_survival").SMOKE_SECONDS
+    local v=alarm.target
+    if GetTime()-alarm.at>seconds or not v:IsValid() or not v.components.burnable
+        or not v.components.burnable:IsSmoldering() then h.smokeAlarm=nil return false end
+    -- SGwilson performs POUR_WATER on frame 24. Don't start a new pour
+    -- that cannot finish inside the remaining diversion window.
+    if not TheWorld.state.isday or GetTime()-alarm.at+24*FRAMES>seconds
+        or fire.Covers(v:GetPosition()) or not guard() then return false end
+    local plan=fire.ByHand(h,home,alarm)
+    if not plan then return false end
+    plan.guard=function()
+        return h.smokeAlarm==alarm and GetTime()-alarm.at<=seconds and TheWorld.state.isday and guard()
+    end
+    return fire.Work(h,home,plan)
 end
 
 -- A hound stood on ground she could not walk to, and it could not come to her.
@@ -142,6 +191,72 @@ function Response.Stalemate(h,threat,home)
     return true
 end
 
+-- DropWetTool sends unequip before DropItem. Keep the exact object only
+-- through this exchange. Check ownership once the native drop has settled.
+function Response.Slipped(h,item)
+    h.slip=item and item.components.weapon and {item=item,at=GetTime()} or nil
+end
+
+local function recoverGrip(h,threat)
+    local slip,a=h.slip,h.actor
+    local function opening(v,walk,speed)
+        local c=v.components.combat
+        if v.sg and v.sg:HasStateTag("attack") then return false end
+        -- The pickup itself takes half a second. Allow for both sides
+        -- closing while she reaches for a replacement.
+        local window=.5+walk/speed
+        local chase=v.components.locomotor and v.components.locomotor:GetRunSpeed() or 0
+        return c:GetCooldown()>window or not a:IsNear(v,math.sqrt(c:CalcHitRangeSq(a))+chase*window+walk)
+    end
+    local function safe(walk)
+        local speed=walk>0 and math.max(.1,a.components.locomotor:GetRunSpeed()) or 1
+        if not threat:IsValid() or not opening(threat,walk,speed) then return false end
+        local x,_,z=a.Transform:GetWorldPosition()
+        for _,v in ipairs(TheSim:FindEntities(x,0,z,12+walk,{"_combat"},{"INLIMBO","playerghost"})) do
+            if v~=threat and v.components.combat.target==a and not opening(v,walk,speed) then return false end
+        end
+        return true
+    end
+    local gear=require("wicker_combat_gear")
+    local function usable(item)
+        return gear.Weapon(a,threat,{item},true,true,true,nil,40,false)
+    end
+    if slip then
+        local item=slip.item
+        local function ready()
+            return h.slip==slip and GetTime()-slip.at<=3 and item:IsValid() and a:IsNear(item,1.5)
+                and require("wicker_gear_claims").Unclaimed(h,item) and h:available(item)
+                and require("wicker_dark").WorkAccess(a,item) and safe(0)
+        end
+        if GetTime()-slip.at>3 or not item:IsValid() or item.components.inventoryitem.owner then
+            h.slip=nil
+        elseif ready() and usable(item) then
+            return h:pickup(item,ready,function() if h.slip==slip then h.slip=nil end end,"RECOVER_SLIPPED_WEAPON")
+        end
+    end
+    -- A wet spear can disappear into a lureplant. Look along the
+    -- escape for an unclaimed substitute that can finish this enemy.
+    local c=a.components
+    if not c or not c.inventory or not c.locomotor or h.nextGripScan and GetTime()<h.nextGripScan then return false end
+    h.nextGripScan=GetTime()+.5
+    if not safe(0) then return false end
+    local spare=require("wicker_spare_gear")
+    local radius=c.locomotor:GetRunSpeed()
+    local function viable(item)
+        if not item.components.weapon or not gear.HuntWeapon(h,item,threat.components.health.currenthealth)
+            or not usable(item) then return end
+        local distance=math.sqrt(a:GetDistanceSqToInst(item))
+        if safe(distance) then return 1/(1+distance) end
+    end
+    local item=spare.Find(h,viable,radius,threat)
+    if item then
+        return spare.Work(h,item,function()
+            return threat:IsValid() and not threat.components.health:IsDead() and viable(item)~=nil
+        end,"RECOVER_SPARE_WEAPON",radius,threat)
+    end
+    return false
+end
+
 function Response.Pursuit(h,threat,home,light)
     do
         local acted,why,delay,signal=Response.QueenLead(h)
@@ -164,14 +279,19 @@ function Response.Pursuit(h,threat,home,light)
         local left,because,pause,wake=Response.Shake(h,threat)
         if left or wake then return left,because,pause,wake end
     end
-    if require("wicker_survival").WarmRetreat(h) then return true end
+    local returning,cooling=require("wicker_survival").WarmRetreat(h,boss or threat,home)
+    if returning then return true end
     if Response.Stalemate(h,threat,home) then return true end
     if Response.SwitchOn(h,threat,home) then return true end
     if require("wicker_treeguard").Is(threat) and require("wicker_treeguard").Calm(h) then return true end
     if require("wicker_combat_lureplant").Leave(h,threat) then return true end
+    h.coolingPost=cooling
     local acted,why,delay,signal=Combat.Work(h,boss or threat)
+    h.coolingPost=nil
     if not acted and signal and dark() then return light(h) end
     if acted or signal then return acted,why,delay,signal end
+    -- Restore a grip only during a break in the pursuit.
+    if why=="no weapon" and not boss and recoverGrip(h,threat) then return true end
     local source=boss or threat
     if source and source.prefab=="shrouden" and Duel().ShadowRetreat(h,source) then return true end
     if boss and Response.BossGuard(h,boss) then return true end
@@ -343,7 +463,8 @@ local function shedWeight(h,boss)
     return best and h:inventoryAction(best,ACTIONS.EQUIP,function() return best:IsValid() end,"SHED_HEAVY_ARMOR") or false
 end
 
--- Running is worth it only while the gap grows. Otherwise she fights on.
+-- If a run stalls, fight only while another escape and the trip home
+-- still fit before freezing. ColdBreak already lets her finish a short duel.
 local SHAKE_TRIAL,SHAKE_REST=25,60
 local function losing(h,boss,gap)
     local now,run=GetTime(),h.shakeRun
@@ -354,10 +475,19 @@ local function losing(h,boss,gap)
     run.seen=now
     if gap>run.best+3 then run.best,run.start=gap,now end
     if now-run.start<SHAKE_TRIAL then return false end
-    h.shakeRun=nil
-    h.actor._wickerShakeLost=now+SHAKE_REST
-    print(string.format("[Wickerbot] SHAKE lost boss=%s gap=%.1f best=%.1f",tostring(boss.prefab),gap,run.best))
-    return true
+    h.shakeRun,h.shakeHeading=nil,nil
+    local actor,rest=h.actor,SHAKE_REST
+    local t=actor.components.temperature
+    if cooling(t) then
+        local home=h.currentHome and h.currentHome() or h.materialHome
+        local back=home and require("wicker_wetcold").ReturnSeconds(actor:GetPosition():Dist(home),
+            actor.components.locomotor:GetRunSpeed()) or 0
+        local rate=math.max(-(t.rate or 0),require("wicker_raid_response").CHILL_RATE)
+        rest=math.min(rest,math.max(0,t:GetCurrent()/rate-SHAKE_TRIAL-back))
+    end
+    actor._wickerShakeLost=now+rest
+    print(string.format("[Wickerbot] SHAKE lost boss=%s gap=%.1f best=%.1f rest=%.1f",tostring(boss.prefab),gap,run.best,rest))
+    return rest>0
 end
 
 -- The lamp she carries goes on before she leaves the furnace's glow.
@@ -525,13 +655,15 @@ function Response.Shake(h,boss)
     -- Unlit, she still crosses from one furnace's glow to the next.
     local Nav=require("wicker_land_navigation")
     local here,there=actor:GetPosition(),boss:GetPosition()
-    local home=h.currentHome and h.currentHome()
+    local home=h.currentHome and h.currentHome() or h.materialHome
+    local Raid=require("wicker_raid")
+    local function safe(p) return Raid.SafeLead(actor,boss,home,here,p) end
     local best,score
     if pit then
         local point,state=hearthLeg(h,boss,pit,pitDist)
         if state=="fuel" then return true end
         if state=="warm" then return false,"warming at the pit with the giant far behind",.25,"combat_cooldown" end
-        if point then
+        if point and safe(point) then
             local d=math.max(.01,here:Dist(point))
             best={p=point,x=(point.x-here.x)/d,z=(point.z-here.z)/d}
         elseif here:Dist(there)>=far then return false end
@@ -544,7 +676,7 @@ function Response.Shake(h,boss)
     if not best and (late or TheWorld.state.isnight or cooling(actor.components.temperature) and actor.components.temperature:GetCurrent()<20) then
         local point,warm=warmLeg(h,boss,late and 160 or seconds<15 and 4*math.max(1,actor.components.locomotor:GetRunSpeed()) or 60,late and 160 or nil)
         if warm then return false,"warming at a furnace with the giant far behind",.25,"combat_cooldown" end
-        if point then
+        if point and safe(point) then
             local d=math.max(.01,here:Dist(point))
             best={p=point,x=(point.x-here.x)/d,z=(point.z-here.z)/d}
         end
@@ -556,7 +688,7 @@ function Response.Shake(h,boss)
     -- given up. It does so after 20 s without a hit, and she gains a pace a
     -- second only in a straight line: circling back with it behind her gave the
     -- lead away lap after lap, and she froze in two homes of two (E05).
-    local chased=boss.prefab=="deerclops" and target==actor
+    local chased=target==actor
     local chilled=cooling(actor.components.temperature) and actor.components.temperature:GetCurrent()<20
     if not best then for _,r in ipairs({16,12,8}) do
         for i=0,15 do
@@ -571,7 +703,7 @@ function Response.Shake(h,boss)
             local n=gain+(home and (chased and 0 or chilled and -.8 or .4)*(p:Dist(home)-here:Dist(home)) or 0)
             local last=h.shakeHeading
             if last and GetTime()-last.at<4 then n=n+(chased and 8 or 4)*(x*last.x+z*last.z) end
-            if gain>2 and pass>math.min(gap,8)-.3 and (not score or n>score) and Nav.Leg(actor,here,p,true) and Nav.Clearance(actor,p) then
+            if gain>2 and pass>math.min(gap,8)-.3 and (not score or n>score) and safe(p) and Nav.Leg(actor,here,p,true) and Nav.Clearance(actor,p) then
                 best,score={p=p,x=x,z=z},n
             end
         end
@@ -585,6 +717,7 @@ function Response.Shake(h,boss)
     local start=GetTime()
     a.validfn=function()
         return boss:IsValid() and GetTime()-start<3 and not Duel().SwingSince(h,start)
+            and Raid.SafeLead(actor,boss,home,actor:GetPosition(),best.p)
     end
     h.submit(a)
     return true

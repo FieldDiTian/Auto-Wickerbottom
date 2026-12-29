@@ -96,7 +96,7 @@ local function canBurn(h,s,tree)
 end
 
 local function nearDanger(pos, actor, except)
-    local radius=SpringCombatMod(TUNING.PIG_TARGET_DIST)+2
+    local radius=PigField.WithdrawRange()
     for _,v in ipairs(TheSim:FindEntities(pos.x,0,pos.z,radius,{"_combat"},{"INLIMBO","playerghost"})) do
         if v~=actor and v~=except and not (v.components.health and v.components.health:IsDead())
             and not require("wicker_brightshade").Frozen(v) and ((v:HasTag("werepig") or v:HasTag("hostile")) or
@@ -168,7 +168,7 @@ end
 function Resources.Withdrawal(h,s)
     if not s.home or Village.Trip() then return end
     local actor=h.actor
-    local range=SpringCombatMod(TUNING.PIG_TARGET_DIST)+2
+    local range=PigField.WithdrawRange()
     local gap=s.manureGap or manureGap(h,s.counts)
     local x,y,z=actor.Transform:GetWorldPosition()
     local best,bestDistance
@@ -300,7 +300,7 @@ local function manurePlan(h,s,pig,trip)
     if pig.components.werebeast:IsInWereState() and (gap>0 or h.manurePig==pig) then
         -- Outside a village trip, leaving the range is the werepig_withdraw
         -- task (Resources.Withdrawal), so no other resource chore can hide it.
-        if trip and h.actor:IsNear(pig,SpringCombatMod(TUNING.PIG_TARGET_DIST)+2) then
+        if trip and h.actor:IsNear(pig,PigField.WithdrawRange()) then
             return {kind="withdraw",reason="leave werepig feeding range",urgency=92,seconds=5}
         end
         return
@@ -444,7 +444,9 @@ local function fertilizerNeed(h)
 end
 Resources.FertilizerKinds=FERTILIZER_SET
 
-function Resources.FertilizerToCarry(h)
+function Resources.FertilizerToCarry(h,s)
+    -- Leave a slot for the harvest. A meal cancels this optional trip anyway.
+    if (s and (s.need=="hunger" or s.foodUrgent)) or h:freeSlots()<=1 then return end
     local need=fertilizerNeed(h)
     if need==0 then return end
     local inv,carried=h.actor.components.inventory,0
@@ -805,7 +807,12 @@ end
 function Resources.Work(h,s,plan)
     if not plan then return false end
     if plan.decision then h.proposal=plan.decision end
-    if plan.kind=="CHOP" and plan.item=="log" and require("wicker_treeguard").Pack(h) then return true end
+    if plan.kind=="CHOP" and plan.item=="log" and plan.entity and plan.entity:IsValid() then
+        -- Replanning after the chest transfer must not immediately send
+        -- the very same cones back to storage before the axe swings.
+        h.felling={tree=plan.entity,expires=GetTime()+TUNING.SEG_TIME}
+        if require("wicker_treeguard").Pack(h) then return true end
+    end
     if plan.kind=="resume_drop" then
         local function needed()
             local o=TheWorld.components.wicker_survivor

@@ -258,16 +258,45 @@ do
     local source=assert(io.open("autonomous_wickerbottom/scripts/wicker_combat.lua")):read("*a")
     local body=source:match("(local function dress%(h,list%).-\nend)\nCombat%.Dress")
     package.loaded.wicker_combat_movement={Equip=function(_,i) worn[i.components.equippable.equipslot]=i return true end}
+    local shade=piece("head")
+    local armor={body={item=vest,n=12},head={item=hat,n=12}}
     local dress=assert(loadstring("local received,Gear,EQUIPSLOTS=... ;"..body.." return dress"))(
         function(_,_,_,n) return n end,
-        {Items=function() return {vest,hat} end,ArmorBySlot=function() return {body={item=vest,n=12},head={item=hat,n=12}} end},
+        {Items=function() return {vest,hat} end,ArmorBySlot=function() return armor end,SummerHat=function() return shade end},
         {BODY="body",HEAD="head"})
     local list={{v={components={combat={GetWeapon=no,CalcDamage=function() return 20 end}}}}}
     local d2=9
     local who={actor={components={inventory={GetEquippedItem=function(_,slot) return worn[slot] end}},GetDistanceSqToInst=function() return d2 end}}
     d2=400;dress(who,list);assert(not worn.body,"not for a pack still far off")
     d2=9;dress(who,list);assert(worn.body==vest and worn.head==hat,"both pieces at once, with a bite on the way")
+    local state=TheWorld.state
+    who.actor.components.temperature={rate=1}
+    TheWorld.state={issummer=true}
+    armor.head=nil
+    dress(who,list)
+    assert(worn.head==hat,"never remove a worn helmet for shade")
+    worn.head=nil
+    dress(who,list)
+    assert(worn.head==shade and worn.body==vest,"shade the empty slot while fighting in summer")
+    TheWorld.state=state
     for id,v in pairs(kept) do package.loaded[id]=v end
+end
+
+do
+    reset()
+    local state=TheWorld.state
+    TheWorld.state={issummer=true}
+    local umbrella={prefab="umbrella",components={insulator={GetInsulation=function() return 120,"summer" end}}}
+    held=umbrella
+    creature("hound",9,0) creature("hound",10,0)
+    local step=assert(Group.Assess(h,engaged(),kitFor()()))
+    assert(step.stage~="equip","keep shade while spacing for the next swing")
+    reset()
+    held=umbrella
+    creature("hound",2,0).recharge(1.5) creature("hound",10,0)
+    step=assert(Group.Assess(h,engaged(),kitFor()()))
+    assert(step.stage=="equip" and step.item==weapon,"draw for an actual swing")
+    TheWorld.state=state
 end
 
 -- Leaving: spiders (5) are outrun, hounds (10) are not.
@@ -418,6 +447,57 @@ plan=Group.Assess(h,engaged(),kitFor()())
 assert(plan.stage=="attack" and plan.target==ice)
 actor.components.freezable=nil
 
+do
+    reset()
+    creature("hound",20,0)
+    assert(Group.CanPause(actor,47*FRAMES))
+    local closer=creature("hound",9,0)
+    assert(not Group.CanPause(actor,47*FRAMES),"a second pursuer closes during crafting")
+    closer.pos=Vector3(4.2,0,0)
+    closer.enter("attack",{attack=true},.2)
+    local tinder=require("wicker_combat_tinder")
+    local lead=tinder.Lead
+    tinder.Lead=function() return Vector3(12,0,0) end
+    assert(Group.Assess(h,engaged(),kitFor()()).stage=="wait","a clear endpoint beyond the attacker is unsafe")
+    tinder.Lead=function() return Vector3(-12,0,0) end
+    assert(Group.Assess(h,engaged(),kitFor()()).stage=="space","can keep leading away")
+    tinder.Lead=lead
+end
+
+-- Group combat and arbitration cannot disagree between two native bites.
+do
+    local Pursuit=require("wicker_pursuit")
+    local start=now
+    for _,name in ipairs({"firehound","icehound"}) do
+        reset()
+        local dog=creature(name,7.7,0)
+        local c=dog.components.combat
+        c.IsRecentTarget=yes
+        dog.enter("taunt")
+        c.target=nil
+        assert(not Pursuit.Active(actor,dog) and #engaged()==0,"unseen dog")
+        c.target=actor
+        assert(Pursuit.Active(actor,dog))
+        c.target=nil
+        now=now+.5
+        assert(Pursuit.Active(actor,dog) and #engaged()==1,"one fight across a taunt")
+        assert(Group.Assess(h,engaged(),kitFor()()).stage=="wait","stay in sight while the hound barks")
+        c.target=dog
+        assert(not Pursuit.Active(actor,dog) and #engaged()==0,"retargeted")
+        c.target=nil;c.IsRecentTarget=no
+        assert(not Pursuit.Active(actor,dog) and #engaged()==0,"last target changed")
+        c.IsRecentTarget=yes;dog.pos.x=11
+        assert(not Pursuit.Active(actor,dog) and #engaged()==0,"no long chase")
+        dog.pos.x=4;dog.enter("idle")
+        assert(not Pursuit.Active(actor,dog) and #engaged()==0,"animation ended")
+        dog.enter("taunt")
+        assert(Pursuit.Active(actor,dog) and #engaged()==1)
+        now=now+2.5
+        assert(not Pursuit.Active(actor,dog) and #engaged()==0,"movement cannot extend the wait")
+    end
+    now=start;actor._wickerPursuitWatch=nil
+end
+
 -- Fire hounds: led off the grass, round the fence, and killed on bare ground.
 do
     reset()
@@ -460,6 +540,58 @@ do
     plan=Group.Assess(h,engaged(),kitFor()())
     assert(plan.stage~="attack","a running machine is no reason to burn a pot")
     machine,h.tinderLead=nil,nil
+    local old,field=package.loaded.wicker_dark,TheSim.GetLightAtPoint
+    TheWorld.state.isnight=true
+    TheSim.GetLightAtPoint=function()return 0 end
+    local fuel=0
+    package.loaded.wicker_dark={WornLightSeconds=function()return fuel end}
+    local threat={{p={deathFire=true},pos=fire.pos,d=2}}
+    assert(not T.Lead(h,threat),"unlit ground is not an escape with an empty lamp")
+    fuel=T.PATIENCE+1
+    assert(not T.Lead(h,threat),"one second cannot cover a trip out and back")
+    fuel=70
+    h.tinderLead=nil
+    plan=Group.Assess(h,engaged(),kitFor({cane=cane})())
+    assert(plan.stage=="space" and not plan.cane and plan.why:find("bare ground"),
+        "carry the light beyond its current reach, without changing to a cane")
+    fuel=0
+    assert(not T.Lead(h,threat),"a cached route cannot outlive the light")
+    package.loaded.wicker_dark,TheSim.GetLightAtPoint=old,field
+    -- Empty ground just inside the home still fails on the very first
+    -- flame. The lance can reach a dog that has not yet left the perimeter.
+    local components,origin=TheWorld.components,Vector3(0,0,0)
+    TheWorld.components={wicker_hearth={GetHome=function() return origin end,areas={}}}
+    TheWorld.state.isnight=false
+    tufts={}
+    actor.pos,fire.pos=Vector3(28,0,0),Vector3(27,0,0)
+    h.tinderLead={seen=now,since=now-T.PATIENCE-1}
+    plan=Group.Assess(h,engaged(),kitFor()())
+    assert(plan.stage=="space" and plan.why:find("bare ground"),"a timeout cannot authorize a home fire")
+    path=h.tinderLead.path
+    assert(not T.InHome(path[#path],T.CLEAR),"leave the flung fire outside the compound")
+    actor.pos,fire.pos=Vector3(38,0,0),Vector3(36,0,0)
+    h.tinderLead=nil
+    assert(Group.Assess(h,engaged(),kitFor()()).stage~="attack","the fighter is clear, the hound is not")
+    actor.pos,fire.pos=Vector3(43,0,0),Vector3(41,0,0)
+    assert(Group.Assess(h,engaged(),kitFor()()).stage=="attack")
+    do
+        actor.pos=Vector3(39,0,0)
+        h.tinderLead=nil
+        local outside={p={deathFire=true},pos=Vector3(40,0,0),d=1}
+        local inside={p={deathFire=true},pos=Vector3(36,0,0),d=3}
+        assert(T.Lead(h,{outside,inside}),"the first fire hound is clear but the second is still inside")
+        actor.pos,fire.pos,h.tinderLead=Vector3(40,0,0),Vector3(30,0,0),nil
+        local ice=creature("icehound",34,0)
+        ice.enter("taunt")
+        local mixed=Group.Assess(h,engaged(),kitFor()())
+        assert(mixed and (mixed.stage~="space" or T.Bare(mixed.point)),
+            "do not return to the fire zone to chase another hound")
+        table.remove(world)
+        actor.pos,fire.pos=Vector3(43,0,0),Vector3(41,0,0)
+    end
+    TheWorld.components.wicker_hearth.areas={{x=45,z=0,r=3}}
+    assert(T.InHome(fire.pos),"a separate home plot is protected too")
+    TheWorld.components,h.tinderLead=components,nil
     TheSim.FindEntities=stock;TheWorld.state=nil
 end
 
@@ -472,11 +604,31 @@ assert(unknown==stranger)
 
 -- Work: the reflex wakes on any engaged windup, the strike carries the
 -- target, and a windup on her cancels a queued swing.
+do
+    reset()
+    local dog=creature("icehound",3.4,0)
+    dog.recharge(1.5)
+    local other=creature("hound",-8,0)
+    other.recharge(1.5)
+    local combat=actor.components.combat
+    local range,clear=combat.CalcAttackRangeSq,TheWorld.Pathfinder.IsClear
+    combat.CalcAttackRangeSq=function(_,v) return v==dog and 2.5^2 or 3.5^2 end
+    local plan=Group.Assess(h,engaged(),kitFor({reach=3.5})())
+    assert(plan.stage~="attack","do not borrow the larger target's reach")
+    dog.pos=Vector3(2.6,0,0)
+    TheWorld.Pathfinder.IsClear=no
+    plan=Group.Assess(h,engaged(),kitFor()())
+    assert(plan.stage~="attack","a blocked last step is not a melee opening")
+    combat.CalcAttackRangeSq,TheWorld.Pathfinder.IsClear=range,clear
+end
 reset()
 a=creature("hound",2,0) a.recharge(1.5)
 b=creature("hound",-8,0) b.recharge(1.5)
 assert(Group.Work(h,engaged(),kitFor()))
 assert(submitted.action==ACTIONS.ATTACK and submitted.target==a and submitted.validfn())
+actor.pos=Vector3(-1,0,0)
+assert(not submitted.validfn(),"cancel a detour before it carries her into another pack")
+actor.pos=Vector3(0,0,0)
 b.pos=Vector3(-2.8,0,0)
 b.enter("attack",{attack=true},0)
 b:Fire("newstate")
@@ -504,6 +656,30 @@ for _,kind in ipairs({"ambient","hunt","hold"}) do
     hp.currenthealth=25
     plan,why=Group.Assess(h,engaged(),kitFor()())
     assert(plan==nil and why=="health floor")
+end
+
+-- Reproduce the D456 decision without relying on a random frog rain.
+-- The combat cooldown signal keeps Response.Pond from looking for a lane.
+do
+    reset()
+    owner.standby=nil
+    TheWorld.state={isnight=true}
+    package.loaded.wicker_dark={Moonlit=no,CoveredLeg=no,StrikeAccess=no,Dip=no}
+    local frog=creature("lunarfrog",3.6,0,8)
+    local gear=kitFor({hits={[frog]=5.5}})
+    local lanes=0
+    package.loaded.wicker_combat={Group=function(house,min)
+        assert(min==1)
+        return true,Group.Work(house,engaged(),gear)
+    end}
+    package.loaded.wicker_pond_threat={Pressed=yes,RainFrog=yes}
+    package.loaded.wicker_retreat={PondEscape=function() lanes=lanes+1 return true end}
+    local response=require("wicker_combat_response")
+    local acted,reason,_,signal=response.Pond(h,frog)
+    assert(not acted and signal=="combat_cooldown" and lanes==0 and h.group,reason)
+    frog.pos=Vector3(3.3,0,0)
+    assert(response.Pond(h,frog) and lanes==1 and not h.group and not submitted,
+        "inside tongue range the retreat must get control without a swing into darkness")
 end
 
 print("PASS group: double windup with cane, ready-company step, fewest-hits and stun-lock targets, safe swing, armor, leave rule, reflex and release")

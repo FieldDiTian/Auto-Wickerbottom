@@ -9,13 +9,23 @@ local EXCLUDE={"INLIMBO","FX","NOCLICK"}
 local HAZARDS={"frog","mosquito","pond","hostile","tentacle","fire"}
 local RADIUS=48
 
-local function cans(h)
+-- Rank irrigation by spendable water. Native fill and pour receipts still
+-- compare the physical levels, including any water reserved for fire.
+local function farmUses(h,item,automatic)
+    local n=item.components.finiteuses:GetUses()
+    if automatic and item==h.fireCan and TheWorld.state.issummer then
+        return math.max(0,n-require("wicker_flingomatic").POURS)
+    end
+    return n
+end
+
+local function cans(h,automatic)
     local groups,options,seen={},{},{}
     local function rating(v)
         if not v:HasTag("wateringcan") then return end
         local c=v.components
         if v:IsValid() and c.finiteuses and c.wateryprotection and c.fillable and h:available(v)
-            and not (c.inventoryitem and c.inventoryitem.islockedinslot) then return c.finiteuses:GetUses()+1 end
+            and not (c.inventoryitem and c.inventoryitem.islockedinslot) then return farmUses(h,v,automatic)+1 end
     end
     local function add(v,held,ground)
         local value=rating(v)
@@ -24,7 +34,7 @@ local function cans(h)
         if owner and not held and not h:available(owner) then return end
         seen[v]=true
         groups[v.prefab]=(groups[v.prefab] or 0)+1
-        options[#options+1]={item=v,held=held,ground=ground,rank=held and 1 or ground and 2 or 3,uses=value-1}
+        options[#options+1]={item=v,held=held,ground=ground,rank=held and 1 or ground and 2 or 3,uses=value-1,level=v.components.finiteuses:GetUses()}
     end
     h:eachStock(add)
     local inv=h.actor.components.inventory
@@ -329,7 +339,7 @@ local function routeLength(h,from,to,slot)
         h.waterRoutes[key]=holder
     end
     local origin={GetPosition=function() return from end,components=h.actor.components}
-    local status=Route.Status(origin,holder,to)
+    local status=Route.Status(origin,holder,to,Nav.Leg)
     if status=="found" then return Route.Length(holder) end
 end
 -- A spring's centre can be inside a Brightshade patch even when the
@@ -347,7 +357,10 @@ local function contact(actor,v,from)
     if safeLeg(actor,from,rim,0,hazards(from,rim,q),v,true) then return rim end
 end
 
-local function springBank(actor,v)
+local function springBank(h,v)
+    local actor=h.actor
+    local missed=h.guardedApproaches and h.guardedApproaches[v]
+    local avoid=missed and missed.revision==Hazard.Revision() and GetTime()-missed.at<60 and missed.bank
     local q=v:GetPosition()
     local shade=require("wicker_brightshade").Near(q)
     if not shade then return end
@@ -357,7 +370,8 @@ local function springBank(actor,v)
     for i=0,15 do
         local a=angle+math.ceil(i/2)*(i%2==1 and -1 or 1)*math.pi/8
         local bank=Vector3(q.x+d*math.cos(a),0,q.z+d*math.sin(a))
-        if not Hazard.At(bank.x,bank.z) and Nav.Ground(bank) and Nav.Clearance(actor,bank,v)
+        if (not avoid or bank:DistSq(avoid)>1) and not Hazard.At(bank.x,bank.z)
+            and Nav.Ground(bank) and Nav.Clearance(actor,bank,v)
             and contact(actor,v,bank) then return bank end
     end
 end
@@ -382,7 +396,7 @@ local function trip(h,v,tile,window,blockers,ignore)
     local p,q=actor:GetPosition(),v:GetPosition()
     if Hazard.At(q.x,q.z) then
         if v.prefab~="hermithotspring" and v.prefab~="hotspring" then return end
-        local bank=springBank(actor,v)
+        local bank=springBank(h,v)
         if bank then return farTrip(h,v,tile,window,bank) end
         return
     end
@@ -606,7 +620,7 @@ local function clearChoice(h,tile,blocked,left,only,allowGear,geometryOnly)
 end
 
 function Water.Supplies(h)
-    local can,water,blocked=cans(h)
+    local can,water,blocked=cans(h,true)
     local filled=water>0
     local ice,_,units=spareIce(h)
     local tool=can or blocked
@@ -725,10 +739,12 @@ local function stillSafe(h,source,tile,outward,back,allowEquip,far)
     return lit,lamp
 end
 
-local function walk(h,label,point,valid)
+local function walk(h,label,point,valid,source)
     if not valid() then return false end
     local act=BufferedAction(h.actor,nil,ACTIONS.WALKTO,nil,point)
-    act.wickerStep,act.validfn=label,valid
+    -- WALKTO has no native target. Keep the source through detours so
+    -- that a definitive refusal releases this trip for a fresh survey.
+    act.wickerStep,act.validfn,act.wickerRouteSource=label,valid,source
     h.submit(act)
     return true
 end
@@ -788,7 +804,7 @@ function Water.Intent(h,animal)
     local function allowed()
         if h.waterGoal~=goal or not goal.needed() or not Pond.Solo(h.actor,animal) then return false end
         if goal.home and (not h.materialHome or h.materialHome:DistSq(goal.home)>1) then return false end
-        local can=cans(h)
+        local can=cans(h,goal.autonomous)
         if not can then return false end
         -- The brain's approach guard and Combat's attack guard may validate
         -- the same buffered action more than once during one simulation tick.
@@ -841,7 +857,7 @@ function Water.SpringTrip(h,home)
     if not goal or not goal.spring then return end
     local out,back=h.waterOutbound,h.waterReturn
     local leg=out or back
-    local can=cans(h)
+    local can=cans(h,true)
     if not home or not goal.home or home:DistSq(goal.home)>1 then
         Water.CancelSpring(h,"home changed")
     elseif not leg or leg.tile:DistSq(goal.tile)>.01 then
@@ -859,7 +875,7 @@ function Water.SpringTrip(h,home)
 end
 
 local function work(h,tile,needed,onWatered,autonomous)
-    local can,_,blocked=cans(h)
+    local can,_,blocked=cans(h,autonomous)
     if not can and blocked then h:needRoom(blocked.item); return false end
     local source,course,later,ice,heldIce,animals,clear
     -- Filling from ice keeps going until the can is full or the spare ice
@@ -910,7 +926,7 @@ local function work(h,tile,needed,onWatered,autonomous)
     if not can then
         return h:craft("wateringcan",function()
             if not needed() then return false end
-            local owned,_,needsSpace=cans(h)
+            local owned,_,needsSpace=cans(h,autonomous)
             return not owned and not needsSpace and (Water.Source(h,tile)~=nil or spareIce(h)~=nil)
         end)
     end
@@ -918,7 +934,7 @@ local function work(h,tile,needed,onWatered,autonomous)
     local function stillChosen()
         if not needed() then return Reasons.Else("water_not_needed",{x=tile.x,z=tile.z}) end
         if not item:IsValid() then return Reasons.Say("item_gone") end
-        local best=cans(h)
+        local best=cans(h,autonomous)
         if not best or best.item~=item then Reasons.Say("other_can_chosen",{can=item,other=best and best.item}) end
         return best and best.item==item
     end
@@ -929,7 +945,7 @@ local function work(h,tile,needed,onWatered,autonomous)
         local refillAt,refillOK=-1,false
         local function needCan()
             if not stillChosen() then return false end
-            if item.components.finiteuses:GetUses()>0 then return true end
+            if farmUses(h,item,autonomous)>0 then return true end
             local now=GetTime()
             if now-refillAt>=1 or now<refillAt then
                 refillAt,refillOK=now,Water.RefillWindow(h,tile,growthRemaining(tile)) and true or false
@@ -947,7 +963,7 @@ local function work(h,tile,needed,onWatered,autonomous)
             local kit=gearIntent(source,nil,growthRemaining(tile),course.seconds)
             local gear=require("wicker_village_gear")
             if gear.Anticipate(h,kit) and gear.Prepare(h,kit,function()
-                if not stillChosen() or item.components.finiteuses:GetUses()~=0 then return false end
+                if not stillChosen() or farmUses(h,item,autonomous)~=0 then return false end
                 local _,_,_,_,alternatives=Water.Source(h,tile)
                 for _,plan in ipairs(alternatives or {}) do if plan.source==source then return true end end
                 return false
@@ -963,20 +979,20 @@ local function work(h,tile,needed,onWatered,autonomous)
         if course.lamp then
             local lamp=course.lamp
             return require("wicker_light_control").Equip(h,lamp,source,tile,function()
-                if not stillChosen() or item.components.finiteuses:GetUses()>0 then return false end
+                if not stillChosen() or farmUses(h,item,autonomous)>0 then return false end
                 local safe,selected=stillSafe(h,source,tile,outward,course.back,true,course.far)
                 return safe and selected==lamp
             end,"EQUIP_POND_LIGHT")
         end
         local function safeFill()
             if not stillChosen() then return false end
-            if can.uses~=item.components.finiteuses:GetUses() then
-                return Reasons.Say("can_level_changed",{before=can.uses,now=item.components.finiteuses:GetUses()})
+            if can.level~=item.components.finiteuses:GetUses() then
+                return Reasons.Say("can_level_changed",{before=can.level,now=item.components.finiteuses:GetUses()})
             end
             return stillSafe(h,source,tile,outward,course.back,nil,course.far)
         end
         if #outward>1 or (course.alternate or course.guarded) and actor:GetPosition():Dist(course.bank)>.75 then
-            return walk(h,"WATER_TO_BANK",outward[1],safeFill)
+            return walk(h,"WATER_TO_BANK",outward[1],safeFill,source)
         end
         local rim
         if course.guarded then
@@ -984,7 +1000,7 @@ local function work(h,tile,needed,onWatered,autonomous)
             if not rim then h.waterOutbound=nil;return false end
         end
         local acted=h:action(source,ACTIONS.FILL,item,function()
-            if not sourceReady(h,source) or not stillChosen() or can.uses~=item.components.finiteuses:GetUses() then return false end
+            if not sourceReady(h,source) or not stillChosen() or can.level~=item.components.finiteuses:GetUses() then return false end
             -- FILL approaches the target from the actor's current position.
             -- A later detour on paper cannot validate this direct approach.
             local p,q=actor:GetPosition(),source:GetPosition()
@@ -1001,7 +1017,7 @@ local function work(h,tile,needed,onWatered,autonomous)
             local near=d<=r and p or Vector3(q.x+(p.x-q.x)*r/d,0,q.z+(p.z-q.z)*r/d)
             return stillSafe(h,source,tile,{near},course.back,nil,course.far)
         end,function()
-            if not item:IsValid() or item.components.finiteuses:GetUses()<=can.uses then return false end
+            if not item:IsValid() or item.components.finiteuses:GetUses()<=can.level then return false end
             h.waterOutbound=nil
             h.waterReturn={tile=tile,item=item,pond=source,points=course.back,far=course.far,bank=course.guarded and course.bank,rim=rim}
             trace(h.waterGoal,"filled","uses="..item.components.finiteuses:GetUses())
@@ -1041,7 +1057,7 @@ local function work(h,tile,needed,onWatered,autonomous)
         and actor:GetPosition():DistSq(filled.bank)<4^2 then
         return walk(h,"WATER_TO_FIELD",filled.bank,function()
             local p=actor:GetPosition()
-            return stillChosen() and item.components.finiteuses:GetUses()>0
+            return stillChosen() and farmUses(h,item,autonomous)>0
                 and safeLeg(actor,p,filled.bank,0,hazards(p,filled.bank,filled.bank),filled.pond,nil,filled.rim)
                 and waterLight(h,3,p,{filled.bank},{},false)
         end)
@@ -1054,7 +1070,7 @@ local function work(h,tile,needed,onWatered,autonomous)
     h.waterReturn={tile=tile,item=item,pond=pond,points=back}
     if lamp then
         return require("wicker_light_control").Equip(h,lamp,nil,tile,function()
-            if not stillChosen() or item.components.finiteuses:GetUses()<=0 then return false end
+            if not stillChosen() or farmUses(h,item,autonomous)<=0 then return false end
             local _,_,selected=pourPath(h,tile,item)
             return selected==lamp
         end,"EQUIP_FIELD_LIGHT")
@@ -1065,7 +1081,7 @@ local function work(h,tile,needed,onWatered,autonomous)
     local longLeg=actor:GetPosition():Dist(tile)>FAR
     local function safePour()
         if not stillChosen() then return false end
-        if item.components.finiteuses:GetUses()<=0 then return Reasons.Say("can_empty",{can=item}) end
+        if farmUses(h,item,autonomous)<=0 then return Reasons.Say("can_empty",{can=item}) end
         local p=actor:GetPosition()
         local seconds=duration(actor,length(p,back),2)
         if not waterLight(h,seconds,p,back,{},false,nil,item.components.equippable and item.components.equippable.equipslot) then
@@ -1102,6 +1118,7 @@ function Water.Work(h,tile,needed,onWatered,autonomous)
     end
     if not h.waterGoal or h.waterGoal.tile:DistSq(tile)>.01 then h.waterGoal={tile=tile,home=h.materialHome} end
     h.waterGoal.needed=needed
+    h.waterGoal.autonomous=autonomous
     local acted,reason,delay,key=work(h,tile,needed,onWatered,autonomous)
     if not acted then Water.CancelSpring(h,reason or "no safe native action") end
     return acted,reason,delay,key

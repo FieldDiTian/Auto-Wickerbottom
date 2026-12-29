@@ -82,7 +82,7 @@ function Gear.BossWeapon(actor,item,target,allowHam)
         and (not c.perishable or not c.perishable:IsSpoiled())
 end
 
-local excluded={gunpowder=true,mitegland=true,firegland=true,bomb_lunarplant=true,
+local excluded={yoth_knightstick=true,gunpowder=true,mitegland=true,firegland=true,bomb_lunarplant=true,
     staff_tornado=true,boomerang=true,voidcloth_boomerang=true,staff_lunarplant=true,firestaff=true,
     icestaff=true,icestaff2=true,icestaff3=true,firepen=true,firestaff2=true}
 -- The mode flags change before the taunt actually turns reflection off.
@@ -129,16 +129,21 @@ function Gear.QueenRanged(actor,item)
     return item.prefab=="voidcloth_boomerang" and c.weapon and c.finiteuses and c.finiteuses:GetUses()>0 or false
 end
 
-function Gear.CanAttack(item,target)
+function Gear.CanAttack(item,target,step)
     if not item then return true end
     -- The ice staff has one use: freezing the Brightshade a player keeps by an
     -- Ice Crystaleyezer (user, 2026-12-28).
     if item.prefab=="icestaff" and target and target.prefab=="lunarthrall_plant" then
-        return require("wicker_brightshade_access").Kept(target)~=nil
+        return require("wicker_brightshade_access").OneShot(target,item)
     end
     if not Gear.Allowed(item.prefab,target) then return false end
     local c=item.components or {}
     if item.prefab=="firestaff" then return Gear.Igniter(item,target) end
+    -- Torch onattack can ignite even a killing blow. Deliberate thawing
+    -- is a separate action with its own timing guard in Duel.TorchBlow.
+    if item.prefab=="torch" or c.lighter then
+        return item.prefab=="torch" and step=="TORCH_BLOW" and target~=nil and target.prefab=="mutateddeerclops"
+    end
     if item.prefab=="houndstooth_blowpipe" then
         return teeth(c)>(target.prefab=="shrouden" and 0 or reserve)
     elseif item.prefab=="voidcloth_boomerang" then
@@ -170,6 +175,22 @@ function Gear.Seasonal(worn)
     local value,kind=ins:GetInsulation()
     if not value or value<=0 then return false end
     return require("wicker_cold_season")() and kind~="summer" or state.issummer and kind=="summer"
+end
+
+function Gear.SummerHat(h)
+    local function usable(item)
+        local eq=item.components.equippable
+        local ins=item.components.insulator
+        return eq and eq.equipslot==EQUIPSLOTS.HEAD and not eq:IsRestricted(h.actor)
+            and ins and ins:IsType(SEASONS.SUMMER) and Gear.Seasonal(item)
+            and h:available(item) and not item.components.inventoryitem.islockedinslot
+            and not require("wicker_worn_out").Is(item) and canSpend(h,item)
+    end
+    local hat
+    for _,item in ipairs(h.actor.components.inventory:FindItems(usable)) do
+        if not hat or item.components.insulator:GetInsulation()>hat.components.insulator:GetInsulation() then hat=item end
+    end
+    return hat
 end
 
 -- Would wearing item take off the last such piece? Without any she cools

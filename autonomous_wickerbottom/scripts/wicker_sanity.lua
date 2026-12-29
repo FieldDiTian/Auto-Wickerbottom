@@ -51,17 +51,40 @@ local function hearthside(mine,fetching)
     return (s.isdusk or s.isnight) and t:GetCurrent()>30 and (t.rate or 0)>=-.1
 end
 
-local function replaceable(worn,actor,fetching)
+local function warning()
+    local waves=TheWorld.components.hounded
+    return waves and (waves:GetWarning() or waves:GetAttacking())
+end
+
+local function safeToChange(h)
+    local actor,s=h.actor,h.context or {}
+    if s.danger or s.retreat or s.hounds or s.raid or s.spiderHunt or s.playerOrder
+        or h.playerOrder or actor.components.combat and actor.components.combat.target
+        or h.bladeOut and GetTime()<h.bladeOut or warning() then return false end
+    return Forage.SafePoint(actor,actor:GetPosition())
+end
+
+-- In the yard, put the vest back on after the fight while it can
+-- still pay for the next one. Keep protection on a trip or alert.
+local function wardrobeRadius(h)
+    local radius=require("wicker_home_range").StorageRadius
+    if h.materialHome and h.actor:GetPosition():Dist(h.materialHome)<=radius then return radius end
+end
+
+local function replaceable(worn,h,fetching,owned,replacement)
+    local actor=h.actor
     if not worn then return true end
     local c=worn.components
     local mine=actor and actor.components
     -- Between fights a helm, and out of winter a warm hat, gives way.
     local quiet=mine and not (mine.combat and mine.combat.target)
-    local helm=not c.armor or quiet and mine.sanity:GetPercentWithPenalty()<.5
+    local armorFree=not c.armor or (mine.sanity:GetPercentWithPenalty()<.5
+        or owned and c.equippable.equipslot==EQUIPSLOTS.BODY and wardrobeRadius(h)) and safeToChange(h)
+    if c.insulator and require("wicker_wetcold").KeepWarm(actor,worn,replacement) then return false end
     local warm=not c.insulator or quiet and c.insulator.IsType and c.insulator:IsType(SEASONS.WINTER) and hearthside(mine,fetching)
         or quiet and not require("wicker_cold_season")() and c.insulator.IsType and c.insulator:IsType(SEASONS.WINTER)
         and mine.temperature and mine.temperature:GetCurrent()>20 and (TheWorld.state.temperature or 0)>10
-    return not c.equippable.preventunequipping and not c.container and helm and warm
+    return not c.equippable.preventunequipping and not c.container and armorFree and warm
         and not lights[worn.prefab] and not (c.inventoryitem and c.inventoryitem.islockedinslot)
         and not ((TheWorld.state.israining or TheWorld.state.isacidraining) and c.waterproofer)
 end
@@ -118,9 +141,14 @@ local function improvement(h,item)
         or require("wicker_worn_out").Is(item) then return 0 end
     local worn=actor.components.inventory:GetEquippedItem(eq.equipslot)
     local ii=c.inventoryitem
-    if worn==item or not replaceable(worn,actor,ii.GetGrandOwner and ii:GetGrandOwner()~=actor) then return 0 end
+    -- Only a spare calming hat is retained until the next warm dusk.
+    -- A fetched vest must be wearable under the same conditions as a
+    -- carried one, or storage drops it straight back on the pile.
     local benefit=dapperness(actor,item)
-    return benefit>0 and math.max(0,benefit-dapperness(actor,worn)) or 0
+    if worn==item or benefit<=0 then return 0 end
+    local spareHat=eq.equipslot==EQUIPSLOTS.HEAD and ii.GetGrandOwner and ii:GetGrandOwner()~=actor
+    if not replaceable(worn,h,spareHat,true,item) then return 0 end
+    return math.max(0,benefit-dapperness(actor,worn))
 end
 
 -- She picked a vest up to calm herself, tidied it back onto the pile before it
@@ -128,7 +156,8 @@ end
 -- desert hat 35 times in a day and a half (SV1).
 function Sanity.KeepGarment(h,item)
     local eq=item.components.equippable
-    return eq~=nil and h.actor.components.sanity~=nil and needsRecovery(h) and improvement(h,item)>0
+    return eq~=nil and h.actor.components.sanity~=nil
+        and (needsRecovery(h) or eq.equipslot==EQUIPSLOTS.BODY and wantsGear(h)) and improvement(h,item)>0
 end
 
 local function hasRoom(inv)
@@ -144,7 +173,7 @@ end
 -- She lost it and died to the shadows with fifteen of them in reach (E05).
 -- So is one by a bee box: with sixteen of those 40 from her hearth she lost it
 -- again. At a fifth it was already the last day (SV1).
-Sanity.LAST_FLOWERS=.3
+Sanity.LAST_FLOWERS=Need.CRITICAL
 local function wild(v,actor)
     if not v:IsValid() then return false end
     local p=v.components.pickable
@@ -154,24 +183,18 @@ local function wild(v,actor)
         and p and p.product=="petals" and p.caninteractwith and p:CanBePicked()
 end
 
-local function warning()
-    local waves=TheWorld.components.hounded
-    return waves and (waves:GetWarning() or waves:GetAttacking())
-end
-
 -- Measure the actual native modifier, including wetness. Keep protection
 -- while fighting or preparing for a threat, even if it costs sanity.
 Sanity.WornRate=dapperness
 function Sanity.CanStowDraining(h,item)
-    local actor,s=h.actor,h.context or {}
+    local actor=h.actor
     local stat=actor.components.sanity
     local eq=item.components.equippable
     if not stat or not eq or not eq.GetDapperness or stat.ignore or stat.inducedinsanity
+        or item.components.armor and stat.IsInsane and stat:IsInsane()
         or stat.inducedlunacy or stat.IsLunacyMode and stat:IsLunacyMode()
-        or s.danger or s.retreat or s.hounds or s.raid or s.spiderHunt or s.playerOrder
-        or h.playerOrder or actor.components.combat and actor.components.combat.target
-        or dapperness(actor,item)>=0 or warning() then return false end
-    return Forage.SafePoint(actor,actor:GetPosition())
+        or dapperness(actor,item)>=0 then return false end
+    return safeToChange(h)
 end
 
 local function safeRoute(actor,pt)
@@ -214,6 +237,7 @@ local function flowerRange(h,home)
 end
 local function flowerRoute(h,home,pt,s)
     local actor=h.actor
+    if home and require("wicker_flingomatic").WildfireReturn(h,home,pt,actor:GetPosition()) then return false end
     if not safeRoute(actor,pt) then return false end
     if actor:GetPosition():Dist(pt)<=32 then return true end
     -- On spring berries her hunger never rose above .4 at all.
@@ -269,11 +293,11 @@ local function craftable(h,name,home)
     -- Made by day, worn at the hearth in the evening.
     if name==GOGGLES and worn and require("wicker_cold_season")() and worn.components.insulator then worn=nil end
     local rate=(name=="tophat" or name==VEST or name==GOGGLES) and TUNING.DAPPERNESS_MED or TUNING.DAPPERNESS_TINY
-    if not replaceable(worn,actor) or dapperness(actor,worn)>=rate*TUNING.SANITY_DAPPERNESS*
+    if not replaceable(worn,h) or dapperness(actor,worn)>=rate*TUNING.SANITY_DAPPERNESS*
         actor.components.sanity.dapperness_mult*actor.components.sanity.rate_modifier then return false end
     if h:reserved(name)>0 and (h:counts()[name] or 0)+1<=h:reserved(name) then return end
     for _,ing in ipairs(recipe.ingredients or {}) do
-        if (ing.type=="silk" or ing.type=="pigskin") and not require("wicker_rain_kit").Spares(h,ing.type,ing.amount) then return end
+        if (ing.type=="silk" or ing.type=="pigskin") and not require("wicker_rain_kit").Spares(h,ing.type,ing.amount,true) then return end
     end
     local nearby=home and actor:GetPosition():Dist(home)<=24
     local plan,why=Knowledge.Plan(h,name,not nearby,true)
@@ -485,11 +509,14 @@ end
 local function beardling(h)
     local a=h.actor
     if (a.components.sanity.rate or 0)>-.2 or not TheSim.FindEntities or not a.components.combat then return end
+    local combat=a.components.combat
+    local held=combat.GetWeapon and combat:GetWeapon()
     local p=a:GetPosition()
     for _,v in ipairs(TheSim:FindEntities(p.x,0,p.z,6,{"rabbit","sanityaura"},{"INLIMBO"})) do
         local c=v.components
         if c.sanityaura and c.sanityaura:GetAura(a)<-.05 and c.health and not c.health:IsDead() and h:available(v)
-            and a.components.combat:CanTarget(v) and a.components.combat:CanAttack(v) then return v end
+            and combat:CanTarget(v) and combat:CanAttack(v)
+            and require("wicker_combat_gear").CanAttack(held,v) then return v end
     end
 end
 
@@ -537,7 +564,7 @@ function Sanity.Observe(h,s,rows)
         local distance=held and 0 or store and math.sqrt(actor:GetDistanceSqToInst(store))
         if not held and (not distance or distance>20 or not h:available(store) or warning()
             or inv:CanAcceptCount(item,1)<=0) then return end
-        if not food and Meals.SanityFood(actor,item)
+        if not food and Meals.SanityFood(actor,item,h)
             and (held or safeRoute(actor,store:GetPosition())) then food=true end
         local gain=improvement(h,item)
         if gain<=0 or not held and spare(item) or not held and not safeRoute(actor,store:GetPosition()) then return end
@@ -551,15 +578,18 @@ function Sanity.Observe(h,s,rows)
                 reason="wear "..item.prefab.." for sanity",eta=2}
         end
     end)
+    local radius=wardrobeRadius(h)
     if rows then
+        local available={}
         Spare.Each(h,function(item)
             if not spare(item) and (counts[item.prefab] or 0)+1>h:reserved(item.prefab) then return improvement(h,item) end
         end,function(item,gain)
+            available[item.prefab]=true
             rows[#rows+1]={kind="pickup",entity=item,distance=math.sqrt(actor:GetDistanceSqToInst(item)),gain=gain,eta=2}
-        end)
+        end,radius)
         local home=s.home or h.materialHome
         for _,name in ipairs(mild and {GOGGLES,"tophat",VEST} or {GOGGLES,"tophat",VEST,"flowerhat"}) do
-            if craftable(h,name,home) then rows[#rows+1]={kind="craft",name=name,entity=actor,distance=0,eta=3} end
+            if not available[name] and craftable(h,name,home) then rows[#rows+1]={kind="craft",name=name,entity=actor,distance=0,eta=3} end
         end
         if mild then return end
         if not food then mushroom(h,counts,rows) end
@@ -576,7 +606,7 @@ function Sanity.Observe(h,s,rows)
             if spare(item) then return end
             local keep=h:reserved(item.prefab)
             if keep==0 or (counts[item.prefab] or 0)+1>keep then return improvement(h,item) end
-        end)
+        end,radius)
         if ground then result={kind="pickup",entity=ground,distance=math.sqrt(actor:GetDistanceSqToInst(ground)),
             reason="pick up spare "..ground.prefab.." for sanity",eta=2} end
     end
@@ -603,7 +633,14 @@ function Sanity.Observe(h,s,rows)
             result={kind="pick",entity=v,distance=math.sqrt(actor:GetDistanceSqToInst(v)),reason="pick a wild flower for sanity",eta=2}
         end
     end
-    result.preferred=not food
+    -- The same sanity meal freed a slot for ingredients and lost it to
+    -- three replacement hats. Keep the other remedy as a fallback until
+    -- the pot takes the batch or cooking yields. Dressing needs no trip.
+    local job=h.cookJob
+    local packing=job and job.intent=="sanity" and not job.waitingLight
+        and job.pots[1] and not job.pots[1].done
+    local takesSpace=result.kind=="craft" or result.kind=="fetch" or result.kind=="pickup"
+    result.preferred=not food and not (packing and takesSpace)
     result.mild=mild
     return result
 end
@@ -646,7 +683,8 @@ function Sanity.Work(h,s,plan)
         local home=s.home or h.materialHome
         return Knowledge.Craft(h,plan.name,not (home and actor:GetPosition():Dist(home)<=24),stillChosen,true)
     end
-    if plan.kind=="pickup" then return Spare.Work(h,item,stillChosen,"PICK_UP_SANITY_GEAR") end
+    if plan.kind=="pickup" then return Spare.Work(h,item,stillChosen,"PICK_UP_SANITY_GEAR",
+        wardrobeRadius(h)) end
     if plan.kind=="material" then return h:pickup(item,stillChosen,nil,"PICK_UP_CALM_MATERIAL") end
     -- Chosen anew at every step, the nearest piece changed as she walked, and so
     -- did the free pots: 49 of 72 trips for ice were called off (SV1).

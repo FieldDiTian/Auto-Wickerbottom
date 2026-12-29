@@ -78,6 +78,21 @@ local twigs=entity("twigs",9)
 local fuels={{item=twigs,value=8},{item=wood,value=40}}
 assert(fuel.Fuel(h,s,fire,fuels,7).item==twigs)
 assert(fuel.Fuel(h,s,fire,fuels,38).item==wood)
+do
+    local machine=entity("firesuppressor",310)
+    local small,large=entity("spoiled_food",311),entity("spoiled_food",312)
+    small.components.stackable={StackSize=function()return 2 end}
+    large.components.stackable={StackSize=function()return 20 end}
+    local rows={{item=small,value=75,store=entity("saltbox",313,3)},
+        {item=large,value=75,store=entity("treasurechest",314,10)}}
+    local inv=h.actor.components.inventory
+    inv.CanAcceptCount=function(_,_,n)return n end
+    assert(fuel.Fuel(h,s,machine,rows,780).item==large,"bring the refill in one trip")
+    assert(fuel.Fuel(h,s,machine,rows,120).item==small,"the nearby stack already covers it")
+    inv.CanAcceptCount=function()return 2 end
+    assert(fuel.Fuel(h,s,machine,rows,780).item==small,"a full bag cancels the distant stack advantage")
+    inv.CanAcceptCount=nil
+end
 local manure=require("robot/manure")
 local lots={meat={{held=true,units=4}},bait={{name="cutgrass",item=wood,units=3}}}
 assert(manure.Pack(h,s,{batch=3},lots).units==3)
@@ -118,3 +133,41 @@ assert(enc.Classify("pursuit",alert)=="engaged")
 alert.distance=10;alert.hit=true
 assert(enc.Classify("pursuit",alert)=="engaged")
 print("PASS 0.4.0 domain methods, changed goals, physical prerequisites, route and return constraints")
+
+do
+    local tasks=require("robot/tasks")
+    local heat={localExposure=true,thermalDeadline=true,treatment={atHand=true}}
+    local prep,care={id="prepare_survival"},{id="treat_injury"}
+    assert(tasks.Precedence(heat,prep)<=tasks.Precedence(heat,care))
+    assert(tasks.Precedence(heat,{id="survive_hot"})>tasks.Precedence(heat,care))
+    heat.hearthDeadline=true
+    assert(tasks.Precedence(heat,prep)>tasks.Precedence(heat,care))
+    heat.hearthDeadline=nil
+    heat.treatment.atHand=nil
+    assert(tasks.Precedence(heat,prep)>tasks.Precedence(heat,care))
+end
+
+do
+    local tasks=require("robot/tasks")
+    local s={home={},homeDistance=40,field={},foodAtRisk=true}
+    local cook={id="cook_ahead"}
+    local store={id="store",target={haulNow=true}}
+    for _,kind in ipairs({"trip","mine","pickup"}) do
+        s.settlePlan={kind=kind,material="rocks"}
+        local ore={id="settle_base",target=s.settlePlan}
+        local priority=tasks.Precedence(s,ore)
+        assert(priority>tasks.Precedence(s,cook) and priority>tasks.Precedence(s,store))
+        assert(priority<tasks.Precedence(s,{id="self_meal"}))
+        s.full=true;assert(priority<tasks.Precedence(s,store));s.full=nil
+    end
+    s.homeDistance=5;assert(tasks.Precedence(s,cook)==3)
+    s.homeDistance=40;s.settlePlan=nil;assert(tasks.Precedence(s,store)==3)
+    s.explore={trip=true,material="rocks"}
+    local scout={id="explore_frontier",target=s.explore}
+    assert(tasks.Precedence(s,scout)>tasks.Precedence(s,cook))
+    assert(tasks.Precedence(s,scout)>tasks.Precedence(s,{id="resources",target={woodShort=true}}))
+    s.full=true;store.target={item={prefab="rocks"},clearPack=true,makesRoom=true}
+    assert(tasks.Precedence(s,store)<tasks.Precedence(s,scout))
+    s.spaceNeeded=true;assert(tasks.Precedence(s,store)==3)
+    s.spaceNeeded=nil;s.explore.material="silk";assert(tasks.Precedence(s,store)==3)
+end

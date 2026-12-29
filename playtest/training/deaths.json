@@ -157,7 +157,7 @@
     "cause": "NIL",
     "account": "light",
     "layer": "arbitration",
-    "mechanism": "Transient light lost on a night route in a furnished base, despite fuel in storage",
+    "mechanism": "Transient light lost on a night route in a furnished base, despite fuel in storage. R67 Love D452 #248345-248672. A gold withdrawal and repeated stone fruit deposits to the same chest passed endpoint lighting, then failed the actual departure check although a lamp was available. Check the whole route before choosing storage and before starting the native approach.",
     "until": 268,
     "avoid": "dark",
     "pinned": {
@@ -2220,7 +2220,7 @@
     "account": "temperature",
     "layer": "execution",
     "death_shard": "Caves",
-    "mechanism": "Returning to the stairs she paced between two short steps for 120 s, spent the lantern and warmth, and froze in the caves.",
+    "mechanism": "Returning to the stairs she paced between two short steps for 120 s, spent the lantern and warmth, and froze in the caves. R44 winter D238 also oscillated. A route query with no usable waypoint could bypass the closer-only check. Caves sim 3938 to 4044, frozen for 13.5 s.",
     "until": 381,
     "avoid": "cold",
     "pinned": {
@@ -2327,10 +2327,13 @@
     "layer": "decision",
     "mechanism": "A moon bearger stayed near home without hunting her. The raid rule kept her away from a full pantry for five days and she starved.",
     "until": 223,
-    "avoid": "hunger",
+    "avoid": "starving",
     "pinned": {
       "Master": "1c1a68239a4c290cf69c8759e5dca2db01766eb26c7f14855efc472d07083c6d",
       "Caves": "03fda7c912b6b1f1aa179c7527b8374974f004b5c6cb4493bee5cb13c53f3912"
+    },
+    "legacy": {
+      "avoid": "hunger"
     }
   },
   "home_summer_fire_heat": {
@@ -2655,7 +2658,7 @@
     "cause": "NIL",
     "account": "light",
     "layer": "decision",
-    "mechanism": "A lureplant grew in the camp and its eyeplants covered the hearth and the chests. Without armor she would neither clear them nor pass them, circled outside for the whole dusk and stood in the dark.",
+    "mechanism": "A lureplant grew in the camp and its eyeplants covered the hearth and the chests. Without armor she would neither clear them nor pass them, circled outside for the whole dusk and stood in the dark. In n9nvo8ot routine hunger and foraging cancelled 30 in-place armor builds. After the first torch, the generic return walk repeatedly displaced a second trip for twigs.",
     "until": 189,
     "avoid": "dark",
     "pinned": {
@@ -2793,10 +2796,13 @@
     "layer": "decision",
     "mechanism": "Her pack was full of single pieces of gear. The only pile for hats lay in a Brightshade's reach, so every drop failed and no food could be picked up for two days.",
     "until": 397,
-    "avoid": "hunger",
+    "avoid": "starving",
     "pinned": {
       "Master": "ab2db44cbe0096f64734d55b479784e1c3bd6e554ec0d15c214e4a784f9d4276",
       "Caves": "d8866f5097cb12b5eb8324e6dac9cb31d434d887ea3a62ad1da2b4a51a512590"
+    },
+    "legacy": {
+      "avoid": "hunger"
     }
   },
   "home_spring_cursor_blocks_mining": {
@@ -2808,10 +2814,13 @@
     "layer": "decision",
     "mechanism": "A pickup with a full pack stayed on her cursor. The engine then rejected every action with a held tool without a reason: 48 swings at stone fruit failed while hundreds lay in store, and the cane and thermal stone were refused too.",
     "until": 334,
-    "avoid": "hunger",
+    "avoid": "starving",
     "pinned": {
       "Master": "6bcf476856581753e49ffbf59e77e3156c50daef99d840ef7cee75e4569b7b54",
       "Caves": "314195dad1bdac3facb33537ea715f0417f83d4f980f8eb35514e34d9b6f827d"
+    },
+    "legacy": {
+      "avoid": "hunger"
     }
   },
   "home_winter_bindweed_locks_field": {
@@ -2823,10 +2832,13 @@
     "layer": "decision",
     "mechanism": "Four spiny bindweeds guarded one another, so none could be dug and no crop near them picked. Ten ripe crops stood in the field while she starved.",
     "until": 310,
-    "avoid": "hunger",
+    "avoid": "starving",
     "pinned": {
       "Master": "8067c2735c124704b3e77fcd4ec1246f0d4c93dae3ef77464f1a1de92eb775a0",
       "Caves": "462c9048c49d8299ce09848bac0fdd170df8d851987570eea8a1d65be024634f"
+    },
+    "legacy": {
+      "avoid": "hunger"
     }
   },
   "home_winter_dusk_queen_no_pit": {
@@ -3003,10 +3015,13 @@
     "layer": "decision",
     "mechanism": "She watched for a Bearger from a full stomach to an empty one with no food in the pack and a dish ready at home, and starved unhurt.",
     "until": 288,
-    "avoid": "hunger",
+    "avoid": "starving",
     "pinned": {
       "Master": "d2feba1b234ddc4b5e8e8927aa3d5af7276c12419ad4b128930944b6aa853fa0",
       "Caves": "c40caddc56e19e9b3590fc14c748664587f082d2c1bc10a96f05d60bdd4431a6"
+    },
+    "legacy": {
+      "avoid": "hunger"
     }
   },
   "home_spring_den_in_yard": {
@@ -3031,12 +3046,15 @@
     "cause": "hunger",
     "account": "food",
     "layer": "decision",
-    "mechanism": "Every pack slot was taken, with 80 stone fruit in it. The flesh of a cracked one had nowhere to go, so she starved beside her food.",
+    "mechanism": "Every pack slot was taken, with 80 stone fruit in it. The flesh of a cracked one had nowhere to go, so she starved beside her food. In the opposite case, R67 day257 D260 withdrew three whole fruits for pie and returned them after warming or gear changes. Winter D234 and D237 returned fertilizer before using it. Keep confirmed supplies for ongoing work during routine unloading but permit an actual slot request. R67 Love D403 also filled the last free slot with six seeds before the gold for a hoe. The four reversals include a real need for another slot. Plan the prerequisites before fetching the final input. R67 spring D204 and replay 7exxtg9p #637-651, one pinecone needed for the final tree filled the pack. Unloading put it straight back without an incoming item. Keep the most recent confirmed withdrawal for its next use, unless another step actually needs space. In chxwkk5h #143 and #657 the next planting site failed the wildfire check after walking to storage. Both cones were returned after receipt expiry. Preserve the original destination if it remains legal.",
     "until": 293,
-    "avoid": "hunger",
+    "avoid": "starving",
     "pinned": {
       "Master": "de917a2780df9299752d783d04a91ca763e91fda78d892ca720d44496cc2f869",
       "Caves": "2244257ed6a206b1ffd492fc1d48d1c7dddac6bc518c98c3dbb47c41f48298d6"
+    },
+    "legacy": {
+      "avoid": "hunger"
     }
   },
   "home_spring_ice_hounds_break_suits": {
@@ -3058,7 +3076,7 @@
     "case": "sv0-replay-qzfqgz39/home_probe_0",
     "generation": 366,
     "day": 319,
-    "cause": "dark",
+    "cause": "NIL",
     "account": "light",
     "layer": "decision",
     "mechanism": "Left behind 200 away, the Deerclops never fell asleep, so it did not leave with the winter. It was back at dusk four days into spring, and her one torch burned out in the fight.",
@@ -3067,6 +3085,9 @@
     "pinned": {
       "Master": "b3b7a8f0855da5b2135556f1197a40165d5383dd822053ba1a86daa0b1c61f93",
       "Caves": "af2b03bc8882cafbe531f01851104f6b16823200b1660109091c7238613836da"
+    },
+    "legacy": {
+      "cause": "dark"
     }
   },
   "home_spring_giant_cold_not_winter": {
@@ -3136,7 +3157,7 @@
     "cause": "hot",
     "account": "temperature",
     "layer": "decision",
-    "mechanism": "At 69 degrees the heat counted as over. The errand for shade led back between the furnaces, and she fled again at 71, to and fro until she died.",
+    "mechanism": "At 69 degrees the heat counted as over. The errand for shade led back between the furnaces, and she fled again at 71, to and fro until she died. Converse in 20261229-065841-6w0x3xf4/plant-demon D196 (no death): at 60 C three furnace alarms cancelled travel to two till points outside the heat radius. Each escape cancelled again within seconds. Distinguish an exit already in progress from a return into heat.",
     "until": 342,
     "avoid": "hot",
     "pinned": {
@@ -3253,7 +3274,7 @@
     "case": "sv0-replay-e6m7ybku/home_probe_0",
     "generation": 449,
     "day": 342,
-    "cause": "hot",
+    "cause": "fire",
     "account": "health",
     "layer": "decision",
     "mechanism": "She put out one hat between the pots while the rest smoked. It all caught, no way out was found, and she stood still from 114 health to 0 in 4 s.",
@@ -3262,6 +3283,9 @@
     "pinned": {
       "Master": "fa3a8a2a3663bac7534b6a400d45a740f477da13ff2f4005b1350aea598356d5",
       "Caves": "62d11e25973c37dce5a32c23d110c39b4f50bfab71e87c3cd4e8bc3c4ffa43ad"
+    },
+    "legacy": {
+      "cause": "hot"
     }
   },
   "home_spring_cold_slots_full_of_rot": {
@@ -3318,17 +3342,20 @@
     "layer": "decision",
     "mechanism": "Fighting a moose she was pushed onto the drawn shore past the last land tile. The pathfinder called every line from there blocked, so she neither struck nor left for 25 s and was pecked to death.",
     "until": 319,
-    "avoid": "moose",
+    "avoid": "combat",
     "pinned": {
       "Master": "c33137cf461ee6bad6a6e4eb3b2ec4126d7fc687a30be1bebe14d5a536a997d1",
       "Caves": "f0ae459d9906b565a7ef0931e8de8754d7e4819183e2abb704b242f30253da16"
+    },
+    "legacy": {
+      "avoid": "moose"
     }
   },
   "home_winter_wood_never_cut": {
     "case": "sv0-replay-k97_z3kb/home_probe_0",
     "generation": 250,
     "day": 236,
-    "cause": "cold",
+    "cause": "NIL",
     "account": "temperature",
     "layer": "decision",
     "mechanism": "Boards and rope counted as firewood, so no trees were asked for. Seven days of winter burned the twigs and grass, there was no warm stone, and she froze.",
@@ -3337,13 +3364,16 @@
     "pinned": {
       "Master": "7f0a3c2fec011f6522513bb67298e34937990c7c402853c5ccd5ae589c3e7a70",
       "Caves": "eacd5137c039ca567854c37becb968df70df423ef7240720c89e7de21fbdd721"
+    },
+    "legacy": {
+      "cause": "cold"
     }
   },
   "home_winter_raid_entered_cold": {
     "case": "sv0-replay-b8bq9nr1/home_probe_1",
     "generation": 249,
     "day": 234,
-    "cause": "cold",
+    "cause": "deerclops",
     "account": "temperature",
     "layer": "decision",
     "mechanism": "The Deerclops kept her from the pit all day. She had idled and farmed below 20 degrees before it came, no log was in the house for a suit or a campfire, and she froze within minutes of being driven off.",
@@ -3352,6 +3382,9 @@
     "pinned": {
       "Master": "5331409ae5aebd39188f985f8e7965ccfee40f35f5e3c6ee352c6120b8bfc03a",
       "Caves": "edd7fe7517a63b81e97b07043794c3630ef8a17182f2158334da28add05e6b96"
+    },
+    "legacy": {
+      "cause": "cold"
     }
   },
   "home_winter_night_raid_in_grass": {
@@ -3363,10 +3396,13 @@
     "layer": "decision",
     "mechanism": "A Deerclops reached home at night. The light took her hand, so she could not strike, and in grass armor each blow cost 30: warm and at 91 health she was dead in fifty seconds.",
     "until": 241,
-    "avoid": "deerclops",
+    "avoid": "combat",
     "pinned": {
       "Master": "46679462e89414490cd5caa9c21edc520685edbceb26583870ad31a6dd000b08",
       "Caves": "e5b52483764258cbd28f53c557fc58724421507ef1453f71bbc0264e4f0e1134"
+    },
+    "legacy": {
+      "avoid": "deerclops"
     }
   },
   "home_autumn_hounds_met_bare": {
@@ -3378,10 +3414,13 @@
     "layer": "decision",
     "mechanism": "A tree guard, woken by her felling, wore out her only grass suit. The hounds were announced 48 s ahead with grass in the chests, and she waited at her post in nothing: 40 a bite, dead that night.",
     "until": 230,
-    "avoid": "warglet",
+    "avoid": "combat",
     "pinned": {
       "Master": "6d1dcfa27c0f171bb3b20148fe41d2f378548e5be462bb16805c87e599f77957",
       "Caves": "a32b97198df2a884a4d6080e2b02ab748e6949262123d27d2ca48bdd4383e48e"
+    },
+    "legacy": {
+      "avoid": "warglet"
     }
   },
   "home_winter_deerclops_cold_duel": {
@@ -3393,10 +3432,13 @@
     "layer": "decision",
     "mechanism": "No furnace near. She fought the giant from 46 degrees down to -13, hardly hurt, with grass and logs for two fires in her pack, and never lit one.",
     "until": 236,
-    "avoid": "deerclops",
+    "avoid": "cold",
     "pinned": {
       "Master": "917256ec273b12d7ce792054fb104839844239d6d5f5062f1e393d13e4d531f8",
       "Caves": "ce0cc5f010963c961837a16afa4b3c4389d45f883647acc43d9ca0757767a163"
+    },
+    "legacy": {
+      "avoid": "deerclops"
     }
   },
   "home_winter_starved_beside_glands": {
@@ -3408,10 +3450,13 @@
     "layer": "decision",
     "mechanism": "The beds had never filled for want of the rot in the chests, and the larder was empty by the third day of winter. At 22 health with 98 glands stored she only looked for food, and starved that night.",
     "until": 237,
-    "avoid": "-",
+    "avoid": "starving",
     "pinned": {
       "Master": "9b0353514374944d650c1ed93956b5f37c97fbe36861d9cbb0b0c34bdfbf3b09",
       "Caves": "74084b717feec1a900fd6774e9afc1fc8fee84066044eaef841a35713ec3eeb0"
+    },
+    "legacy": {
+      "avoid": "-"
     }
   },
   "home_summer_hounds_and_the_cold_pits": {
@@ -3423,10 +3468,13 @@
     "layer": "decision",
     "mechanism": "Hounds bit her at the edge of the light. Each turn she set out to feed one of two cold pits, stepped into some glow, dropped it and was held four to eight seconds. The spear and suit stayed in her pack from 125 health to nothing.",
     "until": 206,
-    "avoid": "hound",
+    "avoid": "combat",
     "pinned": {
       "Master": "5636bfed42ef8499f3527ae8f40b914b3d7c555aa9cfea3fc69941587672f51a",
       "Caves": "b190eefee3e5d704587d37141704eb305db2d4554a8fffacf316b355d663e502"
+    },
+    "legacy": {
+      "avoid": "hound"
     }
   },
   "home_spring_starved_with_a_full_pack": {
@@ -3438,10 +3486,13 @@
     "layer": "decision",
     "mechanism": "Pack and chests were full, her pack with charcoal, gold and three suits. No slot for the 250 seeds and 16 garlic at home: from full health she stood by the fire a day and a half and starved.",
     "until": 333,
-    "avoid": "-",
+    "avoid": "starving",
     "pinned": {
       "Master": "02cdb338caf07de3aa6171bf1e0b47af99c2135b1fbeaa35edb294e20334a9be",
       "Caves": "59591028e085484d6a138e5a517d3a6aa4dbc7f6a9edb921d3f8316dfecf3369"
+    },
+    "legacy": {
+      "avoid": "-"
     }
   },
   "home_winter_second_deerclops": {
@@ -3453,10 +3504,13 @@
     "layer": "decision",
     "mechanism": "A second giant ten days after the first. At 2417 health it stopped losing any: in the cold night she dodged for ninety seconds, was hit seven times through ruins armor and struck nothing back.",
     "until": 247,
-    "avoid": "deerclops",
+    "avoid": "combat",
     "pinned": {
       "Master": "473ab0c03578c88342348842255f5ad6fa64b3fb4a08c32e3607f5f7c9ed6795",
       "Caves": "31cc556c3894107c78c5213949a7637f3aad01b00758f77ecd0ac543ba5e1c17"
+    },
+    "legacy": {
+      "avoid": "deerclops"
     }
   },
   "home_winter_cold_walk_back_and_forth": {
@@ -3468,10 +3522,13 @@
     "layer": "decision",
     "mechanism": "She had shaken off the Deerclops and was walking home at -7. Two rules sent her between the same two points for twenty seconds, from 83 health to 33. The giant came again and she froze fighting it.",
     "until": 236,
-    "avoid": "deerclops",
+    "avoid": "cold",
     "pinned": {
       "Master": "659fb925ad2b245b38016b36865ae53bdc973e7a7c31ce3bea82f0ad63bb6186",
       "Caves": "950d37d13fe80b3dbfaeee75fd47d7ef4a1bdb782fdb2add92bc7a16136c5662"
+    },
+    "legacy": {
+      "avoid": "deerclops"
     }
   },
   "home_winter_fuel_nine_paces_off_in_the_dark": {
@@ -3483,10 +3540,13 @@
     "layer": "decision",
     "mechanism": "The pit went out at midnight. Grass lay in a chest nine paces off, outside the light, and no errand may enter the dark. For eighty seconds she stepped between the cold pit and a lamp, from 125 health to 9.",
     "until": 248,
-    "avoid": null,
+    "avoid": "cold",
     "pinned": {
       "Master": "2ecf5cb3c25226c39c20719ce8a5b4a7730723a0e228775619eca255bb71ec48",
       "Caves": "7e25feec6b6991052c8c47d05af12a67c20355c2c4a3213e6acfec25f7d62dd8"
+    },
+    "legacy": {
+      "avoid": null
     }
   },
   "home_plant_demon_stood_under_the_vine": {
@@ -3498,10 +3558,13 @@
     "layer": "decision",
     "mechanism": "Hemmed in among Brightshade vines, her blades too worn for a whole plant, she found no way out and stood still for fourteen seconds. One vine took her from 125 health to nothing.",
     "until": 253,
-    "avoid": null,
+    "avoid": "combat",
     "pinned": {
       "Master": "d6be27b6f38dcd53b1c7d3c7e78e8b2ee50af9bbb483af04d05f1d5ba7bc7a40",
       "Caves": "3b32ab8a759175b3cadb8e5fde3b3cf7e431c2be1e27f43405b8614dc92a4320"
+    },
+    "legacy": {
+      "avoid": null
     }
   },
   "home_day257_nine_hundred_stone_fruit_and_no_free_slot": {
@@ -3553,15 +3616,19 @@
     "case": "20261226-150356-jjw0oau8/spring",
     "generation": 244,
     "day": 228,
-    "cause": "hound",
+    "cause": "NIL",
     "account": "combat",
     "layer": "decision",
     "mechanism": "She waited twenty seconds by a small fire for the hounds with grass and twigs in her pack and made no torch. The pack drove her three paces out of the light, and there she tried eleven times to make one, each broken off by a bite. Ten seconds in the dark took her from 109 health to none.",
     "until": 229,
-    "avoid": null,
+    "avoid": "dark",
     "pinned": {
       "Master": "88b22e99355ce871ca89b4cb996081fea69c5f08f82033b646e89a948d9d42bd",
       "Caves": "f2850cd481d72a882becb046376a25f6df319bb5db37a6e67bb0568cb9c1c15b"
+    },
+    "legacy": {
+      "cause": "hound",
+      "avoid": null
     }
   },
   "home_plant_demon_four_seconds_rest_among_vines": {
@@ -3588,10 +3655,13 @@
     "layer": "decision",
     "mechanism": "Two nights running a Deerclops came after dark. The torch in her hand was her only light, so no weapon could take its place, and every look at the fight ended in no weapon with a sound spear in her pack. She ran seventy seconds and died to its blows.",
     "until": 236,
-    "avoid": "deerclops",
+    "avoid": "combat",
     "pinned": {
       "Master": "11cde8ba1b14df8ff6abd5e1ade213caca8ef9ff560d36293664fb29139c60e2",
       "Caves": "e1cecb7472008a8e4336ff583e14fd3408afde8513cd4e5e88f75b873f123b68"
+    },
+    "legacy": {
+      "avoid": "deerclops"
     }
   },
   "home_spring_fruit_fly_lord_kept_her_from_the_pot": {
@@ -3603,10 +3673,13 @@
     "layer": "decision",
     "mechanism": "She had fought a Deerclops off for two days and her mind was down to forty. The Lord of the Fruit Flies came to the farm and was treated as a siege: it called her out of cooking and resting again and again for a day and a half. Hungry, cold and with no mind left, she died to a terrorbeak in the dark.",
     "until": 238,
-    "avoid": null,
+    "avoid": "insane",
     "pinned": {
       "Master": "6f1892808e0019000957b17722fb5e08fa69e9ce00664cea32f8b0b8bc98cf2e",
       "Caves": "32cdf5393c22505e4cc9a8bcb594b75d2ac2247e06d8c2e35f68af58bf379b09"
+    },
+    "legacy": {
+      "avoid": null
     }
   },
   "home_winter_queen_brood_suit_in_the_pack": {
@@ -3618,10 +3691,13 @@
     "layer": "decision",
     "mechanism": "Dusk, day 311. She dueled a spider queen by the hives with 125 health for ninety seconds. The queen never landed a blow, her brood did. Her battle helm broke, the log suit stayed in the pack to keep the warm vest on, and she only turned to leave at 17 health.",
     "until": 313,
-    "avoid": null,
+    "avoid": "combat",
     "pinned": {
       "Master": "14c2703da09234bda2bce9dd19862de1ad06da19f2f59d4ae90b3a080f75ad23",
       "Caves": "8fb8d9fc668cac65ac4aaa270e5b90e35833b6928b226b80beb24ecd95c543e9"
+    },
+    "legacy": {
+      "avoid": null
     }
   },
   "home_spring_last_hearth_broken_one_log": {
@@ -3633,10 +3709,13 @@
     "layer": "decision",
     "mechanism": "The Deerclops broke both fire pits. She had one log and there was none in the chests. A log lay 34 away and trees stood 29 away, but nothing sent her for them: she stood 110 seconds and froze by daylight.",
     "until": 241,
-    "avoid": "deerclops",
+    "avoid": "cold",
     "pinned": {
       "Master": "70bf657138d8beb56855521eeec8b4bd712698657652fec733e56774ea7c4c2d",
       "Caves": "225a6f7a876f4ffdaf0a07d7c54c085573c07fa12eadabce4e58fbf23dcbbf1c"
+    },
+    "legacy": {
+      "avoid": "deerclops"
     }
   },
   "home_spring_warglets_suit_in_the_pack": {
@@ -3648,10 +3727,13 @@
     "layer": "decision",
     "mechanism": "Night, day 241, both fire pits broken. Two warglets and ice hounds came while she tidied. She ran for a light with a grass suit in the pack and took 40 a bite, and at the end the torch gave way to the spear in the dark.",
     "until": 243,
-    "avoid": null,
+    "avoid": "combat",
     "pinned": {
       "Master": "9d52cdfaeecf8c3be389fab8f52722c9154abad81584ebbae5bb10e932779a68",
       "Caves": "d7999dd3a9c4ee516141469bfdd791341a5cc00b7ff9f3ae16677063fa4d8af7"
+    },
+    "legacy": {
+      "avoid": null
     }
   },
   "home_spring_wet_week_no_calming_dish": {
@@ -3663,10 +3745,13 @@
     "layer": "decision",
     "mechanism": "Eight wet spring days at 20 to 40 sanity: soaked to 100, five points a minute gone, two flowers left near home and no silk for the umbrella. Tomatoes and potatoes were in stock and ice stood 19 from the hearth, but she never fetched any. Terrorbeaks, warglets and the cold took the rest.",
     "until": 256,
-    "avoid": null,
+    "avoid": "insane",
     "pinned": {
       "Master": "c8aff6e5f0385f75468f11a481a33d5841bec10a3a4421bc1cf71111b3bbfcd3",
       "Caves": "e40b3c32a031cb3e28c7952b6c163df6d719d08f90929dc8958447be9bf65de5"
+    },
+    "legacy": {
+      "avoid": null
     }
   },
   "home_spring_potatoes_stewed_while_sanity_fell": {
@@ -3678,10 +3763,13 @@
     "layer": "decision",
     "mechanism": "Wet end of spring: sanity fell from 116 to 0 in three days with 14 potatoes, 40 twigs and 16 asparagus in stock. A dish had to give 20 when she lacked more, so the potato tornado's 15 was refused, and hunger meals stewed four potatoes into ratatouille. A crawling horror and a terrorbeak killed her at night.",
     "until": 270,
-    "avoid": null,
+    "avoid": "insane",
     "pinned": {
       "Master": "32926b1f1afc143b642086af91c7b9c7be0a994c2fde7450860e5c5efb0a2c6c",
       "Caves": "5fd13cbabec28dcc2e87a41f09b4594c1a62aeeead1861daea1d2c2ff3de1e80"
+    },
+    "legacy": {
+      "avoid": null
     }
   },
   "home_spring_only_pot_full_of_rot": {
@@ -3693,10 +3781,13 @@
     "layer": "decision",
     "mechanism": "One of two crock pots had held a rotten dish since before day 251 and no rule ever emptied it. When the other pot was broken she did not cook for twenty days, lived on raw berries and seeds at zero sanity, and nightmare creatures finished her on day 276.",
     "until": 277,
-    "avoid": null,
+    "avoid": "insane",
     "pinned": {
       "Master": "0a21ff994856d2867f8940f65f00ef9e0f1f1a7a863020bfc7aef2a7a529152f",
       "Caves": "284f798cf654b6c760b13962ccb2f0f835cedbe620398a338096784f95ddebea"
+    },
+    "legacy": {
+      "avoid": null
     }
   },
   "home_spring_frogs_hidden_behind_a_hound": {
@@ -3708,10 +3799,13 @@
     "layer": "decision",
     "mechanism": "Frog rain during a spring hound wave. A hound 15 away was taken as the pursuer, too far to fight, and that cleared the danger, so the frogs already biting her were ignored: 34 damage while she tried errands and picked up twigs. At 13 health the way out was cut to a step the walker refuses, and she stood still until a frog finished her.",
     "until": 266,
-    "avoid": null,
+    "avoid": "combat",
     "pinned": {
       "Master": "b8744a5420eee03ee418643cd50007920c76d544921a8ed61b85636f94b9e827",
       "Caves": "c490b21f9330bfa5867340b98bb67b149e318788efadccf6c5d33260cb2cfd84"
+    },
+    "legacy": {
+      "avoid": null
     }
   },
   "home_spring_hounds_outlast_one_grass_suit": {
@@ -3738,10 +3832,13 @@
     "layer": "decision",
     "mechanism": "She beat the Deerclops in her storage yard with a torch in the pack. More than two buildings stood near the corpse, so it was not lit. It rose crystallized seconds later, chased her for two days, froze her from 9 degrees to -6 and killed her at night.",
     "until": 387,
-    "avoid": null,
+    "avoid": "combat",
     "pinned": {
       "Master": "770c970b63abc6a7fe617eca32a253681b859223767f6c95452e5b351b088200",
       "Caves": "79e543c89b24f19360105b0b4aab20e59a54fd6c59f8b3cc7fc9af8d7de2751d"
+    },
+    "legacy": {
+      "avoid": null
     }
   },
   "home_spring_cold_between_the_fire_and_the_hound_post": {
@@ -3753,10 +3850,13 @@
     "layer": "decision",
     "mechanism": "Soaked in spring rain, she kept leaving the hearth for ripe crops as soon as one warming step was done and fell from 20 degrees to 6. During the hound warning she went back and forth between the fire and the hound post every four seconds, met the pack at 0 degrees and froze.",
     "until": 250,
-    "avoid": null,
+    "avoid": "cold",
     "pinned": {
       "Master": "5d367898be3f357e51714094f0d81584888a9d4328b4db6c852ddec98b07d10b",
       "Caves": "ce207fda83a73990eda83c3ed16f66c419ee4fa975ea2af928ef0fac5631f31f"
+    },
+    "legacy": {
+      "avoid": null
     }
   },
   "home_winter_cave_way_back_past_a_spider_hole": {
@@ -3768,10 +3868,15 @@
     "layer": "decision",
     "mechanism": "On a winter trip for light bulbs a spider hole beside the only way back made every leg unsafe. The return waited for a safe route, the cold task took over with nothing to burn, and she stood 45 from the stairs for 150 seconds until she froze.",
     "until": 239,
-    "avoid": null,
+    "avoid": "cold",
     "pinned": {
       "Master": "61941fa4be4ba8902ccf8301bb776baf703e109a6ad39c2f25d4344d3eafee52",
       "Caves": "1438edbedb355c8d1a7c86cafa2bf93fee549facce6bfed93573d8f6387d8d38"
+    },
+    "death_shard": "Caves",
+    "legacy": {
+      "avoid": null,
+      "death_shard": null
     }
   },
   "home_summer_fuel_chest_shut_by_a_shadow": {
@@ -3798,40 +3903,51 @@
     "layer": "decision",
     "mechanism": "She killed the Bearger unhurt and lit its corpse with the gestalt on its way, then went for berries. Out of sight the corpse slept and mutated in spite of the flames. The crystallized Bearger broke the kitchen and killed her.",
     "until": 427,
-    "avoid": null,
+    "avoid": "combat",
     "pinned": {
       "Master": "5e275731859990031f04cbe944e7d4e47478eda9b6b1eec9a0570945d4867c7c",
       "Caves": "b9ce1d56abb14f2fb3d3c790b4319143c070da0bea1552879791e853377a3dcf"
+    },
+    "legacy": {
+      "avoid": null
     }
   },
   "home_winter_two_treeguards_never_left_the_fire": {
     "case": "sv0-replay-ryf3hd76/home_probe_0",
     "generation": 250,
     "day": 235,
-    "cause": "leif",
+    "cause": "cold",
     "account": "cold",
     "layer": "decision",
     "mechanism": "Two treeguards woke in her camp in winter. Beside each other they counted as a group, so she fought neither, and each time she reached the fire they drove her off it. After three minutes of it she had 9 health and froze.",
     "until": 238,
-    "avoid": null,
+    "avoid": "cold",
     "pinned": {
       "Master": "ceb2305593aa747788cf1cb812b17bcd74221b01815caf9cd5c9eb0a8cc6021e",
       "Caves": "09e7a5a32278189ad6e72a2ca2134a367c770d44f4d98b58d7f894e51e176291"
+    },
+    "legacy": {
+      "cause": "leif",
+      "avoid": null
     }
   },
   "home_winter_unarmed_beside_a_dying_deerclops": {
     "case": "sv0-replay-qzefeh9u/home_probe_1",
     "generation": 671,
     "day": 447,
-    "cause": "deerclops",
+    "cause": "cold",
     "account": "cold",
     "layer": "decision",
     "mechanism": "The Deerclops broke the furnace and had 828 health left. Her sword was worn, so she left it among the merms and opened stone fruit. The logs lay in a chest near it and she would not go there; with no fire to light she froze to death.",
     "until": 450,
-    "avoid": null,
+    "avoid": "cold",
     "pinned": {
       "Master": "3ef0fefa52b9ceb0486918b5e3412ba1b1c9c2ca658dec8b475ffd442f17bd18",
       "Caves": "bf17132abc9a58f42b7cc87709f4b22a34568c336fe57deb275f1f793bb6a7b9"
+    },
+    "legacy": {
+      "cause": "deerclops",
+      "avoid": null
     }
   },
   "home_autumn_far_field_shut_in_by_eyeplants": {
@@ -3843,10 +3959,13 @@
     "layer": "decision",
     "mechanism": "A lureplant took root 57 from the hearth and its eyes reached 47, across the only way back from the far field. The bulb was outside her 48, so she let it be. Bitten each time she tried to pass and stepped back, she died at noon with a spear and grass coat in her pack.",
     "until": 217,
-    "avoid": null,
+    "avoid": "combat",
     "pinned": {
       "Master": "a42da6c5d258ba5122c5a6065ff0fabf4d6cad4d0066b8406f44fc4f5cd491f3",
       "Caves": "e2fc5a7aa3bf6efc2128d1fd0ebceb363b478935c4394013eda24d1432392d3c"
+    },
+    "legacy": {
+      "avoid": null
     }
   },
   "home_spring_lost_between_the_stairs": {
@@ -3868,15 +3987,19 @@
     "case": "20261226-191240-cu79l3za/winter",
     "generation": 355,
     "day": 307,
-    "cause": "darkness",
+    "cause": "NIL",
     "account": "dark",
     "layer": "decision",
     "mechanism": "Three weapons, two suits, three hats and the garden tools filled every slot. At dusk 58 grass and 192 twigs lay in the chest beside her, and nothing would make room for them: no torch, no fuel, 100 lost to the dark.",
     "until": 310,
-    "avoid": null,
+    "avoid": "dark",
     "pinned": {
       "Master": "df922d1bce5a6f1e9c139c8afa7d9f471ab2509599810c7b7053ca4909d5b3a2",
       "Caves": "4f10336d0fb43d947f7ec996ff3d65207bd4562a48125694813a4a7274e48ed7"
+    },
+    "legacy": {
+      "cause": "darkness",
+      "avoid": null
     }
   },
   "home_winter_ran_from_a_deerclops_two_blows_from_dead": {
@@ -3888,10 +4011,13 @@
     "layer": "decision",
     "mechanism": "She fought the wounded Deerclops from 5 degrees down to -2 and had it at 54 health, two blows of her spear. The rule for a freezing fight then sent her running 60 from the fire to shake it off, and she froze on the way back.",
     "until": 241,
-    "avoid": null,
+    "avoid": "cold",
     "pinned": {
       "Master": "029511406e75648f69dddac955967e95a79dbdd918d280ab713b48cce43456b0",
       "Caves": "3de8d3d8047b7cd6eab82fcee37db1407841ef20f274963b0778dcf87c0aa29a"
+    },
+    "legacy": {
+      "avoid": null
     }
   },
   "home_love_ringed_by_gel_blobs_in_the_cave": {
@@ -3913,15 +4039,19 @@
     "case": "20261226-201458-pskroa6y/plant-demon",
     "generation": 230,
     "day": 170,
-    "cause": "combat",
+    "cause": "deerclops",
     "account": "deerclops",
     "layer": "decision",
     "mechanism": "A moon storm lay over the home. Her only goggles wore out at dusk; at two fifths of her speed she met the night Deerclops, took 16 blows and landed 5. The chests held 47 potatoes and 165 moon glass.",
     "until": 173,
-    "avoid": null,
+    "avoid": "combat",
     "pinned": {
       "Master": "bd1be4bb09ed7e00007929820a99462871e486d215da909b53d6d634aade1bdc",
       "Caves": "f8fcac1d4d0c1c1a53e664cfbba377fc6ca4fd0b3f87e768f63c35075f60c5d3"
+    },
+    "legacy": {
+      "cause": "combat",
+      "avoid": null
     }
   },
   "home_love_birds_spit_at_the_night_fire": {
@@ -3948,10 +4078,13 @@
     "layer": "decision",
     "mechanism": "Fire hounds came on a summer morning and set the yard alight. Cooling at the cold fire was broken off again and again by fires, sanity and single trips for one bundle of grass; at 72 to 85 degrees she lost 108 health and died at home.",
     "until": 270,
-    "avoid": null,
+    "avoid": "hot",
     "pinned": {
       "Master": "90b6f736988a9db9b19ccb798583d54af8b3f518725c2ea9874ea6c3bfc4d3b8",
       "Caves": "b7132905b2e70454b533acf41e4a3592986d7ab1c137015da560a327be0eb804"
+    },
+    "legacy": {
+      "avoid": null
     }
   },
   "home_spring_no_grass_after_deerclops": {
@@ -3973,15 +4106,19 @@
     "case": "20261226-203959-l90airqn/spring",
     "generation": 282,
     "day": 267,
-    "cause": "combat",
+    "cause": "warglet",
     "account": "warglet",
     "layer": "decision",
     "mechanism": "A warglet, fire hounds and hounds came before dawn. One worn grass suit, a spear, no lit way home; she lost 56 health moving between the light and the way out. It left her 13 health, with 98 spider glands in the chest, and she died in the next warning.",
     "until": 269,
-    "avoid": null,
+    "avoid": "combat",
     "pinned": {
       "Master": "a3291e3ef24d30b7e2aedfcde1ee5f4135ada871325e219e8233e8bd476bdea6",
       "Caves": "ca9260ce87e710340201040e3bc48c3ef7e856de7510a922b35c59182bd44db3"
+    },
+    "legacy": {
+      "cause": "combat",
+      "avoid": null
     }
   },
   "home_winter_giant_lands_by_the_chests": {
@@ -4092,7 +4229,7 @@
   "home_winter_field_wildfire": {
     "case": "sv0-replay-v705_yi4/home_probe_0",
     "generation": 319,
-    "day": 271,
+    "day": 272,
     "cause": "fire",
     "account": "home",
     "layer": "decision",
@@ -4102,6 +4239,9 @@
     "pinned": {
       "Master": "6c8ed4311afccab2c6e48fe03fc2df0f5f4604dceb41a16b28fc1287505ccd73",
       "Caves": "e6650b9f3493cd0770eef7a284910ca4ca79bcbc83b7f3269314b5ba659bf7d8"
+    },
+    "legacy": {
+      "day": 271
     }
   },
   "home_winter_fire_hound_killed_in_field": {
@@ -4128,10 +4268,13 @@
     "layer": "decision",
     "mechanism": "Felling for wood woke a treeguard. She fought it with a spear by torchlight, torch and weapon changing in one hand ten times a second, and was run down the next morning.",
     "until": 232,
-    "avoid": "leif",
+    "avoid": "combat",
     "pinned": {
       "Master": "19ac01d71e3ccb4197a3aa4648a0dc1b915405f96ce36bc3426d153c73e5139e",
       "Caves": "51de1e162da8290e86fb105bcebe7be054a1d06a4730fbe313fd1da7f240dfee"
+    },
+    "legacy": {
+      "avoid": "leif"
     }
   },
   "home_spring_cold_duel_no_fire": {
@@ -4156,7 +4299,7 @@
     "cause": "hot",
     "account": "hot",
     "layer": "decision",
-    "mechanism": "Tools and a sewing kit filled the pack, so the cold-fire makings could not be taken: 74 health lost to heat.",
+    "mechanism": "Tools and a sewing kit filled the pack, so the cold-fire makings could not be taken: 74 health lost to heat. Nonfatal priority counterexample: 20261229-065841-6w0x3xf4 winter D274 #100710-100870, packing a future stone kit cancelled three grass withdrawals. Only current repairs should preempt a native step.",
     "until": 211,
     "avoid": "hot",
     "pinned": {
@@ -4258,7 +4401,7 @@
     "case": "sv0-replay-l5f71tlq/home_probe_0",
     "generation": 334,
     "day": 286,
-    "cause": "bearger",
+    "cause": "smashed",
     "account": "decision",
     "layer": "decision",
     "mechanism": "Struck at the west edge, the Bearger was led to a post in the north, across the chests. It turned to the kitchen at night; nine paces off she put the torch down, found the last steps too dark, lit up and began again until seven pots and five iceboxes were gone.",
@@ -4267,13 +4410,16 @@
     "pinned": {
       "Master": "6e0e1dcaa0eaad7b95013c783eae5c5880b191da1f8236639a8bdd4a5e1d4672",
       "Caves": "c49d8d34c69284b2b817129872a97e3703ba8383a7b1ef753a7be785fc7e6594"
+    },
+    "legacy": {
+      "cause": "bearger"
     }
   },
   "home_winter_bearger_torch_too_late": {
     "case": "sv0-replay-h025ghdf/home_probe_1",
     "generation": 334,
     "day": 286,
-    "cause": "bearger",
+    "cause": "smashed",
     "account": "decision",
     "layer": "decision",
     "mechanism": "The growl came two minutes before the Bearger. She carried grass and twigs but would not make a torch until 45 s before dark, was called back for want of light, and met it only at the hearth, where one slam broke five buildings.",
@@ -4282,6 +4428,9 @@
     "pinned": {
       "Master": "6e0e1dcaa0eaad7b95013c783eae5c5880b191da1f8236639a8bdd4a5e1d4672",
       "Caves": "c49d8d34c69284b2b817129872a97e3703ba8383a7b1ef753a7be785fc7e6594"
+    },
+    "legacy": {
+      "cause": "bearger"
     }
   },
   "home_plant_post_beside_pig_house": {
@@ -4378,7 +4527,7 @@
     "case": "sv0-replay-urpvuxft/home_probe_0",
     "generation": 362,
     "day": 314,
-    "cause": "combat",
+    "cause": "smashed",
     "account": "decision",
     "layer": "decision",
     "mechanism": "A Deerclops left alive on day 303 stood 83 from home. Eleven days later it walked in at night with no growl to warn her, broke five buildings and the fire pit, and she died in the dark.",
@@ -4387,6 +4536,9 @@
     "pinned": {
       "Master": "d41db40840f71914b99cad2e982f863c66b82b73707b7fc1ef4f32be33965cd9",
       "Caves": "e1d4efc3e2eef1f5f2872f82ac4c45d186206ba1ce8c5618744c9436d7fa3593"
+    },
+    "legacy": {
+      "cause": "combat"
     }
   },
   "home_autumn_bearger_led_through_kitchen": {
@@ -4707,7 +4859,7 @@
   "home_full_pack_inside_a_brightshade_ring": {
     "case": "kept-20261227/love-lxx-day257",
     "generation": 402,
-    "day": 300,
+    "day": 302,
     "cause": "hunger",
     "account": "food",
     "layer": "decision",
@@ -4717,6 +4869,9 @@
     "pinned": {
       "Master": "b5735682db79fc83e7043bef3a7d2077c1eaefab80daf63757b17676c917e038",
       "Caves": "c013e15708a09552f3eb48c44cea0aaa3e1a0ee9522f72835950d119db91b9a7"
+    },
+    "legacy": {
+      "day": 300
     }
   },
   "home_winter_deerclops_in_a_moon_storm_without_goggles": {
@@ -4833,10 +4988,13 @@
     "layer": "decision",
     "mechanism": "A Brightshade beside the player's Ice Crystaleyezer held the yard. After a night in the hound shelter every walk home was refused as no walkable land route, because the return from heat never asked the long planner. She stood 57 from the hearth at 71 degrees until she died.",
     "until": 276,
-    "avoid": "temperature",
+    "avoid": "hot",
     "pinned": {
       "Master": "adb4d4fdd2a342e614992c46be2862b4bcc5d9f7aac3419b8e22695bceaf0d02",
       "Caves": "d727746cbe69f6d465b51bfdff2a272f4194533ded8ec27c10f01844b002c480"
+    },
+    "legacy": {
+      "avoid": "temperature"
     }
   },
   "home_summer_fire_beside_a_fuelled_flingomatic_left_off": {
@@ -4846,12 +5004,15 @@
     "cause": "fire",
     "account": "home",
     "layer": "decision",
-    "mechanism": "A frog on the path turned her back from the western Flingomatic, a third full. She went to top up the running one instead, was refused for want of a free slot with 222 logs at home, and never switched the other on. The grass seven paces from it burned with some fifty plants.",
+    "mechanism": "A frog on the path turned her back from the western Flingomatic, a third full. Related nonfatal night counterexample R66 spring D195 g211: an ordinary remote top-up repeatedly equipped a torch which the departure reserve would not release. Keep the urgent switch eligible. She went to top up the running one instead, was refused for want of a free slot with 222 logs at home, and never switched the other on. The grass seven paces from it burned with some fifty plants.",
     "until": 203,
-    "avoid": "summer",
+    "avoid": "home",
     "pinned": {
       "Master": "962b69ad2516a28b66dbebbe6350c2ccb2c40f480465b394cacf8fbb1e8eb371",
       "Caves": "2e272ac054c6c2c5d0f6c51819877f148bed5890f31b17bed2a8fbf065a7788d"
+    },
+    "legacy": {
+      "avoid": "summer"
     }
   },
   "home_winter_deerclops_at_night_after_her_torches_burned_out": {
@@ -4948,30 +5109,38 @@
     "case": "kept-20261227/r37-plant-deerclops-landing",
     "generation": 297,
     "day": 235,
-    "cause": "deerclops smashed the home",
+    "cause": "smashed",
     "account": "home",
     "layer": "decision",
     "mechanism": "She waited 75 from home. The Deerclops landed 40 from her on the home side, took a building for its base and smashed a crock pot and an icebox before she caught it.",
     "until": 236,
-    "avoid": "raid",
+    "avoid": "home",
     "pinned": {
       "Master": "31c3da04eedd84f9b00c90bc4cd1bf500048aab37e779b050f2b7f8365279e00",
       "Caves": "554b9e4ee8aac86e46c54e855d22e03a3c282f10945ab30d246ed96efa593bfc"
+    },
+    "legacy": {
+      "cause": "deerclops smashed the home",
+      "avoid": "raid"
     }
   },
   "home_winter_deerclops_fought_without_a_fire_led_home_at_eleven_degrees": {
     "case": "kept-20261227/r37-winter-cold-deerclops",
     "generation": 361,
     "day": 314,
-    "cause": "deerclops smashed the home",
+    "cause": "smashed",
     "account": "home",
     "layer": "decision",
     "mechanism": "No grass for a camp fire at her post, and grass four steps off was refused as raid area. Whole at 125 but at 11 degrees she broke off with 736 of the Deerclops left, and it followed her home and broke four mushroom farms and two drying racks.",
     "until": 315,
-    "avoid": "raid",
+    "avoid": "home",
     "pinned": {
       "Master": "a90be1990e507effaf6b8573b415a91f2b51ad4de000ea648881e22fc36a068e",
       "Caves": "37d74019682d4490e1a1dcbc6affa725a7487a2ab0e8675fb9aaac7de60f08a0"
+    },
+    "legacy": {
+      "cause": "deerclops smashed the home",
+      "avoid": "raid"
     }
   },
   "home_spring_lone_fire_hound_dies_in_the_grass": {
@@ -4993,15 +5162,19 @@
     "case": "kept-20261227/r37-day257-chests-smoke",
     "generation": 448,
     "day": 346,
-    "cause": "fire at home",
+    "cause": "fire",
     "account": "home",
     "layer": "decision",
     "mechanism": "No Flingomatic reaches the stores. A fire hound fell beside five chests, all smoked at once, and the watering can in her pack was empty with ice in the kitchen: 25 chests and 8 crock pots burned.",
     "until": 347,
-    "avoid": "fire",
+    "avoid": "home",
     "pinned": {
       "Master": "e2e2aff19fb8b9ce29defde1d827a7477a05a7d35505d9b804950c0d38cca9d9",
       "Caves": "d63ab11b4446e2e0c4660ffbf82e73f5b7a3997200f1390ee4f63b3693687bcb"
+    },
+    "legacy": {
+      "cause": "fire at home",
+      "avoid": "fire"
     }
   },
   "home_summer_ninety_degrees_waiting_in_the_rain_away_from_the_nitre": {
@@ -5037,7 +5210,7 @@
   "home_winter_deerclops_fought_all_day_with_a_watering_can": {
     "case": "kept-20261227/z3-day257-can",
     "generation": 409,
-    "day": 307,
+    "day": 310,
     "cause": "hunger",
     "account": "combat",
     "layer": "decision",
@@ -5047,6 +5220,9 @@
     "pinned": {
       "Master": "c06ce32cf80eaa790b3a86c44e2cf0562b5f971fb1b918a91934120f02c2f82a",
       "Caves": "bbeef7a09d90a3feedee542307aea98d74167495c4bac6d08b422f7486a2daf7"
+    },
+    "legacy": {
+      "day": 307
     }
   },
   "home_winter_deerclops_watched_from_forty_away_until_it_reached_the_iceboxes": {
@@ -5067,16 +5243,20 @@
   "home_winter_starved_beside_a_saltbox_shut_by_a_brightshade": {
     "case": "kept-20261227/z4-pd-pantry",
     "generation": 317,
-    "day": 241,
+    "day": 244,
     "cause": "hunger",
     "account": "food",
     "layer": "decision",
     "mechanism": "Three Brightshades stood round the saltbox with 53 potatoes and 23 bananas. She fought them cold, then left a burning campfire for a furnace behind them, turned back at their reach, and left the fire again, for 400 seconds between 0 and 5 degrees: the flame of a campfire was not known as heat. Later she left each fire at 16 degrees and was back three seconds later. No task took the food out of the shut box.",
     "until": 250,
-    "avoid": "hunger",
+    "avoid": "starving",
     "pinned": {
       "Master": "c224cf921374db056189d2e8cf40e6ad364b7bd24a2c8c84088af466a4d98248",
       "Caves": "64f84ba51ded255367dec0fcdbf3079584e1ffeca776d68f1eeacbe9a758d940"
+    },
+    "legacy": {
+      "day": 241,
+      "avoid": "hunger"
     }
   },
   "home_spring_fire_hound_killed_in_the_grass_field": {
@@ -5127,7 +5307,7 @@
   "spring_last_day_firehounds_no_armor": {
     "case": "kept-20261227/r40-spring-291",
     "generation": 291,
-    "day": 275,
+    "day": 276,
     "cause": "crawlinghorror",
     "account": "health",
     "layer": "decision",
@@ -5137,6 +5317,9 @@
     "pinned": {
       "Master": "9dc8d31fa12bf09d018c5a83d46669248c7a64d9b259f4fc55086329cad8505b",
       "Caves": "b606566de3db92171c35fe04f94075dc6448fac290eba9d51b8bf7d2566f7377"
+    },
+    "legacy": {
+      "day": 275
     }
   },
   "home_deerclops_led_to_the_furnace": {
@@ -5187,7 +5370,7 @@
   "stalemate_with_a_hound_froze_her": {
     "case": "kept-20261227/r41-spring-258",
     "generation": 258,
-    "day": 242,
+    "day": 243,
     "cause": "cold",
     "account": "health",
     "layer": "decision",
@@ -5197,12 +5380,15 @@
     "pinned": {
       "Master": "1fac0bc47dc54382df0e4fa771b45d0ea3125dfa95f596c4a0cdbb9ddb7368d2",
       "Caves": "e5c0fc1ae7a562237f1e499ac32bf7cea45f449de1bfbb8c27fc23f6b7da1abb"
+    },
+    "legacy": {
+      "day": 242
     }
   },
   "beebox_by_the_electric_fence_burned": {
     "case": "kept-20261227/r41-love-lxx-650",
     "generation": 650,
-    "day": 413,
+    "day": 414,
     "cause": "fire",
     "account": "home",
     "layer": "decision",
@@ -5212,6 +5398,9 @@
     "pinned": {
       "Master": "0ce70f45da937fa006713903b6ac56c3d48f6dd0dd876f3079339c03e1a3381c",
       "Caves": "f628fbe5e96152976fa12d7105e09a212addb3bd6116314066c162b05974389f"
+    },
+    "legacy": {
+      "day": 413
     }
   },
   "empty_field_behind_plentiful_twigs": {
@@ -5272,6 +5461,2117 @@
     "pinned": {
       "Master": "d3795316ad2b10c744e992655363fb90598da1180cb820799f3c3a5402d2f0cb",
       "Caves": "fcc768d71f07ddbe565cd1761204a550fe8d5411b033d7219d84a4d29291872c"
+    }
+  },
+  "home_lit_wait_within_enemy_reach": {
+    "case": "20261227-173927-lrvfvq05/love-lxx",
+    "generation": 691,
+    "day": 456,
+    "cause": "lunarfrog",
+    "account": "health",
+    "layer": "arbitration",
+    "mechanism": "A dark approach made her wait in fixed light within tongue range. Repeated hits stole both weapons and both lights before she moved.",
+    "until": 457,
+    "avoid": "combat",
+    "pinned": {
+      "Master": "1deaf96a1ffd47775bbb6ea70a7cc65170b0d397e9d74a09840c6a68eece556e",
+      "Caves": "3afc728f7b1b40c64c251f06188f1ef0647f10211894caf1e2eaa62a1f91c236"
+    }
+  },
+  "home_soaked_fuel_actions_cancelled": {
+    "case": "sv0-replay-1itx6ox_/home_probe_1",
+    "generation": 265,
+    "day": 251,
+    "cause": "cold",
+    "account": "temperature",
+    "layer": "execution",
+    "mechanism": "Soaked and freezing with zero sanity, fuel withdrawals and grass picking repeatedly lost their target. Cold cost 85 HP and five shadow hits cost 40 more before warmth was restored.",
+    "until": 252,
+    "avoid": "cold",
+    "pinned": {
+      "Master": "bbf0749ba24340ee4cac513e9d2ba215b5c7452e90de96de41d228d9ca8e78ff",
+      "Caves": "6fb92033bb38143da5a5a5248fa4bb4b2a63e43a2981204a1ea4d37b703dd3a5"
+    }
+  },
+  "home_lightning_before_fire_response": {
+    "case": "sv0-replay-c5nn779n/home_spring_frogs_hidden_behind_a_hound",
+    "generation": 279,
+    "day": 263,
+    "cause": "fire",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "Lightning ignited transplanted grass at dusk during storage work. The Flingomatic task started after ignition. A later response cannot prevent first ignition.",
+    "until": 265,
+    "avoid": "home",
+    "pinned": {
+      "Master": "b8744a5420eee03ee418643cd50007920c76d544921a8ed61b85636f94b9e827",
+      "Caves": "c490b21f9330bfa5867340b98bb67b149e318788efadccf6c5d33260cb2cfd84"
+    }
+  },
+  "home_spring_wet_shadow_pursuit": {
+    "case": "sv0-replay-2_gdops1/home_soaked_fuel_actions_cancelled__3",
+    "generation": 267,
+    "day": 251,
+    "cause": "terrorbeak",
+    "account": "sanity",
+    "layer": "arbitration",
+    "mechanism": "Wetness stayed at 100 and sanity reached zero despite a winter hat and umbrella in inventory. After four strikes the spear was gone. Retreat from the terrorbeak cost 120 HP in combat and 4.71 HP from cold.",
+    "until": 252,
+    "avoid": "insane",
+    "pinned": {
+      "Master": "ce0c7912f0db6259a21e74c58ccd617c0a03c065227dc9d57000695352e1450e",
+      "Caves": "36436e3c6229b1342af96c07c1be986fb5be0cb9724b430f7a51b4eaa24292f5"
+    }
+  },
+  "home_winter_raid_early_hit": {
+    "case": "sv0-replay-q92t3o9e/home_field_raid_cold__0",
+    "generation": 218,
+    "day": 162,
+    "cause": "deerclops",
+    "account": "health",
+    "layer": "execution",
+    "mechanism": "On resuming a winter raid she died to Deerclops at the field before the first temperature deficit. Measure native hits and death from the original dawn.",
+    "until": 163,
+    "avoid": "combat",
+    "pinned": {
+      "Master": "197dfa642663a82f5aca959d439e6992dd9b307702f829a0492f1be8848f4481",
+      "Caves": "cc1225a629c412424791caba59025c78e91cee1fae5af891d73074f500f1ea55"
+    }
+  },
+  "home_winter_stranded_after_dark_escape": {
+    "case": "20261228-003725-l3fek_02/winter",
+    "generation": 290,
+    "day": 242,
+    "cause": "NIL",
+    "account": "light",
+    "layer": "arbitration",
+    "mechanism": "After a winter pursuit ended over 100 units from home the defender stood still with a dying torch, a nearly empty miner hat and no torch materials. The native darkness damage trace confirms death at night.",
+    "until": 243,
+    "avoid": "dark",
+    "pinned": {
+      "Master": "d55c4b01c3f99c2017e384e575ad466f9b113abfdecdcf094e1f9057ee8c36b9",
+      "Caves": "530d4d7cc610801827db89acdb682b2b43827ac32e0ddfd159036b953f266dd5"
+    }
+  },
+  "home_raid_pit_guard_smashed": {
+    "case": "sv0-replay-2_gdops1/home_raid_cold__0",
+    "generation": 608,
+    "day": 383,
+    "cause": "smashed",
+    "account": "home",
+    "layer": "arbitration",
+    "mechanism": "Deerclops smashed the firesuppressor during a replay of the winter raid even though the defender met the temperature assertion.",
+    "until": 384,
+    "avoid": "home",
+    "pinned": {
+      "Master": "c11fd48753bdab79e81c434fd56b5ed778cb5002c3658817371d86fc16a1ab63",
+      "Caves": "0c00895107d93bce7106109c4562a3a13bc5564635c7332a869b7e54f8eb5aea"
+    }
+  },
+  "home_winter_raid_light_preparation": {
+    "case": "20261228-003725-l3fek_02/winter",
+    "generation": 289,
+    "day": 242,
+    "cause": "NIL",
+    "account": "light",
+    "layer": "planning",
+    "mechanism": "The miner hat retained only 1.5 seconds of light. Two withdrawals of torch ingredients were reversed by storage. A backup spear was dropped to make room before the pursuit and death by darkness.",
+    "until": 243,
+    "avoid": "dark",
+    "pinned": {
+      "Master": "8bce308df545d7f6f0d213b9b5f319691f2e264317b2f65ac827f4142bae6af0",
+      "Caves": "814fdb90e54f61dcd9b43d835f298af005104df3135762b0b0e2852fd40d9c07"
+    }
+  },
+  "home_winter_raid_cookpots": {
+    "case": "sv0-replay-uo7nxutn/home_winter_stranded_after_dark_escape__0",
+    "generation": 290,
+    "day": 242,
+    "cause": "smashed",
+    "account": "home",
+    "layer": "arbitration",
+    "mechanism": "The dawn replay survived the dark assertion but Deerclops smashed the kitchen as the defender returned to the settlement.",
+    "until": 243,
+    "avoid": "home",
+    "pinned": {
+      "Master": "d55c4b01c3f99c2017e384e575ad466f9b113abfdecdcf094e1f9057ee8c36b9",
+      "Caves": "530d4d7cc610801827db89acdb682b2b43827ac32e0ddfd159036b953f266dd5"
+    }
+  },
+  "home_bearger_returns_through_stores": {
+    "case": "kept-20261228/r43-plant-demon-232",
+    "generation": 232,
+    "day": 176,
+    "cause": "smashed",
+    "account": "home",
+    "layer": "arbitration",
+    "mechanism": "The defender moved from 134 units out into the chest area during pursuit by a mutated Bearger. At 8063.9 seconds it smashed the first chest and continued through the base.",
+    "until": 177,
+    "avoid": "home",
+    "pinned": {
+      "Master": "49b72b70f06c9a72dfcabaec0b745ee671609d67766cd1e62fb010613dd149e1",
+      "Caves": "25c0a5569bfece10689bb0706145219f61990731fb6f169baa6b09abe313548b"
+    }
+  },
+  "home_bearger_freeze_after_furnace_loss": {
+    "case": "20261228-003725-l3fek_02/plant-demon",
+    "generation": 232,
+    "day": 177,
+    "cause": "cold",
+    "account": "temperature",
+    "layer": "arbitration",
+    "mechanism": "After the mutated Bearger destroyed the furnace the soaked defender lost 89.21 HP from cold and died in light at the home. Check through the following night as well as the first approach. Even with the furnace intact, wet Brightshade fights delayed withdrawal until freezing in sv0-replay-r7x6bdye at sim 443 and 517.",
+    "until": 178,
+    "avoid": "cold",
+    "pinned": {
+      "Master": "49b72b70f06c9a72dfcabaec0b745ee671609d67766cd1e62fb010613dd149e1",
+      "Caves": "25c0a5569bfece10689bb0706145219f61990731fb6f169baa6b09abe313548b"
+    }
+  },
+  "home_winter_raid_dawn_intercept": {
+    "case": "kept-20261228/r44-winter",
+    "generation": 293,
+    "day": 242,
+    "cause": "smashed",
+    "account": "home",
+    "layer": "arbitration",
+    "mechanism": "Deerclops arrived before dawn. She waited at the home post until daylight and the first swing destroyed the Flingomatic. The following attacks hit a birdcage and a Sisturn.",
+    "until": 243,
+    "avoid": "home",
+    "pinned": {
+      "Master": "73ee1f8b09cc95f19f48e9b40ca11022aca3d08eca4fd913793d724e48413ff6",
+      "Caves": "f68af170fc9897609a870c65530060b829832739d2a52069abf4373004833ef4"
+    }
+  },
+  "home_winter_queen_blocks_stair_return": {
+    "death_shard": "Caves",
+    "case": "sv0-replay-wwq3p5tx/home_bulb_return_pacing__0",
+    "generation": 607,
+    "day": 380,
+    "cause": "spiderqueen",
+    "account": "health",
+    "layer": "arbitration",
+    "mechanism": "On a light supply trip the queen caught the freezing resident on a return to the cave stairs. Two pursuit escapes ended by a blocked raid route and a lethal blow during breakout.",
+    "until": 381,
+    "avoid": "combat",
+    "pinned": {
+      "Master": "4dfca8d2ca4e6ac443828a77419fd87e20cfa90b25a94f000b7bc96345d5c4c3",
+      "Caves": "f2b84fdcbb7000bde555d15217a45c3a6bd4e56408734f75869899a19ff0d271"
+    }
+  },
+  "home_winter_queen_detour_freezes": {
+    "death_shard": "Caves",
+    "case": "sv0-replay-oh2yaamo/home_winter_queen_blocks_stair_return__1",
+    "generation": 607,
+    "day": 380,
+    "cause": "cold",
+    "account": "temperature",
+    "layer": "execution",
+    "mechanism": "After escaping the queen in a different direction, a cave return stalled near the stairs at a turn. Cold took 124.96 HP in light. Check actual return as well as pursuit survival.",
+    "until": 381,
+    "avoid": "cold",
+    "pinned": {
+      "Master": "4dfca8d2ca4e6ac443828a77419fd87e20cfa90b25a94f000b7bc96345d5c4c3",
+      "Caves": "f2b84fdcbb7000bde555d15217a45c3a6bd4e56408734f75869899a19ff0d271"
+    }
+  },
+  "home_winter_queen_light_depleted_on_detour": {
+    "death_shard": "Caves",
+    "case": "sv0-replay-2u09js7u/home_winter_queen_blocks_stair_return__1",
+    "generation": 607,
+    "day": 380,
+    "cause": "DARKNESS",
+    "account": "light",
+    "layer": "execution",
+    "mechanism": "The queen blocked the route to the stairs. The lit escape attempt exhausted the portable light after repeated refusals. Darkness dealt the final blow.",
+    "until": 381,
+    "avoid": "dark",
+    "pinned": {
+      "Master": "4dfca8d2ca4e6ac443828a77419fd87e20cfa90b25a94f000b7bc96345d5c4c3",
+      "Caves": "f2b84fdcbb7000bde555d15217a45c3a6bd4e56408734f75869899a19ff0d271"
+    }
+  },
+  "home_summer_cooling_interrupted_by_storage": {
+    "case": "20261228-011204-y64z3rb7/plant-demon",
+    "generation": 274,
+    "day": 206,
+    "cause": "hot",
+    "account": "temperature",
+    "layer": "decision",
+    "mechanism": "Leaving shelter for the same storage trip while still close to overheating. The next emergency return only ended the current heat tick. Repeated exposure killed her with a full pantry.",
+    "until": 207,
+    "avoid": "hot",
+    "pinned": {
+      "Master": "b62511f83f3f01622f735d935ce39130d33eac9859c5cc4f1d5b74a222433827",
+      "Caves": "b11aa67152c6c30adc16bade62e25997a73bfc5c589fdc19928924505492b406"
+    }
+  },
+  "home_land_route_refusal_blocks_thermal_recovery": {
+    "case": "20261228-015814-6f2zl44y/plant-demon",
+    "generation": 238,
+    "day": 185,
+    "cause": "cold",
+    "account": "temperature",
+    "layer": "execution",
+    "mechanism": "A moonstorm hindered the vine fight. A flying attacker remained across an impassable route. Repeated refused strikes kept her from food, sanity recovery and warmth until she froze in the rain.",
+    "until": 186,
+    "avoid": "cold",
+    "pinned": {
+      "Master": "8fd75b17a23f0960ca601f2058f57a4befd233c3428a1fcf8c6789ccfbebae1e",
+      "Caves": "ec41ae6bb2ab6e453cce5533fb9f265f12078daa1c5468b0a1ed29b205ec2c7a"
+    }
+  },
+  "home_moonstorm_sparks_ignite_infested_crop": {
+    "case": "kept-20261228/r46-spark",
+    "generation": 238,
+    "day": 182,
+    "cause": "fire",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "Moonstorm spark ignited a brightshade next to potato beds. Fire spread to the crop within four seconds with the nearby snowball machine out of fuel.",
+    "until": 183,
+    "avoid": "home",
+    "pinned": {
+      "Master": "8fd75b17a23f0960ca601f2058f57a4befd233c3428a1fcf8c6789ccfbebae1e",
+      "Caves": "ec41ae6bb2ab6e453cce5533fb9f265f12078daa1c5468b0a1ed29b205ec2c7a"
+    }
+  },
+  "home_vine_strikes_during_moonstorm": {
+    "case": "kept-20261228/r46-vine",
+    "generation": 238,
+    "day": 183,
+    "cause": "lunarthrall_plant_vine_end",
+    "account": "health",
+    "layer": "decision",
+    "mechanism": "Strong head armor displaced storm vision. Pursuing vines at two fifths speed cost the defender 99 health before a final strike.",
+    "until": 184,
+    "avoid": "combat",
+    "pinned": {
+      "Master": "8fd75b17a23f0960ca601f2058f57a4befd233c3428a1fcf8c6789ccfbebae1e",
+      "Caves": "ec41ae6bb2ab6e453cce5533fb9f265f12078daa1c5468b0a1ed29b205ec2c7a"
+    }
+  },
+  "home_route_denied_freezes_in_rain": {
+    "case": "sv0-replay-ddwuspi6/home_probe_0",
+    "generation": 240,
+    "day": 184,
+    "cause": "cold",
+    "account": "temperature",
+    "layer": "execution",
+    "mechanism": "Late replay of denied land attacks against a flying enemy in the rain. A wet pursuit blocked rewarming before dusk.",
+    "until": 185,
+    "avoid": "cold",
+    "pinned": {
+      "Master": "12725943826dc9593e55acd099a121c362e68afe89a6779db70549de8abff25d",
+      "Caves": "5be4257fc888aeae654a4f01e7bc0a148c9181ff5883da6971591f16945d668d"
+    }
+  },
+  "home_route_denied_starves_in_rain": {
+    "case": "sv0-replay-ddwuspi6/home_probe_1",
+    "generation": 240,
+    "day": 185,
+    "cause": "cold",
+    "account": "temperature",
+    "layer": "execution",
+    "mechanism": "Late replay of denied land attacks against a flying enemy in the rain. Starvation preceded the final cold damage.",
+    "until": 186,
+    "avoid": "cold",
+    "pinned": {
+      "Master": "12725943826dc9593e55acd099a121c362e68afe89a6779db70549de8abff25d",
+      "Caves": "5be4257fc888aeae654a4f01e7bc0a148c9181ff5883da6971591f16945d668d"
+    }
+  },
+  "home_brightshade_body_exceeds_retreat_margin": {
+    "case": "kept-20261228/home_brightshade_body_exceeds_retreat_margin",
+    "generation": 238,
+    "day": 182,
+    "cause": "lunarthrall_plant",
+    "account": "health",
+    "layer": "decision",
+    "mechanism": "Resumed fighting a brightshade with less health than a single armored root hit including planar damage.",
+    "until": 183,
+    "avoid": "combat",
+    "pinned": {
+      "Master": "8fd75b17a23f0960ca601f2058f57a4befd233c3428a1fcf8c6789ccfbebae1e",
+      "Caves": "ec41ae6bb2ab6e453cce5533fb9f265f12078daa1c5468b0a1ed29b205ec2c7a"
+    }
+  },
+  "home_kill_firehound_by_unprotected_structure": {
+    "case": "kept-20261228/r48-spring",
+    "generation": 217,
+    "day": 201,
+    "cause": "fire",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "A fire hound was struck at the summer base while cooling had left fire protection on standby. The sisturn ignited before protection was restored.",
+    "until": 202,
+    "avoid": "home",
+    "pinned": {
+      "Master": "0ba6df0992d34cb0cb74e7528a9693599601b6edfbe7adf50934a24792489b99",
+      "Caves": "325f7c695fbd3e67bc2aff19d03ae62a6c77b690851a011a6b465a9cc99bca62"
+    }
+  },
+  "home_winter_raid_on_mushroom_farms": {
+    "case": "sv0-replay-wg9meg2q/home_probe_0",
+    "generation": 289,
+    "day": 242,
+    "cause": "smashed",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "Deerclops smashed two mushroom farms early on day 242 during the winter preservation trial.",
+    "until": 243,
+    "avoid": "home",
+    "pinned": {
+      "Master": "562ac6a3242ec35755e8410ca41eb6a9faad387b0fde8f83aa1c6eaf23a41eb6",
+      "Caves": "b1252840b07ad0db62f154f1a5ceb1b284ed1f98420bbc4f6089c3b3cdd5babd"
+    }
+  },
+  "home_winter_forage_depleted_in_shadow_fight": {
+    "case": "20261228-030430-s7s9l80t/winter",
+    "generation": 359,
+    "day": 314,
+    "cause": "crawlinghorror",
+    "account": "food",
+    "layer": "decision",
+    "mechanism": "Winter gathering brought in less food than consumed. Repeated starvation and risky food left no margin against a crawling horror.",
+    "until": 315,
+    "avoid": "starving",
+    "pinned": {
+      "Master": "dc2e5062b92ca558e0440c0a32b7075b9f122b0b383cc2ec5b47b7512d99cb7b",
+      "Caves": "6b2204bd4015dd9681a6e1ec1649853816537c60d9ddf8ab746eef7dab79e0f5"
+    }
+  },
+  "home_winter_hearth_detour_consumed_return_light": {
+    "case": "sv0-replay-na5wc4uh/home_winter_forage_depleted_in_shadow_fight__1",
+    "generation": 361,
+    "day": 313,
+    "cause": "NIL",
+    "account": "light",
+    "layer": "decision",
+    "mechanism": "Away from home an improvised warming stop consumed the last fuel at dusk. There was no portable light for the remaining night or the trip back.",
+    "until": 314,
+    "avoid": "dark",
+    "pinned": {
+      "Master": "d3ea31f99f86ffe73c3e1473894fb122cf6dc2cf954126c677e1c540de2a9f90",
+      "Caves": "e5502a4c513de2ec21e769e46e081439d55b9f9082ece1181825a910107098b6"
+    }
+  },
+  "home_winter_return_lamp_switch_cold": {
+    "case": "sv0-replay-ww8kbmau/home_winter_forage_depleted_in_shadow_fight__0",
+    "generation": 362,
+    "day": 314,
+    "cause": "cold",
+    "account": "temperature",
+    "layer": "execution",
+    "mechanism": "A freezing return with working torches looped on lighting changes instead of reaching warmth.",
+    "until": 315,
+    "avoid": "cold",
+    "pinned": {
+      "Master": "4c596c3606182570e191eefa6a620a5c17bd72f00f60305408fd8a610e9cf694",
+      "Caves": "1c618657f57abc05e5dfd181a5759313163b95613545952e219d2cf92de949c5"
+    }
+  },
+  "home_firehound_bare_patch_inside_perimeter": {
+    "case": "20261228-042722-13v_e46f/love-lxx-day257",
+    "generation": 376,
+    "day": 274,
+    "cause": "fire",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "A fire hound died at the edge of the settlement. Its burning loot landed inside the perimeter despite clearance from nearby structures.",
+    "until": 275,
+    "avoid": "home",
+    "pinned": {
+      "Master": "92a1351db4702b8b182cd2bb9a84dc6aa52573b0998c9c2667f4d1091a2ce80a",
+      "Caves": "b508d43ec7a5eaa5748c13ff0ef226845f9ade6584c138b09e6f3402324fb7ba"
+    }
+  },
+  "home_mutant_flock_breaks_resident_skeleton": {
+    "case": "20261228-050130-wdn0fbb2/love-lxx-day257",
+    "generation": 362,
+    "day": 260,
+    "cause": "hit",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "A Moonblind Crow reached a player skeleton at the settlement and removed one unit of durability before bird defense took priority.",
+    "until": 261,
+    "avoid": "home",
+    "pinned": {
+      "Master": "20bea7c4dded286e0a1b4b9f29893de4300649643ba19a40e8e9f31c12457d60",
+      "Caves": "9acda60ddef4c3275dd7491e9459ca957a726ea3c197893088a3e7fec6974377"
+    }
+  },
+  "home_offscreen_meteor_strikes_birch": {
+    "case": "sv0-replay-ywt761_r/home_mutant_flock_breaks_resident_skeleton__1",
+    "generation": 362,
+    "day": 260,
+    "cause": "hit",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "An offscreen meteor removed work from a birch inside an existing home extension during lunar hail. No player was in the shower trigger radius.",
+    "until": 261,
+    "avoid": "home",
+    "pinned": {
+      "Master": "20bea7c4dded286e0a1b4b9f29893de4300649643ba19a40e8e9f31c12457d60",
+      "Caves": "9acda60ddef4c3275dd7491e9459ca957a726ea3c197893088a3e7fec6974377"
+    }
+  },
+  "home_hound_strikes_fence_on_approach": {
+    "case": "20261228-051504-2p95x5uf/winter",
+    "generation": 301,
+    "day": 253,
+    "cause": "hit",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "Hound spawned beyond the staging point, reaching a home fence during the approach before first contact.",
+    "until": 254,
+    "avoid": "home",
+    "pinned": {
+      "Master": "b5cd25b1db3b971566c8f802b1916d292790361bb1553103f6241baec5ca9256",
+      "Caves": "906d6d3ba232fda732e01fa486c589029779e5fb22ab27fee833bd20d9b6a7f8"
+    }
+  },
+  "home_pack_penetrates_grass_armor_on_departure": {
+    "case": "sv0-replay-aj8mb91x/home_kill_firehound_by_unprotected_structure__0",
+    "generation": 217,
+    "day": 201,
+    "cause": "firehound",
+    "account": "combat",
+    "layer": "decision",
+    "mechanism": "Fighting a mixed pack during summer, Wickerbottom fell below her health floor while running with a spear and two grass suits, then died to a fire hound.",
+    "until": 202,
+    "avoid": "combat",
+    "pinned": {
+      "Master": "0ba6df0992d34cb0cb74e7528a9693599601b6edfbe7adf50934a24792489b99",
+      "Caves": "325f7c695fbd3e67bc2aff19d03ae62a6c77b690851a011a6b465a9cc99bca62"
+    }
+  },
+  "home_rabbit_ignites_at_field_edge": {
+    "case": "sv0-replay-2tlf6y23/home_pack_penetrates_grass_armor_on_departure__0",
+    "generation": 217,
+    "day": 201,
+    "cause": "fire",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "A rabbit caught fire inside the yard after the hound warning during high summer heat. A cooling break had put the flinger on standby.",
+    "until": 202,
+    "avoid": "home",
+    "pinned": {
+      "Master": "0ba6df0992d34cb0cb74e7528a9693599601b6edfbe7adf50934a24792489b99",
+      "Caves": "325f7c695fbd3e67bc2aff19d03ae62a6c77b690851a011a6b465a9cc99bca62"
+    }
+  },
+  "home_hound_heat_return_reverses_fire_lure": {
+    "case": "sv0-replay-z8p7bcr3/home_rabbit_ignites_at_field_edge__1",
+    "generation": 217,
+    "day": 201,
+    "cause": "hot",
+    "account": "temperature",
+    "layer": "decision",
+    "mechanism": "The temporary cold fire inside the pack approach forced a retreat from the safe lead, then repeated overheating in melee. Diagnostic source also triggered smoke on an animal late in the fight.",
+    "until": 202,
+    "avoid": "hot",
+    "pinned": {
+      "Master": "0ba6df0992d34cb0cb74e7528a9693599601b6edfbe7adf50934a24792489b99",
+      "Caves": "325f7c695fbd3e67bc2aff19d03ae62a6c77b690851a011a6b465a9cc99bca62"
+    }
+  },
+  "home_pack_reaches_cold_fire_in_unsafe_ring": {
+    "case": "sv0-replay-00409zky/home_hound_heat_return_reverses_fire_lure__0",
+    "generation": 217,
+    "day": 201,
+    "cause": "firehound",
+    "account": "combat",
+    "layer": "decision",
+    "mechanism": "The cooling search stopped before the first bare deployment ring. The mixed pack caught her moving back and forth between its safe lead and cooling fire.",
+    "until": 202,
+    "avoid": "combat",
+    "pinned": {
+      "Master": "0ba6df0992d34cb0cb74e7528a9693599601b6edfbe7adf50934a24792489b99",
+      "Caves": "325f7c695fbd3e67bc2aff19d03ae62a6c77b690851a011a6b465a9cc99bca62"
+    }
+  },
+  "home_meteor_fells_birch_during_distant_chores": {
+    "case": "kept-20261228/r53-meteor",
+    "generation": 369,
+    "day": 267,
+    "until": 268,
+    "account": "home",
+    "layer": "decision",
+    "avoid": "home",
+    "cause": "smashed",
+    "mechanism": "An offscreen meteor destroyed a birch within an old, unmarked destination in the original home area list.",
+    "pinned": {
+      "Master": "7d83a0ddc0c913181643770f3102e29fce765cdf6ab763882a70d8b19ca26696",
+      "Caves": "5f3bfb271a834be502d37eb8dee4fb185428ab84de7733d20b537392472d2c71"
+    }
+  },
+  "home_heat_evasion_ignites_distant_forest": {
+    "case": "sv0-replay-qamkvtgq/heat_park__0",
+    "generation": 379,
+    "day": 277,
+    "cause": "fire",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "Leaving effective cooling for remote shade exposes an evergreen to wildfire in an extended home circle.",
+    "until": 278,
+    "avoid": "home",
+    "pinned": {
+      "Master": "6a2a162873d9701d9e8a280c12bbe18a25abff9fe725adc15a35443bfcea3c02",
+      "Caves": "9d25d02504a5ea32e856cd2f9c97dbfcaa82d10f32aabc6420772913bb41c136"
+    }
+  },
+  "home_remote_meteor_hits_evergreen": {
+    "case": "sv0-replay-qamkvtgq/heat_trip__0",
+    "generation": 378,
+    "day": 277,
+    "cause": "hit",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "A native meteor damages a remote evergreen inside a legacy destination while the resident works at home.",
+    "until": 278,
+    "avoid": "home",
+    "pinned": {
+      "Master": "a1b8a32fc80f84f6b89c9e8ef206202da5a37235e5bda2d53edde2315a4f3b1b",
+      "Caves": "91e62ecd88d3e408ceee27d668fa6329243ec4a5f11f69d87ffdb7a216b5a7cc"
+    }
+  },
+  "home_idle_above_dormant_pack_wildfire": {
+    "case": "sv0-replay-ki0ww_qo/heat_trip__0",
+    "generation": 378,
+    "day": 276,
+    "cause": "fire",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "Idle supply and fertilizer work stalled within wildfire radius of a sleeping hound at the home perimeter.",
+    "until": 277,
+    "avoid": "home",
+    "pinned": {
+      "Master": "a1b8a32fc80f84f6b89c9e8ef206202da5a37235e5bda2d53edde2315a4f3b1b",
+      "Caves": "91e62ecd88d3e408ceee27d668fa6329243ec4a5f11f69d87ffdb7a216b5a7cc"
+    }
+  },
+  "dark_winter_stranded_after_field_cold": {
+    "case": "20261228-054527-un75j7j7/spring",
+    "generation": 255,
+    "day": 239,
+    "cause": "NIL",
+    "account": "light",
+    "layer": "decision",
+    "mechanism": "A winter trip exhausted warmth then light, leaving the resident outdoors until her first death in darkness.",
+    "until": 240,
+    "avoid": "dark",
+    "pinned": {
+      "Master": "e02a3f96890cfb7044ab10ea2299925bba918be32d1df40df5932ec20c86cb23",
+      "Caves": "ef874838c40c0e8d5d503210deeeba3f9bbad9cfabdfb320c1897373fa5d3822"
+    }
+  },
+  "home_live_bee_smolder_inside_stores": {
+    "case": "20261228-054527-un75j7j7/love-lxx",
+    "generation": 640,
+    "day": 412,
+    "cause": "fire",
+    "account": "home",
+    "layer": "skill",
+    "mechanism": "A bee began smoldering inside the home area and caught fire without intervention.",
+    "until": 413,
+    "avoid": "home",
+    "pinned": {
+      "Master": "9e6a416b90237c5c1f4cc95eda5e25365a313fd8ae705e417d99541b53b9fa1e",
+      "Caves": "870b2de1b79ad982f7a80dfda02ef224a69a56de50be8d5e9362cd7441554eff"
+    }
+  },
+  "home_cookpot_smoke_during_hound_warning": {
+    "case": "sv0-replay-cike7hw9/spring_last_day_firehounds_no_armor__0",
+    "generation": 291,
+    "day": 275,
+    "cause": "fire",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "During a hound warning she paused a flinger to cool. Smoke on a nearby pot interrupted the switch back on, then two shelter moves carried her away despite rot in hand. The pot ignited before the pack arrived.",
+    "until": 276,
+    "avoid": "home",
+    "pinned": {
+      "Master": "9dc8d31fa12bf09d018c5a83d46669248c7a64d9b259f4fc55086329cad8505b",
+      "Caves": "b606566de3db92171c35fe04f94075dc6448fac290eba9d51b8bf7d2566f7377"
+    }
+  },
+  "home_second_meteor_strikes_birch_beyond_hearth": {
+    "case": "kept-20261228/r54-meteor",
+    "generation": 369,
+    "day": 267,
+    "until": 268,
+    "account": "home",
+    "layer": "decision",
+    "avoid": "home",
+    "cause": "hit",
+    "mechanism": "An offscreen meteor struck a different birch inside the same home extension while she cooked far away.",
+    "pinned": {
+      "Master": "fd6f6d897d8e23b8754f441a88d9d37ec7b01a71c1667de872a1649ec8224472",
+      "Caves": "4a9f368cc952c1188d1b4b392885fa218e036bef3c07aafab79ec850a62bfed2"
+    }
+  },
+  "heat_worn_shade_hides_replacement_on_departure": {
+    "case": "sv0-replay-q934iv7z/home_cookpot_smoke_during_hound_warning__2",
+    "generation": 291,
+    "day": 275,
+    "cause": "firehound",
+    "account": "temperature",
+    "layer": "decision",
+    "mechanism": "Cooling ended with an incoming pack. She withdrew a fresh straw hat with a worn one already in her bag, stayed in goggles and tried to fetch the last grass for a cold fire. Overheating cost 41.79 health before a fire hound killed her.",
+    "until": 276,
+    "avoid": "hot",
+    "pinned": {
+      "Master": "9dc8d31fa12bf09d018c5a83d46669248c7a64d9b259f4fc55086329cad8505b",
+      "Caves": "b606566de3db92171c35fe04f94075dc6448fac290eba9d51b8bf7d2566f7377"
+    }
+  },
+  "home_lost_light_releases_clops_to_instruments": {
+    "case": "sv0-replay-cike7hw9/stalemate_with_a_hound_froze_her__0",
+    "generation": 258,
+    "day": 242,
+    "cause": "smashed",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "A Deerclops was 63 away when it was seen at night. Without portable light the raid was dropped and the giant broke a rainometer on the way in.",
+    "until": 243,
+    "avoid": "home",
+    "pinned": {
+      "Master": "1fac0bc47dc54382df0e4fa771b45d0ea3125dfa95f596c4a0cdbb9ddb7368d2",
+      "Caves": "e5c0fc1ae7a562237f1e499ac32bf7cea45f449de1bfbb8c27fc23f6b7da1abb"
+    }
+  },
+  "heat_flinger_consumes_last_portable_cooling_kit": {
+    "case": "sv0-replay-jlt5ya70/heat_worn_shade_hides_replacement_on_departure__1",
+    "generation": 291,
+    "day": 275,
+    "cause": "hot",
+    "account": "temperature",
+    "layer": "decision",
+    "mechanism": "She equipped a usable straw hat but spent all seven grass on the cold pit and the flinger. Two nitre alone could not buy a field fire. Seven pack bites cost 76 health before the final overheating damage.",
+    "until": 276,
+    "avoid": "hot",
+    "pinned": {
+      "Master": "9dc8d31fa12bf09d018c5a83d46669248c7a64d9b259f4fc55086329cad8505b",
+      "Caves": "b606566de3db92171c35fe04f94075dc6448fac290eba9d51b8bf7d2566f7377"
+    }
+  },
+  "home_late_trip_meets_shadow_before_raid": {
+    "case": "sv0-replay-5510l2w0/home_lost_light_releases_clops_to_instruments__0",
+    "generation": 258,
+    "day": 242,
+    "cause": "crawlinghorror",
+    "account": "sanity",
+    "layer": "decision",
+    "mechanism": "At zero sanity a separate trip for twigs began at dusk. A crawling horror bit through grass armor while she retreated between the store and the only fire.",
+    "until": 243,
+    "avoid": "insane",
+    "pinned": {
+      "Master": "1fac0bc47dc54382df0e4fa771b45d0ea3125dfa95f596c4a0cdbb9ddb7368d2",
+      "Caves": "e5c0fc1ae7a562237f1e499ac32bf7cea45f449de1bfbb8c27fc23f6b7da1abb"
+    }
+  },
+  "cold_deerclops_returns_to_pit_below_zero": {
+    "case": "20261228-063205-_m1ec9tf/spring",
+    "generation": 249,
+    "day": 234,
+    "cause": "cold",
+    "account": "temperature",
+    "layer": "decision",
+    "mechanism": "She drew Deerclops away and stayed out past freezing. At night she reached the firepit at minus sixteen with too little health to warm up, then died in light.",
+    "until": 235,
+    "avoid": "cold",
+    "pinned": {
+      "Master": "9892de8576ece4bc81486055fd46a8980f2690c4f550b20dffe8286f668d00ce",
+      "Caves": "90db771805ec1b0ed2e40e33b962acff991732232db9c1148a883ba52e1c73c8"
+    }
+  },
+  "home_early_meteor_during_farm_work": {
+    "case": "kept-20261228/r55-meteor",
+    "generation": 362,
+    "day": 260,
+    "until": 261,
+    "account": "home",
+    "layer": "decision",
+    "avoid": "home",
+    "cause": "hit",
+    "mechanism": "A meteor hit a birch in a remote home extension in the first three days while she stayed by the farm.",
+    "pinned": {
+      "Master": "15811445411b52f770362f5fea92b737fa71369b1fb4377b014a60b8da275110",
+      "Caves": "fb7a1170efda9391e7d653fd66351f4ea4dc6eb746066494d49e93e4ce83c0f6"
+    }
+  },
+  "home_backpack_ignites_at_dawn_while_preparing": {
+    "case": "kept-20261228/r55-backpack",
+    "generation": 215,
+    "day": 200,
+    "until": 201,
+    "account": "home",
+    "layer": "decision",
+    "avoid": "home",
+    "cause": "fire",
+    "mechanism": "A backpack ignited beside the spring hearth while she prepared for the day and selected her next meal.",
+    "pinned": {
+      "Master": "f92afb19bdbf919a7392f394244bfa77f37271f93fec1bfcc189a467ad5f6043",
+      "Caves": "2fe6c489b74f9d04498f78a551d9c07a7fca5897ca2f60d4fa53bd358e327be6"
+    }
+  },
+  "heat_pursuit_alternates_light_and_cold_pit": {
+    "case": "sv0-replay-lxts3lm2/home_backpack_ignites_at_dawn_while_preparing__1",
+    "generation": 216,
+    "day": 200,
+    "cause": "lordfruitfly",
+    "account": "temperature",
+    "layer": "decision",
+    "mechanism": "A pursuit near the cold pit alternated REACH_LIGHT and walking back to cool down, taking heat damage and fruit fly hits in the light.",
+    "until": 201,
+    "avoid": "hot",
+    "pinned": {
+      "Master": "93da642c69e8c41913b991694eaf4d9d5810e4f74f838ce7c45b10b6a3f04be4",
+      "Caves": "92311a1e2ee13b2b44f48f3dc0d9662c4c4d76bbbbd81b265a5659c6d7507f46"
+    }
+  },
+  "home_meteor_strikes_sparse_evergreen": {
+    "case": "kept-20261228/r56-meteor",
+    "generation": 372,
+    "day": 270,
+    "until": 271,
+    "account": "home",
+    "layer": "decision",
+    "avoid": "home",
+    "cause": "hit",
+    "mechanism": "A meteor hit a sparse evergreen in another section of the extended home while she was over a hundred units away.",
+    "pinned": {
+      "Master": "54d1ed1dc8574e99a08117d3303d92cdc50813bb1272d7014eabcf7079e9a3ec",
+      "Caves": "0dfb32357b3f285b6260f929889c81f36b6b039ec2a5cddadd363f9b3f7d03e2"
+    }
+  },
+  "home_quiet_hostile_insect_smolders_by_farm": {
+    "case": "kept-20261228/r56-killerbee",
+    "generation": 635,
+    "day": 409,
+    "until": 410,
+    "account": "home",
+    "layer": "decision",
+    "avoid": "home",
+    "cause": "fire",
+    "mechanism": "A stationary killer bee smoldered for eight seconds by the crops while she continued to tend them.",
+    "pinned": {
+      "Master": "34f36db1cacb7ea64e75fabd8af0271cfc65130f9acca2a1bad5cfbb6c387616",
+      "Caves": "c16251d8f0e80681882c158abf4eba186d0e3b13c074583e5e3649590ba1dc61"
+    }
+  },
+  "fire_rejected_exit_after_hound_death": {
+    "case": "kept-20261228/r57-fire-exit",
+    "generation": 233,
+    "day": 217,
+    "until": 218,
+    "account": "life",
+    "layer": "execution",
+    "cause": "fire",
+    "avoid": "other",
+    "mechanism": "A fire hound left flames. Six identical emergency exits were rejected before she burned to death.",
+    "pinned": {
+      "Master": "0b83782655c9a3908140ae84e5858362b06f6fec837a1ca85e74fcf76eb02e99",
+      "Caves": "39213f0180e54bb60d05ff3cb3c017b36b7cb03a2bc2ebc708131427d33f43a4"
+    }
+  },
+  "home_duel_outlasts_uncovered_smoke": {
+    "case": "kept-20261228/r57-smoke-duel",
+    "generation": 375,
+    "day": 273,
+    "until": 274,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "A single minor pursuer occupied the entire smolder interval even with water ready.",
+    "pinned": {
+      "Master": "c6e5b2db45e2d1821c0679d11c6eb5d2a2de13e5d628ef07f667a08f3f55ab45",
+      "Caves": "df1f7b6b567f840c97416ad9c819e349bc672ec330ab0c963414bd627b47ee65"
+    }
+  },
+  "second_mobile_smoke_outruns_contact": {
+    "case": "kept-20261228/r57-second-bee",
+    "generation": 641,
+    "day": 416,
+    "until": 417,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "Two bees smolder 45s apart. Contact route turns along shore and outlasts the second native 7.23s fuse.",
+    "pinned": {
+      "Master": "e6adda687ec39c92ae016514095dc93d3e07e8664b19f6c9835bf437c02092da",
+      "Caves": "db9aa9099e9d6aa092c4ca9897deb45a3f7e18c53049e161eb1dcf90e4ef17b5"
+    }
+  },
+  "deerclops_cold_break_opens_laser_lane": {
+    "case": "kept-20261228/r57-laser",
+    "generation": 325,
+    "day": 245,
+    "until": 246,
+    "account": "home",
+    "layer": "decision",
+    "cause": "smashed",
+    "avoid": "home",
+    "mechanism": "Raid cold break during a Deerclops lure. Retreat and re-entry leave a live laser line through a home icebox.",
+    "pinned": {
+      "Master": "fc207fa0fb429bd998b274af867ce2e7bdc64f034cc4d6983b50d411ed3caa90",
+      "Caves": "2083b3abfe23eec2e90958437d7dbe3f45de00a427a682a0b868029bbffff85a"
+    }
+  },
+  "winter_warning_left_logs_outside_pack": {
+    "case": "kept-20261228/r57-raid-pack",
+    "generation": 324,
+    "day": 245,
+    "until": 246,
+    "account": "home",
+    "layer": "decision",
+    "cause": "smashed",
+    "avoid": "home",
+    "mechanism": "Before the warning, the bot leaves loose logs behind, loses aggro searching for heat and Deerclops hits the refrigerator on the next night.",
+    "pinned": {
+      "Master": "16494fa1792fe37e2bb6b3de4c8098dfc3f8df6956711608d496aec278acdb16",
+      "Caves": "5062f1d99f201a954ba3a130b7744535d4614b9dc329726c141fb32692a9c3b0"
+    }
+  },
+  "spring_ward_laser_rainometer": {
+    "case": "kept-20261228/r58-rainometer",
+    "generation": 250,
+    "day": 234,
+    "until": 235,
+    "account": "home",
+    "layer": "decision",
+    "cause": "smashed",
+    "avoid": "home",
+    "mechanism": "Deerclops laser crossed the home rainometer at D234 after 57.168 days. A live resident cannot undo a smashed fixture.",
+    "pinned": {
+      "Master": "a5002bb67c42bd66c200afe385a83949a8ac362bd3554dd70171ab937939a48b",
+      "Caves": "506a4e3e5172ec40d4f04beb0e6c5f27745579635356bcbf64d9442fad183fde"
+    }
+  },
+  "love_early_bee_d414": {
+    "case": "kept-20261228/r58-bee",
+    "generation": 639,
+    "day": 414,
+    "until": 415,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "Bee ignited inside the protected plot on D414, sim 17387.43. The home fire is fatal even if the bee survives.",
+    "pinned": {
+      "Master": "5aabb787bf9a5499afc743bcb31262e0320f7e63e018950841e311077123a406",
+      "Caves": "545d5f3fbd22f2ee764314cad4145bcb3db1fdef662d79332b9de3940e591c03"
+    }
+  },
+  "spring_night_after_last_wet_logs": {
+    "case": "kept-20261228/r58-last-light",
+    "generation": 274,
+    "day": 258,
+    "until": 259,
+    "account": "light",
+    "layer": "decision",
+    "cause": "NIL",
+    "avoid": "dark",
+    "mechanism": "After spending the only wet fuel, empty lantern and no torch materials, she waited by the dead firepit in darkness despite nonstandard stock.",
+    "pinned": {
+      "Master": "10338ca2e09a61d988fef066e135101b178a43a55acd814438dac4ee5023e3d9",
+      "Caves": "566edf452ad2ef8f922f4b4715d835e30ef0cdc77e432ab60977bb240a7915fc"
+    }
+  },
+  "home_meteor_hits_twiggy_tree": {
+    "case": "kept-20261228/r58-meteor",
+    "generation": 398,
+    "day": 296,
+    "until": 297,
+    "account": "home",
+    "layer": "decision",
+    "cause": "hit",
+    "avoid": "home",
+    "mechanism": "Shadowmeteor 207480 hit a twiggy tree at -237.143,385.717 inside a preexisting secondary home on D296.",
+    "pinned": {
+      "Master": "a0e15ead5c892fcb5e80d2bd9ec5fcd123f65d6d6e892d23589a820a3891942a",
+      "Caves": "9f79f5f4bee0add6e0a060366c67fd19d1061b68b7260d8d5ceb3c885477c47e"
+    }
+  },
+  "home_meteor_hits_marked_birch": {
+    "case": "kept-20261228/r59-meteor",
+    "generation": 370,
+    "day": 268,
+    "until": 269,
+    "account": "home",
+    "layer": "decision",
+    "cause": "hit",
+    "avoid": "home",
+    "mechanism": "A native shadow meteor struck a deciduous tree in the previously marked plot during summer despite service of the outlying Flingomatic.",
+    "pinned": {
+      "Master": "134657a1d216aba21dfbba437fc9d6b8187eca23d6df4e4be277649e84de2bcf",
+      "Caves": "23153899ed55f0c4ae7d87c56ae801a58ce1e4a14727c17c4164150ba397aa2c"
+    }
+  },
+  "home_gallopstick_collides_with_lab": {
+    "case": "kept-20261228/r59-gallop",
+    "generation": 632,
+    "day": 407,
+    "until": 408,
+    "account": "home",
+    "layer": "decision",
+    "cause": "hit",
+    "avoid": "home",
+    "mechanism": "Empty-handed pickup auto-equips the galloping stick. Running toward the icebox then damages the Alchemy Engine in the path.",
+    "pinned": {
+      "Master": "d395af7980fe61bd4281fc4f4af9577dad49358eff1a957c12ebe20f01345e41",
+      "Caves": "e0a5e08e9ef0853763e80ffc1b1bd885b396a5805786984b378f68dccdeeea9a"
+    }
+  },
+  "home_deerclops_exit_reverses_past_gate": {
+    "case": "kept-20261228/r59-raid-exit",
+    "generation": 249,
+    "day": 233,
+    "until": 235,
+    "account": "home",
+    "layer": "decision",
+    "cause": "smashed",
+    "avoid": "home",
+    "mechanism": "On a Deerclops warning heat stayed flat for 34 seconds. Outside the gate, a winding escape route and the radial fallback undid each other until the giant landed and destroyed the mushroom farm.",
+    "pinned": {
+      "Master": "c16c77bc2d7f0cb35632bcc7a42602f32bd89fe5e4a2cdb5b091e212f63229c9",
+      "Caves": "3b2d87b931e6a0e204c8e7db8467996ef7681eb48e07526a3230f4e2bbc03c25"
+    }
+  },
+  "home_equipped_gallopstick_hits_flinger": {
+    "case": "kept-20261228/r59-equipped",
+    "generation": 633,
+    "day": 408,
+    "until": 409,
+    "account": "home",
+    "layer": "decision",
+    "cause": "hit",
+    "avoid": "home",
+    "mechanism": "Still holding a gallop stick after dawn, the survivor collides with an Ice Flingomatic on the way to store a weapon.",
+    "pinned": {
+      "Master": "133a8ea1c7969a97103c6bbe0ed1b4ba231a0dbb20073dba6becf0226c6edebe",
+      "Caves": "aa9624369d026abe172e56dd539a07359d9f634bfa593473ccfd5bf7b64b392c"
+    }
+  },
+  "home_last_field_logs_burned_before_raid": {
+    "case": "kept-20261228/r59-raid-exit",
+    "generation": 248,
+    "day": 233,
+    "until": 235,
+    "account": "home",
+    "layer": "decision",
+    "cause": "smashed",
+    "avoid": "home",
+    "mechanism": "Both dusk top-ups and emergency heat draw from one bag. Four logs went into the home pit although kindling remained, leaving no materials for field heat when Deerclops arrived. The next day in the matched warning replay she returned cold and the sign was smashed.",
+    "pinned": {
+      "Master": "ad33c927d91980651013c104cceab4f5f6a5eadf8897cc2b334e0d1c107815e8",
+      "Caves": "afa9c9ea33940898fa60c6cd4ae5607ebc7f28202de98e9789eeade2cb3f8300"
+    }
+  },
+  "home_bearger_returns_inside_warning_gap": {
+    "case": "kept-20261228/r59-winter-334",
+    "generation": 334,
+    "day": 286,
+    "until": 287,
+    "account": "home",
+    "layer": "decision",
+    "cause": "smashed",
+    "avoid": "home",
+    "mechanism": "A returning Bearger triggered retreat without the home defense response. She ran away for three legs then turned back too late to draw the pound clear of the chest.",
+    "pinned": {
+      "Master": "2261127b0794c9f2b21cc5fc004469f7ac530e08459ac581f8b9b244db7bf1ff",
+      "Caves": "ff0f1d97b9257f4099991ed50993ca6aa4b84a534b6f040a484161bb768d627c"
+    }
+  },
+  "home_bearger_post_abandoned_for_foraging": {
+    "case": "kept-20261228/r59-winter-334",
+    "generation": 333,
+    "day": 286,
+    "until": 287,
+    "account": "home",
+    "layer": "decision",
+    "cause": "smashed",
+    "avoid": "home",
+    "mechanism": "Hungry but still above half and carrying five torches, she went for distant carrots just before Bearger landed. It survived the loss of contact and returned to the chests.",
+    "pinned": {
+      "Master": "2148006ed9945cdd186759e98416b988dc5ab2c7358d3b8cd69f9de450ec0a69",
+      "Caves": "73265d472af6d22081f87c0fc52d71bba07a576b0ff9cbe464939149b9ad21e7"
+    }
+  },
+  "home_stray_firehound_at_brightshade": {
+    "case": "kept-20261228/r59-plant-demon-327",
+    "generation": 327,
+    "day": 246,
+    "until": 247,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "A firehound ignited within the home boundary while the resident was fighting wild Brightshade vines at the edge of the yard. The hound was not credited as her kill.",
+    "pinned": {
+      "Master": "2188ab67b7b0cacae392dbcc2e66a0c4af2fa42c75cfc68046f7df02022d1460",
+      "Caves": "09f883365da357eef1f5420d5485e65836570918133868c8819863a76ed08969"
+    }
+  },
+  "home_darkness_interrupts_cooling_at_night": {
+    "case": "kept-20261228/r60-spring-216",
+    "generation": 216,
+    "day": 201,
+    "until": 202,
+    "account": "temperature",
+    "layer": "decision",
+    "cause": "hot",
+    "avoid": "hot",
+    "mechanism": "Without sustainable portable light, the resident tries to leave the light to cool down and is interrupted by darkness on every step. The temperature keeps climbing through the night.",
+    "pinned": {
+      "Master": "a3cb18ed3c58a1680df3887fade2ee4ce227b327f70eb6ab49a602ee03bed6c9",
+      "Caves": "83053dd86e2ba6f8e48e5d95db0b205d60b134d4de5eea91171ebdbd671cff37"
+    }
+  },
+  "home_meteor_hits_marked_sparse_tree": {
+    "case": "kept-20261228/r60-love-lxx-day257-382",
+    "generation": 382,
+    "day": 280,
+    "until": 281,
+    "account": "home",
+    "layer": "decision",
+    "cause": "hit",
+    "avoid": "home",
+    "mechanism": "A meteor struck an existing home tree while the survivor was working in summer. Avoid drawing showers across marked home assets.",
+    "pinned": {
+      "Master": "a8b725cb0bc36d18a90ebf893add30bb4fd968d2f0c96ab28f320b40b7f124cd",
+      "Caves": "52cd234e029cf883e66fba95dbc5cc230a7594843b144ebe36d28eef20f0d458"
+    }
+  },
+  "home_unarmored_vine_on_return": {
+    "case": "kept-20261228/r60-love-lxx-day257-368",
+    "generation": 368,
+    "day": 266,
+    "until": 267,
+    "account": "health",
+    "layer": "decision",
+    "cause": "lunarthrall_plant_vine_end",
+    "avoid": "combat",
+    "mechanism": "A save at a chest inside vine reach resumed with a tam and no armor. Two 75 damage hits from the kept plant killed the resident before the first scheduled errand.",
+    "pinned": {
+      "Master": "afa4b3860e19fca87803c459d705c0b4f8bf6ceb7d0455dda3b421297af3087c",
+      "Caves": "5901ded001b8621d8844638af2b8521c62fca627b32c586938f9fb3000c49e4a"
+    }
+  },
+  "home_meteor_strikes_tree_during_supply_trip": {
+    "case": "kept-20261228/r60-love-lxx-day257-372",
+    "generation": 372,
+    "day": 270,
+    "until": 271,
+    "account": "home",
+    "layer": "decision",
+    "cause": "hit",
+    "avoid": "home",
+    "mechanism": "A shadow meteor struck a marked standing tree during a summer supply trip. Distance and the choice of gear cannot guarantee prevention.",
+    "pinned": {
+      "Master": "8708763a5513c74cb2743594d0fe555606585013d6611b5f4cdf6150029adbc3",
+      "Caves": "85263e78fadfa0834e55bde4e3131b4dded90c3d65b7248136e4602dac7ba0a1"
+    }
+  },
+  "outside_tree_smolders_during_summer_preparation": {
+    "case": "kept-20261228/r60-tree-fire-372",
+    "generation": 372,
+    "day": 270,
+    "until": 271,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "An uncovered deciduous tree smoldered during summer preparation. It ignited 25 seconds later with no nearby automatic protection.",
+    "pinned": {
+      "Master": "8708763a5513c74cb2743594d0fe555606585013d6611b5f4cdf6150029adbc3",
+      "Caves": "85263e78fadfa0834e55bde4e3131b4dded90c3d65b7248136e4602dac7ba0a1"
+    }
+  },
+  "home_spring_meteor_breaks_edge_birch": {
+    "case": "kept-20261228/r61-love-lxx-day257-362",
+    "generation": 362,
+    "day": 260,
+    "until": 261,
+    "account": "home",
+    "layer": "decision",
+    "cause": "smashed",
+    "avoid": "home",
+    "mechanism": "A meteor broke a marked deciduous tree during spring work, independent of summer fire or heat response.",
+    "pinned": {
+      "Master": "031468204ec2ab7711c0c71c5e0eca2f364a8c32aacd2c6b7eb84c3548036504",
+      "Caves": "305756ba19b78f56df45145d8cc09cbfd878901afa2469d8064f628d9809757a"
+    }
+  },
+  "home_firehound_ignition_after_exempt_meteors": {
+    "case": "kept-20261228/r61b-love-lxx-day257-373",
+    "generation": 373,
+    "day": 271,
+    "until": 272,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "A summer fire hound ignited the interior yard after three exempt meteor hits. The first flame already constitutes a home fire regardless of later suppression.",
+    "pinned": {
+      "Master": "ee9e9ff9665e9e98b98b0aaad6ce7f72d8010e93305b23d5104c158a46872615",
+      "Caves": "a15cc7d5c02d457506291ed73b7514049e6af3b58ddfaa54763c0f3858767144"
+    }
+  },
+  "home_spring_wet_shadows_outlast_portable_light": {
+    "case": "kept-20261228/r61-spring-267",
+    "generation": 267,
+    "day": 260,
+    "until": 261,
+    "account": "sanity",
+    "layer": "decision",
+    "cause": "terrorbeak",
+    "avoid": "insane",
+    "mechanism": "After sustained wetness, sanity stays at zero. A night chase with a spear leaves a 5.9 second gap in light. She later dies to a terrorbeak while escaping.",
+    "pinned": {
+      "Master": "3058b68f92f951f76da1820febd0f914fd7422e861e7533609db6b067923e74e",
+      "Caves": "b1994748d0c50d494878ca22aac61f7a04aa8225bf820801a1e6f4fe74eafa1e"
+    }
+  },
+  "home_sleeping_bearger_reaches_icebox_at_dawn": {
+    "case": "kept-20261228/r61-love-lxx-660",
+    "generation": 660,
+    "day": 424,
+    "until": 425,
+    "account": "home",
+    "layer": "decision",
+    "cause": "hit",
+    "avoid": "home",
+    "mechanism": "A Bearger slept between the night guard and the home. At dawn she closed too late to stop it working an icebox.",
+    "pinned": {
+      "Master": "a2f5f21b730abfa7ee28a553608d20c4b3153d6c6c9621f0e632fc3bf2d2d860",
+      "Caves": "4f5177c8ee189e2203b71264b5004c4c1f57ab587ded0c5ec97b7cd2a6fa04f6"
+    }
+  },
+  "home_wet_spring_warming_after_hounds_terrorbeak": {
+    "case": "kept-20261228/r61-wet-shadow-267",
+    "generation": 267,
+    "day": 256,
+    "until": 257,
+    "account": "sanity",
+    "layer": "decision",
+    "cause": "terrorbeak",
+    "avoid": "insane",
+    "mechanism": "After the ice hound, severe wetness and cold coincided with a terrorbeak pursuit at zero sanity. Daylight rain forecast alone had not secured a flower trip.",
+    "pinned": {
+      "Master": "3058b68f92f951f76da1820febd0f914fd7422e861e7533609db6b067923e74e",
+      "Caves": "b1994748d0c50d494878ca22aac61f7a04aa8225bf820801a1e6f4fe74eafa1e"
+    }
+  },
+  "home_wet_spring_flee_into_eyeplants": {
+    "case": "kept-20261228/r61-yard-shadow-267",
+    "generation": 267,
+    "day": 252,
+    "until": 253,
+    "account": "sanity",
+    "layer": "decision",
+    "cause": "crawlinghorror",
+    "avoid": "insane",
+    "mechanism": "No first harvest before the shadow fight. Repeated retreat in the yard cost 40 from eyeplants and 112 from a crawling horror.",
+    "pinned": {
+      "Master": "3058b68f92f951f76da1820febd0f914fd7422e861e7533609db6b067923e74e",
+      "Caves": "b1994748d0c50d494878ca22aac61f7a04aa8225bf820801a1e6f4fe74eafa1e"
+    }
+  },
+  "home_wet_shadow_lost_sidearm_and_hoe": {
+    "case": "kept-20261228/r61-wet-hoe-270",
+    "generation": 270,
+    "day": 255,
+    "until": 256,
+    "account": "sanity",
+    "layer": "decision",
+    "cause": "crawlinghorror",
+    "avoid": "insane",
+    "mechanism": "A slipped hoe was recovered yet the next unarmed retreat still had no weapon to finish the horror. She died in light with no cold loss.",
+    "pinned": {
+      "Master": "17c2dd30701a6ca5f7956312053254ad1d329584a8cdbdffe78380b4c6605496",
+      "Caves": "70324f5d492de7ac9caa8bfd8b34ed2ce37db3b2cad4ef616a4b89bd1faa3769"
+    }
+  },
+  "home_wet_shadow_unarmed_meal_after_escape": {
+    "case": "kept-20261228/r61-wet-meal-270",
+    "generation": 270,
+    "day": 255,
+    "until": 256,
+    "account": "sanity",
+    "layer": "decision",
+    "cause": "terrorbeak",
+    "avoid": "insane",
+    "mechanism": "Wet spear and hoe lost. Axes were near the escape, but no substitute equipped before withdrawal of corn. Terrorbeak struck during the withdrawal.",
+    "pinned": {
+      "Master": "17c2dd30701a6ca5f7956312053254ad1d329584a8cdbdffe78380b4c6605496",
+      "Caves": "70324f5d492de7ac9caa8bfd8b34ed2ce37db3b2cad4ef616a4b89bd1faa3769"
+    }
+  },
+  "home_shadow_and_frog_pursuit_health_floor": {
+    "case": "kept-20261228/r61-frog-shadow-267",
+    "generation": 267,
+    "day": 257,
+    "until": 258,
+    "account": "sanity",
+    "layer": "decision",
+    "cause": "terrorbeak",
+    "avoid": "insane",
+    "mechanism": "After fighting hounds at zero sanity, engaged a frog among shadows. The health floor forced retreat and a Terrorbeak caught her.",
+    "pinned": {
+      "Master": "3058b68f92f951f76da1820febd0f914fd7422e861e7533609db6b067923e74e",
+      "Caves": "b1994748d0c50d494878ca22aac61f7a04aa8225bf820801a1e6f4fe74eafa1e"
+    }
+  },
+  "home_spider_hits_fence_while_farm_resumes": {
+    "case": "kept-20261228/r62-winter-309",
+    "generation": 309,
+    "day": 253,
+    "until": 254,
+    "account": "home",
+    "layer": "decision",
+    "cause": "hit",
+    "avoid": "home",
+    "mechanism": "A spider hit a fence during the seed run. She equipped for the nearer of two spiders at 9629.63 and resumed the interrupted errand at 9630.63 when that threat disappeared. At 9632.50 the other spider hit the fence and her first attack on it started at 9634.63.",
+    "pinned": {
+      "Master": "e0e4eff407d519c705ac86b1ad584cbfb13b8dd7b579802521b04381f07528d2",
+      "Caves": "7d574b5021f5d189b364094954b057b52eb668a6a7bc7f28cf74c37d3c85dae0"
+    }
+  },
+  "home_queen_pursuit_last_torch_at_night": {
+    "case": "kept-20261228/r62-short-fence-308",
+    "generation": 308,
+    "day": 252,
+    "until": 253,
+    "account": "light",
+    "layer": "decision",
+    "cause": "spider",
+    "avoid": "dark",
+    "mechanism": "She ran under the spider queen with one grass and two twigs. The last carried torch stopped lighting her retreat, the sword came out, the campfire was unsafe to refuel and darkness cost 20.01 before a spider killed her.",
+    "pinned": {
+      "Master": "8edb5b1b3c97107468f7780f7d45764a256b3eb4cb242d77402b95f9465fed92",
+      "Caves": "e9f85d0b56ab6f58ad3eaa601520931d72a4e0fbfdc877d08a1b2851a5f23d0c"
+    }
+  },
+  "home_summer_vines_interrupt_shared_fuel_round": {
+    "case": "kept-20261228/r62-love-lxx-659",
+    "generation": 659,
+    "day": 414,
+    "until": 415,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "Two machines ran dry while she was fighting a wild Brightshade during a refuelling round. Turf six paces from an empty machine smouldered for 3.77 seconds and caught fire at 17350.77.",
+    "pinned": {
+      "Master": "6edf75168319e386077b5acdd65996d53b2e2e4e5d84b12a87eaaa601fd14332",
+      "Caves": "951ce305853fd6791965c5af96ec9bd97606a2bb7dd958d41c3dc4baf5ac77ef"
+    }
+  },
+  "home_perimeter_wildfire_while_balancing_low_tanks": {
+    "case": "kept-20261228/r62-short-fuel-660",
+    "generation": 660,
+    "day": 415,
+    "until": 416,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "A forest wildfire spread as repeated single charges took her between two low tanks. One ran dry before a sapling inside its range smouldered at 637.73 and ignited at 641.23.",
+    "pinned": {
+      "Master": "036c05de2c93043762cde8bb338121eefe74bec23209666dd471da46140d5ec2",
+      "Caves": "07622ced74cffbe15a3c4185621f2096cee0de100673df5e8dcb32b0e57f3ce1"
+    }
+  },
+  "home_perimeter_sapling_after_access_lost_midcharge": {
+    "case": "kept-20261228/r62-short-access-660",
+    "generation": 660,
+    "day": 414,
+    "until": 415,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "The first charge failed on a vine warning at 45s. While the only covering tank remained inaccessible, a wild evergreen ignited at 202.83 and the home sapling caught fire at 293.20.",
+    "pinned": {
+      "Master": "036c05de2c93043762cde8bb338121eefe74bec23209666dd471da46140d5ec2",
+      "Caves": "07622ced74cffbe15a3c4185621f2096cee0de100673df5e8dcb32b0e57f3ce1"
+    }
+  },
+  "home_hot_after_taunting_hounds_divert_shade_trip": {
+    "case": "kept-20261228/r62-spring-285",
+    "generation": 285,
+    "day": 270,
+    "until": 271,
+    "account": "temperature",
+    "layer": "decision",
+    "cause": "hot",
+    "avoid": "hot",
+    "mechanism": "Heat risk began before 60 degrees. A long walk to a tree led into two taunting hounds. Spacing and a delayed return cost 55 heat damage, then alternating pursuit and shade interrupted cooling at dusk.",
+    "pinned": {
+      "Master": "5309d028d0ff05119f16de3d83638029ae48700a6c887aeba84a0297218a1b0d",
+      "Caves": "d577119c9f1982bbbc279bd2043906efe37d503360c5488a32a05601c2d195f8"
+    }
+  },
+  "home_critical_wound_held_for_cooking_before_flies": {
+    "case": "kept-20261228/r62-short-gland-286",
+    "generation": 286,
+    "day": 270,
+    "until": 271,
+    "account": "health",
+    "layer": "decision",
+    "cause": "lordfruitfly",
+    "avoid": "combat",
+    "mechanism": "At ten health a recipe displaced accessible glands. A Lord of the Fruit Flies killed her in three hits before the next treatment.",
+    "pinned": {
+      "Master": "d1dd2784c192500d86c2f73271a8e034fb5ea53c6db88f812667db1f4c215870",
+      "Caves": "87ff8012dbcb0f824047b823367831b1b5a537c2d14ef861ad6fcdfa54c0d3f9"
+    }
+  },
+  "home_wildfire_during_lordfruitfly_duel": {
+    "case": "kept-20261228/r62-short-heat-286",
+    "generation": 286,
+    "day": 270,
+    "until": 271,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "Cooling put a machine on standby. Below half health she never restored it during the fruit fly duel. Loose rot smouldered for 9.47s and ignited at 191.50.",
+    "pinned": {
+      "Master": "d1dd2784c192500d86c2f73271a8e034fb5ea53c6db88f812667db1f4c215870",
+      "Caves": "87ff8012dbcb0f824047b823367831b1b5a537c2d14ef861ad6fcdfa54c0d3f9"
+    }
+  },
+  "home_lordfruitfly_at_night_reach_light_heat_return": {
+    "case": "kept-20261228/r62-short-heat-286",
+    "generation": 286,
+    "day": 270,
+    "until": 271,
+    "account": "temperature",
+    "layer": "decision",
+    "cause": "hot",
+    "avoid": "hot",
+    "mechanism": "After the fire she alternated thermal return with light acquisition and died of heat in light after three more bites at dusk and night.",
+    "pinned": {
+      "Master": "d1dd2784c192500d86c2f73271a8e034fb5ea53c6db88f812667db1f4c215870",
+      "Caves": "87ff8012dbcb0f824047b823367831b1b5a537c2d14ef861ad6fcdfa54c0d3f9"
+    }
+  },
+  "home_last_coldfire_outside_detectors_expires_at_dawn": {
+    "case": "kept-20261228/r62-short-dawn-286",
+    "generation": 286,
+    "day": 271,
+    "until": 272,
+    "account": "temperature",
+    "layer": "decision",
+    "cause": "hot",
+    "avoid": "hot",
+    "mechanism": "An outdoor endothermic fire consumed her last buildable kit. It ran out at dawn with a single grass, 46 nitre and no stone, while a covered pit could not be restarted without losing wildfire protection.",
+    "pinned": {
+      "Master": "d1dd2784c192500d86c2f73271a8e034fb5ea53c6db88f812667db1f4c215870",
+      "Caves": "87ff8012dbcb0f824047b823367831b1b5a537c2d14ef861ad6fcdfa54c0d3f9"
+    }
+  },
+  "hot_outdoor_coldfire_stock_interrupt": {
+    "case": "kept-20261228/r62-short-cold-285",
+    "generation": 285,
+    "day": 271,
+    "until": 272,
+    "account": "temperature",
+    "layer": "decision",
+    "cause": "hot",
+    "avoid": "hot",
+    "mechanism": "Nitre withdrawal for a temporary fire is repeatedly interrupted by heat. Next morning the last hearth cannot cool her with detectors active.",
+    "pinned": {
+      "Master": "5309d028d0ff05119f16de3d83638029ae48700a6c887aeba84a0297218a1b0d",
+      "Caves": "d577119c9f1982bbbc279bd2043906efe37d503360c5488a32a05601c2d195f8"
+    }
+  },
+  "hot_forecast_interrupts_critical_glands": {
+    "case": "kept-20261228/r62-short-pack-286",
+    "generation": 286,
+    "day": 270,
+    "until": 271,
+    "account": "temperature",
+    "layer": "decision",
+    "cause": "hot",
+    "avoid": "hot",
+    "mechanism": "With only ten HP, local pre-cooling repeatedly preempts a short gland withdrawal until the first pursuit.",
+    "pinned": {
+      "Master": "d1dd2784c192500d86c2f73271a8e034fb5ea53c6db88f812667db1f4c215870",
+      "Caves": "87ff8012dbcb0f824047b823367831b1b5a537c2d14ef861ad6fcdfa54c0d3f9"
+    }
+  },
+  "home_firehound_after_night_retreat": {
+    "case": "kept-20261228/r62-love-lxx-day257-452",
+    "generation": 452,
+    "day": 350,
+    "until": 351,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "After sheltering through the night wave she resumed farm work and refuelling. A daytime firehound ignited beside the home research station while a retained brightshade blocked the dousing route. The same firehound had been in the night pursuit and survived until dawn.",
+    "pinned": {
+      "Master": "c24aa7f393a35d5d9d9d36cfdf89085b45fc548bdfd60fd988c061e9b58d07c9",
+      "Caves": "9de3667c49b96ef495d74024868ef644f64bdb97bf66af2d1366ac20fb15d94c"
+    }
+  },
+  "home_spring_eyeplants_cut_off_torch_return": {
+    "case": "kept-20261228/r63-spring-211",
+    "generation": 211,
+    "day": 195,
+    "until": 196,
+    "account": "light",
+    "layer": "decision",
+    "cause": "NIL",
+    "avoid": "dark",
+    "mechanism": "An ore trip began at dawn with just one twig and 37 seconds across three torches. A wild garden outside the 48-unit yard blocked the north gate. Detours lost sight of its eyes and turned back. Repeated returns to the distant cold pit crossed eyeplant attacks. After the last torch went out, darkness dealt lethal damage.",
+    "directed_probe": {
+      "case": "sv0-replay-w5xrnxuo/north_gate_211",
+      "fixture": "gate_probe.lua",
+      "unseen_endpoint": "sv0-replay-44bc3i56/north_gate_211. The second 24-unit leg ended within bite range of an eye just outside the 24-unit scan. With the order active the leg was not rechecked. Repeated daylight bites killed her at the wall.",
+      "second_night": "sv0-replay-7kvlq6ub/north_gate_211. D196 two torches crafted, but the long search repeatedly offered the same blocked step through the wall. Darkness reopened the garden during a move unrelated to light. Dark damage and eyeplant bites killed her.",
+      "mechanism": "A move in progress supersedes the normal danger response. With 27 twigs and 13 grass, preparation waited on a refused dark walk instead of lighting the way. Replay the order separately from the autonomous dawn."
+    },
+    "pinned": {
+      "Master": "ed4d0904d938f40914fe03804c417d99c204b662e0039a0047ac99d4e41c20b2",
+      "Caves": "aa4fd109251dfa519702f19a130e6c91cb74e93f215f910b6b755c21500e3a4e"
+    }
+  },
+  "home_summer_smoke_beyond_yard_in_extension": {
+    "case": "kept-20261228/r63-love-lxx-day257-375",
+    "generation": 375,
+    "day": 273,
+    "until": 274,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "Summer wildfire smoke on loose twigs in a home extension was ignored for nine seconds. The resident stood 9.65 units away with a watering can. The hand response cut off at 48 from the hearth and the twigs were at 48.18.",
+    "pinned": {
+      "Master": "aa8adf1792656eeffbe0e0bf07ba4e54d322a2689311fca8be6a3b6560c2339e",
+      "Caves": "1be03601e94ef9d735a2f3dd5024e17c2f8eb0d3131cb8c05c61704b1ecd3fb6"
+    }
+  },
+  "home_firehound_between_late_watch_steps": {
+    "case": "kept-20261228/r63-89lw_d7p-389",
+    "generation": 389,
+    "day": 284,
+    "until": 285,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "After nightfall the late firehound ignited houndfire inside the registered home on the D283 watch replay. Check the post and return against live pursuit.",
+    "pinned": {
+      "Master": "4d74fd16a7d31194dd5315332b4abf42bdfc765300f8d7777be3c6153c31cdfd",
+      "Caves": "69f4f50d8de6787cab1b8265fa3c53f047bb7147bc33449b26f5237d2e551e82"
+    }
+  },
+  "combat_spider_after_hot_watch": {
+    "case": "kept-20261228/r63-qy86efcp-314",
+    "generation": 314,
+    "day": 268,
+    "until": 269,
+    "account": "combat",
+    "layer": "decision",
+    "cause": "spider",
+    "avoid": "combat",
+    "mechanism": "Pursuit continued at 69 degrees after a hound attack. The queen dealt 80, heat took 31.54 and a spider killed her on the D266 watch replay.",
+    "pinned": {
+      "Master": "d51c07ebb2db4af75483e020928c47a3a08148c59978f6ef87112adfbaf6d662",
+      "Caves": "3421add9a50eb3d56d2599f1b2db4335fe2f431a8064e30853a051ccd99d1067"
+    }
+  },
+  "home_autumn_spider_fence_after_field_work": {
+    "case": "kept-20261228/r63-winter-337",
+    "generation": 337,
+    "day": 289,
+    "until": 290,
+    "account": "home",
+    "layer": "decision",
+    "cause": "hit",
+    "avoid": "home",
+    "mechanism": "Spider 162057 worked a registered fence near the south of the yard. Check reachable small threats against chores before the first hit.",
+    "pinned": {
+      "Master": "e625fe21b0e66e09b7d5417932df42d9ac58d670859cc093721d89c4d02fedb2",
+      "Caves": "688801acff42fd1b515bf7a9ea183a1c56070a9c7a1f86d159a1a33a86fe6cd1"
+    }
+  },
+  "home_firehound_on_the_escape_side_of_fence": {
+    "case": "kept-20261228/r63-rqhevspx-314",
+    "generation": 314,
+    "day": 267,
+    "until": 269,
+    "account": "home",
+    "layer": "decision",
+    "cause": "hit",
+    "avoid": "home",
+    "mechanism": "The pack reached a fence while she was spacing the attackers at dusk. Firehound 127539 worked it at 819.93 before the spider encounter.",
+    "pinned": {
+      "Master": "d51c07ebb2db4af75483e020928c47a3a08148c59978f6ef87112adfbaf6d662",
+      "Caves": "3421add9a50eb3d56d2599f1b2db4335fe2f431a8064e30853a051ccd99d1067"
+    }
+  },
+  "home_spider_reaches_fence_at_first_light": {
+    "case": "kept-20261228/r63-p4bedzx4-315",
+    "generation": 315,
+    "day": 268,
+    "until": 269,
+    "account": "home",
+    "layer": "decision",
+    "cause": "hit",
+    "avoid": "home",
+    "mechanism": "Spider 127426 was 24 away when first observed moving toward the fence at dawn. Wall 113389 took a hit at 961.53, before the strike connected at 962.47. Observe the route to its den while there is time to get into position.",
+    "pinned": {
+      "Master": "c2f50afddef9b7fe033f7fe1159a4053b25bb92a81f2f8f3a776c4962e62c02e",
+      "Caves": "2d7678298ae01f6b806e04699c58de018d2cc01d1413f9e475caee5a9aeb1878"
+    }
+  },
+  "home_spring_quarry_dark_after_hound_retreat": {
+    "case": "kept-20261228/r64-wqr1j2qy-spring-219",
+    "generation": 219,
+    "day": 206,
+    "until": 207,
+    "account": "light",
+    "layer": "decision",
+    "cause": "NIL",
+    "avoid": "dark",
+    "mechanism": "On the way back from the boulder field, she made her last torch. Hounds twice interrupted a fuel trip to a distant cold fire pit. She stayed on the retreat return leg until her torch expired. With no twigs for another torch and an empty lantern she died in the dark.",
+    "pinned": {
+      "Master": "dd485494ea43d8016582c83427bc48b39238d3c933479d79cc871fe3f1f8ccba",
+      "Caves": "b4de708374432d68369d920bf9843fdc660b3037ecd1b611a4cab520202fad58"
+    }
+  },
+  "home_wildfire_bee_across_fence": {
+    "case": "kept-20261228/r64-love-lxx-649",
+    "generation": 649,
+    "day": 416,
+    "until": 417,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "A daytime sanity trip crossed the wildfire radius of an uncovered home animal behind a live fence. Smoke to ignition took 4.03 seconds and the can never reached pouring distance.",
+    "pinned": {
+      "Master": "5cda160fdcb247d5a3ea7c20f101e17d73725579e4ca13cd6376ff014201902b",
+      "Caves": "c754ea5bd2b8219a783a080782b4d802f93273dfe9ec955f0b0ef1bccb78ff13"
+    }
+  },
+  "home_torch_ignites_sanity_target": {
+    "case": "kept-20261228/r64-spring-285",
+    "generation": 285,
+    "day": 269,
+    "until": 270,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "Sanity recovery interrupted a nighttime resource trip to attack an aura source using the lit torch. Its native onattack ignited the rabbit inside the home.",
+    "pinned": {
+      "Master": "dd28c72db134b940c528b4f592dbf783df826d09ff9abb1afdd166c140203cc8",
+      "Caves": "9d458af93e07bddf1fede8dfd7bbd51eb11d2090de032722c0ba8e4f5fa67446"
+    }
+  },
+  "hot_pursuit_reverses_cooling_withdrawal": {
+    "case": "kept-20261228/r64-spring-288",
+    "generation": 288,
+    "day": 272,
+    "until": 273,
+    "account": "temperature",
+    "layer": "decision",
+    "cause": "hot",
+    "avoid": "hot",
+    "mechanism": "During pursuit the return toward the cold source and escape steps alternated. She lost her last health to overheating after the hounds.",
+    "pinned": {
+      "Master": "e102cabcdf7c5575e221227b886be2c1c4cc07ccfd049244c6eac3a67a9ca559",
+      "Caves": "df4a96ba62209de0c3bc158e75d46a7482a0a85d5c96b565e3280d2d9c1a6d9c"
+    }
+  },
+  "home_standby_during_pursuit": {
+    "case": "sv0-replay-sbqaaby0/home_hot_after_taunting_hounds_divert_shade_trip",
+    "generation": 285,
+    "day": 270,
+    "until": 271,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "The cold pit kept a fueled Flingomatic on standby through the summer startup window. During a Fruit Fly fight a chest smoldered for 18.3 seconds and ignited on the same tick as the alarm switch.",
+    "pinned": {
+      "Master": "5309d028d0ff05119f16de3d83638029ae48700a6c887aeba84a0297218a1b0d",
+      "Caves": "d577119c9f1982bbbc279bd2043906efe37d503360c5488a32a05601c2d195f8"
+    }
+  },
+  "home_renewed_smoke_during_cooling": {
+    "case": "kept-20261228/r65-love-lxx-day257-373",
+    "generation": 373,
+    "day": 271,
+    "until": 272,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "After two confirmed pours the same outlying home tree smoked again. Forecast cooling interrupted a can approach at 4.36 distance with 116 health and 62.2 C. It ignited while the actor waited in shade. Preserve escape from direct fire and dangerous heat.",
+    "pinned": {
+      "Master": "027cde240cc5981f4f176e20dd40dc85660d133f926705b283565ed7920657d8",
+      "Caves": "9dd06d4677675d867a2ff546b791a4d17e4f8253eb80ec0cf462840c8ddc3d4d"
+    }
+  },
+  "home_firehound_after_partial_departure": {
+    "case": "kept-20261228/r65-love-lxx-day257-373-hound",
+    "generation": 373,
+    "day": 271,
+    "until": 272,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "A partial hound departure stopped inside a secondary plot buffer, just short of the main post distance. A fire hound died near the chests after the actor moved away. Preserve route and lighting checks, and avoid advancing back toward flammables in a mixed pack. Related nonfatal counterexample R66 winter D270 g318 and R61 Love D419 g656: direct watering of the same burning drop re-entered its damage radius twice after escape. In 4f9gs0cl the route to a pinecone and evergreen crossed other flames seven times. Check the approach to each target and keep safe alternatives eligible.",
+    "pinned": {
+      "Master": "027cde240cc5981f4f176e20dd40dc85660d133f926705b283565ed7920657d8",
+      "Caves": "9dd06d4677675d867a2ff546b791a4d17e4f8253eb80ec0cf462840c8ddc3d4d"
+    }
+  },
+  "home_lunar_spark_on_brightshade_during_wet_pursuit": {
+    "case": "sv0-replay-h21ggz_c/home_route_denied_freezes_in_rain",
+    "generation": 240,
+    "day": 184,
+    "cause": "fire",
+    "account": "home",
+    "layer": "execution",
+    "mechanism": "Moonstorm spark ignited an established brightshade while wet pursuit competed with tending the fire. Passing the cold check did not preserve the home.",
+    "until": 185,
+    "avoid": "home",
+    "pinned": {
+      "Master": "12725943826dc9593e55acd099a121c362e68afe89a6779db70549de8abff25d",
+      "Caves": "5be4257fc888aeae654a4f01e7bc0a148c9181ff5883da6971591f16945d668d"
+    }
+  },
+  "home_spring_unarmored_cold_terrorbeak": {
+    "case": "kept-20261228/r65-spring-268",
+    "generation": 268,
+    "day": 252,
+    "until": 253,
+    "account": "sanity",
+    "layer": "decision",
+    "cause": "terrorbeak",
+    "avoid": "insane",
+    "mechanism": "After wetness and repeated switches between pursuit and cold, sanity reached zero. A terrorbeak dealt 50 before armor and 10 after. She died in light at -0.55 C while the survival controller was responding to pursuit.",
+    "pinned": {
+      "Master": "de039f57fd200be6e2772cae289f604678cce9dece687269e85540b26f39c8ab",
+      "Caves": "7370825017023d3472bce94d001b3e7afd89d70bf1d6e004923691703bc81ecc"
+    }
+  },
+  "home_pack_bites_fence_after_departure": {
+    "case": "kept-20261228/r65-winter-346",
+    "generation": 346,
+    "day": 298,
+    "until": 299,
+    "account": "home",
+    "layer": "decision",
+    "cause": "hit",
+    "avoid": "home",
+    "mechanism": "While engaging the forward fire hound west of home the worker was still in range of the rear pack. A hound struck the fence to the south. Check departure timing and the approach to all occupied plots.",
+    "pinned": {
+      "Master": "f64671aac6204888779b9b45773fd0cbf1ddde9a8e59d69265eb49740fac351c",
+      "Caves": "564ee4c15f5521a2d71623fade7e1183500288e97ff4076e79b308903da3c480"
+    }
+  },
+  "home_giant_raid_loses_last_light": {
+    "case": "kept-20261228/r65-winter-350",
+    "generation": 350,
+    "day": 302,
+    "until": 303,
+    "account": "light",
+    "layer": "decision",
+    "cause": "NIL",
+    "avoid": "dark",
+    "mechanism": "In winter a succession of giant raid escape legs ran nearly two hundred units from home. The survivor died at night after an uninterrupted dark stretch exceeding nine seconds.",
+    "pinned": {
+      "Master": "ca9bbe825fa70d7c54a20cb42d92f1dc64309cbe37b22a324d5e0d948b320136",
+      "Caves": "1bbb82b16bea67a8ea7ed1609b2bda9fad0bc0c712af83d126d5b8b53d18042d"
+    }
+  },
+  "home_wet_cold_after_return_shadow": {
+    "case": "kept-20261228/r65-6kgwclkd",
+    "generation": 268,
+    "day": 252,
+    "until": 253,
+    "account": "sanity",
+    "layer": "decision",
+    "cause": "crawlinghorror",
+    "avoid": "insane",
+    "mechanism": "After a rainy return she lost over 86 health to cold with the pit suppressed. A crawling horror killed her in the light. Same start as the terrorbeak case.",
+    "pinned": {
+      "Master": "de039f57fd200be6e2772cae289f604678cce9dece687269e85540b26f39c8ab",
+      "Caves": "7370825017023d3472bce94d001b3e7afd89d70bf1d6e004923691703bc81ecc"
+    }
+  },
+  "home_warriors_during_stone_fruit_recovery": {
+    "case": "sv0-replay-jes4x9ff/home_autumn_stone_fruit_hunger",
+    "generation": 330,
+    "day": 283,
+    "until": 284,
+    "account": "combat",
+    "layer": "decision",
+    "cause": "spider_warrior",
+    "avoid": "combat",
+    "mechanism": "After recovering from hunger near the pantry, she fought the warriors, then died to a leap while retreating at dusk in the light.",
+    "pinned": {
+      "Master": "6409556a329759fa7ad9f4d85776281fd7dffce75155a93b05f6204f3ac0bba3",
+      "Caves": "6c5664a9db3e9f39406b5f2b3b59f01d701b46db953bd4e2d58bd2409d235e9c"
+    }
+  },
+  "home_spider_hits_gate_during_food_search": {
+    "case": "sv0-replay-og_4d7jl/home_autumn_stone_fruit_hunger",
+    "generation": 330,
+    "day": 284,
+    "until": 285,
+    "account": "home",
+    "layer": "decision",
+    "cause": "hit",
+    "avoid": "home",
+    "mechanism": "During food recovery a spider damaged the fence gate near the garden.",
+    "pinned": {
+      "Master": "6409556a329759fa7ad9f4d85776281fd7dffce75155a93b05f6204f3ac0bba3",
+      "Caves": "6c5664a9db3e9f39406b5f2b3b59f01d701b46db953bd4e2d58bd2409d235e9c"
+    }
+  },
+  "home_inbound_deerclops_breaks_mushroom_farm": {
+    "case": "sv0-replay-xkjfosg0/cold_deerclops_returns_to_pit_below_zero",
+    "generation": 249,
+    "day": 233,
+    "until": 234,
+    "account": "home",
+    "layer": "decision",
+    "cause": "smashed",
+    "avoid": "home",
+    "mechanism": "Hounds blocked the way to intercept a Deerclops. It reached the mushroom farm as she withdrew.",
+    "pinned": {
+      "Master": "9892de8576ece4bc81486055fd46a8980f2690c4f550b20dffe8286f668d00ce",
+      "Caves": "90db771805ec1b0ed2e40e33b962acff991732232db9c1148a883ba52e1c73c8"
+    }
+  },
+  "home_deerclops_breaks_sign_after_spiders": {
+    "case": "sv0-replay-vcim_ei9/cold_deerclops_returns_to_pit_below_zero",
+    "generation": 249,
+    "day": 234,
+    "until": 235,
+    "account": "home",
+    "layer": "decision",
+    "cause": "smashed",
+    "avoid": "home",
+    "mechanism": "After the initial draw by a spider den the giant returned and struck a homesign.",
+    "pinned": {
+      "Master": "9892de8576ece4bc81486055fd46a8980f2690c4f550b20dffe8286f668d00ce",
+      "Caves": "90db771805ec1b0ed2e40e33b962acff991732232db9c1148a883ba52e1c73c8"
+    }
+  },
+  "home_mutant_spitter_at_brightshade": {
+    "case": "sv0-replay-m_yb696d/home_summer_shade_flinger_run",
+    "generation": 272,
+    "day": 200,
+    "until": 201,
+    "account": "combat",
+    "layer": "decision",
+    "cause": "bird_mutant_spitter",
+    "avoid": "combat",
+    "mechanism": "While clearing the summer flinger route, the survivor was killed by ranged mutant bird attacks.",
+    "pinned": {
+      "Master": "bf846a0aae293199360565d4d206897bed6a412a7ee86b41e0043b0dc00edc15",
+      "Caves": "0dff608f7a9e4c542b7f1168c9952e030b81bf21af5c50c7c056b656dfe849aa"
+    }
+  },
+  "home_storm_spark_burns_brightshade": {
+    "case": "sv0-replay-uz4nql7n/home_brightshade_body_exceeds_retreat_margin",
+    "generation": 238,
+    "day": 182,
+    "until": 183,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "In a moonstorm a spark ignited a plant inside the home. This counts as a home fire even though the survivor remained healthy.",
+    "pinned": {
+      "Master": "8fd75b17a23f0960ca601f2058f57a4befd233c3428a1fcf8c6789ccfbebae1e",
+      "Caves": "ec41ae6bb2ab6e453cce5533fb9f265f12078daa1c5468b0a1ed29b205ec2c7a"
+    }
+  },
+  "home_bulb_return_loop_after_queen": {
+    "case": "20261229-051836-r66b-yZcSTeAc/love-lxx",
+    "generation": 609,
+    "day": 380,
+    "cause": "cold",
+    "account": "temperature",
+    "layer": "execution",
+    "death_shard": "Caves",
+    "mechanism": "On the second light supply run a queen forced a detour. Confirmed return steps alternated between a tile center and the same point four units away. She froze after 89 confirmed emergency steps.",
+    "until": 381,
+    "avoid": "cold",
+    "pinned": {
+      "Master": "5ab3a6011e8533cd69ebe15d20c0353b13496faa04e51bf0282092e510a580d0",
+      "Caves": "db04aa1319add644bd5d96b92bc450000e2dbeda412bea6df07b1f6ffeb68533"
+    }
+  },
+  "home_spider_fence_before_dawn_guard": {
+    "case": "sv0-replay-bmmlmkf_/winter_cycle_302",
+    "generation": 302,
+    "day": 254,
+    "cause": "hit",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "Spider 126137 struck fence 100365 at night with 29 seconds left until dawn. The return-to-den watch was inactive. After frogs knocked her gear loose, dragonpie and recover_stolen each retried the same unlit leg four times in 23 seconds. Eating dragon fruit changed the stock signature without restoring the route. A link to the fence hit is unproven.",
+    "until": 255,
+    "avoid": "home",
+    "pinned": {
+      "Master": "667a3f2df772b2a29df3eec15394669fafce75766fb9bbd5c4fcc0708fc946df",
+      "Caves": "19f853aba1593afd1e8354235abbcae1bde2d388f3a154079af49ddf34182712"
+    }
+  },
+  "home_treeguard_declined_at_night": {
+    "case": "20261229-051336-id0l6rp8/spring",
+    "generation": 248,
+    "day": 232,
+    "cause": "leif",
+    "account": "combat",
+    "layer": "decision",
+    "mechanism": "After 82 spear strikes and 27 dodges a treeguard outlasted the remaining weapon. Four hits caught her waiting in place during retreat. She died beside a lit torch.",
+    "until": 233,
+    "avoid": "combat",
+    "pinned": {
+      "Master": "b08a9e73a92674675e833a3f81e428d0414782f526e1fd3a4ac8744b5b13ab95",
+      "Caves": "41b22ebb20f8a2a6c26c71a6df21d034038e5bd8bd663f00227607ccf69fa177"
+    }
+  },
+  "home_smolder_on_clear_side_of_wire": {
+    "case": "kept-20261229/r66-love-lxx-day257-smoke",
+    "generation": 449,
+    "day": 347,
+    "cause": "fire",
+    "account": "home",
+    "layer": "decision",
+    "mechanism": "Wildfire at a loose item beside an electric fence. At first smoke she had 125 health and stood 9.9 away on the clear side. Without a filled can she resumed the return and a fuel run repeatedly blocked by a warded plant. Replay a27xx7ei repeated 21 failed withdrawals at one icebox. The box was outside the strike radius but the actual stop was inside the body clearance. Back off the rejected source while still using other fuel. Never walk through the wire. Check where native smothering stops before discarding the target.",
+    "until": 348,
+    "avoid": "home",
+    "pinned": {
+      "Master": "818cc96925197a76452fe4918c5e83a3e46a09d68364426697fb113298b18a22",
+      "Caves": "c0804a8490804beee77d4ded7f943f09be9259df570969b711c50f1689097c1d"
+    }
+  },
+  "home_giant_behind_vine_fight": {
+    "case": "kept-20261229/r67-plant-demon-216",
+    "generation": 216,
+    "day": 161,
+    "until": 162,
+    "account": "home",
+    "layer": "decision",
+    "cause": "smashed",
+    "avoid": "home",
+    "mechanism": "On entering winter, a wild Brightshade fight continued through the raid warning and the first four lost chests. Leave the vines to take the giant outside, retaining a safe exit and last-resort defense.",
+    "pinned": {
+      "Master": "79c2887463c9a15bf41907011a8e9291bd079b3ee02ff4ea91c6052fc350a545",
+      "Caves": "a0509ce42b149087e8752514ce8e394f7226b538a3f0b95d981cafdbc1edfb42"
+    }
+  },
+  "home_firehound_taunt_during_lead": {
+    "case": "kept-20261229/r67-love-lxx-636",
+    "generation": 636,
+    "day": 413,
+    "until": 414,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "During a fire hound taunt a cleared combat target ended the lead twice. She switched to chores and the same dog later ignited houndfire inside home. In the second home love-lxx-day257 D284 food route interruptions occurred fifteen times during the pack fight.",
+    "pinned": {
+      "Master": "7ab799e167757935fdd84444f91c5a86d29232012228beb6ba28b9576aff9daf",
+      "Caves": "fc30442acaa76e464a2649e1e3f94204c0c35ec29c75b0a70815a69752e0e2d1"
+    }
+  },
+  "home_treeguard_switches_off_rewarming": {
+    "case": "kept-20261229/r67-spring-251",
+    "generation": 251,
+    "day": 235,
+    "until": 236,
+    "account": "temperature",
+    "layer": "decision",
+    "cause": "cold",
+    "avoid": "cold",
+    "mechanism": "After 429 instant raid_area denials of the attempted calming deployment, she returned to a pit and lit it. Still below ten degrees, a distant treeguard displaced warming and interrupted the next approaches seven times. She froze at dusk while lit.",
+    "pinned": {
+      "Master": "ddb1fdf22b7cf7e9c765c12070534f48be4daaa4cc10f7723b35ee90013a5fdd",
+      "Caves": "681df320fe287798aa8898e26a07c08340f7e77bd9d752153c2a9e59b09eec8b"
+    }
+  },
+  "home_wet_hounds_interrupt_heat_and_gear": {
+    "case": "kept-20261229/r67-winter-348",
+    "generation": 348,
+    "day": 292,
+    "until": 293,
+    "account": "temperature",
+    "layer": "decision",
+    "cause": "cold",
+    "avoid": "cold",
+    "mechanism": "In autumn rain eight attempts to collect the Eyebrella were cancelled. At full wetness hound pursuit interrupted seven fuel withdrawals. The fuel search moved away from the home pits, and she froze 128 units from home while trying to reach a field pit.",
+    "pinned": {
+      "Master": "3afae36005bb49b6ed752d59982dccdb434f82f883198cfe59a3a2b297dcfb09",
+      "Caves": "95fe4636ee00e408c6e663947a1773704223bda730dd0618bdfcb8786ac33cd6"
+    }
+  },
+  "home_raid_warmth_route_forbidden": {
+    "case": "kept-20261229/r67-love-lxx-day257-412",
+    "generation": 412,
+    "day": 310,
+    "until": 311,
+    "account": "temperature",
+    "layer": "decision",
+    "cause": "cold",
+    "avoid": "cold",
+    "mechanism": "Deerclops with a pack in pursuit blocked three late routes back to heat at raid_area. Freeze after drawing the group out. Warmth must be reachable during a defense. Earlier, D309 at 28.39 from home, torch shopping dropped a shovel and food, then kept sending her to stores blocked by the raid perimeter. In g410 replay kd20p2x0 she died after 82.5 Deerclops and 42.46 cold damage. Prepare only from carried supplies once outside.",
+    "pinned": {
+      "Master": "749837c79584d9343dfb3889592494bc12bbb616cb5d87b6f3396e9c35c3e497",
+      "Caves": "ac912aab9e52ee3f2aad9cab75adf316e94215f367063e9e5f25208d0dbafa32"
+    }
+  },
+  "home_raid_food_lost_from_full_pack": {
+    "case": "kept-20261229/r67-plant-demon-290",
+    "generation": 290,
+    "day": 231,
+    "until": 232,
+    "account": "food",
+    "layer": "decision",
+    "cause": "hunger",
+    "avoid": "starving",
+    "mechanism": "Bearger warning, three native picks ended in cursor clearance with a full pack. Emergency meals gained nothing and the worker starved on day 231. Check capacity before both picking and collecting. At #200321-344 the hungry guard was already inside the yard warming up, within reach of a stocked salt box, but the waiting routine only looked in the pack. Do not start a return trip after departure. p2rn6blr #588 attempted to take a harmful boss ingredient as an ordinary pre-raid meal. The transfer failed. A planned stop should apply the same safe food filter as carried pre-raid rations.",
+    "pinned": {
+      "Master": "3d469ec5fa7d4ecf6d6407b270a1c37c44b33e5525d20503da2dca91a38874ad",
+      "Caves": "f48164348f66a9bb512bcaa723f210c55d5da4a15513b1f3d07fb64c49d665c0"
+    }
+  },
+  "home_spring_lightning_during_fuel_withdrawal": {
+    "case": "kept-20261229/r68-spring-194",
+    "generation": 194,
+    "day": 178,
+    "until": 179,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "D178 at 758 seconds lightning directly ignited three chests. A priority 3 then 5 lighting task beat 14 leave proposals and fetched twigs beyond rod coverage, despite a storm veto on ordinary storage at that same chest. Check the actual supply stop and prioritize exiting before routine stock.",
+    "pinned": {
+      "Master": "06b9d3a5fe1f41a2dfc1ab9f386a67f58aa8ff346f4f128eebd93808b4e9d978",
+      "Caves": "9fd9acc7d23c705fa08854b74bce3b0a2847bd1ff9f293b2fb01b1d6de661881"
+    }
+  },
+  "home_hound_wildfire_in_sleeping_extension": {
+    "case": "kept-20261229/r68-love-lxx-day257-375",
+    "generation": 375,
+    "day": 273,
+    "until": 274,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "A normal living hound stayed immobile in a registered peripheral plot for days. Wildfires selected it at 7562.50 s, and it ignited 9.23 s later. Camera wake-up of sleeping hostile creatures used only the central circle, while the home protection perimeter includes outlying plots. Check local threat awareness and removal before summer ignition without making the journeys between plots part of the base.",
+    "pinned": {
+      "Master": "6228c0cac011c1810784ca6c58071774ac37f5bf44afadc592beff3e60d6e2cc",
+      "Caves": "d4479445f0730895d5efb3777fdb82b2b38ed9a26c01c479ff27c911965e983a"
+    }
+  },
+  "home_worker_bee_just_beyond_detector_on_routine_fuel_trip": {
+    "case": "kept-20261229/r68-love-lxx-635",
+    "generation": 635,
+    "day": 410,
+    "until": 411,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "A bee just beyond a powered detector smoldered while the actor crossed wildfire range to fuel another running machine with more than a day left. The watering can was full, but an electric fence barred direct access and search ran past the six-second ignition. Check both legs of optional service while preserving immediate fire and low-fuel responses.",
+    "pinned": {
+      "Master": "eadafa386a9aacc606193b62462dbcb36abb49ced72a852c204cf0bdd74c43d3",
+      "Caves": "dda920e1bda798c43d7ba352a3a0897938e47b892195563fbfac30fe2961511f"
+    }
+  },
+  "home_firehound_after_escape_to_bulbs": {
+    "case": "kept-20261229/r68-oddoup4z-375",
+    "generation": 375,
+    "day": 273,
+    "until": 274,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "oddoup4z 53.8 s \u8131\u6218\uff0c\u77ed\u7b49\u540e RETREAT_RETURN\uff0c\u7eed\u63a5 BULB_HOME \u548c\u6362\u86cb\u300285.33 s \u706b\u72d7 104803 \u5728\u5bb6\u4e2d\u4ea7\u751f houndfire\uff0c\u672a\u8bc1\u5b9e\u51fb\u6740\u8005\u3002\u8fd4\u5bb6\u524d\u987b\u91cd\u67e5\u6cbf\u9014\u4e0e\u5bb6\u7684\u6b8b\u4f59\u5a01\u80c1\u3002",
+    "pinned": {
+      "Master": "6228c0cac011c1810784ca6c58071774ac37f5bf44afadc592beff3e60d6e2cc",
+      "Caves": "d4479445f0730895d5efb3777fdb82b2b38ed9a26c01c479ff27c911965e983a"
+    }
+  },
+  "food_no_search_route_revives_other_jobs": {
+    "case": "kept-20261229/r68-spring-255",
+    "generation": 255,
+    "day": 244,
+    "until": 245,
+    "account": "food",
+    "layer": "decision",
+    "cause": "hunger",
+    "avoid": "starving",
+    "mechanism": "Day 239 blind search lost its safe round trip. Several farm and return-for-light walks reopened a new search, immediately canceling the walks. No edible gain. Day 240 kept gathering glommer fuel while starving despite having a portion. Starvation in winter.",
+    "pinned": {
+      "Master": "c9789ca912e38f5251952f02195cb9749be6df2eecd80ab24111a94ef0940df1",
+      "Caves": "aa6d9e17f15605f17e585cae4ccfc2f351257aa2ca14643b4084d180dcdbfa8e"
+    }
+  },
+  "food_pile_left_after_emergency_bite": {
+    "case": "kept-20261229/r68-sgbbeb83-256",
+    "generation": 256,
+    "day": 240,
+    "until": 241,
+    "account": "food",
+    "layer": "decision",
+    "cause": "hunger",
+    "avoid": "starving",
+    "mechanism": "Starving, the resident picks up one last-resort portion and correctly eats it immediately. That makes the remaining food fail the immediate intake test for a few seconds. She leaves the pile for an old survey patch with no reserve and starves at the fire that night.",
+    "pinned": {
+      "Master": "99c70ffbf02a41df3e142196ec55fb626de2dc00dff224b4b1938a17b1c96bca",
+      "Caves": "0f393d69d2d592fb1fe8027a2d39c802afc6f3cafb5969716a1a574421b41c3d"
+    }
+  },
+  "home_remote_smoke_during_shade_fight": {
+    "case": "kept-20261229/r68-love-lxx-day257-373",
+    "generation": 373,
+    "day": 271,
+    "until": 272,
+    "account": "home",
+    "layer": "decision",
+    "cause": "fire",
+    "avoid": "home",
+    "mechanism": "R68 replay bm1f0zhr. After repeated route refusals to the same guarded spring bank the worker lured a Brightshade. Twigs smoldered 22.7 units away during combat and ignited 6.8 s later. Re-evaluate the blocked bank before resuming irrigation and check the reach of the smoke response during safe combat gaps. Watering and stone preparation are not established ignition causes.",
+    "pinned": {
+      "Master": "4ca0ee175f53de0f31be50ee75036999a096de5641636d0f9a04cc9544f35e78",
+      "Caves": "5d6bf4c83a582fac0afdf22c74fb660c50e7f802be73b1769347e977cc80d583"
+    }
+  },
+  "sanity_hungry_breakout_under_terrorbeak": {
+    "case": "kept-20261229/r68-love-lxx-day257-435",
+    "generation": 435,
+    "day": 333,
+    "until": 334,
+    "account": "sanity",
+    "layer": "decision",
+    "cause": "terrorbeak",
+    "avoid": "insane",
+    "mechanism": "At zero sanity, pressure from a terrorbeak led to repeated evasions. At night after multiple breakouts the resident was hungry, far from the central light, with no food eaten on that route. Cumulative losses include 37.5 hunger and 45 terrorbeak. Check recovery before resuming dangerous work and a safe ration during escape.",
+    "pinned": {
+      "Master": "ad55bc579b7570eca2495f698524d0909851fa26d09b94d67e2c9087e11b113d",
+      "Caves": "789143f840cff46ddd886b3a1c05073c920f2add74e2ef9e0e919da660ea3a34"
     }
   }
 }

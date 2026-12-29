@@ -96,6 +96,25 @@ local function drop(x,z)
     return v
 end
 
+do
+    reset()
+    local find,work,climate=inv.FindItems,Forage.Work,package.loaded.wicker_climate
+    inv.FindItems=function() return {} end
+    Forage.Work=function() return true end
+    package.loaded.wicker_climate={Trip=function() end}
+    TheWorld.state.cycles,TheWorld.state.time=1,0
+    PLAYER_CAMERA_SEE_DISTANCE=40
+    here=pos(80)
+    bush(112)
+    local raid={center=base,warning=true,deadline=500}
+    assert(not Forage.RaidRation(house,raid),"light lasts, but the giant will arrive during the trip")
+    raid.deadline=540
+    assert(Forage.RaidRation(house,raid),"time for the round trip")
+    raid.deadline=500;hunger.current=4
+    assert(Forage.RaidRation(house,raid),"critical hunger comes first")
+    inv.FindItems,Forage.Work,package.loaded.wicker_climate=find,work,climate
+end
+
 reset()
 local shrub=bush(6);local plan=assert(observe())
 assert(plan.entity==shrub and plan.kind=="pick" and plan.home==base and plan.roundTrip>2,
@@ -156,6 +175,43 @@ assert(not observe(),"the only yield would still belong to the team reserve")
 keep.berries=13;health.currenthealth=1
 assert(not observe(),"starvation would kill her before the new food can be eaten")
 
+do
+    reset()
+    local policy=package.loaded.wicker_food_policy
+    local previous=policy.EmergencyFood
+    local day=TUNING.TOTAL_DAY_TIME
+    TUNING.TOTAL_DAY_TIME=480
+    hunger.current=11
+    local poor=drop(2)
+    poor.prefab="poor"
+    poor.components.edible.GetSanity=function() return -50 end
+    policy.EmergencyFood=function(_,v,packing) return v==poor and packing=="night_reserve" end
+    local supply=assert(observe())
+    assert(supply.nightReserve and supply.entity==poor and Forage.Work(house,nil,supply) and action.valid())
+    food.poor=8
+    assert(not action.valid() and not observe().nightReserve,"stop after the overnight reserve")
+    food.poor=0
+    local good=drop(5)
+    assert(observe().entity==good,"safe food before poor emergency portions")
+    good.valid=false
+    hunger.current=0
+    local unsafe=observe()
+    assert(not unsafe or not unsafe.nightReserve,"a future serving cannot pay for the current trip")
+    policy.EmergencyFood=previous
+    TUNING.TOTAL_DAY_TIME=day
+end
+reset()
+here=pos(44)
+house.searchCells,house.searchBearing={},0
+for x=1,5 do for z=-2,2 do house.searchCells[x.."/"..z]=clock end end
+plan=assert(observe(),"keep the search through a blocked frontier")
+assert(plan.kind=="explore" and plan.point:Dist(base)<here:Dist(base))
+assert(Forage.Work(house,nil,plan) and action.validfn())
+warning=true
+assert(not action.validfn() and not observe(),"a warning supersedes the return step")
+warning=false
+daylight=1
+assert(not observe(),"a return step still needs a daylight budget")
 reset()
 here=pos(44)
 plan=assert(observe())
@@ -236,6 +292,12 @@ do
     need="hunger"
     local meal=assert(observe())
     assert(stock.entity==ripe and stock.tier==search.tier and stock.tier<meal.tier)
+    assert(stock.pantryMeal and not search.pantryMeal,"only a visible net serving can pay down the deficit")
+    house.pantryMemo.total=3*hunger.hungerrate*TUNING.TOTAL_DAY_TIME
+    house.strategyAgenda.pantry=600
+    need=nil
+    assert(not observe().pantryMeal,"no preference above the ordinary reserve, even with winter ahead")
+    house.pantryMemo.total,house.strategyAgenda.pantry=60,360
     assert(stock.urgency==meal.urgency and stock.urgency>search.urgency,
         "a safe harvest must not be demoted to a blind search")
     need=nil

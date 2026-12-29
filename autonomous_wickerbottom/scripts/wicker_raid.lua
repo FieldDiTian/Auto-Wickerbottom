@@ -437,7 +437,16 @@ local function truce(actor,raid,boss,owner,home)
         raid.wary=actor:GetPosition():DistSq(boss:GetPosition())<(raid.wary and 32 or 24)^2 or nil
         if raid.wary then return false end
     end
-    if raid.dying or not (q and Raid.LitSite(q.site)) and cornered(actor,night) then raid.dying=true;return true end
+    if raid.dying or not (q and Raid.LitSite(q.site)) and cornered(actor,night) then
+        raid.dying=true
+        -- The emergency fire at an outside post is usable. A furnace in
+        -- the kitchen must not release a live chase into routine resupply.
+        if Raid.Wrecks(boss) and boss.components.combat.target==actor then
+            local source=require("wicker_survival").FurnaceNear(actor)
+            return source and Raid.SafeLead(actor,boss,home,actor:GetPosition(),source:GetPosition()) or false
+        end
+        return true
+    end
     return not boss or boss.components.combat and boss.components.combat.target~=actor
         and actor:GetPosition():DistSq(boss:GetPosition())>14^2
 end
@@ -447,14 +456,14 @@ end
 -- seconds (SV1). Seen on its way in, she goes out to meet it.
 -- One roamed a hundred off for days: at that range she set out four times for
 -- nothing.
-Raid.INBOUND=80
+Raid.INBOUND,Raid.HOME_SIGHT=80,48
 local function inbound(owner,home)
     if not home then return end
     local t,seen=now(),owner._wickerInbound
     if seen and t>=seen.at and t-seen.at<2 then return seen.coming and seen.v:IsValid() and Raid.Destructive(seen.v) and seen.v or nil end
     local best,gap
     for _,v in ipairs(TheSim:FindEntities(home.x,0,home.z,Raid.INBOUND,epic,exclude)) do
-        if (v.prefab=="deerclops" or v.prefab=="mutateddeerclops") and Raid.Destructive(v) and not (v.IsAsleep and v:IsAsleep())
+        if wreckers[v.prefab] and Raid.Destructive(v) and not (v.IsAsleep and v:IsAsleep())
             and not (v.components.sleeper and v.components.sleeper:IsAsleep()) then
             local d=v:GetPosition():Dist(home)
             if not gap or d<gap then best,gap=v,d end
@@ -472,6 +481,24 @@ local function inbound(owner,home)
     return coming and best or nil
 end
 
+-- The fire may be useful for survival but too weak to reach the
+-- departure target. Measure net gain at that fire, not its rated heat.
+function Raid.Warming(h,plan,source)
+    local t=h.actor.components.temperature:GetCurrent()
+    local w=h.raidHeat
+    if not w or w.deadline~=plan.deadline or w.source~=source then
+        h.raidHeat={deadline=plan.deadline,source=source,at=GetTime(),heat=t}
+        return true
+    end
+    if GetTime()-w.at<5 then return true end
+    if t>w.heat or t<require("wicker_climate").RESERVE_NIGHT then
+        w.at,w.heat=GetTime(),t
+        return true
+    end
+    w.done=true
+    return false
+end
+
 function Raid.Observe(actor,home,h)
     local owner=TheWorld.components.wicker_survivor
     local st=owner.retreat
@@ -482,9 +509,12 @@ function Raid.Observe(actor,home,h)
     local center=raid and Vector3(raid.originX,0,raid.originZ) or home
     local boss=near(here,raid and (timers[raid.kind] and PLAYER_CAMERA_SEE_DISTANCE+SIGHT or 29) or 24)
     local worksite=raid and raid.guardHome and center or home
-    if not boss and worksite then boss=near(worksite,48) end
-    if not boss and home and home~=worksite and home:DistSq(worksite)>4 then boss=near(home,48) end
-    if not boss then boss=inbound(owner,home) end
+    if not boss and worksite then boss=near(worksite,Raid.HOME_SIGHT) end
+    if not boss and home and home~=worksite and home:DistSq(worksite)>4 then boss=near(home,Raid.HOME_SIGHT) end
+    -- The actor's short-range scan can see a returning giant before
+    -- the home scan. Keep tracking its direction across that transition.
+    local approaching=(not boss or boss.prefab=="bearger") and inbound(owner,home)
+    boss=boss or approaching or nil
     -- In sight 47 off and busy, it is still on its way: she lights the post's
     -- fire and warms there. Taken for the fight itself, it sent her home cold at
     -- 29 degrees, and out again, and it came in behind her (SV1).
@@ -592,25 +622,81 @@ function Raid.Observe(actor,home,h)
     local yard=require("wicker_home_range").StorageRadius
     if home and here:Dist(home)>yard+4 and t<=(raid.warnUntil or 0) then raid.out=true end
     local heat=actor.components.temperature and actor.components.temperature:GetCurrent()
-    local cold=home and here:Dist(home)<=yard and require("wicker_cold_season")() and heat and heat<(raid.out and 25 or 45)
+    local cold=home and here:Dist(home)<=yard and require("wicker_cold_season")() and heat and heat<(raid.out and 25 or require("wicker_climate").RESERVE_EVE)
     -- The fire she lit at the post took the last of the makings.
     local q=owner._raidQuestions and owner._raidQuestions[raid.kind]
     local noFire=raid.noFire and not Raid.CanBurn(actor) and not (q and Raid.LitSite(q.site))
-    local tarry=home and (noFire or cold) and not boss and not crack and t<=(raid.warnUntil or 0)
-        and raid.warnUntil-t>stagingDistance(center)/6+20 or nil
+    -- The same last departure applies to the field worker and packing.
+    -- Reserve the walk out of the protected area and time to set up there.
+    local leaveBy=home and not boss and not crack and raid.warnUntil
+        and raid.warnUntil-(stagingDistance(center)/6+20)
+    local w=h and h.raidHeat
+    local warmed=w and w.done and w.deadline==raid.warnUntil and heat and heat>=require("wicker_climate").RESERVE_NIGHT
+    local tarry=leaveBy and t<leaveBy and not warmed and (noFire or cold) or nil
     -- By the fire until then, she is home already. Called home from home she
     -- dropped the raid six times in half a minute and packed nothing (SV1).
     if home and not crack and not coming and not tarry and truce(actor,raid,boss,owner,home) then dropped("truce");return end
     raid.droppedFor=nil
     return {kind=raid.kind,warning=not boss and raid.warnUntil and (t<=raid.warnUntil or coming),
-        deadline=raid.warnUntil,tarry=tarry,id="giant_raid",tier=4,urgency=99,eta=2,home=home,
-        center=center or Vector3(raid.originX,0,raid.originZ),boss=boss,
+        deadline=raid.warnUntil,leaveBy=leaveBy,tarry=tarry,id="giant_raid",tier=4,urgency=99,eta=2,home=home,
+        center=center or Vector3(raid.originX,0,raid.originZ),guardHome=raid.guardHome,boss=boss,approachingHome=boss and approaching==boss,
         reason=boss and raid.kind.." near the survivor or hearth" or crack and "targeted Antlion ground collapse" or
             (t<=(raid.warnUntil or 0) or coming) and raid.kind.." warning" or "check the base after the giant raid"}
 end
 
 -- It breaks whatever it runs into while it follows her.
 function Raid.Wrecks(v) return v and wreckers[v.prefab] or false end
+
+-- Walking farther from the hearth can still point a beam straight at the
+-- rainometer. Check the line from the attacker through the next stride,
+-- including the part beyond her. Share the scan across all candidate legs.
+local beamTags={"structure","HAMMER_workable","DIG_workable","NPC_workable"}
+local beamOmit={"INLIMBO","burnt","FX"}
+local beamScan={}
+local function clearBeam(actor,boss,from,to)
+    if boss.prefab~="deerclops" or not boss.haslaserbeam then return true end
+    local sg=boss.sg
+    if sg and sg.currentstate and sg.currentstate.name=="laserbeam"
+        and not (sg.statemem and sg.statemem.target==actor) then return true end
+    local origin=boss:GetPosition()
+    if from:DistSq(origin)>16^2 then return true end
+    local now=GetTime()
+    if beamScan.boss~=boss or beamScan.at~=now then
+        beamScan={boss=boss,at=now}
+        for _,v in ipairs(TheSim:FindEntities(origin.x,0,origin.z,13,nil,beamOmit,beamTags)) do
+            local crop=v.components.pickable
+            if v.components.workable and (not v:HasTag("DIG_workable") or crop and crop.transplanted) then
+                beamScan[#beamScan+1]={p=v:GetPosition(),radius=.7+v:GetPhysicsRadius(.5)}
+            end
+        end
+    end
+    if #beamScan==0 then return true end
+    -- SGdeerclops locks at frame 18. Its first and last hits are at
+    -- 1.25 and 8.75. A short sidestep must clear the whole line.
+    local stride=actor.components.locomotor:GetRunSpeed()*18*FRAMES
+    local aim=from+(to-from)*math.min(1,stride/math.max(.01,from:Dist(to)))
+    local dir=(aim-origin)*(1/math.max(.01,aim:Dist(origin)))
+    local first,last=origin+dir*1.25,origin+dir*8.75
+    for _,b in ipairs(beamScan) do
+        if segmentGap(first,last,b.p)<b.radius then return false end
+    end
+    return true
+end
+
+-- A truce in the raid planner does not clear the native combat target.
+-- A pursuer can cut through a field even with both endpoints outside.
+function Raid.SafeLead(actor,boss,home,from,to)
+    if not home or not Raid.Wrecks(boss) or not boss:IsValid() or not boss.components.combat or boss.components.combat.target~=actor then return true end
+    local function clear(center,radius)
+        return segmentGap(from,to,center)>=math.min(radius,from:Dist(center))-.5
+    end
+    if not clear(home,require("wicker_home_range").FieldRadius) then return false end
+    local hearth=TheWorld.components and TheWorld.components.wicker_hearth
+    for _,area in ipairs(hearth and hearth.areas or {}) do
+        if not clear(Vector3(area.x,0,area.z),area.r or 4*TILE_SCALE) then return false end
+    end
+    return clearBeam(actor,boss,from,to)
+end
 function Raid.SiteRange() return TUNING.DEERCLOPS_ATTACK_RANGE end
 function Raid.LitSite(v)
     if not v or not v:IsValid() then return false end
@@ -654,7 +740,12 @@ function Raid.AllowsApproach(plan,from,to)
                 math.min(Raid.SiteRange(),from:Dist(boss:GetPosition()))) then return true end
     end
     local returning=plan.recoverHeat and Raid.Detached(boss)
-    if not returning and not (inside and boss) and segmentGap(from,to,center)<math.min(stagingDistance(center),from:Dist(center))-.5 then return false end
+    -- Without a hearth the encounter origin is just where she first saw
+    -- the pursuer. Defend a remembered base even after its pit is gone,
+    -- but do not fence off a cave passage behind a moving queen.
+    local encounter=not plan.home and plan.guardHome==false and boss and boss:IsValid()
+    if not encounter and not returning and not (inside and boss)
+        and segmentGap(from,to,center)<math.min(stagingDistance(center),from:Dist(center))-.5 then return false end
     if boss and boss:IsValid() then
         local p=boss:GetPosition()
         return segmentGap(from,to,p)>=math.min(18,p:Dist(from))-.3
@@ -666,6 +757,11 @@ end
 -- than that from the hearth, leave space for the boss and protect other players.
 function Raid.Exposure(scene,p,center)
     local loss=math.min(0,center:Dist(p)-stagingDistance(center))
+    if scene.encounter then
+        -- A safe exit ends pursuit. Running deep into a dead-end tunnel
+        -- just to increase the gap left her trapped on the return trip.
+        loss=scene.stairs and -p:Dist(scene.stairs) or 0
+    end
     local owner=TheWorld.components.wicker_survivor
     local raid=owner and owner.retreat and owner.retreat.raid
     if raid and timers[raid.kind] and raid.guardHome then
@@ -695,6 +791,12 @@ function Raid.Landed(raid) return raid.bossX~=nil and now()-(raid.lastSeen or 0)
 -- at the player's stone wall 45 out; she lit her fire there, went back through
 -- the yard for the other road, and was at home when it landed (SV1).
 local STEP,CELLS,NEAR,WALLED=4,5000,10,100
+-- A winding road outside the yard can turn inward. Never cut back
+-- across the yard once clear, even when skipping intermediate waypoints.
+Raid.YARD=50
+function Raid.ExitLeg(a,b,center)
+    return a:Dist(center)<=Raid.YARD or segmentGap(a,b,center)>=Raid.YARD
+end
 function Raid.Exit(from,center,clearLeg)
     local Route=require("wicker_long_route")
     local walk,push,pop=Route.Walkable,Route._push,Route._pop
@@ -737,9 +839,11 @@ function Raid.Exit(from,center,clearLeg)
                     local g=node.g+(dx~=0 and dz~=0 and 1.42 or 1)
                     local k=x..","..z
                     if not best[k] or g<best[k] then
-                        local clear=walk(p.x+dx*STEP/2,p.z+dz*STEP/2) and walk(p.x+dx*STEP,p.z+dz*STEP)
+                        local q=Vector3(p.x+dx*STEP,0,p.z+dz*STEP)
+                        local clear=walk(p.x+dx*STEP/2,p.z+dz*STEP/2) and walk(q.x,q.z)
+                            and Raid.ExitLeg(p,q,center)
                         if clear and clearLeg and (math.max(math.abs(x),math.abs(z))<=NEAR or walled[k]) then
-                            clear=clearLeg(p,Vector3(p.x+dx*STEP,0,p.z+dz*STEP))
+                            clear=clearLeg(p,q)
                         end
                         if clear then best[k]=g;push(open,{f=g,g=g,x=x,z=z,parent=node}) end
                     end

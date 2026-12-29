@@ -1,4 +1,5 @@
 local Job=require("wicker_cook_job")
+local Hunger=require("robot/homeostasis").Hunger
 -- What to cook, for whom, and carrying it out.
 --
 -- Two ranked lists drive cooking. Her menu (preferredDishes) is what she
@@ -78,15 +79,15 @@ end
 -- stat she is short of. With a menu, every dish must also be on it. fresh is
 -- the product's freshness once the real ingredients are in the pot.
 Cooking.HELPS=20  -- a dish worth a pot
-Cooking.CALMS=12  -- a dish that also steadies her: potato tornado gives 15
-local function selfAccept(actor,stat,deficit,menu,dish,least,calms)
+Cooking.CALMS=require("wicker_sanity_need").CALMS
+local function selfAccept(actor,stat,deficit,h,menu,dish,least,calms)
     return function(outcomes,_,_,fresh)
         local found=dish==nil
         for _,r in ipairs(outcomes) do
             if menu and not menu[r.name] then return false end
             if r.name==dish then found=true end
             if r.name=="beefalofeed" then return false end
-            local g=M.PredictedGain(actor,r,stat,fresh or 1)
+            local g=M.PredictedGain(actor,r,stat,fresh or 1,h)
             if not g or g<=0 then return false end
             if dish==nil and g<math.min(deficit,least or Cooking.HELPS) then return false end
             if calms and (M.PredictedGain(actor,r,"sanity",fresh or 1) or 0)<Cooking.CALMS then return false end
@@ -96,27 +97,27 @@ local function selfAccept(actor,stat,deficit,menu,dish,least,calms)
 end
 
 -- Her menu dishes in order; with no menu, the cheapest dish that helps.
-function Cooking.SelfRequests(actor,stat,deficit)
+function Cooking.SelfRequests(actor,stat,deficit,h)
     local menu=Cooking.Menu()
     if not menu then
-        local requests={{accept=selfAccept(actor,stat,deficit)}}
+        local requests={{accept=selfAccept(actor,stat,deficit,h)}}
         -- With her mind at zero she refused the potato tornado for giving 15
         -- and stewed the potatoes, four to a pot, into plain ratatouille (SV1,
         -- spring day 266). The better dish is still tried first.
         if stat=="sanity" then
-            requests[2]={accept=selfAccept(actor,stat,deficit,nil,nil,Cooking.CALMS)}
+            requests[2]={accept=selfAccept(actor,stat,deficit,h,nil,nil,Cooking.CALMS)}
         elseif stat=="hunger" then
             local mind=actor.components.sanity
             if mind and mind.GetPercentWithPenalty and mind:GetPercentWithPenalty()<.85
                 and not (mind.IsLunacyMode and mind:IsLunacyMode()) then
-                table.insert(requests,1,{accept=selfAccept(actor,stat,deficit,nil,nil,nil,true)})
+                table.insert(requests,1,{accept=selfAccept(actor,stat,deficit,h,nil,nil,nil,true)})
             end
         end
         return requests
     end
     local allowed,requests=set(menu),{}
     for _,dish in ipairs(menu) do
-        requests[#requests+1]={dish=dish,accept=selfAccept(actor,stat,deficit,allowed,dish)}
+        requests[#requests+1]={dish=dish,accept=selfAccept(actor,stat,deficit,h,allowed,dish)}
     end
     return requests
 end
@@ -164,8 +165,9 @@ local function sourceRank(source)
     return p=="saltbox" and 1 or p=="icebox" and 2 or 3
 end
 
--- Pick the oldest units across boxes before grouping visits. For the
--- player's order use units already fetched first, even if a stack merged.
+-- Start with the oldest food. Once a withdrawal really added this
+-- ingredient, count eligible carried units first for the rest of the job.
+-- A merge with fresh fruit can leave the same box oldest on every visit.
 local function sources(h,job,id,total,visit)
     local stacks={}
     h:eachStock(function(item,carried)
@@ -176,8 +178,9 @@ local function sources(h,job,id,total,visit)
         stacks[#stacks+1]={item=item,carried=carried,fresh=Solver.Fresh(item),
             rank=carried and 0 or sourceRank(box),count=stack and stack:StackSize() or 1}
     end,true)
+    local packed=job.intent=="order" or job.fetched and job.fetched[id]
     table.sort(stacks,function(a,b)
-        if job.intent=="order" and a.carried~=b.carried then return a.carried end
+        if packed and a.carried~=b.carried then return a.carried end
         if a.fresh~=b.fresh then return a.fresh<b.fresh end
         if a.rank~=b.rank then return a.rank<b.rank end
         return (a.item.GUID or 0)<(b.item.GUID or 0)
@@ -204,7 +207,10 @@ local function withdraw(h,job,valid,step)
         if (remaining[id] or 0)>0 then
             local take=math.min(remaining[id],row.n)
             remaining[id]=remaining[id]-take
-            requests[#requests+1]={item=row.item,id=id,quantity=function()
+            requests[#requests+1]={item=row.item,id=id,after=function()
+                job.fetched=job.fetched or {}
+                job.fetched[id]=true
+            end,quantity=function()
                 if not Ingredients.Eligible(h,row.item,false,job.skip)
                     or Ingredients.Available(h,id,job.skip,job)<(job.total[id] or 0) then return 0 end
                 local _,now=inv:Has(id,1)
@@ -213,7 +219,7 @@ local function withdraw(h,job,valid,step)
         end
     end
     if #requests==0 then return false end
-    return Transfer.WithdrawMany(h,step.entity,requests,valid)
+    return Transfer.WithdrawMany(h,step.entity,requests,valid,true)
 end
 
 -- The finished dish's freshness, as the vanilla stewer sets it.
@@ -279,7 +285,7 @@ local function fill(h,job,valid,p)
             Kitchen.Started(h,receipt,pot,p.batch)
             print(string.format("[Wickerbot] COOK %s %s <- %s",job.intent,tostring(pot.components.stewer.product),table.concat(p.batch,"+")))
             return true
-        end,available,job.label or "COOK")
+        end,available,job.label or "COOK",true)
     end
     return false
 end
@@ -296,11 +302,19 @@ function Cooking.Run(h,job,valid)
     local pending=false
     for _,p in ipairs(job.pots) do if not p.done then pending=true;break end end
     if not pending then return false end
-    local step,status=require("robot/kitchen").Start(h,job,sources)
+    local step,status,slots=require("robot/kitchen").Start(h,job,sources)
     if status=="budget" then return "continue" end
     if step and step.kind=="fetch" then return withdraw(h,job,valid,step) end
     if step and step.kind=="fill" then return fill(h,job,valid,step.batch) end
-    if status=="unavailable" and job.intent=="order" and h.deposit and h:freeSlots()==0 then
+    if h.deposit and status=="full" then
+        local acted=h:deposit(job)
+        -- When storage is inaccessible, set down spare gear only for a
+        -- live recovery meal. Recheck its need and the real free slots.
+        if not acted and job.intent=="sanity" then
+            acted=require("wicker_storage").ShedGear(h,valid,job.intent,slots,nil,job.total)
+        end
+        return acted,"full"
+    elseif h.deposit and status=="unavailable" and job.intent=="order" and h:freeSlots()==0 then
         return h:deposit()
     end
     return nil
@@ -317,15 +331,18 @@ local function ownMeal(h,stat,preview)
     local wait,ready=nil,{}
     for _,pot in ipairs(h.nearby or {}) do
         local row=receipts()[tostring(pot.GUID)]
-        local st=row and SELF[row.intent] and pot:IsValid() and pot.components.stewer
-        if st and st.product==row.product and Oracle.IsCooker(actor,pot) and h:available(pot)
+        local st=row and pot:IsValid() and pot.components.stewer
+        -- A finished advance batch is already a meal. Waiting for a shared
+        -- batch, or taking an order or travel ration, is a different matter.
+        local usable=st and (SELF[row.intent] or row.intent=="team" and not row.orderId and st:IsDone())
+        if usable and st.product==row.product and Oracle.IsCooker(actor,pot) and h:available(pot)
             and not pot.components.container:IsOpenedByOthers(actor) then
             local recipe=require("cooking").GetRecipe(pot.prefab,st.product)
-            local helps=(M.PredictedGain(actor,recipe,stat,1) or 0)>0
+            local helps=(M.PredictedGain(actor,recipe,stat,1,h) or 0)>0
             if helps and st:IsDone() and h:canReceive(st.product) then
                 if preview then return true end
                 ready[#ready+1]={pot=pot,dish=st.product,receipt=row,
-                    gain=M.PredictedGain(actor,recipe,stat,1),fresh=1}
+                    gain=M.PredictedGain(actor,recipe,stat,1,h),fresh=1}
             elseif helps and st:IsCooking() then
                 wait=math.min(wait or math.huge,st:GetTimeToCook())
             end
@@ -363,7 +380,7 @@ local function nextDish(h,stat,deficit,seconds,context,alternatives)
     local pots=Cooking.FreePots(h)
     if #pots==0 and (not alternatives or #alternatives==0) then return nil,h.mealAnyPot and "no free crock pot" or nil end
     local rows,left=Solver.Pantry(h)
-    local requests=Cooking.SelfRequests(actor,stat,deficit)
+    local requests=Cooking.SelfRequests(actor,stat,deficit,h)
     -- Prefer substantial healing, then accept a smaller positive gain
     -- before spending a gland. Keep the player's menu restrictions.
     if stat=="health" and not Cooking.Menu() and deficit>1 then
@@ -421,10 +438,22 @@ function Cooking.SelfMeal(h,stat,deficit,healGoal,alternatives)
         return h.cookJob==job and Cooking.Menu()==job.menu and
             (healGoal and actor.components.health.currenthealth<healGoal or not healGoal and M.NeedsFood(actor,h)==job.stat)
     end
-    if job and job.intent==stat and job.stat==stat then
-        -- A finished job is dropped; its pot is followed through her receipts.
-        if Cooking.Run(h,job,valid) then return true end
+    -- A dark path is not an inventory change. Keep a partial batch until
+    -- the next safe attempt, with the same live guards as a new withdrawal.
+    local function advance()
+        job.waitingLight=nil
+        local acting,blocked=Cooking.Run(h,job,valid)
+        if acting then return true end
+        if blocked=="dark_route" and job.fetched and valid()
+            and actor.components.hunger:GetPercent()>=Hunger.URGENT then
+            job.waitingLight=true
+            return false,"waiting for light in the kitchen",5,"meal_pot"
+        end
         h.cookJob=nil
+    end
+    if job and job.intent==stat and job.stat==stat then
+        local acted,why,delay,signal=advance()
+        if acted~=nil then return acted,why,delay,signal end
     elseif job and SELF[job.intent] then h.cookJob=nil end
     local context=h.context
     local exchange=owner() and owner().exchange
@@ -480,8 +509,8 @@ function Cooking.SelfMeal(h,stat,deficit,healGoal,alternatives)
     if not batch then return batch,why,delay,signal end
     job=Job.New(stat,{pots={batch},total=Solver.Need(batch.batch)},{stat=stat,menu=Cooking.Menu(),label="COOK"})
     h.cookJob=job
-    if Cooking.Run(h,job,valid) then return true end
-    h.cookJob=nil
+    local acted,reason,secondsToWait,wake=advance()
+    if acted~=nil then return acted,reason,secondsToWait,wake end
     return false,"食材有变，重新规划 / Ingredients changed; planning again",.5,"meal_pot"
 end
 
@@ -566,6 +595,21 @@ function Cooking.Ration(h,ration)
     requests[#requests+1]={accept=lasts}
     local round,status=Solver.Round(rows,left,pots,requests,h,h.origin or
         {source="survival",reason="ration",exit="edible at destination"},1)
+    -- The supply planner compares this exact round to a withdrawal. Starting
+    -- the search again after it wins can spend the next frame on the same
+    -- preview forever. Only this decision may start it, with live checks.
+    local observed,previous=GetTime(),h.cookJob
+    local function start(needed)
+        if GetTime()~=observed or h.cookJob~=previous or not needed() or not free(h,round.pots[1].pot) then
+            return false,"ration plan changed",.5,"meal_pot"
+        end
+        ration.needed=needed
+        job=Job.New("ration",round,{skip=skip,keepOne=cargo and cargo.item,label="COOK_RATION"})
+        h.cookJob=job
+        if Cooking.Run(h,job,valid) then return true end
+        h.cookJob=nil
+        return false,"食材有变，重新规划 / Ingredients changed; planning again",.5,"meal_pot"
+    end
     if ration.preview then
         if not round then return nil,status end
         local b=round.pots[1]
@@ -574,20 +618,13 @@ function Cooking.Ration(h,ration)
             for _,r in ipairs(b.outcomes) do
                 gain=math.min(gain,M.PredictedGain(actor,r,"hunger",1)*(r.stacksize or 1)-rawHunger(b.batch))
             end
-            return {pot=b.pot,batch=b,gain=gain,seconds=cookSeconds(b.pot,b.outcomes)}
+            return {pot=b.pot,batch=b,gain=gain,seconds=cookSeconds(b.pot,b.outcomes),start=start}
         end
         return
     end
     if status=="pending" then return "continue" end
     if status then return false,"检查配方 / Checking recipes",2,"meal_pot" end
-    if round.pots[1] then
-        job=Job.New("ration",round,{skip=skip,keepOne=cargo and cargo.item,label="COOK_RATION"})
-        h.cookJob=job
-        local result=Cooking.Run(h,job,valid)
-        if result then return true end
-        h.cookJob=nil
-        return false,"食材有变，重新规划 / Ingredients changed; planning again",.5,"meal_pot"
-    end
+    if round.pots[1] then return start(ration.needed) end
     return false,"no lasting four-ingredient meal",15,"meal_pot"
 end
 
@@ -655,22 +692,70 @@ Cooking.AHEAD_GAIN=25  -- hunger a dish must add over eating its parts
 -- cooked twice in a week because of it.
 local function aheadFree(h,s)
     return s.home and (not s.need or s.need=="hunger" and not s.foodUrgent) and not s.danger and not s.hounds and not s.raid and not s.playerOrder
-        and not s.moveOrder and not s.hearthDeadline and TheWorld.state.isday
+        and not s.moveOrder and not s.hearthDeadline and not s.thermalDeadline
+        and (TheWorld.state.isday or TheWorld.state.isdusk and (s.untilDark or 0)>require("wicker_foraging").DUSK_MARGIN)
         and (h:counts().preparedfood or 0)<Cooking.AHEAD
+end
+
+-- Compare each usable stack with what she can eat before the next
+-- loss of nutrition. A half-fresh stack can still go into a pot.
+-- Reuse the household's measured burn and the holder's rate.
+-- This is only a scheduling estimate. The pot rechecks every ingredient.
+local function foodAtRisk(h)
+    local burn=h.strategyBurn
+    if not burn then return false end
+    local now=GetTime()
+    if h.nextFoodCheck and now<h.nextFoodCheck then return h.foodAtRisk end
+    h.nextFoodCheck=now+TUNING.SEG_TIME
+    local rate=require("wicker_perish").PerishRate
+    local risk={}
+    h:eachStock(function(item,carried)
+        local c=item.components
+        local p=c.perishable
+        if not p or not p.perishtime or not c.stackable or not c.edible or p:GetPercent()<=TUNING.PERISH_STALE
+            or not Ingredients.Eligible(h,item,carried) or not M.SafeFood(h.actor,item) then return end
+        local unit=c.edible:GetHunger(h.actor)
+        local value=unit*c.stackable:StackSize()
+        if value<=Cooking.AHEAD_GAIN then return end
+        local holder=c.inventoryitem.owner
+        local drain=rate(h.actor,item,holder)
+        if drain<=0 then return end
+        local fraction=p:GetPercent()
+        local limit=fraction>TUNING.PERISH_FRESH and TUNING.PERISH_FRESH or TUNING.PERISH_STALE
+        local left=(fraction-limit)*p.perishtime/drain
+        if value-burn*left/TUNING.TOTAL_DAY_TIME>=Cooking.AHEAD_GAIN then risk[item.prefab]=unit end
+    end,true)
+    h.foodAtRisk=next(risk) and risk or nil
+    return h.foodAtRisk
 end
 
 function Cooking.AheadDue(h,s)
     local job=h.cookJob
+    -- A personal hunger batch has one pot. Once fed elsewhere or the
+    -- ingredients are in the pot, only the native receipt remains relevant.
+    if job and (job.intent=="hunger" and (job.pots[1].done
+        or h.actor.components.hunger:GetPercent()>=Hunger.TOPUP)
+        or job.waitingLight and (s.need~=job.stat or s.foodUrgent or s.danger or s.hounds
+            or s.raid or s.flingomatic or s.playerOrder or s.moveOrder)) then
+        h.cookJob,job=nil,nil
+    end
     if job and job.intent~="team" then return false end
     if not aheadFree(h,s) or GetTime()<(h.cookAheadAt or 0) then return false end
-    return job~=nil or #Cooking.FreePots(h)>0
+    if not job and #Cooking.FreePots(h)==0 then
+        -- The last free pot now holds our finished dish. Collecting it
+        -- is the next step in preserving the rest of the harvest.
+        if s.kitchen then s.foodAtRisk=foodAtRisk(h) end
+        return false
+    end
+    s.foodAtRisk=foodAtRisk(h)
+    return true
 end
 
 local function aheadRequests(h,rows)
     local actor=h.actor
     local requests={}
     for i,request in ipairs(Cooking.SelfRequests(actor,"hunger",Cooking.AHEAD_GAIN)) do
-        requests[i]={dish=request.dish,accept=function(outcomes,names,cost,fresh)
+        requests[i]={dish=request.dish,surplus=h.foodAtRisk,preferFit=true,accept=function(outcomes,names,cost,fresh)
             if not request.accept(outcomes,names,cost,fresh) then return false end
             local raw=0
             for _,name in ipairs(names) do
@@ -700,9 +785,15 @@ function Cooking.WorkAhead(h,s)
     local rows,left=Solver.Pantry(h)
     local round,status=Solver.Round(rows,left,pots,aheadRequests(h,rows),h,
         {source="local",reason="cook ahead",exit="dish in the ice box"},1)
-    if status then
+    -- Only a partial search can progress on the next frame. A finished
+    -- search with no executable round must yield to other household work.
+    if status=="pending" then
         if h.wakeForDecision then h.wakeForDecision() end
         return "continue"
+    end
+    if not round then
+        h.cookAheadAt=GetTime()+20
+        return false,status or "batch unavailable",20,"meal_pot"
     end
     if not round.pots[1] then
         h.cookAheadAt=GetTime()+60
@@ -710,9 +801,11 @@ function Cooking.WorkAhead(h,s)
     end
     job=Job.New("team",{pots={round.pots[1]},total=Solver.Copy(round.pots[1].need)},{label="COOK_AHEAD"})
     h.cookJob=job
-    if Cooking.Run(h,job,valid) then return true end
+    local acted,blocked=Cooking.Run(h,job,valid)
+    if acted then return true end
     h.cookJob=nil
     h.cookAheadAt=GetTime()+20
+    if blocked=="full" then return false,"no room for this batch",20,"storage" end
     return false,"ingredients changed",20,"meal_pot"
 end
 
@@ -726,7 +819,16 @@ function Cooking.StoneGap(h,stat)
     if #pots==0 then return 0 end
     local rows,left=Solver.Pantry(h)
     local hunger=h.actor.components.hunger
-    local requests=Cooking.SelfRequests(h.actor,stat or "hunger",stat and math.max(1,.75*hunger.max-hunger.current) or hunger.max*.5)
+    -- This asks whether *any* dish can use the fruit. Choosing a dish
+    -- in menu order belongs to the meal planner, not every frame of
+    -- walking to a stone fruit pile. All self requests use the same bill.
+    local requests=Cooking.SelfRequests(h.actor,stat or "hunger",stat and math.max(1,.75*hunger.max-hunger.current) or hunger.max*.5,h)
+    local function possible(outcomes,names,cost)
+        for _,request in ipairs(requests) do
+            if request.accept(outcomes,names,cost) then return true end
+        end
+        return false
+    end
     local base=rows[raw]
     local cache=h.stoneGap
     for extra=0,4 do
@@ -741,11 +843,9 @@ function Cooking.StoneGap(h,stat)
         for _,pot in ipairs(pots) do
             if not checked[pot.prefab] then
                 checked[pot.prefab]=true
-                for _,request in ipairs(requests) do
-                    local names,state=Solver.Batch(r,l,pot.prefab,request)
-                    if state=="pending" then return cache or 0 end
-                    if names then h.stoneGap=extra;return extra end
-                end
+                local names,state=Solver.Batch(r,l,pot.prefab,{accept=possible})
+                if state=="pending" then return cache or 0 end
+                if names then h.stoneGap=extra;return extra end
             end
         end
     end

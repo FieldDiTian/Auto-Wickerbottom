@@ -77,6 +77,21 @@ local function portions(tree,h,s,alternatives,deficit,canCook,stat)
     end
 end
 
+-- Only consider bills the recipe and pantry checks have already accepted.
+-- A trade still needs its own plan and cannot promise its output yet.
+function Nutrition.BlockedBatch(world,batches,carried)
+    local best,least
+    for _,batch in ipairs(batches) do
+        if batch.exchange==0 then
+            local fetch={}
+            for id,n in pairs(batch.need) do fetch[id]=math.max(0,n-(carried[id] or 0)) end
+            local gap=require("robot/kitchen").PackGap(world,fetch)
+            if gap>0 and (not least or gap<least) then best,least=batch,gap end
+        end
+    end
+    return best
+end
+
 function Nutrition.Plan(h,s,stat,rows,left,pots,requests,seconds,prepare,cookSeconds,alternatives,deficit)
     local solver=require("wicker_cook_solver")
     local owner=TheWorld and TheWorld.components and TheWorld.components.wicker_survivor
@@ -122,8 +137,11 @@ function Nutrition.Plan(h,s,stat,rows,left,pots,requests,seconds,prepare,cookSec
     for _,request in ipairs(requests) do
         for _,projection in ipairs(projections) do
             local count=projection.eggs
-            local projected=solver.Copy(rows)
-            if count>0 then projected.bird_egg=rows.bird_egg or {name="bird_egg",fresh=1,worth=9} end
+            if not projection.search then
+                local projected=solver.Copy(rows)
+                if count>0 then projected.bird_egg=rows.bird_egg or {name="bird_egg",fresh=1,worth=9} end
+                projection.search=solver.MenuSearch(projected,projection.stock)
+            end
             -- One personal meal consumes one bill. Compare the cheapest
             -- legal bill for each pot and payment, not the Cartesian product
             -- of every accepted mix and every stove. Multi-pot orders use
@@ -132,11 +150,13 @@ function Nutrition.Plan(h,s,stat,rows,left,pots,requests,seconds,prepare,cookSec
                 local req=count==0 and prepare(request,pot,rows) or request
                 local travel=math.sqrt(h.actor:GetDistanceSqToInst(pot))/math.max(1,s.speed)
                 local function accepts(outcomes,names,price)
-                    local extra=math.max(0,(solver.Need(names).bird_egg or 0)-(left.bird_egg or 0))
+                    local eggs=0
+                    for _,name in ipairs(names) do if name=="bird_egg" then eggs=eggs+1 end end
+                    local extra=math.max(0,eggs-(left.bird_egg or 0))
                     return extra==count and cookSeconds(pot,outcomes)+travel+extra*5+(request.dish and 10 or 0)<seconds
                         and req.accept(outcomes,names,price)
                 end
-                local names,price,outcomes=solver.Batch(projected,projection.stock,pot.prefab,
+                local names,price,outcomes=projection.search(pot.prefab,
                     {pins=req.pins,accept=accepts})
                 if price=="pending" then return nil,nil,"budget" end
                 local key=names and pot.GUID.."/"..table.concat(names,"/")
@@ -188,6 +208,10 @@ function Nutrition.Plan(h,s,stat,rows,left,pots,requests,seconds,prepare,cookSec
             return nil,chosen.portion,"serving"
         end
         report.parentSearch=outer.search
+    end
+    if plan.status=="unavailable" and stat=="sanity" and alternatives and #alternatives==0 then
+        local pending=Nutrition.BlockedBatch(s.world,batches,carried)
+        if pending then return pending,nil,"full" end
     end
     if plan.status~="found" then return nil,nil,plan.status end
     h.proposal=report

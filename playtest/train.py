@@ -22,6 +22,7 @@ import time
 from urllib.parse import quote
 from urllib.request import urlopen
 
+import sv_auto
 import behavior_audit
 from behavior_rules import FAULTS
 from training_stats import summarize, world_report
@@ -249,6 +250,7 @@ def episode(run, name, binary, opts, stopping, startup):
     if fresh:
         check_baseline(base)
     snapshots = {}
+    digests = {}
     for shard in SHARDS:
         dest = root / CLUSTER / shard / "save"
         shutil.copytree(source / shard / "save", dest,
@@ -264,9 +266,10 @@ def episode(run, name, binary, opts, stopping, startup):
         if sid != WORLDS[base]["shards"][shard]["session"]:
             raise ValueError(f"Unexpected {shard} session {sid}")
         validate_snapshot(dest, sid, gen)
+        snapshot = dest/"session"/sid/gen
+        digest = hashlib.sha256(snapshot.read_bytes()+snapshot.with_suffix(".meta").read_bytes()).hexdigest()
+        digests[shard] = digest
         if replay and (fresh or original_handover(base, replay)):
-            snapshot = dest/"session"/sid/gen
-            digest = hashlib.sha256(snapshot.read_bytes()+snapshot.with_suffix(".meta").read_bytes()).hexdigest()
             if digest != replay["snapshots"][shard]["digest"]:
                 raise ValueError("Start differs from the pinned pre-death snapshot")
             if not fresh:
@@ -353,8 +356,8 @@ def episode(run, name, binary, opts, stopping, startup):
                 if existing_home:
                     command(proc, "WICKER_EXISTING_HOME = true")
                 command(proc, "WICKER_SV_TEMPLATE = " + str(bool(opts.solo or replay and fresh)).lower())
-                send_script(proc, (ASSETS / "sv_home.lua").read_text())
-            send_script(proc, (ASSETS / "observe.lua").read_text())
+                send_script(proc, (run / "sv_home.lua").read_text())
+            send_script(proc, (run / "observe.lua").read_text())
             if opts.approve:
                 send_script(proc, (ASSETS / "holder.lua").read_text())
                 wait_for(proc, logs[shard], r"^\[[\d:]+\]: \[Training\] HOLDER ", 20)
@@ -460,7 +463,7 @@ def episode(run, name, binary, opts, stopping, startup):
         initial, final = first[shard], latest[shard]
         sim = final["sim"] - initial["sim"]
         wall = final["observed_monotonic"] - initial["observed_monotonic"]
-        result[shard] = dict(session=sid, loaded=before, saved=after, first=initial, last=final,
+        result[shard] = dict(session=sid, loaded=before, digest=digests[shard], saved=after, first=initial, last=final,
                              simulated_seconds=sim, real_seconds=wall, effective_speed=sim/wall if wall > 0 else None)
     write_json(root / "result.json", result)
     if not opts.trial and not stopping() and world_report(root)[0]["last_resident"] == "alive":
@@ -495,9 +498,10 @@ def worker(run, names, opts):
 
     completed, errors, active, stopped = [], {}, set(), []
     behavior = None
+    scores = {}
 
     def report(state):
-        write_json(run / "status.json", dict(state=state, active=sorted(active), completed=completed,
+        write_json(run / "status.json", dict(state=state, active=sorted(active), completed=completed, scores=scores,
                    errors=errors, parallel=opts.parallel, parallel_loads=restore_slots(opts),
                    speed=opts.speed, days=opts.days, minutes=opts.minutes,
                    trial=opts.trial, keep_world=opts.keep_world, until_death=opts.until_death,
@@ -519,6 +523,9 @@ def worker(run, names, opts):
             if any(mode for _, mode in getattr(opts, "instances", {}).values()):
                 shutil.copyfile((opts.repeat or ASSETS) / "fault.lua", run / "fault.lua")
             (app / "Contents/mods/autonomous_wickerbottom").symlink_to((run / "mod").resolve())
+            # Keep the same observation rules across queued worlds and both shards.
+            for observer in ("observe.lua", "sv_home.lua"):
+                shutil.copyfile(ASSETS / observer, run / observer)
             # The servers load this frozen copy; acceptance.py rehashes it.
             write_json(run / "code.json", dict(mod_tree_sha256=mod_tree_hash(run / "mod"),
                                                acceptance=sorted(set(names) & set(SETS["acceptance"])),
@@ -551,9 +558,11 @@ def worker(run, names, opts):
                     except Exception as exc:
                         errors[name] = str(exc)
                     submit()
+                    scores[name] = sv_auto.finish(run, name, opts, name in completed and not stopping())
                     report("training")
         behavior = record_behavior(run, names)
         metrics = summarize(run)
+        metrics["scores"] = scores
         write_json(run / "stability.json", metrics)
         incidents = any(world["deaths"] or world["world_reset"] or world["last_resident"] in ("ghost", "dead")
                         for world in metrics["worlds"].values())
@@ -655,7 +664,9 @@ def main():
         run = opts.run or runs / json.loads(active.read_text())
         metrics = summarize(run)
         if (run / "status.json").is_file():
-            behavior = json.loads((run / "status.json").read_text()).get("behavior")
+            status = json.loads((run / "status.json").read_text())
+            metrics["scores"] = status.get("scores", {})
+            behavior = status.get("behavior")
             if behavior:
                 metrics["behavior"] = behavior
         print(json.dumps(metrics, ensure_ascii=False, indent=2))
@@ -686,6 +697,7 @@ def main():
             for field in ("active", "completed", "stopped"):
                 status[field] = [n for n in status.get(field, []) if n == name]
             status["replicas"] = {name: status["replicas"][name]}
+            status["scores"] = {name: status["scores"][name]} if name in status.get("scores", {}) else {}
             status["errors"] = {k:v for k,v in status.get("errors", {}).items() if k in (name,"worker")}
             behavior = status.pop("behavior", None)
             if behavior:

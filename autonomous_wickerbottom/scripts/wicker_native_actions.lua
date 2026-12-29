@@ -30,11 +30,31 @@ local function block(self,target,check,why)
         or {said=type(why)=="string" and why or nil,seconds=untilTime and math.max(0,untilTime-GetTime()) or nil})
 end
 
+-- A lamp that must stay in reserve cannot unlock this trip. The
+-- actuator rechecks with the latest observation while the leg is live.
+local function workAccess(h,target,point,slot,departure)
+    local reserve=false
+    if h.needsCover then
+        local owner=TheWorld.components.wicker_survivor
+        local task=owner and owner.machine and owner.machine.current
+        local tasks=require("robot/tasks")
+        if tasks.ReserveLight(h,task) and not tasks.Flag(task.id,"survivalSupplies") then
+            local dest=target and target:GetPosition() or point
+            reserve=dest and h.actor:GetPosition():DistSq(dest)>4
+        end
+    end
+    return Dark.WorkAccess(h.actor,target,point,slot,departure or reserve,h,reserve)
+end
+
 -- Check the approach to the entire plant care cycle and to chests. Only
 -- EQUIP completes here. The original action must be selected again.
-local function litApproach(h,target,valid,label,access,point)
+local function litApproach(h,target,valid,label,access,point,shorter)
     local safe,lamp=access()
     if safe then return true end
+    if shorter then
+        local leg=shorter()
+        if leg and workAccess(h,nil,leg,nil,true) then return true,nil,leg end
+    end
     Reasons.Block("dark_route",target,{lamp=lamp or nil,step=label})
     if not lamp then return false,false end
     return false,require("wicker_light_control").Equip(h,lamp,target,point,function()
@@ -42,6 +62,14 @@ local function litApproach(h,target,valid,label,access,point)
         local _,needed=access()
         return needed==lamp
     end,"EQUIP_FOR_DARK_ROUTE")
+end
+
+-- Prefer progress under the current light. A lamp change is a separate
+-- native action, so the worker must plan its next walk from fresh facts.
+function Actions.LitWalk(h,point,valid,shorter)
+    local function access() return workAccess(h,nil,point,nil,true) end
+    local ready,equipped,leg=litApproach(h,nil,valid,"WALKTO",access,point,shorter)
+    return ready and (leg or point),equipped
 end
 
 function Actions:action(target, wanted, item, valid, settled, label,bank,onDispatch)
@@ -54,7 +82,7 @@ function Actions:action(target, wanted, item, valid, settled, label,bank,onDispa
                 and require("wicker_crop_group").Ready(target,nil,self.actor) and (not original or original())
         end
     end
-    if not self:available(target) then block(self,target,"retry_backoff"); return false end
+    if not self:available(target,label) then block(self,target,"retry_backoff"); return false end
     if valid then
         Reasons.Hear()
         local ok,why=valid()
@@ -62,9 +90,11 @@ function Actions:action(target, wanted, item, valid, settled, label,bank,onDispa
     end
     local cropWork=wanted==ACTIONS.PICK or wanted==ACTIONS.HARVEST or wanted==ACTIONS.FERTILIZE
         or wanted==ACTIONS.PLANTSOIL or wanted==ACTIONS.INTERACT_WITH
-    if (cropWork or wanted==ACTIONS.PICKUP and not Dark.Portable[target.prefab])
+    local flinger=target.prefab=="firesuppressor" and (wanted==ACTIONS.TURNON or wanted==ACTIONS.TURNOFF
+        or wanted==ACTIONS.ADDFUEL or wanted==ACTIONS.ADDWETFUEL)
+    if (flinger or cropWork or wanted==ACTIONS.PICKUP and not Dark.Portable[target.prefab])
         and (TheWorld.state.isnight or TheWorld.state.isdusk) and not TheWorld:HasTag("cave") then
-        local function access() return Dark.WorkAccess(self.actor,target,nil,nil,nil,self) end
+        local function access() return workAccess(self,target,nil,nil,flinger) end
         local ready,acted=litApproach(self,target,valid,label,access)
         if not ready then return acted end
         local needed=valid
@@ -147,20 +177,24 @@ function Actions:inventoryAction(item, wanted, valid, label)
             if swapped(self.actor,item) then return Reasons.Say("changed_too_often",{item=item}) end
             local worn=self.actor.components.inventory:GetEquippedItem(item.components.equippable.equipslot)
             if Dark.NeedsEquippedLight(self.actor,worn,item) and
-                not (label=="EQUIP_RAIN_GEAR" and Dark.AtRainRefuge(self.actor)) then return Reasons.Say("needs_worn_light",{worn=worn,item=item}) end
+                not (label=="EQUIP_RAIN_GEAR" and Rain.CanRetireLight(self.actor)) then return Reasons.Say("needs_worn_light",{worn=worn,item=item}) end
             local machine=TheWorld.components.wicker_survivor.machine
             if not (machine and machine.current and machine.current.tier==5) then
                 if Rain.KeepCover(self.actor,worn,item) then return Reasons.Say("keep_rain_cover",{worn=worn,item=item}) end
                 local head=self.actor.components.inventory:GetEquippedItem(EQUIPSLOTS.HEAD)
                 if (item.components.tool or item.components.farmtiller or item:HasTag("wateringcan")) and worn and (worn.prefab=="umbrella" or worn.prefab=="grass_umbrella")
-                    and not (head and head.prefab=="eyebrellahat") and require("wicker_climate").NeedsCover(self,worn) then return Reasons.Say("keep_weather_cover",{worn=worn,item=item}) end
+                    and not (head and head.prefab=="eyebrellahat") then
+                    local climate=require("wicker_climate")
+                    if climate.NeedsCover(self,worn) and not climate.ToolWindow(self,worn,item,machine) then
+                        return Reasons.Say("keep_weather_cover",{worn=worn,item=item})
+                    end
+                end
             end
         end
         return true
     end
     Reasons.Hear()
     if not allowed() then block(self,item,"precondition"); return false end
-    if wanted==ACTIONS.EQUIP and GetTime then item._wickerEquippedAt=GetTime() end
     local picker = self.actor.components.playeractionpicker
     local action = self.findAction(picker:GetInventoryActions(item, false), wanted)
         or self.findAction(picker:GetInventoryActions(item, true), wanted)
@@ -184,7 +218,7 @@ function Actions:inventoryAction(item, wanted, valid, label)
     return true
 end
 
-function Actions:point(pt, item, wanted, valid, settled, label)
+function Actions:point(pt, item, wanted, valid, settled, label, wholeStack)
     Reasons.Hear()
     if valid and not valid() then block(self,wanted.id,"precondition"); return false end
     -- A directed drop can walk to a distant pile just like a chest
@@ -194,7 +228,7 @@ function Actions:point(pt, item, wanted, valid, settled, label)
         local function access()
             local eq=item and item.components.equippable
             local slot=eq and eq:IsEquipped() and eq.equipslot or nil
-            local safe,lamp=Dark.WorkAccess(self.actor,nil,pt,slot,nil,self)
+            local safe,lamp=workAccess(self,nil,pt,slot)
             if lamp~=item then return safe,lamp end
             return safe
         end
@@ -213,6 +247,7 @@ function Actions:point(pt, item, wanted, valid, settled, label)
     local action = self.findAction(picker:GetPointActions(pt, item, true), wanted)
         or self.findAction(picker:GetPointActions(pt, item, false), wanted)
     if not action then Reasons.Block("game_offers_no_action",item,{action=wanted.id,x=pt.x,z=pt.z}); return false end
+    if wholeStack and wanted==ACTIONS.DROP then action.options.wholestack=true end
     keepStockValidity(action,valid)
     local function failed() self.pointRetry[key] = GetTime() + 15 end
     action:AddFailAction(function() if not action.wickerCancelled then failed() end end)
@@ -226,7 +261,7 @@ function Actions:point(pt, item, wanted, valid, settled, label)
     return true
 end
 
-function Actions:work(target, wanted, toolname, valid, lootOrder)
+function Actions:work(target, wanted, toolname, valid, lootOrder, roundTrip)
     local function workable()
         local w = target:IsValid() and target.components.workable
         return w and w:CanBeWorked() and w:GetWorkAction() == wanted
@@ -242,9 +277,9 @@ function Actions:work(target, wanted, toolname, valid, lootOrder)
     local inv=self.actor.components.inventory
     local hand=inv:GetEquippedItem(EQUIPSLOTS.HANDS)
     local tool,held,ground,blocked=Knowledge.FindTool(self,wanted,target)
-    -- Tidying put the pickaxe back on its pile the second she had fetched it,
-    -- 68 times in 40 days, and the stone fruit stayed shut (E05).
-    if wanted.id then
+    -- A tool still to be made has no identity yet. For a ground
+    -- pickup retain the actual copy only after the inventory changes.
+    if wanted.id and not ground then
         self.toolLease=self.toolLease or {}
         self.toolLease[wanted.id]=GetTime()+30
     end
@@ -259,11 +294,11 @@ function Actions:work(target, wanted, toolname, valid, lootOrder)
     end
     local machine=TheWorld.components.wicker_survivor.machine
     if machine and machine.current and (held or tool==hand) then
-        self.workTool={item=tool,target=target,task=machine.current,action=wanted,valid=valid}
+        self.workTool={item=tool,target=target,task=machine.current,action=wanted,valid=valid,roundTrip=roundTrip}
     end
     if tool~=hand then
         local function stillChosen() return allowed() and Knowledge.FindTool(self,wanted,target)==tool end
-        if ground then return self:pickup(tool,stillChosen,nil,"GET_TOOL") end
+        if ground then return self:pickup(tool,stillChosen,nil,"GET_TOOL",true) end
         if held then return self:inventoryAction(tool,ACTIONS.EQUIP,stillChosen) end
         local _,already=inv:Has(tool.prefab,1)
         return self:fetch(tool.prefab,already+1,stillChosen,function(v) return v==tool end)
@@ -323,9 +358,10 @@ function Actions:craft(name,neededFor)
     return Knowledge.Craft(self,name,nil,neededFor)
 end
 
-function Actions:walkOut(gate, point, valid)
+function Actions:walkOut(gate, point, valid, label)
     if not self:available(gate) or not TheWorld.Map:IsPassableAtPoint(point:Get()) then return false end
     local action=BufferedAction(self.actor,nil,ACTIONS.WALKTO,nil,point)
+    action.wickerStep=label
     action.validfn=function()
         if not gate:IsValid() then return Reasons.Say("target_gone") end
         return not valid or valid() or Reasons.Else("no_longer_wanted",{beside=gate,x=point.x,z=point.z})
@@ -340,7 +376,7 @@ function Actions:homeward(home,submit)
     local map=TheWorld.Map
     local Nav=require("wicker_land_navigation")
     local night=TheWorld.state.isnight and not submit
-    local blocked
+    local blocked,leg
     -- Pots, chests and the fire often ring the hearth: step past them.
     for _,radius in ipairs({3.5,5,6.5,10,14,18}) do
         for _,offset in ipairs({0,1,-1,2,-2,3,-3,4}) do
@@ -357,23 +393,26 @@ function Actions:homeward(home,submit)
                     send(BufferedAction(self.actor,nil,ACTIONS.WALKTO,nil,p))
                     return true
                 end
+                -- WorkAccess budgets a round trip. A shorter torch may still
+                -- get her home via a different approach. Keep the first
+                -- verified leg while looking for a direct walk.
+                leg=leg or Dark.OneWay(self.actor,p)
                 if not blocked or lamp and not blocked.lamp then blocked={lamp=lamp,point=p} end
             end
         end
     end
     if blocked then
         local lamp,p=blocked.lamp,blocked.point
-        if lamp then
-            return require("wicker_light_control").Equip(self,lamp,nil,p,function()
-                return select(2,Dark.WorkAccess(self.actor,nil,p,nil,true))==lamp
-            end,"EQUIP_FOR_DARK_ROUTE")
-        end
-        local leg=Dark.OneWay(self.actor,p)
         if leg then
             local walk=BufferedAction(self.actor,nil,ACTIONS.WALKTO,nil,leg)
             walk.wickerStep="WALK_HOME_ON_TORCH"
             self.submit(walk)
             return true
+        end
+        if lamp and require("wicker_light_gear").Seconds(lamp,self.actor)>Dark.WornLightSeconds(self.actor) then
+            return require("wicker_light_control").Equip(self,lamp,nil,p,function()
+                return select(2,Dark.WorkAccess(self.actor,nil,p,nil,true))==lamp
+            end,"EQUIP_FOR_DARK_ROUTE")
         end
         return false,"no lit return route",1,"dark_light"
     end
@@ -382,13 +421,13 @@ end
 
 -- Opening and closing use the same native container interface as a player.
 -- A queued walk may span several ticks, so re-read the inventory when it opens.
-function Actions:atContainer(target, operate, valid, label)
+function Actions:atContainer(target, operate, valid, label, reportAccess)
     local actor, container = self.actor, target:IsValid() and target.components.container
     if not container then Reasons.Block("container_gone",target,{step=label}); return false end
     -- The emergency lamp fetch has its own shorter Grue deadline and route.
     local function safeAccess()
         if label=="WITHDRAW_LIGHT" then return true end
-        return Dark.WorkAccess(actor,target,nil,nil,nil,self)
+        return Storage.ContainerAccess(self,target)
     end
     local home=self.materialHome
     local shared=false
@@ -409,7 +448,20 @@ function Actions:atContainer(target, operate, valid, label)
     Reasons.Hear()
     if not stillNeeded() then block(self,target,"precondition"); return false end
     local ready,acted=litApproach(self,target,stillNeeded,label,safeAccess)
+    if reportAccess and not ready and not acted then return false,"dark_route" end
     if not ready then return acted end
+    -- The root's freeze is not serialized. A reload can leave her at
+    -- the lid, exposed to two vine strikes before controls come back.
+    -- Put on spare body armor before the approach while she can act.
+    if (shared or target.prefab=="dragonflyfurnace") and label~="WITHDRAW_LIGHT" and not container:IsOpenedBy(actor)
+        and require("wicker_brightshade").Present() then
+        local frost=require("wicker_frost_harvest")
+        local root=frost.Over(target)
+        local function guarded()
+            return root and root:IsValid() and frost.Left(root)>0 and stillNeeded() and safeAccess()
+        end
+        if guarded() and require("wicker_retreat").Dress(self,guarded) then return true end
+    end
     local function allowed()
         if not stillNeeded() then return false end
         local ok,need=safeAccess()
@@ -450,7 +502,19 @@ function Actions:atContainer(target, operate, valid, label)
     return self:action(target, ACTIONS.RUMMAGE, nil, allowed, transfer, label)
 end
 
-function Actions:pickup(item, needed, collected, label)
+-- Both the worker and the general ingredient planner can fetch a
+-- tool. Another copy may have too few uses to finish the selected job.
+local function packTool(h,item)
+    if not (item.GUID and item:IsValid() and item.components.tool) then return end
+    h.packedFor=h.packedFor or {}
+    local now=GetTime()
+    for guid,untilTime in pairs(h.packedFor) do
+        if now>=untilTime then h.packedFor[guid]=nil end
+    end
+    h.packedFor[item.GUID]=math.max(h.packedFor[item.GUID] or 0,now+30)
+end
+
+function Actions:pickup(item, needed, collected, label, forWork)
     if not item:IsValid() or not item.components.inventoryitem then return false,"pickup target gone" end
     if Storage.IsPlayerSupply(item.prefab) then return false,"player supply" end
     if item==self.chillingAtPit and TheWorld.state.issummer and label~="RECOVER_CHILLED_STONE" then
@@ -488,6 +552,7 @@ function Actions:pickup(item, needed, collected, label)
             return false
         end
         if action then action.wickerPickupGain=gained end
+        if forWork then packTool(self,item) end
         if collected then collected(gained) end
         print(string.format("[Wickerbot] PICKUP %s +%d",prefab,gained))
     end,label)
@@ -551,7 +616,7 @@ function Actions:fetch(prefab, desiredTotal, valid, eligible, also, allowExtra)
             return self:pickup(selected.item,function()
                 return needed() and Materials.LocalDrop(actor,self.materialHome,selected.item)
                     and (not eligible or eligible(selected.item))
-            end)
+            end,nil,nil,true)
         end
     end
     for _, target in ipairs(selected and {selected.box} or self.stores) do
@@ -582,6 +647,8 @@ function Actions:fetch(prefab, desiredTotal, valid, eligible, also, allowExtra)
             container:MoveItemFromCountOfSlot(slot, actor, count, actor)
             local taken = missing - shortfall()
             if taken > 0 then
+                packTool(self,item)
+                Stock.Fetched(self,prefab,desiredTotal-missing,taken)
                 print(string.format("[Wickerbot] WITHDRAW %s x%d target_total=%d",prefab,taken,desiredTotal))
                 for _,extra in ipairs(also or {}) do
                     for s2=1,container:GetNumSlots() do
@@ -595,7 +662,10 @@ function Actions:fetch(prefab, desiredTotal, valid, eligible, also, allowExtra)
                             if n>0 then
                                 container:MoveItemFromCountOfSlot(s2,actor,n,actor)
                                 local _,after=inventory:Has(extra.prefab,extra.total)
-                                if after>have then print(string.format("[Wickerbot] WITHDRAW %s x%d target_total=%d (same visit)",extra.prefab,after-have,extra.total)) end
+                                if after>have then
+                                    Stock.Fetched(self,extra.prefab,have,after-have)
+                                    print(string.format("[Wickerbot] WITHDRAW %s x%d target_total=%d (same visit)",extra.prefab,after-have,extra.total))
+                                end
                             end
                         end
                     end

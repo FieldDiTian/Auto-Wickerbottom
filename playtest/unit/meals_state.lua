@@ -157,6 +157,38 @@ h.delay=false
 assert(Meals.Work(h) and cooked=="fruit,fruit,fruit,fruit")
 assert(inv:Has("fruit",2) and not inv:Has("fruit",3))
 assert(inv.slots[1].components.perishable:GetPercent()>.9)
+-- A temporarily unlit pot must not turn a completed withdrawal into
+-- surplus, or make the next attempt start the same shopping list again.
+do
+    local house=setup()
+    house.chest.components.container:put(ingredient("fruit",4,.8))
+    assert(Meals.Work(house) and house.actor.components.inventory:Has("fruit",4))
+    local job=assert(house.cookJob)
+    local access=house.atContainer
+    house.atContainer=function() return false,"dark_route" end
+    local acted,why,delay=Meals.Work(house)
+    assert(not acted and delay>0 and house.cookJob==job and job.total.fruit==4,"preserve a live batch through a dark route")
+    house.atContainer=access
+    assert(Meals.Work(house) and not house.actor.components.inventory:Has("fruit",1))
+end
+-- A partial withdrawal merges into a fresher stack. The remaining box
+-- contents are now older than the mixed fruit. The pot still needs four.
+do
+    local house=setup()
+    local bag=house.actor.components.inventory
+    local box=house.chest.components.container
+    bag:put(ingredient("fruit",2,.98))
+    box:put(ingredient("fruit",40,.35))
+    function box:MoveItemFromCountOfSlot(i,actor,n)
+        local moved=math.min(n,2)
+        self.slots[i].count=self.slots[i].count-moved
+        bag.slots[1]=ingredient("fruit",bag.slots[1].count+moved,.66)
+        bag.slots[1].components.inventoryitem.owner=actor
+    end
+    assert(Meals.Work(house) and house.lastTarget==house.chest and bag:Has("fruit",4))
+    assert(Meals.Work(house) and not bag:Has("fruit",1) and box:Has("fruit",38),
+        "finish the pot after the actual transfer, without emptying the older stack")
+end
 -- Reservations are checked at transfer time, including after the approach.
 h=setup()
 ice=h.chest.components.container

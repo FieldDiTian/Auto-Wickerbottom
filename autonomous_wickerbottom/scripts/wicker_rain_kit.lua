@@ -65,10 +65,19 @@ function Kit.State(h)
 end
 
 -- Silk or pigskin for a calming hat only from what the cover and its mending leave.
-function Kit.Spares(h,name,n)
+function Kit.Spares(h,name,n,forComfort)
     local mind=h.actor.components.sanity
     if mind and mind.GetPercentWithPenalty and mind:GetPercentWithPenalty()<Kit.MIND_FLOOR then return true end
-    return (h:counts()[name] or 0)-h:reserved(name)-(Kit.State(h).needs[name] or 0)>=n
+    local state=Kit.State(h)
+    local keep=state.needs[name] or 0
+    -- The worn umbrella can still be used, but without the silk to mend
+    -- it the last skin is the only replacement. Do not delay raid gear.
+    if forComfort and name=="pigskin" and state.cover and state.trip and not state.goal
+        and TheWorld.state and (TheWorld.state.isspring or TheWorld.state.issummer) then
+        local replacement=bill(h,"umbrella")
+        keep=math.max(keep,replacement and replacement.pigskin or 0)
+    end
+    return (h:counts()[name] or 0)-h:reserved(name)-keep>=n
 end
 
 -- A cover worn to its last thread does not count as owned.

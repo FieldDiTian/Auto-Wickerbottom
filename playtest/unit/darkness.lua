@@ -88,6 +88,12 @@ do -- a torch made with a tool in hand went to the pack: light it, not make anot
     items[#items+1]=spare;craft=true
     h.inventoryAction=function(_,item) taken=item return true end
     assert(survival.Emergency(h,"dark") and taken==spare,"the torch in the pack is lit first")
+    taken,actor._wickerDarkLampAt=nil,nil
+    local policy=require("wicker_survival_policy")
+    local prepare=policy.Prepare
+    policy.Prepare=function() return false,"no lit return route",1,"dark_light" end
+    assert(survival.Prepare(h,nil,true) and taken==spare,"a refused walk cannot leave her in the dark")
+    policy.Prepare=prepare
     h.inventoryAction=put;craft=kept;items[#items]=nil;actor._wickerDarkLampAt=nil
 end
 -- The closer fire pit is extinguished. A light field without a selectable
@@ -116,6 +122,11 @@ do
     local safe=forage.SafePoint
     forage.SafePoint=no
     assert(dark.WalkToLight(h) and action.validfn(),"run past frogs rather than wait for Charlie")
+    local hazard=require("wicker_route_hazards")
+    local old=hazard.At
+    hazard.At=function() return "brightshade" end
+    assert(not dark.WalkToLight(h),"a destination rejected by navigation cannot save her from darkness")
+    hazard.At=old
     grue.nextHitTime=1
     assert(not dark.WalkToLight(h),"but only when the light is within reach in time")
     grue.nextHitTime=6
@@ -193,6 +204,7 @@ local waiting,_,retry,kind=survival.Emergency(h,"dark")
 assert(not waiting and retry==.6 and kind=="lamp_waking")
 items={torch}; h.equipped=nil
 assert(not survival.RaidLight(h) and not h.equipped,"pursuit must not swap a settling lamp for a spare")
+assert(not survival.ReturnGear(h) and not h.equipped,"the return walk must not cycle through spare torches either")
 items={}
 now=now+1
 assert(survival.Emergency(h,"dark"),"craft in place with carried supplies")
@@ -346,6 +358,55 @@ do
     assert(survival.NeedsNightSupplies(h,here),"nightfall afterglow must not cancel fire refuelling")
     TheWorld.state.timeinphase=.5
     assert(not survival.NeedsNightSupplies(h,here),"stable independent light still counts")
+    local urgent,supply,goal,needsCover,back=survival.NightBudget(h,here)
+    local worn=dark.WornLightSeconds
+    local remaining=67
+    dark.WornLightSeconds=function() return remaining end
+    assert(back==18 and dark.TransferLight(actor,back))
+    remaining=back
+    assert(dark.TransferLight(actor,back))
+    remaining=13
+    assert(not dark.TransferLight(actor,back))
+    dark.WornLightSeconds=worn
+    assert(not urgent and needsCover and supply<goal,"reaching cover must not release a departure needing the missing fuel")
+    do
+        local f=torch.components.fueled
+        local old,charge,clock=GetTaskRemaining,f.currentfuel,TheWorld.net.components.clock
+        local timeToDawn=44.916
+        clock.GetTimeUntilPhase=function() return timeToDawn end
+        f.currentfuel,f.consuming,f.period,f.task=48.983,true,1,{left=.1}
+        GetTaskRemaining=function(task) return task.left end
+        items={torch}
+        local urgent,before,goal,stay=survival.NightBudget(h,here)
+        assert(stay and not urgent and before<goal,"do not leave cover on credit before a fuel tick")
+        f.currentfuel,f.task.left,timeToDawn=47.983,1,44.816
+        local _,after,afterGoal,held=survival.NightBudget(h,here)
+        assert(held and math.abs((before-goal)-(after-afterGoal))<.001,"the fuel tick cannot change the departure decision")
+        f.currentfuel,f.task.left,timeToDawn=48.983,.1,44.916
+        f.consuming=false
+        assert(not select(4,survival.NightBudget(h,here)),"a packed spare owes no burn")
+        f.consuming,f.currentfuel=true,50
+        assert(not select(4,survival.NightBudget(h,here)),"enough for dawn and the original margin")
+        f.firstperioddt=1
+        assert(select(4,survival.NightBudget(h,here)),"first equip burn is still pending")
+        f.firstperioddt,f.task,f.period,f.consuming,f.currentfuel=nil,nil,nil,nil,charge
+        GetTaskRemaining,items=old,{}
+        clock.GetTimeUntilPhase=function() return 59 end
+    end
+    local due=survival.NightReturnDue
+    local base=Vector3(16,0,0)
+    assert(not due(actor,base,nil,227),"an early dusk shortage does not require a walk to the centre")
+    assert(due(actor,base,nil,2),"the same hoe trip must end before dark")
+    assert(not due(actor,base,{distance=15},74),"do not return to the furnace after each harvest")
+    assert(due(actor,base,{distance=15},20.5),"allow time to reach the actual lamp")
+    assert(not due(actor,base,{distance=3},20.5),"a closer lamp needs less time")
+    assert(due(actor,Vector3(60,0,0),nil,74),"outside the home stores, preserve the early return")
+    local lamp={source={},point=base,distance=16}
+    local field=Vector3(32,0,0)
+    assert(not due(actor,field,lamp,183),"the same lamp serves the outer end of the row")
+    assert(due(actor,field,nil,183) and due(actor,field,lamp,20),"no verified refuge or no daylight")
+    assert(due(actor,Vector3(60,0,0),lamp,183),"a lamp in the wilderness is not a home field")
+    assert(due(actor,base,nil,nil),"night needs immediate shelter")
     TheWorld.state,TheWorld.net=before,net
 end
 items={torch}
@@ -360,6 +421,26 @@ local emitter={IsValid=yes,IsAsleep=no,Light={IsEnabled=yes,GetCalculatedRadius=
 pit.components.burnable={IsBurning=yes,fxchildren={{components={firefx={light=emitter}}}}}
 h.nearby={pit}
 assert(not survival.PreparationReason(h,here),"a fueled base fire covers the rest of the night")
+do
+    local state,net,lit=TheWorld.state,TheWorld.net,illumination
+    local dusk=5
+    TheWorld.state={isdusk=true,season="spring",moonphase="new"}
+    TheWorld.net={components={clock={GetTimeUntilPhase=function(_,phase) return phase=="night" and dusk or dusk+60 end}}}
+    illumination=yes
+    local urgent,supply,goal,stay=survival.NightBudget(h,here)
+    assert(not urgent and supply>=goal and stay,"pit time covers the shortfall only if she stays")
+    dusk=74
+    assert(not select(4,survival.NightBudget(h,here)),"the field is still open early in dusk")
+    dusk=5
+    local fuel=torch.components.fueled.currentfuel
+    torch.components.fueled.currentfuel=70
+    assert(not select(4,survival.NightBudget(h,here)),"portable light alone lasts to dawn")
+    torch.components.fueled.currentfuel=fuel
+    emitter.Light.GetCalculatedRadius=function() return .5 end
+    assert(not select(4,survival.NightBudget(h,here)),"a distant pit cannot hold her in place")
+    emitter.Light.GetCalculatedRadius=function() return 6 end
+    TheWorld.state,TheWorld.net,illumination=state,net,lit
+end
 do
     -- Summer trial 2026-12-17: a creature near a fuelled fire at night can
     -- make the spot "unsafe" for refuge, so the hold lapsed and return_home
@@ -452,6 +533,29 @@ do
     local held=inv.CanAcceptCount
     inv.CanAcceptCount=function() return 1 end
     assert(survival.PreparationReason(h,nil)=="put away gear that drains sanity","a wet hoe nobody uses")
+    local saved,originalAction=items,h.inventoryAction
+    local spear=cover("spear","hands")
+    spear.components.weapon={}
+    local spare=spear.components.equippable
+    spare.IsRestricted=no
+    spare.GetDapperness=function() return 0 end
+    sword.components.weapon,sword.components.farmtiller={},nil
+    sword.components.equippable.dapperness=-1
+    inv.CanAcceptCount=function()return 0 end
+    items={spear}
+    local still
+    h.inventoryAction=function(_,v,act,valid,label)
+        assert(v==spear and act==ACTIONS.EQUIP and label=="STOW_DRAINING_GEAR" and valid())
+        still=valid
+        return true
+    end
+    assert(survival.Prepare(h,nil) and still(),"full pack swaps weapons after combat")
+    quiet=false
+    assert(not still(),"a new attacker cancels the swap")
+    quiet=true
+    spare.GetDapperness=function()return -1 end
+    assert(not still(),"another draining weapon cannot help")
+    items,h.inventoryAction=saved,originalAction
     inv.CanAcceptCount=held
     h.actor.components.sanity=mind
     Sanity.CanStowDraining=original
@@ -558,7 +662,31 @@ craft=false
 neverFuel({isdusk=true,timeinphase=.999})
 TheWorld.state={isnight=true,timeinphase=.85}
 survival.DAWN_SPARE=0
+do
+    local refuge=dark.RefugeAt
+    dark.RefugeAt=function(_,point,seconds)
+        assert(point:DistSq(pit:GetPosition())==0 and seconds>=8)
+        return emitter
+    end
+    assert(not survival.NightFireLow(h,here),"a cold pit under lasting light must not call her away from work")
+    dark.RefugeAt=refuge
+end
 assert(survival.Prepare(h,here) and fuelAction and fuelAction.item==sticks,"choose a twig for nine seconds of night")
+do
+    local machine=require("wicker_flingomatic")
+    local covers,range,queued=machine.Covers,TUNING.FIRE_DETECTOR_RANGE,fuelAction
+    local active=false
+    machine.Covers=function() return active end
+    TUNING.FIRE_DETECTOR_RANGE=15
+    assert(survival.UseFuel(h,pit,false,false,yes) and fuelAction.valid())
+    active=true
+    assert(not fuelAction.valid(),"switching on during the approach invalidates the fuel action")
+    assert(not survival.UseFuel(h,pit,false,false,yes,true),"no approach to a pit we cannot relight")
+    assert(not survival.UseFuel(h,pit,false,false,yes),"do not refuel an existing fire under a live detector")
+    active=false
+    assert(survival.UseFuel(h,pit,false,false,yes,true),"reconsider the pit as soon as it is available")
+    machine.Covers,TUNING.FIRE_DETECTOR_RANGE,fuelAction=covers,range,queued
+end
 pit.components.fueled.currentfuel=10
 assert(not fuelAction.valid(),"teammate already supplied the rest of the night")
 assert(fuelAction.settled())
@@ -595,6 +723,19 @@ do
     assert(not fuelAction.valid(),"a new hazard invalidates a queued approach to the fire")
     hazards.At=old
     assert(fuelAction.valid(),"the hazard does not permanently exclude the hearth")
+    -- A shadow hand put out the hearth under her feet. The distant
+    -- patch of light disappeared during a four-second run (winter).
+    craft=false
+    illumination=function(x,z) return x>=7 and x<=12 and math.abs(z)<3 end
+    action,fuelAction=nil,nil
+    hazards.At=blocked
+    assert(survival.Emergency(h,"dark") and action.wickerStep=="REACH_LIGHT" and not fuelAction)
+    hazards.At=old
+    items={};action=nil
+    assert(survival.Emergency(h,"dark") and action.wickerStep=="REACH_LIGHT" and not fuelAction)
+    items={sticks};action=nil
+    assert(survival.Emergency(h,"dark") and fuelAction and not action,"relight the near pit before chasing unproven distant light")
+    illumination=no
 end
 craft=false
 pit.components.fueled.currentfuel=5
@@ -653,10 +794,50 @@ do
         local was=TheWorld.state.isnight
         TheWorld.state.isnight=true
         assert(not dark.OneWay(actor,fridge:GetPosition()),"a dead torch takes her nowhere")
+        local saved=items
+        local function lamp(seconds,worn)
+            local v=ent("torch",0)
+            v.components.inventoryitem={owner=actor}
+            v.components.equippable={equipslot=EQUIPSLOTS.HANDS,IsEquipped=worn and yes or no,IsRestricted=no}
+            v.components.fueled={currentfuel=seconds,rate=1,IsEmpty=no}
+            return v
+        end
+        local burning,second,third=lamp(4,true),lamp(10.48),lamp(13.48)
+        items={burning,second,third}
+        local base=Vector3(102,0,0)
+        assert(not dark.OneWay(actor,base),"the first light must already shine")
+        left=4
+        assert(dark.OneWay(actor,base),"chain usable pocket lights on the way home")
+        local oneWay=dark.OneWay
+        dark.WorkAccess=function() return false,second end
+        dark.OneWay=function(_,point) if math.abs(point.z)>1 then return point end end
+        assert(homeward(house,base) and send and send.wickerStep=="WALK_HOME_ON_TORCH" and math.abs(send.point.z)>1,
+            "follow a lit side approach before swapping pocket torches")
+        dark.OneWay,dark.WorkAccess,send=oneWay,no,nil
+        local direct,itinerary=TheWorld.Pathfinder.IsClear,nav.Itinerary
+        TheWorld.Pathfinder.IsClear=function(_,_,_,_,x) return x~=base.x end
+        nav.Itinerary=function() return {Vector3(0,0,50),base} end
+        assert(not dark.OneWay(actor,base),"the full detour has to fit the light budget")
+        TheWorld.Pathfinder.IsClear,nav.Itinerary=direct,itinerary
+        third.components.inventoryitem.islockedinslot=true
+        assert(not dark.OneWay(actor,base),"locked light cannot cover the return")
+        third.components.inventoryitem.islockedinslot=false
+        third.components.equippable.IsRestricted=yes
+        assert(not dark.OneWay(actor,base),"unwearable light is no reserve")
+        third.components.equippable.IsRestricted=no
+        third.components.fueled.currentfuel=12
+        assert(not dark.OneWay(actor,base),"budget the changes and never count the active torch twice")
+        items=saved
         left=400
         assert(dark.OneWay(actor,fridge:GetPosition()),"a torch that outlasts the walk does")
         dark.FixedLightAt=function() return fridge end
         assert(not dark.OneWay(actor,fridge:GetPosition()),"a lit refuge is not left on it")
+        items={}
+        left=16.98
+        assert(not dark.OneWay(actor,Vector3(124,0,0),true),"a short first leg is not a lit return")
+        left=45
+        assert(dark.OneWay(actor,Vector3(137,0,0),true),"enough for the whole walk")
+        items=saved
         TheWorld.state.isnight=was
         dark.WornLightSeconds,dark.FixedLightAt=worn,fixed
     end
@@ -877,6 +1058,8 @@ do
     items={torch}
     local lit,lamp=dark.WorkAccess(actor,fridge)
     assert(not lit and lamp==torch,"a carried lamp is a prerequisite before leaving the hearth")
+    local allowed,spare=dark.WorkAccess(actor,fridge,nil,nil,true,worker,true)
+    assert(not allowed and not spare,"a short torch cannot authorize leaving required shelter for chores")
     do
         local trip=package.loaded.wicker_bulb_expedition
         local run={origin={source="local"}}
@@ -904,6 +1087,19 @@ do
             "a bright sample after dusk cannot promise coverage for a return with no spare charge")
         dark.FixedLightAt=yes
         assert(dark.WorkAccess(actor,fridge,nil,nil,nil,worker),"a fully lit trip does not spend portable light")
+        run.origin.source="survival";worker.cookJob={intent="sanity"}
+        dark.FixedLightAt=function(_,p) return p:Dist(actor:GetPosition())<2 end
+        assert(select(2,dark.WorkAccess(actor,fridge,nil,nil,nil,worker))==charge,
+            "a bright instant between hearths cannot guarantee the ingredient trip")
+        local container=fridge.components.container
+        items={charge}
+        run.id,fridge.components.container,worker.pantryReturn="self_meal",{},18
+        assert(select(2,dark.WorkAccess(actor,fridge,nil,nil,nil,worker))==charge)
+        worker.pantryReturn=40
+        assert(not select(2,dark.WorkAccess(actor,fridge,nil,nil,nil,worker)),"protect the return reserve before opening a distant chest")
+        run.id,fridge.components.container,worker.pantryReturn=nil,container,nil
+        items={charge,torch}
+        worker.cookJob=nil;run.origin.source="local"
         TheWorld.state.timeinphase=.01
         dark.FixedLightAt=fixed
         owner.actor,owner.machine=nil,nil
@@ -977,6 +1173,29 @@ do
         actor.IsNear=function() return near end;dark.Unsafe=no
         assert(not survival.FightPit(house,hound),"a hound at her heels comes first while she can see")
         near=false;assert(survival.FightPit(house,hound),"far off there is time")
+        local boss={IsValid=yes,HasTag=function(_,tag) return tag=="epic" end}
+        local state,untilNight=TheWorld.state,TheWorld.net.components.clock.GetTimeUntilPhase
+        TheWorld.state={isdusk=true,moonphase="new"}
+        TheWorld.net.components.clock.GetTimeUntilPhase=function() return 30 end
+        local recipe,oldBuilder,oldCraft=GetValidRecipe,actor.components.builder,craft
+        GetValidRecipe=function(n) return n=="torch" and {name=n,ingredients={}} or nil end
+        actor.components.builder={HasIngredients=yes}
+        craft,fed=true,nil
+        assert(survival.FightPit(house,boss) and not fed,"keep the mobile light for a dusk pursuit")
+        boss.sg={HasStateTag=yes}; near=true
+        assert(not survival.FightPit(house,boss) and not fed,"an incoming blow leaves no time to craft")
+        GetValidRecipe,actor.components.builder,craft=recipe,oldBuilder,oldCraft
+        local flinger=require("wicker_flingomatic")
+        local pause=flinger.PauseForPit
+        flinger.PauseForPit=function(_,v,inspect,lighting) return v==pit and not inspect and lighting end
+        near=false
+        assert(survival.FightPit(house,boss) and not fed,"pause a covering machine before committing fuel")
+        flinger.PauseForPit=pause
+        local guard,covers=flinger.Guarding,flinger.Covers
+        flinger.Guarding,flinger.Covers=yes,yes
+        assert(not survival.FightPit(house,boss) and not fed,"no pit light under active hound protection")
+        flinger.Guarding,flinger.Covers=guard,covers
+        TheWorld.state,TheWorld.net.components.clock.GetTimeUntilPhase=state,untilNight
         near=true;actor._wickerDarkFuel=nil;dark.Unsafe=yes;assert(survival.FightPit(house,hound),"in the dark light comes first")
         dark.Unsafe,actor.IsNear=unsafe,isnear;actor._wickerDarkFuel=nil
     end
